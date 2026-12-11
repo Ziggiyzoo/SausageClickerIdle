@@ -1,0 +1,8 @@
+.claude/settings.local.json
+__pycache__/
+# BMAD is installed by scripts/bootstrap.sh from pinned versions, never committed. Only the overrides are.
+_bmad/*
+!_bmad/custom/
+_bmad/custom/*.user.toml
+.claude/skills/bmad-*/
+.claude/skills/gds-*/

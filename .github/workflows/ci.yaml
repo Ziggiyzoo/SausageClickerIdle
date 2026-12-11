@@ -1,0 +1,64 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  toolchain:
+    name: toolchain
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      postgresql: ${{ steps.read.outputs.postgresql }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: read
+        run: echo "postgresql=$(scripts/toolchain-check.sh --get POSTGRESQL)" >> "$GITHUB_OUTPUT"
+
+  test:
+    # The main ruleset requires these check names exactly; rename both together
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/toolchain-check.sh
+      - run: make lint unit
+
+  integration:
+    name: integration
+    needs: toolchain
+    # A job skipped by a failed dependency would satisfy the required check; run anyway and fail on the bad image.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        # Version comes from toolchain.env, so upgrading the line there upgrades CI too
+        image: postgres:${{ needs.toolchain.outputs.postgresql }}
+        env:
+          POSTGRES_PASSWORD: test          # throwaway database inside the job, not a secret
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: make migrate seed integration

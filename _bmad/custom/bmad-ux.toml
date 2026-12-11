@@ -1,0 +1,6 @@
+# Team override: loads this repo's standards as standing context. Keep sparse; BMAD defaults stay in the installed customize.toml.
+[workflow]
+persistent_facts = [
+  "file:{project-root}/docs/standards/accessibility-web.md",
+  "file:{project-root}/docs/standards/accessibility-discord.md",
+]

@@ -1,0 +1,14 @@
+* @Ziggiyzoo
+**/package.json
+**/package-lock.json
+**/pnpm-lock.yaml
+**/yarn.lock
+**/requirements*.txt
+**/pyproject.toml
+**/uv.lock
+**/poetry.lock
+**/Dockerfile*
+**/compose*.yaml
+**/compose*.yml
+**/docker-compose*.yaml
+**/docker-compose*.yml
