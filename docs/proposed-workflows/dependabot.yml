@@ -1,0 +1,34 @@
+version: 2
+# Patch and minor updates merge automatically on green CI (dependabot-automerge.yaml); majors go to the agent.
+# Majors of tools in toolchain.env are ignored here: those move only when the catalogue moves.
+# After the architecture phase, uncomment the ecosystems the product uses (the agent lists them
+# under "Workflow changes needed" in its PR; it cannot edit this file).
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      actions-minor-and-patch:
+        applies-to: "version-updates"
+        update-types: ["minor", "patch"]
+        patterns: ["*"]
+
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    ignore:
+      - dependency-name: "@types/node"     # follows the NODE line
+        update-types: ["version-update:semver-major"]
+    groups:
+      npm-minor-and-patch:
+        applies-to: "version-updates"
+        update-types: ["minor", "patch"]
+        patterns: ["*"]

@@ -1,0 +1,66 @@
+# PROPOSED replacement for .github/workflows/ci.yaml (the agent cannot edit that path).
+# Changes from the current file:
+#   - the `toolchain` job and the PostgreSQL service are gone (the product has no database)
+#   - Node comes from toolchain.env, so changing the NODE line changes CI
+#   - `npm ci` before make; Playwright browsers installed in `integration`
+#   - harness report uploaded as an artefact
+# Job names `test` and `integration` are unchanged: the main ruleset requires them exactly.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/toolchain-check.sh
+      - id: node
+        run: echo "version=$(scripts/toolchain-check.sh --get NODE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+      - run: npm ci
+      - run: make lint unit
+
+  integration:
+    # Balance harness plus Playwright; no database. `migrate` and `seed` stay in the
+    # command line so docs/standards/testing.md still holds; they become documented
+    # no-ops in the Makefile (owner-approved exception needed, see architecture §18).
+    name: integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: node
+        run: echo "version=$(scripts/toolchain-check.sh --get NODE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: make migrate seed integration
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: harness-report
+          path: reports/
+          if-no-files-found: ignore
