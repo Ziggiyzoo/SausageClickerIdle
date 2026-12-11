@@ -567,7 +567,7 @@ Phase 4 reopens V8, V11 and V14 for ads, consent and purchases.
 
 For the owner, because `AGENTS.md` forbids agent edits under `.github/workflows/`.
 
-- **`toolchain.env`:** keep `NODE`, `BMAD`, `BMAD_TEA`, `BMAD_GDS`. The product uses no Python, PostgreSQL or container image, so `PYTHON`, `POSTGRESQL` and `DEBIAN` can be removed. They are **not removed in this change** because `ci.yaml` reads `POSTGRESQL` through `toolchain-check.sh --get`; removing the line before the workflow is changed may break CI.
+- **`toolchain.env`:** `NODE`, `BMAD`, `BMAD_TEA` and `BMAD_GDS` kept. `PYTHON`, `POSTGRESQL` and `DEBIAN` removed after the owner applied the CI change (the product uses no Python, PostgreSQL or container image).
 - **`ci.yaml`:** drop the PostgreSQL service container. `make integration` is defined as "harness plus Playwright", needs no database, and `migrate` and `seed` become documented no-ops (they exit 0 with "no database in this product", which is a defined contract here, not a stub of a test). Note the standards file says every target must never pass without running tests; `migrate` and `seed` run nothing by design and the standard needs an owner-approved exception.
 - **`dependabot.yml`:** add the `npm` ecosystem at `/`.
 - **Hosting headers:** `public/_headers` (or the host's equivalent) for the CSP and related V3 headers.
