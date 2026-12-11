@@ -8,27 +8,12 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch makes the older run pointless
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  toolchain:
-    name: toolchain
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      postgresql: ${{ steps.read.outputs.postgresql }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: read
-        run: echo "postgresql=$(scripts/toolchain-check.sh --get POSTGRESQL)" >> "$GITHUB_OUTPUT"
-
   test:
-    # The main ruleset requires these check names exactly; rename both together
     name: test
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -37,28 +22,38 @@ jobs:
         with:
           persist-credentials: false
       - run: scripts/toolchain-check.sh
+      - id: node
+        run: echo "version=$(scripts/toolchain-check.sh --get NODE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+      - run: npm ci
       - run: make lint unit
 
   integration:
+    # Balance harness plus Playwright; no database. `migrate` and `seed` stay in the
+    # command line so docs/standards/testing.md still holds; they become documented
+    # no-ops in the Makefile (owner-approved exception needed, see architecture §18).
     name: integration
-    needs: toolchain
-    # A job skipped by a failed dependency would satisfy the required check; run anyway and fail on the bad image.
-    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    services:
-      postgres:
-        # Version comes from toolchain.env, so upgrading the line there upgrades CI too
-        image: postgres:${{ needs.toolchain.outputs.postgresql }}
-        env:
-          POSTGRES_PASSWORD: test          # throwaway database inside the job, not a secret
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
-    env:
-      DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - id: node
+        run: echo "version=$(scripts/toolchain-check.sh --get NODE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
       - run: make migrate seed integration
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: harness-report
+          path: reports/
+          if-no-files-found: ignore
