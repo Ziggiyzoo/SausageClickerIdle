@@ -1,0 +1,707 @@
+---
+title: Sausage Clicker - Game Design Document
+game_type: idle-incremental
+platforms: [web-desktop, web-mobile, capacitor-android-later, capacitor-ios-later]
+created: 2026-12-11
+updated: 2026-12-11
+status: draft v0.2 (finalised; assumptions approved in principle by owner, 2026-12-11)
+source_of_truth: docs/design/sausage-clicker-seed.md
+phase_map: docs/design/sausage-clicker-phase-map.md
+---
+
+# Sausage Clicker - Game Design Document
+
+**Author:** Owner (Ziggiyzoo), drafted with Claude
+**Game Type:** Idle/Incremental
+**Target Platform(s):** Browser first (desktop and mobile web); native mobile later through a Capacitor wrapper of the same codebase.
+
+**Reading notes**
+- Every decision in the seed is carried unchanged. A line starting *Traceability* cites the seed section that the part above it implements.
+- Numbers marked `(placeholder)` are starting values for the balance config, tuned by the balance harness. They are not design commitments. Constants are written `SCREAMING_SNAKE_CASE` and live in the balance config, never in code.
+- `[ASSUMPTION]` marks a proposal that fills a seed §12 item or a gap. Each is indexed at the end and logged in `decision-log.md`.
+- **Permanent multipliers pay no currency.** Milestone multipliers, achievement bonuses and tree multipliers scale Cash income and pay nothing themselves. They are tagged "none (permanent multiplier)" once here and not per row.
+- The seed (`docs/design/sausage-clicker-seed.md`) and phase map are the design record for settled decisions. This GDD restates what a reader needs and cites the rest.
+- **Currency rule (seed §3.1):** every reward states the currency it pays: **Cash**, **Shares** or **Dimension currency**. A reward that pays none (a temporary multiplier) says "none (temporary rate boost)". No fourth currency exists.
+- Prose is in UK English. Identifiers, config keys and strings are in American English.
+
+---
+
+## Executive Summary
+
+### Core Concept
+
+You run a hotdog business against a British fish and chip chain. Each location has a customer pool shared between you and the chain's local branch. You win it by out-earning the branch until your share of the pool passes the win threshold, then move on to the next location. You grow from a cart at a village fête to a nationwide franchise, then sell up and start again in a new dimension with a large permanent bonus.
+
+*Traceability: seed §1.*
+
+### Target Audience
+
+Friends of the owner who play idle games. The first target is a functional test build for them. Release is a possible, not a committed, outcome. Players know the genre's conventions (prestige, offline gains, milestone multipliers) and expect them to be present and clear.
+
+*Traceability: seed §1.*
+
+### Unique Selling Points (USPs)
+
+1. **A rival that keeps the goal visible.** The market-share bar between you and the chippy turns the usual open-ended number climb into a sequence of won fights.
+2. **Three nested loops** (location, region tier-up, dimension prestige): the location and dimension loops have their own currencies and reset rules, and the region loop upgrades the business without a reset.
+3. **Active play is rewarded but never required.** Clicks counter rival events and customers appear for about 15 seconds, and nothing punishes an absent player.
+4. **Fair by construction.** Ads and mini-games never pay permanent progress, and the game is balanced for players who never pay.
+5. **Grounded British tone** that escalates into absurdity only in generated regions and dimension twists.
+
+*Traceability: seed §1 pillars and tone.*
+
+---
+
+## Goals and Context
+
+### Project Goals
+
+1. Ship a functional test build (Phase 1, then Phase 2 hosted) that tells the owner whether the loop is fun and whether it lasts to the first dimension.
+2. Keep the whole economy modelled by a headless balance harness, so every balance change is checked before a human plays it.
+3. Keep the option of a mobile release open (Phase 4) without a backend or telemetry.
+
+*Traceability: seed §1, §11; phase map goals.*
+
+### Background and Rationale
+
+The design was agreed in an interview on 2026-12-11 and recorded in the seed. The build is split into six phases, each one BMAD epic set and one sprint plan, with friend playtests after Phases 1 and 2.
+
+*Traceability: seed header; phase map.*
+
+---
+
+## Core Gameplay
+
+### Game Pillars
+
+1. **Exponential growth with layered prestige.**
+2. **Always a visible goal: out-compete the chippy at this location.** The next milestone and the next region are secondary goals.
+3. **Near-endless play.** Three prestige layers, generated regions, generated achievements and dimension twists keep content arriving after the hand-made game ends.
+4. **Ads and mini-games are optional and never pay permanent progress.** The game is fully balanced for players who never pay.
+
+*Traceability: seed §1 pillars.*
+
+#### Pillar test for mechanics
+
+A mechanic is in scope only if it serves a pillar. Examples: market share serves 2; additive dividends serve 1 and 3 (they cannot cause runaway income on the endless map); the customer rewards rule serves 4.
+
+### Core Gameplay Loop
+
+**Moment to moment (seconds):** click Grill Master and buy the best-value item. Clicks also counter rival events.
+
+**Location (minutes to an hour):** grow income until your share of the location reaches `WIN_THRESHOLD`, press **Move on**. Dominance at departure sets the starting dividend % and share-rate bonus.
+
+**Region (hours):** beat the region's final location, then the business tier upgrades (cart to stand, and so on) and 1 to 2 new item types unlock.
+
+**Dimension (days):** finish the `dimensionUnlockRegion`, press **Ascend**, spend Dimension currency in the permanent tree, pick the next twist, repeat with a bigger multiplier.
+
+The game loop is entirely player-paced. Nothing advances a location, region or dimension automatically.
+
+*Traceability: seed §2, §2.2.*
+
+### Win/Loss Conditions
+
+- **Win a location:** `share >= WIN_THRESHOLD` (95%, placeholder). The rival leaves and can never win the location back. A win can happen offline. **Move on** then waits for the player.
+- **Loss:** none. There is no fail state. Rival events only reduce share or income temporarily, and an absent player is never punished.
+- **End of content:**
+  - Phase 1: beating Village Fête's final location grants the region-complete achievement, then shows an end-of-slice screen.
+  - Phase 2: the same at `dimensionUnlockRegion = 3`, then the first Ascend.
+  - Full game: Nationwide's final boss is the chain's owner. After it, generated regions continue without end.
+
+*Traceability: seed §2.1, §2.2; phase map Phases 1 to 3.*
+
+---
+
+## Game Mechanics
+
+### Primary Mechanics
+
+#### Market share and the rival
+
+- `share = yourIncome / (yourIncome + rivalIncome)`.
+- `rivalIncome(t) = RIVAL_BASE(region, location) * exp(RIVAL_GROWTH(region, location) * t)`, where `t` is seconds since arriving at the location. It is a closed form, so offline progress is exact (seed §10).
+- `RIVAL_BASE(region, location) = RIVAL_REGION_BASE * RIVAL_REGION_STEP^(region-1) * RIVAL_LOCATION_STEP^(location-1)` (placeholder). The rival "scales with you" through the region and location steps.
+- Win condition and **Move on** are described under Win/Loss Conditions above.
+- **Dominance** (the single "stay longer" reward), measured at departure:
+  - `shareScore = clamp((peakShare - WIN_THRESHOLD) / (1 - WIN_THRESHOLD), 0, 1)`
+  - `timeScore = clamp(secondsHeldAfterWin / DOMINANCE_TIME_CAP, 0, 1)`
+  - `dominance = DOMINANCE_SHARE_WEIGHT * shareScore + DOMINANCE_TIME_WEIGHT * timeScore`
+  - `startDividendPct = DIVIDEND_MIN + dominance * (DIVIDEND_MAX - DIVIDEND_MIN)`
+  - `dominanceBonus = dominance * SHARES_DOMINANCE_MAX` (adds to the shares rate)
+
+  Pays: sets the starting dividend % (Cash line) and a bonus to Shares per second.
+
+| Constant | Value (placeholder) | Meaning |
+|---|---|---|
+| `WIN_THRESHOLD` | 0.95 | Share needed to win a location |
+| `DOMINANCE_TIME_CAP` | 600 s | Time held after a win that earns the full time score |
+| `DOMINANCE_SHARE_WEIGHT` | 0.5 | Weight of the share score |
+| `DOMINANCE_TIME_WEIGHT` | 0.5 | Weight of the time score |
+| `DIVIDEND_MIN` | 0.02 | Starting dividend % at zero dominance |
+| `DIVIDEND_MAX` | 0.06 | Starting dividend % at full dominance |
+| `SHARES_DOMINANCE_MAX` | 0.5 | Largest fractional bonus to shares per second (0.5 = +50%) |
+| `RIVAL_REGION_BASE` | 5 | Rival income at region 1, location 1, t = 0 |
+| `RIVAL_REGION_STEP` | 14 | Rival base growth per region |
+| `RIVAL_LOCATION_STEP` | 2.5 | Rival base growth per location within a region |
+| `RIVAL_GROWTH` | 0.0004 per s | Exponential rate (varies by location in config) |
+
+*Traceability: seed §2.2, §10, §12.5.*
+
+#### Rival events
+
+Chippy-themed events temporarily reduce your income or share. They reward active play without punishing absent players, so none run offline.
+
+- Each counted click adds `clickValue * counterStrength` to the event's counter. The event ends when the counter reaches `counterFactor * incomePerSecond`, so the effort needed scales with Grill Master value and with your income.
+- Counter strength is upgradeable in the Franchise tree (Sharper Tongs). Auto-counter is a QoL unlock from an achievement (see Meta-Progression).
+
+| Event | Effect while active | Duration | `counterFactor` (placeholder) |
+|---|---|---|---|
+| Fish Friday rush | Rival income x1.5 | 30 s | 0.25 |
+| Free mushy peas promotion | Your income x0.7 | 40 s | 0.30 |
+| Rain shower | Your income x0.5 (everyone wants hot chips) | 20 s | 0.15 |
+
+- Events start every `EVENT_INTERVAL` (240 s, placeholder), randomised by seeded RNG, only while the game is open.
+- Countering pays nothing and ends the event early. Counted clicks use the capped rate (see Grill Master).
+
+*Traceability: seed §2.2 rival events, §3.3.*
+
+#### Items (generators)
+
+- `cost(item, level) = BASE_COST[item] * ITEM_COST_GROWTH^level`, with `ITEM_COST_GROWTH = 1.07` (placeholder). The growth must stay low enough for level-1000 milestones to be reachable late in a long location run. The harness checks this.
+- `output(item, level) = BASE_OUTPUT[item] * level * milestoneMultiplier(item, level) * globalMultipliers`, in Cash per second.
+- 4 items at the Cart, 1 to 2 added per hand-made region, 15 by Franchise, plus Grill Master (the full list is under Items by region). Generated regions add multipliers to existing items, not new items.
+- All items and levels reset on location move. Items unlocked by a region's tier-up persist for the later locations of the game.
+
+#### Grill Master (click item)
+
+- A levelled item with the same milestone rules as other items. Resets on location move.
+- `clickValue = CLICK_FLAT * (1 + CLICK_FLAT_PER_LEVEL * level) * clickMultipliers + CLICK_INCOME_SHARE * incomePerSecond`
+- Constants (placeholder): `CLICK_FLAT = 1`, `CLICK_FLAT_PER_LEVEL = 0.5`, `CLICK_INCOME_SHARE = 0.01` (the seed's "X%"), base cost 15.
+- Counted clicks are capped at `CLICK_CAP = 15` per second (placeholder), **enforced in the core, not only the UI**, because auto-clickers would otherwise distort achievements and balance comparisons. The "click frenzy" customer reward lifts the cap temporarily. Pays: Cash.
+
+*Traceability: seed §3.2, §3.3, §12.5.*
+
+#### Milestones
+
+Per item level, for every item and for Grill Master. **Only the highest tier applies at each level.**
+
+| Level | Tier | Reward |
+|---|---|---|
+| Multiple of 1000 | Huge | The item's signature effect |
+| Multiple of 100, not of 1000 | Big | Item multiplier `MILESTONE_BIG` (x3) and `MILESTONE_BIG_GLOBAL` (x1.02 all income) (placeholder) |
+| Multiple of 10, not of 100 | Small | Item multiplier `MILESTONE_SMALL` (x1.25) (placeholder) |
+
+Levels 10 to 90 are Small, 100 is Big (not Small), 1000 is Huge (not Big, not Small). `milestoneMultiplier(item, level) = MILESTONE_SMALL^nSmall * MILESTONE_BIG^nBig` over the milestones reached, with Huge effects applied as specified per item. The first time each item reaches its 1000 milestone grants a permanent achievement, so the rarest moments outlast the run.
+
+Signature effects are multipliers or rate changes on existing numbers, so the harness can model them (see Items by region).
+
+*Traceability: seed §3.4, §12.3.*
+
+#### Dividends
+
+- Each conquered location pays `dividendPct(location) * currentLocationIncome` as Cash. It appears as its own line (for example "Seaside: £X/s").
+- Percentages across locations **add together and never multiply**.
+- Upgrade cost: `dividendUpgradeCost(location, k) = DIVIDEND_UPGRADE_SECONDS * currentIncomePerSecond * DIVIDEND_UPGRADE_GROWTH^k`, where `k` is the upgrades already bought there. Each upgrade adds `DIVIDEND_STEP` to that location's %, up to `DIVIDEND_CAP`. Costs are priced in seconds of current income, so they stay relevant at any scale.
+- Constants (placeholder): `DIVIDEND_UPGRADE_SECONDS = 120`, `DIVIDEND_UPGRADE_GROWTH = 1.6`, `DIVIDEND_STEP = 0.01`, `DIVIDEND_CAP = 0.15`.
+- Dividends survive location moves and are wiped by dimension prestige.
+
+*Traceability: seed §3.5, §12.5.*
+
+#### Shares
+
+- Each conquered location yields a fixed Shares amount per second: `sharesPerSec(location) = SHARES_BASE * SHARES_TIER_GROWTH^(regionTier - 1) * (1 + dominanceBonus)`, with `SHARES_BASE = 0.01` and `SHARES_TIER_GROWTH = 3` (placeholder) **[ASSUMPTION D6]**.
+- Spent in the Franchise tree. Wiped by dimension prestige.
+
+*Traceability: seed §3.1, §3.6.*
+
+#### Customers
+
+Appear every `CUSTOMER_INTERVAL` (about 180 s, placeholder) and stay about 15 s. Each has a free reward and a bigger reward. The bigger reward comes from a rewarded ad (mobile only, Phase 4) or a mini-game (web and mobile).
+
+| Customer | Phase | Free reward | Pays | Bigger reward | Pays |
+|---|---|---|---|---|---|
+| Food critic | 1 | Income x2 for 30 s | none (temporary rate boost) | Income x5 for 60 s | none (temporary rate boost) |
+| Bulk order | 1 | Cash lump of 60 s of income | Cash | Cash lump of 15 min of income | Cash |
+| Investor | 2 | Cash lump of 2 min of income | Cash | 10 min of the current Shares rate | Shares |
+| Rival spy | 2 | 30 s of income | Cash | Ends the active rival event at once, plus 2 min of income | Cash |
+| Street performer (dimension 3 unlock) | 3 | Click cap x2 for 10 s | none (temporary rate boost) | Click cap lifted for 20 s ("click frenzy") | none (temporary rate boost) |
+
+- The rival spy appears only while a rival event is active **[ASSUMPTION D9]**, so it appears on the event's schedule, not the customer interval.
+- Mini-game route: has a cooldown (`MINIGAME_COOLDOWN`, 180 s, placeholder) and pays at most `MINIGAME_REWARD_CAP` (0.8) of the ad reward (placeholder). Ads have no cooldown.
+- Customers never pay Dimension currency or anything permanent. None appear offline.
+
+*Traceability: seed §4, §12.4; phase map Phases 1 to 3.*
+
+### Mini-games
+
+Shared format for every mini-game: 30 seconds or less; score maps to a reward band, and a bad score still earns the minimum band; randomness is seeded so tests can reproduce a run; play pauses when the tab loses focus; playable with mouse, touch or keyboard. All mini-games plug in through one shared interface.
+
+| Mini-game | Skill | Availability (design) | Ships |
+|---|---|---|---|
+| Sausage Catch: catch falling sausages, avoid burnt ones | Reactions | From start | Phase 1 |
+| Condiment Timing: stop the bar in the sweet spot | Timing | From start | Phase 2 (phase map) |
+| Order Memory: repeat a customer's order | Memory | Unlocked at dimension 2 | Phase 3 |
+
+- **Reward bands** (placeholder, for the customer bigger reward and the welcome-back and before-you-go boosts): bad = 40% of the reward cap, ok = 60%, good = 80%, perfect = 100% of `MINIGAME_REWARD_CAP` times the ad-equivalent reward. The minimum band is always paid. **[ASSUMPTION D9]**
+- Sausage Catch: 30 s; bands by sausages caught; each burnt sausage caught subtracts from the score. Condiment Timing: 5 attempts in 30 s; bands by accuracy of the stop position (the "perfect" band is the top band the Perfect Condiment achievement refers to).
+- **Arcade tab:** any unlocked mini-game, any time, for fun. **No rewards.** Rewards come only through customers, the welcome-back x2 and the before-you-go boost.
+
+*Traceability: seed §4, §6, §7; phase map Phases 1 to 3.*
+
+### Controls and Input
+
+- **Pointer and touch:** tap or click Grill Master to click, tap items to buy, tap a customer to open their offer.
+- **Keyboard (full play without a pointer):** Space or Enter clicks Grill Master. Tab order follows the visual order. Number keys buy items 1 to 9. A key cycles buy amount once unlocked. All other controls are reachable with Tab and activated with Enter or Space. Specific bindings are a proposal for the UX document **[ASSUMPTION D12]**.
+- **Mini-games** are playable with mouse, touch or keyboard.
+- Holding a key or button counts only up to `CLICK_CAP` clicks per second.
+
+*Traceability: seed §7, §9 accessibility.*
+
+---
+
+## Idle/Incremental Game Specific Elements
+
+### Core Click/Interaction
+
+The click is the Grill Master action: `clickValue` in Cash, counted at up to `CLICK_CAP` per second, and the counter for rival events. The seed specifies no auto-click, so none is designed. The only click automation is the rival-event auto-counter (an achievement-unlocked QoL feature), which counters events but does not earn click income. Feedback (animation, sound) is placeholder in Phase 1 with audio event hooks only.
+
+*Traceability: seed §3.3, §9.*
+
+### Upgrade Trees
+
+Two trees with no overlap.
+
+**Franchise tree** (bought with Shares; wiped by dimension prestige). Business operations only; **no QoL unlocks** (losing auto-buy or bulk-buy on every dimension reset annoys players).
+
+| Upgrade (Phase 1) | Effect | Levels | Cost (placeholder) |
+|---|---|---|---|
+| Sharper Tongs | Counter strength per click +20% per level | 10 | 10 x 2.2^level Shares |
+| Open Late | Customer interval x0.95 per level | 10 | 15 x 2.4^level Shares |
+| Float in the Till | Starting Cash after Move on +1 minute of previous income per level | 10 | 20 x 2.0^level Shares |
+| Franchise Handbook | Global income x1.10 per level | 20 | 50 x 2.8^level Shares |
+
+**Permanent tree** (bought with Dimension currency; never reset). Phase 2:
+
+| Upgrade | Effect | Type |
+|---|---|---|
+| Brand Recognition | Global income x1.5 per level | Multiplier |
+| Sleeping Partner | Offline rate +5 percentage points per level (to 100%) | Offline |
+| Long Weekend | Offline cap +1 h per level | Offline |
+| Auto-buy | Buys the best-payback purchase when affordable | QoL |
+
+**Dimension milestones** unlock content on reaching the dimension, without a purchase: dimension 2 unlocks the Order Memory mini-game (Phase 2 shows a placeholder until Phase 3), and dimension 3 unlocks a new customer type (the street performer, Phase 3). Further unlocks are decided in the Phase 3 update.
+
+*Traceability: seed §3.6, §3.7; phase map Phase 2.*
+
+### Automation Systems
+
+- Items generate Cash without input. Rival events and customers need the player online and reward but never demand attention.
+- **Offline:** 50% of normal income for up to 8 hours (`OFFLINE_RATE = 0.5`, `OFFLINE_CAP_HOURS = 8`, placeholder). The rival keeps growing on its curve, so a location can be won offline and **Move on** waits. No customers or rival events offline. If the device clock has gone backwards, offline time counts as zero.
+- On return, a "welcome back" summary offers a one-time x2 on the offline earnings (pays Cash) through an ad or a mini-game (mini-game cooldown applies).
+
+| Offline route | Effect (pays none: rate and cap changes) | Lasts until | Cost currency |
+|---|---|---|---|
+| Permanent tree | Raises rate and cap (main route) | Forever | Dimension currency |
+| Night Shift purchase | Expensive extra rate and cap levels, priced as hours of current income | Dimension reset | Cash |
+| Before-you-go boost | Next absence only: cap +4 h, rate +25% (placeholder) | Next return | Ad or mini-game (cooldown applies) |
+| Real-money boost | Permanent offline boost; survives dimension resets | Forever | £, mobile only (Phase 4) |
+
+*Traceability: seed §3.3, §6.*
+
+### Prestige and Reset Mechanics
+
+| Layer | Trigger | Resets | Keeps | Grants |
+|---|---|---|---|---|
+| Location | Win, then **Move on** (player's choice) | Cash, items, item levels, Grill Master, active milestone effects | Dividends, Shares, Franchise tree, achievements, permanent tree, purchases | The location joins dividend and share income; dominance sets starting dividend % and share-rate bonus |
+| Region (tier-up) | Beat the region's final location | Nothing beyond the location move | Everything | Business tier upgrade; 1 to 2 new item types |
+| Dimension | Complete `dimensionUnlockRegion`, then **Ascend** (player's choice) **[ASSUMPTION D4]** | World map, dividends, Shares, Franchise tree, Cash, items | Dimension currency, permanent tree, achievements, real-money purchases | Dimension currency; choice of next twist |
+
+- `dimensionUnlockRegion` is config: 8 in the full game, 3 in the Phase 2 build.
+- **Dimension currency:** `dimCurrency = floor(DIM_SCALE * (sharesEarnedThisDimension / DIM_REFERENCE)^DIM_EXPONENT)` with `DIM_SCALE = 10`, `DIM_REFERENCE = 1000`, `DIM_EXPONENT = 0.5` (placeholder). It is based on progress within the dimension: total Shares earned over the run. **[ASSUMPTION D9]**
+- **Twists:** at each Ascend the player picks the next dimension from 2 to 3 offered twists. Each is a set of multipliers on existing numbers and adds no mechanic, so the harness can model it.
+
+| Twist | Phase | Effect (placeholder) |
+|---|---|---|
+| Vegan Dimension | 2 | Item costs x2, customer frequency x3 |
+| Cut-throat Dimension | 2 | Rival growth rate x1.3, shares per second x1.5 |
+| Night Market | 3 | Offline rate x1.5 |
+| Bank Holiday Weekend | 3 | Customer rewards x2 (in each reward's own currency), rival event frequency x2 |
+| Lunar Close (outline) | 3 | Dividends x1.5, Grill Master base cost x3 |
+
+Beyond the hand-made list, combinations of two twists are generated. Challenge runs are deferred to Phase 6.
+
+*Traceability: seed §2, §3.7, §3.8, §12.5, §12.7.*
+
+### Number Balancing
+
+- Cost growth `ITEM_COST_GROWTH = 1.07`; milestones multiply output; dividends are additive. These together give exponential growth with a bounded per-layer boost.
+- **Big numbers** require a big-number library (architecture decision). All number formats are a player setting:
+  1. **Named (default):** million, billion, up to centillion, then `aa` to `zz`, then `Aa` to `Zz`, then scientific.
+  2. **Scientific:** for example 1.23e45.
+  3. **Logarithmic:** for example e45.09.
+- **Balance targets (placeholder; finalised at test-design with the owner):**
+  - first location win 5 to 15 min (active profile);
+  - first region complete 1 to 3 h;
+  - first dimension (Phase 2 config) 1 to 2 days of mixed play;
+  - no stage takes more than about 3x the previous comparable stage;
+  - dividends 10 to 40% of total income in mid-game;
+  - level-1000 milestones reachable on at least the cheapest items late in a long run;
+  - the non-paying, ad-free profile meets every target.
+- **Time gates:** the win threshold, the manual **Move on**, and the offline cap. **Wall breaking:** the shares-funded Franchise tree and the permanent tree.
+
+*Traceability: seed §3.2, §9, §11.*
+
+### Balance harness
+
+A headless CLI runs the real game core with a bot player and reports pacing. It runs after every balance change and for playtest comparison.
+
+- **Bot policy:** buy the purchase with the best payback time; move on at the win threshold, with a configurable delay to test the dominance reward; configurable click rate.
+- **Profiles:** idle (0 clicks/s), active (5 to 10 clicks/s), non-paying baseline, payer (Phase 4).
+- **Report:** time to first purchase, each location win, each region and the first dimension; income share from dividends; currency totals over time.
+- **Stall detection:** a stage fails if it takes more than 3x the previous comparable stage (comparable: location to location, region to region).
+- **Dividend band:** dividends are 10 to 40% of total income at mid-game, where mid-game is the middle third of a region's locations.
+- Pass and fail targets are the Balance targets above, finalised at test-design with the owner.
+
+*Traceability: seed §11.*
+
+### Balance constants
+
+All values are placeholders and live in the balance config. Constants defined in the tables of earlier sections are repeated here so the harness and epics have one list.
+
+| Constant | Value | Meaning |
+|---|---|---|
+| `CLICK_CAP` | 15 per s | Counted clicks per second |
+| `CLICK_FLAT` / `CLICK_FLAT_PER_LEVEL` / `CLICK_INCOME_SHARE` | 1 / 0.5 / 0.01 | Click value terms |
+| `ITEM_COST_GROWTH` | 1.07 | Item cost growth per level |
+| `MILESTONE_SMALL` / `MILESTONE_BIG` / `MILESTONE_BIG_GLOBAL` | 1.25 / 3 / 1.02 | Milestone multipliers |
+| `SIG_BUN_GLOBAL` | 1.5 | Bun Tray signature, all income |
+| `DIVIDEND_UPGRADE_SECONDS` / `DIVIDEND_UPGRADE_GROWTH` | 120 / 1.6 | Dividend upgrade price |
+| `DIVIDEND_STEP` / `DIVIDEND_CAP` | 0.01 / 0.15 | Per upgrade and maximum dividend % (the cap is an addition: the seed sets none) |
+| `SHARES_BASE` / `SHARES_TIER_GROWTH` | 0.01 / 3 | Shares per second formula |
+| `DIM_SCALE` / `DIM_REFERENCE` / `DIM_EXPONENT` | 10 / 1000 / 0.5 | Dimension currency formula |
+| `EVENT_INTERVAL` | 240 s | Mean gap between rival events |
+| `CUSTOMER_INTERVAL` / customer stay | 180 s / 15 s | Customer timing |
+| `MINIGAME_COOLDOWN` / `MINIGAME_REWARD_CAP` | 180 s / 0.8 | Mini-game route limits |
+| `OFFLINE_RATE` / `OFFLINE_CAP_HOURS` | 0.5 / 8 | Base offline gains |
+| Before-you-go boost | +4 h cap, +25% rate | Next absence only |
+| `ACHIEVEMENT_BONUS` | 0.01 | Per achievement, additive |
+| `FAMILY_BASE` / `FAMILY_STEP` | 1e6 / 1000 | Cash family thresholds; other families in config |
+| `GENERATED_BASE` | 1.15 | Multiplier per generated region |
+| `RIVAL_GROWTH` | 0.0004 per s, scaled per location in config by a factor of 1.0 to 1.5 | Rival exponent |
+
+### Meta-Progression
+
+**Achievements** each give a permanent income bonus (none: permanent multiplier) of `ACHIEVEMENT_BONUS = 0.01` (+1%, additive, placeholder) and survive dimension resets. Some unlock QoL features. **No achievement rewards watching adverts.**
+
+*Hand-made, Phase 1 (core set):*
+
+| Achievement | Condition | Unlocks | Pays |
+|---|---|---|---|
+| Hot Off the Grill | Buy the first Bun Tray | | +1% income |
+| Mustard Keen | Reach Grill Master level 25 | | +1% income |
+| Fête Worse Than Death | Beat Village Fête's final location (region complete) | Bulk-buy x10 / x100 / max | +1% income |
+| Not Today, Chippy | Counter 50 rival events | Rival-event auto-counter | +1% income |
+| Dividend Day | Hold dividends from 3 locations | | +1% income |
+| Back in Business | Return after an offline absence of 4 h or more | | +1% income |
+| Regular Custom | Serve 25 customers | | +1% income |
+| Thousand Island | Each item's first level-1000 milestone | | +1% income (once per item) |
+
+*Hand-made, Phase 2 (regions 2 and 3):*
+
+| Achievement | Condition | Unlocks | Pays |
+|---|---|---|---|
+| Stand Up Comic | Reach the Stand tier | | +1% income |
+| By the Seaside | Reach the Van tier | | +1% income |
+| Sell Up and Ship Out | First Ascend | | +1% income |
+| Spy Who Loved Me | Serve 10 rival spies | | +1% income |
+| Fry Day Feeling | Counter a Fish Friday rush within 5 s | | +1% income |
+| Perfect Condiment | Score the top band in Condiment Timing | | +1% income |
+
+*Generated families (run forever):* threshold `n` is `FAMILY_BASE * FAMILY_STEP^n`, with each family choosing its own constants and +1% per achievement. Families: total Cash earned, highest income per second, total clicks, locations conquered, rival events countered, customers served, total Shares earned, and (from Phase 2) dimensions completed. `FAMILY_BASE = 1e6`, `FAMILY_STEP = 1000` for the Cash family; other families set their own values in config (placeholder).
+
+*Hidden jokes (Phase 1):* Cod Almighty (win a location without ever clicking), Mushy Pea Soup (let a mushy peas promotion run its full length), Wrong Sauce (reach level 100 on Grill Master before buying a Condiment Station). Pays +1% income each.
+
+Dimension 3 and later: unlock-based achievements are added in the Phase 3 update.
+
+*Traceability: seed §5, §12.6; phase map Phase 1.*
+
+---
+
+## Progression and Balance
+
+### Player Progression
+
+Location, region and dimension loops as in Prestige and Reset Mechanics. Content is detailed in full for regions 1 to 3 (Phases 1 and 2) and outlined for regions 4 to 8 (Phase 3).
+
+*Traceability: seed §2; phase map.*
+
+### Difficulty Curve
+
+There is no failure. Difficulty appears as pacing: time to win each location, region and dimension. The curve is set by the rival's `RIVAL_REGION_STEP` and `RIVAL_LOCATION_STEP`, item cost growth, and milestone multipliers, and is tuned by the harness against the balance targets above.
+
+*Traceability: seed §11.*
+
+### Economy and Resources
+
+| Currency | Source | Spent on | Horizon | Reset by |
+|---|---|---|---|---|
+| **Cash** (including dividends) | Items, clicks, conquered-location dividends, customer lumps | Items, Grill Master, dividend upgrades, Night Shift | Short | Location move (dividend % survives until dimension) |
+| **Shares** | Each conquered location, fixed per second by region tier plus dominance | Franchise tree | Medium (one dimension) | Dimension |
+| **Dimension currency** | Dimension prestige | Permanent tree | Long | Never |
+
+No fourth currency exists without a design decision. Temporary multipliers and cap lifts pay none of the three.
+
+*Traceability: seed §3.1.*
+
+---
+
+## Level Design Framework
+
+Idle games have no levels. The world map takes that role.
+
+### Level Types
+
+**Regions** are hand-made areas, each with 3 to 5 **locations**. Each location is one match against one branch of the rival chain.
+
+| # | Region | Your tier | Rival shop | Locations | Phase |
+|---|---|---|---|---|---|
+| 1 | Village Fête | Cart | Fête chip stall | 4 | 1 |
+| 2 | High Street | Stand | High street chippy | 4 | 2 |
+| 3 | Seaside Promenade | Van | Chip van | 4 | 2 |
+| 4 | Music Festival | Stall | Festival chippy | 4 | 3 |
+| 5 | Shopping Centre | Kiosk | Food-court chippy | 4 | 3 |
+| 6 | Football Ground | Concession stand | Stadium chip kiosk | 4 | 3 |
+| 7 | City Centre | Diner | Sit-down fish restaurant | 4 | 3 |
+| 8 | Nationwide | Franchise | Chain HQ (final boss: the owner) | 5 | 3 |
+
+Locations per region are config. **[ASSUMPTION D9]**
+
+### Locations and rival names (regions 1 to 3, full)
+
+One recurring chain gives the game a story arc for little extra cost: each location's rival is one of its branches, and Nationwide's boss is its owner. The rival is **Batterside**, owned by **Sir Reginald Batterby**. These are original working names. Pun names such as "The Codfather" and "Oh My Cod" are used by real shops, so **any name that is released needs a trademark check.** **[ASSUMPTION D8]**
+
+| Location | Branch | Notes |
+|---|---|---|
+| 1.1 Parish Green | Batterside Tombola Stall | Tutorial pace |
+| 1.2 Duck Pond Fair | Batterside Pond Stall | |
+| 1.3 Scout Hut Jumble | Batterside Jumble Stall | |
+| 1.4 Vicarage Garden Party | Batterside Marquee | Final location of region 1 |
+| 2.1 Market Square | Batterside Market Hatch | |
+| 2.2 Bus Station Parade | Batterside Bus Shelter Chippy | |
+| 2.3 Bank Holiday Row | Batterside Bank Holiday Special | |
+| 2.4 The Old Cinema Corner | Batterside Matinee Chippy | Final location of region 2 |
+| 3.1 Beach Car Park | Batterside Beach Van | |
+| 3.2 Crazy Golf Corner | Batterside Putting Green Chippy | |
+| 3.3 The Pier Entrance | Batterside Pier Pavilion | |
+| 3.4 Amusement Arcade | Batterside Arcade Fryer | Final location of region 3 and the Phase 2 dimension trigger |
+
+### Regions 4 to 8 (outline)
+
+Locations are named in the Phase 3 update. The chain's owner appears only at Nationwide 8.5. Each rival shop stays a branch of Batterside, and its sprite slot is listed in Asset Requirements.
+
+### Generated regions (after Nationwide)
+
+Generated regions add multipliers to existing items and no new items. `generatedMultiplier(n) = GENERATED_BASE^n` for the n-th generated region (placeholder).
+
+Names are `{venue}` chosen with the seeded RNG from a pool for the current absurdity band, so absurdity escalates:
+
+| Generated region | Absurdity band | Example venues |
+|---|---|---|
+| 1 to 5 | Plausible | Motorway Services, Retail Park, Ferry Terminal |
+| 6 to 15 | Odd | Ring Road Roundabout, Channel Tunnel Kiosk, Airport Duty Free |
+| 16 to 30 | Silly | Moon-Base Kiosk, Orbital Ring Diner |
+| 31 and later | Absurd | Lunar Kiosk, Mars Colony Canteen, Black Hole Buffet |
+
+The name pools live in data files. **[ASSUMPTION D9]**
+
+*Traceability: seed §2.1, §2.2, §12.1, §12.8, §12.9.*
+
+### Level Progression
+
+A linear map. Within a region, locations are played in order. A location is won, then the player moves on. A region's final location is beaten, then the tier-up happens. The dimension trigger is the final location of `dimensionUnlockRegion`.
+
+*Traceability: seed §2.*
+
+### Items by region (full for regions 1 to 3)
+
+Base cost in Cash, base output in Cash per second per level (placeholder). Each item's **signature effect** applies at level 1000, and it is a multiplier or rate change.
+
+| # | Item | Region unlocked | Base cost | Base output / s | Signature effect (level 1000) | Pays |
+|---|---|---|---|---|---|---|
+| 1 | Bun Tray | 1 | 10 | 0.2 | All income x1.5 (`SIG_BUN_GLOBAL`) | Cash |
+| 2 | Condiment Station | 1 | 120 | 1.5 | Customer interval x0.5 (customers appear twice as often) | Cash |
+| 3 | Second Griddle | 1 | 1,400 | 12 | `CLICK_INCOME_SHARE` x2 | Cash |
+| 4 | Tea Urn | 1 | 16,000 | 95 | Rival event duration and impact x0.5 | Cash |
+| 5 | Onion Fryer | 2 | 190,000 | 750 | `MILESTONE_SMALL` x1.25 becomes x1.30 for all items | Cash |
+| 6 | Loyalty Card Scheme | 2 | 2.3 million | 6,000 | Total dividend income x1.25 | Cash |
+| 7 | Deckchair Delivery | 3 | 28 million | 48,000 | `OFFLINE_RATE` +0.10 while this item is at 1000 | Cash |
+| 8 | Pier Pavilion Hatch | 3 | 340 million | 380,000 | Shares per second x1.5 at this location | Cash |
+| - | Grill Master (click) | 1 | 15 | click value | Every click counters active rival events | Cash |
+
+Item cost steps (about x12) and output steps (about x8) are the starting shape for the harness. They are not commitments.
+
+*Outline, regions 4 to 8:*
+
+| Region | New items (names only) |
+|---|---|
+| 4 Music Festival | Headliner Tie-in |
+| 5 Shopping Centre | Food Court Pod, Trolley Delivery |
+| 6 Football Ground | Half-Time Rush |
+| 7 City Centre | Late-Night Menu |
+| 8 Nationwide | National Supply Depot, Celebrity Endorsement |
+
+That gives 15 items plus Grill Master by Franchise tier, inside the seed's "about 12 to 16" range. Costs, outputs and signature effects are set in the Phase 3 update.
+
+*Traceability: seed §3.2, §3.4, §12.2, §12.3; phase map.*
+
+---
+
+## Art and Audio Direction
+
+### Art Style
+
+Interface first, with placeholder art (cards, icons, CSS animation). Art direction is Phase 5. Fixed art slots exist now:
+
+- one stand sprite per tier (8 hand-made tiers)
+- one rival shop sprite per region (8)
+- one customer sprite per type (5 defined)
+- map tiles
+
+**Layout:** portrait-phone first, scaling up to desktop. The main screen has your stand facing the rival chippy, the market-share bar across the top, and the item list below. **Tabs:** Map, Upgrades, Shares, Dimension, Achievements, Arcade, Settings. Phase 1 shows only the tabs it needs. **Settings:** number format; buy amount x1/x10/x100/max (once unlocked); reduced motion; sound on/off; Relaxed timing.
+
+**Tone:** British and grounded with light puns. Absurdity is reserved for generated regions and twists, so it escalates rather than starting at maximum.
+
+*Traceability: seed §1 tone, §9.*
+
+### Audio and Music
+
+None in Phase 1. Event hooks only (click, buy, milestone, win, customer, event start). Audio against those hooks comes in Phase 5.
+
+*Traceability: seed §9; phase map Phase 5.*
+
+---
+
+## Technical Specifications
+
+### Performance Requirements
+
+- **Targets (placeholder) [ASSUMPTION D14]:** the interface holds 60 frames per second during a 10-minute active session on a mid-range phone browser from 2020 or later; first load under 3 s on a 4G connection; an 8-hour offline catch-up completes in under 1 s. Measured by a Playwright performance run on a named reference device, chosen in the architecture.
+- The balance harness runs the same core headless.
+- Offline progress is calculated analytically where possible (closed-form rival curve), otherwise by a bounded stepped simulation.
+
+*Traceability: seed §10.*
+
+### Platform-Specific Details
+
+- **Stack:** TypeScript (strict), Vite. **No game engine.** UI framework (Svelte, Preact or plain DOM) and the big-number library are chosen in the architecture, with rationale.
+- **Core:** a framework-free, DOM-free module of pure state transitions `(state, dt, rng) -> state`, shared by the UI, tests and the harness.
+- **Saves:** local only. Autosave every 30 s and when the tab is hidden. Versioned schema with automatic migrations. Export and import as text or file. 3 rolling backups.
+- **Adapters:** interfaces for storage, clock, RNG, ad provider and entitlements. The web build has no ad provider and owns no entitlements.
+- **Dev tooling:** a debug panel (time skip, grant currency, set levels) excluded from release builds by a build flag; a "Copy diagnostics" button (game version plus save data).
+- **Hosting:** static build on a host of the owner's choice, no backend, no telemetry. **Mobile readiness:** avoid APIs that break inside a Capacitor WebView.
+- **Testing:** Vitest for core, Playwright for end-to-end, and the balance harness as a CLI in CI.
+- **Monetisation (Phase 4):** rewarded ads only, behind one interface; real money mobile only, with the app store as the source of truth. Local saves are never the source of truth for paid unlocks. The app store holds the purchase record and handles restore, so no backend is needed. Phase 4 work: ad provider, UK GDPR consent for personalised ads, privacy policy, a check of current store billing rules, and tuning the mini-game cooldown against ad income.
+- **Engine-specific sections:** N/A (no engine).
+- The stack, core, saves and adapter bullets above are fixed constraints carried from seed §10 for the architecture. This GDD does not design them further. Code comments follow `AGENTS.md`.
+
+*Traceability: seed §8, §10.*
+
+### Asset Requirements
+
+Placeholder art and no audio in Phases 1 to 4; the fixed slots are listed under Art Style. Engine asset pipelines and import settings: N/A.
+
+*Traceability: seed §9.*
+
+### Accessibility and Security (non-functional) **[ASSUMPTION D11]**
+
+- **Accessibility:** the browser build follows `docs/standards/accessibility-web.md` (WCAG 2.2 A and AA, plus the adopted-by-default criteria). The seed commits to keyboard play and "colour is never the only signal" (the share bar needs a numeric label or pattern). Reduced motion is a setting.
+  - **Timing gap:** customers stay about 15 s and mini-games run 30 s or less, which brings WCAG 2.2.1 Timing Adjustable and the adopted 2.2.6 into play. A **Relaxed timing** setting multiplies customer stay time and lengthens or removes mini-game time limits. It is a proposal, not a seed decision. **[ASSUMPTION D12]**
+- **Security:** OWASP ASVS 5.0.0 Level 2 per `docs/standards/security.md`. With no backend or accounts, most chapters are `n/a`, and the architecture records each with a reason. The chapters that apply: input validation (save import is untrusted input), secrets handling, and in Phase 4 ads, consent and purchases.
+- The seed's Phase 4 rule is that paid unlocks come only from the store entitlement.
+
+*Traceability: seed §8, §9, §10; `docs/standards/`.*
+
+---
+
+## Development Epics
+
+One BMAD epic set per phase. Detail is in `epics.md`.
+
+| Phase | Epic set | Playtest |
+|---|---|---|
+| 1 | Core-loop slice: 10 epics (engine, items, harness, rival, prestige, offline, saves, achievements, customers and mini-game, UI) | Internal and harness |
+| 2 | Through the first dimension (proposed 6 epics, D13) | Friends, hosted build |
+| 3 | Full hand-made game and endless content | Friends |
+| 4 | Mobile, ads, real money | Closed mobile test |
+| 5 | Art and audio direction | None |
+| 6 | Challenge runs | None |
+
+*Traceability: phase map.*
+
+---
+
+## Success Metrics
+
+Phase 1 and 2 metrics are measured by the balance harness and by playtest. No telemetry exists, so playtest data comes from friends' diagnostics copies and notes.
+
+### Technical Metrics
+
+| Metric | Target | Measured by |
+|---|---|---|
+| Harness passes Phase 1 targets (first location win, first region, stall detection, dividend band) for idle and active profiles | Pass at Phase 1 exit | Balance harness CLI in CI |
+| Harness passes Phase 2 targets including first dimension | Pass at Phase 2 exit | Balance harness CLI in CI |
+| Save round-trip and migration tests | 100% pass | Vitest in CI |
+| Non-paying, ad-free profile meets every target | Pass at every phase exit | Balance harness baseline profile |
+
+### Gameplay Metrics
+
+| Metric | Target | Measured by |
+|---|---|---|
+| First location won (active profile) | 5 to 15 min | Harness; confirmed in the Phase 1 internal playthrough |
+| First region complete | 1 to 3 h | Harness; Phase 1 playthrough |
+| First dimension (Phase 2 config) | 1 to 2 days of mixed play | Harness; friends' playtest notes |
+| Friends reaching the end of the Phase 2 build | At least 3 of the friends the owner invites (the owner sets the invite count) **[ASSUMPTION D10]** | Owner's playtest notes and diagnostics copies |
+| Phase 1 exit | All unit and end-to-end tests pass, and the owner completes a full internal playthrough of region 1 | CI; the owner's playthrough |
+
+*Traceability: seed §11. These satisfy `docs/standards/planning.md` only if the owner confirms them; that standard is written for PRDs.*
+
+---
+
+## Out of Scope
+
+- **Never (all phases):** backend, accounts, cloud saves, multiplayer, leaderboards, telemetry.
+- **Deferred:** mobile, ads and real money (Phase 4); art and audio (Phase 5); challenge runs (Phase 6).
+- **Not in Phase 1:** regions 2 and later, dimension prestige, permanent tree, twists, Condiment Timing, the Arcade tab, investor and rival spy customers.
+- **Not in the web build:** ads and real-money purchases.
+
+*Traceability: seed §13; phase map.*
+
+---
+
+## Assumptions and Dependencies
+
+### Assumptions (index)
+
+| ID | Assumption | Where |
+|---|---|---|
+| D4 | **Ascend** is a manual button unlocked by finishing `dimensionUnlockRegion` | Prestige and Reset Mechanics |
+| D6 | Shares per second formula and constants | Primary Mechanics |
+| D8 | Rival chain, owner and branch names | Level Design Framework |
+| D9 | Items, signature effects, formulas (including Dimension currency and the dividend cap), achievements, twists, customer behaviour, mini-game bands, locations per region, generated naming | Throughout |
+| D10 | Success-metric targets and the friends threshold | Success Metrics |
+| D11 | Accessibility and security standards applied to a game | Technical Specifications |
+| D12 | Keyboard bindings and a Relaxed timing setting | Controls; Accessibility |
+| D13 | The six Phase 2 epics (the phase map names none) | Development Epics; `epics.md` |
+| D14 | Performance targets (frame rate, load time, offline catch-up) and the mini-game reward bands | Performance Requirements; Mini-games |
+
+### Dependencies
+
+- The architecture picks the UI framework and the big-number library, and records the ASVS chapter table.
+- Test design with the owner finalises the harness targets.
+- Phase 4 depends on app store billing rules and UK GDPR consent requirements checked at the time.
+
+### Open items
+
+1. Owner to confirm or replace every `[ASSUMPTION]` above.
+2. Trademark check on rival names before any release.
+3. Phase 2 epics are proposed and not in the phase map.
