@@ -97,8 +97,8 @@ Evidence for the failure, from the placeholders (Bun Tray, cumulative cost and m
 
 | ID | Item | Needed by |
 |---|---|---|
-| B-1 | Rival time scale hook for the equivalence test | Story 6.1 |
-| B-2 | Definition of `currentLocationIncome` (excludes dividend lines) | Story 5.1 |
+| B-1 | Resolved: equivalence test uses a second core with `RIVAL_GROWTH * RIVAL_OFFLINE_RATE`; no production hook | Story 6.1 |
+| B-2 | Resolved: dividends are a separate line, not part of `currentLocationIncome` | Story 5.1 |
 | B-3 | `longRun` profile definition | Story 3.2 |
 
 **Test infrastructure to build once, early (Epic 1 and 3):**
@@ -161,7 +161,7 @@ Priority: **P0** blocks the core and carries a score of 6 or more with no workar
 
 | ID | Scenario | Lvl | Risk | Story |
 |---|---|---|---|---|
-| P0-17 | Equivalence: `settleOffline` agrees with `step` over the same duration (purchases off, rival time scaled, attention off) within relative 1e-9 on Cash and share, across generated states and durations to 30 days. Needs B-1. | P | R-03 | 6.1 |
+| P0-17 | Equivalence: `settleOffline` agrees with `step` over the same duration (purchases off, rival time scaled, attention off) within relative 1e-9 on Cash and share, across generated states and durations to 30 days. Uses the scaled-growth second core (B-1). | P | R-03 | 6.1 |
 | P0-18 | Rate and cap: `credited = min(awaySeconds, offlineCap)`; Cash and Shares rise by `income * offlineRate * credited`; at 7.9 h, 8 h and 40 h the gain matches the closed form and `capped` is set only past the cap | U, P | R-03 | 6.1 |
 | P0-19 | Rival advances by `RIVAL_OFFLINE_RATE * awaySeconds` for the whole absence, independent of the cap | U | R-03 | 6.1 |
 | P0-20 | No wins, no losses offline: after any absence nothing is bought, no win check runs, no location changes state, a won location stays won, `shareAfter <= shareBefore` (owner decision A-1) | P | R-04 | 6.1 |

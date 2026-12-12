@@ -52,9 +52,9 @@ inputDocuments:
 
 | ID | Blocker | Needed by | Recommended owner |
 |---|---|---|---|
-| B-1 | `step` needs a way to scale rival time, or the equivalence test cannot be written. Story 6.1 compares `settleOffline` with `step` "rival time scaled", but `step(state, dt, rng)` has no such input. Decide: an internal `rivalTimeScale` on state or config (test-only via `createCore`), or compare against the closed form directly. | Story 6.1 | Architect |
-| B-2 | Define `currentLocationIncome` precisely. Story 5.1 says dividends are `pct * currentLocationIncome` and are "a component of total income". If the base includes dividends the formula is circular. State that the base is item and click income **excluding** dividend lines, then add a test that proves it. | Story 5.1 | Architect and owner |
-| B-3 | Decide how a `longRun` profile is defined, since it feeds the level-1000 target (see R-02). Proposed: active, never moves on, `--max-sim-days 14`. | Story 3.2 | Owner |
+| B-1 | **Resolved (proposed, owner to confirm).** No production hook. The equivalence test builds a second core with `RIVAL_GROWTH * RIVAL_OFFLINE_RATE`, steps the whole absence in one call, and compares with `settleOffline` (rival at rate r for T seconds equals full rate with growth scaled by r). Cash is the step result for the credited seconds times the offline rate. | Story 6.1 | Architect |
+| B-2 | **Resolved (owner, 2026-12-12).** Dividends are a separate income line, never part of `currentLocationIncome`. Total income is location income plus dividends, and share uses the total. A test proves dividends do not feed their own base. | Story 5.1 | Owner |
+| B-3 | `longRun` profile: `active`, never presses Move on, `--max-sim-days 14`. It exists to measure the level-1000 target. Owner to confirm or change. | Story 3.2 | Owner |
 
 ### High priority: recommendation given, owner approves
 

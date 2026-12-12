@@ -1091,7 +1091,7 @@ So that moving on feels like growing a business rather than starting over.
 
 **Given** conquered locations
 **When** I derive dividend income
-**Then** each pays `dividendPct(location) * currentLocationIncome` as Cash on its own line, where `currentLocationIncome` is the income of the location the player is currently in
+**Then** each pays `dividendPct(location) * currentLocationIncome` as Cash on its own line, where `currentLocationIncome` is the income of the location the player is currently in, excluding all dividend lines (owner decision 2026-12-12: dividends never feed their own base)
 **And** the percentages add and never multiply (property test)
 
 **Given** a Move on

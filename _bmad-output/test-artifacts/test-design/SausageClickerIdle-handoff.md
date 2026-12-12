@@ -42,8 +42,8 @@ Gate for any story marked done: its P0 and P1 scenarios pass, none skipped, and 
 | Story | Add to the story file |
 |---|---|
 | 3.2 | Targets exactly as in the QA doc (nominal bounds, tolerance 0.10, idle upper bounds doubled); `requiredAtPhase1Exit` flag (H-1); `longRun` profile (B-3); `milestone-1000-reachable` target, red and reported |
-| 5.1 | State that `currentLocationIncome` excludes dividend lines (B-2) |
-| 6.1 | Resolve the rival time-scale hook for the equivalence test (B-1); add AC: `shareAfter <= shareBefore` and no location state change |
+| 5.1 | State that dividends are a separate income line, never part of `currentLocationIncome` (B-2, owner decision) |
+| 6.1 | Equivalence test uses a second core with `RIVAL_GROWTH * RIVAL_OFFLINE_RATE` (B-1); add AC: `shareAfter <= shareBefore` and no location state change |
 | 7.3 | Add AC: a synthetic v0 to v1 to v2 chain exercises the machinery before a second real version exists (H-2) |
 | 7.2 | Add AC: a fault-injecting storage adapter drives the crash test |
 
