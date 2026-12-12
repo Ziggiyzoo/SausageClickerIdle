@@ -1,0 +1,2275 @@
+---
+status: final
+stepsCompleted: [1, 2, 3, 4]
+inputDocuments:
+  - _bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/gdd.md
+  - _bmad-output/planning-artifacts/game-architecture.md
+  - docs/design/sausage-clicker-phase-map.md
+  - docs/design/sausage-clicker-seed.md
+  - _bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/decision-log.md
+  - docs/standards/planning.md
+  - docs/standards/testing.md
+  - docs/standards/accessibility-web.md
+  - docs/standards/security.md
+---
+
+# SausageClickerIdle - Epic Breakdown
+
+## Overview
+
+This document breaks Phase 1 (core-loop slice) of Sausage Clicker into epics and stories. **There is no PRD.** By the owner's instruction the GDD is the requirements document, the game architecture gives the technical constraints, and the phase map fixes Phase 1 scope, epic order and exit criteria. The seed breaks ties. Later phases appear as one-line stubs only.
+
+**Traceability.** `docs/standards/planning.md` expects stories to name a PRD goal. With no PRD, each FR names the GDD project goal it serves instead:
+
+- **G1** Ship a functional test build that tells the owner whether the loop is fun (GDD Goals and Context, goal 1).
+- **G2** Keep the whole economy modelled by a headless balance harness (goal 2).
+- **G3** Keep the mobile option open with no backend or telemetry (goal 3).
+
+**Tunables.** Acceptance criteria name config keys (for example `WIN_THRESHOLD`), never literal values. Values live in `src/data/` and are tuned by the harness.
+
+## Requirements Inventory
+
+### Functional Requirements
+
+Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Source section in brackets.
+
+**Core and economy**
+- FR1: The game state is plain data advanced by pure transitions; the same core serves the UI, tests and the harness. [Technical Specifications] (G1, G2)
+- FR2: The core steps any `dt` exactly, using one function for the live loop, background timers, offline and the harness. [Architecture D-3] (G2)
+- FR3: A seeded, serialisable RNG with named streams drives every random choice. [Architecture 6.3] (G2)
+- FR4: Items cost `BASE_COST * ITEM_COST_GROWTH^level` and produce `BASE_OUTPUT * level * milestoneMultiplier * globalMultipliers` Cash per second. Region 1 has four items: Bun Tray, Condiment Station, Second Griddle, Tea Urn. [Primary Mechanics; Items by region] (G1)
+- FR5: Grill Master is a levelled click item whose `clickValue` follows the GDD formula and pays Cash. [Grill Master] (G1)
+- FR6: Counted clicks are capped at `CLICK_CAP` per second inside the core. [Grill Master; Architecture D-10] (G1, G2)
+- FR7: Milestones apply per item level in three tiers (small, big, huge), and only the highest tier applies at a level. [Milestones] (G1)
+- FR8: Each Phase 1 item and Grill Master has its signature effect at level 1000, modelled as a multiplier or rate change. [Items by region] (G1, G2)
+- FR9: Items and Grill Master reset on location move; items unlocked by tier-up persist. [Items] (G1)
+
+**Rival and market share**
+- FR10: Rival income follows the closed-form curve `RIVAL_BASE(region, location) * exp(RIVAL_GROWTH * t)`; share is `yourIncome / (yourIncome + rivalIncome)`. [Market share] (G1)
+- FR11: A location is won when share reaches `WIN_THRESHOLD`, only while the game is running; the win is checked after every income change. [Win/Loss; Architecture 6.2] (G1)
+- FR12: After a win the **Move on** button waits for the player. The rival cannot win the location back. [Win/Loss] (G1)
+- FR13: Dominance at departure sets the starting dividend % and a Shares-rate bonus using the GDD formulas. [Market share] (G1)
+- FR14: Region 1 (Village Fête) has four locations; beating the final one triggers the region-complete achievement and an end-of-slice screen. Locations per region are config. [Level Design; phase map] (G1)
+- FR15: Rival events (Fish Friday rush, Free mushy peas promotion, Rain shower) start every `EVENT_INTERVAL` on the seeded RNG, only while the game is open and attended. [Rival events] (G1)
+- FR16: Counted clicks fill an event's counter; the event ends when the counter reaches `counterFactor * incomePerSecond`. Countering pays nothing. [Rival events] (G1)
+
+**Prestige, dividends, Shares**
+- FR17: Each conquered location pays `dividendPct * currentLocationIncome` as Cash on its own line; percentages add and never multiply. [Dividends] (G1)
+- FR18: Dividend upgrades are priced in seconds of current income (`DIVIDEND_UPGRADE_SECONDS`, `DIVIDEND_UPGRADE_GROWTH`) and capped at `DIVIDEND_CAP`. [Dividends] (G1, G2)
+- FR19: Each conquered location yields Shares per second by region tier and dominance bonus. [Shares] (G1)
+- FR20: A basic Franchise tree, bought with Shares: Sharper Tongs, Open Late, Float in the Till, Franchise Handbook. [Upgrade Trees] (G1)
+- FR21: Location move resets Cash, items and Grill Master, and keeps dividends, Shares, tree, achievements. [Prestige and Reset] (G1)
+
+**Offline**
+- FR22: On return from an absence, offline earnings use `OFFLINE_RATE` up to `OFFLINE_CAP_HOURS`, calculated in closed form. [Automation Systems; Architecture 8] (G1)
+- FR23: The rival advances at `RIVAL_OFFLINE_RATE` of the whole absence; nothing is bought, won or spawned while away. [Architecture A-1, A-3] (G1)
+- FR24: A tab that stays open earns at full rate, focused or not. Only a wake-up gap above `BACKGROUND_MAX_GAP_SECONDS` counts as away. Customers and events pause while hidden. [Architecture A-2] (G1)
+- FR25: A welcome-back summary offers a one-time ×2 on offline earnings through a mini-game, subject to `MINIGAME_COOLDOWN`. [Automation Systems] (G1)
+- FR26: A before-you-go boost (next absence only) is claimable through a mini-game. [Automation Systems] (G1)
+- FR27: A Night Shift purchase raises offline rate and cap, priced as hours of current income, until dimension reset. [Automation Systems] (G1)
+- FR28: A clock-backwards guard credits zero offline time and never lowers `highWater`. [Architecture 8.3] (G1)
+
+**Saves, settings, formats**
+- FR29: Autosave every 30 s, on hidden, on `pagehide`, and before Move on and import. [Platform-Specific Details; Architecture 9.2] (G1)
+- FR30: A versioned save schema with a migration chain and fixtures per released version. [Architecture 9.3] (G1)
+- FR31: Export and import as `SC1:` text and as a file; import validates untrusted input and previews before replacing. [Architecture 9.4] (G1)
+- FR32: Three rolling backups spaced by `BACKUP_MIN_INTERVAL`; load falls back through them and never overwrites corrupt keys silently. [Architecture 9.2] (G1)
+- FR33: Number formats Named, Scientific and Logarithmic are a player setting. [Number Balancing] (G1)
+- FR34: Settings: number format, buy amount (once unlocked), reduced motion, sound on/off, Relaxed timing; stored per device, not in the save. [Art Style; Architecture A-4] (G1)
+- FR35: A Copy diagnostics button copies game version, schema version, config hash and the save. [Platform-Specific Details] (G1)
+
+**Achievements**
+- FR36: Each achievement gives `ACHIEVEMENT_BONUS` additive income and survives resets. [Meta-Progression] (G1)
+- FR37: Phase 1 core hand-made set: Hot Off the Grill, Mustard Keen, Fête Worse Than Death, Not Today Chippy, Dividend Day, Back in Business, Regular Custom, Thousand Island (first level-1000 per item). [Meta-Progression] (G1)
+- FR37a: Phase 1 hidden joke achievements (owner decision: in scope): Cod Almighty (win a location without ever clicking), Mushy Pea Soup (let a mushy peas promotion run its full length), Wrong Sauce (reach Grill Master level 100 before buying a Condiment Station). Each pays `ACHIEVEMENT_BONUS`. [Meta-Progression] (G1)
+- FR38: Generated achievement families run forever, with thresholds `FAMILY_BASE * FAMILY_STEP^n`. [Meta-Progression] (G1)
+- FR39: Fête Worse Than Death unlocks bulk-buy ×10, ×100 and max. Not Today, Chippy unlocks the rival-event auto-counter. [Meta-Progression] (G1)
+
+**Customers and mini-games**
+- FR40: Customers appear every `CUSTOMER_INTERVAL`, stay about 15 s, and each has a free and a bigger reward. Phase 1 types: Food critic, Bulk order. [Customers] (G1)
+- FR41: The bigger reward comes from a mini-game, with `MINIGAME_COOLDOWN` and `MINIGAME_REWARD_CAP`. Customers never pay permanent progress. [Customers] (G1)
+- FR42: One shared `MiniGame` interface; time moves only through `step(dtMs)`; the host enforces the 30 s limit and pauses on blur or hide. [Mini-games; Architecture 11] (G1)
+- FR43: Sausage Catch: 30 s, seeded, playable by mouse, touch or keyboard; score maps to reward bands and the lowest band is always paid. [Mini-games] (G1)
+
+**Platform, dev tooling, UI**
+- FR44: Platform adapters for storage, clock, RNG, lifecycle and frame scheduler; no ad provider and no entitlements in the web build. [Platform-Specific Details; Architecture 5.2] (G3)
+- FR45: A debug panel (time skip, grant currency, set levels) exists in dev builds only and flags the run `debugUsed`. [Architecture 10] (G2)
+- FR46: A headless balance harness CLI runs the real core with a bot player for idle, active, baseline (and mixed, longAbsence) profiles, reports pacing, and exits with a code CI can gate on. [Balance harness; Architecture 13] (G2)
+- FR47: Portrait-first UI shell; Phase 1 shows only the tabs it needs. [Art Style] (G1)
+- FR48: Full play by keyboard, and the share bar carries a numeric label. [Controls; Accessibility] (G1)
+
+### NonFunctional Requirements
+
+- NFR1 (performance): 60 fps during a 10-minute active session on a mid-range phone browser from 2020 or later. CI gates on desktop Chromium with 4× CPU throttle; the owner checks a real phone at Phase 1 exit. [D14; Architecture 7.4]
+- NFR2 (performance): first load under 3 s on 4G; web bundle under 150 kB gzip. [D14; Architecture A-8]
+- NFR3 (performance): an 8-hour offline catch-up completes in under 1 s. [D14]
+- NFR4 (accessibility): WCAG 2.2 A and AA plus the adopted-by-default criteria, per `docs/standards/accessibility-web.md`; axe checks on every tab. Timing Adjustable (2.2.1) is met through the Relaxed timing setting. [Accessibility and Security]
+- NFR5 (accessibility): colour is never the only signal; reduced motion honoured by setting and `prefers-reduced-motion`. [Seed §9]
+- NFR6 (security): OWASP ASVS 5.0.0 Level 2 per `docs/standards/security.md`. Applicable chapters: V1, V2, V3, V5, V12, V13, V14 (light), V15, V16 (light). [Architecture 15]
+- NFR7 (determinism): the same seed, config and actions give an identical state; the harness self-checks determinism. [Architecture 12, 13]
+- NFR8 (privacy): no backend, accounts, telemetry or network calls after load. [Out of Scope]
+- NFR9 (balance): the non-paying, ad-free baseline profile meets every target. [Success Metrics]
+- NFR10 (balance): targets are first location win in the active profile's range, first region complete range, stall ratio at most 3× the previous comparable stage, dividends 10–40% of income in the middle third of a region (targets in `data/targets/`, placeholders until test design with the owner). [Number Balancing]
+- NFR11 (testing): Vitest for core, Playwright for end-to-end, the harness in CI; ATDD per `AGENTS.md`. [Technical Specifications; `docs/standards/testing.md`]
+- NFR12 (portability): avoid APIs that break inside a Capacitor WebView. [Technical Specifications]
+- NFR13 (language): UK English in prose, American English in code. [`AGENTS.md`]
+
+### Additional Requirements
+
+From `game-architecture.md`.
+
+- AR1: **No starter template.** Greenfield TypeScript (strict) + Vite + Preact 11. The first story of Epic 1 scaffolds the project and the `make` targets. [D-1]
+- AR2: Module layout `core, data, runtime, minigames, sim, platform, ui, debug, app` with import rules enforced by ESLint `no-restricted-imports` and dependency-cruiser; core bans `window`, `document`, `Date`, `Math.random` and timers. [D-8, 5.1]
+- AR3: Big numbers through the `core/big` facade over break_infinity.js 2.2.0, `encodeBig`/`decodeBig` for saves, and a conformance suite also run against break_eternity.js. [D-2, 4]
+- AR4: Config is TypeScript in `data/`, validated by valibot at boot; harness overrides through `--set` and `--config`; `configHash` stamped on saves and reports. [D-12, 6.5]
+- AR5: sfc32 RNG seeded through splitmix32, named streams, serialised in state. [6.3]
+- AR6: Fixed 100 ms shell tick; store snapshot at most 10 Hz; hidden tabs switch to a 1 s timer. [D-3, D-4, 7]
+- AR7: `GameState` is plain data; derived values are never stored; transient `outbox` for audio hooks and toasts. [6.1]
+- AR8: Click cap is a token bucket on simulation time with `CLICK_BURST`. [6.4]
+- AR9: Save envelope, key layout, write order, time-spaced backups, `highWater`. [9]
+- AR10: Settings live in a separate key `sc:settings`. [9.1]
+- AR11: The debug panel is dynamically imported behind `__DEBUG__`; `scripts/check-release-bundle.sh` fails the release build if the sentinel `__SC_DEBUG_PANEL__` appears. [10]
+- AR12: Harness is a Node CLI using type stripping (`erasableSyntaxOnly`), with `tsx` as the fallback. Event-driven virtual time, pluggable `BotPolicy`, versioned JSON and Markdown report, exit codes 0 to 3. [13]
+- AR13: Harness CI step: `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5`; non-zero exit fails `integration`. [13.6]
+- AR14: Playwright with axe: a keyboard-only test plays a location to Move on. [12, 16]
+- AR15: `migrate` and `seed` become documented no-ops, and `integration` grows from a build-and-boot smoke test (Story 1.1) to "harness plus Playwright". The exception to `docs/standards/testing.md` is approved by the owner, who applies the wording. [18]
+- AR16: `dependabot.yml` and `public/_headers` are drafted as complete files under `docs/proposed-ci/` (owner decision), mirroring their target paths, for the owner to copy into place. `ci.yaml` and `toolchain.env` already match the architecture. Agents cannot edit `.github/workflows/`. [18; `AGENTS.md`]
+- AR17: `innerHTML`, `dangerouslySetInnerHTML`, `eval` and `new Function` are banned by lint. [15]
+
+### UX Design Requirements
+
+No UX document exists. UX requirements are taken from the GDD (Art Style, Controls) and architecture §16:
+
+- UX-DR1: Main screen: your stand facing the rival, a share bar across the top, the item list below. Portrait first, scaling to desktop.
+- UX-DR2: Tabs for Phase 1 features only. Phase 1 has Map, Upgrades, Shares, Achievements and Settings. The Dimension and Arcade tabs are hidden.
+- UX-DR3: Keyboard map in one table (`ui/input/keymap.ts`): Space or Enter clicks, digits 1–9 buy items, a key cycles buy amount. Bindings are proposed (assumption D12) and need owner confirmation.
+- UX-DR4: Share bar is `role="progressbar"` with `aria-valuenow` and a numeric label.
+- UX-DR5: Customers are announced through a polite `aria-live` region and can be opened by keyboard.
+- UX-DR6: Mini-game views have instructions text, a Paused overlay with a resume button, and an on-screen button set for touch.
+- UX-DR7: Welcome-back summary shows how far the rival pulled ahead.
+- UX-DR8: End-of-slice screen after region 1's final location.
+- UX-DR9: "DEBUG BUILD" strip on dev builds.
+
+### FR Coverage Map
+
+FR1: Epic 1 - Pure-transition core
+FR2: Epic 1 - Exact stepping for any dt
+FR3: Epic 1 - Seeded RNG streams
+FR4: Epic 2 - Four region 1 items
+FR5: Epic 2 - Grill Master click value
+FR6: Epic 2 - Core click cap
+FR7: Epic 2 - Three milestone tiers
+FR8: Epic 2 - Signature effects
+FR9: Epic 4 - Location-move reset of Cash, items and Grill Master (owner approved the move from Epic 5)
+FR10: Epic 4 - Closed-form rival and share
+FR11: Epic 4 - Win check after income changes
+FR12: Epic 4 - Move on
+FR13: Epic 4 - Dominance
+FR14: Epic 4 - Region 1 locations and progression (achievement in Epic 8, end-of-slice screen in Epic 10)
+FR15: Epic 4 - Rival events
+FR16: Epic 4 - Event click counters
+FR17: Epic 5 - Additive dividends
+FR18: Epic 5 - Dividend upgrades
+FR19: Epic 5 - Shares
+FR20: Epic 5 - Franchise tree
+FR21: Epic 5 - What a location move keeps (dividends, Shares, tree, achievements)
+FR22: Epic 6 - Offline rate and cap
+FR23: Epic 6 - Rival offline time
+FR24: Epic 6 - Open tabs run at full rate
+FR25: Epic 6 - Welcome-back x2 (mini-game stubbed, wired in Epic 9)
+FR26: Epic 6 - Before-you-go boost (mini-game stubbed, wired in Epic 9)
+FR27: Epic 6 - Night Shift
+FR28: Epic 6 - Clock-backwards guard
+FR29: Epic 7 - Autosave
+FR30: Epic 7 - Versioned schema and migrations
+FR31: Epic 7 - Export and import
+FR32: Epic 7 - Three backups
+FR33: Epic 7 - Number formats
+FR34: Epic 7 - Settings
+FR35: Epic 7 - Copy diagnostics
+FR36: Epic 8 - Achievement bonus
+FR37: Epic 8 - Core hand-made set
+FR37a: Epic 8 - Hidden jokes
+FR38: Epic 8 - Generated families
+FR39: Epic 8 - Bulk-buy and auto-counter unlocks
+FR40: Epic 9 - Food critic and Bulk order
+FR41: Epic 9 - Mini-game reward route
+FR42: Epic 9 - MiniGame interface and host
+FR43: Epic 9 - Sausage Catch
+FR44: Epic 1 - Platform adapters
+FR45: Epic 3 - Debug panel
+FR46: Epic 3 - Balance harness and CI
+FR47: Epic 10 - Portrait-first shell
+FR48: Epic 10 - Keyboard play and share bar label
+
+NFRs and architecture requirements apply across epics. Epic 1 carries AR1-AR8 (scaffold, lint rules, big numbers, config, RNG, loop). Epic 3 carries AR11-AR13, AR15 and AR16. Epic 7 carries AR9 and AR10. Epic 10 carries AR14 and the UX-DRs. NFR1-NFR3 are verified in Epic 10 (NFR3 also in Epic 6).
+
+## Epic List
+
+Phase 1 epics follow the phase map's order. The harness (Epic 3) sits straight after items so every later story is validated by it.
+
+### Epic 1: Core engine
+The owner can run a deterministic, headless game core and a bare shell on a clean checkout, with all lint, type and test gates working.
+**FRs covered:** FR1, FR2, FR3, FR44
+
+### Epic 2: Items, Grill Master and milestones
+A player can click Grill Master, buy the four region 1 items and see milestones multiply their income, with the click cap enforced in the core.
+**FRs covered:** FR4, FR5, FR6, FR7, FR8
+
+### Epic 3: Balance harness, debug panel and CI
+The owner can run a bot through the real core, read a pacing report, skip time in dev builds, and have CI fail on a balance regression.
+**FRs covered:** FR45, FR46
+
+### Epic 4: Rival, market share and rival events
+A player competes with the chippy: share rises and falls, a location is won at `WIN_THRESHOLD`, Move on advances through region 1, and rival events can be countered by clicking.
+**FRs covered:** FR9, FR10, FR11, FR12, FR13, FR14, FR15, FR16
+
+### Epic 5: Location prestige, dividends, Shares and Franchise tree
+Conquered locations keep paying through dividends and Shares, and the player spends Shares on the basic Franchise tree.
+**FRs covered:** FR17, FR18, FR19, FR20, FR21
+
+### Epic 6: Offline progress
+A player who leaves earns offline income, returns to a welcome-back summary, and can boost it, while open tabs keep earning.
+**FRs covered:** FR22, FR23, FR24, FR25, FR26, FR27, FR28
+
+### Epic 7: Saves, settings and number formatting
+A player keeps their progress across sessions, can move it between devices, recover from corruption, and choose how numbers look.
+**FRs covered:** FR29, FR30, FR31, FR32, FR33, FR34, FR35
+
+### Epic 8: Achievements
+A player earns permanent bonuses and QoL unlocks, including bulk-buy and the rival-event auto-counter.
+**FRs covered:** FR36, FR37, FR37a, FR38, FR39
+
+### Epic 9: Customers, mini-game interface and Sausage Catch
+Customers visit and offer rewards; the player plays Sausage Catch for the bigger reward, and the welcome-back and before-you-go claims use it.
+**FRs covered:** FR40, FR41, FR42, FR43
+
+### Epic 10: UI shell and polish
+A player can play all of region 1 in a portrait-first, keyboard-accessible interface and reach the end-of-slice screen.
+**FRs covered:** FR47, FR48 (plus the end-of-slice screen from FR14 and the welcome-back screen, UX-DR7, from Epic 6)
+
+### Later phases (stubs, no stories)
+- **Phase 2:** regions 2 and 3, dimension prestige, permanent tree, twists, Condiment Timing and Arcade, investor and rival spy, hosted playtest build.
+- **Phase 3:** regions 4 to 8, generated regions and twists, Order Memory, full achievements, full balance pass.
+- **Phase 4:** Capacitor mobile, rewarded ads, real-money offline boost, UK GDPR consent.
+- **Phase 5:** art direction and audio.
+- **Phase 6:** challenge runs.
+
+**Note on Epics 1 and 3.** Neither is player-facing. The phase map fixes them, so they are kept, and their user is the owner (and every later story depends on them). Epic 1 does not build features beyond the core and its gates.
+
+## Open Items (owner decisions pending)
+
+Collected here so a fresh session can see them. Update the status column as items close.
+
+| # | Item | Where | Decision or action needed | Status |
+|---|---|---|---|---|
+| 1 | Grill Master level-1000 effect | Story 2.5, 4.6 | Decided: `counterStrength` multiplied by `SIG_GM_COUNTER`. Placeholder value to be set in config; the GDD's Items table row still needs updating. | Decided |
+| 2 | Auto-counter strength | Story 8.5 | Decided: `AUTO_COUNTER_RATE` in equivalent clicks per second, placeholder 2, tuned by the harness. | Decided (placeholder) |
+| 3 | Customer type weights | Story 9.1 | Decided: `CUSTOMER_WEIGHT_CRITIC` and `CUSTOMER_WEIGHT_BULK`, placeholder 50 and 50, tuned by the harness. | Decided (placeholder) |
+| 4 | Keyboard bindings | Story 10.4 | Decided: confirmed as proposed, cycle-buy-amount key is `B`. | Decided |
+| 5 | Balance targets in `data/targets/phase1.ts` are placeholders from the GDD. | Stories 3.2, 4.x, 5.2, 10.8 | Finalise at test design, before the Phase 1 exit. | Deferred |
+| 6 | Exception to `docs/standards/testing.md`: `migrate` and `seed` exit 0 as documented no-ops, and `integration` is a build-and-boot smoke test from Story 1.1. | Story 1.1, 3.4 | Approved. The owner adds the wording from `docs/proposed-ci/testing-standard-exception.md` to the standard, and copies `dependabot.yml` and `_headers` from `docs/proposed-ci/` when Story 3.4 drafts them. `ci.yaml` and `toolchain.env` already match. | Approved, owner to apply |
+| 7 | Reference phone for the performance check | Story 10.7 | Decided: iPhone SE (3rd generation), Safari. The proxy throttle is calibrated against it at the Phase 1 exit check. The GDD and architecture still say "mid-range Android"; they need the same update. | Decided |
+
+**Process notes**
+- There is no PRD. The GDD is the requirements document (owner instruction), and FRs cite GDD goals G1 to G3.
+- Moving FR9 (reset on Move on) from Epic 5 to Epic 4 was approved by the owner.
+- Hidden joke achievements, Relaxed timing and the keep-playing option after the end-of-slice screen were added to scope by the owner.
+
+## Epic 1: Core engine
+
+The owner can run a deterministic, headless game core and a bare shell on a clean checkout, with every lint, type and test gate working. Serves G1, G2 and G3. Carries AR1-AR8, NFR7, NFR11, NFR12 and NFR13.
+
+**Definition of done (every story in this epic):** `scripts/toolchain-check.sh` and `make lint unit` pass; each new test was seen failing before the code made it pass. Nothing here affects balance, so no harness run is required until Epic 3 exists.
+
+### Story 1.1: Project scaffold and quality gates
+
+As the owner,
+I want a TypeScript (strict), Vite and Preact project whose `make lint` and `make unit` really run,
+So that every later story is checked from its first push.
+
+**Serves:** AR1, AR2, AR17, NFR11. **ASVS:** 1.3.2, 3.2.2, 15.1.2.
+
+**Acceptance Criteria:**
+
+**Given** a clean checkout
+**When** I run the install command and `make lint unit`
+**Then** both run real checks (`tsc --noEmit` strict, ESLint, dependency-cruiser, format check, Vitest) and exit 0
+**And** the `TODO` rows for install and build in `AGENTS.md` are replaced with the real commands
+
+**Given** a file in `src/core` that imports `src/ui`, or uses `document`, `Date`, `setTimeout` or `Math.random`
+**When** I run `make lint`
+**Then** it fails and names the rule
+**And** one test fixture per rule proves that each rule fires
+
+**Given** any file under `src/` that uses `innerHTML`, `dangerouslySetInnerHTML`, `eval` or `new Function`
+**When** I run `make lint`
+**Then** it fails
+
+**Given** `make migrate` and `make seed`
+**When** they run
+**Then** they exit 0 and print "no database in this product", as documented no-ops under the owner-approved exception to `docs/standards/testing.md`
+**And** `docs/proposed-ci/testing-standard-exception.md` holds the wording the owner adds to that standard
+
+**Given** `make integration`
+**When** it runs
+**Then** it builds the production bundle and runs a smoke test that serves it and asserts that `index.html` and its entry script load with status 200
+**And** it fails if the build or the smoke test fails, so it never passes without running a check (Epic 3 adds the harness and Epic 10 adds Playwright)
+
+**Given** a production build
+**When** the app loads
+**Then** it renders a placeholder shell from `app/main.ts` with no console errors
+
+**Given** the PR
+**When** it is opened
+**Then** the lockfile is committed, new dependencies are listed under "New dependencies", and the `break_infinity.js` release-inactivity note is included
+
+### Story 1.2: Big-number facade and codec
+
+As the owner,
+I want all currency maths behind one `Big` facade with a lossless save codec,
+So that no code imports the library directly and it can be swapped.
+
+**Serves:** AR3. **ASVS:** 2.2.1, 15.1.2.
+
+**Acceptance Criteria:**
+
+**Given** `core/big`
+**When** other code needs `Big`
+**Then** it imports only from `core/big`
+**And** a lint fixture shows that importing `break_infinity.js` or `break_eternity.js` elsewhere fails
+
+**Given** any finite `Big` value
+**When** it goes through `encodeBig` then `decodeBig`
+**Then** the result is exactly equal
+**And** a property test (fast-check) covers exponents up to 1e6, and `toString()` is never used for saves
+
+**Given** the conformance suite
+**When** it runs
+**Then** the same round-trip, monotonicity, `add` associativity (within epsilon) and `pow`/`log10` inverse properties pass against both libraries
+
+**Given** a malformed or non-finite string
+**When** `decodeBig` is called
+**Then** it throws a typed error and never returns NaN
+
+### Story 1.3: Config schema, data modules and validation
+
+As the owner,
+I want every tunable to live in typed data files that are validated at boot,
+So that a bad number fails loudly and the harness can override it.
+
+**Serves:** AR4. **ASVS:** 2.1.1, 2.2.1.
+
+**Acceptance Criteria:**
+
+**Given** `data/balance.ts` and the `core/config` valibot schema
+**When** `createCore(config)` runs
+**Then** it validates once and throws `ConfigError` carrying the failing path for negative costs, unordered milestone tiers, an unknown item ID in a region, or a probability outside [0, 1]
+
+**Given** the keys in the GDD "Balance constants" table
+**When** I search `src/` outside `data/`
+**Then** no tunable appears as a literal
+**And** a unit check lists the keys and asserts each is read from config
+
+**Given** overrides (`KEY=value` pairs or a JSON file)
+**When** they are merged onto the shipped config
+**Then** the result is re-validated, and an invalid override is reported with its key
+
+**Given** the same final config
+**When** `configHash` is computed from its canonical JSON
+**Then** the hash is identical across runs and changes when any value changes
+
+**Given** the config
+**When** it is loaded
+**Then** `TICK_MS`, `MAX_STEPS_PER_FRAME`, `PUBLISH_MS`, `BACKGROUND_MAX_GAP_SECONDS` and `MAX_BOUNDARIES_PER_STEP` exist
+
+### Story 1.4: Seeded RNG with named streams
+
+As the owner,
+I want a serialisable seeded RNG with independent named streams,
+So that runs reproduce and unrelated systems do not disturb each other.
+
+**Serves:** FR3, AR5, NFR7.
+
+**Acceptance Criteria:**
+
+**Given** a seed
+**When** two RNG bundles are created from it
+**Then** every stream (`events`, `customers`, `minigame`, `generation`, `bot`) yields identical sequences in both
+
+**Given** extra draws on one stream
+**When** I read another stream
+**Then** the other stream's sequence is unchanged
+
+**Given** a stream's four state words saved and restored
+**When** I continue drawing
+**Then** the sequence continues exactly as if it had never been saved
+
+**Given** a large sample with a fixed seed
+**When** I check the output distribution
+**Then** it passes a basic uniformity check
+
+**Given** any use of `Math.random` under `src/`
+**When** I run `make lint`
+**Then** it fails
+
+### Story 1.5: Game state and exact stepping
+
+As the owner,
+I want a pure `step(state, dt, rng)` that is exact for any `dt`,
+So that the live loop, background timers, offline and the harness all use one function.
+
+**Serves:** FR1, FR2, AR7, NFR7.
+
+**Acceptance Criteria:**
+
+**Given** `initialState(config, seed)` deep-frozen
+**When** `step` runs
+**Then** nothing throws and the original object is unchanged
+
+**Given** a state with scheduled boundaries
+**When** `step` runs with a `dt` spanning several of them
+**Then** each fires in order at its own time
+**And** at most `MAX_BOUNDARIES_PER_STEP` fire per call, with the remainder of `dt` carried to the next call
+
+**Given** the same seed, config and action list
+**When** run twice
+**Then** the final states are identical
+
+**Given** a purchase-free run
+**When** one 60 s step is compared with 600 steps of 100 ms
+**Then** results match within a relative error of 1e-9 (property test)
+
+**Given** `derive(state, ctx)` called twice on an unchanged revision
+**When** the second call runs
+**Then** it returns the memoised result, and `GameState` holds no derived values
+
+**Given** `step` raises an event for the outside world
+**When** the state is serialised
+**Then** the event sits in `state.outbox`, is excluded from the serialised form, and `drainOutbox` returns it once
+
+**Given** any code path
+**When** time advances
+**Then** it advances only through `step`
+
+### Story 1.6: Platform ports and adapters
+
+As the owner,
+I want adapter interfaces for storage, clock, RNG, lifecycle and frame scheduling, with web and in-memory implementations,
+So that the shell can be tested without a browser.
+
+**Serves:** FR44, NFR12.
+
+**Acceptance Criteria:**
+
+**Given** `core/ports`
+**When** I inspect the build
+**Then** it contains `StorageAdapter`, `Clock`, `RngFactory`, `Lifecycle`, `FrameScheduler`, `AdProvider` and `Entitlements` as types only
+
+**Given** the web build
+**When** it boots
+**Then** no ad provider is registered and `Entitlements.owned` returns false for every SKU
+
+**Given** the web `StorageAdapter`
+**When** `write` is called
+**Then** `localStorage.setItem` has already run synchronously before the promise is returned (tested with a spy)
+**And** `navigator.storage.persist()` is called once
+
+**Given** the in-memory adapters and a fake clock
+**When** a test runs
+**Then** `wallNow` and `monotonicNow` move only when the test advances them
+
+**Given** the PR
+**When** it is opened
+**Then** it records a short Capacitor WebView compatibility checklist for the APIs used
+
+### Story 1.7: Runtime loop and store
+
+As the owner,
+I want a DOM-free shell that drives the core at a fixed tick and publishes snapshots,
+So that gameplay can be tested with a fake clock.
+
+**Serves:** FR2, AR6.
+
+**Acceptance Criteria:**
+
+**Given** the frame loop with a fake clock
+**When** time advances by multiples of `TICK_MS`
+**Then** `core.step` runs per tick
+**And** a stall longer than `MAX_STEPS_PER_FRAME` ticks is absorbed by one larger exact step with no state lost
+
+**Given** the store
+**When** the state changes
+**Then** subscribers receive a snapshot at most once per `PUBLISH_MS`, and immediately after a dispatched action
+**And** nothing is published if the revision is unchanged
+
+**Given** an action
+**When** it is dispatched
+**Then** the runtime steps the core to the current time first, then applies the action
+
+**Given** the page becomes hidden
+**When** `Lifecycle.onHidden` fires
+**Then** the loop switches to a 1 s timer and `attention` is false
+**And** on becoming visible the loop resumes with `attention` true
+**And** a hidden run earns the same as a visible one over the same monotonic time
+
+**Given** live play
+**When** the system wall clock is edited
+**Then** nothing changes, because the loop uses the monotonic clock only
+
+## Epic 2: Items, Grill Master and milestones
+
+A player can click Grill Master, buy the four region 1 items and watch milestones multiply income, with the click cap enforced in the core. Serves G1 and G2. Carries AR8 and NFR7.
+
+**Definition of done (every story in this epic):** the Epic 1 gates, plus a unit test for each formula. These stories set economy numbers but run before the harness exists; Story 3.2 is the first harness run to cover every Epic 2 formula, and its income-curve target must pass before Epic 3 closes.
+
+### Story 2.1: Buy items and earn Cash
+
+As a player,
+I want to buy the four region 1 items and earn Cash from them every second,
+So that my sausage business grows without clicking.
+
+**Serves:** FR4, G1.
+
+**Acceptance Criteria:**
+
+**Given** the config items Bun Tray, Condiment Station, Second Griddle and Tea Urn
+**When** the core loads
+**Then** each has `baseCost` and `baseOutput` read from config
+**And** `START_CASH` is a config key
+
+**Given** an item at level `L`
+**When** I derive its cost
+**Then** it equals `baseCost * ITEM_COST_GROWTH^L`
+
+**Given** enough Cash
+**When** I apply `{type:'buy', item}`
+**Then** the cost is deducted, the level rises by one and the new state is returned
+
+**Given** too little Cash or an unknown item ID
+**When** I buy
+**Then** the state is unchanged and the action reports `insufficient` or `unknown` (ASVS 2.2.1)
+
+**Given** items with levels
+**When** the core steps for `dt` seconds with no boundary in between
+**Then** Cash rises by `sum(baseOutput * level) * dt`, with multipliers excluded at this story
+
+**Given** a property test
+**When** it runs
+**Then** cost is strictly increasing in level and an unaffordable buy never changes the state
+
+### Story 2.2: Grill Master click item
+
+As a player,
+I want to click Grill Master and level it up,
+So that active play earns Cash faster.
+
+**Serves:** FR5, G1.
+
+**Acceptance Criteria:**
+
+**Given** Grill Master at level `L`
+**When** I derive `clickValue`
+**Then** it equals `CLICK_FLAT * (1 + CLICK_FLAT_PER_LEVEL * L) * clickMultipliers + CLICK_INCOME_SHARE * incomePerSecond`
+
+**Given** `apply({type:'click'})` with a token available
+**When** it runs
+**Then** Cash rises by `clickValue` and the click counter rises by one
+
+**Given** Grill Master's `baseCost`
+**When** I buy a level
+**Then** the same cost formula as items applies, through the same purchase action
+
+**Given** the state
+**When** it is serialised
+**Then** click counters are plain data and no derived value is stored
+
+**Given** a click while no rival event exists
+**When** it is applied
+**Then** it has no effect on events (event counters arrive in Epic 4)
+
+### Story 2.3: Core-enforced click cap
+
+As the owner,
+I want counted clicks capped in the core,
+So that auto-clickers and held keys cannot distort balance or achievements.
+
+**Serves:** FR6, AR8, NFR7. **ASVS:** 2.3.2, 2.4.1.
+
+**Acceptance Criteria:**
+
+**Given** a token bucket on simulation time
+**When** I idle and then click rapidly
+**Then** at most `CLICK_BURST` clicks count at once and tokens refill at `CLICK_CAP` per second
+
+**Given** a click with no token
+**When** I apply it
+**Then** the state is unchanged: no Cash, no counter progress, no achievement progress
+
+**Given** `apply` driven at 10,000 clicks per second for a simulated minute
+**When** I count the counted clicks
+**Then** the total is at most `CLICK_CAP * 60 + CLICK_BURST`
+
+**Given** `{type:'clickBatch', count, window}`
+**When** it runs
+**Then** it resolves through the same bucket and equals the same clicks dispatched one by one at evenly spaced times
+
+**Given** the runtime advances the core to "now" before every click
+**When** a script sends 1000 key events per second
+**Then** counted clicks stay at or below `CLICK_CAP` per second
+
+**Given** `clickCapMultiplier`
+**When** it is derived
+**Then** it defaults to 1 and is read through `derive` for later epics
+
+### Story 2.4: Milestone tiers
+
+As a player,
+I want milestone bonuses at levels 10, 100 and 1000,
+So that buying levels feels rewarding.
+
+**Serves:** FR7, G1.
+
+**Acceptance Criteria:**
+
+**Given** an item or Grill Master at level `L`
+**When** I derive its milestone tier
+**Then** only the highest applies: a multiple of 1000 is Huge, a multiple of 100 not of 1000 is Big, a multiple of 10 not of 100 is Small
+
+**Given** levels 10 to 90, 100 and 1000
+**When** I derive the tier
+**Then** they are Small, Big (not Small) and Huge (not Big, not Small)
+
+**Given** `milestoneMultiplier(item, L)`
+**When** it is computed
+**Then** it equals `MILESTONE_SMALL^nSmall * MILESTONE_BIG^nBig` over the milestones reached
+**And** each Big milestone also multiplies all income by `MILESTONE_BIG_GLOBAL`
+
+**Given** a level crossing a milestone
+**When** it is bought
+**Then** a `milestone` event goes to the outbox and income is recomputed on the same revision
+
+**Given** a bulk jump across several milestone levels
+**When** it is applied
+**Then** every crossed milestone counts
+
+**Given** a fast-check test
+**When** it runs
+**Then** the tier rule and multiplier agree with a straightforward reference implementation
+
+### Story 2.5: Signature effects at level 1000
+
+As a player,
+I want each Phase 1 item to have a distinct signature effect at level 1000,
+So that the rarest milestones feel special.
+
+**Serves:** FR8, G1, G2.
+
+**Acceptance Criteria:**
+
+**Given** Bun Tray at level 1000
+**When** I derive income
+**Then** all income is multiplied by `SIG_BUN_GLOBAL`
+
+**Given** Second Griddle at level 1000
+**When** I derive `CLICK_INCOME_SHARE`
+**Then** the effective value is doubled
+
+**Given** Condiment Station at level 1000
+**When** I derive the customer interval
+**Then** it is halved (consumed in Epic 9)
+
+**Given** Tea Urn at level 1000
+**When** I derive rival event duration and impact
+**Then** both are halved (consumed in Epic 4)
+
+**Given** Grill Master at level 1000
+**When** I derive `counterStrength`
+**Then** it is multiplied by `SIG_GM_COUNTER` (owner decision; consumed in Epic 4)
+
+**Given** an item below level 1000
+**When** I derive any signature value
+**Then** it is the neutral value
+
+**Given** the config
+**When** a signature effect is defined
+**Then** it is a multiplier or rate change on an existing number, read from config, so the harness can model it
+**And** a unit test sets the level directly in test state to check each effect
+
+## Epic 3: Balance harness, debug panel and CI
+
+The owner can run a bot through the real core, read a pacing report, skip time in dev builds, and have CI fail on a balance regression. Serves G2. Carries AR11-AR13, AR15, AR16, NFR7, NFR9 and NFR10.
+
+**Definition of done (every story in this epic):** the Epic 1 gates. The harness is built against items and clicks first because the rival does not exist yet. Its stages and targets are data, so Epics 4 and 5 add the location, region and dividend-band targets as they land, and Epic 6 adds the `mixed` and `longAbsence` profiles.
+
+### Story 3.1: Harness CLI over the real core
+
+As the owner,
+I want a CLI that runs a bot through the real core in virtual time and reports pacing,
+So that I can check the economy before I play it.
+
+**Serves:** FR46, AR12, NFR7, NFR9.
+
+**Acceptance Criteria:**
+
+**Given** Node pinned by `toolchain.env`
+**When** I run `node src/sim/cli.ts run --profile idle,active --seeds 1-5 --phase 1`
+**Then** TypeScript runs directly through type stripping
+**And** if `erasableSyntaxOnly` or `.ts` import extensions cause friction, `tsx` is pinned as a devDependency and the PR records why
+
+**Given** the `paybackPolicy`
+**When** it decides
+**Then** it buys the purchase with the lowest `cost / Δincome`, counting the next milestone when it is within `MILESTONE_LOOKAHEAD` levels
+**And** a unit test shows that a milestone-gated item is chosen
+
+**Given** virtual time
+**When** the bot waits to afford a target
+**Then** one exact `core.step` jumps there, up to `HARNESS_MAX_JUMP` while customers or events are possible
+**And** wall-clock cost scales with decisions, not virtual seconds
+
+**Given** the `active` profile
+**When** it clicks at its profile rate
+**Then** the clicks go through the real bucket, so a rate above `CLICK_CAP` is truncated to it
+
+**Given** a finished run
+**When** the report is written
+**Then** it carries `reportVersion`, `meta` (game version, `configHash`, node, seed, profile, phase), `stages`, log-spaced `samples` (Big values through `encodeBig`) and `verdict`, as JSON and Markdown
+**And** `--summary` appends the Markdown to `$GITHUB_STEP_SUMMARY`
+
+**Given** the first seed
+**When** it runs twice
+**Then** the reports must match, or the CLI exits 3
+
+**Given** a bad flag, an invalid override or a schema failure
+**When** I run the CLI
+**Then** it exits 2
+**And** a target failure exits 1, a fault or non-finite state exits 3, and all targets passing exits 0
+
+**Given** `--set KEY=value` or `--config overrides.json`
+**When** the CLI starts
+**Then** the overrides merge onto the shipped config and revalidate
+
+### Story 3.2: Targets, stall detection and the compare command
+
+As the owner,
+I want pass and fail targets held as data, with stall detection and report comparison,
+So that a balance change fails loudly and I can see what moved.
+
+**Serves:** FR46, NFR10.
+
+**Acceptance Criteria:**
+
+**Given** `data/targets/phase1.ts`
+**When** the harness loads it
+**Then** each target is typed as a range, a ratio limit or a band over a window, with values held as config or data (placeholders until test design with the owner)
+**And** no target value appears as a literal in `src/sim`
+
+**Given** the stage list is data-driven
+**When** a stage has no producer yet
+**Then** it is reported as `not-yet-available` and does not fail the run
+**And** `firstPurchase` and an income-curve stage exist now, with location, region and dividend-band stages added in Epics 4 and 5
+
+**Given** two comparable stages
+**When** the second takes longer than the stall ratio (a config key) times the first
+**Then** the run fails with the stall rule and exit code 1
+
+**Given** `--max-sim-days`
+**When** a run has not finished by then
+**Then** it counts as a stall failure
+
+**Given** the income-curve stage and its target
+**When** the harness runs the `idle` and `active` profiles
+**Then** it exercises every Epic 2 formula (items, Grill Master, click cap, milestones, signature effects) and passes
+
+**Given** a three-location mini-config
+**When** a Vitest scenario runs the harness
+**Then** it asserts the targets inside `make unit`, so a broken policy is caught without a full harness run
+
+**Given** two reports
+**When** I run `node src/sim/cli.ts compare a.json b.json`
+**Then** a delta table is printed
+
+### Story 3.3: Dev-only debug panel
+
+As the owner,
+I want a debug panel that skips time and grants currency in dev builds only,
+So that I can reach any game state quickly and playtest notes can be trusted.
+
+**Serves:** FR45, AR11, G2. **ASVS:** 13.4.2, 15.2.3.
+
+**Acceptance Criteria:**
+
+**Given** a dev build
+**When** it loads
+**Then** `app/main.ts` dynamically imports the panel behind `__DEBUG__`, a visible "DEBUG BUILD" strip shows, and the panel offers time skip, grant Cash, set item level and reset `highWater`
+
+**Given** `skip(seconds)`
+**When** I choose full-rate or offline mode
+**Then** full-rate goes through `core.step`, and offline goes through `settleOffline` once Epic 6 provides it
+**And** until then the offline option is shown disabled
+
+**Given** any panel action
+**When** it runs
+**Then** `state.debugUsed` becomes true, is saved and is shown in diagnostics
+
+**Given** the debug hooks
+**When** I search `core`
+**Then** no debug action exists in it
+**And** the hooks sit in `runtime`, only when `__DEBUG__` is true, with a test with the flag off asserting they are absent
+
+**Given** `scripts/check-release-bundle.sh` and a `--mode production` build
+**When** `make lint` runs
+**Then** it fails if the output contains `__SC_DEBUG_PANEL__`
+**And** a fixture test proves it fails when the sentinel is present
+
+### Story 3.4: Harness in CI and proposed CI changes
+
+As the owner,
+I want `make integration` to run the harness and the remaining config files drafted for me,
+So that balance regressions fail the `integration` check.
+
+**Serves:** FR46, AR13, AR16, NFR9, NFR11.
+
+**Acceptance Criteria:**
+
+**Given** `make integration`
+**When** it runs
+**Then** it keeps the smoke test from Story 1.1 and also runs `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5 --out reports/report.json --md reports/report.md --summary` and fails on a non-zero exit
+**And** `baseline` is `active` with no ads and `entitlements: []`
+
+**Given** `docs/proposed-ci/`
+**When** I open it
+**Then** it holds complete files mirroring their target paths: a `dependabot.yml` with the `npm` ecosystem at `/`, and `public/_headers` with CSP, `X-Content-Type-Options` and `Referrer-Policy` headers (ASVS 3.4.1, 3.4.3, 3.4.4, 3.4.5, 3.4.6 and 12.2.1, all applied by the host, since the files are the owner's to deploy)
+
+**Given** the existing `.github/workflows/ci.yaml`
+**When** I read it
+**Then** it already has no database service and uploads `reports/` as the `harness-report` artefact, so the harness writes its JSON and Markdown reports under `reports/` and no workflow change is proposed
+
+**Given** a golden `tests/fixtures/reports/phase1.json`
+**When** `compare` runs in CI
+**Then** its summary prints for information and never gates
+
+**Given** the PR
+**When** it is opened
+**Then** no file under `.github/workflows/` is touched
+
+## Epic 4: Rival, market share and rival events
+
+A player competes with the chippy: share rises and falls, a location is won at `WIN_THRESHOLD`, Move on advances through region 1, and rival events can be countered by clicking. Serves G1. Carries NFR7, NFR9 and NFR10.
+
+**Definition of done (every story in this epic):** the Epic 1 gates, and for every story marked ⚖ a passing harness run (`make integration`).
+
+### Story 4.1: Rival income and market share ⚖
+
+As a player,
+I want a rival chippy whose income grows on a fixed curve and a share bar that compares us,
+So that I can see how well I am doing against it.
+
+**Serves:** FR10, G1.
+
+**Acceptance Criteria:**
+
+**Given** the region 1 locations
+**When** the core loads
+**Then** each has `RIVAL_BASE(region, location)` computed from `RIVAL_REGION_BASE`, `RIVAL_REGION_STEP` and `RIVAL_LOCATION_STEP`
+**And** a per-location factor applies to `RIVAL_GROWTH`, all read from config
+
+**Given** `t` seconds since arriving
+**When** I derive `rivalIncome`
+**Then** it equals `RIVAL_BASE * exp(RIVAL_GROWTH * t)`, in closed form with no per-tick integration
+
+**Given** my income and the rival's
+**When** I derive `share`
+**Then** it equals `yourIncome / (yourIncome + rivalIncome)`, and is 0 when both are 0
+
+**Given** a purchase or time passing
+**When** share is derived
+**Then** a purchase raises it at once and elapsed time lowers it (property test)
+
+**Given** the harness
+**When** it runs the `active` and `idle` profiles
+**Then** it reports share over time and passes
+
+### Story 4.2: Win a location and Move on ⚖
+
+As a player,
+I want to win a location when my share reaches the threshold, then choose when to Move on,
+So that I always have a clear goal and progress at my own pace.
+
+**Serves:** FR9, FR11, FR12, G1.
+
+**Acceptance Criteria:**
+
+**Given** the game is running
+**When** an action or boundary raises income and `share >= WIN_THRESHOLD`
+**Then** the location is marked won, `peakShare` is recorded and `heldSince` is set
+**And** the check runs after every income change, not on a timer
+
+**Given** a won location
+**When** time passes
+**Then** the rival cannot win it back and Move on is offered, but nothing advances until I press it
+
+**Given** `apply({type:'moveOn'})` on a won location
+**When** it runs
+**Then** the next location loads, the rival timer resets to `t = 0`, and Cash, items and Grill Master reset
+**And** items unlocked by tier-up persist
+**And** `moveOn` on a location not yet won is rejected
+
+**Given** Move on runs
+**When** it fires
+**Then** a `beforeMoveOn` outbox event is raised for Epic 7's autosave
+
+**Given** the harness `paybackPolicy`
+**When** it reaches `WIN_THRESHOLD`
+**Then** it presses Move on after `moveOnDelaySeconds`
+**And** the first-location-win target from `data/targets/phase1.ts` is evaluated for the `active` profile and passes
+
+**Given** the win check
+**When** `settleOffline` is later built in Epic 6
+**Then** it must not run the win check (recorded here as a constraint; tested in Epic 6)
+
+### Story 4.3: Dominance ⚖
+
+As a player,
+I want a dominance score when I leave a location,
+So that staying longer or winning bigger sets up a better dividend and Shares rate.
+
+**Serves:** FR13, G1.
+
+**Acceptance Criteria:**
+
+**Given** `peakShare` and `secondsHeldAfterWin`
+**When** I press Move on
+**Then** `shareScore = clamp((peakShare - WIN_THRESHOLD) / (1 - WIN_THRESHOLD), 0, 1)` and `timeScore = clamp(secondsHeldAfterWin / DOMINANCE_TIME_CAP, 0, 1)`
+
+**Given** the scores
+**When** dominance is computed
+**Then** `dominance = DOMINANCE_SHARE_WEIGHT * shareScore + DOMINANCE_TIME_WEIGHT * timeScore`
+
+**Given** dominance
+**When** the departure record is stored
+**Then** `startDividendPct = DIVIDEND_MIN + dominance * (DIVIDEND_MAX - DIVIDEND_MIN)` and `dominanceBonus = dominance * SHARES_DOMINANCE_MAX` are saved on the conquered-location record, for Epic 5 to pay
+
+**Given** table-driven cases (win then immediate leave, peak of 1.0, hold of `DOMINANCE_TIME_CAP`, hold beyond it)
+**When** I run them
+**Then** results stay in [0, 1] and are monotone in each input (fast-check)
+
+**Given** the harness with `moveOnDelaySeconds` of 0 and of `DOMINANCE_TIME_CAP`
+**When** both runs complete
+**Then** both pass and the report shows dominance for each
+
+### Story 4.4: Region 1 progression and end of slice ⚖
+
+As a player,
+I want to work through all four Village Fête locations to the end of region 1,
+So that the slice has a start, a middle and an end.
+
+**Serves:** FR14, G1.
+
+**Acceptance Criteria:**
+
+**Given** the config
+**When** it loads
+**Then** region 1 has Parish Green, Duck Pond Fair, Scout Hut Jumble and Vicarage Garden Party in order with their rival branch names, and the location count is config
+
+**Given** location N is won and I Move on
+**When** the next loads
+**Then** it is location N+1 with that location's `RIVAL_BASE`
+
+**Given** the final location is won
+**When** the win fires
+**Then** a `regionComplete` outbox event is raised once and `endOfSlice` becomes true
+**And** Move on does not advance beyond region 1 in Phase 1
+
+**Given** a saved state with `endOfSlice`
+**When** it loads
+**Then** it stays true and the event is not raised again
+
+**Given** the harness
+**When** the `active` and `idle` profiles run
+**Then** location-win and region-complete stages are produced and the stall rule passes
+**And** the first location win and first region complete targets in `data/targets/phase1.ts` pass
+
+**Given** the end-of-slice screen
+**When** this story is done
+**Then** the screen itself is left to Epic 10
+
+### Story 4.5: Rival events ⚖
+
+As a player,
+I want chippy-themed events that temporarily hurt my income or share,
+So that active play matters but being away is never punished.
+
+**Serves:** FR15, G1.
+
+**Acceptance Criteria:**
+
+**Given** the three events (Fish Friday rush, Free mushy peas promotion, Rain shower)
+**When** the config loads
+**Then** each has its effect, duration and `counterFactor` read from config
+
+**Given** `attention` is true
+**When** time passes
+**Then** events start about every `EVENT_INTERVAL`, drawn from the `events` RNG stream
+**And** with `attention` false none start
+
+**Given** an active event
+**When** I derive income or rival income
+**Then** the effect applies (Fish Friday on rival income, mushy peas and rain on mine) and ends at its duration boundary
+
+**Given** the Tea Urn signature at level 1000
+**When** an event is active
+**Then** its duration and impact are halved, as derived in Story 2.5
+
+**Given** an event starting or ending
+**When** it fires
+**Then** income is recomputed and the win check runs on the same revision
+
+**Given** the state
+**When** it is serialised
+**Then** the active event is not saved and the stream's words are
+
+**Given** the harness `idle` profile
+**When** it runs
+**Then** events are not countered and the run passes its targets with them active
+
+### Story 4.6: Counter events by clicking ⚖
+
+As a player,
+I want my clicks to counter rival events,
+So that tapping with purpose beats the chippy's tricks.
+
+**Serves:** FR16, G1.
+
+**Acceptance Criteria:**
+
+**Given** an active event
+**When** a counted click lands
+**Then** `clickValue * counterStrength` is added to its counter
+**And** the event ends early when the counter reaches `counterFactor * incomePerSecond`
+
+**Given** clicks blocked by the cap
+**When** they land
+**Then** they add nothing
+
+**Given** a countered event
+**When** it ends
+**Then** nothing is paid and an `eventCountered` outbox event is raised
+
+**Given** `counterStrength`
+**When** it is derived
+**Then** it has a base value read from config and a hook for the Franchise tree (Epic 5)
+
+**Given** the harness `active` profile
+**When** it counters events through the real bucket
+**Then** the run passes its targets and the report shows events countered against events started
+
+**Given** Grill Master at level 1000
+**When** a counted click lands on an active event
+**Then** the counter gains `clickValue * counterStrength`, with `counterStrength` including `SIG_GM_COUNTER` from Story 2.5 (owner decision)
+
+## Epic 5: Location prestige, dividends, Shares and Franchise tree
+
+Conquered locations keep paying through dividends and Shares, and the player spends Shares on the basic Franchise tree. Serves G1. Carries NFR9 and NFR10.
+
+**Definition of done (every story in this epic):** the Epic 1 gates, and for every story marked ⚖ a passing harness run (`make integration`). Franchise level limits are config keys.
+
+### Story 5.1: Conquered locations pay dividends ⚖
+
+As a player,
+I want each location I have conquered to keep paying me,
+So that moving on feels like growing a business rather than starting over.
+
+**Serves:** FR17, FR21, G1.
+
+**Acceptance Criteria:**
+
+**Given** a Move on from a won location
+**When** it runs
+**Then** the location joins a conquered list with the `startDividendPct` stored in Story 4.3
+
+**Given** conquered locations
+**When** I derive dividend income
+**Then** each pays `dividendPct(location) * currentLocationIncome` as Cash on its own line, where `currentLocationIncome` is the income of the location the player is currently in
+**And** the percentages add and never multiply (property test)
+
+**Given** a Move on
+**When** the next location loads
+**Then** Cash, items and Grill Master reset (Story 4.2), and dividends, Shares, the Franchise tree and achievements are kept
+
+**Given** the dividend lines
+**When** I derive income
+**Then** they are a component of total income, and share (Story 4.1) uses the total
+
+**Given** the harness
+**When** the `active` profile runs
+**Then** the dividend share of income is reported per sample and the run passes
+
+### Story 5.2: Dividend upgrades ⚖
+
+As a player,
+I want to upgrade a location's dividend, priced in seconds of my current income,
+So that dividends stay worth buying at any scale.
+
+**Serves:** FR18, G1, G2.
+
+**Acceptance Criteria:**
+
+**Given** a conquered location with `k` upgrades bought
+**When** I derive the cost
+**Then** it equals `DIVIDEND_UPGRADE_SECONDS * currentIncomePerSecond * DIVIDEND_UPGRADE_GROWTH^k`
+
+**Given** an upgrade is bought
+**When** it applies
+**Then** that location's percentage rises by `DIVIDEND_STEP`, never above `DIVIDEND_CAP`
+**And** a purchase at the cap is rejected with the state unchanged
+
+**Given** the cost
+**When** my income doubles
+**Then** the cost doubles (property test)
+
+**Given** the harness policy
+**When** it chooses
+**Then** it buys dividend upgrades by payback in seconds of income
+
+**Given** the dividend-band target
+**When** the harness runs the `idle`, `active` and `baseline` profiles
+**Then** dividends are 10 to 40% of total income across the middle third of a region's locations (values in `data/targets/phase1.ts`) and the run passes
+**And** the stall rule and the Epic 4 targets still pass
+
+### Story 5.3: Shares from conquered locations ⚖
+
+As a player,
+I want conquered locations to earn me Shares,
+So that I can invest in the Franchise tree.
+
+**Serves:** FR19, G1.
+
+**Acceptance Criteria:**
+
+**Given** a conquered location
+**When** I derive its rate
+**Then** `sharesPerSec = SHARES_BASE * SHARES_TIER_GROWTH^(regionTier - 1) * (1 + dominanceBonus)`, using the `dominanceBonus` from Story 4.3
+
+**Given** time passing
+**When** the core steps
+**Then** Shares accrue at the summed rate, exactly across boundaries (step-size invariance holds with Shares)
+
+**Given** Shares
+**When** they are saved
+**Then** they are stored as `Big`, and total Shares earned is tracked separately for achievements
+
+**Given** the harness
+**When** it runs
+**Then** Shares over time is in the report and the run passes
+
+### Story 5.4: Franchise tree ⚖
+
+As a player,
+I want to spend Shares on four Franchise upgrades,
+So that my conquests make the business stronger.
+
+**Serves:** FR20, G1.
+
+**Acceptance Criteria:**
+
+**Given** the four upgrades (Sharper Tongs, Open Late, Float in the Till, Franchise Handbook)
+**When** the config loads
+**Then** each has its level limit, base cost and cost growth read from config
+
+**Given** enough Shares
+**When** I apply `{type:'buyFranchise', id}`
+**Then** the cost is deducted and the level rises
+**And** insufficient Shares, an unknown ID or a maxed level is rejected with the state unchanged (ASVS 2.2.1)
+
+**Given** Franchise Handbook
+**When** I derive global income
+**Then** each level multiplies it by its config factor
+
+**Given** Float in the Till
+**When** I Move on
+**Then** starting Cash is the configured number of minutes of previous income per level
+
+**Given** Sharper Tongs
+**When** I derive `counterStrength`
+**Then** the per-level increase is applied (the hook from Story 4.6)
+
+**Given** Open Late
+**When** I derive the customer interval
+**Then** its per-level factor is applied (consumed in Epic 9)
+
+**Given** the harness policy
+**When** it chooses
+**Then** it buys Franchise upgrades by payback and the run passes all targets
+
+## Epic 6: Offline progress
+
+A player who leaves earns offline income and returns to a welcome-back summary. They can boost it, and open tabs keep earning. Serves G1. Carries NFR3, NFR9, NFR10 and UX-DR7 (data side).
+
+**Definition of done (every story in this epic):** the Epic 1 gates, and for every story marked ⚖ a passing harness run (`make integration`). The mini-game claims in Stories 6.3 and 6.4 take a reward band as input and are wired to Sausage Catch in Epic 9. The welcome-back screen is built in Epic 10.
+
+### Story 6.1: Offline settle in closed form ⚖
+
+As a player,
+I want my business to keep earning while I am away, and the rival to keep growing,
+So that coming back is rewarding but not free.
+
+**Serves:** FR22, FR23, G1. **ASVS:** 2.3.2.
+
+**Acceptance Criteria:**
+
+**Given** `settleOffline(state, awaySeconds)`
+**When** it runs
+**Then** `credited = min(awaySeconds, offlineCap)`
+**And** Cash and Shares rise by income and Shares rate times `offlineRate` times `credited`, with dividends counted in income
+**And** `OFFLINE_RATE` and `OFFLINE_CAP_HOURS` come from config through `derive`
+
+**Given** the same call
+**When** the rival advances
+**Then** `rivalDt = RIVAL_OFFLINE_RATE * awaySeconds`, for the whole absence and not only the credited part
+**And** share is evaluated once from the closed form
+
+**Given** the settle
+**When** it runs
+**Then** it buys nothing, runs no win check, spawns no customers or events and adds no click-based achievement progress
+**And** a location already won stays won, and credited seconds count towards time held for dominance
+
+**Given** timed effects with time left
+**When** the settle runs
+**Then** they apply as `(duration, multiplier)` segments
+
+**Given** the settle returns
+**When** I read `summary`
+**Then** it carries `awaySeconds`, `creditedSeconds`, `cashEarned`, `sharesEarned`, `capped`, `rate`, `shareBefore` and `shareAfter`
+
+**Given** the equivalence test
+**When** `settleOffline` is compared with `step` over the same duration (purchases off, rival time scaled, attention off)
+**Then** Cash and share agree within a relative error of 1e-9
+
+**Given** an 8-hour absence
+**When** I time the settle
+**Then** it completes in under 1 s (benchmark test)
+
+**Given** the settle
+**When** it runs
+**Then** no RNG is used
+
+### Story 6.2: Away detection, hidden tabs and the clock guard ⚖
+
+As a player,
+I want a tab I leave open to keep earning in full and a closed or sleeping game to earn the offline rate,
+So that the game behaves the way I expect an idle game to.
+
+**Serves:** FR24, FR28, G1. **ASVS:** 2.2.1, 2.3.2.
+
+**Acceptance Criteria:**
+
+**Given** a wake-up with `wallGap` within `BACKGROUND_MAX_GAP_SECONDS`
+**When** it runs
+**Then** the live loop steps `monoGap` at full rate, hidden or not
+**And** customers and events stay paused while hidden
+
+**Given** a wake-up with `wallGap` above that limit
+**When** it runs
+**Then** `settleOffline(wallGap)` runs instead
+**And** a summary is offered if at least `WELCOME_BACK_MIN_SECONDS` were credited
+
+**Given** a load of a saved game
+**When** it starts
+**Then** the gap since the save's `highWater` is always settled offline, whatever its length
+
+**Given** the wall clock reads earlier than `highWater`
+**When** I return
+**Then** away is 0 and `highWater` is not lowered
+
+**Given** a reading more than `CLOCK_JUMP_MAX_DAYS` past `highWater`
+**When** it is seen
+**Then** it is treated as a bad clock and ignored
+
+**Given** `highWater`
+**When** it changes
+**Then** it never decreases and is stamped on `pagehide` and on hidden
+
+**Given** a throttled hidden tab waking once a minute for an hour, replayed with a fake clock
+**When** the run ends
+**Then** it earns the same as an hour at full rate
+
+**Given** the debug panel
+**When** the offline skip option is chosen
+**Then** it goes through `settleOffline`, enabling the option disabled in Story 3.3
+
+### Story 6.3: Welcome-back summary and x2 claim ⚖
+
+As a player,
+I want a welcome-back summary and a one-time x2 on my offline earnings,
+So that returning feels like a reward and tells me what the rival did.
+
+**Serves:** FR25, G1. **UX:** UX-DR7 (data only).
+
+**Acceptance Criteria:**
+
+**Given** a settle that credited at least `WELCOME_BACK_MIN_SECONDS`
+**When** it returns
+**Then** a pending welcome-back record is held in state with the summary and an unclaimed x2 offer
+
+**Given** `apply({type:'claimWelcomeBack', band})` and the cooldown has passed
+**When** it runs
+**Then** offline Cash is increased by `cashEarned * MINIGAME_REWARD_CAP * bandFraction`, where `cashEarned` is the offline earnings (the ad-equivalent x2 reward), the offer is marked claimed and `MINIGAME_COOLDOWN` starts
+**And** the lowest band is always paid
+
+**Given** `data/minigames.ts`
+**When** it loads
+**Then** reward bands (bad, ok, good, perfect) each have a `minScore` and a `bandFraction` read from config, the lowest `minScore` is 0, and `resolveBand(gameId, score)` returns the highest band reached (the table is reused by Story 9.5)
+
+**Given** a second claim, or a claim during the cooldown
+**When** it runs
+**Then** it is rejected with the state unchanged
+
+**Given** the real mini-game is not built
+**When** Epic 6 ships
+**Then** the band comes from a test or debug input only, and the PR says so
+
+**Given** an unclaimed offer and a reload
+**When** the save loads
+**Then** the offer is dropped
+
+**Given** the harness `mixed` and `active` profiles
+**When** they claim with their scripted `miniGameBand`
+**Then** the runs pass
+
+### Story 6.4: Before-you-go boost ⚖
+
+As a player,
+I want to boost my next absence before I leave,
+So that a long break is more rewarding.
+
+**Serves:** FR26, G1.
+
+**Acceptance Criteria:**
+
+**Given** the config
+**When** it loads
+**Then** the boost's cap increase and rate increase are keys (`BEFORE_YOU_GO_CAP_HOURS`, `BEFORE_YOU_GO_RATE`)
+
+**Given** `apply({type:'claimBeforeYouGo', band})` and the cooldown has passed
+**When** it runs
+**Then** the next absence uses the raised cap and rate and `MINIGAME_COOLDOWN` starts
+**And** the band is stubbed as in Story 6.3
+
+**Given** the next settle
+**When** it runs
+**Then** the boost applies once and the flag clears on return
+
+**Given** a boost claimed twice before leaving
+**When** the second claim runs
+**Then** it is rejected
+
+**Given** the harness `mixed` profile uses the boost
+**When** it runs
+**Then** the report shows the added earnings and the run passes
+
+### Story 6.5: Night Shift purchase ⚖
+
+As a player,
+I want to buy extra offline rate and cap with Cash,
+So that I can invest in earning while away.
+
+**Serves:** FR27, G1.
+
+**Acceptance Criteria:**
+
+**Given** the Night Shift levels in config
+**When** I derive the cost
+**Then** it is priced as hours of current income, with config keys for hours and growth
+
+**Given** enough Cash
+**When** I buy a level
+**Then** the offline rate and cap rise by the config step
+**And** an unaffordable or maxed purchase is rejected with the state unchanged
+
+**Given** Night Shift levels
+**When** the dimension reset function (Phase 2) is called directly in a unit test
+**Then** they are wiped
+
+**Given** the harness `baseline` profile
+**When** it buys Night Shift by payback
+**Then** the run passes
+
+### Story 6.6: Offline harness profiles ⚖
+
+As the owner,
+I want `mixed` and `longAbsence` profiles,
+So that I can see how absences change pacing and how much share a long break costs.
+
+**Serves:** FR46, G2, NFR10.
+
+**Acceptance Criteria:**
+
+**Given** the profile definitions
+**When** the harness loads
+**Then** `mixed` is active play for a configured session length, an absence of a configured length, repeated
+**And** `longAbsence` is an active session, then three days away, then active again, with lengths held as profile data
+
+**Given** a `longAbsence` run
+**When** it finishes
+**Then** the report shows share before and after the absence and the cost of `RIVAL_OFFLINE_RATE`
+
+**Given** the harness replays an absence
+**When** it checks wins
+**Then** no location is won while away (regression test)
+
+**Given** `--profile idle,active,baseline,mixed,longAbsence`
+**When** CI runs
+**Then** all pass for seeds 1 to 5
+
+## Epic 7: Saves, settings and number formatting
+
+A player keeps their progress across sessions, can move it between devices, can recover from corruption, and can choose how numbers look. Serves G1. Carries AR9, AR10, NFR6 (ASVS V1, V2, V5, V14, V16) and NFR11.
+
+**Definition of done (every story in this epic):** the Epic 1 gates. None of these stories change balance, so no harness run is required. The UI pieces (import and export dialogs, settings controls) are plain Preact components mounted in the placeholder shell, and Epic 10 arranges them into tabs. Exact ASVS and WCAG IDs are fetched and cited in a final pass after all epics are drafted.
+
+### Story 7.1: Save envelope and payload schema
+
+As a player,
+I want my game state written in a versioned, checked format,
+So that it can be read back reliably.
+
+**Serves:** FR30, AR9, NFR7. **ASVS:** 2.2.1, 15.3.5.
+
+**Acceptance Criteria:**
+
+**Given** the state
+**When** it is serialised
+**Then** the envelope carries `format`, `schemaVersion`, `gameVersion`, `configHash`, `savedAt`, `highWater`, a CRC32 `checksum` over the canonical payload JSON, and the payload
+
+**Given** the payload
+**When** it is written
+**Then** it holds only the fields in architecture §9.1
+**And** the active customer, active event, click tokens, outbox, derived values, entitlements, generated content and mini-game sessions are absent, each asserted by a unit test
+
+**Given** the schema
+**When** I deserialise
+**Then** a valibot strict schema validates it and `Big` fields are decoded with `decodeBig`
+
+**Given** any reachable state
+**When** I serialise and deserialise it
+**Then** the result is deep-equal to the original minus the dropped fields (property test)
+
+**Given** a corrupted checksum or truncated JSON
+**When** I load it
+**Then** it fails with a typed error naming the cause, and no stack trace reaches the player
+
+### Story 7.2: Autosave, storage protocol and backups
+
+As a player,
+I want my game saved automatically with backups,
+So that a crash or a bad save does not cost me my progress.
+
+**Serves:** FR29, FR32, AR9, AR10. **ASVS:** 14.3.3, 16.5.1, 16.5.3.
+
+**Acceptance Criteria:**
+
+**Given** the runtime
+**When** 30 s pass, the tab hides, `pagehide` fires, or Move on, import or a migration is about to run
+**Then** an autosave is written
+
+**Given** a write
+**When** it runs
+**Then** the keys are `sc:save:current` and `sc:save:backup:1` to `:3`, and the backup shift is written before `current`
+**And** a test that crashes after each write step always leaves a valid `current` or a valid backup
+
+**Given** `current` is at least `BACKUP_MIN_INTERVAL` older than `backup:1`
+**When** a save is written
+**Then** backups shift `2->3`, `1->2`, `current->1`, otherwise they are untouched
+**And** forced rotations happen before a migration, an import and any Move on
+
+**Given** a corrupt or invalid `current`
+**When** the game loads
+**Then** it tries `backup:1` to `:3` in order and raises a "Restored from backup N (saved <time>)" notice
+
+**Given** all keys fail to load
+**When** the game starts
+**Then** it offers import or a new game and never overwrites the corrupt keys until the player chooses
+
+**Given** a save with a `schemaVersion` newer than the build
+**When** it loads
+**Then** it is refused and the message names the version
+
+**Given** these behaviours
+**When** they are tested
+**Then** they run against the in-memory storage adapter with a fake clock, with no browser
+
+### Story 7.3: Migration chain and fixtures
+
+As the owner,
+I want schema changes to ship with migrations and fixtures,
+So that no future change can break a player's save without a failing test.
+
+**Serves:** FR30, AR9. **ASVS:** 2.2.1, 16.5.3.
+
+**Acceptance Criteria:**
+
+**Given** `core/save/migrations`
+**When** it loads
+**Then** each migration is a pure function from the N payload to the N+1 payload with its own input schema, and the chain runs to the current version then validates against the current schema
+
+**Given** `tests/fixtures/saves/v1.json` produced by a real run
+**When** CI runs
+**Then** the fixture migrates, validates, loads and `step`s a minute without throwing
+
+**Given** a payload shape change with no migration and no new fixture
+**When** `make unit` runs
+**Then** the test comparing the current fixture with `initialState` plus 1 s of play fails
+
+**Given** a migration
+**When** it runs
+**Then** a forced backup was written first, and new-field defaults are set in the migration, never by a read-site default
+
+**Given** a deliberately broken migration in a test
+**When** it throws
+**Then** the original save is untouched and the player is offered the backup
+
+### Story 7.4: Export and import
+
+As a player,
+I want to export my save as text or a file and import it elsewhere,
+So that I can move between devices and keep my own backups.
+
+**Serves:** FR31, AR9, NFR6. **ASVS:** 1.5.2, 2.2.1, 2.2.3, 3.2.2, 5.2.1, 5.2.2, 15.3.5, 15.3.6. **WCAG:** 3.3.1, 3.3.3, 3.3.6.
+
+**Acceptance Criteria:**
+
+**Given** Export
+**When** I choose text
+**Then** I get `SC1:` followed by base64url of the envelope JSON
+**And** choosing file downloads `sausage-clicker-<date>.json` with the same envelope
+
+**Given** an import
+**When** it runs
+**Then** it goes through the pipeline: reject over 1 MiB, decode, `JSON.parse`, reject any `__proto__` or `constructor` key, envelope schema (strict, bounded numbers, strings and arrays), migrate, payload schema, semantic checks (known item IDs, levels within caps, `Big` fields finite and non-negative)
+
+**Given** a valid import
+**When** it passes
+**Then** a preview shows dimension, location and saved time, and nothing changes until I confirm
+**And** a forced backup is written, then it commits
+
+**Given** invalid input (oversized, malformed base64, prototype-pollution keys, a wrong `format`, an unknown item ID, a negative Cash value)
+**When** I import
+**Then** it is rejected with a clear message and the current game is untouched
+**And** each case has a test
+
+**Given** imported strings
+**When** they are shown
+**Then** they are rendered as text and never as HTML, no `Object.assign` of parsed data into live objects occurs, and a lint rule bans the unsafe patterns
+
+**Given** the settings from Story 7.6
+**When** I import a friend's save
+**Then** my own settings are unchanged
+
+### Story 7.5: Number formatting
+
+As a player,
+I want to read big numbers in a format I like,
+So that the game stays legible at any scale.
+
+**Serves:** FR33, G1.
+
+**Acceptance Criteria:**
+
+**Given** a `Big` and the Named format
+**When** I format it
+**Then** values run million, billion, and so on up to centillion, then `aa` to `zz`, then `Aa` to `Zz`, then scientific
+
+**Given** the Scientific format
+**When** I format 1.23e45
+**Then** the output is `1.23e45`
+
+**Given** the Logarithmic format
+**When** I format a value
+**Then** the output is `e` followed by the base-10 log to two decimals (for example `e45.09`)
+
+**Given** boundary values (0, below 1000, 1e3, 1e6, the centillion boundary, the `zz` to `Aa` boundary, the largest `Zz`, and above)
+**When** each is formatted
+**Then** a table test covers the result
+
+**Given** the format functions
+**When** I inspect them
+**Then** they are pure `format(Big, settings) -> string` functions in `ui/format/` with no DOM
+
+### Story 7.6: Settings and Copy diagnostics
+
+As a player,
+I want settings that persist on my device and a button that copies diagnostics,
+So that the game fits how I play and I can report problems.
+
+**Serves:** FR34, FR35, AR10, NFR4, NFR5. **ASVS:** 14.2.3, 14.3.3, 16.5.1. **WCAG:** 2.2.1, 2.3.3 (AAA, assessed per story: the Reduced motion setting meets it).
+
+**Acceptance Criteria:**
+
+**Given** the settings
+**When** I open them
+**Then** I can choose number format, buy amount (shown only once bulk-buy is unlocked in Epic 8), reduced motion, sound on or off, and Relaxed timing
+
+**Given** a setting changes
+**When** it is saved
+**Then** it goes to `sc:settings` with its own small version, never in the save payload or an export
+
+**Given** Reduced motion is on, or `prefers-reduced-motion` is set
+**When** the app renders
+**Then** the app root has a `reduced-motion` class that CSS animations honour
+
+**Given** Relaxed timing is on
+**When** the game reads `timeScale`
+**Then** it is the config key `RELAXED_TIME_SCALE`, exposed to customers and mini-games (consumed in Epic 9)
+
+**Given** Copy diagnostics
+**When** I press it
+**Then** the text holds `gameVersion`, `schemaVersion`, `configHash`, `userAgent`, `debugUsed`, `highWater`, `savedAt` and `saveExport`, with no personal data
+**And** the interface says it includes the save
+
+**Given** an unexpected error reaches the shell
+**When** it is shown
+**Then** the player sees a message with no stack trace, and the error text is added to diagnostics
+
+## Epic 8: Achievements
+
+A player earns permanent bonuses and QoL unlocks, including bulk-buy and the rival-event auto-counter. Serves G1 and G2. Carries NFR9 and NFR10.
+
+**Definition of done (every story in this epic):** the Epic 1 gates, and a passing harness run (`make integration`) for every story marked ⚖. Achievement thresholds are config keys.
+
+### Story 8.1: Achievement framework and income bonus ⚖
+
+As a player,
+I want achievements that give a permanent income bonus and survive resets,
+So that milestones leave a lasting mark.
+
+**Serves:** FR36, G1.
+
+**Acceptance Criteria:**
+
+**Given** `data/achievements.ts`
+**When** the config loads
+**Then** each achievement has an ID, a condition referencing named counters or events, and an optional unlock
+
+**Given** a condition becomes true
+**When** the core evaluates it after the action or boundary that changed the counter
+**Then** the achievement unlocks once, an `achievementUnlocked` outbox event is raised and the ID is stored in state
+
+**Given** `n` unlocked achievements
+**When** I derive global income
+**Then** `ACHIEVEMENT_BONUS` is added per achievement additively (`1 + n * ACHIEVEMENT_BONUS`) and never multiplied
+
+**Given** a location move
+**When** it runs
+**Then** unlocked achievements and counters are kept
+
+**Given** the counters (clicks, events countered, customers served, locations conquered, Cash and Shares earned, highest income per second)
+**When** state is saved and loaded
+**Then** they persist
+**And** offline settles advance the Cash and Shares totals (Story 6.1) but not click-based ones
+
+**Given** the harness
+**When** it runs
+**Then** achievement counts appear in the report and the run passes all targets
+
+### Story 8.2: Core hand-made achievements ⚖
+
+As a player,
+I want the eight core achievements,
+So that my first hours have clear things to aim for.
+
+**Serves:** FR37, G1.
+
+**Acceptance Criteria:**
+
+**Given** the config
+**When** it loads
+**Then** these exist with thresholds as keys: Hot Off the Grill (buy the first Bun Tray), Mustard Keen (Grill Master level), Fête Worse Than Death (region complete), Not Today, Chippy (events countered), Dividend Day (locations paying dividends), Back in Business (offline absence length), Regular Custom (customers served), Thousand Island (first level-1000 milestone for each item)
+
+**Given** each condition
+**When** a test sets the state just below and then at the threshold
+**Then** it unlocks exactly at the threshold and not before (table test per achievement)
+
+**Given** Thousand Island
+**When** each of the four items first reaches level 1000
+**Then** one bonus is awarded per item, once
+
+**Given** Back in Business
+**When** a settle returns with `awaySeconds` at or above the config threshold
+**Then** it unlocks, and a shorter absence does not unlock it
+
+**Given** Regular Custom
+**When** customers are served (Epic 9 builds them)
+**Then** the counter works from state, and the unit test sets the counter directly
+
+**Given** the harness
+**When** it runs with all eight enabled
+**Then** it passes
+
+### Story 8.3: Hidden joke achievements ⚖
+
+As a player,
+I want three hidden joke achievements,
+So that playing oddly is rewarded with a smile.
+
+**Serves:** FR37a, G1.
+
+**Acceptance Criteria:**
+
+**Given** Cod Almighty
+**When** I win a location with zero counted clicks in that location
+**Then** it unlocks, and a single counted click in that location prevents it
+
+**Given** Mushy Pea Soup
+**When** a Free mushy peas promotion runs its full duration without being countered
+**Then** it unlocks, and an early counter does not unlock it
+
+**Given** Wrong Sauce
+**When** Grill Master reaches the configured level before a Condiment Station has been bought in the same location run
+**Then** it unlocks (owner confirmed this scope)
+
+**Given** the achievement list
+**When** it is derived
+**Then** hidden achievements carry a `hidden` flag so the UI shows them only after unlocking (shown in Epic 10)
+
+**Given** each achievement
+**When** a table test drives it
+**Then** it fires at the right time and not otherwise
+
+### Story 8.4: Generated achievement families ⚖
+
+As a player,
+I want achievement families that never run out,
+So that long runs keep paying out small bonuses.
+
+**Serves:** FR38, G1, G2.
+
+**Acceptance Criteria:**
+
+**Given** a family
+**When** I derive threshold `n`
+**Then** it is `FAMILY_BASE * FAMILY_STEP^n` for the Cash family, and other families read their own base and step from config
+
+**Given** the Phase 1 families (total Cash earned, highest income per second, total clicks, locations conquered, rival events countered, customers served, total Shares earned)
+**When** the config loads
+**Then** each has its counter and constants as keys
+
+**Given** a counter value crossing the next threshold, possibly several at once
+**When** it is evaluated
+**Then** every crossed threshold unlocks and pays `ACHIEVEMENT_BONUS` each
+
+**Given** the state
+**When** it is saved
+**Then** only the counters and the count of unlocked thresholds per family are stored, and generated names and thresholds are recomputed on load
+
+**Given** a very large counter
+**When** thresholds are derived
+**Then** the cost is bounded by the number of newly crossed thresholds, not the total
+
+**Given** the harness
+**When** it runs
+**Then** the family achievement count is reported and the run passes
+
+### Story 8.5: Bulk-buy and auto-counter unlocks ⚖
+
+As a player,
+I want completing region 1 to unlock bulk-buy, and countering enough events to unlock an auto-counter,
+So that late actions get easier and I can ease off clicking.
+
+**Serves:** FR39, G1.
+
+**Acceptance Criteria:**
+
+**Given** Fête Worse Than Death is unlocked
+**When** I open the buy amount setting
+**Then** x10, x100 and max are available, and before that only x1
+
+**Given** a buy amount
+**When** I apply `{type:'buy', item, amount}`
+**Then** it buys that many levels at the summed cost, `max` buys as many as I can afford in closed form, and a partial amount is not bought
+**And** an amount not unlocked is rejected
+
+**Given** a bulk purchase crossing milestones
+**When** it applies
+**Then** every crossed milestone counts (Story 2.4)
+
+**Given** Not Today, Chippy is unlocked and an event is active
+**When** time passes
+**Then** the auto-counter adds `AUTO_COUNTER_RATE * clickValue * counterStrength` of counter progress per second, earns no click income and does not use the click bucket
+
+**Given** the auto-counter is on and the player also clicks
+**When** both act
+**Then** both add to the counter
+
+**Given** the harness
+**When** `active` and `baseline` run with the auto-counter enabled
+**Then** the run passes
+
+**Given** the config
+**When** it loads
+**Then** `AUTO_COUNTER_RATE` is a placeholder in equivalent clicks per second, tuned by the harness
+
+## Epic 9: Customers, mini-game interface and Sausage Catch
+
+Customers visit and offer rewards. The player plays Sausage Catch for the bigger reward, and the welcome-back and before-you-go claims use it. Serves G1. Carries NFR4 (WCAG 2.2.1), NFR9, UX-DR5 and UX-DR6.
+
+**Definition of done (every story in this epic):** the Epic 1 gates, and for every story marked ⚖ a passing harness run (`make integration`). Customer type weights are a config key with values set at test design.
+
+### Story 9.1: Customers visit and are announced
+
+As a player,
+I want customers to appear every so often and stay for a short while,
+So that active play has something extra to notice.
+
+**Serves:** FR40, G1. **WCAG:** 2.2.1, 4.1.3. Adopted 2.2.6 (Timeouts) is met because no customer or game timeout loses entered data.
+
+**Acceptance Criteria:**
+
+**Given** `attention` is true
+**When** time passes
+**Then** a customer appears about every `CUSTOMER_INTERVAL` (after the Condiment Station and Open Late modifiers), drawn from the `customers` RNG stream
+**And** it stays `CUSTOMER_STAY_SECONDS` multiplied by `timeScale`
+
+**Given** `attention` is false or the game is offline
+**When** time passes
+**Then** no customer appears
+
+**Given** a customer spawns
+**When** its type is chosen
+**Then** it is Food critic or Bulk order by the config weights `CUSTOMER_WEIGHT_CRITIC` and `CUSTOMER_WEIGHT_BULK` (placeholders, tuned by the harness), and a `customerArrived` outbox event is raised
+
+**Given** the state
+**When** it is saved
+**Then** the active customer is not saved
+
+**Given** the UI component
+**When** a customer arrives
+**Then** it is a native button reachable by keyboard, announced through a polite `aria-live` region, and can be dismissed
+**And** under Relaxed timing the stay time is stretched
+
+**Given** the harness `idle` profile
+**When** it runs
+**Then** customers are ignored and the run passes
+
+### Story 9.2: Free customer rewards ⚖
+
+As a player,
+I want to take a customer's free reward,
+So that stopping to serve them pays off.
+
+**Serves:** FR40, G1.
+
+**Acceptance Criteria:**
+
+**Given** a Food critic
+**When** I take the free reward
+**Then** income is multiplied by the config factor for the config duration, as a timed effect that pays no currency
+
+**Given** a Bulk order
+**When** I take the free reward
+**Then** Cash rises by the config number of seconds of current income
+
+**Given** a reward is taken
+**When** it resolves
+**Then** the customer leaves, `customersServed` increases and the win check runs on the same revision
+**And** nothing permanent is paid, tested by asserting that no Shares or Dimension field changes
+
+**Given** the customer expires unclaimed
+**When** the stay ends
+**Then** nothing is paid and no counter moves
+
+**Given** the harness `active` profile
+**When** it takes free rewards (`takesFreeCustomers`)
+**Then** the run passes
+
+### Story 9.3: Mini-game interface, host and registry
+
+As the owner,
+I want one interface that every mini-game plugs into,
+So that adding a game later is one directory, one data entry and one registry line.
+
+**Serves:** FR42. **WCAG:** 2.1.1, 2.2.1.
+
+**Acceptance Criteria:**
+
+**Given** the `MiniGame` type from architecture §11
+**When** I implement it
+**Then** it exposes `id`, `maxDurationMs`, `hint`, `init`, `step`, `isFinished` and `score`, and never reads a DOM event or wall clock
+
+**Given** the registry
+**When** it starts
+**Then** it asserts `maxDurationMs <= 30000` and that each game has an unlock rule from config
+**And** a game over the limit fails a test
+
+**Given** a session
+**When** it runs
+**Then** its states are `idle -> playing <-> paused -> finished`
+**And** the host accumulates `dtMs` and finishes the session at `maxDurationMs * timeScale` whatever `isFinished` says
+
+**Given** the page hides or the window blurs during play
+**When** the event fires
+**Then** the host stops stepping and shows a "Paused" overlay with a resume button, and no time is lost
+
+**Given** a closed or reloaded tab mid-game
+**When** the game restarts
+**Then** the session is gone, nothing is paid and no cooldown starts
+
+**Given** the host in `rewards: 'none'` mode (for Phase 2's Arcade)
+**When** a session ends
+**Then** no claim action is offered, and a test shows the host cannot pay
+
+**Given** the input layer
+**When** pointer, keyboard or on-screen buttons are used
+**Then** each maps to `GameInput`, and a scripted keyboard-only run completes any registered game
+
+### Story 9.4: Sausage Catch
+
+As a player,
+I want a short catching game,
+So that I can earn a bigger reward with a bit of skill.
+
+**Serves:** FR43, G1. **WCAG:** 1.4.1, 2.1.1, 2.2.1.
+
+**Acceptance Criteria:**
+
+**Given** `init(seed, {timeScale})`
+**When** the game runs
+**Then** it lasts at most 30 s (stretched by `timeScale`) and the same seed and input script produce the same score
+
+**Given** falling sausages
+**When** I move the catcher
+**Then** catching a sausage raises the score and catching a burnt one lowers it
+**And** the score never goes below 0 and is monotone in sausages caught
+
+**Given** mouse, touch or keyboard
+**When** I play
+**Then** all three work: pointer position, left and right actions, and an on-screen button set
+
+**Given** the view
+**When** it renders
+**Then** it shows the `hint` text, burnt sausages are distinguished by shape or label and not by colour alone, and reduced motion is honoured
+
+**Given** a scripted keyboard-only run
+**When** the test executes
+**Then** it completes the game and produces a score
+
+**Given** the game
+**When** I inspect it
+**Then** it never knows about rewards
+
+### Story 9.5: Bigger customer rewards through the mini-game ⚖
+
+As a player,
+I want to play Sausage Catch for a customer's bigger reward,
+So that skilled play pays more without being required.
+
+**Serves:** FR41, G1.
+
+**Acceptance Criteria:**
+
+**Given** the bands and `resolveBand(gameId, score)` from Story 6.3
+**When** Sausage Catch registers its score table
+**Then** a score maps to the highest band reached, and the lowest band is returned for any non-negative score
+
+**Given** a finished session for a customer
+**When** I claim
+**Then** the reward is `adEquivalent * MINIGAME_REWARD_CAP * bandFraction`
+**And** the ad-equivalent is Food critic income x5 for 60 s, or Bulk order Cash of 15 minutes of income (config)
+
+**Given** the cooldown
+**When** I claim
+**Then** `MINIGAME_COOLDOWN` starts, and a claim during it is rejected with the state unchanged
+
+**Given** a customer who has already been served
+**When** I claim
+**Then** the claim is rejected
+
+**Given** the harness `active` profile
+**When** it takes bigger rewards with its scripted `miniGameBand`
+**Then** the run passes, and the `idle` profile never takes them
+
+**Given** any customer reward
+**When** a test checks it
+**Then** it pays no Shares, Dimension currency or anything permanent
+
+### Story 9.6: Offline claims through Sausage Catch ⚖
+
+As a player,
+I want the welcome-back x2 and the before-you-go boost to use Sausage Catch,
+So that the same mini-game powers every reward route.
+
+**Serves:** FR25, FR26, FR41, G1.
+
+**Acceptance Criteria:**
+
+**Given** the welcome-back offer
+**When** I choose to play
+**Then** Sausage Catch runs and its band replaces the stub in Story 6.3
+
+**Given** the before-you-go boost
+**When** I choose to play
+**Then** the same flow replaces the stub in Story 6.4
+
+**Given** a shared cooldown
+**When** I claim one reward
+**Then** `MINIGAME_COOLDOWN` applies to the others
+
+**Given** this story is done
+**When** I inspect the shipped paths
+**Then** the test and debug band inputs from Epic 6 are removed from them and remain only in tests
+
+**Given** the harness
+**When** `mixed` and `longAbsence` run
+**Then** they pass using scripted bands
+
+## Epic 10: UI shell and polish
+
+A player can play all of region 1 in a portrait-first, keyboard-accessible interface and reach the end-of-slice screen. Serves G1 and G2. Carries FR47, FR48, UX-DR1 to UX-DR9, AR14 and NFR1, NFR2, NFR4 and NFR5.
+
+**Definition of done (every story in this epic):** the Epic 1 gates, plus the UI checklist from `docs/standards/accessibility-web.md` completed in each PR. None of these stories change balance, so no harness run is required. The adopted-by-default AAA criteria (1.4.6, 2.1.3, 2.2.6, 2.4.12, 2.4.13, 2.5.5) apply; any set aside needs a reason recorded in the story and the PR.
+
+### Story 10.1: Shell, layout and store hook
+
+As a player,
+I want a portrait-first screen with my stand, the rival and the share bar,
+So that I can see where I stand at a glance.
+
+**Serves:** FR47, UX-DR1, UX-DR2. **WCAG:** 1.4.10, 2.4.3, 2.4.7, 2.4.12, 2.4.13, 2.5.5, 4.1.2.
+
+**Acceptance Criteria:**
+
+**Given** a 320 CSS px wide viewport
+**When** the app renders
+**Then** it reflows with no horizontal scrolling
+**And** the stand faces the rival, the share bar is across the top and the item list is below, scaling up to desktop
+
+**Given** `useGame(selector)`
+**When** a component subscribes
+**Then** it re-renders only when its selected slice changes (component test), and no component holds game state
+
+**Given** the tab bar
+**When** it renders
+**Then** it shows Map, Upgrades, Shares, Achievements and Settings only, with the `role="tablist"` pattern and arrow-key movement
+**And** the Dimension and Arcade tabs are absent
+
+**Given** any control
+**When** I inspect it
+**Then** it is a native element with an accessible name, a visible focus indicator and a target size meeting 2.5.5
+
+**Given** reduced motion is set
+**When** the shell renders
+**Then** CSS animations are removed (Story 7.6)
+
+### Story 10.2: Play screen, share bar and rival events
+
+As a player,
+I want to click Grill Master, buy items, watch my share and counter rival events,
+So that the core loop is playable.
+
+**Serves:** FR47, FR48, UX-DR4, UX-DR5. **WCAG:** 1.4.1, 1.4.3, 1.4.6, 4.1.3.
+
+**Acceptance Criteria:**
+
+**Given** the share bar
+**When** it renders
+**Then** it is `role="progressbar"` with `aria-valuenow` and a numeric label, and colour is never the only signal
+
+**Given** items and Grill Master
+**When** I tap or click
+**Then** I click or buy through `dispatch`, with costs and levels formatted by Story 7.5
+**And** a click shows feedback even when the cap ignores it
+
+**Given** a location is won
+**When** the win fires
+**Then** a Move on button appears and nothing advances until I press it
+
+**Given** an active rival event
+**When** it shows
+**Then** its name, effect, time left and counter progress are visible as text and a progress element, and its start and end are announced through a polite live region
+
+**Given** a customer arrives
+**When** it shows
+**Then** the component from Story 9.1 renders in this screen
+
+**Given** axe runs on this screen
+**When** it finishes
+**Then** it reports no violations
+
+### Story 10.3: Tabs for Phase 1 features
+
+As a player,
+I want a tab for each system I have unlocked,
+So that I can manage dividends, Shares and achievements.
+
+**Serves:** FR47, UX-DR2, G1. **WCAG:** 1.3.1, 2.4.6, 2.4.10.
+
+**Acceptance Criteria:**
+
+**Given** the Map tab
+**When** it opens
+**Then** it lists region 1's locations with won, current and locked states in text, not colour alone
+
+**Given** the Upgrades tab
+**When** it opens
+**Then** it shows dividend upgrades per conquered location with the cost in seconds of income, and Night Shift
+
+**Given** the Shares tab
+**When** it opens
+**Then** it shows the Shares balance, rate and the four Franchise upgrades with level, cost and effect
+
+**Given** the Achievements tab
+**When** it opens
+**Then** it lists unlocked and locked achievements, hidden ones appear only once unlocked, and the bonus total is shown
+
+**Given** the Settings tab
+**When** it opens
+**Then** it holds the Epic 7 settings, export and import, and Copy diagnostics
+
+**Given** each tab
+**When** it renders
+**Then** it has a heading and an accessible name, and axe reports no violations
+
+### Story 10.4: Keyboard play
+
+As a player who does not use a pointer,
+I want to play the whole game from the keyboard,
+So that I can reach every part of the game.
+
+**Serves:** FR48, UX-DR3. **WCAG:** 2.1.1, 2.1.3, 2.4.3.
+
+**Acceptance Criteria:**
+
+**Given** `ui/input/keymap.ts`
+**When** I open it
+**Then** it is one table: Space or Enter clicks Grill Master, digits 1 to 9 buy items, and a key cycles the buy amount once unlocked
+**And** the cycle-buy-amount key is `B`, and the bindings are confirmed by the owner
+
+**Given** a held key
+**When** it repeats
+**Then** counted clicks stay at or below `CLICK_CAP` per second
+
+**Given** Tab order
+**When** I press Tab
+**Then** focus follows the visual order and never lands on a hidden control
+
+**Given** a customer, an event, a dialog or a mini-game appears
+**When** I use the keyboard
+**Then** I can open, act on and dismiss it, and focus returns to where it was
+
+**Given** the keymap table
+**When** a component test presses each bound key
+**Then** the matching action is dispatched once, and unbound keys do nothing
+
+### Story 10.5: Welcome-back and end-of-slice screens
+
+As a player,
+I want a welcome-back summary and an end-of-slice screen,
+So that returning and finishing both feel like moments.
+
+**Serves:** FR14, FR25, FR26, UX-DR7, UX-DR8. **WCAG:** 2.1.2, 2.4.3, 4.1.3.
+
+**Acceptance Criteria:**
+
+**Given** a settle with a pending welcome-back record
+**When** the game starts
+**Then** a dialog shows time away, credited time, Cash and Shares earned, whether the cap was hit, and share before and after, so the player sees how far the rival pulled ahead
+
+**Given** the dialog
+**When** I use it
+**Then** I can play for the x2, claim the before-you-go boost or close it, by keyboard, with no focus trap
+
+**Given** `endOfSlice`
+**When** the final location is won
+**Then** the region-complete achievement fires first and the end-of-slice screen follows
+**And** the screen says Phase 1 ends here and offers a way to keep playing the won location (owner decision)
+
+**Given** the end-of-slice screen
+**When** I reload
+**Then** it shows again and does not repeat the achievement
+
+### Story 10.6: End-to-end, accessibility and CI
+
+As the owner,
+I want Playwright tests and axe checks in CI,
+So that the UI is verified in a real browser.
+
+**Serves:** AR14, NFR4, NFR11. **WCAG:** 2.1.1, 4.1.2.
+
+**Acceptance Criteria:**
+
+**Given** Playwright
+**When** `make integration` runs
+**Then** it runs the harness (Story 3.4) and the end-to-end suite, and fails if either fails
+
+**Given** the e2e suite
+**When** it runs
+**Then** it covers boot, buy, win, Move on, save and reload, export and import, and the offline welcome-back with a faked clock
+
+**Given** a keyboard-only test
+**When** it runs
+**Then** it plays a location to Move on without a pointer
+
+**Given** `@axe-core/playwright`
+**When** it runs on every tab
+**Then** it reports no violations
+
+**Given** the PR
+**When** it is opened
+**Then** it notes that the existing `ci.yaml` already installs Chromium for Playwright, so no workflow change is needed
+
+### Story 10.7: Performance and bundle gates
+
+As the owner,
+I want performance checked against the targets,
+So that the game stays smooth on a mid-range phone.
+
+**Serves:** NFR1, NFR2, NFR3. **ASVS:** 13.4.2, 15.2.3.
+
+**Acceptance Criteria:**
+
+**Given** a Playwright performance run with 4x CPU throttle and Slow-4G emulation
+**When** a 10-minute active session plays
+**Then** the frame rate holds at the target and first load stays within the load-time target
+
+**Given** the production build
+**When** `make lint` runs
+**Then** it fails if the web bundle exceeds the config limit in gzip
+
+**Given** an 8-hour offline catch-up
+**When** it runs in the browser
+**Then** it finishes within the catch-up target (also tested in Story 6.1)
+
+**Given** the owner's reference phone, an iPhone SE (3rd generation) running Safari
+**When** the owner runs the checklist
+**Then** the 10-minute session, frame rate and cold load on mobile data are checked by hand and the proxy throttle is recalibrated
+**And** the checklist also covers Safari-specific behaviour: `localStorage` saves survive a reload, the tab returning from the background is settled correctly, and no WebKit-only layout break appears at 320 CSS px
+
+### Story 10.8: Phase 1 exit verification
+
+As the owner,
+I want a checked exit for Phase 1,
+So that I know whether the loop is fun before Phase 2 starts.
+
+**Serves:** G1, G2, NFR9, NFR10. Covers the phase map's exit criteria.
+
+**Acceptance Criteria:**
+
+**Given** `make integration`
+**When** it runs for `idle`, `active` and `baseline` on seeds 1 to 5
+**Then** it passes the first location win, first region complete, stall detection and dividend band targets
+
+**Given** CI
+**When** it runs
+**Then** all unit and end-to-end tests pass, and the save round-trip and migration tests pass
+
+**Given** a playthrough checklist in the PR
+**When** the owner completes a full internal playthrough of region 1
+**Then** each tab and each Phase 1 feature has a tick, with notes on pacing
+
+**Given** behaviour changed during the phase
+**When** this story is done
+**Then** the GDD, architecture and epic files are updated in the same PR
+
+**Given** the deferred open items (placeholder balance targets and the test phone)
+**When** this story is done
+**Then** they are listed for the owner
