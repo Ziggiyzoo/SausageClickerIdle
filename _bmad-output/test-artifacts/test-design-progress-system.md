@@ -13,4 +13,4 @@ lastSaved: '2026-12-12'
 
 Mode chosen: system-level, because the GDD, architecture and epics all exist. Outputs: `test-design-architecture.md`, `test-design-qa.md`, `test-design/SausageClickerIdle-handoff.md`.
 
-Owner decisions recorded 2026-12-12: no wins or losses offline (A-1, A-3 stand); balance targets confirmed with 10% tolerance; idle upper bounds doubled; level-1000 target kept, tracked red under `longRun`.
+Owner decisions recorded 2026-12-12: no wins or losses offline (A-1, A-3 stand); balance targets confirmed with 10% tolerance; idle upper bounds doubled; level-1000 target kept but measured in a long multi-location run, so not testable in Phase 1; `move-on-delay` added (waiting 600 s may finish region 1 at most 10% faster).

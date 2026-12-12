@@ -68,13 +68,25 @@ The non-paying, ad-free `baseline` profile is `active` with no ads and no entitl
 | `dividend-band` | 0.10 to 0.40 | 0.09 to 0.44 | fraction |
 | `no-stall` | finishes | finishes | n/a |
 
-### Held red: level-1000 reachability (R-02)
+### Move on is encouraged (owner, 2026-12-12)
+
+Staying in a location should make progress hard, and dominance is only a small reward. The harness runs `active` with `moveOnDelaySeconds` of 0 and of 600 at every location.
+
+| Target ID | What is measured | Nominal | Effective (tolerance 10%) | Type |
+|---|---|---|---|---|
+| `move-on-delay` | Region 1 completion time with a 600 s wait at each win, over the time with no wait | at least 0.90 (waiting may finish at most 10% faster) | at least 0.81 | ratio limit |
+
+Runs per PR on seeds 1 to 5 with the other targets. If dominance ever pays more than this allows, the check fails and the owner retunes the dominance constants.
+
+### Level-1000 reachability (R-02), not testable in Phase 1
 
 | Target ID | Definition | Status |
 |---|---|---|
-| `milestone-1000-reachable` | The cheapest item (Bun Tray) reaches level 1000 within `--max-sim-days` on the `longRun` profile | **Expected to fail with the placeholder values.** Owner decision: keep the target, retune later. |
+| `milestone-1000-reachable` | The cheapest item (Bun Tray) reaches level 1000 in a late location of a long multi-location run: `longRun` plays `active`, moves on at the win threshold (delay 0) through every available location, up to `--max-sim-days 14` | **`not-yet-available` in Phase 1.** Region 1 has four locations and no permanent tree, so the stage cannot be produced. `requiredAtPhase1Exit` is false for it. |
 
-**How it is kept red without blocking every merge.** The per-PR CI command stays `--profile idle,active,baseline`. `milestone-1000-reachable` is evaluated by `--profile longRun`, run nightly and on demand, reported in the job summary and listed in the PR template under known failures. It is not disabled, weakened or deleted. The owner retunes `ITEM_COST_GROWTH` or the milestone values before Phase 1 exit, and the Phase 1 exit run must show it green. `longRun` is defined by blocker B-3: `active`, never moves on, `--max-sim-days 14`.
+Owner decision: keep the target, measure it in a long multi-location run, because staying put must stay hard. It becomes live when later regions and the permanent tree exist (Phase 2 and 3). It is a tracked risk (R-02), not a Phase 1 gate. It is not disabled or weakened. Nothing runs it until the harness can produce the stage, and the stage list is data-driven for this reason.
+
+The placeholders would still fail it. Retune `ITEM_COST_GROWTH` or the milestone values before the stage goes live.
 
 Evidence for the failure, from the placeholders (Bun Tray, cumulative cost and marginal payback of one more level, milestone multipliers included):
 
@@ -99,7 +111,7 @@ Evidence for the failure, from the placeholders (Bun Tray, cumulative cost and m
 |---|---|---|
 | B-1 | Resolved: equivalence test uses a second core with `RIVAL_GROWTH * RIVAL_OFFLINE_RATE`; no production hook | Story 6.1 |
 | B-2 | Resolved: dividends are a separate line, not part of `currentLocationIncome` | Story 5.1 |
-| B-3 | `longRun` profile definition | Story 3.2 |
+| B-3 | Resolved: `longRun` is `active`, moves on at the win threshold, plays through every available location, up to 14 days | Story 3.2 |
 
 **Test infrastructure to build once, early (Epic 1 and 3):**
 
@@ -124,7 +136,7 @@ See `test-design-architecture.md` for the full register. High priority (6): R-01
 
 ## Exit criteria (Phase 1, from the phase map)
 
-- Harness passes for idle, active and baseline on seeds 1 to 5, including `milestone-1000-reachable` on `longRun` after retuning.
+- Harness passes for idle, active and baseline on seeds 1 to 5, including `move-on-delay`. `milestone-1000-reachable` is `not-yet-available` and is tracked under R-02.
 - All unit and end-to-end tests pass; save round-trip and migration tests pass.
 - No P0 or P1 test failing, skipped or disabled.
 - axe: zero serious or critical violations on every Phase 1 tab; keyboard-only run reaches Move on.
@@ -201,7 +213,7 @@ Priority: **P0** blocks the core and carries a score of 6 or more with no workar
 |---|---|---|---|---|
 | P1-01 | Idle and active profiles meet every confirmed target on seeds 1 to 5 | H | R-13 | 3.2, 4.4 |
 | P1-02 | Baseline profile meets every active target | H | R-13 | 3.2 |
-| P1-03 | `milestone-1000-reachable` evaluated on `longRun`, reported, red until retuned | H | R-02 | 3.2 |
+| P1-03 | `move-on-delay`: waiting 600 s at each win finishes region 1 at most 10% faster than moving on at once (ratio at least 0.90, effective 0.81) | H | R-02 | 3.2, 4.3 |
 | P1-04 | Win check runs after every income change and records `peakShare` and `heldSince`; share is `yourIncome / (yourIncome + rivalIncome)` from the closed form | U, P | R-01 | 4.1, 4.2 |
 | P1-05 | Dominance formula: `shareScore`, `timeScore`, `startDividendPct` and `dominanceBonus` match the GDD at the clamp edges | P | R-01 | 4.3 |
 | P1-06 | Rival events: counter ends at `counterFactor * incomePerSecond`; pays nothing; none while hidden or offline; seeded | U | R-10 | 4.5, 4.6 |
@@ -243,7 +255,7 @@ Priority: **P0** blocks the core and carries a score of 6 or more with no workar
 | Every push (local) | `scripts/toolchain-check.sh`, `make lint unit` (all U, P, C tests, lint, size and bundle checks) | under 3 min |
 | Every PR (CI `test`) | `make lint unit` | under 5 min |
 | Every PR (CI `integration`) | Harness `--profile idle,active,baseline --seeds 1-5`, then Playwright (axe, keyboard run, save round trip) | under 15 min |
-| Nightly | `--profile longRun`, `mixed` and `longAbsence` profiles, fast-check at 10x runs, performance proxy | under 60 min |
+| Nightly | `mixed` and `longAbsence` profiles, and `longRun` once later regions exist, fast-check at 10x runs, performance proxy | under 60 min |
 | Phase 1 exit | Everything above plus the owner's playthrough and iPhone SE check | manual |
 
 Property test run counts: 100 per run locally and in PR, 1000 nightly. A failing seed is printed and added as a fixed regression case.

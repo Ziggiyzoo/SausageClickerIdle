@@ -54,7 +54,7 @@ inputDocuments:
 |---|---|---|---|
 | B-1 | **Resolved (proposed, owner to confirm).** No production hook. The equivalence test builds a second core with `RIVAL_GROWTH * RIVAL_OFFLINE_RATE`, steps the whole absence in one call, and compares with `settleOffline` (rival at rate r for T seconds equals full rate with growth scaled by r). Cash is the step result for the credited seconds times the offline rate. | Story 6.1 | Architect |
 | B-2 | **Resolved (owner, 2026-12-12).** Dividends are a separate income line, never part of `currentLocationIncome`. Total income is location income plus dividends, and share uses the total. A test proves dividends do not feed their own base. | Story 5.1 | Owner |
-| B-3 | `longRun` profile: `active`, never presses Move on, `--max-sim-days 14`. It exists to measure the level-1000 target. Owner to confirm or change. | Story 3.2 | Owner |
+| B-3 | **Resolved (owner, 2026-12-12).** `longRun` is `active` play that moves on at the win threshold through every available location, up to `--max-sim-days 14`. Staying put must stay hard, so it no longer measures a stay-forever player. It cannot produce the level-1000 stage until later regions exist. | Story 3.2 | Owner |
 
 ### High priority: recommendation given, owner approves
 
@@ -63,7 +63,7 @@ inputDocuments:
 | H-1 | `not-yet-available` stages report as non-failing (Story 3.2). This is correct while epics land, but at Phase 1 exit it lets a missing stage pass silently. | Add a `requiredAtPhase1Exit` flag per stage. The Phase 1 exit run fails if any required stage is `not-yet-available`. |
 | H-2 | Only `schemaVersion` 1 will exist at Phase 1 exit, so "migration from every prior version" has nothing real to migrate. | Add a test-only synthetic chain (v0 to v1 to v2 fixtures under `tests/fixtures/saves/synthetic/`) that exercises the chain machinery, the forced backup and the failure path. Real fixtures replace it as versions ship. |
 | H-3 | `integration` is a build-and-boot smoke test from Story 1.1 until Story 3.4 makes it "harness plus Playwright". A green `integration` check in between says little. | Until Story 3.4, the PR template must say integration is smoke only. |
-| H-4 | A permanently failing target would fail `integration` and block every merge (exit code 1). | The level-1000 target runs under `longRun`, outside the per-PR profile set, and is reported not hidden (R-02). |
+| H-4 | A permanently failing target would fail `integration` and block every merge (exit code 1). | `milestone-1000-reachable` is `not-yet-available` in Phase 1 and not required at exit, so it cannot block merges. It goes live when the harness can produce it (R-02). |
 
 ### Info only
 
@@ -80,7 +80,7 @@ Scoring: probability 1 to 3 times impact 3 levels, giving 1 to 9. A score of 6 o
 | ID | Cat | Risk | P | I | Score | Mitigation (test strategy) | Owner | Story |
 |---|---|---|---|---|---|---|---|---|
 | R-01 | DATA | **Economy maths with big numbers.** Cost growth, milestone tier selection, dividend additivity or click value wrong at large exponents. | 2 | 3 | **6** | Property tests (fast-check) against a plain reference implementation over levels 0 to 5000. Conformance suite against both big-number libraries. Exact-codec round trip. | Dev | 1.2, 2.1, 2.2, 2.4, 5.1 |
-| R-02 | BUS | **Level-1000 target cannot pass.** With `ITEM_COST_GROWTH` 1.07, Bun Tray level 1000 costs about 3.5e31 cumulative while its output grows about 1.023x per level; level 500 already needs decades. | 3 | 2 | **6** | Owner decision 2026-12-12: keep the target, retune later. It runs under `longRun`, is reported red and tracked. Retune before Phase 1 exit. | Owner | 2.4, 3.2 |
+| R-02 | BUS | **Level-1000 target cannot pass with the placeholders and is not testable in Phase 1.** With `ITEM_COST_GROWTH` 1.07, Bun Tray level 1000 costs about 3.5e31 cumulative while its output grows about 1.023x per level; level 500 already needs decades. | 3 | 2 | **6** | Owner decision 2026-12-12: keep the target, retune later. It runs under `longRun`, is reported red and tracked. Retune before Phase 1 exit. | Owner | 2.4, 3.2 |
 | R-03 | TECH | **Offline disagrees with online.** `settleOffline` and `step` diverge, so the shortcut is a different game. | 2 | 3 | **6** | Equivalence property test, relative error 1e-9 on Cash and share. Needs B-1. | Dev | 6.1 |
 | R-04 | BUS | **Offline rival semantics.** The brief said "rival can win offline"; A-1 and A-3 say nothing is won or lost offline. Resolved: tests assert no win, no loss, share only falls. | 1 | 3 | 3 | Tests assert `shareAfter <= shareBefore`, no location state change, rival advances `RIVAL_OFFLINE_RATE * awaySeconds`. | Owner (decided) | 6.1 |
 | R-05 | DATA | **Clock guard.** Clock moved backwards credits time, `highWater` lowers, or a huge forward jump credits a year. | 2 | 3 | **6** | Fake-clock tests: backwards gives zero and `highWater` unchanged; beyond `CLOCK_JUMP_MAX_DAYS` ignored; `highWater` monotone (property). | Dev | 6.2 |
@@ -134,7 +134,7 @@ No NFR threshold is UNKNOWN. The iPhone SE proxy calibration is an owner action 
 | Risk | Plan | Owner | By |
 |---|---|---|---|
 | R-01 | Reference-implementation property tests land with the formula, not after | Dev | Same story as the formula |
-| R-02 | Owner retunes `ITEM_COST_GROWTH` or milestone values using `longRun` output | Owner | Before Phase 1 exit |
+| R-02 | Stage stays `not-yet-available` in Phase 1. Owner retunes `ITEM_COST_GROWTH` or milestone values before it goes live (Phase 2 or 3). `move-on-delay` guards the "stay is hard" intent now | Owner | Before the stage goes live |
 | R-03 | Resolve B-1, then write the equivalence test first (red), then the implementation | Architect, Dev | Story 6.1 start |
 | R-05 | Clock-guard cases written from Story 6.2 acceptance criteria before the code | Dev | Story 6.2 |
 | R-06 | Synthetic chain (H-2) lands with Story 7.3 | Dev | Story 7.3 |
@@ -145,7 +145,7 @@ No NFR threshold is UNKNOWN. The iPhone SE proxy calibration is an owner action 
 | R-14 | H-1 flag, plus a "broken policy must fail" scenario | Dev | Story 3.2 |
 | R-19 | Keep targets failing until implemented | Dev | Always |
 
-**Residual risk after mitigation:** R-02 stays open until the owner retunes. Everything else is expected to fall to 3 or below.
+**Residual risk after mitigation:** R-02 stays open until the stage goes live and the owner retunes. Everything else is expected to fall to 3 or below.
 
 ---
 
