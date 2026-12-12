@@ -388,6 +388,9 @@ All values are placeholders and live in the balance config. Constants defined in
 | `FAMILY_BASE` / `FAMILY_STEP` | 1e6 / 1000 | Cash family thresholds; other families in config |
 | `GENERATED_BASE` | 1.15 | Multiplier per generated region |
 | `RIVAL_GROWTH` | 0.0004 per s, scaled per location in config by a factor of 1.0 to 1.5 | Rival exponent |
+| `SIG_GM_COUNTER` | 2 | Grill Master signature: counter strength multiplier (owner decision 2026-12-12, placeholder) |
+| `AUTO_COUNTER_RATE` | 2 equivalent clicks per s | Auto-counter progress, counted as `AUTO_COUNTER_RATE * clickValue * counterStrength` per second, bypassing the click bucket (placeholder) |
+| `CUSTOMER_WEIGHT_CRITIC` / `CUSTOMER_WEIGHT_BULK` | 50 / 50 | Relative chance of each Phase 1 customer type (placeholder) |
 
 ### Meta-Progression
 
@@ -536,7 +539,7 @@ Base cost in Cash, base output in Cash per second per level (placeholder). Each 
 | 6 | Loyalty Card Scheme | 2 | 2.3 million | 6,000 | Total dividend income x1.25 | Cash |
 | 7 | Deckchair Delivery | 3 | 28 million | 48,000 | `OFFLINE_RATE` +0.10 while this item is at 1000 | Cash |
 | 8 | Pier Pavilion Hatch | 3 | 340 million | 380,000 | Shares per second x1.5 at this location | Cash |
-| - | Grill Master (click) | 1 | 15 | click value | Every click counters active rival events | Cash |
+| - | Grill Master (click) | 1 | 15 | click value | Counter strength x`SIG_GM_COUNTER` (owner decision 2026-12-12; was "every click counters active rival events") | Cash |
 
 Item cost steps (about x12) and output steps (about x8) are the starting shape for the harness. They are not commitments.
 
