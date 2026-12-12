@@ -6,3 +6,7 @@ _bmad/*
 _bmad/custom/*.user.toml
 .claude/skills/bmad-*/
 .claude/skills/gds-*/
+node_modules/
+test-results/
+playwright-report/
+reports/
