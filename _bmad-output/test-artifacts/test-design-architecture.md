@@ -52,17 +52,17 @@ inputDocuments:
 
 | ID | Blocker | Needed by | Recommended owner |
 |---|---|---|---|
-| B-1 | **Resolved (proposed, owner to confirm).** No production hook. The equivalence test builds a second core with `RIVAL_GROWTH * RIVAL_OFFLINE_RATE`, steps the whole absence in one call, and compares with `settleOffline` (rival at rate r for T seconds equals full rate with growth scaled by r). Cash is the step result for the credited seconds times the offline rate. | Story 6.1 | Architect |
+| B-1 | **Resolved (owner confirmed, 2026-12-12).** No production hook. The equivalence test builds a second core with `RIVAL_GROWTH * RIVAL_OFFLINE_RATE`, steps the whole absence in one call, and compares with `settleOffline` (rival at rate r for T seconds equals full rate with growth scaled by r). Cash is the step result for the credited seconds times the offline rate. | Story 6.1 | Architect |
 | B-2 | **Resolved (owner, 2026-12-12).** Dividends are a separate income line, never part of `currentLocationIncome`. Total income is location income plus dividends, and share uses the total. A test proves dividends do not feed their own base. | Story 5.1 | Owner |
 | B-3 | **Resolved (owner, 2026-12-12).** `longRun` is `active` play that moves on at the win threshold through every available location, up to `--max-sim-days 14`. Staying put must stay hard, so it no longer measures a stay-forever player. It cannot produce the level-1000 stage until later regions exist. | Story 3.2 | Owner |
 
-### High priority: recommendation given, owner approves
+### High priority: H-1 to H-3 approved by the owner, 2026-12-12; tolerance on ratios confirmed
 
 | ID | Item | Recommendation |
 |---|---|---|
-| H-1 | `not-yet-available` stages report as non-failing (Story 3.2). This is correct while epics land, but at Phase 1 exit it lets a missing stage pass silently. | Add a `requiredAtPhase1Exit` flag per stage. The Phase 1 exit run fails if any required stage is `not-yet-available`. |
-| H-2 | Only `schemaVersion` 1 will exist at Phase 1 exit, so "migration from every prior version" has nothing real to migrate. | Add a test-only synthetic chain (v0 to v1 to v2 fixtures under `tests/fixtures/saves/synthetic/`) that exercises the chain machinery, the forced backup and the failure path. Real fixtures replace it as versions ship. |
-| H-3 | `integration` is a build-and-boot smoke test from Story 1.1 until Story 3.4 makes it "harness plus Playwright". A green `integration` check in between says little. | Until Story 3.4, the PR template must say integration is smoke only. |
+| H-1 (approved) | `not-yet-available` stages report as non-failing (Story 3.2). This is correct while epics land, but at Phase 1 exit it lets a missing stage pass silently. | Add a `requiredAtPhase1Exit` flag per stage. The Phase 1 exit run fails if any required stage is `not-yet-available`. |
+| H-2 (approved) | Only `schemaVersion` 1 will exist at Phase 1 exit, so "migration from every prior version" has nothing real to migrate. | Add a test-only synthetic chain (v0 to v1 to v2 fixtures under `tests/fixtures/saves/synthetic/`) that exercises the chain machinery, the forced backup and the failure path. Real fixtures replace it as versions ship. |
+| H-3 (approved) | `integration` is a build-and-boot smoke test from Story 1.1 until Story 3.4 makes it "harness plus Playwright". A green `integration` check in between says little. | Until Story 3.4, the PR template must say integration is smoke only. |
 | H-4 | A permanently failing target would fail `integration` and block every merge (exit code 1). | `milestone-1000-reachable` is `not-yet-available` in Phase 1 and not required at exit, so it cannot block merges. It goes live when the harness can produce it (R-02). |
 
 ### Info only
