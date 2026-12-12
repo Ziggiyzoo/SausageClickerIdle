@@ -1,0 +1,186 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { ESLint } from 'eslint'
+import { cruise } from 'dependency-cruiser'
+import { afterAll, describe, expect, it } from 'vitest'
+
+// Each case is a fixture that must break exactly the rule it names. A rule nobody has seen
+// fire proves nothing, so a config change that silently disables one fails here.
+
+type ImportCase = { from: string; to: string }
+
+// Architecture 5.1, "Must not import" column.
+const FORBIDDEN_IMPORTS: ImportCase[] = [
+  { from: 'core', to: 'ui' },
+  { from: 'core', to: 'platform' },
+  { from: 'core', to: 'runtime' },
+  { from: 'core', to: 'data' },
+  { from: 'core', to: 'minigames' },
+  { from: 'core', to: 'sim' },
+  { from: 'core', to: 'debug' },
+  { from: 'core', to: 'app' },
+  { from: 'data', to: 'minigames' },
+  { from: 'data', to: 'platform' },
+  { from: 'data', to: 'sim' },
+  { from: 'data', to: 'debug' },
+  { from: 'data', to: 'app' },
+  { from: 'data', to: 'core/rng' },
+  { from: 'data', to: 'core' },
+  { from: 'data', to: 'ui' },
+  { from: 'data', to: 'runtime' },
+  { from: 'runtime', to: 'ui' },
+  { from: 'runtime', to: 'platform' },
+  { from: 'minigames', to: 'ui' },
+  { from: 'minigames', to: 'platform' },
+  { from: 'sim', to: 'ui' },
+  { from: 'sim', to: 'runtime' },
+  { from: 'sim', to: 'debug' },
+  { from: 'platform', to: 'ui' },
+  { from: 'platform', to: 'runtime' },
+  { from: 'ui', to: 'platform' },
+]
+
+// Imports the table allows must stay clean, or the rules are too broad to trust.
+const ALLOWED_IMPORTS: ImportCase[] = [
+  { from: 'data', to: 'core/config' },
+  { from: 'runtime', to: 'core' },
+  { from: 'ui', to: 'runtime' },
+  { from: 'ui', to: 'core' },
+  { from: 'sim', to: 'core' },
+  { from: 'app', to: 'ui' },
+  { from: 'app', to: 'platform' },
+]
+
+const BANNED_GLOBALS: [name: string, code: string][] = [
+  ['document', 'export const x = document.title'],
+  ['window', 'export const x = window.innerWidth'],
+  ['localStorage', 'export const x = localStorage.length'],
+  ['Date', 'export const x = Date.now()'],
+  ['performance', 'export const x = performance.now()'],
+  ['setTimeout', 'export const x = setTimeout(() => {}, 1)'],
+  ['setInterval', 'export const x = setInterval(() => {}, 1)'],
+  ['requestAnimationFrame', 'export const x = requestAnimationFrame(() => {})'],
+  ['clearTimeout', 'export const x = clearTimeout(1)'],
+  ['clearInterval', 'export const x = clearInterval(1)'],
+  ['cancelAnimationFrame', 'export const x = cancelAnimationFrame(1)'],
+  ['globalThis', 'export const x = globalThis.Date'],
+  ['self', 'export const x = self.name'],
+  ['Math.random', 'export const x = Math.random()'],
+]
+
+const BANNED_EVERYWHERE: [name: string, file: string, code: string][] = [
+  ['innerHTML', 'src/ui/a.ts', 'export const f = (e: { innerHTML: string }) => { e.innerHTML = "x" }'],
+  ['dangerouslySetInnerHTML', 'src/ui/a.tsx', 'export const A = () => <p dangerouslySetInnerHTML={{ __html: "x" }} />'],
+  ['innerHTML', 'src/ui/a.ts', 'export const o = { innerHTML: "x" }'],
+  ['outerHTML', 'src/ui/a.ts', 'export const f = (e: { outerHTML: string }) => e.outerHTML'],
+  ['insertAdjacentHTML', 'src/ui/a.ts', 'export const f = (e: Element) => e.insertAdjacentHTML("beforeend", "x")'],
+  ['dangerouslySetInnerHTML', 'src/ui/a.ts', 'export const o = { dangerouslySetInnerHTML: { __html: "x" } }'],
+  ['Enums are not erasable', 'src/core/a.ts', 'export enum E { A }'],
+  ['no-implied-eval', 'src/ui/a.ts', 'export const x = setTimeout("1", 1)'],
+  ['eval', 'src/ui/a.ts', 'export const x = eval("1")'],
+  ['new Function', 'src/core/a.ts', 'export const x = new Function("return 1")'],
+]
+
+const root = process.cwd()
+const eslint = new ESLint({ cwd: root })
+
+async function lint(filePath: string, code: string) {
+  const [result] = await eslint.lintText(code, { filePath: join(root, filePath) })
+  const messages = result?.messages ?? []
+  expect(
+    messages.map((m) => m.message).filter((m) => /ignored|Parsing error/.test(m)),
+    `${filePath} was not linted`,
+  ).toEqual([])
+  return messages
+}
+
+const importLine = ({ from, to }: ImportCase) =>
+  `import { x } from '../${to}/index.ts'\nexport const y = x\n// from ${from}\n`
+
+describe('ESLint import rules', () => {
+  it.each(FORBIDDEN_IMPORTS)('$from importing $to is reported', async (c) => {
+    const messages = await lint(`src/${c.from}/a.ts`, importLine(c))
+    expect(messages.map((m) => m.ruleId)).toContain('no-restricted-imports')
+  })
+
+  it.each(ALLOWED_IMPORTS)('$from importing $to is not reported', async (c) => {
+    const messages = await lint(`src/${c.from}/a.ts`, importLine(c))
+    expect(messages.filter((m) => m.ruleId === 'no-restricted-imports')).toEqual([])
+  })
+})
+
+describe('ESLint banned globals in core', () => {
+  it.each(BANNED_GLOBALS)('%s is reported', async (name, code) => {
+    const messages = await lint('src/core/a.ts', code)
+    const hit = messages.find((m) => m.ruleId === 'no-restricted-globals' || m.ruleId === 'no-restricted-properties')
+    expect(hit?.message).toContain(name.split('.').at(-1))
+  })
+
+  it('the same globals are allowed outside core', async () => {
+    const messages = await lint('src/runtime/a.ts', 'export const x = Date.now() + performance.now()')
+    expect(messages).toEqual([])
+  })
+})
+
+describe('ESLint banned APIs anywhere in src', () => {
+  it.each(BANNED_EVERYWHERE)('%s is reported', async (name, file, code) => {
+    const messages = await lint(file, code)
+    const hit = messages.find((m) =>
+      ['no-restricted-syntax', 'no-eval', 'no-new-func', 'no-implied-eval'].includes(m.ruleId ?? ''),
+    )
+    expect(hit, JSON.stringify(messages)).toBeDefined()
+    expect(`${hit?.ruleId} ${hit?.message}`).toContain(
+      name === 'new Function' ? 'no-new-func' : name === 'eval' ? 'no-eval' : name,
+    )
+  })
+})
+
+describe('dependency-cruiser import rules', () => {
+  const require = createRequire(import.meta.url)
+  const ruleSet = require(join(root, '.dependency-cruiser.cjs'))
+  const dirs: string[] = []
+  afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })))
+
+  async function cruiseCase(c: ImportCase) {
+    const dir = mkdtempSync(join(tmpdir(), 'depcruise-'))
+    dirs.push(dir)
+    for (const [file, body] of [
+      [`src/${c.from}/a.ts`, importLine(c)],
+      [`src/${c.to}/index.ts`, 'export const x = 1\n'],
+    ] as const) {
+      mkdirSync(dirname(join(dir, file)), { recursive: true })
+      writeFileSync(join(dir, file), body)
+    }
+    const { output } = await cruise(['src'], {
+      baseDir: dir,
+      ruleSet,
+      validate: true,
+      exclude: { path: 'node_modules' },
+    })
+    if (typeof output === 'string') throw new Error('expected object output')
+    return output.summary.violations.map((v) => v.rule.name)
+  }
+
+  it.each(FORBIDDEN_IMPORTS)('$from importing $to is reported', async (c) => {
+    const names = await cruiseCase(c)
+    expect(names.length).toBeGreaterThan(0)
+    expect(names.join(' ')).toContain(c.from)
+  })
+
+  it('an import cycle is reported', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'depcruise-'))
+    dirs.push(dir)
+    mkdirSync(join(dir, 'src/ui'), { recursive: true })
+    writeFileSync(join(dir, 'src/ui/a.ts'), "import './b.ts'\n")
+    writeFileSync(join(dir, 'src/ui/b.ts'), "import './a.ts'\n")
+    const { output } = await cruise(['src'], { baseDir: dir, ruleSet, validate: true })
+    if (typeof output === 'string') throw new Error('expected object output')
+    expect(output.summary.violations.map((v) => v.rule.name)).toContain('no-circular')
+  })
+
+  it.each(ALLOWED_IMPORTS)('$from importing $to is not reported', async (c) => {
+    expect(await cruiseCase(c)).toEqual([])
+  })
+})

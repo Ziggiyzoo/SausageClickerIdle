@@ -128,6 +128,6 @@ phase defines them. That failure is expected; do not stub it out.
 | Version files match `toolchain.env` (local and CI) | `scripts/toolchain-check.sh` |
 | Lint and unit tests (local and CI) | `make lint unit` |
 | Integration tests (CI; locally if the database is installed) | `make migrate seed integration` |
-| Install dependencies | `TODO` |
-| Build | `TODO` |
+| Install dependencies | `npm ci` |
+| Build | `npm run build` |
 | Deploy | Merge to `main`; `deploy.yaml` waits for the owner's approval |
