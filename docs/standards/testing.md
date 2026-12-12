@@ -45,7 +45,7 @@ A product whose architecture records that it has no database may define
 ## Databases in CI
 
 - Service containers, created fresh per job and destroyed afterwards. Products with no database have none.
-- - Same engine and major version as production. `ci.yaml` defaults to PostgreSQL 17; the owner changes it to match the architecture, or removes the service when the product has no database.
+- Same engine and major version as production. `ci.yaml` defaults to PostgreSQL 17; the owner changes it to match the architecture, or removes the service when the product has no database.
 - The password in `ci.yaml` is a throwaway for a database inside the job, not
   a secret.
 
