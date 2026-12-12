@@ -23,8 +23,8 @@ Prose is UK English. Identifiers and comments are American English.
 | D-2 | Big-number library | **break_infinity.js 2.2.0**, behind a `core/big` facade, with a conformance suite that also runs against break_eternity.js | P1-E1 |
 | D-3 | Simulation clock | Fixed logic step 100 ms; the core accepts any `dt` and integrates exactly between scheduled boundaries | P1-E1, E3 |
 | D-4 | Rendering | Store snapshot published at most 10 Hz; CSS handles motion; `requestAnimationFrame` only while visible | P1-E10 |
-| D-5 | Hidden tab | A hidden tab is *away*: the loop stops and the gap is settled through the offline path on return (**assumption A-2**) | P1-E6 |
-| D-6 | Offline | Closed form for income and the rival; bounded stepped simulation only when the state changes during the absence | P1-E6 |
+| D-5 | Background tabs | An open tab keeps running at full rate whether or not it is focused or visible. Only a gap in wake-ups longer than `BACKGROUND_MAX_GAP_SECONDS` (sleep, OS suspension, reload) is *away* and settled offline (owner decision A-2) | P1-E6 |
+| D-6 | Offline | Closed form only. Nothing is bought, won or spawned while away; the rival runs at 100% for the credited time and slower beyond it (owner decisions A-1, A-3) | P1-E6 |
 | D-7 | Saves | Versioned envelope, migration chain with fixtures, 3 backups spaced by time, `SC1:` base64 export, schema-validated import | P1-E7 |
 | D-8 | Layout | `core`, `data`, `runtime`, `minigames`, `sim`, `platform`, `ui`, `debug`, `app`, with lint-enforced import rules | all |
 | D-9 | Mini-games | Pure `MiniGame` state machines driven by host-supplied `dt` and normalised input; host enforces the duration limit | P1-E9 |
@@ -32,19 +32,22 @@ Prose is UK English. Identifiers and comments are American English.
 | D-11 | Harness | Node CLI over the real core; event-driven virtual time; pluggable bot policies; versioned JSON + Markdown report; exit codes for CI | P1-E3 |
 | D-12 | Validation library | valibot (config, save import) | P1-E1, E7 |
 
-## 2. Open gaps for the owner
+## 2. Owner decisions and open items
 
-Two items the seed and GDD do not settle. Each has a default so work is not blocked; the default is what the architecture assumes.
+Three gaps in the seed and GDD were resolved by the owner on 2026-12-11. The seed (§2.2, §6) and GDD wording that said a location could be won offline has been changed to match.
 
-**A-1. "A win can happen offline" contradicts the offline model.** Offline, purchases do not happen, so your income is constant while the rival's grows on its curve. Your share can only *fall* during an absence. A location can therefore be won offline only if something buys while you are away: the Phase 2 permanent-tree **Auto-buy**.
-- *Default:* the architecture supports offline purchasing through the stepped path (D-6), used only when Auto-buy is owned. Phase 1 has no offline wins, which is consistent with having no Auto-buy.
-- *Owner decision needed:* confirm that reading, or say the sentence meant something else (for example, that the share is evaluated against offline-scaled income).
+**A-1. No wins offline (decided).** Offline, purchases do not happen, so income is constant while the rival's grows and your share can only fall during an absence. A location is therefore **won only while the game is running**, and the **Move on** button appears from play, not from a settle. Auto-buy (Phase 2 permanent tree) works only while the game is running. There is no offline purchasing and no stepped offline simulation.
 
-**A-2. Hidden tabs.** The seed defines "offline" only as being away. Browsers throttle hidden tabs hard (Chrome's intensive throttling can reduce timers to one wake-up a minute), so a game cannot honestly tick in the background.
-- *Default:* hidden means away. The tab is saved when hidden, and on return the gap is settled as offline progress (50% rate, capped). The grace period is `BACKGROUND_GRACE_SECONDS` in config, default `0`. One code path, identical across browsers and the Capacitor WebView, and no customers or rival events while hidden.
-- *Consequence for friends:* leaving the game in a background tab pays 50%, not 100%. If that feels wrong in playtest, set the grace to a few minutes, or change the policy to credit hidden time at full rate up to a cap. Both are config and one function in `runtime/`.
+**A-2. Background tabs keep running (decided).** Focus and visibility do not change the earning rate. An open game left in another tab or window, 24 hours a day, earns at 100%.
+- The runtime switches from `requestAnimationFrame` to a 1 s timer while hidden. Browsers throttle that timer (Chrome's intensive throttling can reduce it to one wake-up a minute), which loses nothing because `step` is exact for any `dt` (§6.2).
+- While hidden, customers and rival events do not spawn (they would expire unseen). This follows the seed's "rewards active play without punishing absent players".
+- *Away* means the wake-up gap exceeded `BACKGROUND_MAX_GAP_SECONDS` (default 120 s, placeholder): laptop sleep, OS suspension of a mobile app, a discarded tab, or a closed and reopened game. Only then does `settleOffline` run (§7.2, §8).
 
-**A-3. How far the rival advances during an absence.** *Default:* by the *credited* offline seconds (after the cap), not the real elapsed time. A three-day absence otherwise multiplies the rival by about `e^103` and the location becomes unwinnable. This is an interpretation of "the rival keeps growing while you're away".
+**A-3. Rival time while away (decided).** The rival advances at **100%** for the credited offline seconds and at `RIVAL_AWAY_BEYOND_CAP_RATE` for the remainder of the absence: `rivalDt = credited + RIVAL_AWAY_BEYOND_CAP_RATE * (away - credited)`.
+
+**Open: the beyond-cap rate.** The owner said "slower" but gave no figure. The default is `0.1` (placeholder), so a three-day absence advances the rival by about 14.4 h-equivalent instead of 72 h.
+
+**Tuning warning for test design.** With the GDD placeholder `RIVAL_GROWTH = 0.0004/s`, an 8 h credited absence multiplies the rival by `e^11.5`, about 1e5, while your income stays flat. Every long absence will collapse your share and cost progress, and nothing offline can claw it back. The harness `mixed` profile will show this directly. Expect to lower `RIVAL_GROWTH`, or to have the rival's offline growth use a gentler rate than its online curve. That is a balance decision for test design with the owner, and the architecture supports either through config.
 
 Further assumptions made are marked **[ASSUMPTION]** in place and collected in §14.
 
@@ -123,7 +126,7 @@ src/
     economy/       items, milestones, clicks (cap), dividends, shares
     rival/         curve, share, events, dominance
     prestige/      location, region, dimension, twists
-    offline/       closed form + bounded stepped settle
+    offline/       closed-form settle (no stepped path)
     customers/     spawn, offers, reward resolution
     achievements/
     save/          envelope, migrations/, codec, validate
@@ -189,7 +192,7 @@ const core = createCore(config)             // closure over the validated config
 core.step(state, dt, rng): GameState        // seed signature, config closed over
 core.apply(state, action, rng): GameState   // buy, click, moveOn, ascend, claim, ...
 core.derive(state, ctx): Derived            // income/s, share, costs; pure, memoised
-core.settleOffline(state, away, rng): { state, summary }
+core.settleOffline(state, away): { state, summary }   // closed form, no RNG
 ```
 
 - `GameState` is plain data (no classes, no functions, no `Date`), `Big` fields included. Transitions return new objects and share unchanged subtrees. At 10 Hz with about 20 items this costs nothing; the harness does not step at 10 Hz (§13).
@@ -204,9 +207,11 @@ Income is piecewise constant: it changes only at purchases, milestone crossings,
 2. integrates cash, shares and the rival exactly across the interval (`cash += income * Δ`; the rival is evaluated from its closed form);
 3. fires the boundary, recomputes income, re-evaluates the win check, repeats until `dt` is spent.
 
+**Auto-buy** (Phase 2) is a boundary too: when owned, the instant the best-payback purchase becomes affordable, `(cost - cash) / income`, is computed in closed form and the purchase fires there, so a coarse background step buys exactly what a 100 ms step would. At most `MAX_BOUNDARIES_PER_STEP` (500) fire per `step` call; any remainder of `dt` carries to the next call. Customers and rival events spawn only while `state.attention` is true, a transient flag the runtime sets from the lifecycle (`{ type: 'setAttention', on }`).
+
 Consequences: any `dt` is valid, so the live loop (100 ms), the harness (seconds) and offline (minutes) all use the same function, and results do not depend on step size apart from the placement of player actions.
 
-**Win check runs after every income change, not on a timer.** Your share only *rises* at the instant income rises (a purchase or boost), then decays as the rival grows, so share peaks right after income changes. The check therefore runs in `apply` after any action that changes income, and at each boundary inside `step`. It records `peakShare`, and `heldSince` when the threshold is first crossed. (This is what makes A-1 true: with no purchases, share cannot newly cross the threshold.)
+**Win check runs after every income change, not on a timer.** Your share only *rises* at the instant income rises (a purchase or boost), then decays as the rival grows, so share peaks right after income changes. The check therefore runs in `apply` after any action that changes income, and at each boundary inside `step`. It records `peakShare`, and `heldSince` when the threshold is first crossed. `settleOffline` never runs it: with no purchases, share cannot newly cross the threshold (A-1).
 
 ### 6.3 Seeded RNG
 
@@ -242,7 +247,7 @@ Generated regions, achievement family thresholds and twist combinations are pure
 ```
 frame(now):                                   // FrameScheduler callback
   gap = monotonic.now - lastFrame
-  if gap > AWAY_GAP_SECONDS:  settleGap(gap)  // see 7.2; main thread was frozen or tab was hidden
+  if wallGap > BACKGROUND_MAX_GAP_SECONDS:  settleOffline(wallGap)   // 7.2: slept, suspended, discarded or reopened
   else: acc += gap
         n = 0
         while acc >= TICK_MS and n < MAX_STEPS_PER_FRAME: state = core.step(state, TICK, rng); acc -= TICK; n++
@@ -250,26 +255,32 @@ frame(now):                                   // FrameScheduler callback
   publish snapshot if (now - lastPublish >= PUBLISH_MS or action dispatched)
 ```
 
-- `TICK_MS = 100`, `MAX_STEPS_PER_FRAME = 10`, `PUBLISH_MS = 100`, `AWAY_GAP_SECONDS = 5` (all config). Because `step` is exact for any `dt`, a stall is absorbed by one larger step rather than a spiral of death. No state is lost and no catch-up simulation is needed for jank.
+- `TICK_MS = 100`, `MAX_STEPS_PER_FRAME = 10`, `PUBLISH_MS = 100`, `BACKGROUND_MAX_GAP_SECONDS = 120` (all config). Because `step` is exact for any `dt`, a stall is absorbed by one larger step rather than a spiral of death. No state is lost and no catch-up simulation is needed for jank.
 - The gap uses the **monotonic** clock, never `Date.now`, so system clock edits do not move live play.
 - **Actions** (`click`, `buy`) are applied between steps: the runtime first steps to the current time (so the bucket is correct), then calls `apply`, then publishes immediately. Input never waits for the 10 Hz publish.
 
-### 7.2 Hidden tab, freezes and wake-ups (D-5, A-2)
+### 7.2 Background tabs, sleep and reopening (D-5, A-2)
 
 | Event | Behaviour |
 |---|---|
-| `visibilitychange` to hidden, `pagehide`, Capacitor `pause` | Cancel the frame request, autosave now (synchronous write), stamp `lastSeenWall` and `lastSeenMono` |
-| Return to visible | Compute away time (below), settle it through `settleOffline`, show the welcome-back summary if it credits at least `WELCOME_BACK_MIN_SECONDS` (default 60), restart the loop |
-| Frame gap above `AWAY_GAP_SECONDS` while visible (laptop lid, long freeze) | Same as returning: the gap is settled |
+| `visibilitychange` to hidden | Autosave now (synchronous write); cancel the frame request; start a 1 s timer driving the same loop; set `attention` false |
+| `visibilitychange` to visible | Cancel the timer; resume `requestAnimationFrame`; set `attention` true |
+| Window blur without hiding | Nothing. Only a running mini-game pauses (§11) |
+| `pagehide`, Capacitor `pause` | Autosave now; stamp `highWater` |
+| Wake-up (timer, frame or app resume) with `wallGap` above `BACKGROUND_MAX_GAP_SECONDS` | The game was not running: `settleOffline(wallGap)`, then show the welcome-back summary if it credited at least `WELCOME_BACK_MIN_SECONDS` (default 60) |
+| Wake-up with `wallGap` within the limit | Running: `step(monoGap)` at full rate (hidden tabs included) |
+| Load of a saved game | The gap since the save's `highWater` is always settled offline, whatever its length |
 
-Away time, using the clock guard (§8):
 ```
-wallGap  = clock.wallNow - highWater
-monoGap  = clock.monotonicNow - lastSeenMono         // valid only if the page was never frozen/discarded
-away     = wallGap < 0 ? 0 : wallGap                 // backwards wall clock credits nothing
-away     = max(0, away - BACKGROUND_GRACE_SECONDS)
+wallGap = max(0, clock.wallNow - highWater)     // backwards wall clock credits nothing (8.3)
+monoGap = clock.monotonicNow - lastWakeMono     // used only for live stepping
+away    = wallGap > BACKGROUND_MAX_GAP_SECONDS
+highWater = max(highWater, wallNow)             // never decreases
 ```
-After a reload (no monotonic reference) only `wallGap` is available. `highWater` advances to `max(highWater, wallNow)` and **never decreases**, so winding the clock back and forward cannot be farmed (§8.3).
+
+A throttled hidden tab wakes about every 60 s at worst, so it stays under the limit and earns 100%. A sleeping laptop or suspended phone app does not wake at all, so its gap exceeds the limit and it earns the offline rate, which is the seed's meaning of away.
+
+**Trade-off:** winding the clock forward by less than 120 s repeatedly earns nothing extra (live steps use the monotonic clock), and winding it forward by more earns offline credit, bounded by the cap and by `CLOCK_JUMP_MAX_DAYS` (§8.3). Local saves are editable anyway (seed §8).
 
 ### 7.3 Rendering
 
@@ -287,22 +298,22 @@ The GDD targets (D14: 60 fps over 10 minutes active on a mid-range phone browser
 
 ### 8.1 Algorithm (D-6)
 
-`core.settleOffline(state, awaySeconds, rng)`:
+`core.settleOffline(state, awaySeconds)`, a closed form with no iteration and no RNG:
 
-1. `credited = min(awaySeconds, offlineCap)`, where the cap and rate come from `derive` (base, permanent tree, Night Shift, before-you-go boost, twist). `awaySeconds` has already passed the clock guard.
-2. **Closed-form path (default).** With no income change expected during the absence:
-   - `cash += income * offlineRate * credited`, counting dividends as a component of `income`;
-   - the rival time advances by `credited` (A-3), so `rivalIncome` and share are evaluated from the closed form at the new time, with no iteration;
-   - active timed effects (a boost with 20 s left) are applied as segments `(duration, multiplier)`, not simulated.
-3. **Stepped path (only if state changes during the absence).** Used when Auto-buy is owned (the Phase 2 permanent tree; A-1). The core runs `step` in coarse chunks of `max(OFFLINE_MIN_STEP = 60 s, credited / OFFLINE_MAX_STEPS)` with `OFFLINE_MAX_STEPS = 2000`, applying the Auto-buy policy at each chunk. This bounds the cost at 2000 `step` calls regardless of the cap: a 24 h cap runs in 43 s chunks. The 1 s target is checked by a benchmark test.
-4. No customers, no rival events, no new achievements from clicks. Counters that offline legitimately advance (total cash earned) are credited so achievement families still progress.
-5. Returns a `summary` (`creditedSeconds`, `cashEarned`, `capped: boolean`, `locationsWon`, `rate`), which the welcome-back screen renders. The ×2 bonus and before-you-go boost are claimed by `apply` actions after the player plays a mini-game; the settle itself never waits on UI.
+1. `credited = min(awaySeconds, offlineCap)`. The cap and `offlineRate` come from `derive` (base, permanent tree, Night Shift, before-you-go boost, twist). `awaySeconds` has already passed the clock guard.
+2. `cash += income * offlineRate * credited`, counting dividends as a component of `income`. Shares accrue the same way from the conquered locations' per-second yield.
+3. **The rival advances** by `rivalDt = credited + RIVAL_AWAY_BEYOND_CAP_RATE * (awaySeconds - credited)` (A-3). `rivalIncome` and `share` at the new time come straight from the closed form (§8.2).
+4. Active timed effects (a boost with 20 s left) apply as segments `(duration, multiplier)`, not simulation.
+5. **Nothing else happens.** No purchases (including Auto-buy), no win check, no customers, no rival events, no click-based achievement progress. Total-earned counters advance so achievement families still progress. A location already won before leaving stays won, and the time held after the win counts the credited seconds towards dominance (**[ASSUMPTION] A-6**).
+6. Returns a `summary` (`awaySeconds`, `creditedSeconds`, `cashEarned`, `sharesEarned`, `capped`, `rate`, `shareBefore`, `shareAfter`) for the welcome-back screen. The player sees how far the rival has pulled ahead. The ×2 bonus and before-you-go boost are claimed by `apply` actions after a mini-game; the settle never waits on UI.
 
-**Equivalence test:** for random states with no auto-buy, the closed-form path and the stepped path agree within a relative error of 1e-9 on cash and share. This is the proof that the shortcut is a shortcut and not a different game.
+**Cost:** constant. The 8 h catch-up target (under 1 s) holds trivially, and a benchmark test pins it.
+
+**Equivalence test:** `settleOffline` agrees with running `step` over the same duration with purchases disabled, rival time scaled and attention off, within a relative error of 1e-9 on cash and share. That proves the shortcut is the same game, not a different one.
 
 ### 8.2 Closed form of the rival
 
-`rivalIncome(t) = RIVAL_BASE * exp(RIVAL_GROWTH * t)`. Because income is constant over an absence, `share(t) = I / (I + R(t))` is monotone decreasing, so the first win time, if it exists, is where `share` crosses the threshold, and is solvable directly: `t* = ln(I * (1 - θ) / (θ * R0)) / RIVAL_GROWTH`. The harness and the offline path use this to place the win exactly; if `t*` falls before the current time and the share is already above the threshold, the win already happened. `heldSince` and the dominance time score use credited seconds after the win (the player keeps holding the location while away).
+`rivalIncome(t) = RIVAL_BASE * exp(RIVAL_GROWTH * t)` with `t` in rival seconds. Offline, `t += rivalDt` and `share = I / (I + rivalIncome(t))` is evaluated once. With income constant, `share` can only fall, which is why offline wins cannot occur (A-1). Online, the win condition is checked at each income change (§6.2).
 
 ### 8.3 Clock-backwards guard (the seed's rule)
 
@@ -501,9 +512,9 @@ Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder u
 
 | ID | Assumption | Where |
 |---|---|---|
-| A-1 | Offline wins need offline purchasing (Auto-buy) | §2, §8 |
-| A-2 | A hidden tab is away; default grace 0 | §2, §7.2 |
-| A-3 | The rival advances by credited offline seconds | §2, §8 |
+| A-1 | No offline wins or purchases; Auto-buy runs only while the game is running (owner decision) | §2, §8 |
+| A-2 | Open tabs run at 100% whether or not visible; customers and events are suppressed while hidden; away means a wake-up gap over `BACKGROUND_MAX_GAP_SECONDS` (owner decision, the 120 s figure is a placeholder) | §2, §7.2 |
+| A-3 | Rival advances at 100% for credited offline time and at `RIVAL_AWAY_BEYOND_CAP_RATE` (placeholder 0.1) beyond it (owner decision; the rate is open) | §2, §8 |
 | A-4 | Settings are device-level and not exported with a save | §9.1 |
 | A-5 | Mid-game customer and event state is dropped on reload; mini-game sessions are not resumable | §9.1, §11 |
 | A-6 | Dominance time counts credited offline seconds | §8.2 |
@@ -558,7 +569,7 @@ Phase 4 reopens V8, V11 and V14 for ads, consent and purchases.
 | P1-E8 Achievements | `core/achievements`, `data/achievements.ts` | §6.6 |
 | P1-E9 Customers, mini-games | `core/customers`, `minigames/` | D-9, §11 |
 | P1-E10 UI shell | `ui/`, `app/` | D-1, §7.3, §16 |
-| P2-E3 Permanent tree (Auto-buy) | `core/offline` stepped path | A-1 |
+| P2-E3 Permanent tree (Auto-buy) | `core/economy` (Auto-buy as a step boundary, §6.2) | A-1 |
 | Phase 4 | `platform/capacitor`, `AdProvider`, `Entitlements` | §5.2 |
 
 **Epic ordering note:** P1-E3 (harness) comes before rival and prestige work, but the harness needs a rival to produce share targets. Build the harness against items and clicks first (pure income curves), then add stages as the later epics land. The CLI's stage list is data-driven for this reason.
@@ -578,8 +589,8 @@ For the owner, because `AGENTS.md` forbids agent edits under `.github/workflows/
 
 **ADR-1 Preact over Svelte and plain DOM.** See §3. Reversible because `ui/` is a thin layer over a store.
 **ADR-2 break_infinity over break_eternity.** See §4. Chosen on speed and size; the staleness risk is contained by a facade and a conformance suite.
-**ADR-3 Core steps any `dt` exactly.** A fixed 100 ms tick is a shell concern, not a core one. One function serves the live loop, offline and the harness, so they cannot drift apart.
-**ADR-4 Hidden means away.** One offline code path, no dependence on throttled timers, identical across browsers and WebViews. The cost is 50% income in a background tab; configurable.
+**ADR-3 Core steps any `dt` exactly.** A fixed 100 ms tick is a shell concern, not a core one. One function serves the live loop, throttled background timers, offline equivalence tests and the harness, so they cannot drift apart.
+**ADR-4 Open tabs keep running; away is a wake-up gap.** The owner wants the game left open 24/7 in the background. Exact stepping makes browser timer throttling harmless, and the only offline trigger is a gap that proves the page was not running. Customers and events pause while hidden. The cost is that `settleOffline` and `step` must agree, which an equivalence test enforces.
 **ADR-5 Data modules are TypeScript, not JSON.** Type-checked IDs and room for the reasons comments.
 **ADR-6 Debug outside core.** A debug action in core would ship in release; a runtime hook behind `__DEBUG__` does not.
 **ADR-7 Time-spaced backups.** Three backups of 30 s autosaves cover 90 seconds and protect nothing.

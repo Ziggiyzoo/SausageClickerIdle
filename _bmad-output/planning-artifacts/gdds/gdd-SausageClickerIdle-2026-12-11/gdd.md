@@ -101,7 +101,7 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 
 ### Win/Loss Conditions
 
-- **Win a location:** `share >= WIN_THRESHOLD` (95%, placeholder). The rival leaves and can never win the location back. A win can happen offline. **Move on** then waits for the player.
+- **Win a location:** `share >= WIN_THRESHOLD` (95%, placeholder). The rival leaves and can never win the location back. A win happens only while the game is running (owner decision 2026-12-11), never during an offline settle. **Move on** then waits for the player.
 - **Loss:** none. There is no fail state. Rival events only reduce share or income temporarily, and an absent player is never punished.
 - **End of content:**
   - Phase 1: beating Village Fête's final location grants the region-complete achievement, then shows an end-of-slice screen.
@@ -296,7 +296,7 @@ Two trees with no overlap.
 ### Automation Systems
 
 - Items generate Cash without input. Rival events and customers need the player online and reward but never demand attention.
-- **Offline:** 50% of normal income for up to 8 hours (`OFFLINE_RATE = 0.5`, `OFFLINE_CAP_HOURS = 8`, placeholder). The rival keeps growing on its curve, so a location can be won offline and **Move on** waits. No customers or rival events offline. If the device clock has gone backwards, offline time counts as zero.
+- **Offline:** 50% of normal income for up to 8 hours (`OFFLINE_RATE = 0.5`, `OFFLINE_CAP_HOURS = 8`, placeholder). The rival keeps growing on its curve while you are away (100% for the credited time, slower beyond it, `RIVAL_AWAY_BEYOND_CAP_RATE`, placeholder 0.1), so your share can only fall and no location is won offline. An open tab, focused or not, is not away and earns at full rate; customers and rival events pause while it is hidden. No customers or rival events offline. If the device clock has gone backwards, offline time counts as zero.
 - On return, a "welcome back" summary offers a one-time x2 on the offline earnings (pays Cash) through an ad or a mini-game (mini-game cooldown applies).
 
 | Offline route | Effect (pays none: rate and cap changes) | Lasts until | Cost currency |
