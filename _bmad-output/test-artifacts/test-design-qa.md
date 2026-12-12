@@ -75,6 +75,7 @@ Before the rival exists (Epic 3), the harness has no stage to time. These checks
 | Target ID | What is measured | Bound | Profiles |
 |---|---|---|---|
 | `income-curve` | Income per second is finite and non-decreasing to `INCOME_CURVE_HORIZON_S`; every Epic 2 formula is exercised (counted in the report); first purchase within `INCOME_CURVE_FIRST_PURCHASE_S` | pass/fail | `idle`, `active` |
+| `location-attainable` | Each location of region 1 is won within `LOCATION_MAX_SECONDS` (5400 s placeholder) of arriving, so the rival's ceiling (D23) is always reachable | at most `LOCATION_MAX_SECONDS` | `idle` |
 | `offline-profiles` | `mixed` and `longAbsence` finish with no stall, no non-finite state and no location won while away; the report shows share lost and time to region complete | no range in Phase 1 | `mixed`, `longAbsence`, run nightly |
 
 ### Move on is encouraged (owner, 2026-12-12)

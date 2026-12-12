@@ -47,7 +47,7 @@ Three gaps in the seed and GDD were resolved by the owner on 2026-12-11. The see
 
 **A-3. Rival time while away (decided).** The rival advances at `RIVAL_OFFLINE_RATE` = **0.1** (10%, owner figure) of the **whole** absence, not only the credited part: `rivalDt = RIVAL_OFFLINE_RATE * awaySeconds`. Your income still earns only for the credited seconds, at the offline rate and cap. So the rival's offline growth is independent of the cap, and a long absence costs share, but far less than real time would.
 
-**Effect on pacing.** With the placeholder `RIVAL_GROWTH = 0.0004/s`, an 8 h absence advances the rival by `e^(0.0004 * 2880)`, about 3x, and a 3-day absence by about `e^10.4`, about 3e4x. A single night away costs a modest share, but a long break still leaves a large gap. The harness `mixed` profile and an added "long absence" profile (3 days away) measure this, and `RIVAL_OFFLINE_RATE` is a config value to tune with the owner at test design.
+**Effect on pacing.** The rival's curve is bounded by a per-location ceiling (`RIVAL_LIMIT`, owner decision D23), so a long absence costs at most the gap between the rival's income now and its ceiling. Share can never fall below `income / (income + RIVAL_LIMIT)` however long you are away. The harness `mixed` profile and a "long absence" profile (3 days away) measure the cost, and `RIVAL_OFFLINE_RATE` is a config value to tune with the owner at test design.
 
 Further assumptions made are marked **[ASSUMPTION]** in place and collected in §14.
 
@@ -83,7 +83,7 @@ Further assumptions made are marked **[ASSUMPTION]** in place and collected in �
 | Items: `1.07^level` to level 1000, per milestone-multiplier stack | about `1e29` per item cost, `1e60` combined output terms |
 | Region steps: `RIVAL_REGION_STEP^region` and generated `1.15^n` | `n = 1000` generated regions is about `1e61`; rival `14^1000` is about `1e1146` |
 | Three prestige layers: multiplicative stacks, twists, Dimension currency `sqrt` growth | well under `1e100000` for any plausible run |
-| `exp(RIVAL_GROWTH * t)` over 8 h offline | `e^11.5`, trivial |
+| Rival curve, bounded by `RIVAL_LIMIT` | at most `RIVAL_LIMIT_RATIO` times its base, trivial |
 
 Everything stays in plain exponent ranges. Nothing in the design needs tetration or a layer above exponent. I measured break_infinity: `14^1,000,000` gives `1.0856e1146128` and `1.15^1e17` gives `1e6069784035361165`. Both are far beyond need; break_eternity agrees on the mantissa and differs only in the last exponent digits, which are beyond double precision anyway.
 
@@ -313,7 +313,7 @@ The GDD targets (D14: 60 fps over 10 minutes active on a mid-range phone browser
 
 ### 8.2 Closed form of the rival
 
-`rivalIncome(t) = RIVAL_BASE * exp(RIVAL_GROWTH * t)` with `t` in rival seconds. Offline, `t += rivalDt` and `share = I / (I + rivalIncome(t))` is evaluated once. With income constant, `share` can only fall, which is why offline wins cannot occur (A-1). Online, the win condition is checked at each income change (§6.2).
+`rivalIncome(t) = RIVAL_BASE + (RIVAL_LIMIT - RIVAL_BASE) * (1 - exp(-RIVAL_GROWTH * t))` with `t` in rival seconds, a closed form that levels off at `RIVAL_LIMIT` (D23). Scaling `t` by `RIVAL_OFFLINE_RATE` equals scaling `RIVAL_GROWTH`, so the equivalence test in B-1 still holds. Offline, `t += rivalDt` and `share = I / (I + rivalIncome(t))` is evaluated once. With income constant, `share` can only fall, which is why offline wins cannot occur (A-1). Online, the win condition is checked at each income change (§6.2).
 
 ### 8.3 Clock-backwards guard (the seed's rule)
 

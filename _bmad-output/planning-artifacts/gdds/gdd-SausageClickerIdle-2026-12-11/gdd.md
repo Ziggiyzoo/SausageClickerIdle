@@ -102,7 +102,7 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 ### Win/Loss Conditions
 
 - **Win a location:** `share >= WIN_THRESHOLD` (95%, placeholder). The rival leaves and can never win the location back. A win happens only while the game is running (owner decision 2026-12-11), never during an offline settle. **Move on** then waits for the player.
-- **Loss:** none. There is no fail state. Rival events only reduce share or income temporarily, and an absent player is never punished.
+- **Loss:** none. There is no fail state, and no soft-lock: the rival's ceiling is finite, so growing your income always wins the location (D23). Rival events only reduce share or income temporarily, and an absent player is never punished.
 - **End of content:**
   - Phase 1: beating Village Fête's final location grants the region-complete achievement, then shows an end-of-slice screen. The location is recorded as conquered at that moment (dominance from the share and time held so far), so it pays dividends and Shares. The player stays in it with every system running, and Move on is unavailable **[ASSUMPTION D17]**. Bulk-buy unlocks at this point, so Phase 1 players only use it after the slice ends.
   - Phase 2: the same at `dimensionUnlockRegion = 3`, then the first Ascend.
@@ -119,7 +119,8 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 #### Market share and the rival
 
 - `share = yourIncome / (yourIncome + rivalIncome)`.
-- `rivalIncome(t) = RIVAL_BASE(region, location) * exp(RIVAL_GROWTH(region, location) * t)`, where `t` is seconds since arriving at the location. It is a closed form, so offline progress is exact (seed §10).
+- `rivalIncome(t) = RIVAL_BASE + (RIVAL_LIMIT - RIVAL_BASE) * (1 - exp(-RIVAL_GROWTH * t))`, where `t` is seconds since arriving at the location, `RIVAL_BASE` and `RIVAL_LIMIT` are for that location and `RIVAL_GROWTH` is its approach rate. The curve rises from its base and levels off at a **ceiling**. It is still a closed form, so offline progress is exact (seed §10). **[ASSUMPTION D23]**
+- **Attainable ceiling:** `RIVAL_LIMIT = RIVAL_BASE * RIVAL_LIMIT_RATIO`, set per location in config. Winning needs your income to reach `WIN_THRESHOLD / (1 - WIN_THRESHOLD)` times the ceiling (19x at 95%), and income is not time-limited, so every location can be won however long you take. Time away costs at most the gap to the ceiling: share can never fall below `income / (income + RIVAL_LIMIT)`. The harness checks that each location is won within `LOCATION_MAX_SECONDS` by the idle profile.
 - `RIVAL_BASE(region, location) = RIVAL_REGION_BASE * RIVAL_REGION_STEP^(region-1) * RIVAL_LOCATION_STEP^(location-1)` (placeholder). The rival "scales with you" through the region and location steps.
 - Win condition and **Move on** are described under Win/Loss Conditions above.
 - **Dominance** (the single "stay longer" reward), measured at departure:
@@ -144,7 +145,9 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 | `RIVAL_REGION_BASE` | 5 | Rival income at region 1, location 1, t = 0 |
 | `RIVAL_REGION_STEP` | 14 | Rival base growth per region |
 | `RIVAL_LOCATION_STEP` | 2.5 | Rival base growth per location within a region |
-| `RIVAL_GROWTH` | 0.0004 per s | Exponential rate (varies by location in config) |
+| `RIVAL_GROWTH` | 0.0004 per s | Rate at which the rival approaches its ceiling (about 42 min per e-fold; varies by location in config) |
+| `RIVAL_LIMIT_RATIO` | 30 | Ceiling over base for each location (per location in config) |
+| `LOCATION_MAX_SECONDS` | 5400 | Longest the idle profile may take to win one location (D23) |
 
 *Traceability: seed §2.2, §10, §12.5.*
 
@@ -390,7 +393,7 @@ All values are placeholders and live in the balance config. Constants defined in
 | `ACHIEVEMENT_BONUS` | 0.01 | Per achievement, additive |
 | `FAMILY_BASE` / `FAMILY_STEP` | 1e6 / 1000 | Cash family thresholds; other families in config |
 | `GENERATED_BASE` | 1.15 | Multiplier per generated region |
-| `RIVAL_GROWTH` | 0.0004 per s, scaled per location in config by a factor of 1.0 to 1.5 | Rival exponent |
+| `RIVAL_GROWTH` | 0.0004 per s, scaled per location in config by a factor of 1.0 to 1.5 | Rival approach rate |
 | `SIG_GM_COUNTER` | 2 | Grill Master signature: counter strength multiplier (owner decision 2026-12-12, placeholder) |
 | `AUTO_COUNTER_RATE` | 2 equivalent clicks per s | Auto-counter progress, counted as `AUTO_COUNTER_RATE * clickValue * counterStrength` per second, bypassing the click bucket (placeholder) |
 | `CUSTOMER_WEIGHT_CRITIC` / `CUSTOMER_WEIGHT_BULK` | 50 / 50 | Relative chance of each Phase 1 customer type (placeholder) |
@@ -677,7 +680,7 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | Friends reaching the end of the Phase 2 build | At least 3 of the friends the owner invites (the owner sets the invite count) **[ASSUMPTION D10]** | Owner's playtest notes and diagnostics copies |
 | Phase 1 exit | All unit and end-to-end tests pass, and the owner completes a full internal playthrough of region 1 | CI; the owner's playthrough |
 
-*Traceability: seed §11. These satisfy `docs/standards/planning.md` only if the owner confirms them; that standard is written for PRDs.*
+*Traceability: seed §11. The PRD (`prd.md`) takes four of these as its headline metrics to satisfy `docs/standards/planning.md`; the rest stay here as supporting measures.*
 
 ---
 
@@ -714,6 +717,8 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D19 | Placeholder values for `START_CASH`, Night Shift, `RELAXED_TIME_SCALE`, `CUSTOMER_STAY_SECONDS` and Sausage Catch | Balance constants; Mini-games |
 | D20 | Digit and `B` shortcuts only while the play area has focus, with a Settings switch (WCAG 2.1.4) | Controls and Input |
 | D21 | Dividend-band window is every location except the first and last | Balance harness |
+| D23 | The rival curve is bounded by a per-location ceiling instead of growing without limit; each location must be winnable by the idle profile within `LOCATION_MAX_SECONDS` | Market share and the rival |
+| D24 | A thin PRD (`prd.md`) points at the GDD, with four headline metrics (owner chose Option B) | `prd.md`; Success Metrics |
 | D22 | The Phase 1 income-curve check and report-only `mixed` and `longAbsence` profiles | Balance constants; `epics.md` Stories 3.2 and 6.6 |
 
 ### Dependencies
@@ -724,6 +729,6 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 
 ### Open items
 
-1. Owner to confirm or replace every `[ASSUMPTION]` above.
+1. Every `[ASSUMPTION]` above was confirmed by the owner on 2026-12-12 (decision log v0.4). A later change request still overrides any of them.
 2. Trademark check on rival names before any release.
 3. Phase 2 epics are proposed and not in the phase map.

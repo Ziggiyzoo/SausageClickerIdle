@@ -24,7 +24,7 @@ inputDocuments:
 **Author:** Master Test Architect (TEA)
 **Status:** Owner review pending
 **Project:** SausageClickerIdle
-**PRD reference:** none. By owner instruction the GDD is the requirements document and `epics.md` assigns FR1 to FR48.
+**PRD reference:** `prd.md`, a thin wrapper. The GDD is the requirements document and `epics.md` assigns FR1 to FR48.
 **ADR reference:** `game-architecture.md` (D-1 to D-12, A-1 to A-8, ADR-1 to ADR-8)
 **Companion:** `test-design-qa.md` (coverage plan, confirmed balance targets)
 

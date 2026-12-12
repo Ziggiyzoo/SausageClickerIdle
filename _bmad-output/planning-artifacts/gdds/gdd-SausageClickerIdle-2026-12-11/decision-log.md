@@ -70,3 +70,10 @@ The owner asked the agent to fix every finding from the Phase 1 readiness check 
 **Retired:** `gdds/gdd-SausageClickerIdle-2026-12-11/epics.md`. It duplicated `planning-artifacts/epics.md`, which is final and holds the stories. Its Phase 2 epic list moved into that file.
 
 **Left for the owner (Open Items 9 to 14 in `epics.md`):** the PRD exception and metric count, named confirmation of assumptions, ASVS and WCAG ID checks, Not Today, Chippy reachability, the rival soft-lock remedy and dividend-band feasibility. Each needs a design or standards decision the agent should not make.
+
+## v0.4 Owner confirmations (2026-12-12)
+
+- **Confirmed:** the owner replied "Keep all" to the list of assumptions D4, D6, D8 to D22. All stay as written. The `[ASSUMPTION]` tags in the GDD remain to show where they came from.
+- **Open Item 12 (Not Today, Chippy):** accepted as it is. Phase 1 tests the auto-counter by test setup, and it is revisited at playtest.
+- **Open Item 13 (rival soft-lock) -> D23:** the owner asked for the rival to stop growing without limit, with a per-location ceiling that is attainable within a set time whatever the AFK time. The agent made `rivalIncome` a bounded closed form that levels off at `RIVAL_LIMIT = RIVAL_BASE * RIVAL_LIMIT_RATIO` (placeholder 30). Winning needs income of `WIN_THRESHOLD / (1 - WIN_THRESHOLD)` times the ceiling, and income is not time-limited, so every location can be won. Time away costs at most the gap to the ceiling. A `location-attainable` target checks that the idle profile wins each location within `LOCATION_MAX_SECONDS` (5400 s, so four locations fit the idle region bound of 21600 s). Why this shape: it keeps the closed form (offline stays exact, and B-1's scaled-rate equivalence test still holds), and it is the smallest change that gives the owner's "attainable limit". The ceiling ratio and rate are placeholders for the harness to tune.
+- **Open Item 9 (PRD) -> D24:** Option B. `planning-artifacts/prd.md` is a thin PRD that points at the GDD and holds four headline metrics (M1 to M4), taken from the GDD's longer list.

@@ -3,6 +3,7 @@ status: final
 stepsCompleted: [1, 2, 3, 4]
 supersedes: _bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/epics.md (retired, readiness cleanup 2026-12-12)
 inputDocuments:
+  - _bmad-output/planning-artifacts/prd.md
   - _bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/gdd.md
   - _bmad-output/planning-artifacts/game-architecture.md
   - docs/design/sausage-clicker-phase-map.md
@@ -18,9 +19,9 @@ inputDocuments:
 
 ## Overview
 
-This document breaks Phase 1 (core-loop slice) of Sausage Clicker into epics and stories. **There is no PRD.** By the owner's instruction the GDD is the requirements document, the game architecture gives the technical constraints, and the phase map fixes Phase 1 scope, epic order and exit criteria. The seed breaks ties. Later phases appear as one-line stubs only.
+This document breaks Phase 1 (core-loop slice) of Sausage Clicker into epics and stories. **The PRD (`prd.md`) is a thin wrapper** that states the product type, goals, four success metrics and NFRs, and points at the GDD for requirements (owner decision). The GDD is the requirements document, the game architecture gives the technical constraints, and the phase map fixes Phase 1 scope, epic order and exit criteria. The seed breaks ties. Later phases appear as one-line stubs only.
 
-**Traceability.** `docs/standards/planning.md` expects stories to name a PRD goal. With no PRD, each FR names the GDD project goal it serves instead:
+**Traceability.** `docs/standards/planning.md` expects stories to name a PRD goal. The PRD adopts the GDD's three project goals unchanged, so each FR names one:
 
 - **G1** Ship a functional test build that tells the owner whether the loop is fun (GDD Goals and Context, goal 1).
 - **G2** Keep the whole economy modelled by a headless balance harness (goal 2).
@@ -46,7 +47,7 @@ Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Sourc
 - FR9: Items and Grill Master reset on location move; items unlocked by tier-up persist. [Items] (G1)
 
 **Rival and market share**
-- FR10: Rival income follows the closed-form curve `RIVAL_BASE(region, location) * exp(RIVAL_GROWTH * t)`; share is `yourIncome / (yourIncome + rivalIncome)`. [Market share] (G1)
+- FR10: Rival income follows the closed-form bounded curve `RIVAL_BASE + (RIVAL_LIMIT - RIVAL_BASE) * (1 - exp(-RIVAL_GROWTH * t))` for the location, with a per-location ceiling `RIVAL_LIMIT`; share is `yourIncome / (yourIncome + rivalIncome)`. [Market share] (G1)
 - FR11: A location is won when share reaches `WIN_THRESHOLD`, only while the game is running; the win is checked after every income change. [Win/Loss; Architecture 6.2] (G1)
 - FR12: After a win the **Move on** button waits for the player. The rival cannot win the location back. [Win/Loss] (G1)
 - FR13: Dominance at departure sets the starting dividend % and a Shares-rate bonus using the GDD formulas. [Market share] (G1)
@@ -279,15 +280,15 @@ Collected here so a fresh session can see them. Update the status column as item
 | 8 | Level-1000 milestone target cannot pass with placeholder values (Bun Tray level 1000 costs about 3.5e31) | Stories 2.4, 3.2 | Owner decision 2026-12-12: keep the target, measured in a long multi-location run (`longRun`), so staying put stays hard. Not testable until later regions exist; retune `ITEM_COST_GROWTH` or milestone values before it goes live. | Open, not a Phase 1 gate |
 | 6 | Exception to `docs/standards/testing.md`: `migrate` and `seed` exit 0 as documented no-ops, and `integration` is build, smoke test and Playwright from Story 1.1. | Story 1.1, 3.4 | Approved and applied: `docs/standards/testing.md` carries the exception and `dependabot.yml` lists `npm`. Only `public/_headers` remains, drafted in Story 3.4 for the owner to copy. | Approved, applied |
 | 7 | Reference phone for the performance check | Story 10.7 | Decided: iPhone SE (3rd generation), Safari. The proxy throttle is calibrated against it at the Phase 1 exit check. Architecture §7.4 and the GDD now name it. | Decided |
-| 9 | No PRD. `docs/standards/planning.md` requires a PRD and 2 to 4 success metrics with a target date or release; the GDD has 9 metrics, each tied to a phase exit | Owner to record an exception to the planning standard or trim the GDD metrics to four | Open |
-| 10 | Assumptions awaiting named confirmation: D4, D6, D8 to D14 (approved in principle only) and D15 to D21 (added in the readiness cleanup, 2026-12-12). See `decision-log.md` | Owner to confirm or replace each | Open |
+| 9 | `docs/standards/planning.md` requires a PRD with 2 to 4 success metrics | Decided 2026-12-12 (Option B): a thin `prd.md` points at the GDD and holds four headline metrics. The owner sets any calendar date | Decided |
+| 10 | Assumptions D4, D6, D8 to D24. See `decision-log.md` | Owner confirmed all on 2026-12-12 | Decided |
 | 11 | ASVS and WCAG IDs cited in stories are not yet checked against ASVS 5.0.0 and WCAG 2.2 text | Check at Story 10.8 and before each story starts | Open |
-| 12 | Not Today, Chippy needs 50 countered events (seed). At the placeholder `EVENT_INTERVAL` that is about 3.3 h of attended play, and region 1 targets 1 to 3 h, so the auto-counter cannot unlock inside Phase 1 | Owner: accept (Story 8.5 tests it by test setup), or lower `EVENT_INTERVAL` | Open |
-| 13 | Rival soft-lock: the rival grows exponentially with no loss state. A player whose income never outgrows it can never reach `WIN_THRESHOLD`, and the design has no in-game remedy | The `no-stall` target catches it in the harness. Owner to decide a remedy if it shows | Open |
+| 12 | Not Today, Chippy needs 50 countered events (seed). At the placeholder `EVENT_INTERVAL` that is about 3.3 h of attended play, and region 1 targets 1 to 3 h, so the auto-counter cannot unlock inside Phase 1 | Owner accepted 2026-12-12: Phase 1 tests it by test setup, and it is revisited at playtest | Decided |
+| 13 | Rival soft-lock: an unbounded exponential rival could never be caught | Decided 2026-12-12 (D23): the rival's curve is bounded by a per-location ceiling, and the `location-attainable` target checks each location | Decided |
 | 14 | Dividend band feasibility: with `DIVIDEND_CAP` 0.15, one conquered location gives at most a 13% dividend share of income | Harness result decides; retune `DIVIDEND_CAP` or `DIVIDEND_STEP` if the band fails | Open, watch |
 
 **Process notes**
-- There is no PRD. The GDD is the requirements document (owner instruction), and FRs cite GDD goals G1 to G3.
+- The PRD is a thin wrapper (Option B). The GDD is the requirements document, and FRs cite the shared goals G1 to G3.
 - Moving FR9 (reset on Move on) from Epic 5 to Epic 4 was approved by the owner.
 - Hidden joke achievements, Relaxed timing and the keep-playing option after the end-of-slice screen were added to scope by the owner.
 
@@ -816,6 +817,10 @@ So that a balance change fails loudly and I can see what moved.
 **Then** it exercises every Epic 2 formula (items, Grill Master, click cap, milestones, signature effects), the report counts each, and the profiles pass
 **And** the target passes when income per second is finite and non-decreasing across the run and the first purchase happens within `INCOME_CURVE_FIRST_PURCHASE_S` (bounds are placeholders for the owner)
 
+**Given** the `location-attainable` target (D23)
+**When** the harness runs the `idle` profile
+**Then** every location is won within `LOCATION_MAX_SECONDS` of arriving
+
 **Given** a three-location mini-config
 **When** a Vitest scenario runs the harness
 **Then** it asserts the targets inside `make unit`, so a broken policy is caught without a full harness run
@@ -908,11 +913,12 @@ So that I can see how well I am doing against it.
 **Given** the region 1 locations
 **When** the core loads
 **Then** each has `RIVAL_BASE(region, location)` computed from `RIVAL_REGION_BASE`, `RIVAL_REGION_STEP` and `RIVAL_LOCATION_STEP`
-**And** a per-location factor applies to `RIVAL_GROWTH`, all read from config
+**And** a per-location factor applies to `RIVAL_GROWTH`, and `RIVAL_LIMIT = RIVAL_BASE * RIVAL_LIMIT_RATIO` is set per location, all read from config
 
 **Given** `t` seconds since arriving
 **When** I derive `rivalIncome`
-**Then** it equals `RIVAL_BASE * exp(RIVAL_GROWTH * t)`, in closed form with no per-tick integration
+**Then** it equals `RIVAL_BASE + (RIVAL_LIMIT - RIVAL_BASE) * (1 - exp(-RIVAL_GROWTH * t))`, in closed form with no per-tick integration
+**And** it never exceeds `RIVAL_LIMIT` for any `t`, and share never falls below `income / (income + RIVAL_LIMIT)` (property test)
 
 **Given** my income and the rival's
 **When** I derive `share`
