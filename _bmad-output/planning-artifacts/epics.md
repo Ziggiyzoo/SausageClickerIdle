@@ -1,7 +1,9 @@
 ---
 status: final
 stepsCompleted: [1, 2, 3, 4]
+supersedes: _bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/epics.md (retired, readiness cleanup 2026-12-12)
 inputDocuments:
+  - _bmad-output/planning-artifacts/prd.md
   - _bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/gdd.md
   - _bmad-output/planning-artifacts/game-architecture.md
   - docs/design/sausage-clicker-phase-map.md
@@ -17,9 +19,9 @@ inputDocuments:
 
 ## Overview
 
-This document breaks Phase 1 (core-loop slice) of Sausage Clicker into epics and stories. **There is no PRD.** By the owner's instruction the GDD is the requirements document, the game architecture gives the technical constraints, and the phase map fixes Phase 1 scope, epic order and exit criteria. The seed breaks ties. Later phases appear as one-line stubs only.
+This document breaks Phase 1 (core-loop slice) of Sausage Clicker into epics and stories. **The PRD (`prd.md`) is a thin wrapper** that states the product type, goals, four success metrics and NFRs, and points at the GDD for requirements (owner decision). The GDD is the requirements document, the game architecture gives the technical constraints, and the phase map fixes Phase 1 scope, epic order and exit criteria. The seed breaks ties. Later phases appear as one-line stubs only.
 
-**Traceability.** `docs/standards/planning.md` expects stories to name a PRD goal. With no PRD, each FR names the GDD project goal it serves instead:
+**Traceability.** `docs/standards/planning.md` expects stories to name a PRD goal. The PRD adopts the GDD's three project goals unchanged, so each FR names one:
 
 - **G1** Ship a functional test build that tells the owner whether the loop is fun (GDD Goals and Context, goal 1).
 - **G2** Keep the whole economy modelled by a headless balance harness (goal 2).
@@ -45,7 +47,7 @@ Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Sourc
 - FR9: Items and Grill Master reset on location move; items unlocked by tier-up persist. [Items] (G1)
 
 **Rival and market share**
-- FR10: Rival income follows the closed-form curve `RIVAL_BASE(region, location) * exp(RIVAL_GROWTH * t)`; share is `yourIncome / (yourIncome + rivalIncome)`. [Market share] (G1)
+- FR10: Rival income follows the closed-form bounded curve `RIVAL_BASE + (RIVAL_LIMIT - RIVAL_BASE) * (1 - exp(-RIVAL_GROWTH * t))` for the location, with a per-location ceiling `RIVAL_LIMIT`; share is `yourIncome / (yourIncome + rivalIncome)`. [Market share] (G1)
 - FR11: A location is won when share reaches `WIN_THRESHOLD`, only while the game is running; the win is checked after every income change. [Win/Loss; Architecture 6.2] (G1)
 - FR12: After a win the **Move on** button waits for the player. The rival cannot win the location back. [Win/Loss] (G1)
 - FR13: Dominance at departure sets the starting dividend % and a Shares-rate bonus using the GDD formulas. [Market share] (G1)
@@ -132,8 +134,8 @@ From `game-architecture.md`.
 - AR12: Harness is a Node CLI using type stripping (`erasableSyntaxOnly`), with `tsx` as the fallback. Event-driven virtual time, pluggable `BotPolicy`, versioned JSON and Markdown report, exit codes 0 to 3. [13]
 - AR13: Harness CI step: `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5`; non-zero exit fails `integration`. [13.6]
 - AR14: Playwright with axe: a keyboard-only test plays a location to Move on. [12, 16]
-- AR15: `migrate` and `seed` become documented no-ops, and `integration` grows from a build-and-boot smoke test (Story 1.1) to "harness plus Playwright". The exception to `docs/standards/testing.md` is approved by the owner, who applies the wording. [18]
-- AR16: `dependabot.yml` and `public/_headers` are drafted as complete files under `docs/proposed-ci/` (owner decision), mirroring their target paths, for the owner to copy into place. `ci.yaml` and `toolchain.env` already match the architecture. Agents cannot edit `.github/workflows/`. [18; `AGENTS.md`]
+- AR15: `migrate` and `seed` are documented no-ops. `integration` is build, smoke test and Playwright from Story 1.1 (the Story 1.1 spec folds in PR #6) and gains the harness in Story 3.4. The exception is already in `docs/standards/testing.md`. [18]
+- AR16: `public/_headers` is drafted as a complete file under `docs/proposed-ci/` (owner decision), mirroring its target path, for the owner to copy into place. `dependabot.yml` already lists `npm`, and `ci.yaml` and `toolchain.env` already match the architecture. Agents cannot edit `.github/workflows/`. [18; `AGENTS.md`]
 - AR17: `innerHTML`, `dangerouslySetInnerHTML`, `eval` and `new Function` are banned by lint. [15]
 
 ### UX Design Requirements
@@ -249,7 +251,14 @@ A player can play all of region 1 in a portrait-first, keyboard-accessible inter
 **FRs covered:** FR47, FR48 (plus the end-of-slice screen from FR14 and the welcome-back screen, UX-DR7, from Epic 6)
 
 ### Later phases (stubs, no stories)
-- **Phase 2:** regions 2 and 3, dimension prestige, permanent tree, twists, Condiment Timing and Arcade, investor and rival spy, hosted playtest build.
+- **Phase 2** (epic list proposed in D13, moved here from the retired GDD-folder `epics.md`; stories come later):
+  - P2-E1 Regions 2 and 3: High Street and Seaside content, items 5 to 8, signature effects, tier-ups, Phase 2 hand-made achievements.
+  - P2-E2 Dimension prestige: Ascend, `dimensionUnlockRegion = 3`, Dimension currency formula.
+  - P2-E3 Permanent tree: multipliers, offline upgrades, Auto-buy, dimension milestones (the dimension-2 unlock shows a placeholder until Order Memory ships in Phase 3).
+  - P2-E4 Twists: Vegan and Cut-throat, choice screen.
+  - P2-E5 Condiment Timing, Arcade tab, investor and rival spy customers.
+  - P2-E6 Hosted build and playtest: static hosting, diagnostics, friends' playtest.
+  - Exit: harness passes Phase 2 targets including the first dimension; hosted build live; friends' playtest run.
 - **Phase 3:** regions 4 to 8, generated regions and twists, Order Memory, full achievements, full balance pass.
 - **Phase 4:** Capacitor mobile, rewarded ads, real-money offline boost, UK GDPR consent.
 - **Phase 5:** art direction and audio.
@@ -263,17 +272,23 @@ Collected here so a fresh session can see them. Update the status column as item
 
 | # | Item | Where | Decision or action needed | Status |
 |---|---|---|---|---|
-| 1 | Grill Master level-1000 effect | Story 2.5, 4.6 | Decided: `counterStrength` multiplied by `SIG_GM_COUNTER`. Placeholder value to be set in config; the GDD's Items table row still needs updating. | Decided |
+| 1 | Grill Master level-1000 effect | Story 2.5, 4.6 | Decided: `counterStrength` multiplied by `SIG_GM_COUNTER`. Placeholder value is in config and the GDD Items row is updated. This supersedes the seed §3.4 example ("every click hits active rival events"). | Decided |
 | 2 | Auto-counter strength | Story 8.5 | Decided: `AUTO_COUNTER_RATE` in equivalent clicks per second, placeholder 2, tuned by the harness. | Decided (placeholder) |
 | 3 | Customer type weights | Story 9.1 | Decided: `CUSTOMER_WEIGHT_CRITIC` and `CUSTOMER_WEIGHT_BULK`, placeholder 50 and 50, tuned by the harness. | Decided (placeholder) |
 | 4 | Keyboard bindings | Story 10.4 | Decided: confirmed as proposed, cycle-buy-amount key is `B`. | Decided |
 | 5 | Balance targets in `data/targets/phase1.ts` | Stories 3.2, 4.x, 5.2, 10.8 | Decided at test design, 2026-12-12: values, tolerance and idle bounds are in `_bmad-output/test-artifacts/test-design-qa.md`. Story 3.2 turns them into data. | Decided |
 | 8 | Level-1000 milestone target cannot pass with placeholder values (Bun Tray level 1000 costs about 3.5e31) | Stories 2.4, 3.2 | Owner decision 2026-12-12: keep the target, measured in a long multi-location run (`longRun`), so staying put stays hard. Not testable until later regions exist; retune `ITEM_COST_GROWTH` or milestone values before it goes live. | Open, not a Phase 1 gate |
-| 6 | Exception to `docs/standards/testing.md`: `migrate` and `seed` exit 0 as documented no-ops, and `integration` is a build-and-boot smoke test from Story 1.1. | Story 1.1, 3.4 | Approved. The owner adds the wording from `docs/proposed-ci/testing-standard-exception.md` to the standard, and copies `dependabot.yml` and `_headers` from `docs/proposed-ci/` when Story 3.4 drafts them. `ci.yaml` and `toolchain.env` already match. | Approved, owner to apply |
-| 7 | Reference phone for the performance check | Story 10.7 | Decided: iPhone SE (3rd generation), Safari. The proxy throttle is calibrated against it at the Phase 1 exit check. The GDD and architecture still say "mid-range Android"; they need the same update. | Decided |
+| 6 | Exception to `docs/standards/testing.md`: `migrate` and `seed` exit 0 as documented no-ops, and `integration` is build, smoke test and Playwright from Story 1.1. | Story 1.1, 3.4 | Approved and applied: `docs/standards/testing.md` carries the exception and `dependabot.yml` lists `npm`. Only `public/_headers` remains, drafted in Story 3.4 for the owner to copy. | Approved, applied |
+| 7 | Reference phone for the performance check | Story 10.7 | Decided: iPhone SE (3rd generation), Safari. The proxy throttle is calibrated against it at the Phase 1 exit check. Architecture §7.4 and the GDD now name it. | Decided |
+| 9 | `docs/standards/planning.md` requires a PRD with 2 to 4 success metrics | Decided 2026-12-12 (Option B): a thin `prd.md` points at the GDD and holds four headline metrics. The owner sets any calendar date | Decided |
+| 10 | Assumptions D4, D6, D8 to D24. See `decision-log.md` | Owner confirmed all on 2026-12-12 | Decided |
+| 11 | ASVS and WCAG IDs cited in stories are not yet checked against ASVS 5.0.0 and WCAG 2.2 text | Check at Story 10.8 and before each story starts | Open |
+| 12 | Not Today, Chippy needs 50 countered events (seed). At the placeholder `EVENT_INTERVAL` that is about 3.3 h of attended play, and region 1 targets 1 to 3 h, so the auto-counter cannot unlock inside Phase 1 | Owner accepted 2026-12-12: Phase 1 tests it by test setup, and it is revisited at playtest | Decided |
+| 13 | Rival soft-lock: an unbounded exponential rival could never be caught | Decided 2026-12-12 (D23): the rival's curve is bounded by a per-location ceiling, and the `location-attainable` target checks each location | Decided |
+| 14 | Dividend band feasibility: with `DIVIDEND_CAP` 0.15, one conquered location gives at most a 13% dividend share of income | Harness result decides; retune `DIVIDEND_CAP` or `DIVIDEND_STEP` if the band fails | Open, watch |
 
 **Process notes**
-- There is no PRD. The GDD is the requirements document (owner instruction), and FRs cite GDD goals G1 to G3.
+- The PRD is a thin wrapper (Option B). The GDD is the requirements document, and FRs cite the shared goals G1 to G3.
 - Moving FR9 (reset on Move on) from Epic 5 to Epic 4 was approved by the owner.
 - Hidden joke achievements, Relaxed timing and the keep-playing option after the end-of-slice screen were added to scope by the owner.
 
@@ -314,8 +329,10 @@ So that every later story is checked from its first push.
 
 **Given** `make integration`
 **When** it runs
-**Then** it builds the production bundle and runs a smoke test that serves it and asserts that `index.html` and its entry script load with status 200
-**And** it fails if the build or the smoke test fails, so it never passes without running a check (Epic 3 adds the harness and Epic 10 adds Playwright)
+**Then** it builds the production bundle, runs a smoke test that serves it and asserts that `index.html` and its entry script load with status 200, and runs the Playwright shell tests at both viewports
+**And** it runs every step even if one fails, exits non-zero if any fails, and so never passes without running a check (Story 3.4 adds the harness, and Epic 10 adds the game's end-to-end suite)
+**And** the sim stub stays out of `make integration` until Story 3.1
+**And** the PR template says `integration` has no balance coverage until Story 3.4
 
 **Given** a production build
 **When** the app loads
@@ -445,6 +462,10 @@ So that the live loop, background timers, offline and the harness all use one fu
 **When** the second call runs
 **Then** it returns the memoised result, and `GameState` holds no derived values
 
+**Given** the `GameEvent` type
+**When** I read it
+**Then** it names the six audio hooks (`click`, `buy`, `milestone`, `win`, `customerArrived`, `eventStart`) beside the other events, each raised by the story that owns it (2.2, 2.1, 2.4, 4.2, 9.1, 4.5), so Phase 5 audio needs no core change
+
 **Given** `step` raises an event for the outside world
 **When** the state is serialised
 **Then** the event sits in `state.outbox`, is excluded from the serialised form, and `drainOutbox` returns it once
@@ -545,7 +566,7 @@ So that my sausage business grows without clicking.
 
 **Given** enough Cash
 **When** I apply `{type:'buy', item}`
-**Then** the cost is deducted, the level rises by one and the new state is returned
+**Then** the cost is deducted, the level rises by one, the new state is returned and a `buy` outbox event is raised
 
 **Given** too little Cash or an unknown item ID
 **When** I buy
@@ -575,7 +596,7 @@ So that active play earns Cash faster.
 
 **Given** `apply({type:'click'})` with a token available
 **When** it runs
-**Then** Cash rises by `clickValue` and the click counter rises by one
+**Then** Cash rises by `clickValue`, the click counter rises by one and a `click` outbox event is raised
 
 **Given** Grill Master's `baseCost`
 **When** I buy a level
@@ -762,8 +783,21 @@ So that a balance change fails loudly and I can see what moved.
 
 **Given** `data/targets/phase1.ts`
 **When** the harness loads it
-**Then** each target is typed as a range, a ratio limit or a band over a window, with values held as config or data (placeholders until test design with the owner)
+**Then** each target is typed as a range, a ratio limit or a band over a window, with nominal bounds held as data exactly as in `test-design-qa.md` (idle upper bounds doubled)
+**And** one `tolerance` of 0.10, relative, widens each bound outwards at evaluation, and reports print nominal bounds, effective bounds and the measured value
 **And** no target value appears as a literal in `src/sim`
+
+**Given** a stage with `requiredAtPhase1Exit` set
+**When** the Phase 1 exit run finds it `not-yet-available`
+**Then** the run fails (H-1), and `milestone-1000-reachable` is not required at exit
+
+**Given** the `move-on-delay` target
+**When** the harness runs `active` with `moveOnDelaySeconds` of 0 and of `DOMINANCE_TIME_CAP`
+**Then** region 1 completion time with the wait over the time without it is at least 0.90 (effective 0.81), on seeds 1 to 5
+
+**Given** the `longRun` profile (`active`, moves on at the win threshold through every available location, up to `--max-sim-days 14`)
+**When** the harness loads
+**Then** it exists, and the `milestone-1000-reachable` stage is `not-yet-available` until later regions exist
 
 **Given** the stage list is data-driven
 **When** a stage has no producer yet
@@ -778,9 +812,14 @@ So that a balance change fails loudly and I can see what moved.
 **When** a run has not finished by then
 **Then** it counts as a stall failure
 
-**Given** the income-curve stage and its target
-**When** the harness runs the `idle` and `active` profiles
-**Then** it exercises every Epic 2 formula (items, Grill Master, click cap, milestones, signature effects) and passes
+**Given** the income-curve stage and its target (D22)
+**When** the harness runs the `idle` and `active` profiles to `INCOME_CURVE_HORIZON_S`
+**Then** it exercises every Epic 2 formula (items, Grill Master, click cap, milestones, signature effects), the report counts each, and the profiles pass
+**And** the target passes when income per second is finite and non-decreasing across the run and the first purchase happens within `INCOME_CURVE_FIRST_PURCHASE_S` (bounds are placeholders for the owner)
+
+**Given** the `location-attainable` target (D23)
+**When** the harness runs the `idle` profile
+**Then** every location is won within `LOCATION_MAX_SECONDS` of arriving
 
 **Given** a three-location mini-config
 **When** a Vitest scenario runs the harness
@@ -807,11 +846,11 @@ So that I can reach any game state quickly and playtest notes can be trusted.
 **Given** `skip(seconds)`
 **When** I choose full-rate or offline mode
 **Then** full-rate goes through `core.step`, and offline goes through `settleOffline` once Epic 6 provides it
-**And** until then the offline option is shown disabled
+**And** until then the offline option and the reset `highWater` action are shown disabled
 
 **Given** any panel action
 **When** it runs
-**Then** `state.debugUsed` becomes true, is saved and is shown in diagnostics
+**Then** `state.debugUsed` becomes true, and it is saved and shown in diagnostics once Epic 7 provides them (until then it is held in state and asserted by a unit test)
 
 **Given** the debug hooks
 **When** I search `core`
@@ -835,12 +874,13 @@ So that balance regressions fail the `integration` check.
 
 **Given** `make integration`
 **When** it runs
-**Then** it keeps the smoke test from Story 1.1 and also runs `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5 --out reports/report.json --md reports/report.md --summary` and fails on a non-zero exit
+**Then** it keeps the smoke test and Playwright shell tests from Story 1.1 and also runs `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5 --out reports/report.json --md reports/report.md --summary` and fails on a non-zero exit
 **And** `baseline` is `active` with no ads and `entitlements: []`
 
 **Given** `docs/proposed-ci/`
 **When** I open it
-**Then** it holds complete files mirroring their target paths: a `dependabot.yml` with the `npm` ecosystem at `/`, and `public/_headers` with CSP, `X-Content-Type-Options` and `Referrer-Policy` headers (ASVS 3.4.1, 3.4.3, 3.4.4, 3.4.5, 3.4.6 and 12.2.1, all applied by the host, since the files are the owner's to deploy)
+**Then** it holds a complete `public/_headers` mirroring its target path, with CSP, `X-Content-Type-Options` and `Referrer-Policy` headers (ASVS 3.4.1, 3.4.3, 3.4.4, 3.4.5, 3.4.6 and 12.2.1, all applied by the host, since the file is the owner's to deploy)
+**And** no `dependabot.yml` draft is needed, because `.github/dependabot.yml` already lists `npm`
 
 **Given** the existing `.github/workflows/ci.yaml`
 **When** I read it
@@ -873,11 +913,12 @@ So that I can see how well I am doing against it.
 **Given** the region 1 locations
 **When** the core loads
 **Then** each has `RIVAL_BASE(region, location)` computed from `RIVAL_REGION_BASE`, `RIVAL_REGION_STEP` and `RIVAL_LOCATION_STEP`
-**And** a per-location factor applies to `RIVAL_GROWTH`, all read from config
+**And** a per-location factor applies to `RIVAL_GROWTH`, and `RIVAL_LIMIT = RIVAL_BASE * RIVAL_LIMIT_RATIO` is set per location, all read from config
 
 **Given** `t` seconds since arriving
 **When** I derive `rivalIncome`
-**Then** it equals `RIVAL_BASE * exp(RIVAL_GROWTH * t)`, in closed form with no per-tick integration
+**Then** it equals `RIVAL_BASE + (RIVAL_LIMIT - RIVAL_BASE) * (1 - exp(-RIVAL_GROWTH * t))`, in closed form with no per-tick integration
+**And** it never exceeds `RIVAL_LIMIT` for any `t`, and share never falls below `income / (income + RIVAL_LIMIT)` (property test)
 
 **Given** my income and the rival's
 **When** I derive `share`
@@ -908,13 +949,20 @@ So that I always have a clear goal and progress at my own pace.
 
 **Given** a won location
 **When** time passes
-**Then** the rival cannot win it back and Move on is offered, but nothing advances until I press it
+**Then** the win is permanent and Move on is offered, but nothing advances until I press it
+**And** the rival keeps growing on its curve and share keeps being derived, so it may fall back below `WIN_THRESHOLD` without undoing the win (D15)
+**And** `peakShare` is the highest share seen from the win until Move on, and `heldSince` the time of the win
 
 **Given** `apply({type:'moveOn'})` on a won location
 **When** it runs
 **Then** the next location loads, the rival timer resets to `t = 0`, and Cash, items and Grill Master reset
-**And** items unlocked by tier-up persist
+**And** the active rival event, active customer, timed boosts and click tokens are cleared, while counters, achievements, the mini-game cooldown and an unclaimed welcome-back record are kept (D16)
 **And** `moveOn` on a location not yet won is rejected
+**And** tier-up item persistence is a Phase 2 concern, because Phase 1 has no tier-up
+
+**Given** the win fires
+**When** it is recorded
+**Then** a `win` outbox event is raised
 
 **Given** Move on runs
 **When** it fires
@@ -980,7 +1028,8 @@ So that the slice has a start, a middle and an end.
 **Given** the final location is won
 **When** the win fires
 **Then** a `regionComplete` outbox event is raised once and `endOfSlice` becomes true
-**And** Move on does not advance beyond region 1 in Phase 1
+**And** the location is recorded as conquered at that moment, with dominance computed from `peakShare` and the time held so far, so it pays dividends and Shares like any other (D17)
+**And** Move on does not advance beyond region 1 in Phase 1, and the player stays in the won location with every system running (the keep-playing option)
 
 **Given** a saved state with `endOfSlice`
 **When** it loads
@@ -1008,6 +1057,10 @@ So that active play matters but being away is never punished.
 **Given** the three events (Fish Friday rush, Free mushy peas promotion, Rain shower)
 **When** the config loads
 **Then** each has its effect, duration and `counterFactor` read from config
+
+**Given** an event starts
+**When** it fires
+**Then** an `eventStart` outbox event is raised
 
 **Given** `attention` is true
 **When** time passes
@@ -1225,6 +1278,11 @@ So that coming back is rewarding but not free.
 **And** Cash and Shares rise by income and Shares rate times `offlineRate` times `credited`, with dividends counted in income
 **And** `OFFLINE_RATE` and `OFFLINE_CAP_HOURS` come from config through `derive`
 
+**Given** the equivalence test
+**When** it builds its reference
+**Then** it uses a second core with `RIVAL_GROWTH * RIVAL_OFFLINE_RATE` and steps the whole absence in one call, with no production hook (B-1)
+**And** `shareAfter <= shareBefore` and no location state changes after any absence (A-1)
+
 **Given** the same call
 **When** the rival advances
 **Then** `rivalDt = RIVAL_OFFLINE_RATE * awaySeconds`, for the whole absence and not only the credited part
@@ -1326,6 +1384,10 @@ So that returning feels like a reward and tells me what the rival did.
 **When** it runs
 **Then** it is rejected with the state unchanged
 
+**Given** a band
+**When** the claim is scaled
+**Then** the bonus is `cashEarned * MINIGAME_REWARD_CAP * bandFraction`, so a mini-game claim never pays more than `MINIGAME_REWARD_CAP` of the ad equivalent (D18)
+
 **Given** the real mini-game is not built
 **When** Epic 6 ships
 **Then** the band comes from a test or debug input only, and the PR says so
@@ -1354,7 +1416,7 @@ So that a long break is more rewarding.
 
 **Given** `apply({type:'claimBeforeYouGo', band})` and the cooldown has passed
 **When** it runs
-**Then** the next absence uses the raised cap and rate and `MINIGAME_COOLDOWN` starts
+**Then** the next absence uses a cap raised by `BEFORE_YOU_GO_CAP_HOURS * MINIGAME_REWARD_CAP * bandFraction` and a rate raised by `BEFORE_YOU_GO_RATE * MINIGAME_REWARD_CAP * bandFraction` (D18), and `MINIGAME_COOLDOWN` starts
 **And** the band is stubbed as in Story 6.3
 
 **Given** the next settle
@@ -1389,8 +1451,8 @@ So that I can invest in earning while away.
 **And** an unaffordable or maxed purchase is rejected with the state unchanged
 
 **Given** Night Shift levels
-**When** the dimension reset function (Phase 2) is called directly in a unit test
-**Then** they are wiped
+**When** I inspect the state
+**Then** they are stored under a `dimensionScope` key that Phase 2's dimension reset will clear, and a unit test asserts that registry lists them (the wipe itself is tested in Phase 2)
 
 **Given** the harness `baseline` profile
 **When** it buys Night Shift by payback
@@ -1419,9 +1481,10 @@ So that I can see how absences change pacing and how much share a long break cos
 **When** it checks wins
 **Then** no location is won while away (regression test)
 
-**Given** `--profile idle,active,baseline,mixed,longAbsence`
-**When** CI runs
-**Then** all pass for seeds 1 to 5
+**Given** the `mixed` and `longAbsence` profiles
+**When** they run (nightly, per `test-design-qa.md`)
+**Then** they must finish without stall, non-finite state or an offline win, and report share lost and time to region complete, with no pass range in Phase 1 (D22)
+**And** the per-PR `integration` run keeps `idle,active,baseline` only
 
 ## Epic 7: Saves, settings and number formatting
 
@@ -1479,6 +1542,10 @@ So that a crash or a bad save does not cost me my progress.
 **Then** the keys are `sc:save:current` and `sc:save:backup:1` to `:3`, and the backup shift is written before `current`
 **And** a test that crashes after each write step always leaves a valid `current` or a valid backup
 
+**Given** the crash test
+**When** it runs
+**Then** it drives a fault-injecting storage adapter in `platform/memory` that fails after the Nth write
+
 **Given** `current` is at least `BACKUP_MIN_INTERVAL` older than `backup:1`
 **When** a save is written
 **Then** backups shift `2->3`, `1->2`, `current->1`, otherwise they are untouched
@@ -1513,6 +1580,10 @@ So that no future change can break a player's save without a failing test.
 **Given** `core/save/migrations`
 **When** it loads
 **Then** each migration is a pure function from the N payload to the N+1 payload with its own input schema, and the chain runs to the current version then validates against the current schema
+
+**Given** a synthetic chain `tests/fixtures/saves/synthetic/` (v0 to v1 to v2)
+**When** the machinery test runs
+**Then** each migration is pure and in order, defaults are set in the migration, and a throwing migration leaves the original untouched (H-2, until a second real version exists)
 
 **Given** `tests/fixtures/saves/v1.json` produced by a real run
 **When** CI runs
@@ -1609,7 +1680,7 @@ So that the game fits how I play and I can report problems.
 
 **Given** the settings
 **When** I open them
-**Then** I can choose number format, buy amount (shown only once bulk-buy is unlocked in Epic 8), reduced motion, sound on or off, and Relaxed timing
+**Then** I can choose number format, buy amount (shown only once bulk-buy is unlocked in Epic 8), reduced motion, sound on or off, Relaxed timing, and keyboard shortcuts on or off (D20)
 
 **Given** a setting changes
 **When** it is saved
@@ -1621,7 +1692,7 @@ So that the game fits how I play and I can report problems.
 
 **Given** Relaxed timing is on
 **When** the game reads `timeScale`
-**Then** it is the config key `RELAXED_TIME_SCALE`, exposed to customers and mini-games (consumed in Epic 9)
+**Then** it is the config key `RELAXED_TIME_SCALE` (placeholder 2), exposed to customers and mini-games (consumed in Epic 9)
 
 **Given** Copy diagnostics
 **When** I press it
@@ -1794,6 +1865,10 @@ So that late actions get easier and I can ease off clicking.
 **When** it applies
 **Then** every crossed milestone counts (Story 2.4)
 
+**Given** Not Today, Chippy needs 50 countered events (seed)
+**When** the harness runs region 1 at the placeholder `EVENT_INTERVAL`
+**Then** it may not unlock inside Phase 1 (Open Item 12), so these ACs use test setup to unlock it
+
 **Given** Not Today, Chippy is unlocked and an event is active
 **When** time passes
 **Then** the auto-counter adds `AUTO_COUNTER_RATE * clickValue * counterStrength` of counter progress per second, earns no click income and does not use the click bucket
@@ -1937,6 +2012,10 @@ So that I can earn a bigger reward with a bit of skill.
 **When** the game runs
 **Then** it lasts at most 30 s (stretched by `timeScale`) and the same seed and input script produce the same score
 
+**Given** the Sausage Catch parameters in `data/minigames.ts`
+**When** the config loads
+**Then** spawn interval, burnt share, points per sausage, points lost per burnt sausage and the band `minScore` values are config keys (placeholders in the GDD, tuned by playtest, not the harness)
+
 **Given** falling sausages
 **When** I move the catcher
 **Then** catching a sausage raises the score and catching a burnt one lowers it
@@ -1976,6 +2055,14 @@ So that skilled play pays more without being required.
 **When** I claim
 **Then** the reward is `adEquivalent * MINIGAME_REWARD_CAP * bandFraction`
 **And** the ad-equivalent is Food critic income x5 for 60 s, or Bulk order Cash of 15 minutes of income (config)
+
+**Given** a band and a bigger reward that is a timed multiplier
+**When** it is scaled
+**Then** the multiplier becomes `1 + (m - 1) * MINIGAME_REWARD_CAP * bandFraction` and the duration is unchanged, a Cash lump scales linearly, and the result never falls below the customer's free reward (D18)
+
+**Given** a customer whose bigger reward is on offer
+**When** I choose it
+**Then** the Sausage Catch view opens, its band feeds the claim, and closing it without finishing pays nothing and starts no cooldown
 
 **Given** the cooldown
 **When** I claim
@@ -2061,6 +2148,10 @@ So that I can see where I stand at a glance.
 **When** the shell renders
 **Then** CSS animations are removed (Story 7.6)
 
+**Given** `data/artSlots.ts`
+**When** the shell renders
+**Then** it lists the fixed art slots (stand per tier, rival shop per region, customer per type, map tiles) and each Phase 1 slot renders a placeholder card, so Phase 5 fills slots without a layout change
+
 ### Story 10.2: Play screen, share bar and rival events
 
 As a player,
@@ -2112,7 +2203,7 @@ So that I can manage dividends, Shares and achievements.
 
 **Given** the Upgrades tab
 **When** it opens
-**Then** it shows dividend upgrades per conquered location with the cost in seconds of income, and Night Shift
+**Then** it shows each conquered location's dividend line (for example "Parish Green: £X/s"), its upgrades with the cost in seconds of income, Night Shift, and a Before you go panel to claim the boost before leaving
 
 **Given** the Shares tab
 **When** it opens
@@ -2136,14 +2227,14 @@ As a player who does not use a pointer,
 I want to play the whole game from the keyboard,
 So that I can reach every part of the game.
 
-**Serves:** FR48, UX-DR3. **WCAG:** 2.1.1, 2.1.3, 2.4.3.
+**Serves:** FR48, UX-DR3. **WCAG:** 2.1.1, 2.1.3, 2.1.4, 2.4.3. Auto-updating numbers (2.2.2) are assessed per story: the share bar and income are essential, and motion is covered by Reduced motion.
 
 **Acceptance Criteria:**
 
 **Given** `ui/input/keymap.ts`
 **When** I open it
-**Then** it is one table: Space or Enter clicks Grill Master, digits 1 to 9 buy items, and a key cycles the buy amount once unlocked
-**And** the cycle-buy-amount key is `B`, and the bindings are confirmed by the owner
+**Then** it is one table: Space or Enter activates the focused control (Grill Master is focused by default on the Map tab), digits 1 to 9 buy items, and `B` cycles the buy amount once unlocked
+**And** the digit and `B` shortcuts are active only while the play area has focus and can be turned off in Settings, which meets WCAG 2.1.4 (D20)
 
 **Given** a held key
 **When** it repeats
@@ -2182,7 +2273,7 @@ So that returning and finishing both feel like moments.
 **Given** `endOfSlice`
 **When** the final location is won
 **Then** the region-complete achievement fires first and the end-of-slice screen follows
-**And** the screen says Phase 1 ends here and offers a way to keep playing the won location (owner decision)
+**And** the screen says Phase 1 ends here, notes that bulk-buy is now unlocked, and offers to keep playing the won location with every system running (owner decision, D17)
 
 **Given** the end-of-slice screen
 **When** I reload
@@ -2228,9 +2319,9 @@ So that the game stays smooth on a mid-range phone.
 
 **Acceptance Criteria:**
 
-**Given** a Playwright performance run with 4x CPU throttle and Slow-4G emulation
+**Given** a Playwright performance run with 4x CPU throttle and the Chrome "Slow 4G" network profile (a stricter proxy than the 4G target)
 **When** a 10-minute active session plays
-**Then** the frame rate holds at the target and first load stays within the load-time target
+**Then** frame intervals are sampled with `requestAnimationFrame`, and at least 95% are 20 ms or less, and first load completes within 3 s (D14)
 
 **Given** the production build
 **When** `make lint` runs
@@ -2271,6 +2362,14 @@ So that I know whether the loop is fun before Phase 2 starts.
 **When** this story is done
 **Then** the GDD, architecture and epic files are updated in the same PR
 
-**Given** the deferred open items (placeholder balance targets and the test phone)
+**Given** `make integration` on seeds 1 to 5
+**When** it runs at exit
+**Then** `move-on-delay` passes and no stage marked `requiredAtPhase1Exit` is `not-yet-available` (H-1)
+
+**Given** the cited ASVS and WCAG IDs
+**When** this story is done
+**Then** they are checked against ASVS 5.0.0 and WCAG 2.2 (Open Item 11)
+
+**Given** the deferred open items (placeholder balance targets, the test phone and Open Items 9 to 14)
 **When** this story is done
 **Then** they are listed for the owner
