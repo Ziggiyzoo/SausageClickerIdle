@@ -24,7 +24,7 @@ Prose is UK English. Identifiers and comments are American English.
 | D-3 | Simulation clock | Fixed logic step 100 ms; the core accepts any `dt` and integrates exactly between scheduled boundaries | P1-E1, E3 |
 | D-4 | Rendering | Store snapshot published at most 10 Hz; CSS handles motion; `requestAnimationFrame` only while visible | P1-E10 |
 | D-5 | Background tabs | An open tab keeps running at full rate whether or not it is focused or visible. Only a gap in wake-ups longer than `BACKGROUND_MAX_GAP_SECONDS` (sleep, OS suspension, reload) is *away* and settled offline (owner decision A-2) | P1-E6 |
-| D-6 | Offline | Closed form only. Nothing is bought, won or spawned while away; the rival runs at 100% for the credited time and slower beyond it (owner decisions A-1, A-3) | P1-E6 |
+| D-6 | Offline | Closed form only. Nothing is bought, won or spawned while away; the rival advances at `RIVAL_OFFLINE_RATE` (10%) of the whole absence (owner decisions A-1, A-3) | P1-E6 |
 | D-7 | Saves | Versioned envelope, migration chain with fixtures, 3 backups spaced by time, `SC1:` base64 export, schema-validated import | P1-E7 |
 | D-8 | Layout | `core`, `data`, `runtime`, `minigames`, `sim`, `platform`, `ui`, `debug`, `app`, with lint-enforced import rules | all |
 | D-9 | Mini-games | Pure `MiniGame` state machines driven by host-supplied `dt` and normalised input; host enforces the duration limit | P1-E9 |
@@ -43,11 +43,9 @@ Three gaps in the seed and GDD were resolved by the owner on 2026-12-11. The see
 - While hidden, customers and rival events do not spawn (they would expire unseen). This follows the seed's "rewards active play without punishing absent players".
 - *Away* means the wake-up gap exceeded `BACKGROUND_MAX_GAP_SECONDS` (default 120 s, placeholder): laptop sleep, OS suspension of a mobile app, a discarded tab, or a closed and reopened game. Only then does `settleOffline` run (§7.2, §8).
 
-**A-3. Rival time while away (decided).** The rival advances at **100%** for the credited offline seconds and at `RIVAL_AWAY_BEYOND_CAP_RATE` for the remainder of the absence: `rivalDt = credited + RIVAL_AWAY_BEYOND_CAP_RATE * (away - credited)`.
+**A-3. Rival time while away (decided).** The rival advances at `RIVAL_OFFLINE_RATE` = **0.1** (10%, owner figure) of the **whole** absence, not only the credited part: `rivalDt = RIVAL_OFFLINE_RATE * awaySeconds`. Your income still earns only for the credited seconds, at the offline rate and cap. So the rival's offline growth is independent of the cap, and a long absence costs share, but far less than real time would.
 
-**Open: the beyond-cap rate.** The owner said "slower" but gave no figure. The default is `0.1` (placeholder), so a three-day absence advances the rival by about 14.4 h-equivalent instead of 72 h.
-
-**Tuning warning for test design.** With the GDD placeholder `RIVAL_GROWTH = 0.0004/s`, an 8 h credited absence multiplies the rival by `e^11.5`, about 1e5, while your income stays flat. Every long absence will collapse your share and cost progress, and nothing offline can claw it back. The harness `mixed` profile will show this directly. Expect to lower `RIVAL_GROWTH`, or to have the rival's offline growth use a gentler rate than its online curve. That is a balance decision for test design with the owner, and the architecture supports either through config.
+**Effect on pacing.** With the placeholder `RIVAL_GROWTH = 0.0004/s`, an 8 h absence advances the rival by `e^(0.0004 * 2880)`, about 3x, and a 3-day absence by about `e^10.4`, about 3e4x. A single night away costs a modest share, but a long break still leaves a large gap. The harness `mixed` profile and an added "long absence" profile (3 days away) measure this, and `RIVAL_OFFLINE_RATE` is a config value to tune with the owner at test design.
 
 Further assumptions made are marked **[ASSUMPTION]** in place and collected in §14.
 
@@ -302,7 +300,7 @@ The GDD targets (D14: 60 fps over 10 minutes active on a mid-range phone browser
 
 1. `credited = min(awaySeconds, offlineCap)`. The cap and `offlineRate` come from `derive` (base, permanent tree, Night Shift, before-you-go boost, twist). `awaySeconds` has already passed the clock guard.
 2. `cash += income * offlineRate * credited`, counting dividends as a component of `income`. Shares accrue the same way from the conquered locations' per-second yield.
-3. **The rival advances** by `rivalDt = credited + RIVAL_AWAY_BEYOND_CAP_RATE * (awaySeconds - credited)` (A-3). `rivalIncome` and `share` at the new time come straight from the closed form (§8.2).
+3. **The rival advances** by `rivalDt = RIVAL_OFFLINE_RATE * awaySeconds` (A-3), the whole absence, not only the credited part. `rivalIncome` and `share` at the new time come straight from the closed form (§8.2).
 4. Active timed effects (a boost with 20 s left) apply as segments `(duration, multiplier)`, not simulation.
 5. **Nothing else happens.** No purchases (including Auto-buy), no win check, no customers, no rival events, no click-based achievement progress. Total-earned counters advance so achievement families still progress. A location already won before leaving stays won, and the time held after the win counts the credited seconds towards dominance (**[ASSUMPTION] A-6**).
 6. Returns a `summary` (`awaySeconds`, `creditedSeconds`, `cashEarned`, `sharesEarned`, `capped`, `rate`, `shareBefore`, `shareAfter`) for the welcome-back screen. The player sees how far the rival has pulled ahead. The ×2 bonus and before-you-go boost are claimed by `apply` actions after a mini-game; the settle never waits on UI.
@@ -474,7 +472,7 @@ interface BotPolicy { decide(view: DerivedView, t: number, rng: Rng): Action[] }
   moveOnDelaySeconds, usesAdBoost: false /* payer profile in Phase 4 */, entitlements: [] }
 ```
 
-Shipped: `idle` (0 clicks/s, no events), `active` (8 clicks/s), `mixed` (active for 20 min, away 8 h, repeated; the basis for the "1 to 2 days of mixed play" target) and `baseline` (the non-paying, ad-free profile every target must pass: `active` with no ads, `entitlements: []`). `payer` arrives in Phase 4 and the baseline must still pass alongside it.
+Shipped: `longAbsence` (an active session, then 3 days away, then active again; measures the share lost to `RIVAL_OFFLINE_RATE`), `idle` (0 clicks/s, no events), `active` (8 clicks/s), `mixed` (active for 20 min, away 8 h, repeated; the basis for the "1 to 2 days of mixed play" target) and `baseline` (the non-paying, ad-free profile every target must pass: `active` with no ads, `entitlements: []`). `payer` arrives in Phase 4 and the baseline must still pass alongside it.
 
 ### 13.5 Report (versioned)
 
@@ -514,7 +512,7 @@ Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder u
 |---|---|---|
 | A-1 | No offline wins or purchases; Auto-buy runs only while the game is running (owner decision) | §2, §8 |
 | A-2 | Open tabs run at 100% whether or not visible; customers and events are suppressed while hidden; away means a wake-up gap over `BACKGROUND_MAX_GAP_SECONDS` (owner decision, the 120 s figure is a placeholder) | §2, §7.2 |
-| A-3 | Rival advances at 100% for credited offline time and at `RIVAL_AWAY_BEYOND_CAP_RATE` (placeholder 0.1) beyond it (owner decision; the rate is open) | §2, §8 |
+| A-3 | The rival advances at `RIVAL_OFFLINE_RATE` (0.1, owner figure) of the whole absence, independent of the offline cap (owner decision) | §2, §8 |
 | A-4 | Settings are device-level and not exported with a save | §9.1 |
 | A-5 | Mid-game customer and event state is dropped on reload; mini-game sessions are not resumable | §9.1, §11 |
 | A-6 | Dominance time counts credited offline seconds | §8.2 |

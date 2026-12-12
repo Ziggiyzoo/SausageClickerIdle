@@ -296,7 +296,7 @@ Two trees with no overlap.
 ### Automation Systems
 
 - Items generate Cash without input. Rival events and customers need the player online and reward but never demand attention.
-- **Offline:** 50% of normal income for up to 8 hours (`OFFLINE_RATE = 0.5`, `OFFLINE_CAP_HOURS = 8`, placeholder). The rival keeps growing on its curve while you are away (100% for the credited time, slower beyond it, `RIVAL_AWAY_BEYOND_CAP_RATE`, placeholder 0.1), so your share can only fall and no location is won offline. An open tab, focused or not, is not away and earns at full rate; customers and rival events pause while it is hidden. No customers or rival events offline. If the device clock has gone backwards, offline time counts as zero.
+- **Offline:** 50% of normal income for up to 8 hours (`OFFLINE_RATE = 0.5`, `OFFLINE_CAP_HOURS = 8`, placeholder). The rival keeps growing on its curve while you are away, at 10% of normal speed for the whole absence (`RIVAL_OFFLINE_RATE = 0.1`), so your share can only fall and no location is won offline. An open tab, focused or not, is not away and earns at full rate; customers and rival events pause while it is hidden. No customers or rival events offline. If the device clock has gone backwards, offline time counts as zero.
 - On return, a "welcome back" summary offers a one-time x2 on the offline earnings (pays Cash) through an ad or a mini-game (mini-game cooldown applies).
 
 | Offline route | Effect (pays none: rate and cap changes) | Lasts until | Cost currency |
