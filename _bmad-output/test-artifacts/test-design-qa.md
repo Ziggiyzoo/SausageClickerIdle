@@ -55,7 +55,7 @@ The non-paying, ad-free `baseline` profile is `active` with no ads and no entitl
 | `first-location-win` | Time from start to the first location won | 300 to 900 | 270 to 990 | s | range |
 | `first-region-complete` | Time from start to the final location of region 1 won | 3600 to 10800 | 3240 to 11880 | s | range |
 | `stall-ratio` | Each stage duration over the previous comparable stage (location to location, region to region) | at most 3 | at most 3.3 | ratio | ratio limit |
-| `dividend-band` | Dividend share of total income across the middle third of a region's locations | 0.10 to 0.40 | 0.09 to 0.44 | fraction | band over a window |
+| `dividend-band` | Dividend share of total income across every location of a region except its first and last (D21) | 0.10 to 0.40 | 0.09 to 0.44 | fraction | band over a window |
 | `no-stall` | Run reaches the end of region 1 within `--max-sim-days` | finishes | finishes | n/a | stall failure |
 
 ### Idle profile (owner: same bounds, upper doubled)
@@ -68,13 +68,22 @@ The non-paying, ad-free `baseline` profile is `active` with no ads and no entitl
 | `dividend-band` | 0.10 to 0.40 | 0.09 to 0.44 | fraction |
 | `no-stall` | finishes | finishes | n/a |
 
+### Epic 3 income-curve check and offline profiles (D22)
+
+Before the rival exists (Epic 3), the harness has no stage to time. These checks let Epic 3 close and keep `mixed` and `longAbsence` honest. All bounds are placeholders for the owner.
+
+| Target ID | What is measured | Bound | Profiles |
+|---|---|---|---|
+| `income-curve` | Income per second is finite and non-decreasing to `INCOME_CURVE_HORIZON_S`; every Epic 2 formula is exercised (counted in the report); first purchase within `INCOME_CURVE_FIRST_PURCHASE_S` | pass/fail | `idle`, `active` |
+| `offline-profiles` | `mixed` and `longAbsence` finish with no stall, no non-finite state and no location won while away; the report shows share lost and time to region complete | no range in Phase 1 | `mixed`, `longAbsence`, run nightly |
+
 ### Move on is encouraged (owner, 2026-12-12)
 
-Staying in a location should make progress hard, and dominance is only a small reward. The harness runs `active` with `moveOnDelaySeconds` of 0 and of 600 at every location.
+Staying in a location should make progress hard, and dominance is only a small reward. The harness runs `active` with `moveOnDelaySeconds` of 0 and of `DOMINANCE_TIME_CAP` at every location.
 
 | Target ID | What is measured | Nominal | Effective (tolerance 10%) | Type |
 |---|---|---|---|---|
-| `move-on-delay` | Region 1 completion time with a 600 s wait at each win, over the time with no wait | at least 0.90 (waiting may finish at most 10% faster) | at least 0.81 | ratio limit |
+| `move-on-delay` | Region 1 completion time with a wait of `DOMINANCE_TIME_CAP` (600 s placeholder) at each win, over the time with no wait | at least 0.90 (waiting may finish at most 10% faster) | at least 0.81 | ratio limit |
 
 Runs per PR on seeds 1 to 5 with the other targets. If dominance ever pays more than this allows, the check fails and the owner retunes the dominance constants.
 
@@ -126,7 +135,7 @@ Evidence for the failure, from the placeholders (Bun Tray, cumulative cost and m
 
 ## Risk assessment (summary)
 
-See `test-design-architecture.md` for the full register. High priority (6): R-01, R-02, R-03, R-05, R-06, R-07, R-08, R-09, R-10, R-11, R-14, R-19. Medium and low: R-04, R-12, R-13, R-15, R-16, R-17, R-18.
+See `test-design-architecture.md` for the full register. High priority (score 6 or more): R-01, R-02, R-03, R-05, R-06, R-07, R-08, R-09, R-10, R-11, R-14, R-19. Medium and low: R-04, R-12, R-13, R-15, R-16, R-17, R-18.
 
 ## Entry criteria
 
@@ -139,7 +148,7 @@ See `test-design-architecture.md` for the full register. High priority (6): R-01
 - Harness passes for idle, active and baseline on seeds 1 to 5, including `move-on-delay`. `milestone-1000-reachable` is `not-yet-available` and is tracked under R-02.
 - All unit and end-to-end tests pass; save round-trip and migration tests pass.
 - No P0 or P1 test failing, skipped or disabled.
-- axe: zero serious or critical violations on every Phase 1 tab; keyboard-only run reaches Move on.
+- axe: zero violations on every Phase 1 tab (matches Stories 10.2, 10.3 and 10.6); keyboard-only run reaches Move on.
 - Owner completes the internal playthrough of region 1 and the iPhone SE check.
 
 ---
@@ -230,6 +239,10 @@ Priority: **P0** blocks the core and carries a score of 6 or more with no workar
 | P1-17 | Debug panel absent from the production bundle (sentinel check) and any use sets `debugUsed` | U, script | R-15 | 3.3 |
 | P1-18 | Keyboard-only run plays a location to Move on; axe clean on every tab; share bar `role="progressbar"` with numeric label | E | R-17 | 10.4, 10.6 |
 | P1-19 | Save, reload and import round trip in a real browser; settings survive a save import | E | R-07 | 10.x |
+| P1-20 | Auto-counter adds `AUTO_COUNTER_RATE * clickValue * counterStrength` per second, bypasses the click bucket, earns no click income and stacks with player clicks | U | R-09 | 8.5 |
+| P1-21 | `endOfSlice` survives save and load, `regionComplete` fires once, and the final location is recorded as conquered at the win | U | R-01 | 4.4 |
+| P1-22 | Web storage adapter runs `localStorage.setItem` synchronously before returning its promise and calls `navigator.storage.persist()` once | U (spy) | R-08 | 1.6 |
+| P1-23 | Keyboard shortcuts (digits, `B`) fire only with play-area focus and can be switched off (WCAG 2.1.4) | C, E | R-17 | 10.4 |
 
 ### P2
 

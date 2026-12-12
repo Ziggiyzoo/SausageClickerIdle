@@ -5,7 +5,7 @@ date: '2026-12-11'
 version: '1.0-draft'
 status: 'draft: awaiting owner review'
 gdd: '_bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/gdd.md'
-epics: '_bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/epics.md'
+epics: '_bmad-output/planning-artifacts/epics.md'
 fixed_constraints: 'docs/design/sausage-clicker-seed.md section 10'
 ---
 
@@ -31,6 +31,8 @@ Prose is UK English. Identifiers and comments are American English.
 | D-10 | Click cap | Token bucket on simulation time, inside `core` | P1-E2 |
 | D-11 | Harness | Node CLI over the real core; event-driven virtual time; pluggable bot policies; versioned JSON + Markdown report; exit codes for CI | P1-E3 |
 | D-12 | Validation library | valibot (config, save import) | P1-E1, E7 |
+
+Epic IDs: `P1-En` in this document is Epic `n` in `epics.md`. The GDD-folder epics stub that first used these IDs is retired.
 
 ## 2. Owner decisions and open items
 
@@ -354,7 +356,7 @@ The GDD targets (D14: 60 fps over 10 minutes active on a mid-range phone browser
 | `sc:settings` | device settings |
 
 - **Autosave** every 30 s, on hidden, on `pagehide`, and before Ascend, Move on, import and migration.
-- **Backup rotation is time-spaced, not per-write.** Rotating on every 30 s autosave would make three backups cover 90 seconds, which restores nothing useful. Rule: before overwriting `current`, if `current` is at least `BACKUP_MIN_INTERVAL` (default 10 minutes) older than `backup:1`, shift `2->3`, `1->2`, write `current -> 1`. Forced rotations also happen before a migration, an import and an Ascend.
+- **Backup rotation is time-spaced, not per-write.** Rotating on every 30 s autosave would make three backups cover 90 seconds, which restores nothing useful. Rule: before overwriting `current`, if `current` is at least `BACKUP_MIN_INTERVAL` (default 10 minutes) older than `backup:1`, shift `2->3`, `1->2`, write `current -> 1`. Forced rotations also happen before a migration, an import, a Move on and an Ascend.
 - **Write order:** write the backup shift first, `current` last. A crash mid-sequence leaves a valid `current` or a valid backup, never neither.
 - **Load order:** try `current`; on checksum, parse or schema failure, try `backup:1..3` in order; on success, show "Restored from backup N (saved <time>)". If all fail, offer import or a new game and **never overwrite** the corrupt keys until the player chooses (they stay in storage and in the diagnostics copy).
 - A save with a `schemaVersion` newer than the build is refused, never downgraded, and the message names the version.

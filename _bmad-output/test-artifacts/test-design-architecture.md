@@ -62,7 +62,7 @@ inputDocuments:
 |---|---|---|
 | H-1 (approved) | `not-yet-available` stages report as non-failing (Story 3.2). This is correct while epics land, but at Phase 1 exit it lets a missing stage pass silently. | Add a `requiredAtPhase1Exit` flag per stage. The Phase 1 exit run fails if any required stage is `not-yet-available`. |
 | H-2 (approved) | Only `schemaVersion` 1 will exist at Phase 1 exit, so "migration from every prior version" has nothing real to migrate. | Add a test-only synthetic chain (v0 to v1 to v2 fixtures under `tests/fixtures/saves/synthetic/`) that exercises the chain machinery, the forced backup and the failure path. Real fixtures replace it as versions ship. |
-| H-3 (approved) | `integration` is a build-and-boot smoke test from Story 1.1 until Story 3.4 makes it "harness plus Playwright". A green `integration` check in between says little. | Until Story 3.4, the PR template must say integration is smoke only. |
+| H-3 (approved) | `integration` is build, smoke test and Playwright shell tests from Story 1.1 until Story 3.4 adds the harness. A green `integration` check in between has no balance coverage. | Until Story 3.4, the PR template must say integration has no balance coverage (now an AC in Story 1.1). |
 | H-4 | A permanently failing target would fail `integration` and block every merge (exit code 1). | `milestone-1000-reachable` is `not-yet-available` in Phase 1 and not required at exit, so it cannot block merges. It goes live when the harness can produce it (R-02). |
 
 ### Info only
@@ -80,7 +80,7 @@ Scoring: probability 1 to 3 times impact 3 levels, giving 1 to 9. A score of 6 o
 | ID | Cat | Risk | P | I | Score | Mitigation (test strategy) | Owner | Story |
 |---|---|---|---|---|---|---|---|---|
 | R-01 | DATA | **Economy maths with big numbers.** Cost growth, milestone tier selection, dividend additivity or click value wrong at large exponents. | 2 | 3 | **6** | Property tests (fast-check) against a plain reference implementation over levels 0 to 5000. Conformance suite against both big-number libraries. Exact-codec round trip. | Dev | 1.2, 2.1, 2.2, 2.4, 5.1 |
-| R-02 | BUS | **Level-1000 target cannot pass with the placeholders and is not testable in Phase 1.** With `ITEM_COST_GROWTH` 1.07, Bun Tray level 1000 costs about 3.5e31 cumulative while its output grows about 1.023x per level; level 500 already needs decades. | 3 | 2 | **6** | Owner decision 2026-12-12: keep the target, retune later. It runs under `longRun`, is reported red and tracked. Retune before Phase 1 exit. | Owner | 2.4, 3.2 |
+| R-02 | BUS | **Level-1000 target cannot pass with the placeholders and is not testable in Phase 1.** With `ITEM_COST_GROWTH` 1.07, Bun Tray level 1000 costs about 3.5e31 cumulative while its output grows about 1.023x per level; level 500 already needs decades. | 3 | 2 | **6** | Owner decision 2026-12-12: keep the target, retune later. It runs under `longRun`, is reported red and tracked. Retune before the stage goes live (Phase 2 or 3); not a Phase 1 gate. | Owner | 2.4, 3.2 |
 | R-03 | TECH | **Offline disagrees with online.** `settleOffline` and `step` diverge, so the shortcut is a different game. | 2 | 3 | **6** | Equivalence property test, relative error 1e-9 on Cash and share. Needs B-1. | Dev | 6.1 |
 | R-04 | BUS | **Offline rival semantics.** The brief said "rival can win offline"; A-1 and A-3 say nothing is won or lost offline. Resolved: tests assert no win, no loss, share only falls. | 1 | 3 | 3 | Tests assert `shareAfter <= shareBefore`, no location state change, rival advances `RIVAL_OFFLINE_RATE * awaySeconds`. | Owner (decided) | 6.1 |
 | R-05 | DATA | **Clock guard.** Clock moved backwards credits time, `highWater` lowers, or a huge forward jump credits a year. | 2 | 3 | **6** | Fake-clock tests: backwards gives zero and `highWater` unchanged; beyond `CLOCK_JUMP_MAX_DAYS` ignored; `highWater` monotone (property). | Dev | 6.2 |
@@ -153,5 +153,5 @@ No NFR threshold is UNKNOWN. The iPhone SE proxy calibration is an owner action 
 
 - The confirmed targets are placeholders from seed section 11, now fixed by the owner (2026-12-12). Changing one later is a config change plus a note in the PR.
 - Node 26 type stripping runs the harness; fall back to `tsx` if it causes friction (architecture 13.1).
-- `docs/standards/testing.md` exception for `migrate` and `seed` is approved and awaits the owner applying the wording. Until then those targets fail "not configured yet".
+- `docs/standards/testing.md` already carries the exception for `migrate` and `seed`, so Story 1.1 can define them as documented no-ops.
 - The agent cannot edit `.github/workflows/`. Any CI change needed by this plan goes in the PR description.

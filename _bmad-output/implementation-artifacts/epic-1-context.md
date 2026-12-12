@@ -35,10 +35,10 @@ The owner can run a deterministic, headless game core and a bare shell on a clea
 - Big numbers go through a `core/big` facade over break_infinity.js 2.2.0 (inactive since 2023-02, to be noted in the PR dependency note); nothing else imports the library.
 - Fixed 100 ms shell tick; store snapshot at most 10 Hz; hidden tabs switch to a 1 s timer.
 - Platform adapters (storage, clock, RNG, lifecycle, frame scheduler) sit behind ports in `core/ports`; the web build has no ad provider and owns no entitlements.
-- Testing: Vitest (node) for core and runtime with fake ports; Playwright for end-to-end; a size check and a release-bundle check run in `make lint`.
+- Testing: Vitest (node) for core and runtime with fake ports; Playwright for end-to-end; the release-bundle check (Story 3.3) and the size check (Story 10.7) join `make lint` later.
 
 ## Cross-Story Dependencies
 
 - Story 1.1 gates everything else: `make lint unit` must run real checks before any later story can be verified.
 - Story 1.2 (Big) and 1.4 (RNG) feed 1.3 (config) and 1.5 (state and stepping); 1.6 ports feed 1.7 runtime.
-- Epic 3 adds the balance harness to `make integration`; Epic 10 adds the app Playwright specs. Story 1.1's `integration` is only build plus smoke test until then.
+- Epic 3 adds the balance harness to `make integration`; Epic 10 adds the app Playwright specs. Story 1.1's `integration` is build, smoke test and the Playwright shell tests until then.

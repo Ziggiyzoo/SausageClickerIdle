@@ -51,3 +51,22 @@ Workspace: `_bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-
 2. Confirm or replace D4, D6, D8 to D14 individually if any were not what the owner meant.
 3. The owner sets the number of friends invited to the Phase 2 playtest.
 4. Test design with the owner finalises the harness targets.
+
+## v0.3 Readiness cleanup (2026-12-12)
+
+The owner asked the agent to fix every finding from the Phase 1 readiness check and to give the reason for each choice. These are the agent's proposals, so each is an **[ASSUMPTION] awaiting owner** like D4 to D14. A later change request overrides any of them.
+
+| # | Decision | Why |
+|---|---|---|
+| D15 | After a win the rival keeps growing and share keeps being derived. `peakShare` and the time held run from the win until Move on. | The GDD said "the rival leaves" but also scores dominance from share. If the rival stopped, share would be 100% and `shareScore` constant. This keeps both dominance terms meaningful without changing a formula. |
+| D16 | Move on clears the active event, customer, timed boosts and click tokens. It keeps counters, achievements, the mini-game cooldown and the welcome-back record. | These are all short-lived effects of the old location. The cooldown is a fairness limit and must not reset by moving. |
+| D17 | The final location of region 1 is conquered at the win, and the player stays in it. | Move on is blocked there, so otherwise the last location would never pay dividends or Shares. Staying put is the owner's "keep playing" decision. |
+| D18 | Band fraction scales a reward's size: Cash lumps linearly, multipliers as `1 + (m - 1) * cap * fraction`, the before-you-go boost by its increases. A mini-game reward never falls below the free reward. | `adEquivalent * cap * bandFraction` was undefined for multipliers, and the lowest band could pay less than the free reward. |
+| D19 | Placeholders for `START_CASH` (10), Night Shift, `RELAXED_TIME_SCALE` (2), `CUSTOMER_STAY_SECONDS` (15) and Sausage Catch. | Stories named these keys with no values. `START_CASH` must afford one Bun Tray, or an idle player can never start. All are tuned later. |
+| D20 | Digit and `B` shortcuts work only while the play area has focus and can be switched off. | WCAG 2.1.4 (Level A) forbids always-on single-character shortcuts without one of these. |
+| D21 | The dividend band covers every location except the first and last. | "Middle third" of four locations is not a whole number. |
+| D22 | Epic 3's income-curve check passes on finite, non-decreasing income and a first purchase within a set time. `mixed` and `longAbsence` run nightly and report without a pass range. | No target existed for either, so those stories could not close. Bounds are placeholders for the owner. |
+
+**Retired:** `gdds/gdd-SausageClickerIdle-2026-12-11/epics.md`. It duplicated `planning-artifacts/epics.md`, which is final and holds the stories. Its Phase 2 epic list moved into that file.
+
+**Left for the owner (Open Items 9 to 14 in `epics.md`):** the PRD exception and metric count, named confirmation of assumptions, ASVS and WCAG ID checks, Not Today, Chippy reachability, the rival soft-lock remedy and dividend-band feasibility. Each needs a design or standards decision the agent should not make.

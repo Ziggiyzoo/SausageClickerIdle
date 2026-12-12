@@ -3,7 +3,7 @@ title: Sausage Clicker - Game Design Document
 game_type: idle-incremental
 platforms: [web-desktop, web-mobile, capacitor-android-later, capacitor-ios-later]
 created: 2026-12-11
-updated: 2026-12-11
+updated: 2026-12-12
 status: draft v0.2 (finalised; assumptions approved in principle by owner, 2026-12-11)
 source_of_truth: docs/design/sausage-clicker-seed.md
 phase_map: docs/design/sausage-clicker-phase-map.md
@@ -104,7 +104,7 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 - **Win a location:** `share >= WIN_THRESHOLD` (95%, placeholder). The rival leaves and can never win the location back. A win happens only while the game is running (owner decision 2026-12-11), never during an offline settle. **Move on** then waits for the player.
 - **Loss:** none. There is no fail state. Rival events only reduce share or income temporarily, and an absent player is never punished.
 - **End of content:**
-  - Phase 1: beating Village Fête's final location grants the region-complete achievement, then shows an end-of-slice screen.
+  - Phase 1: beating Village Fête's final location grants the region-complete achievement, then shows an end-of-slice screen. The location is recorded as conquered at that moment (dominance from the share and time held so far), so it pays dividends and Shares. The player stays in it with every system running, and Move on is unavailable **[ASSUMPTION D17]**. Bulk-buy unlocks at this point, so Phase 1 players only use it after the slice ends.
   - Phase 2: the same at `dimensionUnlockRegion = 3`, then the first Ascend.
   - Full game: Nationwide's final boss is the chain's owner. After it, generated regions continue without end.
 
@@ -130,6 +130,7 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
   - `dominanceBonus = dominance * SHARES_DOMINANCE_MAX` (adds to the shares rate)
 
   Pays: sets the starting dividend % (Cash line) and a bonus to Shares per second.
+- **After a win** **[ASSUMPTION D15]**: the win is permanent, and "the rival leaves" means it can never reopen the location. The rival's income keeps following its curve and share keeps being derived, so share can fall back below `WIN_THRESHOLD` without undoing the win. `peakShare` is the highest share seen from the win until Move on, and the time held runs from the win. This keeps both dominance terms meaningful: buying more raises `peakShare`, and waiting costs share.
 
 | Constant | Value (placeholder) | Meaning |
 |---|---|---|
@@ -243,7 +244,8 @@ Shared format for every mini-game: 30 seconds or less; score maps to a reward ba
 | Order Memory: repeat a customer's order | Memory | Unlocked at dimension 2 | Phase 3 |
 
 - **Reward bands** (placeholder, for the customer bigger reward and the welcome-back and before-you-go boosts): bad = 40% of the reward cap, ok = 60%, good = 80%, perfect = 100% of `MINIGAME_REWARD_CAP` times the ad-equivalent reward. The minimum band is always paid. **[ASSUMPTION D9]**
-- Sausage Catch: 30 s; bands by sausages caught; each burnt sausage caught subtracts from the score. Condiment Timing: 5 attempts in 30 s; bands by accuracy of the stop position (the "perfect" band is the top band the Perfect Condiment achievement refers to).
+- **Scaling** **[ASSUMPTION D18]**: the band fraction scales the size of the reward, not its duration. A Cash lump scales linearly. A timed multiplier `m` becomes `1 + (m - 1) * MINIGAME_REWARD_CAP * bandFraction` for the same duration. The before-you-go boost scales its cap and rate increases the same way. A mini-game reward never falls below the customer's free reward.
+- Sausage Catch: 30 s; bands by score (sausages caught minus a penalty per burnt sausage, never below 0). Placeholder parameters: a sausage every `SC_SPAWN_INTERVAL` = 0.8 s, `SC_BURNT_SHARE` = 0.2 of them burnt, +1 per catch (`SC_POINTS`), −2 per burnt catch (`SC_BURNT_PENALTY`), band minimum scores 0 / 10 / 16 / 22 for bad / ok / good / perfect. Tuned by playtest, not by the harness. **[ASSUMPTION D19]** Condiment Timing: 5 attempts in 30 s; bands by accuracy of the stop position (the "perfect" band is the top band the Perfect Condiment achievement refers to).
 - **Arcade tab:** any unlocked mini-game, any time, for fun. **No rewards.** Rewards come only through customers, the welcome-back x2 and the before-you-go boost.
 
 *Traceability: seed §4, §6, §7; phase map Phases 1 to 3.*
@@ -251,7 +253,7 @@ Shared format for every mini-game: 30 seconds or less; score maps to a reward ba
 ### Controls and Input
 
 - **Pointer and touch:** tap or click Grill Master to click, tap items to buy, tap a customer to open their offer.
-- **Keyboard (full play without a pointer):** Space or Enter clicks Grill Master. Tab order follows the visual order. Number keys buy items 1 to 9. A key cycles buy amount once unlocked. All other controls are reachable with Tab and activated with Enter or Space. Specific bindings are a proposal for the UX document **[ASSUMPTION D12]**.
+- **Keyboard (full play without a pointer):** Grill Master is focused by default on the Map tab, and Space or Enter activates whichever control has focus, so clicking Grill Master is Space or Enter on it. Tab order follows the visual order. Number keys buy items 1 to 9 and `B` cycles the buy amount once unlocked. Those single-key shortcuts are active only while the play area has focus and can be turned off in Settings, which meets WCAG 2.1.4 **[ASSUMPTION D12, D20]**.
 - **Mini-games** are playable with mouse, touch or keyboard.
 - Holding a key or button counts only up to `CLICK_CAP` clicks per second.
 
@@ -317,6 +319,7 @@ Two trees with no overlap.
 | Dimension | Complete `dimensionUnlockRegion`, then **Ascend** (player's choice) **[ASSUMPTION D4]** | World map, dividends, Shares, Franchise tree, Cash, items | Dimension currency, permanent tree, achievements, real-money purchases | Dimension currency; choice of next twist |
 
 - `dimensionUnlockRegion` is config: 8 in the full game, 3 in the Phase 2 build.
+- **Move on and in-flight state** **[ASSUMPTION D16]**: Move on clears the active rival event, the active customer, timed boosts and click tokens. It keeps counters, achievements, the mini-game cooldown and an unclaimed welcome-back record (the record is dropped on reload, as saved).
 - **Dimension currency:** `dimCurrency = floor(DIM_SCALE * (sharesEarnedThisDimension / DIM_REFERENCE)^DIM_EXPONENT)` with `DIM_SCALE = 10`, `DIM_REFERENCE = 1000`, `DIM_EXPONENT = 0.5` (placeholder). It is based on progress within the dimension: total Shares earned over the run. **[ASSUMPTION D9]**
 - **Twists:** at each Ascend the player picks the next dimension from 2 to 3 offered twists. Each is a set of multipliers on existing numbers and adds no mechanic, so the harness can model it.
 
@@ -359,7 +362,7 @@ A headless CLI runs the real game core with a bot player and reports pacing. It 
 - **Profiles:** idle (0 clicks/s), active (5 to 10 clicks/s), non-paying baseline, payer (Phase 4).
 - **Report:** time to first purchase, each location win, each region and the first dimension; income share from dividends; currency totals over time.
 - **Stall detection:** a stage fails if it takes more than 3x the previous comparable stage (comparable: location to location, region to region).
-- **Dividend band:** dividends are 10 to 40% of total income at mid-game, where mid-game is the middle third of a region's locations.
+- **Dividend band:** dividends are 10 to 40% of total income at mid-game, where mid-game is every location of a region except its first and last (locations 2 and 3 of region 1's four) **[ASSUMPTION D21]**. With `DIVIDEND_CAP` 0.15, one conquered location can give at most a 13% share, so the band depends on dividend upgrades. If the harness shows it failing, the owner retunes `DIVIDEND_CAP` or `DIVIDEND_STEP`.
 - Pass and fail targets are the Balance targets above, finalised at test-design with the owner.
 
 *Traceability: seed §11.*
@@ -391,6 +394,14 @@ All values are placeholders and live in the balance config. Constants defined in
 | `SIG_GM_COUNTER` | 2 | Grill Master signature: counter strength multiplier (owner decision 2026-12-12, placeholder) |
 | `AUTO_COUNTER_RATE` | 2 equivalent clicks per s | Auto-counter progress, counted as `AUTO_COUNTER_RATE * clickValue * counterStrength` per second, bypassing the click bucket (placeholder) |
 | `CUSTOMER_WEIGHT_CRITIC` / `CUSTOMER_WEIGHT_BULK` | 50 / 50 | Relative chance of each Phase 1 customer type (placeholder) |
+| `START_CASH` | 10 | Cash at the start of a game and of each location, enough for one Bun Tray so an idle player can start (D19) |
+| `CUSTOMER_STAY_SECONDS` | 15 | How long a customer stays (D19) |
+| `RELAXED_TIME_SCALE` | 2 | Multiplier on customer stay and mini-game time under Relaxed timing (D19) |
+| `BEFORE_YOU_GO_CAP_HOURS` / `BEFORE_YOU_GO_RATE` | 4 / 0.25 | The before-you-go boost: cap and rate increase, before band scaling |
+| `NIGHT_SHIFT_MAX_LEVEL` / `NIGHT_SHIFT_BASE_HOURS` / `NIGHT_SHIFT_GROWTH` | 5 / 2 / 2.5 | Night Shift level `k` costs `NIGHT_SHIFT_BASE_HOURS * 3600 * NIGHT_SHIFT_GROWTH^k * incomePerSecond` Cash (D19) |
+| `NIGHT_SHIFT_RATE_STEP` / `NIGHT_SHIFT_CAP_STEP_HOURS` | 0.05 / 1 | Offline rate and cap gained per Night Shift level (D19) |
+| `SC_SPAWN_INTERVAL` / `SC_BURNT_SHARE` / `SC_POINTS` / `SC_BURNT_PENALTY` | 0.8 s / 0.2 / 1 / 2 | Sausage Catch parameters (D19) |
+| `INCOME_CURVE_HORIZON_S` / `INCOME_CURVE_FIRST_PURCHASE_S` | 3600 / 60 | Harness income-curve check used before the rival exists (D22) |
 
 ### Meta-Progression
 
@@ -588,7 +599,7 @@ None in Phase 1. Event hooks only (click, buy, milestone, win, customer, event s
 
 ### Performance Requirements
 
-- **Targets (placeholder) [ASSUMPTION D14]:** the interface holds 60 frames per second during a 10-minute active session on a mid-range phone browser from 2020 or later; first load under 3 s on a 4G connection; an 8-hour offline catch-up completes in under 1 s. Measured by a Playwright performance run on a named reference device, chosen in the architecture.
+- **Targets (placeholder) [ASSUMPTION D14]:** the interface holds 60 frames per second during a 10-minute active session on a mid-range phone browser from 2020 or later; first load under 3 s on a 4G connection; an 8-hour offline catch-up completes in under 1 s. Measured in CI by a Playwright run on a throttled proxy (4x CPU and the Chrome "Slow 4G" profile, frame intervals sampled with `requestAnimationFrame`, at least 95% at 20 ms or less), and by hand on the owner's iPhone SE (3rd generation), as the architecture sets out.
 - The balance harness runs the same core headless.
 - Offline progress is calculated analytically where possible (closed-form rival curve), otherwise by a bounded stepped simulation.
 
@@ -628,7 +639,7 @@ Placeholder art and no audio in Phases 1 to 4; the fixed slots are listed under 
 
 ## Development Epics
 
-One BMAD epic set per phase. Detail is in `epics.md`.
+One BMAD epic set per phase. Phase 1 detail is in `_bmad-output/planning-artifacts/epics.md`, which also holds the proposed Phase 2 epic list.
 
 | Phase | Epic set | Playtest |
 |---|---|---|
@@ -696,6 +707,14 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D12 | Keyboard bindings and a Relaxed timing setting | Controls; Accessibility |
 | D13 | The six Phase 2 epics (the phase map names none) | Development Epics; `epics.md` |
 | D14 | Performance targets (frame rate, load time, offline catch-up) and the mini-game reward bands | Performance Requirements; Mini-games |
+| D15 | After a win the rival keeps growing, share keeps being derived, and `peakShare` and time held run until Move on | Market share and the rival |
+| D16 | Move on clears the active event, customer, timed boosts and click tokens; keeps counters, cooldown and the welcome-back record | Prestige and Reset Mechanics |
+| D17 | The final location of region 1 is conquered at the win, with no Move on, and the player may keep playing | Win/Loss Conditions |
+| D18 | Mini-game band scaling for multipliers, Cash lumps and the before-you-go boost | Mini-games |
+| D19 | Placeholder values for `START_CASH`, Night Shift, `RELAXED_TIME_SCALE`, `CUSTOMER_STAY_SECONDS` and Sausage Catch | Balance constants; Mini-games |
+| D20 | Digit and `B` shortcuts only while the play area has focus, with a Settings switch (WCAG 2.1.4) | Controls and Input |
+| D21 | Dividend-band window is every location except the first and last | Balance harness |
+| D22 | The Phase 1 income-curve check and report-only `mixed` and `longAbsence` profiles | Balance constants; `epics.md` Stories 3.2 and 6.6 |
 
 ### Dependencies
 

@@ -11,7 +11,7 @@ sources:
 
 ## Purpose
 
-Tells `bmad-sprint-planning`, `bmad-create-epics-and-stories` and the story authors which test-design decisions land in which story. Epics are already final, so this lists additions to make when each story is written, not new epics.
+Tells `bmad-sprint-planning`, `bmad-create-epics-and-stories` and the story authors which test-design decisions land in which story. Epics are already final, so this lists additions to make when each story is written, not new epics. The readiness cleanup of 2026-12-12 has folded every row below into `epics.md`; the table stays as the record of why.
 
 ## TEA artefacts inventory
 
