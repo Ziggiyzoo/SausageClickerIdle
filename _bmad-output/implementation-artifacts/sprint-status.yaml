@@ -29,14 +29,14 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-12-2026 20:53
+last_updated: 12-12-2026 20:58
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts
 development_status:
-  epic-1: in-progress
-  1-1-project-scaffold-and-quality-gates: done
+  epic-1: backlog
+  1-1-project-scaffold-and-quality-gates: backlog
   1-2-big-number-facade-and-codec: backlog
   1-3-config-schema-data-modules-and-validation: backlog
   1-4-seeded-rng-with-named-streams: backlog
