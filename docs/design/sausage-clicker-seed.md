@@ -63,7 +63,7 @@ Hand-made regions, each with 3–5 locations (exact count in config):
 - Each location has a customer pool split between you and the rival: `share = yourIncome / (yourIncome + rivalIncome)`.
 - Rival income follows a deterministic closed-form curve `rivalIncome(t)` per location, so offline progress can be calculated exactly.
 - Win condition: `share ≥ winThreshold` (default 95%, placeholder). The rival leaves and can never win the location back.
-- Winning unlocks a "Move on" button. There is no automatic advance. A win can happen offline; the button waits.
+- Winning unlocks a "Move on" button. There is no automatic advance. A win happens only while the game is running (decided 2026-12-11: nothing is bought offline). The button waits once won.
 - **Dominance** at departure (share above threshold and/or time held after winning; formula at GDD stage) sets that location's starting dividend % and share-rate bonus. This is the single "stay longer" reward.
 
 **Rival events**
@@ -180,7 +180,7 @@ So 10–90 are Small, 100 is Big (not Small), 1000 is Huge (not Big, not Small),
 ## 6. Offline progress
 
 - Default: 50% of normal income for up to 8 hours (placeholders).
-- The rival keeps growing on its curve while you're away, so a location can be won offline; "Move on" waits.
+- The rival keeps growing on its curve while you're away, at 10% of normal speed for the whole absence (`RIVAL_OFFLINE_RATE`, decided 2026-12-12). Your share can only fall while away, so no location is won offline. An open tab, focused or not, is not away and earns at 100%; away means the game was not running (sleep, suspension, closed).
 - No customers or rival events offline.
 - On return: a "welcome back" summary, with a one-time ×2 on offline earnings via an ad or a mini-game (mini-game cooldown applies).
 - If the device clock has gone backwards, offline time counts as zero.
