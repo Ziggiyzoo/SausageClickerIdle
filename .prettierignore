@@ -1,0 +1,15 @@
+dist/
+node_modules/
+reports/
+playwright-report/
+test-results/
+_bmad/
+_bmad-output/
+.claude/
+package-lock.json
+docs/
+.github/
+*.md
+*.yaml
+*.yml
+toolchain.env

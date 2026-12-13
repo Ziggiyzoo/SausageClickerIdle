@@ -1,0 +1,139 @@
+import js from '@eslint/js'
+import globals from 'globals'
+import tseslint from 'typescript-eslint'
+
+// Architecture 5.1. dependency-cruiser enforces the same table from its own rules file, so
+// one tool's blind spot is not the only guard.
+const forbid = (...dirs) => ({
+  patterns: [
+    {
+      group: dirs.flatMap((d) => [`**/${d}`, `**/${d}/**`]),
+      message: `Import rule (architecture 5.1): this module must not import ${dirs.join(', ')}.`,
+    },
+  ],
+})
+
+const everythingBut = (...keep) =>
+  ['app', 'core', 'data', 'debug', 'minigames', 'platform', 'runtime', 'sim', 'ui'].filter((d) => !keep.includes(d))
+
+const importRules = {
+  core: forbid(...everythingBut('core')),
+  data: {
+    patterns: [
+      forbid(...everythingBut('data', 'core')).patterns[0],
+      { regex: '/core(/(?!config(/|$))|$)', message: 'data may import core/config types only.' },
+    ],
+  },
+  runtime: forbid('ui', 'platform'),
+  minigames: forbid('ui', 'platform'),
+  sim: forbid('ui', 'runtime', 'debug'),
+  platform: forbid('ui', 'runtime'),
+  ui: forbid('platform'),
+}
+
+const coreGlobals = [
+  'window',
+  'globalThis',
+  'crypto',
+  'navigator',
+  'fetch',
+  'sessionStorage',
+  'location',
+  'indexedDB',
+  'queueMicrotask',
+  'self',
+  'document',
+  'localStorage',
+  'Date',
+  'performance',
+  'setTimeout',
+  'setInterval',
+  'clearTimeout',
+  'clearInterval',
+  'requestAnimationFrame',
+  'cancelAnimationFrame',
+]
+
+export default tseslint.config(
+  { ignores: ['dist/', 'node_modules/', 'reports/', 'playwright-report/', 'test-results/', '_bmad/', '.claude/'] },
+  js.configs.recommended,
+  ...tseslint.configs.recommended,
+  {
+    languageOptions: { globals: { ...globals.es2023 } },
+    rules: {
+      '@typescript-eslint/consistent-type-imports': 'error',
+      '@typescript-eslint/no-namespace': 'error',
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    rules: {
+      'no-eval': 'error',
+      'no-implied-eval': 'error',
+      'no-new-func': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: "MemberExpression[property.name='innerHTML']",
+          message: 'innerHTML is banned (ASVS V1): render through Preact.',
+        },
+        {
+          selector: "Property[key.name='innerHTML']",
+          message: 'innerHTML is banned (ASVS V1): render through Preact.',
+        },
+        {
+          selector: 'MemberExpression[property.name=/^(outerHTML|insertAdjacentHTML)$/]',
+          message: 'outerHTML and insertAdjacentHTML are banned (ASVS V1): render through Preact.',
+        },
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message: 'dangerouslySetInnerHTML is banned (ASVS V1).',
+        },
+        {
+          selector: "Property[key.name='dangerouslySetInnerHTML']",
+          message: 'dangerouslySetInnerHTML is banned (ASVS V1).',
+        },
+        { selector: 'TSEnumDeclaration', message: 'Enums are not erasable: use a const object (src/AGENTS.md).' },
+      ],
+    },
+  },
+  ...Object.entries(importRules).map(([dir, rule]) => ({
+    files: [`src/${dir}/**/*.{ts,tsx}`],
+    rules: { 'no-restricted-imports': ['error', rule] },
+  })),
+  {
+    files: ['src/core/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...coreGlobals.map((name) => ({
+          name,
+          message: `core is pure: ${name} is banned (architecture 5.1). Use a port.`,
+        })),
+      ],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'Math',
+          property: 'random',
+          message: 'Math.random is banned: draw from a seeded stream (architecture 6).',
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'src/ui/**/*.{ts,tsx}',
+      'src/app/**/*.ts',
+      'src/platform/**/*.ts',
+      'src/runtime/**/*.ts',
+      'src/debug/**/*.ts',
+      'src/sim/**/*.ts',
+      'tests/**/*.ts',
+      '*.config.{js,ts}',
+      '*.cjs',
+      'scripts/**/*.mjs',
+    ],
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+  },
+)
