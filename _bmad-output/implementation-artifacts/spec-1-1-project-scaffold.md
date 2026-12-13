@@ -71,8 +71,31 @@ context:
 - Given `make integration`, then it builds, smoke-tests and runs Playwright, and fails if any of them fails.
 - Given the PR, then it lists new dependencies, the `break_infinity.js` inactivity note, and that `typescript` was pinned to 6.0.3.
 
+### Review Findings
+
+Code review of 2026-12-12 (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor).
+
+- [x] [Review][Decision] Resolved by the owner: accept as built (the core global ban stays the only guard). DOM and JSX are not scoped to `ui/` — `tsconfig.json` sets `jsx` and `lib: dom` for every file, so `core`, `data`, `minigames`, `runtime` and `sim` type-check against DOM types, and nothing stops `.tsx` outside `ui/` (`src/AGENTS.md`: "Only `ui/` may use `.tsx`"; architecture 5.1 makes `runtime` and `minigames` DOM-free). Options: (1) a second tsconfig without `dom` or `jsx` for non-UI code, run by `tsc` in `make lint`; (2) ESLint only: ban JSX and DOM globals outside `ui`, `app`, `platform`, `debug`; (3) accept as built, with the core global ban the only guard.
+- [x] [Review][Patch] Core global ban misses `crypto`, `navigator`, `fetch`, `sessionStorage`, `location`, `indexedDB`, `queueMicrotask` [eslint.config.js]
+- [x] [Review][Patch] dependency-cruiser cases only check the source module name, so a rule firing for the wrong reason passes; assert the rule that names the target [tests/lint/rules.test.ts]
+- [x] [Review][Patch] No test for the `make migrate seed` and `make integration` acceptance criteria; add a test that runs the targets with shimmed `npm` and `node` so each step failing makes `integration` exit non-zero [tests/make/targets.test.ts]
+- [x] [Review][Patch] Not applied, owner's call (low; `.tsx` outside `ui/` is already forbidden by `src/AGENTS.md`). Browser and Node globals are not set for `.tsx` outside `ui/`, so `no-implied-eval` cannot fire there [eslint.config.js]
+- [x] [Review][Defer] Root `AGENTS.md` still says integration tests run "locally if the database is installed" — deferred: agent-context file, the owner updates it
+
+Rejected:
+- Dynamic `import()` bypasses `no-restricted-imports` (low): dependency-cruiser follows dynamic imports and is the second guard.
+- `../core/config.ts` falsely reported for `data` (low): architecture defines `core/config/` as a directory.
+- Colocated core tests might use `Date` (low): speculative, and core tests have no need for it.
+- Spec task still names `tests/lint/fixtures/` (low): the fix would edit the spec, and the deviation is recorded in Implementation Notes.
+- `process.cwd()` as the lint test root, smoke quoting variants, Playwright port reuse, computed `innerHTML`, `eval` in other directories, duplicated npm scripts, broad `.prettierignore`, segment-name false positives, ESLint tests asserting only the rule id (all low): unlikely in everyday use, and each fix adds guards or branches.
+- `sim` step dropped from `make integration` (low): Stories 3.1 and 3.4 restore it, as the spec and epics require.
+- `migrate` and `seed` no longer fail on purpose (false): the spec, `docs/standards/testing.md` and `docs/proposed-ci/testing-standard-exception.md` allow the no-op.
+- `integration` skips smoke and Playwright after a failed build (false): the Makefile still exits non-zero, which the new test will prove.
+- npm audit and PR-text items (false for this diff): they belong in the PR description, noted for the PR step.
+
 ## Implementation Notes
 
+- Review patches applied: core bans `crypto`, `navigator`, `fetch`, `sessionStorage`, `location`, `indexedDB`, `queueMicrotask`; dependency-cruiser tests assert the exact edge and a rule written for the source module; `tests/make/targets.test.ts` runs the real Makefile with shim `npm` and `node` (seen failing with a mutated Makefile).
 - Lint tests build their fixtures inline (`tests/lint/rules.test.ts`): ESLint through `lintText` at a virtual `src/<module>/` path, dependency-cruiser over temporary trees. There is no `tests/lint/fixtures/` directory. The table also asserts the imports architecture 5.1 allows stay clean, so the rules cannot be widened to "ban everything".
 - `data` may import only `core/config`: expressed as an ESLint `regex` pattern, because gitignore-style negation cannot re-include a child of an excluded directory.
 - Playwright serves the production build with `vite preview` on `127.0.0.1:4173`; `make integration` skips smoke and Playwright if the build fails.

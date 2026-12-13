@@ -34,6 +34,13 @@ const importRules = {
 const coreGlobals = [
   'window',
   'globalThis',
+  'crypto',
+  'navigator',
+  'fetch',
+  'sessionStorage',
+  'location',
+  'indexedDB',
+  'queueMicrotask',
   'self',
   'document',
   'localStorage',

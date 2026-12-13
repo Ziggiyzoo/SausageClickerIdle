@@ -62,6 +62,13 @@ const BANNED_GLOBALS: [name: string, code: string][] = [
   ['setTimeout', 'export const x = setTimeout(() => {}, 1)'],
   ['setInterval', 'export const x = setInterval(() => {}, 1)'],
   ['requestAnimationFrame', 'export const x = requestAnimationFrame(() => {})'],
+  ['crypto', 'export const x = crypto.randomUUID()'],
+  ['navigator', 'export const x = navigator.language'],
+  ['fetch', 'export const x = fetch("/")'],
+  ['sessionStorage', 'export const x = sessionStorage.length'],
+  ['location', 'export const x = location.href'],
+  ['indexedDB', 'export const x = indexedDB.name'],
+  ['queueMicrotask', 'export const x = queueMicrotask(() => {})'],
   ['clearTimeout', 'export const x = clearTimeout(1)'],
   ['clearInterval', 'export const x = clearInterval(1)'],
   ['cancelAnimationFrame', 'export const x = cancelAnimationFrame(1)'],
@@ -160,13 +167,15 @@ describe('dependency-cruiser import rules', () => {
       exclude: { path: 'node_modules' },
     })
     if (typeof output === 'string') throw new Error('expected object output')
-    return output.summary.violations.map((v) => v.rule.name)
+    return output.summary.violations.map((v) => ({ rule: v.rule.name, from: v.from, to: v.to }))
   }
 
   it.each(FORBIDDEN_IMPORTS)('$from importing $to is reported', async (c) => {
-    const names = await cruiseCase(c)
-    expect(names.length).toBeGreaterThan(0)
-    expect(names.join(' ')).toContain(c.from)
+    const violations = await cruiseCase(c)
+    // The edge itself must be the one reported, by a rule written for the source module.
+    const hit = violations.find((v) => v.from === `src/${c.from}/a.ts` && v.to === `src/${c.to}/index.ts`)
+    expect(hit, JSON.stringify(violations)).toBeDefined()
+    expect(hit?.rule.startsWith(c.from)).toBe(true)
   })
 
   it('an import cycle is reported', async () => {
