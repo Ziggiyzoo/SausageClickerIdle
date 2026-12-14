@@ -1,2 +1,13 @@
-// Placeholder so the import rules have a target. Story-owned code replaces it.
-export {}
+import type { GameConfig } from '../core/config/index.ts'
+import { balance } from './balance.ts'
+import { items } from './items.ts'
+import { regions } from './regions.ts'
+
+// Small, Big, Huge (GDD "Milestones"): the highest tier a level reaches is the one that applies.
+const milestoneTiers = [
+  { id: 'small', every: 10 },
+  { id: 'big', every: 100 },
+  { id: 'huge', every: 1000 },
+] satisfies GameConfig['milestoneTiers']
+
+export const config = { balance, milestoneTiers, items, regions } satisfies GameConfig
