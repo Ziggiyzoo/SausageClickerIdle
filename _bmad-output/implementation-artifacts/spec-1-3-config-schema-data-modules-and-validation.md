@@ -2,7 +2,7 @@
 title: 'Story 1.3: Config schema, data modules and validation'
 type: 'feature'
 created: '2026-12-14'
-status: 'ready-for-dev'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -64,6 +64,14 @@ context:
 - Given the config, then `TICK_MS`, `MAX_STEPS_PER_FRAME`, `PUBLISH_MS`, `BACKGROUND_MAX_GAP_SECONDS` and `MAX_BOUNDARIES_PER_STEP` exist.
 
 ## Implementation Notes
+
+- Added `GRILL_MASTER_BASE_COST` (15) to `balance`: the GDD gives it in prose, not in the constants table.
+- Config is strict: unknown or missing keys fail with their path. `balance` keys are validated by range class (positive, non-negative, probability in [0, 1]).
+- Overrides accept a bare balance key, a dotted path (`items.0.baseCost`) or a nested object. `__proto__`, `constructor` and `prototype` keys are rejected.
+- `configHash` is FNV-1a 64 over sorted-key canonical JSON: informational, not cryptographic, and free of Node imports.
+- The "no literal" check scans `src/` outside `data/`, tests and the core fixture for `KEY: <number>` or `KEY = <number>`. It catches assignments, not every inlined number.
+- Deferred NaN item from Story 1.2: config rejects NaN and Infinity at the boundary. Story 1.5 still owns state.
+- No `.github/` change is needed.
 
 ## Verification
 
