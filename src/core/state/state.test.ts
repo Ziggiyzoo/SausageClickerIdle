@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
-import { fromNumber, toNumber } from '../big/index.ts'
+import { toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { createRng } from '../rng/index.ts'
 import { createDerive } from './derive.ts'
@@ -114,6 +114,15 @@ describe('time advances only through step', () => {
     expect(drainOutbox(s).state.time).toBe(0)
     expect(schedule(s, { at: 9, kind: 'x' }).time).toBe(0)
     expect(emit(s, { type: 'toast', at: 0, message: 'hi' }).time).toBe(0)
-    expect(fromNumber(0)).toBeDefined()
+  })
+
+  it('serialises exactly the saved fields, with boundaries, owned and rng populated', () => {
+    let s = initialState(config, 4)
+    s = schedule({ ...s, owned: { 'bun-tray': 2 }, revision: 7 }, { at: 3, kind: 'k' })
+    const out = serializeState(s)
+    expect(Object.keys(out).sort()).toEqual(['boundaries', 'cash', 'owned', 'pending', 'rng', 'seed', 'time'])
+    expect(out.boundaries).toEqual([{ at: 3, kind: 'k' }])
+    expect(out.owned).toEqual({ 'bun-tray': 2 })
+    expect(out.rng).toEqual(s.rng)
   })
 })

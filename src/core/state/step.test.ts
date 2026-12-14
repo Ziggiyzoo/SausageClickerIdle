@@ -2,7 +2,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
-import { createRng } from '../rng/index.ts'
+import { createRng, restoreRng } from '../rng/index.ts'
 import { createDerive } from './derive.ts'
 import { deepFreeze } from './freeze.ts'
 import { emit, initialState, schedule, serializeState } from './state.ts'
@@ -266,5 +266,27 @@ describe('createCore wiring', () => {
     expect(s0).toEqual(initialState(core.config, 5))
     expect(s1.time).toBe(3)
     expect(core.derive(s1, { entitlements: new Set() }).incomePerSecond).toBeDefined()
+  })
+
+  it('fires a past-dated boundary at the current time', () => {
+    const step = createStep(config, derive, { marker })
+    const s1 = step(initialState(config, 1), 5, createRng(1))
+    const s2 = step(schedule(s1, { at: 2, kind: 'marker' }), 1, restoreRng(s1.rng))
+    expect(s2.outbox).toEqual([{ type: 'toast', at: 5, message: 'marker' }])
+    expect(s2.time).toBe(6)
+  })
+
+  it('recovers after a handler throws once the rng bundle is rebuilt from state.rng', () => {
+    const draws: BoundaryHandler = (s, _b, rng) => {
+      rng.stream('events').next()
+      throw new StateError('boom')
+    }
+    const step = createStep(config, derive, { draws, marker })
+    const s0 = schedule(initialState(config, 1), { at: 1, kind: 'draws' })
+    const rng = createRng(1)
+    expect(() => step(s0, 2, rng)).toThrow('boom')
+    expect(() => step(s0, 2, rng)).toThrow('rng does not match')
+    const s1 = schedule(initialState(config, 1), { at: 1, kind: 'marker' })
+    expect(() => step(s1, 2, restoreRng(s1.rng))).not.toThrow()
   })
 })

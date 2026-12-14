@@ -53,4 +53,14 @@ describe('derive', () => {
     const s = initialState(config, 1)
     expect(derive(s, ctx)).not.toBe(derive(s, { entitlements: new Set(['x']) }))
   })
+
+  it('keeps one memo per entitlements set, so alternating contexts do not evict each other', () => {
+    const derive = createDerive(config)
+    const s = initialState(config, 1)
+    const other = { entitlements: new Set<string>() }
+    const first = derive(s, ctx)
+    const second = derive(s, other)
+    expect(derive(s, ctx)).toBe(first)
+    expect(derive(s, other)).toBe(second)
+  })
 })

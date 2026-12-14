@@ -27,6 +27,8 @@ export const createStep = (
     return { ...state, time, cash: add(state.cash, earned) }
   }
 
+  // If this throws, the caller's rng bundle may have advanced past state.rng (a handler drew
+  // before failing). Rebuild it with restoreRng(state.rng) before retrying.
   // Exact for any dt: income is constant between boundaries, so cash grows linearly there and
   // each boundary fires at its own time (architecture 6.2).
   return (state: GameState, dt: number, rng: Rng): GameState => {

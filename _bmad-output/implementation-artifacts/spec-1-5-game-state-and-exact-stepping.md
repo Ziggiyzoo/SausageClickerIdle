@@ -76,7 +76,7 @@ context:
 - `GameState`: `seed, time, pending, revision, cash, owned, boundaries, rng, attention, outbox`. `pending` carries unspent `dt` after the boundary cap; `attention` is the architecture's transient flag, unused until Epic 4 and 9.
 - `step` takes the `Rng` bundle and writes `rng.snapshot()` back. It throws `StateError` if the bundle does not match `state.rng`, for a bad or overflowing `dt`, for an unregistered boundary kind, and for a handler that changes `time`. It bumps `revision` after every boundary and freezes the state it hands a handler.
 - A boundary due in the past fires at the current time. A boundary at exactly the end of a call fires in that call; floating drift can move an edge case to the next call, which does not change cash.
-- `derive` memoises on `revision`, the `owned` object identity and the entitlements set identity, because forks of one state can reach the same revision with different holdings. Single entry.
+- `derive` memoises on `revision`, the `owned` object identity and the entitlements set identity, because forks of one state can reach the same revision with different holdings. One entry per entitlements set (a WeakMap), so `step`'s internal context and the UI's do not evict each other.
 - `GameEvent` has the six audio hooks plus `achievement` and `toast`; owning stories add payloads. `drainOutbox` returns `{ state, events }`.
 - `serializeState` drops outbox, attention and revision. The reader and envelope belong to Story 7.1.
 - Income is `sum(owned * baseOutput)`; purchases, multipliers and milestones are Epic 2. `createCore` registers no boundary handlers yet.
@@ -105,6 +105,24 @@ Three layers (Blind Hunter, Edge Case Hunter, Verification Gap), 2026-12-14.
 | Past-dated `schedule` and unknown kind accepted until `step` | low | Deferred with the above |
 | Outbox unbounded without a drain | medium (unverified) | Deferred to Story 1.7 |
 | No reader for `serializeState`; `owned` counts unvalidated | medium | Deferred to Story 7.1 |
+
+Second review (bmad-code-review, four layers incl. Acceptance Auditor), 2026-12-14. Owner delegated decisions to the agent.
+
+| Finding | Verdict | Action |
+|---|---|---|
+| Single-entry derive memo thrashes between `step` and the UI context | medium | Patched: one entry per entitlements set; test added (failed first) |
+| Past-dated boundary firing at current time untested | medium | Patched: test added |
+| `serializeState` field set unasserted | medium | Patched: key-set and content test |
+| rng bundle ahead of `state.rng` after a handler throws | medium | Documented on `createStep` (rebuild with `restoreRng`); recovery test added |
+| `derive` reads inherited keys such as `constructor` from `owned` | low | Patched: `Object.hasOwn` |
+| `expect(fromNumber(0)).toBeDefined()` filler | low | Removed |
+| Same-time reschedule livelock | medium | Already deferred |
+| Non-finite `at` or corrupt handler result inside `step` | low | Deferred: `schedule` guards `at`; handlers are in-repo code |
+| Unvalidated `owned` counts, past-dated `schedule`, unbounded outbox | medium | Already deferred (7.1, 1.7) |
+| `JSON.stringify` rng comparison cost and key order | low | Rejected: both snapshots come from `snapshot()`; no measured cost |
+| `GameEvent` hooks share one payload-free variant | low | Rejected: payloads are added by owning stories, as stated |
+| Precision drift in `pending` carry | low | Rejected: affects time by ulps, not cash |
+| Single-entry cache, `time` regex test, `GameEvent` type-level test | low | Rejected earlier; unchanged |
 
 ## Verification
 
