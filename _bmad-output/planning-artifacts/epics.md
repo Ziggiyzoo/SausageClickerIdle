@@ -523,7 +523,7 @@ So that gameplay can be tested with a fake clock.
 **Given** the store
 **When** the state changes
 **Then** subscribers receive a snapshot at most once per `PUBLISH_MS`, and immediately after a dispatched action
-**And** nothing is published if the revision is unchanged
+**And** nothing is published if the state is unchanged (income changes state without bumping the revision)
 
 **Given** an action
 **When** it is dispatched
