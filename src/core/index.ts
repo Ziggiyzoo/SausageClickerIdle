@@ -20,3 +20,6 @@ export const createCore = (input: unknown): Core => {
   const config = deepFreeze(validateConfig(input))
   return Object.freeze({ config, configHash: configHash(config) })
 }
+
+export { RngError, STREAM_NAMES, createRng, restoreRng } from './rng/index.ts'
+export type { Rng, RngSnapshot, RngState, Stream, StreamName } from './rng/index.ts'
