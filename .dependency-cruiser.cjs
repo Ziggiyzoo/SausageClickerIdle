@@ -24,6 +24,13 @@ module.exports = {
     forbid('sim', 'ui', 'runtime', 'debug'),
     forbid('platform', 'ui', 'runtime'),
     forbid('ui', 'platform'),
+    {
+      name: 'big-libraries-only-in-core-big',
+      severity: 'error',
+      comment: 'Only src/core/big may import the big-number libraries (architecture 4.2).',
+      from: { pathNot: '^src/core/big/' },
+      to: { path: '(^|/)node_modules/break_(infinity|eternity)\\.js/' },
+    },
     { name: 'no-circular', severity: 'error', from: {}, to: { circular: true } },
   ],
   options: {

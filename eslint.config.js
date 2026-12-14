@@ -16,7 +16,19 @@ const forbid = (...dirs) => ({
 const everythingBut = (...keep) =>
   ['app', 'core', 'data', 'debug', 'minigames', 'platform', 'runtime', 'sim', 'ui'].filter((d) => !keep.includes(d))
 
+// AR3: only src/core/big imports the big-number libraries, so a swap is a one-folder change.
+const bigLibs = ['break_infinity.js', 'break_eternity.js']
+const withBigLibs = (rule) => ({
+  paths: bigLibs.map((name) => ({ name, message: `Import Big from core/big, never ${name} (architecture 4.2).` })),
+  patterns: [
+    ...(rule.patterns ?? []),
+    ...bigLibs.map((name) => ({ group: [`${name}/**`], message: 'Import Big from core/big (architecture 4.2).' })),
+  ],
+})
+
 const importRules = {
+  app: { patterns: [] },
+  debug: { patterns: [] },
   core: forbid(...everythingBut('core')),
   data: {
     patterns: [
@@ -99,8 +111,17 @@ export default tseslint.config(
   },
   ...Object.entries(importRules).map(([dir, rule]) => ({
     files: [`src/${dir}/**/*.{ts,tsx}`],
-    rules: { 'no-restricted-imports': ['error', rule] },
+    rules: { 'no-restricted-imports': ['error', withBigLibs(rule)] },
   })),
+  // Later entries win: core/big keeps core's own import rules but may import the libraries.
+  {
+    files: ['src/core/big/**/*.{ts,tsx}'],
+    rules: { 'no-restricted-imports': ['error', importRules.core] },
+  },
+  {
+    files: ['tests/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', withBigLibs({})] },
+  },
   {
     files: ['src/core/**/*.{ts,tsx}'],
     rules: {
