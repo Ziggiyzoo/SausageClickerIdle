@@ -5,6 +5,7 @@ import * as v from 'valibot'
 const num = v.pipe(v.number(), v.finite())
 const nonNeg = v.pipe(num, v.minValue(0))
 const positive = v.pipe(num, v.minValue(Number.MIN_VALUE))
+const count = v.pipe(num, v.integer(), v.minValue(1))
 const prob = v.pipe(num, v.minValue(0), v.maxValue(1))
 const id = v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/))
 
@@ -12,11 +13,11 @@ const id = v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/))
 // as probabilities or counts are non-negative rates, costs or multipliers.
 const BALANCE_SPEC = {
   // Loop (architecture 6.3)
-  TICK_MS: positive,
-  MAX_STEPS_PER_FRAME: positive,
-  PUBLISH_MS: positive,
-  BACKGROUND_MAX_GAP_SECONDS: positive,
-  MAX_BOUNDARIES_PER_STEP: positive,
+  TICK_MS: count,
+  MAX_STEPS_PER_FRAME: count,
+  PUBLISH_MS: count,
+  BACKGROUND_MAX_GAP_SECONDS: count,
+  MAX_BOUNDARIES_PER_STEP: count,
   // Clicks and items
   CLICK_CAP: positive,
   CLICK_FLAT: nonNeg,
@@ -92,7 +93,7 @@ export const BALANCE_KEYS = Object.keys(BALANCE_SPEC) as (keyof typeof BALANCE_S
 
 const BalanceSchema = v.strictObject(BALANCE_SPEC)
 
-const ItemSchema = v.strictObject({ id, name: v.string(), baseCost: nonNeg, baseOutput: nonNeg })
+const ItemSchema = v.strictObject({ id, name: v.string(), baseCost: positive, baseOutput: nonNeg })
 
 const LocationSchema = v.strictObject({
   id,
@@ -112,6 +113,8 @@ const TierSchema = v.strictObject({ id, every: v.pipe(num, v.integer(), v.minVal
 
 type Step = { key: string | number; value: unknown }
 
+// Trap: valibot gives no public way to build issue paths in a custom check, so these items are
+// hand-made. A test pins the dotted paths; revisit on any valibot major upgrade.
 // valibot wants full path items to build a dotted path; this makes them from (key, value) steps.
 const pathOf = (steps: Step[]) =>
   steps.map(({ key, value }) => ({
@@ -126,7 +129,7 @@ export const ConfigSchema = v.pipe(
   v.strictObject({
     balance: BalanceSchema,
     milestoneTiers: v.pipe(v.array(TierSchema), v.minLength(1)),
-    items: v.array(ItemSchema),
+    items: v.pipe(v.array(ItemSchema), v.minLength(1)),
     regions: v.pipe(v.array(RegionSchema), v.minLength(1)),
   }),
   v.rawCheck(({ dataset, addIssue }) => {
@@ -145,17 +148,20 @@ export const ConfigSchema = v.pipe(
         })
       }
     })
-    for (const [kind, list] of [
+    const lists: (readonly [string, { id: string }[]])[] = [
       ['items', items],
       ['regions', regions],
-    ] as const) {
+      ['milestoneTiers', milestoneTiers],
+      ...regions.map((r, i) => [`regions.${i}.locations`, r.locations] as const),
+    ]
+    for (const [kind, list] of lists) {
       const seen = new Set<string>()
       list.forEach((entry, i) => {
         if (seen.has(entry.id)) {
           addIssue({
             message: `duplicate id "${entry.id}"`,
             path: pathOf([
-              { key: kind, value: list },
+              ...kind.split('.').map((part) => ({ key: /^\d+$/.test(part) ? Number(part) : part, value: list })),
               { key: i, value: entry },
               { key: 'id', value: entry.id },
             ]),
@@ -165,6 +171,64 @@ export const ConfigSchema = v.pipe(
       })
     }
     const known = new Set(items.map((item) => item.id))
+    const listed = new Set(regions.flatMap((r) => r.itemIds))
+    items.forEach((item, i) => {
+      if (listed.has(item.id)) return
+      addIssue({
+        message: `item "${item.id}" is in no region`,
+        path: pathOf([
+          { key: 'items', value: items },
+          { key: i, value: item },
+          { key: 'id', value: item.id },
+        ]),
+      })
+    })
+    regions.forEach((region, r) => {
+      const seen = new Set<string>()
+      region.itemIds.forEach((itemId, i) => {
+        if (seen.has(itemId)) {
+          addIssue({
+            message: `item "${itemId}" listed twice`,
+            path: pathOf([
+              { key: 'regions', value: regions },
+              { key: r, value: region },
+              { key: 'itemIds', value: region.itemIds },
+              { key: i, value: itemId },
+            ]),
+          })
+        }
+        seen.add(itemId)
+      })
+    })
+    const b = dataset.value.balance
+    const relation = (ok: boolean, key: keyof typeof b, message: string) => {
+      if (!ok)
+        addIssue({
+          message,
+          path: pathOf([
+            { key: 'balance', value: b },
+            { key, value: b[key] },
+          ]),
+        })
+    }
+    relation(b.DIVIDEND_MIN <= b.DIVIDEND_MAX, 'DIVIDEND_MIN', 'must not exceed DIVIDEND_MAX')
+    relation(b.DIVIDEND_MAX <= b.DIVIDEND_CAP, 'DIVIDEND_MAX', 'must not exceed DIVIDEND_CAP')
+    relation(b.DIVIDEND_STEP <= b.DIVIDEND_CAP, 'DIVIDEND_STEP', 'must not exceed DIVIDEND_CAP')
+    relation(
+      Math.abs(b.DOMINANCE_SHARE_WEIGHT + b.DOMINANCE_TIME_WEIGHT - 1) < 1e-9,
+      'DOMINANCE_TIME_WEIGHT',
+      'must sum with DOMINANCE_SHARE_WEIGHT to 1',
+    )
+    relation(
+      b.CUSTOMER_WEIGHT_CRITIC + b.CUSTOMER_WEIGHT_BULK > 0,
+      'CUSTOMER_WEIGHT_CRITIC',
+      'customer weights must not both be 0',
+    )
+    relation(
+      b.INCOME_CURVE_FIRST_PURCHASE_S <= b.INCOME_CURVE_HORIZON_S,
+      'INCOME_CURVE_FIRST_PURCHASE_S',
+      'must not exceed INCOME_CURVE_HORIZON_S',
+    )
     regions.forEach((region, r) => {
       region.itemIds.forEach((itemId, i) => {
         if (known.has(itemId)) return

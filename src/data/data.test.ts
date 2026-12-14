@@ -78,11 +78,20 @@ const LOOP_KEYS = [
   'MAX_BOUNDARIES_PER_STEP',
 ]
 
+// Matches a balance key assigned a number, outside line comments.
+const findOffences = (files: { path: string; text: string }[], keys: string[]): string[] =>
+  files.flatMap(({ path, text }) => {
+    const code = text.replace(/\/\/.*$/gm, '')
+    return keys.filter((k) => new RegExp(`\\b${k}\\b\\s*[:=]\\s*-?[0-9.]`).test(code)).map((k) => `${path}: ${k}`)
+  })
+
 const sourceFiles = (dir: string): string[] =>
   readdirSync(dir).flatMap((name) => {
     const path = join(dir, name)
-    if (statSync(path).isDirectory()) return name === 'data' ? [] : sourceFiles(path)
-    return /\.tsx?$/.test(name) && !/\.test\.ts$/.test(name) && name !== 'fixture.ts' ? [path] : []
+    if (statSync(path).isDirectory()) return path === join('src', 'data') ? [] : sourceFiles(path)
+    return /\.tsx?$/.test(name) && !/\.test\.ts$/.test(name) && path !== join('src', 'core', 'config', 'fixture.ts')
+      ? [path]
+      : []
   })
 
 describe('shipped data', () => {
@@ -102,16 +111,24 @@ describe('shipped data', () => {
 
 describe('no tunable literals outside data', () => {
   it('never assigns a balance key a numeric literal in src', () => {
-    const keys = Object.keys(config.balance)
-    const offences = sourceFiles('src').flatMap((file) => {
-      const text = readFileSync(file, 'utf8')
-      return keys.filter((k) => new RegExp(`\\b${k}\\b\\s*[:=]\\s*-?[0-9.]`).test(text)).map((k) => `${file}: ${k}`)
-    })
+    const files = sourceFiles('src')
+    expect(files.length).toBeGreaterThan(5)
+    const offences = findOffences(
+      files.map((path) => ({ path, text: readFileSync(path, 'utf8') })),
+      Object.keys(config.balance),
+    )
     expect(offences).toEqual([])
   })
 
-  it('detects an offence when one is planted', () => {
-    const planted = 'const x = { CLICK_CAP: 15 }'
-    expect(new RegExp('\\bCLICK_CAP\\b\\s*[:=]\\s*-?[0-9.]').test(planted)).toBe(true)
+  it('finds a planted offence and ignores a comment', () => {
+    const keys = ['CLICK_CAP']
+    expect(findOffences([{ path: 'x.ts', text: 'const x = { CLICK_CAP: 15 }' }], keys)).toHaveLength(1)
+    expect(findOffences([{ path: 'x.ts', text: '// CLICK_CAP: 15' }], keys)).toHaveLength(0)
+  })
+
+  it('walks nested directories but skips src/data', () => {
+    const files = sourceFiles('src')
+    expect(files).toContain(join('src', 'core', 'config', 'schema.ts'))
+    expect(files.some((f) => f.startsWith(join('src', 'data')))).toBe(false)
   })
 })

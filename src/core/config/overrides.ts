@@ -13,6 +13,9 @@ export const parseOverridePairs = (pairs: readonly string[]): Overrides => {
   for (const pair of pairs) {
     const eq = pair.indexOf('=')
     if (eq < 1) throw new ConfigError(pair, 'override must look like KEY=value')
+    const key = pair.slice(0, eq)
+    key.split('.').forEach((part) => safeKey(part, key))
+    if (Object.hasOwn(out, key)) throw new ConfigError(key, 'override given twice')
     const raw = pair.slice(eq + 1)
     let value: unknown = raw
     try {
@@ -20,7 +23,7 @@ export const parseOverridePairs = (pairs: readonly string[]): Overrides => {
     } catch {
       // Not JSON: keep the string, which validation will reject if a number was meant.
     }
-    out[pair.slice(0, eq)] = value
+    out[key] = value
   }
   return out
 }
@@ -37,7 +40,7 @@ const merge = (base: unknown, patch: unknown, where: string): unknown => {
   const out: Record<string, unknown> = { ...base }
   for (const [key, value] of Object.entries(patch)) {
     safeKey(key, where)
-    out[key] = key in base ? merge(base[key], value, `${where}.${key}`) : value
+    out[key] = Object.hasOwn(base, key) ? merge(base[key], value, `${where}.${key}`) : value
   }
   return out
 }
@@ -54,10 +57,7 @@ export const applyOverrides = (base: GameConfig, overrides: Overrides): GameConf
     return validateConfig(draft)
   } catch (e) {
     if (e instanceof ConfigError) {
-      throw new ConfigError(
-        e.path,
-        `${e.message.replace(/^Invalid config( at [^:]+)?: /, '')} (override ${describe(overrides, e.path)})`,
-      )
+      throw new ConfigError(e.path, `${e.detail} (override ${describe(overrides, e.path)})`)
     }
     throw e
   }
@@ -73,7 +73,13 @@ const writePath = (root: unknown, parts: string[], value: unknown, key: string):
   const [head, ...rest] = parts
   safeKey(head!, key)
   const holder = root as Record<string, unknown>
-  if (!(head! in holder)) throw new ConfigError(key, 'unknown override key')
+  if (
+    Array.isArray(root)
+      ? !/^(0|[1-9][0-9]*)$/.test(head!) || Number(head) >= root.length
+      : !Object.hasOwn(holder, head!)
+  ) {
+    throw new ConfigError(key, 'unknown override key')
+  }
   const next = rest.length === 0 ? merge(holder[head!], value, key) : writePath(holder[head!], rest, value, key)
   if (Array.isArray(root)) {
     const copy = [...root]

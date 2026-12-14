@@ -22,8 +22,15 @@ describe('createCore validation', () => {
     expect(core.configHash).toMatch(/^[0-9a-f]{16}$/)
   })
 
-  it('freezes the validated config', () => {
-    expect(Object.isFrozen(createCore(tinyConfig()).config)).toBe(true)
+  it('freezes the core and the config at every depth, leaving the input alone', () => {
+    const input = tinyConfig()
+    const core = createCore(input)
+    expect(Object.isFrozen(core)).toBe(true)
+    expect(Object.isFrozen(core.config.balance)).toBe(true)
+    expect(Object.isFrozen(core.config.items)).toBe(true)
+    expect(Object.isFrozen(core.config.items[0])).toBe(true)
+    expect(Object.isFrozen(core.config.regions[0]!.locations[0])).toBe(true)
+    expect(Object.isFrozen(input)).toBe(false)
   })
 
   it('reports a negative cost with its path', () => {
@@ -43,8 +50,8 @@ describe('createCore validation', () => {
 
   it('reports an unknown item id in a region', () => {
     const c = tinyConfig()
-    c.regions[0]!.itemIds = ['bun-tray', 'nope']
-    expect(failure(c).path).toBe('regions.0.itemIds.1')
+    c.regions[0]!.itemIds = ['bun-tray', 'condiment-station', 'nope']
+    expect(failure(c).path).toBe('regions.0.itemIds.2')
   })
 
   it('reports a probability outside [0, 1]', () => {
@@ -81,6 +88,96 @@ describe('createCore validation', () => {
   it('rejects an unknown key rather than ignoring it', () => {
     const c = { ...tinyConfig(), extra: 1 }
     expect(failure(c).path).toBe('extra')
+  })
+})
+
+describe('range classes', () => {
+  const bad = (key: keyof ReturnType<typeof tinyConfig>['balance'], value: number) => {
+    const c = tinyConfig()
+    c.balance[key] = value
+    return failure(c).path
+  }
+  it.each([
+    ['TICK_MS', 0],
+    ['TICK_MS', 0.5],
+    ['MAX_STEPS_PER_FRAME', 0],
+    ['MAX_BOUNDARIES_PER_STEP', 1.5],
+    ['PUBLISH_MS', -1],
+    ['BACKGROUND_MAX_GAP_SECONDS', 0],
+    ['CLICK_CAP', 0],
+    ['ITEM_COST_GROWTH', 0],
+    ['START_CASH', -1],
+    ['DIVIDEND_CAP', 1.1],
+    ['OFFLINE_RATE', -0.1],
+    ['NIGHT_SHIFT_MAX_LEVEL', 1.5],
+    ['RIVAL_LIMIT_RATIO', 0.5],
+    ['FAMILY_STEP', 0.5],
+  ] as const)('rejects %s = %s', (key, value) => {
+    expect(bad(key, value)).toBe(`balance.${key}`)
+  })
+
+  it.each([
+    ['DIVIDEND_MIN', 'DIVIDEND_MIN', 0.5],
+    ['DIVIDEND_MAX', 'DIVIDEND_MAX', 0.9],
+    ['DIVIDEND_STEP', 'DIVIDEND_STEP', 0.5],
+    ['DOMINANCE_TIME_WEIGHT', 'DOMINANCE_TIME_WEIGHT', 0.9],
+    ['INCOME_CURVE_FIRST_PURCHASE_S', 'INCOME_CURVE_FIRST_PURCHASE_S', 9999],
+  ] as const)('rejects a broken relation at %s', (path, key, value) => {
+    expect(bad(key, value)).toBe(`balance.${path}`)
+  })
+
+  it('rejects both customer weights being zero', () => {
+    const c = tinyConfig()
+    c.balance.CUSTOMER_WEIGHT_CRITIC = 0
+    c.balance.CUSTOMER_WEIGHT_BULK = 0
+    expect(failure(c).path).toBe('balance.CUSTOMER_WEIGHT_CRITIC')
+  })
+})
+
+describe('structure rules', () => {
+  it('rejects a tier that is not a multiple of the one before', () => {
+    const c = tinyConfig()
+    c.milestoneTiers = [
+      { id: 'a', every: 10 },
+      { id: 'b', every: 25 },
+    ]
+    expect(failure(c).path).toBe('milestoneTiers.1.every')
+  })
+
+  it('rejects equal tiers', () => {
+    const c = tinyConfig()
+    c.milestoneTiers = [
+      { id: 'a', every: 10 },
+      { id: 'b', every: 10 },
+    ]
+    expect(failure(c).path).toBe('milestoneTiers.1.every')
+  })
+
+  it('rejects duplicate region, tier and location ids and a repeated item in a region', () => {
+    const r = tinyConfig()
+    r.regions.push({ ...structuredClone(r.regions[0]!), itemIds: [] })
+    expect(failure(r).path).toBe('regions.1.id')
+    const t = tinyConfig()
+    t.milestoneTiers[1]!.id = 'small'
+    expect(failure(t).path).toBe('milestoneTiers.1.id')
+    const l = tinyConfig()
+    l.regions[0]!.locations.push({ ...l.regions[0]!.locations[0]! })
+    expect(failure(l).path).toBe('regions.0.locations.1.id')
+    const i = tinyConfig()
+    i.regions[0]!.itemIds = ['bun-tray', 'bun-tray', 'condiment-station']
+    expect(failure(i).path).toBe('regions.0.itemIds.1')
+  })
+
+  it('rejects an item that no region lists', () => {
+    const c = tinyConfig()
+    c.regions[0]!.itemIds = ['bun-tray']
+    expect(failure(c).path).toBe('items.1.id')
+  })
+
+  it('rejects a free item', () => {
+    const c = tinyConfig()
+    c.items[0]!.baseCost = 0
+    expect(failure(c).path).toBe('items.0.baseCost')
   })
 })
 
@@ -145,8 +242,40 @@ describe('overrides', () => {
     }
   })
 
-  it('rejects an unknown key', () => {
-    expect(() => applyOverrides(tinyConfig(), { NOPE: 1 })).toThrow(/NOPE/)
+  it('rejects an unknown key, naming it', () => {
+    try {
+      applyOverrides(tinyConfig(), { NOPE: 1 })
+      expect.unreachable()
+    } catch (e) {
+      expect((e as ConfigError).path).toBe('NOPE')
+    }
+  })
+
+  it('changes the hash', () => {
+    const base = configHash(tinyConfig())
+    expect(configHash(applyOverrides(tinyConfig(), { RIVAL_REGION_STEP: 12 }))).not.toBe(base)
+  })
+
+  it('names the nested key when a nested override is invalid', () => {
+    expect(() => applyOverrides(tinyConfig(), { balance: { SC_BURNT_SHARE: 2 } })).toThrow(/SC_BURNT_SHARE/)
+  })
+
+  it.each(['items.length', 'items.toString', 'items.-1.baseCost', 'balance.toString'])(
+    'rejects the inherited or invalid path %s',
+    (key) => {
+      expect(() => applyOverrides(tinyConfig(), { [key]: 1 })).toThrow(ConfigError)
+    },
+  )
+
+  it('rejects blocked keys nested inside a value', () => {
+    const nested = JSON.parse('{"balance":{"__proto__":{"x":1}}}')
+    expect(() => applyOverrides(tinyConfig(), nested)).toThrow(ConfigError)
+  })
+
+  it('rejects blocked keys and repeats in KEY=value pairs', () => {
+    expect(() => parseOverridePairs(['__proto__={"x":1}'])).toThrow(ConfigError)
+    expect(() => parseOverridePairs(['balance.constructor=1'])).toThrow(ConfigError)
+    expect(() => parseOverridePairs(['CLICK_CAP=1', 'CLICK_CAP=2'])).toThrow(/twice/)
   })
 
   it('rejects a dotted path that leaves the config', () => {
@@ -167,6 +296,10 @@ describe('configHash', () => {
     b.balance = Object.fromEntries(Object.entries(b.balance).reverse()) as typeof b.balance
     expect(configHash(a)).toBe(configHash(b))
     expect(configHash(a)).toBe(configHash(tinyConfig()))
+  })
+
+  it('matches a pinned value, so a change to the canonical form is deliberate', () => {
+    expect(configHash(tinyConfig())).toBe('aea0b51d9bbb381a')
   })
 
   it('changes when any value changes', () => {

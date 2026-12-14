@@ -2,7 +2,7 @@
 title: 'Story 1.3: Config schema, data modules and validation'
 type: 'feature'
 created: '2026-12-14'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -50,11 +50,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `tests/` and `src/core/config/*.test.ts` -- write failing tests from the AC first (ATDD)
-- [ ] `package.json` -- add `valibot` 1.6.0 pinned
-- [ ] `src/core/config/*` -- schema, errors, validation, overrides, hash
-- [ ] `src/data/*` -- shipped placeholder data
-- [ ] `src/core/index.ts` -- `createCore`
+- [x] `tests/` and `src/core/config/*.test.ts` -- write failing tests from the AC first (ATDD)
+- [x] `package.json` -- add `valibot` 1.6.0 pinned
+- [x] `src/core/config/*` -- schema, errors, validation, overrides, hash
+- [x] `src/data/*` -- shipped placeholder data
+- [x] `src/core/index.ts` -- `createCore`
 
 **Acceptance Criteria:**
 - Given the four invalid configs, when `createCore` runs, then `ConfigError` carries the failing path.
@@ -78,3 +78,21 @@ context:
 **Commands:**
 - `scripts/toolchain-check.sh` -- expected: exit 0
 - `make lint unit` -- expected: exit 0
+
+## Review Triage Log
+
+Four layers (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor), 2026-12-14.
+
+| Finding | Verdict | Action |
+|---|---|---|
+| `in` checks, `items.length`, inherited names in overrides | high | Patched: `Object.hasOwn`, array index check |
+| `__proto__=` and repeated keys in `parseOverridePairs` | high | Patched: blocked and rejected |
+| Loop keys accept fractions or 0 | high | Patched: integer, at least 1 |
+| Cross-field relations (dividends, weights, income curve) | medium | Patched: six relation checks |
+| Duplicate ids for tiers, locations, itemIds; unlisted items; empty items; free items | medium | Patched |
+| Error rewriting by regex | low | Patched: `ConfigError.detail` |
+| Range classes, tier multiple, duplicate region, nested proto, deep freeze, golden hash, override hash, `NOPE` path untested | high | Patched: tests added |
+| Scan self-test used a copy of the regex; scan skipped any `data` directory | medium | Patched: `findOffences` extracted and tested; only `src/data` skipped; line comments ignored |
+| No upper bounds on values | low | Deferred |
+| JSON override file loader | n/a | Harness (Story 3.1) owns file reading; `core` takes parsed objects |
+| `tinyConfig` fixture may drift from `data/balance.ts` | low | Deferred |

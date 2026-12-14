@@ -38,7 +38,7 @@ development_status:
   epic-1: in-progress
   1-1-project-scaffold-and-quality-gates: done
   1-2-big-number-facade-and-codec: done
-  1-3-config-schema-data-modules-and-validation: review
+  1-3-config-schema-data-modules-and-validation: done
   1-4-seeded-rng-with-named-streams: backlog
   1-5-game-state-and-exact-stepping: backlog
   1-6-platform-ports-and-adapters: backlog
