@@ -1,0 +1,57 @@
+import { encodeBig, fromNumber } from '../big/index.ts'
+import type { GameConfig } from '../config/index.ts'
+import { createRng } from '../rng/index.ts'
+import { StateError } from './error.ts'
+import { deepFreeze } from './freeze.ts'
+import type { Boundary, GameEvent, GameState } from './types.ts'
+
+export const initialState = (config: GameConfig, seed: number): GameState =>
+  deepFreeze({
+    seed,
+    time: 0,
+    pending: 0,
+    revision: 0,
+    cash: fromNumber(config.balance.START_CASH),
+    owned: {},
+    boundaries: [],
+    rng: createRng(seed).snapshot(),
+    attention: false,
+    outbox: [],
+  })
+
+export const bumpRevision = (state: GameState): GameState => deepFreeze({ ...state, revision: state.revision + 1 })
+
+export const schedule = (state: GameState, boundary: Boundary): GameState => {
+  if (!Number.isFinite(boundary.at) || typeof boundary.kind !== 'string') {
+    throw new StateError('a boundary needs a finite time and a kind')
+  }
+  let index = state.boundaries.length
+  while (index > 0 && state.boundaries[index - 1]!.at > boundary.at) index--
+  const boundaries = [
+    ...state.boundaries.slice(0, index),
+    { at: boundary.at, kind: boundary.kind },
+    ...state.boundaries.slice(index),
+  ]
+  return deepFreeze({ ...state, boundaries })
+}
+
+export const emit = (state: GameState, event: GameEvent): GameState =>
+  deepFreeze({ ...state, outbox: [...state.outbox, event] })
+
+// Pure: returns the events and a state with an empty outbox, so the runtime sees each once.
+export const drainOutbox = (state: GameState): { state: GameState; events: readonly GameEvent[] } => ({
+  state: state.outbox.length === 0 ? state : deepFreeze({ ...state, outbox: [] }),
+  events: state.outbox,
+})
+
+// JSON-clean form for the save envelope (Story 7.1 owns the envelope and the reader). Leaves
+// out what architecture 6.1 and 8 mark as not saved: outbox, attention, revision.
+export const serializeState = (state: GameState) => ({
+  seed: state.seed,
+  time: state.time,
+  pending: state.pending,
+  cash: encodeBig(state.cash),
+  owned: { ...state.owned },
+  boundaries: state.boundaries.map((b) => ({ at: b.at, kind: b.kind })),
+  rng: state.rng,
+})
