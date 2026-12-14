@@ -1,0 +1,29 @@
+import type { Platform } from '../../core/ports/index.ts'
+import { createWebClock } from './clock.ts'
+import { createWebEntitlements } from './entitlements.ts'
+import { createWebFrameScheduler } from './frames.ts'
+import { createWebLifecycle } from './lifecycle.ts'
+import { createWebRngFactory } from './rng.ts'
+import { createWebStorage } from './storage.ts'
+import type { WebStorageDeps } from './storage.ts'
+
+export { createWebClock } from './clock.ts'
+export { createWebEntitlements } from './entitlements.ts'
+export { createWebFrameScheduler } from './frames.ts'
+export { createWebLifecycle } from './lifecycle.ts'
+export { createWebRngFactory } from './rng.ts'
+export { createWebStorage } from './storage.ts'
+
+// `ads` is left out: the web build registers no ad provider.
+export const createWebPlatform = (overrides: { storage?: WebStorageDeps['storage'] } = {}): Platform => {
+  const storageDeps = overrides.storage
+  return Object.freeze({
+    storage:
+      storageDeps === undefined ? createWebStorage() : createWebStorage({ storage: storageDeps, persist: undefined }),
+    clock: createWebClock(),
+    rng: createWebRngFactory(),
+    lifecycle: createWebLifecycle(),
+    frames: createWebFrameScheduler(),
+    entitlements: createWebEntitlements(),
+  })
+}
