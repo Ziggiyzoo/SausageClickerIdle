@@ -1,6 +1,5 @@
-import { restoreRng } from '../core/index.ts'
+import { drainOutbox, restoreRng } from '../core/index.ts'
 import type { Action, Core, DeriveContext, GameEvent, GameState } from '../core/index.ts'
-import { drainOutbox } from '../core/index.ts'
 import type { Platform, Unsubscribe } from '../core/ports/index.ts'
 import { createSnapshotStore } from './store.ts'
 import type { Store } from './store.ts'
@@ -31,7 +30,8 @@ export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeD
   const { clock, frames, timers, lifecycle } = platform
 
   let state = initial ?? core.initialState(seed)
-  let rng = platform.rng.fromSeed(seed)
+  // A loaded state carries its own streams; the seed only starts a new game.
+  let rng = initial === undefined ? platform.rng.fromSeed(seed) : restoreRng(initial.rng)
   let accMs = 0
   let lastWake = clock.monotonicNow()
   let lastPublish = lastWake
@@ -76,9 +76,9 @@ export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeD
       if (accMs < TICK_MS) return
     }
     if (accMs > 0) {
-      const seconds = accMs / 1000
+      // Cleared only after the step succeeds, so a failed step does not lose the gap.
+      stepBy(accMs / 1000)
       accMs = 0
-      stepBy(seconds)
     }
   }
 
@@ -100,9 +100,10 @@ export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeD
   const publishIfDue = (now: number, force: boolean) => {
     if (state === published) return
     if (!force && now - lastPublish < PUBLISH_MS) return
+    const next = snapshotOf(state)
     published = state
     lastPublish = now
-    publish(snapshotOf(state))
+    publish(next)
   }
 
   const settle = (now: number, force: boolean) => {
@@ -125,7 +126,8 @@ export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeD
     try {
       wake()
     } finally {
-      if (running && !hidden) frameHandle = frames.request(onFrame)
+      // A subscriber may have hidden and shown the page during wake, which already requested a frame.
+      if (running && !hidden && frameHandle === undefined) frameHandle = frames.request(onFrame)
     }
   }
 
@@ -134,7 +136,7 @@ export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeD
     try {
       wake()
     } finally {
-      if (running && hidden) timerHandle = timers.after(HIDDEN_WAKE_MS, onTimer)
+      if (running && hidden && timerHandle === undefined) timerHandle = timers.after(HIDDEN_WAKE_MS, onTimer)
     }
   }
 
@@ -194,6 +196,7 @@ export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeD
       guarded(() => core.apply(state, { type: 'setAttention', on: true }))
       published = state
       publish(snapshotOf(state))
+      flushEvents()
     },
     stop: halt,
   }

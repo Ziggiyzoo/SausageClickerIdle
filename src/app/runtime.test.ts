@@ -1,7 +1,7 @@
 // Lives in app/ because runtime may not import platform, and these tests need platform/memory.
 import { describe, expect, it, vi } from 'vitest'
 import { toNumber } from '../core/big/index.ts'
-import { createCore, emit } from '../core/index.ts'
+import { createCore, emit, restoreRng } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
@@ -194,20 +194,61 @@ describe('runtime store', () => {
 
   it('stops the loop, restores the rng and rethrows when a step fails', () => {
     let fail = true
+    const seen: unknown[] = []
     const { runtime, platform, frame } = setup({
       step: (s, dt, rng) => {
-        if (fail) throw new Error('step failed')
+        // Draw before throwing, so the generator is ahead of state.rng when the failure lands.
+        if (fail) {
+          rng.stream('events').next()
+          throw new Error('step failed')
+        }
+        seen.push([rng.snapshot(), s.rng])
         return core.step(s, dt, rng)
       },
     })
     expect(() => frame(TICK_MS)).toThrow('step failed')
     expect(platform.frames.pending()).toBe(0)
     fail = false
-    const state = runtime.getSnapshot().state
-    // Dispatch after the failure steps with the restored rng and matches state.rng.
     platform.clock.advance(TICK_MS)
-    expect(() => runtime.dispatch({ type: 'setAttention', on: false })).not.toThrow()
-    expect(runtime.getSnapshot().state.time).toBeGreaterThan(state.time)
+    runtime.dispatch({ type: 'setAttention', on: false })
+    // The failed step advanced the live generator; the next step must see it rewound to state.rng.
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toEqual([expect.anything(), runtime.getSnapshot().state.rng])
+    const [live, saved] = seen[0] as [unknown, unknown]
+    expect(live).toEqual(saved)
+  })
+
+  it('keeps the gap when an exact step fails, so the next step covers it', () => {
+    let fail = true
+    const { runtime, platform, frame } = setup({
+      step: (s, dt, rng) => {
+        if (fail) throw new Error('step failed')
+        return core.step(s, dt, rng)
+      },
+    })
+    platform.clock.advance(150)
+    expect(() => runtime.dispatch({ type: 'setAttention', on: false })).toThrow('step failed')
+    fail = false
+    frame(0)
+    runtime.dispatch({ type: 'setAttention', on: false })
+    expect(runtime.getSnapshot().state.time).toBeCloseTo(0.15, 9)
+  })
+
+  it('resumes a loaded state with the rng saved in it, not a fresh seed', () => {
+    const loaded = core.initialState(7)
+    const { runtime, stepSpy, frame } = setup(undefined, loaded)
+    frame(TICK_MS)
+    const used = stepSpy.mock.calls[0]![2]
+    expect(used.snapshot()).toEqual(restoreRng(runtime.getSnapshot().state.rng).snapshot())
+  })
+
+  it('publishes when income changed the state although the revision did not', () => {
+    const { runtime, frame } = setup()
+    const revision = runtime.getSnapshot().state.revision
+    const cash = cashOf(runtime.getSnapshot().state)
+    frame(PUBLISH_MS)
+    expect(runtime.getSnapshot().state.revision).toBe(revision)
+    expect(cashOf(runtime.getSnapshot().state)).toBeGreaterThan(cash)
   })
 })
 
@@ -264,7 +305,7 @@ describe('runtime lifecycle', () => {
     expect(runtime.getSnapshot().state.time).toBeCloseTo(60, 6)
   })
 
-  it('does not step for the time hidden when it becomes visible: the timer already covered it', () => {
+  it('steps the gap since the last wake on the first frame after becoming visible', () => {
     const { platform, runtime } = setup()
     platform.lifecycle.hide()
     platform.clock.advance(1000)

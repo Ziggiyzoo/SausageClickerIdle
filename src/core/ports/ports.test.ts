@@ -12,7 +12,7 @@ import type {
   Timers,
 } from './index.ts'
 
-// Compile-time check: all seven ports and the bundle are nameable.
+// Compile-time check: all eight ports and the bundle are nameable.
 export type PortNames = [
   AdProvider,
   Clock,
