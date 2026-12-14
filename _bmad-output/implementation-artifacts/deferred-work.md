@@ -41,3 +41,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-5-game-state-and-exact-stepping.md`
   summary: Write the reader for `serializeState` and validate `owned` counts and ids.
   evidence: `derive` trusts `owned` (negative, fractional or unknown ids give wrong income). Story 7.1 owns the envelope and validation of untrusted saves (ASVS V2.2.1).
+
+## Deferred from: code review of spec-1-6-platform-ports-and-adapters (2026-12-14)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-6-platform-ports-and-adapters.md`
+  summary: Add a controllable fake `AdProvider` to `platform/memory`.
+  evidence: The memory platform has no `ads`, so a test cannot reach the available, rewarded, dismissed or failed paths. Add it with the first story that consumes ads (Epic 6 or 9).
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-6-platform-ports-and-adapters.md`
+  summary: Test the default browser-global wiring of the web adapters.
+  evidence: Every web test injects its dependencies, so a wrong default (wall clock as monotonic, unbound `requestAnimationFrame`) would pass `make unit`. Story 1.7 is the first caller; add a `globalThis`-stub test or a Playwright check there.
