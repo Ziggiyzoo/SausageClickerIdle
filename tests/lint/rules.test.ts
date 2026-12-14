@@ -118,6 +118,63 @@ describe('ESLint import rules', () => {
   })
 })
 
+// Architecture 4.2: the libraries are reachable only from src/core/big.
+const BIG_LIBRARIES = ['break_infinity.js', 'break_eternity.js']
+const OUTSIDE_CORE_BIG = [
+  'src/core/a.ts',
+  'src/core/save/a.ts',
+  'src/data/a.ts',
+  'src/runtime/a.ts',
+  'src/minigames/a.ts',
+  'src/sim/a.ts',
+  'src/ui/a.tsx',
+  'src/app/a.ts',
+  'src/debug/a.ts',
+  'tests/a.ts',
+  'scripts/a.mjs',
+  'vite.config.ts',
+]
+
+describe('ESLint big-number library ban', () => {
+  const cases = BIG_LIBRARIES.flatMap((lib) => OUTSIDE_CORE_BIG.map((file) => [lib, file] as const))
+  it.each(cases)('importing %s from %s is reported', async (lib, file) => {
+    const messages = await lint(file, `import Decimal from '${lib}'\nexport const x = Decimal\n`)
+    const hit = messages.find((m) => m.ruleId === 'no-restricted-imports')
+    expect(hit?.message).toContain('core/big')
+  })
+
+  it('a subpath import is reported too', async () => {
+    const messages = await lint(
+      'src/runtime/a.ts',
+      "import x from 'break_infinity.js/dist/index.js'\nexport const y = x\n",
+    )
+    expect(messages.map((m) => m.ruleId)).toContain('no-restricted-imports')
+  })
+
+  it.each(BIG_LIBRARIES)('importing %s inside core/big is allowed', async (lib) => {
+    const messages = await lint('src/core/big/a.ts', `import Decimal from '${lib}'\nexport const x = Decimal\n`)
+    expect(messages.filter((m) => m.ruleId === 'no-restricted-imports')).toEqual([])
+  })
+
+  it.each(['src/runtime/a.ts', 'src/core/save/a.ts', 'src/ui/a.tsx'])(
+    'a deep import of core/big internals from %s is reported',
+    async (file) => {
+      const messages = await lint(file, "import { fromParts } from '../big/big.ts'\nexport const x = fromParts\n")
+      expect(messages.find((m) => m.ruleId === 'no-restricted-imports')?.message).toContain('index.ts')
+    },
+  )
+
+  it('importing core/big/index.ts is allowed', async () => {
+    const messages = await lint('src/core/save/a.ts', "import { add } from '../big/index.ts'\nexport const x = add\n")
+    expect(messages.filter((m) => m.ruleId === 'no-restricted-imports')).toEqual([])
+  })
+
+  it('core/big still obeys the core import rules', async () => {
+    const messages = await lint('src/core/big/a.ts', "import { x } from '../../ui/index.ts'\nexport const y = x\n")
+    expect(messages.map((m) => m.ruleId)).toContain('no-restricted-imports')
+  })
+})
+
 describe('ESLint banned globals in core', () => {
   it.each(BANNED_GLOBALS)('%s is reported', async (name, code) => {
     const messages = await lint('src/core/a.ts', code)
@@ -176,6 +233,36 @@ describe('dependency-cruiser import rules', () => {
     const hit = violations.find((v) => v.from === `src/${c.from}/a.ts` && v.to === `src/${c.to}/index.ts`)
     expect(hit, JSON.stringify(violations)).toBeDefined()
     expect(hit?.rule.startsWith(c.from)).toBe(true)
+  })
+
+  describe('big-number libraries', () => {
+    async function cruiseLibrary(lib: string, file: string) {
+      const dir = mkdtempSync(join(tmpdir(), 'depcruise-'))
+      dirs.push(dir)
+      for (const [name, body] of [
+        [file, `import x from '${lib}'\nexport const y = x\n`],
+        [`node_modules/${lib}/package.json`, `{"name":"${lib}","main":"index.js"}`],
+        [`node_modules/${lib}/index.js`, 'module.exports = {}\n'],
+      ] as const) {
+        mkdirSync(dirname(join(dir, name)), { recursive: true })
+        writeFileSync(join(dir, name), body)
+      }
+      const { output } = await cruise(['src'], { baseDir: dir, ruleSet, validate: true })
+      if (typeof output === 'string') throw new Error('expected object output')
+      return output.summary.violations.map((v) => v.rule.name)
+    }
+
+    it.each(
+      BIG_LIBRARIES.flatMap((lib) =>
+        OUTSIDE_CORE_BIG.filter((f) => f.startsWith('src/')).map((f) => [lib, f] as const),
+      ),
+    )('importing %s from %s is reported', async (lib, file) => {
+      expect(await cruiseLibrary(lib, file)).toContain('big-libraries-only-in-core-big')
+    })
+
+    it.each(BIG_LIBRARIES)('importing %s inside core/big is allowed', async (lib) => {
+      expect(await cruiseLibrary(lib, 'src/core/big/a.ts')).toEqual([])
+    })
   })
 
   it('an import cycle is reported', async () => {
