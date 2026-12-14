@@ -1,0 +1,200 @@
+import { restoreRng } from '../core/index.ts'
+import type { Action, Core, DeriveContext, GameEvent, GameState } from '../core/index.ts'
+import { drainOutbox } from '../core/index.ts'
+import type { Platform, Unsubscribe } from '../core/ports/index.ts'
+import { createSnapshotStore } from './store.ts'
+import type { Store } from './store.ts'
+
+export type RuntimeDeps = {
+  readonly core: Pick<Core, 'config' | 'derive' | 'step' | 'apply' | 'initialState'>
+  readonly platform: Platform
+  readonly seed: number
+  // For a loaded save (Epic 7) or a test; defaults to a new game.
+  readonly state?: GameState
+}
+
+export type Runtime = Store & {
+  dispatch(action: Action): void
+  onEvents(listener: (events: readonly GameEvent[]) => void): Unsubscribe
+  start(): void
+  stop(): void
+}
+
+const HIDDEN_WAKE_MS = 1000
+// Constant so derive's memo stays warm. Entitlements do not affect income yet.
+const DERIVE_CONTEXT: DeriveContext = { entitlements: new Set() }
+
+// Time comes from Clock.monotonicNow only, never from the frame callback's timestamp or the wall
+// clock, so a clock edit moves nothing and frame time needs no shared origin (architecture 7.1).
+export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeDeps): Runtime => {
+  const { TICK_MS, MAX_STEPS_PER_FRAME, PUBLISH_MS } = core.config.balance
+  const { clock, frames, timers, lifecycle } = platform
+
+  let state = initial ?? core.initialState(seed)
+  let rng = platform.rng.fromSeed(seed)
+  let accMs = 0
+  let lastWake = clock.monotonicNow()
+  let lastPublish = lastWake
+  let running = false
+  let hidden = false
+  let frameHandle: number | undefined
+  let timerHandle: number | undefined
+  let unsubscribe: Unsubscribe[] = []
+  const eventListeners = new Set<(events: readonly GameEvent[]) => void>()
+  let queued: GameEvent[] = []
+
+  const snapshotOf = (s: GameState) => ({ state: s, derived: core.derive(s, DERIVE_CONTEXT) })
+  const { store, publish } = createSnapshotStore(snapshotOf(state))
+  let published = state
+
+  // A failed core call may have advanced the generator past state.rng; rebuild it from the state.
+  const guarded = (fn: () => GameState): void => {
+    try {
+      state = fn()
+    } catch (error) {
+      rng = restoreRng(state.rng)
+      halt()
+      throw error
+    }
+    const drained = drainOutbox(state)
+    state = drained.state
+    if (drained.events.length > 0) queued.push(...drained.events)
+  }
+
+  const stepBy = (seconds: number) => guarded(() => core.step(state, seconds, rng))
+
+  // Whole ticks up to the cap, then one exact step for any larger remainder: a stall costs one
+  // step, never a spiral (architecture 7.1).
+  const advance = (now: number, mode: 'ticks' | 'exact') => {
+    accMs += Math.max(0, now - lastWake)
+    lastWake = Math.max(lastWake, now)
+    if (mode === 'ticks') {
+      for (let n = 0; accMs >= TICK_MS && n < MAX_STEPS_PER_FRAME; n++) {
+        stepBy(TICK_MS / 1000)
+        accMs -= TICK_MS
+      }
+      if (accMs < TICK_MS) return
+    }
+    if (accMs > 0) {
+      const seconds = accMs / 1000
+      accMs = 0
+      stepBy(seconds)
+    }
+  }
+
+  const flushEvents = () => {
+    if (queued.length === 0) return
+    const events = queued
+    queued = []
+    let failure: { error: unknown } | undefined
+    for (const listener of [...eventListeners]) {
+      try {
+        listener(events)
+      } catch (error) {
+        failure ??= { error }
+      }
+    }
+    if (failure !== undefined) throw failure.error
+  }
+
+  const publishIfDue = (now: number, force: boolean) => {
+    if (state === published) return
+    if (!force && now - lastPublish < PUBLISH_MS) return
+    published = state
+    lastPublish = now
+    publish(snapshotOf(state))
+  }
+
+  const settle = (now: number, force: boolean) => {
+    // Events go out even when a subscriber throws, and the first error still surfaces.
+    try {
+      publishIfDue(now, force)
+    } finally {
+      flushEvents()
+    }
+  }
+
+  const wake = () => {
+    const now = clock.monotonicNow()
+    advance(now, 'ticks')
+    settle(now, false)
+  }
+
+  const onFrame = () => {
+    frameHandle = undefined
+    try {
+      wake()
+    } finally {
+      if (running && !hidden) frameHandle = frames.request(onFrame)
+    }
+  }
+
+  const onTimer = () => {
+    timerHandle = undefined
+    try {
+      wake()
+    } finally {
+      if (running && hidden) timerHandle = timers.after(HIDDEN_WAKE_MS, onTimer)
+    }
+  }
+
+  const dispatch = (action: Action) => {
+    const now = clock.monotonicNow()
+    advance(now, 'exact')
+    guarded(() => core.apply(state, action))
+    settle(now, true)
+  }
+
+  const cancelWakeups = () => {
+    if (frameHandle !== undefined) frames.cancel(frameHandle)
+    if (timerHandle !== undefined) timers.cancel(timerHandle)
+    frameHandle = undefined
+    timerHandle = undefined
+  }
+
+  function halt() {
+    running = false
+    cancelWakeups()
+    for (const off of unsubscribe) off()
+    unsubscribe = []
+  }
+
+  return {
+    ...store,
+    dispatch,
+    onEvents: (listener) => {
+      const entry = (events: readonly GameEvent[]) => listener(events)
+      eventListeners.add(entry)
+      return () => void eventListeners.delete(entry)
+    },
+    start: () => {
+      if (running) return
+      running = true
+      hidden = false
+      lastWake = clock.monotonicNow()
+      accMs = 0
+      unsubscribe = [
+        lifecycle.onHidden(() => {
+          if (hidden) return
+          hidden = true
+          cancelWakeups()
+          timerHandle = timers.after(HIDDEN_WAKE_MS, onTimer)
+          dispatch({ type: 'setAttention', on: false })
+        }),
+        lifecycle.onVisible(() => {
+          if (!hidden) return
+          hidden = false
+          cancelWakeups()
+          frameHandle = frames.request(onFrame)
+          dispatch({ type: 'setAttention', on: true })
+        }),
+      ]
+      frameHandle = frames.request(onFrame)
+      // Visible at start: the Lifecycle port has no visibility query, so the shell assumes it.
+      guarded(() => core.apply(state, { type: 'setAttention', on: true }))
+      published = state
+      publish(snapshotOf(state))
+    },
+    stop: halt,
+  }
+}

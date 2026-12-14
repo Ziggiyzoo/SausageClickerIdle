@@ -1,0 +1,79 @@
+---
+title: 'Story 1.7: Runtime loop and store'
+type: 'feature'
+created: '2026-12-14'
+status: 'in-review'
+baseline_commit: '7bc1431'
+route: 'dispatch'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-1-context.md'
+  - '{project-root}/src/AGENTS.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Nothing drives the core at a fixed tick, so gameplay cannot be tested with a fake clock and the UI has no snapshot source. Serves FR2, AR6.
+
+**Approach:** Add `runtime/` (DOM-free): a snapshot store (`getSnapshot`, `subscribe`, `dispatch`) and a frame loop over the `Platform` ports. Add a `Timers` port for the hidden-tab 1 s timer and a minimal core `apply` (`setAttention` only) for actions to run through. Owner delegated every decision to the agent (2026-12-14).
+
+## Boundaries & Constraints
+
+**Always:** Live stepping uses `Clock.monotonicNow` only; the frame callback's own timestamp is ignored, so frame time and clock never need a shared origin. Ticks are `TICK_MS`, at most `MAX_STEPS_PER_FRAME` per wake; any remainder at or above one tick is one exact step. An action first steps the core to now (one exact step over the whole accumulated gap), then applies. Publishing is throttled to `PUBLISH_MS`, immediate after a dispatch, and skipped when the state object is unchanged. The runtime drains `outbox` after every step and apply and hands events to `onEvents` subscribers. A throwing step restores the rng from `state.rng`, stops the loop and rethrows.
+
+**Never:** No autosave, load, offline settle or `BACKGROUND_MAX_GAP_SECONDS` handling (Epics 6, 7). No `click` or `buy` actions (Epic 2). No UI change. No `.github/` change, no new dependency. `runtime` does not import `platform`.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Whole ticks | clock +300 ms, frame | 3 steps of 0.1 s | N/A |
+| Sub-tick | clock +50 ms | no step, no publish | N/A |
+| Stall | clock +5000 ms | 10 tick steps then one 4 s step | N/A |
+| Throttle | frames 40 ms apart | one publish per 100 ms | N/A |
+| Dispatch | 150 ms gap, action | one 0.15 s step, apply, immediate publish | unknown action throws |
+| Hidden | `hide()` | frame cancelled, 1 s timer, attention false | N/A |
+| Visible | `show()` | timer cancelled, frame requested, attention true | N/A |
+| Wall edit | `setWall(past)` | no change in state or steps | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/core/state/step.ts`, `types.ts`, `state.ts` -- `step(state, dt, rng)`, `attention`, `drainOutbox`; reuse, do not change.
+- `src/core/index.ts` -- `createCore` gains `apply`.
+- `src/core/ports/` -- new `timers.ts`; `Platform` gains `timers`.
+- `src/platform/web`, `src/platform/memory` -- `createWebTimers`, `createManualTimers`.
+- `src/runtime/` -- `store.ts` (snapshot store), `runtime.ts` (loop, lifecycle, dispatch), `index.ts`.
+- `src/app/main.ts` -- builds core from `data`, web platform and starts the runtime, so the production build bundles core (deferred from Story 1.2).
+- Runtime tests live in `src/app/` because `runtime` may not import `platform/memory` (lint).
+
+## Tasks & Acceptance
+
+**Execution:**
+- [x] `src/app/runtime.test.ts`, `src/core/state/apply.test.ts`, timers tests -- failing tests first (ATDD)
+- [x] `src/core/ports/timers.ts`, `src/platform/**` -- `Timers` port and adapters
+- [x] `src/core/state/apply.ts`, `src/core/index.ts` -- `apply`
+- [x] `src/runtime/*` -- store and loop
+- [x] `src/app/main.ts` -- wiring
+
+**Acceptance Criteria:** the five Story 1.7 criteria in `epics.md`, each covered by a named test in `src/app/runtime.test.ts`.
+
+## Implementation Notes
+
+- `Timers` port (`after`, `cancel`) added beside the 1.6 ports because the hidden-tab 1 s timer needs one and `FrameScheduler` cannot serve it. `Platform.timers` is required; web uses `setTimeout`, memory uses `createManualTimers` (`fire`, `pending`, `delays`).
+- Core `apply(state, action)` handles `setAttention` only; unknown actions throw `StateError`. It takes no `rng` yet (unused parameter fails lint); the story that needs a stream adds it.
+- "Nothing is published if the revision is unchanged" is read as "if the state object is unchanged". Income accrues without a revision bump, so a literal revision check would freeze the UI's cash. Time passing is a change; no time and a no-op action is not.
+- `createRuntime` takes an optional `state` for a loaded save (Epic 7) and for tests.
+- `start()` assumes the page is visible (the `Lifecycle` port has no visibility query) and sets `attention` true.
+- A throwing `step` or `apply` restores the rng from `state.rng`, stops the loop and rethrows. A throwing subscriber does not stop the loop.
+- Answers the 1.6 deferred question: frame timestamps are ignored; only `Clock.monotonicNow` is used.
+- `src/app/main.ts` builds `createCore(data config)` and starts the runtime, so the production build now bundles core; the Playwright shell test boots it with no console errors. That closes the Story 1.2 deferral about the `break_infinity.js` default import in a Vite build.
+- Runtime tests are in `src/app/runtime.test.ts` because lint forbids `runtime -> platform`.
+- Tests were written before the code, but the red run was an import failure plus one ordering failure in a test, not a per-test red. No independent BMAD review layer was run (unattended request); the PR says so.
+
+## Spec Change Log
+
+## Review Triage Log

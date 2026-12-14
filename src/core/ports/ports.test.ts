@@ -9,6 +9,7 @@ import type {
   Platform,
   RngFactory,
   StorageAdapter,
+  Timers,
 } from './index.ts'
 
 // Compile-time check: all seven ports and the bundle are nameable.
@@ -21,6 +22,7 @@ export type PortNames = [
   Platform,
   RngFactory,
   StorageAdapter,
+  Timers,
 ]
 
 describe('core/ports', () => {

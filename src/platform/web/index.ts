@@ -4,6 +4,7 @@ import { createWebEntitlements } from './entitlements.ts'
 import { createWebFrameScheduler } from './frames.ts'
 import { createWebLifecycle } from './lifecycle.ts'
 import { createWebRngFactory } from './rng.ts'
+import { createWebTimers } from './timers.ts'
 import { createWebStorage } from './storage.ts'
 import type { WebStorageDeps } from './storage.ts'
 
@@ -13,6 +14,7 @@ export { createWebFrameScheduler } from './frames.ts'
 export { createWebLifecycle } from './lifecycle.ts'
 export { createWebRngFactory } from './rng.ts'
 export { createWebStorage } from './storage.ts'
+export { createWebTimers } from './timers.ts'
 
 // `ads` is left out: the web build registers no ad provider.
 export const createWebPlatform = (overrides: { storage?: WebStorageDeps['storage'] } = {}): Platform => {
@@ -24,6 +26,7 @@ export const createWebPlatform = (overrides: { storage?: WebStorageDeps['storage
     rng: createWebRngFactory(),
     lifecycle: createWebLifecycle(),
     frames: createWebFrameScheduler(),
+    timers: createWebTimers(),
     entitlements: createWebEntitlements(),
   })
 }
