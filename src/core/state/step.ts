@@ -1,0 +1,60 @@
+import { add, fromNumber, mul } from '../big/index.ts'
+import type { GameConfig } from '../config/index.ts'
+import type { Rng } from '../rng/index.ts'
+import { StateError } from './error.ts'
+import { deepFreeze } from './freeze.ts'
+import type { Boundary, Derived, DeriveContext, GameState } from './types.ts'
+
+// Receives the state with `time` set to the boundary's time and the boundary already removed.
+// It must not change `time`; step rejects a handler that does.
+export type BoundaryHandler = (state: GameState, boundary: Boundary, rng: Rng) => GameState
+
+// A constant so derive's memo stays warm across calls. Entitlements do not affect income yet;
+// the story that makes them matter passes the real set into step.
+const STEP_CONTEXT: DeriveContext = { entitlements: new Set() }
+
+export const createStep = (
+  config: GameConfig,
+  derive: (state: GameState, ctx: DeriveContext) => Derived,
+  handlers: Readonly<Record<string, BoundaryHandler>>,
+) => {
+  const cap = config.balance.MAX_BOUNDARIES_PER_STEP
+
+  const advanceTo = (state: GameState, time: number): GameState => {
+    const span = time - state.time
+    if (span <= 0) return state
+    const earned = mul(derive(state, STEP_CONTEXT).incomePerSecond, fromNumber(span))
+    return { ...state, time, cash: add(state.cash, earned) }
+  }
+
+  // If this throws, the caller's rng bundle may have advanced past state.rng (a handler drew
+  // before failing). Rebuild it with restoreRng(state.rng) before retrying.
+  // Exact for any dt: income is constant between boundaries, so cash grows linearly there and
+  // each boundary fires at its own time (architecture 6.2).
+  return (state: GameState, dt: number, rng: Rng): GameState => {
+    if (!Number.isFinite(dt) || dt < 0)
+      throw new StateError(`dt must be a finite number of seconds >= 0, got ${String(dt)}`)
+    const end = state.time + state.pending + dt
+    if (!Number.isFinite(end)) throw new StateError('step would move time beyond a finite number')
+    // The caller's bundle is the live generator; a mismatch would silently overwrite state.rng.
+    if (JSON.stringify(rng.snapshot()) !== JSON.stringify(state.rng))
+      throw new StateError('rng does not match state.rng')
+    let current: GameState = state
+    let fired = 0
+    for (let next = current.boundaries[0]; next !== undefined && next.at <= end; next = current.boundaries[0]) {
+      if (fired === cap) {
+        // Carry the unspent time; the next call resumes from the last boundary's time.
+        return deepFreeze({ ...current, pending: end - current.time, rng: rng.snapshot() })
+      }
+      const handler = Object.hasOwn(handlers, next.kind) ? handlers[next.kind] : undefined
+      if (handler === undefined) throw new StateError(`no handler for boundary kind "${next.kind}"`)
+      const at = Math.max(next.at, current.time)
+      const due = advanceTo(current, at)
+      const result = handler(deepFreeze({ ...due, boundaries: due.boundaries.slice(1) }), next, rng)
+      if (result.time !== at) throw new StateError(`handler for "${next.kind}" changed time`)
+      current = { ...result, revision: Math.max(result.revision, due.revision + 1) }
+      fired++
+    }
+    return deepFreeze({ ...advanceTo(current, end), pending: 0, rng: rng.snapshot() })
+  }
+}

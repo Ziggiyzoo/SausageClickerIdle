@@ -1,0 +1,43 @@
+import type { Big } from '../big/index.ts'
+import type { RngSnapshot } from '../rng/index.ts'
+
+// A scheduled change at an absolute simulation time. `kind` selects the handler registered with
+// createStep; stories that add a kind (customer spawn, boost end, ...) add its handler.
+export type Boundary = { readonly at: number; readonly kind: string }
+
+// The first six are the Phase 5 audio hooks, each raised by the story that owns it (click 2.2,
+// buy 2.1, milestone 2.4, win 4.2, customerArrived 9.1, eventStart 4.5). Payloads are added by
+// that story, so audio needs no core change.
+export type GameEvent =
+  | {
+      readonly type: 'click' | 'buy' | 'milestone' | 'win' | 'customerArrived' | 'eventStart' | 'achievement'
+      readonly at: number
+    }
+  | { readonly type: 'toast'; readonly at: number; readonly message: string }
+
+// Plain data. Nothing derivable lives here (architecture 6.1): income and costs come from derive.
+export type GameState = {
+  readonly seed: number
+  // Simulation seconds. Moves only in step.
+  readonly time: number
+  // Seconds of dt not yet consumed because the boundary cap stopped a call early.
+  readonly pending: number
+  // Bumped by anything that changes what derive returns; derive memoises on it.
+  readonly revision: number
+  readonly cash: Big
+  readonly owned: Readonly<Record<string, number>>
+  // Sorted by `at`, then insertion order.
+  readonly boundaries: readonly Boundary[]
+  readonly rng: RngSnapshot
+  // Transient, set by the runtime from the lifecycle; never saved.
+  readonly attention: boolean
+  // Transient events for the outside world; never saved, drained by the runtime.
+  readonly outbox: readonly GameEvent[]
+}
+
+export type DeriveContext = { readonly entitlements: ReadonlySet<string> }
+
+export type Derived = {
+  readonly incomePerSecond: Big
+  readonly itemCosts: Readonly<Record<string, Big>>
+}
