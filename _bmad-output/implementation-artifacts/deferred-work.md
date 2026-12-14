@@ -23,3 +23,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-3-config-schema-data-modules-and-validation.md`
   summary: Guard `core/config/fixture.ts` against drifting from `data/balance.ts`.
   evidence: Core tests cannot import `data`, so the fixture copies every balance value by hand. Only its keys are type-checked.
+
+## Deferred from: code review of spec-1-4-seeded-rng-with-named-streams (2026-12-14)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-4-seeded-rng-with-named-streams.md`
+  summary: Decide how a save from before a new RNG stream was added restores it.
+  evidence: `restoreRng` requires exactly the five known streams and throws on a missing or extra one, and the snapshot carries no version. Story 7.1 (save envelope) and 7.3 (migrations) own the policy, for example deriving a missing stream from the seed. Unverified until a stream is added.
