@@ -7,7 +7,7 @@ import type { RngFactory } from './rng.ts'
 import type { StorageAdapter } from './storage.ts'
 
 // `ads` is optional on purpose: a build with no ad provider leaves it out, and the shell treats
-// that as "no ads", never as an error (seed 8).
+// that as "no ads", never as an error.
 export type Platform = {
   readonly storage: StorageAdapter
   readonly clock: Clock

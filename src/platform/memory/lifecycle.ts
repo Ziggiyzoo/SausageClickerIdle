@@ -11,7 +11,19 @@ export const createFakeLifecycle = (): FakeLifecycle => {
     return () => void set.delete(entry)
   }
   // Skips a subscriber removed by an earlier callback in the same pass, as removeEventListener does.
-  const fire = (set: Set<() => void>) => [...set].forEach((cb) => set.has(cb) && cb())
+  // Runs every subscriber and rethrows the first error, like the frame fakes.
+  const fire = (set: Set<() => void>) => {
+    let failure: { error: unknown } | undefined
+    for (const cb of [...set]) {
+      if (!set.has(cb)) continue
+      try {
+        cb()
+      } catch (error) {
+        failure ??= { error }
+      }
+    }
+    if (failure !== undefined) throw failure.error
+  }
   return {
     onHidden: (cb) => subscribe(sets.hidden, cb),
     onVisible: (cb) => subscribe(sets.visible, cb),

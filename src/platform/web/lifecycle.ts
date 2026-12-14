@@ -12,7 +12,9 @@ export type WebLifecycleDeps = {
 export const createWebLifecycle = (
   deps: WebLifecycleDeps = { document: globalThis.document, window: globalThis.window },
 ): Lifecycle => {
-  const listen = (target: Target, type: string, fn: () => void) => {
+  // Checked on subscribe, not construction: createWebPlatform builds this eagerly, also under node tests.
+  const listen = (target: Target | undefined, type: string, fn: () => void) => {
+    if (target === undefined) throw new Error('web lifecycle needs document and window')
     target.addEventListener(type, fn)
     return () => target.removeEventListener(type, fn)
   }

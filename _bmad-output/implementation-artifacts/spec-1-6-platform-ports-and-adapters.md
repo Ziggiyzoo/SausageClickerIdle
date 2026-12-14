@@ -98,6 +98,18 @@ Three layers (Blind Hunter, Edge Case Hunter, Verification Gap), 2026-12-14. Own
 | Web lifecycle defaults throw outside a browser | low | Rejected: browser-only module; the error names the missing global |
 | Spec status and sprint status differ | low | Patched: sprint status set to `review` |
 
+### Second review (2026-12-14, PR review pass)
+
+Four layers (adds Acceptance Auditor). No acceptance-criteria failures. Owner delegated decisions to the agent.
+
+- Patched: rAF without cAF now throws at construction (reverses the earlier rejection; a silent no-op cancel breaks the "cancel: callback never runs" row).
+- Patched: web lifecycle outside a browser now throws a named error on subscribe (the earlier log claimed this already; it was a bare `TypeError`). Checked on subscribe, not construction, because `createWebPlatform` builds it eagerly under node tests.
+- Patched: fake lifecycle runs every subscriber and rethrows the first error, matching the frame fakes.
+- Patched: web fallback drops the batch and stops the timer when `now()` throws; a throwing `setInterval` no longer leaves an orphaned request.
+- Patched: memory RNG test now proves different seeds differ. Test titles use US spelling; dangling "seed 8" comment references removed; sprint status marks 1.4 and 1.5 `done`.
+- Deferred: cancel-releases-timer assertion, `createWebPlatform({ storage })` persist wiring, memory `read`/`remove` failure hooks, fake time linking, bfcache restore signal, `persist` retry. Each waits for the first story that needs it.
+- Rejected: barrel exports fakes (tree-shaken; split entry point is a 1.7 architecture call), `visibilityState` edge states, tick monotonic validation, cross-realm error wrapping.
+
 ## Verification
 
 **Commands:**

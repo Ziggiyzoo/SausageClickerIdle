@@ -21,7 +21,9 @@ const browserDeps = (): WebFrameDeps => ({
 export const createWebFrameScheduler = (deps: WebFrameDeps = browserDeps()): FrameScheduler => {
   const { requestAnimationFrame: raf, cancelAnimationFrame: caf } = deps
   if (raf !== undefined) {
-    return { request: (cb) => raf(cb), cancel: (handle) => caf?.(handle) }
+    // Without cancel, a cancelled request would still run, so refuse the pair at construction.
+    if (caf === undefined) throw new Error('cancelAnimationFrame is required with requestAnimationFrame')
+    return { request: (cb) => raf(cb), cancel: (handle) => caf(handle) }
   }
   // Fallback for environments without requestAnimationFrame. One interval serves every pending
   // request and stops when none remain, so an idle scheduler holds no timer.
@@ -42,7 +44,15 @@ export const createWebFrameScheduler = (deps: WebFrameDeps = browserDeps()): Fra
     // Entries stay in `pending` until their turn, so a callback can cancel a later one in this batch;
     // requests made during the batch get new handles and wait for the next one.
     const batch = [...pending.keys()]
-    const t = now()
+    let t: number
+    try {
+      t = now()
+    } catch (error) {
+      // No timestamp to give the batch, so drop it rather than retry a broken clock every tick.
+      for (const handle of batch) pending.delete(handle)
+      halt()
+      throw error
+    }
     let failure: { error: unknown } | undefined
     for (const handle of batch) {
       const cb = pending.get(handle)
@@ -61,7 +71,12 @@ export const createWebFrameScheduler = (deps: WebFrameDeps = browserDeps()): Fra
     request: (cb) => {
       const handle = nextHandle++
       pending.set(handle, cb)
-      timer ??= start(run, FALLBACK_MS)
+      try {
+        timer ??= start(run, FALLBACK_MS)
+      } catch (error) {
+        pending.delete(handle)
+        throw error
+      }
       return handle
     },
     cancel: (handle) => {

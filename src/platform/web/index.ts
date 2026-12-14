@@ -14,7 +14,7 @@ export { createWebLifecycle } from './lifecycle.ts'
 export { createWebRngFactory } from './rng.ts'
 export { createWebStorage } from './storage.ts'
 
-// `ads` is left out: the web build registers no ad provider (seed 8).
+// `ads` is left out: the web build registers no ad provider.
 export const createWebPlatform = (overrides: { storage?: WebStorageDeps['storage'] } = {}): Platform => {
   const storageDeps = overrides.storage
   return Object.freeze({

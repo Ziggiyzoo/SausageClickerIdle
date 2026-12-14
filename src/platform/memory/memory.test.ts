@@ -58,7 +58,7 @@ describe('memory storage', () => {
 })
 
 describe('fake lifecycle', () => {
-  it('fires hidden, visible and pagehide callbacks and honours unsubscribe', () => {
+  it('fires hidden, visible and pagehide callbacks and honors unsubscribe', () => {
     const lifecycle = createFakeLifecycle()
     const hidden = vi.fn()
     const visible = vi.fn()
@@ -103,7 +103,7 @@ describe('manual frame scheduler', () => {
   })
 })
 
-describe('manual frame scheduler, batch behaviour', () => {
+describe('manual frame scheduler, batch behavior', () => {
   it('does not run a request cancelled by an earlier callback in the same tick', () => {
     const frames = createManualFrameScheduler()
     const later = vi.fn()
@@ -143,6 +143,17 @@ describe('fake clock and lifecycle validation', () => {
     expect(second).not.toHaveBeenCalled()
   })
 
+  it('runs every subscriber and rethrows the first error when one throws', () => {
+    const lifecycle = createFakeLifecycle()
+    const after = vi.fn()
+    lifecycle.onHidden(() => {
+      throw new Error('boom')
+    })
+    lifecycle.onHidden(after)
+    expect(() => lifecycle.hide()).toThrow('boom')
+    expect(after).toHaveBeenCalledTimes(1)
+  })
+
   it('ignores later changes to the restorable list', async () => {
     const list = ['a']
     const entitlements = createMemoryEntitlements({ restorable: list })
@@ -167,5 +178,6 @@ describe('memory entitlements and platform', () => {
     const platform = createMemoryPlatform()
     expect(platform.ads).toBeUndefined()
     expect(platform.rng.fromSeed(1).snapshot()).toEqual(platform.rng.fromSeed(1).snapshot())
+    expect(platform.rng.fromSeed(1).snapshot()).not.toEqual(platform.rng.fromSeed(2).snapshot())
   })
 })

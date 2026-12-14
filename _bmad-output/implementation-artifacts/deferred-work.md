@@ -50,3 +50,11 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-6-platform-ports-and-adapters.md`
   summary: Test the default browser-global wiring of the web adapters.
   evidence: Every web test injects its dependencies, so a wrong default (wall clock as monotonic, unbound `requestAnimationFrame`) would pass `make unit`. Story 1.7 is the first caller; add a `globalThis`-stub test or a Playwright check there.
+
+## From Story 1.6 second review
+
+- Assert `cancel` releases the fallback frame timer (`vi.getTimerCount()`), when 1.7 first uses the fallback.
+- Test that `createWebPlatform({ storage })` writes through the injected store; widen overrides (clock, frames, lifecycle) when 1.7 needs them.
+- Memory storage hooks to fail `read` and `remove`, with the first load-failure test (1.7 or Epic 7).
+- Decide whether frame time and `Clock.monotonicNow` share an origin in the fake platform (1.7).
+- bfcache restore signal (`pageshow`) and `persist` retry after denial, if the shell needs them.

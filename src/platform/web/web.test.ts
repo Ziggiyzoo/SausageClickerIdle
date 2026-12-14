@@ -168,7 +168,50 @@ describe('web FrameScheduler', () => {
   })
 })
 
-describe('web FrameScheduler fallback, batch behaviour', () => {
+describe('web adapter construction guards', () => {
+  it('rejects requestAnimationFrame without cancelAnimationFrame', () => {
+    expect(() => createWebFrameScheduler({ requestAnimationFrame: () => 1 })).toThrow(/cancelAnimationFrame/)
+  })
+
+  it('names the missing global when document or window is absent', () => {
+    const lifecycle = createWebLifecycle({ document: undefined, window: undefined } as never)
+    expect(() => lifecycle.onHidden(() => undefined)).toThrow(/document and window/)
+    expect(() => lifecycle.onPageHide(() => undefined)).toThrow(/document and window/)
+  })
+})
+
+describe('web FrameScheduler fallback, failure paths', () => {
+  it('stops the timer and rethrows when now() throws', () => {
+    vi.useFakeTimers()
+    try {
+      const frames = createWebFrameScheduler({
+        now: () => {
+          throw new Error('no clock')
+        },
+        setInterval: (fn, ms) => setInterval(fn, ms) as unknown as number,
+        clearInterval: (id) => clearInterval(id),
+      })
+      frames.request(() => undefined)
+      expect(() => vi.advanceTimersByTime(16)).toThrow('no clock')
+      expect(vi.getTimerCount()).toBe(0)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('drops the request when starting the timer throws', () => {
+    const frames = createWebFrameScheduler({
+      now: () => 0,
+      setInterval: () => {
+        throw new Error('no timers')
+      },
+      clearInterval: () => undefined,
+    })
+    expect(() => frames.request(() => undefined)).toThrow('no timers')
+  })
+})
+
+describe('web FrameScheduler fallback, batch behavior', () => {
   const make = () =>
     createWebFrameScheduler({
       now: () => 0,
