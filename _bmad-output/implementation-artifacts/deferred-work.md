@@ -14,3 +14,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-2-big-number-facade-and-codec.md`
   summary: Contract round-trip for break_eternity.js is epsilon-only and positive-only.
   evidence: break_eternity's `fromMantissaExponent` perturbs the mantissa by an ulp, so exactness cannot be asserted for it. Zero and negatives are covered for the facade in `codec.test.ts` only.
+
+## Deferred from: code review of spec-1-3-config-schema-data-modules-and-validation (2026-12-14)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-config-schema-data-modules-and-validation.md`
+  summary: Add upper bounds to config values.
+  evidence: Every range is open-ended above, so a huge cost or rate validates. Pick limits once the harness shows real ranges (Epic 3).
+- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-config-schema-data-modules-and-validation.md`
+  summary: Guard `core/config/fixture.ts` against drifting from `data/balance.ts`.
+  evidence: Core tests cannot import `data`, so the fixture copies every balance value by hand. Only its keys are type-checked.

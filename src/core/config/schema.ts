@@ -1,0 +1,250 @@
+import * as v from 'valibot'
+
+// Plain numbers, not Big: every tunable fits a double, and the core converts at the point of
+// use. Keeping config JSON-clean is what makes the canonical hash and the overrides simple.
+const num = v.pipe(v.number(), v.finite())
+const nonNeg = v.pipe(num, v.minValue(0))
+const positive = v.pipe(num, v.minValue(Number.MIN_VALUE))
+const count = v.pipe(num, v.integer(), v.minValue(1))
+const prob = v.pipe(num, v.minValue(0), v.maxValue(1))
+const id = v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/))
+
+// Which schema each balance key uses is the only place a range rule lives. Keys not named
+// as probabilities or counts are non-negative rates, costs or multipliers.
+const BALANCE_SPEC = {
+  // Loop (architecture 6.3)
+  TICK_MS: count,
+  MAX_STEPS_PER_FRAME: count,
+  PUBLISH_MS: count,
+  BACKGROUND_MAX_GAP_SECONDS: count,
+  MAX_BOUNDARIES_PER_STEP: count,
+  // Clicks and items
+  CLICK_CAP: positive,
+  CLICK_FLAT: nonNeg,
+  CLICK_FLAT_PER_LEVEL: nonNeg,
+  CLICK_INCOME_SHARE: prob,
+  ITEM_COST_GROWTH: positive,
+  GRILL_MASTER_BASE_COST: nonNeg,
+  MILESTONE_SMALL: positive,
+  MILESTONE_BIG: positive,
+  MILESTONE_BIG_GLOBAL: positive,
+  SIG_BUN_GLOBAL: positive,
+  SIG_GM_COUNTER: positive,
+  AUTO_COUNTER_RATE: nonNeg,
+  // Dividends, shares, dimensions
+  DIVIDEND_UPGRADE_SECONDS: nonNeg,
+  DIVIDEND_UPGRADE_GROWTH: positive,
+  DIVIDEND_STEP: prob,
+  DIVIDEND_CAP: prob,
+  DIVIDEND_MIN: prob,
+  DIVIDEND_MAX: prob,
+  SHARES_BASE: nonNeg,
+  SHARES_TIER_GROWTH: positive,
+  SHARES_DOMINANCE_MAX: nonNeg,
+  DIM_SCALE: nonNeg,
+  DIM_REFERENCE: positive,
+  DIM_EXPONENT: positive,
+  // Rival and winning
+  WIN_THRESHOLD: prob,
+  DOMINANCE_TIME_CAP: positive,
+  DOMINANCE_SHARE_WEIGHT: prob,
+  DOMINANCE_TIME_WEIGHT: prob,
+  RIVAL_REGION_BASE: nonNeg,
+  RIVAL_REGION_STEP: positive,
+  RIVAL_LOCATION_STEP: positive,
+  RIVAL_GROWTH: nonNeg,
+  RIVAL_LIMIT_RATIO: v.pipe(num, v.minValue(1)),
+  RIVAL_OFFLINE_RATE: prob,
+  LOCATION_MAX_SECONDS: positive,
+  // Events, customers, mini-games
+  EVENT_INTERVAL: positive,
+  CUSTOMER_INTERVAL: positive,
+  CUSTOMER_STAY_SECONDS: positive,
+  CUSTOMER_WEIGHT_CRITIC: nonNeg,
+  CUSTOMER_WEIGHT_BULK: nonNeg,
+  RELAXED_TIME_SCALE: positive,
+  MINIGAME_COOLDOWN: nonNeg,
+  MINIGAME_REWARD_CAP: prob,
+  SC_SPAWN_INTERVAL: positive,
+  SC_BURNT_SHARE: prob,
+  SC_POINTS: nonNeg,
+  SC_BURNT_PENALTY: nonNeg,
+  // Offline
+  OFFLINE_RATE: prob,
+  OFFLINE_CAP_HOURS: nonNeg,
+  BEFORE_YOU_GO_CAP_HOURS: nonNeg,
+  BEFORE_YOU_GO_RATE: nonNeg,
+  NIGHT_SHIFT_MAX_LEVEL: v.pipe(num, v.integer(), v.minValue(0)),
+  NIGHT_SHIFT_BASE_HOURS: nonNeg,
+  NIGHT_SHIFT_GROWTH: positive,
+  NIGHT_SHIFT_RATE_STEP: nonNeg,
+  NIGHT_SHIFT_CAP_STEP_HOURS: nonNeg,
+  // Achievements, generation, harness
+  ACHIEVEMENT_BONUS: nonNeg,
+  FAMILY_BASE: positive,
+  FAMILY_STEP: v.pipe(num, v.minValue(1)),
+  GENERATED_BASE: positive,
+  START_CASH: nonNeg,
+  INCOME_CURVE_HORIZON_S: positive,
+  INCOME_CURVE_FIRST_PURCHASE_S: positive,
+} as const
+
+export const BALANCE_KEYS = Object.keys(BALANCE_SPEC) as (keyof typeof BALANCE_SPEC)[]
+
+const BalanceSchema = v.strictObject(BALANCE_SPEC)
+
+const ItemSchema = v.strictObject({ id, name: v.string(), baseCost: positive, baseOutput: nonNeg })
+
+const LocationSchema = v.strictObject({
+  id,
+  name: v.string(),
+  // Scales RIVAL_GROWTH per location: 1.0 to 1.5 in the GDD.
+  rivalGrowthScale: v.pipe(num, v.minValue(Number.MIN_VALUE)),
+})
+
+const RegionSchema = v.strictObject({
+  id,
+  name: v.string(),
+  itemIds: v.array(id),
+  locations: v.pipe(v.array(LocationSchema), v.minLength(1)),
+})
+
+const TierSchema = v.strictObject({ id, every: v.pipe(num, v.integer(), v.minValue(1)) })
+
+type Step = { key: string | number; value: unknown }
+
+// Trap: valibot gives no public way to build issue paths in a custom check, so these items are
+// hand-made. A test pins the dotted paths; revisit on any valibot major upgrade.
+// valibot wants full path items to build a dotted path; this makes them from (key, value) steps.
+const pathOf = (steps: Step[]) =>
+  steps.map(({ key, value }) => ({
+    type: typeof key === 'number' ? 'array' : 'object',
+    origin: 'value',
+    input: undefined,
+    key,
+    value,
+  })) as unknown as [never, ...never[]]
+
+export const ConfigSchema = v.pipe(
+  v.strictObject({
+    balance: BalanceSchema,
+    milestoneTiers: v.pipe(v.array(TierSchema), v.minLength(1)),
+    items: v.pipe(v.array(ItemSchema), v.minLength(1)),
+    regions: v.pipe(v.array(RegionSchema), v.minLength(1)),
+  }),
+  v.rawCheck(({ dataset, addIssue }) => {
+    if (!dataset.typed) return
+    const { milestoneTiers, items, regions } = dataset.value
+    milestoneTiers.forEach((tier, i) => {
+      const prev = milestoneTiers[i - 1]
+      if (prev !== undefined && (tier.every <= prev.every || tier.every % prev.every !== 0)) {
+        addIssue({
+          message: `tier "${tier.id}" must be a larger multiple of the one before it`,
+          path: pathOf([
+            { key: 'milestoneTiers', value: milestoneTiers },
+            { key: i, value: tier },
+            { key: 'every', value: tier.every },
+          ]),
+        })
+      }
+    })
+    const lists: (readonly [string, { id: string }[]])[] = [
+      ['items', items],
+      ['regions', regions],
+      ['milestoneTiers', milestoneTiers],
+      ...regions.map((r, i) => [`regions.${i}.locations`, r.locations] as const),
+    ]
+    for (const [kind, list] of lists) {
+      const seen = new Set<string>()
+      list.forEach((entry, i) => {
+        if (seen.has(entry.id)) {
+          addIssue({
+            message: `duplicate id "${entry.id}"`,
+            path: pathOf([
+              ...kind.split('.').map((part) => ({ key: /^\d+$/.test(part) ? Number(part) : part, value: list })),
+              { key: i, value: entry },
+              { key: 'id', value: entry.id },
+            ]),
+          })
+        }
+        seen.add(entry.id)
+      })
+    }
+    const known = new Set(items.map((item) => item.id))
+    const listed = new Set(regions.flatMap((r) => r.itemIds))
+    items.forEach((item, i) => {
+      if (listed.has(item.id)) return
+      addIssue({
+        message: `item "${item.id}" is in no region`,
+        path: pathOf([
+          { key: 'items', value: items },
+          { key: i, value: item },
+          { key: 'id', value: item.id },
+        ]),
+      })
+    })
+    regions.forEach((region, r) => {
+      const seen = new Set<string>()
+      region.itemIds.forEach((itemId, i) => {
+        if (seen.has(itemId)) {
+          addIssue({
+            message: `item "${itemId}" listed twice`,
+            path: pathOf([
+              { key: 'regions', value: regions },
+              { key: r, value: region },
+              { key: 'itemIds', value: region.itemIds },
+              { key: i, value: itemId },
+            ]),
+          })
+        }
+        seen.add(itemId)
+      })
+    })
+    const b = dataset.value.balance
+    const relation = (ok: boolean, key: keyof typeof b, message: string) => {
+      if (!ok)
+        addIssue({
+          message,
+          path: pathOf([
+            { key: 'balance', value: b },
+            { key, value: b[key] },
+          ]),
+        })
+    }
+    relation(b.DIVIDEND_MIN <= b.DIVIDEND_MAX, 'DIVIDEND_MIN', 'must not exceed DIVIDEND_MAX')
+    relation(b.DIVIDEND_MAX <= b.DIVIDEND_CAP, 'DIVIDEND_MAX', 'must not exceed DIVIDEND_CAP')
+    relation(b.DIVIDEND_STEP <= b.DIVIDEND_CAP, 'DIVIDEND_STEP', 'must not exceed DIVIDEND_CAP')
+    relation(
+      Math.abs(b.DOMINANCE_SHARE_WEIGHT + b.DOMINANCE_TIME_WEIGHT - 1) < 1e-9,
+      'DOMINANCE_TIME_WEIGHT',
+      'must sum with DOMINANCE_SHARE_WEIGHT to 1',
+    )
+    relation(
+      b.CUSTOMER_WEIGHT_CRITIC + b.CUSTOMER_WEIGHT_BULK > 0,
+      'CUSTOMER_WEIGHT_CRITIC',
+      'customer weights must not both be 0',
+    )
+    relation(
+      b.INCOME_CURVE_FIRST_PURCHASE_S <= b.INCOME_CURVE_HORIZON_S,
+      'INCOME_CURVE_FIRST_PURCHASE_S',
+      'must not exceed INCOME_CURVE_HORIZON_S',
+    )
+    regions.forEach((region, r) => {
+      region.itemIds.forEach((itemId, i) => {
+        if (known.has(itemId)) return
+        addIssue({
+          message: `unknown item "${itemId}"`,
+          path: pathOf([
+            { key: 'regions', value: regions },
+            { key: r, value: region },
+            { key: 'itemIds', value: region.itemIds },
+            { key: i, value: itemId },
+          ]),
+        })
+      })
+    })
+  }),
+)
+
+export type GameConfig = v.InferOutput<typeof ConfigSchema>
+export type BalanceConfig = GameConfig['balance']
