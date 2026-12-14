@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { BigDecodeError, decodeBig, encodeBig } from './codec.ts'
-import { fromNumber, fromParts, mantissaOf, exponentOf, neg } from './big.ts'
+import { fromNormalizedParts, fromNumber, fromParts, mul, mantissaOf, exponentOf, neg } from './big.ts'
 
 // Exponents to 1e6 (architecture 4.3); mantissa covers the full double range of [1, 10).
 const finiteBig = fc
@@ -48,7 +48,7 @@ describe('encodeBig and decodeBig', () => {
     ['trailing space', '1e2 '],
     ['plain number, no exponent', '12'],
     ['plus sign', '+1e2'],
-    ['denormalised mantissa', '12e2'],
+    ['denormalized mantissa', '12e2'],
     ['mantissa below one', '0.5e2'],
     ['negative zero', '-0e0'],
     ['zero with exponent', '0e5'],
@@ -82,8 +82,20 @@ describe('encodeBig and decodeBig', () => {
     expect(() => encodeBig(fromNumber(NaN))).toThrow(RangeError)
   })
 
-  it('rejects oversized input before parsing', () => {
-    expect(() => decodeBig(`1.${'0'.repeat(100)}e1`)).toThrow(BigDecodeError)
+  it('rejects oversized input before parsing, at exactly one past the bound', () => {
+    expect(() => decodeBig(`1e${'1'.repeat(47)}`)).toThrow(/too long/)
+    // 48 characters passes the length guard and fails on range instead.
+    expect(() => decodeBig(`1e${'1'.repeat(46)}`)).toThrow(/out of range/)
+  })
+
+  it('refuses to encode an exponent the decoder would reject', () => {
+    const limit = fromNormalizedParts(1, 9e15)
+    expect(() => encodeBig(mul(limit, limit))).toThrow(RangeError)
+  })
+
+  it('names the reason a string was rejected', () => {
+    expect(() => decodeBig('1.0e2')).toThrow(/not canonical/)
+    expect(() => decodeBig('12e2')).toThrow(/malformed/)
   })
 
   it('rejects non-string input', () => {

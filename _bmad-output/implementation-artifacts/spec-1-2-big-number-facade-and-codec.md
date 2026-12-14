@@ -76,6 +76,29 @@ context:
 
 ## Spec Change Log
 
+## Code Review Triage Log (second pass, 2026-12-14, PR #11)
+
+Four reviewers (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor).
+
+| Finding | Verdict | Evidence and route |
+|---|---|---|
+| Length-bound test passes without the guard (fell through to "not canonical") | medium | Patched: asserts `too long` one past the bound and `out of range` at the bound. |
+| `encodeBig` exponent guard untested | medium | Reachable: `mul(1e9e15, 1e9e15)` gives exponent 1.8e16. Patched: test added. |
+| UK spelling in code comments, strings, test names | low | Patched: `AGENTS.md` requires American English in code. |
+| Contract suite never runs through the facade or codec | medium | Patched: the break_infinity adapter now wraps `big.ts` and `codec.ts`. |
+| Deep imports of `core/big/big.ts` bypass `index.ts` | medium | Patched: ESLint pattern banning everything in `big/` except `index.ts`, with fixtures. |
+| `withBigLibs` drops a module rule's own `paths` | low | Patched: merged. |
+| Ban misses `scripts/`, root configs, `vite.config.ts` | low | Patched: one global block before the per-module entries, with fixtures. |
+| Deferred note says div by zero gives NaN | low | Real: it returns zero. Note corrected, behaviour pinned in `big.test.ts`. |
+| Failure reasons not asserted | low | Patched: reason checks added for `too long`, `out of range`, `not canonical`, `malformed`. |
+| Contract round trip epsilon-only, no zero or negatives | low | carried: already deferred (break_eternity perturbs the mantissa). |
+| `library.ts` cast untested in a Vite bundle | maybe-false | carried: deferred to Story 1.7. |
+| Eternity adapter under shipped source | low | carried: rejected, no production entry imports it. |
+| `encodeBig` accepts non-normalized mantissa | low | Rejected: the library normalizes and 2000 random round trips pass. |
+| `isFinite` true for Infinity, `encode`/`decode` error types differ, `cmp` with NaN, mutable `ZERO` | low | Rejected: documented behaviour or no caller yet. |
+| Spec versus sprint status, adapter interface drift (`toParts`), architecture function list | false | Sprint moves to `review` as the legend says; §4.2 has no function list to update. |
+| PR text lists dependencies | medium | Patched in the PR body: now includes `pad-end` and `pure-rand`. |
+
 ## Design Notes
 
 The contract suite needs a library-neutral surface, so each library gets a tiny adapter (`fromParts`, `add`, `pow`, `log10`, `cmp`, `toParts`) and the properties run over both. The facade binds break_infinity.js directly; it is not generic, because a generic facade costs speed on the hot path (architecture 4.2).

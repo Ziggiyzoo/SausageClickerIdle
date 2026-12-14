@@ -29,6 +29,10 @@ describe('core/big facade', () => {
     expect(B.isFinite(n(5))).toBe(true)
   })
 
+  it('returns zero, not NaN, when dividing by zero', () => {
+    expect(B.toNumber(B.div(n(5), B.ZERO))).toBe(0)
+  })
+
   it('maps max and min the right way round', () => {
     expect(B.toNumber(B.max(n(2), n(9)))).toBe(9)
     expect(B.toNumber(B.min(n(2), n(9)))).toBe(2)

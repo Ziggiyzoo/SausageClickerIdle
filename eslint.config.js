@@ -19,9 +19,14 @@ const everythingBut = (...keep) =>
 // AR3: only src/core/big imports the big-number libraries, so a swap is a one-folder change.
 const bigLibs = ['break_infinity.js', 'break_eternity.js']
 const withBigLibs = (rule) => ({
-  paths: bigLibs.map((name) => ({ name, message: `Import Big from core/big, never ${name} (architecture 4.2).` })),
+  paths: [
+    ...(rule.paths ?? []),
+    ...bigLibs.map((name) => ({ name, message: `Import Big from core/big, never ${name} (architecture 4.2).` })),
+  ],
   patterns: [
     ...(rule.patterns ?? []),
+    // The facade's public surface is core/big/index.ts; big.ts exposes the representation.
+    { group: ['**/big/*', '!**/big/index.ts'], message: 'Import from core/big/index.ts only (architecture 4.2).' },
     ...bigLibs.map((name) => ({ group: [`${name}/**`], message: 'Import Big from core/big (architecture 4.2).' })),
   ],
 })
@@ -109,6 +114,13 @@ export default tseslint.config(
       ],
     },
   },
+  // Every other file, including scripts, root configs and tests. Later per-module entries
+  // replace this one for src/, each carrying the same ban through withBigLibs.
+  {
+    files: ['**/*.{ts,tsx,js,mjs,cjs}'],
+    ignores: ['src/core/big/**'],
+    rules: { 'no-restricted-imports': ['error', withBigLibs({})] },
+  },
   ...Object.entries(importRules).map(([dir, rule]) => ({
     files: [`src/${dir}/**/*.{ts,tsx}`],
     rules: { 'no-restricted-imports': ['error', withBigLibs(rule)] },
@@ -117,10 +129,6 @@ export default tseslint.config(
   {
     files: ['src/core/big/**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': ['error', importRules.core] },
-  },
-  {
-    files: ['tests/**/*.ts'],
-    rules: { 'no-restricted-imports': ['error', withBigLibs({})] },
   },
   {
     files: ['src/core/**/*.{ts,tsx}'],

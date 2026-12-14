@@ -131,6 +131,8 @@ const OUTSIDE_CORE_BIG = [
   'src/app/a.ts',
   'src/debug/a.ts',
   'tests/a.ts',
+  'scripts/a.mjs',
+  'vite.config.ts',
 ]
 
 describe('ESLint big-number library ban', () => {
@@ -151,6 +153,19 @@ describe('ESLint big-number library ban', () => {
 
   it.each(BIG_LIBRARIES)('importing %s inside core/big is allowed', async (lib) => {
     const messages = await lint('src/core/big/a.ts', `import Decimal from '${lib}'\nexport const x = Decimal\n`)
+    expect(messages.filter((m) => m.ruleId === 'no-restricted-imports')).toEqual([])
+  })
+
+  it.each(['src/runtime/a.ts', 'src/core/save/a.ts', 'src/ui/a.tsx'])(
+    'a deep import of core/big internals from %s is reported',
+    async (file) => {
+      const messages = await lint(file, "import { fromParts } from '../big/big.ts'\nexport const x = fromParts\n")
+      expect(messages.find((m) => m.ruleId === 'no-restricted-imports')?.message).toContain('index.ts')
+    },
+  )
+
+  it('importing core/big/index.ts is allowed', async () => {
+    const messages = await lint('src/core/save/a.ts', "import { add } from '../big/index.ts'\nexport const x = add\n")
     expect(messages.filter((m) => m.ruleId === 'no-restricted-imports')).toEqual([])
   })
 

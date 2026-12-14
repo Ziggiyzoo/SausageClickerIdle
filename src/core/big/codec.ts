@@ -8,7 +8,7 @@ export class BigDecodeError extends Error {
   }
 }
 
-// A normalised mantissa prints at most 17 significant digits; the cap keeps hostile input
+// A normalized mantissa prints at most 17 significant digits; the cap keeps hostile input
 // from reaching the parser (ASVS V2.2.1: validate before use).
 const MAX_LENGTH = 48
 
@@ -42,7 +42,7 @@ export function decodeBig(text: string): Big {
     if (exponent !== 0) throw new BigDecodeError('malformed zero')
     return fromNormalizedParts(0, 0)
   }
-  if (Math.abs(mantissa) >= 10) throw new BigDecodeError('mantissa not normalised')
+  if (Math.abs(mantissa) >= 10) throw new BigDecodeError('mantissa not normalized')
   if (Math.abs(exponent) > MAX_EXPONENT) throw new BigDecodeError('exponent out of range')
   return fromNormalizedParts(mantissa, exponent)
 }

@@ -23,7 +23,8 @@ export const pow = (a: Big, exponent: number): Big => Decimal.pow(a, exponent)
 export const log10 = (a: Big): number => Decimal.log10(a)
 export const floor = (a: Big): Big => Decimal.floor(a)
 
-// False for NaN. Infinity saturates at the library's exponent limit, so it stays finite.
+// False for NaN only. Infinity saturates at the library's exponent limit, and division by
+// zero returns zero, so neither is caught here.
 export const isFinite = (a: Big): boolean => Number.isFinite(a.mantissa) && Number.isFinite(a.exponent)
 export const cmp = (a: Big, b: Big): -1 | 0 | 1 => Decimal.cmp(a, b)
 export const eq = (a: Big, b: Big): boolean => Decimal.eq(a, b)
@@ -34,7 +35,7 @@ export const lte = (a: Big, b: Big): boolean => Decimal.lte(a, b)
 export const max = (a: Big, b: Big): Big => Decimal.max(a, b)
 export const min = (a: Big, b: Big): Big => Decimal.min(a, b)
 
-// Codec access to the normalised representation. Callers outside core/big use encodeBig.
+// Codec access to the normalized representation. Callers outside core/big use encodeBig.
 export const fromParts = (mantissa: number, exponent: number): Big => Decimal.fromMantissaExponent(mantissa, exponent)
 export const fromNormalizedParts = (mantissa: number, exponent: number): Big =>
   Decimal.fromMantissaExponent_noNormalize(mantissa, exponent)

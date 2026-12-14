@@ -3,7 +3,6 @@
 export interface BigAdapter<T> {
   readonly name: string
   fromParts(mantissa: number, exponent: number): T
-  // log10 of the value as a plain number
   log10(x: T): number
   add(a: T, b: T): T
   mul(a: T, b: T): T
