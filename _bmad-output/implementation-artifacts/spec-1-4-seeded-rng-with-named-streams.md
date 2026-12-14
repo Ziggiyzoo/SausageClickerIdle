@@ -2,7 +2,7 @@
 title: 'Story 1.4: Seeded RNG with named streams'
 type: 'feature'
 created: '2026-12-14'
-status: 'done'
+status: 'review'
 baseline_commit: '6f4ea88616a28ae2b1398cd1e50896af218ddfa4'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -72,6 +72,8 @@ context:
 - No `.github/` change is needed.
 
 ## Spec Change Log
+
+- 2026-12-14 (second code review, agent decision): the frozen text names a per-stream `fromState` and an `int` bound of any positive safe integer. The build restores per bundle (`restoreRng`) and caps `int` at 2^32, one 32-bit draw per call. Kept as built: Story 1.5 writes whole-bundle state back, and no consumer needs a larger bound. Owner may overrule in the PR.
 
 ## Review Triage Log
 

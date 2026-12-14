@@ -21,7 +21,7 @@ const bundle = (make: (name: StreamName) => Stream): Rng => {
   const streams = Object.fromEntries(STREAM_NAMES.map((n) => [n, make(n)])) as Record<StreamName, Stream>
   return {
     stream: (name) => {
-      if (!Object.hasOwn(streams, name)) throw new RngError(`unknown stream "${String(name)}"`)
+      if (typeof name !== 'string' || !Object.hasOwn(streams, name)) throw new RngError('unknown stream name')
       return streams[name]
     },
     snapshot: () => Object.freeze(Object.fromEntries(STREAM_NAMES.map((n) => [n, streams[n].state()]))) as RngSnapshot,
@@ -38,7 +38,7 @@ export const restoreRng = (input: unknown): Rng => {
   if (input === null || typeof input !== 'object' || Array.isArray(input)) throw new RngError('state must be an object')
   const record = input as Record<string, unknown>
   for (const key of Object.keys(record)) {
-    if (!(STREAM_NAMES as readonly string[]).includes(key)) throw new RngError(`unknown stream "${key}"`)
+    if (!(STREAM_NAMES as readonly string[]).includes(key)) throw new RngError('snapshot has an unknown stream')
   }
   return bundle((name) => {
     const words = Object.hasOwn(record, name) ? record[name] : undefined

@@ -92,6 +92,12 @@ describe('pinned outputs', () => {
         .int(2 ** 32),
     ).toBeLessThan(2 ** 32)
     expect(() => createRng(1).stream('constructor' as 'bot')).toThrow(RngError)
+    const hostile = {
+      toString: () => {
+        throw new Error('boom')
+      },
+    }
+    expect(() => createRng(1).stream(hostile as unknown as 'bot')).toThrow(RngError)
   })
 
   it('freezes snapshots', () => {
@@ -140,6 +146,11 @@ describe('save and restore', () => {
     for (const input of bad) {
       expect(() => restoreRng(input)).toThrow(RngError)
     }
+  })
+
+  it('does not echo untrusted snapshot keys into the error message', () => {
+    const evil = 'x\nFORGED LOG LINE'
+    expect(() => restoreRng({ ...createRng(1).snapshot(), [evil]: [1, 2, 3, 4] })).toThrow(/^(?!.*FORGED)/s)
   })
 
   it('rejects unknown stream names in a snapshot', () => {
