@@ -166,9 +166,10 @@ tests/e2e/         Playwright
 
 ### 5.2 Ports added to the fixed list
 
-Seed §10 names storage, clock, RNG, ad provider and entitlements. The shell also needs two small ports, both in `core/ports`:
+Seed §10 names storage, clock, RNG, ad provider and entitlements. The shell also needs three small ports, all in `core/ports`:
 - `Lifecycle`: `onHidden`, `onVisible`, `onPageHide`. Web: Page Visibility API and `pagehide`. Capacitor: App `appStateChange`.
 - `FrameScheduler`: `request(cb)` and `cancel`. Web: `requestAnimationFrame` with a `setInterval` fallback; tests: manual stepping.
+- `Timers`: `after(ms, cb)` returns a handle; `cancel(handle)`. Web: `setTimeout`; tests: a manual timer set. The hidden-tab 1 s wake uses it, because `FrameScheduler` does not fire in a hidden tab. `Platform.timers` is required.
 
 | Port | Shape | Web build |
 |---|---|---|
@@ -177,7 +178,7 @@ Seed §10 names storage, clock, RNG, ad provider and entitlements. The shell als
 | `RngFactory` | `fromSeed(seed): Rng` | sfc32 |
 | `AdProvider` | `isAvailable()`, `showRewarded(): Promise<'rewarded'|'dismissed'|'failed'>` | **absent** |
 | `Entitlements` | `owned(sku): boolean`, `restore(): Promise<void>` | owns nothing |
-| `Lifecycle`, `FrameScheduler` | as above | browser |
+| `Lifecycle`, `FrameScheduler`, `Timers` | as above | browser |
 
 **Storage trap.** The `Promise` shape is for Capacitor (`@capacitor/preferences` or SQLite replaces `localStorage`, which iOS can purge under storage pressure). The web implementation must perform the `localStorage.setItem` **synchronously** inside `write` before returning its promise, because `pagehide` handlers cannot await. The web adapter also calls `navigator.storage.persist()` once.
 
@@ -288,7 +289,7 @@ A throttled hidden tab wakes about every 60 s at worst, so it stays under the li
 - `ui/useGame(selector)` subscribes with `useSyncExternalStore`-style semantics (a 10-line custom hook on Preact hooks; no `compat`). Selectors return primitives or referentially stable objects, so a component re-renders only when its slice changes.
 - Per-frame effects (click burst, share bar tween, floating numbers) are CSS animations triggered by class toggles, not React-style state. `prefers-reduced-motion` and the in-game Reduced motion setting both remove them.
 - Lists use stable keys by item ID. The share bar and the numeric label update at the publish rate, and the numeric label is the accessible value (`role="progressbar"` with `aria-valuenow`), satisfying "colour is never the only signal".
-- No `rAF` runs when hidden, and no work runs when nothing changed (publish is skipped if the revision counter is unchanged).
+- No `rAF` runs when hidden, and no work runs when nothing changed (publish is skipped if the state object is unchanged; income changes state without bumping the revision counter).
 
 ### 7.4 Performance budget
 

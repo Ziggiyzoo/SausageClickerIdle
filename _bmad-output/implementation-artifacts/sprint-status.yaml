@@ -41,8 +41,8 @@ development_status:
   1-3-config-schema-data-modules-and-validation: done
   1-4-seeded-rng-with-named-streams: done
   1-5-game-state-and-exact-stepping: done
-  1-6-platform-ports-and-adapters: review
-  1-7-runtime-loop-and-store: backlog
+  1-6-platform-ports-and-adapters: done
+  1-7-runtime-loop-and-store: review
   epic-1-retrospective: optional
 
   epic-2: backlog

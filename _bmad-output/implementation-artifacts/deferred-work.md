@@ -58,3 +58,10 @@
 - Memory storage hooks to fail `read` and `remove`, with the first load-failure test (1.7 or Epic 7).
 - Decide whether frame time and `Clock.monotonicNow` share an origin in the fake platform (1.7).
 - bfcache restore signal (`pageshow`) and `persist` retry after denial, if the shell needs them.
+
+## From Story 1.7
+
+- Resolved here: the outbox is drained by the runtime (`onEvents`); the Vite-bundle check of `core/big` runs through the Playwright shell test; frame time is ignored in favour of `Clock.monotonicNow`; the default web wiring is exercised by the shell test in a real browser.
+- Still open from 1.6: assert `cancel` releases the fallback frame timer; memory storage failure hooks for `read` and `remove` (Epic 7); `pageshow` bfcache signal.
+- The `Lifecycle` port cannot report current visibility, so `start()` assumes visible. Add a query if the shell can start in a background tab (Epic 6.2).
+- `Action` has one member. Click and buy (Epic 2) widen it, and `apply` then needs the `rng` parameter back if they draw.

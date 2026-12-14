@@ -8,6 +8,8 @@ import { createManualFrameScheduler } from './frames.ts'
 import type { ManualFrameScheduler } from './frames.ts'
 import { createFakeLifecycle } from './lifecycle.ts'
 import type { FakeLifecycle } from './lifecycle.ts'
+import { createManualTimers } from './timers.ts'
+import type { ManualTimers } from './timers.ts'
 import { createMemoryStorage } from './storage.ts'
 import type { MemoryStorage } from './storage.ts'
 
@@ -16,13 +18,15 @@ export { createMemoryEntitlements } from './entitlements.ts'
 export { createManualFrameScheduler } from './frames.ts'
 export { createFakeLifecycle } from './lifecycle.ts'
 export { createMemoryStorage } from './storage.ts'
-export type { FakeClock, FakeLifecycle, ManualFrameScheduler, MemoryEntitlements, MemoryStorage }
+export { createManualTimers } from './timers.ts'
+export type { FakeClock, FakeLifecycle, ManualFrameScheduler, MemoryEntitlements, MemoryStorage, ManualTimers }
 
 export type MemoryPlatform = Platform & {
   readonly storage: MemoryStorage
   readonly clock: FakeClock
   readonly lifecycle: FakeLifecycle
   readonly frames: ManualFrameScheduler
+  readonly timers: ManualTimers
   readonly entitlements: MemoryEntitlements
 }
 
@@ -32,5 +36,6 @@ export const createMemoryPlatform = (): MemoryPlatform => ({
   rng: { fromSeed: (seed) => createRng(seed) },
   lifecycle: createFakeLifecycle(),
   frames: createManualFrameScheduler(),
+  timers: createManualTimers(),
   entitlements: createMemoryEntitlements(),
 })
