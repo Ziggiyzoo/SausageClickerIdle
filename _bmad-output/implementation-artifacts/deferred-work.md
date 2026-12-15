@@ -65,3 +65,13 @@
 - Still open from 1.6: assert `cancel` releases the fallback frame timer; memory storage failure hooks for `read` and `remove` (Epic 7); `pageshow` bfcache signal.
 - The `Lifecycle` port cannot report current visibility, so `start()` assumes visible. Add a query if the shell can start in a background tab (Epic 6.2).
 - `Action` has one member. Click and buy (Epic 2) widen it, and `apply` then needs the `rng` parameter back if they draw.
+
+## Deferred from: code review of spec-1-7-runtime-loop-and-store (2026-12-15)
+
+- Owner to confirm the reworded Story 1.7 AC ("state unchanged" instead of "revision unchanged") in `epics.md` and architecture 7.3.
+- A step that fails mid-tick-loop leaves earlier ticks unpublished and halts the loop; decide how a fatal error reaches the UI.
+- `stop()` does not publish pending throttled state or flush queued events.
+- Events emitted while no `onEvents` listener exists are discarded; settle when Epic 2 adds the first consumer.
+- `dispatch` throws after applying the action when a subscriber throws; needs an error-reporting hook.
+- Untested: hide/show from inside a subscriber during a wake; `start()` after `stop()` (drops the gap, assumes visible); `dispatch` on a stopped runtime.
+- `main.ts`: blank page on boot failure; no `import.meta.hot.dispose(() => runtime.stop())`.

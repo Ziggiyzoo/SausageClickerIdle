@@ -123,6 +123,44 @@ describe('runtime store', () => {
     off()
   })
 
+  it('keeps the loop running and delivers events after a subscriber throws', () => {
+    const { runtime, platform, frame } = setup()
+    runtime.subscribe(() => {
+      throw new Error('boom')
+    })
+    const events = vi.fn()
+    runtime.onEvents(events)
+    const before = cashOf(runtime.getSnapshot().state)
+    expect(() => frame(PUBLISH_MS)).toThrow('boom')
+    expect(platform.frames.pending()).toBe(1)
+    expect(() => frame(PUBLISH_MS)).toThrow('boom')
+    expect(cashOf(runtime.getSnapshot().state)).toBeGreaterThan(before)
+  })
+
+  it('a throwing onEvents listener does not starve the others', () => {
+    const { runtime, platform, frame } = setup({
+      step: (s, dt, rng) => emit(core.step(s, dt, rng), { type: 'toast', at: s.time, message: 'hi' }),
+    })
+    const second = vi.fn()
+    runtime.onEvents(() => {
+      throw new Error('listener')
+    })
+    runtime.onEvents(second)
+    expect(() => frame(TICK_MS)).toThrow('listener')
+    expect(second).toHaveBeenCalledTimes(1)
+    expect(platform.frames.pending()).toBe(1)
+  })
+
+  it('start publishes nothing when the state is unchanged', () => {
+    const platform = createMemoryPlatform()
+    const attentive = { ...earning(), attention: true }
+    const runtime = createRuntime({ core, platform, seed: 1, state: attentive })
+    const listener = vi.fn()
+    runtime.subscribe(listener)
+    runtime.start()
+    expect(listener).not.toHaveBeenCalled()
+  })
+
   it('snapshot carries derived values computed once per publish', () => {
     const { runtime, frame } = setup()
     frame(PUBLISH_MS)
