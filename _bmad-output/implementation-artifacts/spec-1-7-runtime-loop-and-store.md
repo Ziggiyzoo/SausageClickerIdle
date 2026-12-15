@@ -2,7 +2,7 @@
 title: 'Story 1.7: Runtime loop and store'
 type: 'feature'
 created: '2026-12-14'
-status: 'in-review'
+status: 'done'
 baseline_commit: '7bc1431'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -77,3 +77,23 @@ context:
 ## Spec Change Log
 
 ## Review Triage Log
+
+### Review Findings
+
+Independent review (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor), 2026-12-15.
+
+- [x] [Review][Patch] `start()` published unconditionally and left `lastPublish` stale [src/runtime/runtime.ts:172]. Now resets `lastPublish` and goes through `settle`, which skips an unchanged state.
+- [x] [Review][Patch] Throwing subscriber: next frame re-arm and event delivery were never asserted [src/app/runtime.test.ts]. Test added.
+- [x] [Review][Patch] Throwing `onEvents` listener starving others was untested [src/app/runtime.test.ts]. Test added.
+- [x] [Review][Patch] `start()` on an unchanged state published a spurious snapshot, untested [src/app/runtime.test.ts]. Test added; it failed before the fix.
+- [x] [Review][Defer] AC "nothing is published if the revision is unchanged" was reworded in `epics.md` and architecture 7.3 by the story. Owner to confirm the rewording. — deferred: planning artefacts are owner-owned.
+- [x] [Review][Defer] A step that fails mid-tick-loop leaves earlier ticks unpublished and halts the loop. — deferred: stale UI after a fatal error; decide with the error-surface design.
+- [x] [Review][Defer] `stop()` does not publish pending throttled state or flush events. — deferred: no consumer yet.
+- [x] [Review][Defer] Events emitted with no `onEvents` listener are discarded. — deferred: decide when the first consumer lands (Epic 2 toasts).
+- [x] [Review][Defer] `dispatch` throws after the action was applied if a subscriber throws. — deferred: needs an error-reporting hook.
+- [x] [Review][Defer] Hide/show from inside a subscriber during a wake (double-request guards) is untested; `start()` after `stop()` drops the gap and assumes visible; `dispatch` on a stopped runtime. — deferred: edge cases, low harm.
+- [x] [Review][Defer] `main.ts` shows a blank page on boot failure and does not stop the runtime on HMR dispose. — deferred: shell work (Epic 10).
+
+Rejected: NaN from `Clock.monotonicNow` (the port contract is a finite number); null action (typed API, `apply` already throws on unknown types); import-order lint concern (lint passes); `deepFreeze` cost on attention toggles (rare, unmeasured).
+
+Process note: the Acceptance Auditor observed that the original build ran no independent review; this review is that review.

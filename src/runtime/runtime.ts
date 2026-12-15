@@ -174,6 +174,7 @@ export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeD
       running = true
       hidden = false
       lastWake = clock.monotonicNow()
+      lastPublish = lastWake
       accMs = 0
       unsubscribe = [
         lifecycle.onHidden(() => {
@@ -194,9 +195,7 @@ export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeD
       frameHandle = frames.request(onFrame)
       // Visible at start: the Lifecycle port has no visibility query, so the shell assumes it.
       guarded(() => core.apply(state, { type: 'setAttention', on: true }))
-      published = state
-      publish(snapshotOf(state))
-      flushEvents()
+      settle(lastWake, true)
     },
     stop: halt,
   }
