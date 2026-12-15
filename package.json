@@ -16,7 +16,8 @@
     "typecheck": "tsc --noEmit",
     "depcruise": "depcruise src --config .dependency-cruiser.cjs",
     "smoke": "node scripts/smoke.mjs",
-    "lint": "make lint"
+    "lint": "make lint",
+    "preview": "vite preview"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
