@@ -20,7 +20,4 @@ migrate seed:
 # The sim harness is not part of this target: it exits 3 until Story 3.1 builds it, and
 # rejoins here then.
 integration:
-	@rc=0; \
-	npm run build || rc=$$?; \
-	if [ $$rc -eq 0 ]; then node scripts/smoke.mjs || rc=$$?; npm run test:e2e || rc=$$?; fi; \
-	exit $$rc
+	@node scripts/integration.mjs
