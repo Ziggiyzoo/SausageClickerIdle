@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-15-2026 18:04
+last_updated: 12-15-2026 23:27
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -185,6 +185,14 @@ action_items:
     epic: 1
     action: "Test make lint and make integration through make, add a smoke.mjs test
       against a fixture dist, and move the lint recipe into a Node script"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
+  - id: "epic-1-retro-item-10-keep-the-failing-test-first-definition-o"
+    epic: 1
+    action: "Keep the failing-test-first definition of done, and make it checkable:
+      for each new test, record the red run in the story file notes or commit the
+      failing test before the code"
     owner: "Owner"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
