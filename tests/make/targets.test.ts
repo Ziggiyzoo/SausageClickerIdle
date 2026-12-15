@@ -1,12 +1,17 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { delimiter, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 
 // Runs the real Makefile with shim `npm` and `node` first on PATH. The shims log each call
 // and fail on request, so these tests prove how `make integration` reacts to a failing step
 // without a slow build or a browser.
+//
+// Runs on Linux and on Windows. On Windows it needs `make` and `sh` on PATH (Git for Windows
+// provides sh). Traps handled below: the PATH variable is `Path` there, the PATH delimiter is
+// `;`, and the shim log path must use forward slashes to survive sh quoting. Node reads the log
+// because Windows has no `cat`.
 
 const dirs: string[] = []
 afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })))
@@ -14,7 +19,7 @@ afterAll(() => dirs.forEach((d) => rmSync(d, { recursive: true, force: true })))
 function make(targets: string[], failStep?: 'build' | 'smoke' | 'e2e') {
   const dir = mkdtempSync(join(tmpdir(), 'make-shim-'))
   dirs.push(dir)
-  const log = join(dir, 'calls.log')
+  const log = join(dir, 'calls.log').replaceAll('\\', '/')
   const shim = (name: string, step: (args: string) => string) => {
     const file = join(dir, name)
     writeFileSync(
@@ -25,12 +30,12 @@ function make(targets: string[], failStep?: 'build' | 'smoke' | 'e2e') {
   }
   shim('npm', () => `"run build") echo build;; "run test:e2e") echo e2e;; *) echo other;;`)
   shim('node', () => `"scripts/smoke.mjs") echo smoke;; *) echo other;;`)
-  const result = spawnSync('make', targets, {
-    cwd: process.cwd(),
-    env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FAIL_STEP: failStep ?? '' },
-    encoding: 'utf8',
-  })
-  const calls = spawnSync('cat', [log], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean)
+  const env: NodeJS.ProcessEnv = { ...process.env, FAIL_STEP: failStep ?? '' }
+  const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? 'PATH'
+  env[pathKey] = `${dir}${delimiter}${env[pathKey] ?? ''}`
+  const result = spawnSync('make', targets, { cwd: process.cwd(), env, encoding: 'utf8' })
+  if (result.error) throw new Error(`could not run make (is it on PATH?): ${result.error.message}`)
+  const calls = existsSync(log) ? readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean) : []
   return { status: result.status, stdout: result.stdout, stderr: result.stderr, calls }
 }
 
