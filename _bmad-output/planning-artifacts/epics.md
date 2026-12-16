@@ -330,7 +330,7 @@ So that every later story is checked from its first push.
 **Given** `make integration`
 **When** it runs
 **Then** it builds the production bundle, runs a smoke test that serves it and asserts that `index.html` and its entry script load with status 200, and runs the Playwright shell tests at both viewports
-**And** it runs every step even if one fails, exits non-zero if any fails, and so never passes without running a check (Story 3.4 adds the harness, and Epic 10 adds the game's end-to-end suite)
+**And** it runs smoke and e2e even if one fails once the build has passed (they need its output, so a failed build skips them), exits non-zero if any fails, and so never passes without running a check (Story 3.4 adds the harness, and Epic 10 adds the game's end-to-end suite)
 **And** the sim stub stays out of `make integration` until Story 3.1
 **And** the PR template says `integration` has no balance coverage until Story 3.4
 

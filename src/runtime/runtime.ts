@@ -8,6 +8,9 @@ export type RuntimeDeps = {
   readonly core: Pick<Core, 'config' | 'derive' | 'step' | 'apply' | 'initialState'>
   readonly platform: Platform
   readonly seed: number
+  // Receives errors thrown by store and onEvents listeners. It must not throw. Listener errors are
+  // reported rather than rethrown so that dispatch never fails for an action that was applied.
+  readonly reportError: (error: unknown) => void
   // For a loaded save (Epic 7) or a test; defaults to a new game.
   readonly state?: GameState
 }
@@ -25,7 +28,7 @@ const DERIVE_CONTEXT: DeriveContext = { entitlements: new Set() }
 
 // Time comes from Clock.monotonicNow only, never from the frame callback's timestamp or the wall
 // clock, so a clock edit moves nothing and frame time needs no shared origin (architecture 7.1).
-export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeDeps): Runtime => {
+export const createRuntime = ({ core, platform, seed, state: initial, reportError }: RuntimeDeps): Runtime => {
   const { TICK_MS, MAX_STEPS_PER_FRAME, PUBLISH_MS } = core.config.balance
   const { clock, frames, timers, lifecycle } = platform
 
@@ -44,7 +47,7 @@ export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeD
   let queued: GameEvent[] = []
 
   const snapshotOf = (s: GameState) => ({ state: s, derived: core.derive(s, DERIVE_CONTEXT) })
-  const { store, publish } = createSnapshotStore(snapshotOf(state))
+  const { store, publish } = createSnapshotStore(snapshotOf(state), reportError)
   let published = state
 
   // A failed core call may have advanced the generator past state.rng; rebuild it from the state.
@@ -86,15 +89,13 @@ export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeD
     if (queued.length === 0) return
     const events = queued
     queued = []
-    let failure: { error: unknown } | undefined
     for (const listener of [...eventListeners]) {
       try {
         listener(events)
       } catch (error) {
-        failure ??= { error }
+        reportError(error)
       }
     }
-    if (failure !== undefined) throw failure.error
   }
 
   const publishIfDue = (now: number, force: boolean) => {
@@ -107,7 +108,7 @@ export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeD
   }
 
   const settle = (now: number, force: boolean) => {
-    // Events go out even when a subscriber throws, and the first error still surfaces.
+    // Events go out even when snapshotOf throws (a core failure, which still surfaces).
     try {
       publishIfDue(now, force)
     } finally {
@@ -197,6 +198,12 @@ export const createRuntime = ({ core, platform, seed, state: initial }: RuntimeD
       guarded(() => core.apply(state, { type: 'setAttention', on: true }))
       settle(lastWake, true)
     },
-    stop: halt,
+    // Publishes what the throttle held back, so a stopped runtime does not leave the UI behind its
+    // state. A runtime that already failed (halt ran) publishes nothing: its state may be the cause.
+    stop: () => {
+      if (!running) return
+      halt()
+      settle(clock.monotonicNow(), true)
+    },
   }
 }

@@ -8,7 +8,7 @@ export type Store = {
 }
 
 // Listeners read the new snapshot through getSnapshot, as useSyncExternalStore-style hooks do.
-export const createSnapshotStore = (initial: Snapshot) => {
+export const createSnapshotStore = (initial: Snapshot, reportError: (error: unknown) => void) => {
   let snapshot = initial
   const listeners = new Set<() => void>()
   const store: Store = {
@@ -22,19 +22,18 @@ export const createSnapshotStore = (initial: Snapshot) => {
   }
   return {
     store,
-    // A throwing listener must not starve the others; the first error is rethrown afterwards.
+    // A throwing listener is reported, not rethrown: by now the snapshot is already published, so
+    // an exception would tell a dispatch caller that an applied action failed.
     publish: (next: Snapshot) => {
       snapshot = next
-      let failure: { error: unknown } | undefined
       for (const listener of [...listeners]) {
         if (!listeners.has(listener)) continue
         try {
           listener()
         } catch (error) {
-          failure ??= { error }
+          reportError(error)
         }
       }
-      if (failure !== undefined) throw failure.error
     },
   }
 }

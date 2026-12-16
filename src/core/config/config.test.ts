@@ -69,6 +69,24 @@ describe('createCore validation', () => {
     expect(failure(d).path).toBe('balance.CLICK_CAP')
   })
 
+  it('rejects NaN and Infinity in item and location numbers', () => {
+    const item = tinyConfig()
+    item.items[0]!.baseCost = Number.NaN
+    expect(failure(item).path).toBe('items.0.baseCost')
+    const output = tinyConfig()
+    output.items[0]!.baseOutput = Number.POSITIVE_INFINITY
+    expect(failure(output).path).toBe('items.0.baseOutput')
+    const location = tinyConfig()
+    location.regions[0]!.locations[0]!.rivalGrowthScale = Number.NaN
+    expect(failure(location).path).toBe('regions.0.locations.0.rivalGrowthScale')
+  })
+
+  it('rejects an override that makes a number NaN or Infinity', () => {
+    for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
+      expect(() => applyOverrides(tinyConfig(), { CLICK_CAP: bad })).toThrow(ConfigError)
+    }
+  })
+
   it('rejects a missing key', () => {
     const c: Record<string, unknown> = { ...tinyConfig().balance }
     delete c['START_CASH']
