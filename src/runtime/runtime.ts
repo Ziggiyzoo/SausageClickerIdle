@@ -1,4 +1,7 @@
-import { drainOutbox, restoreRng } from '../core/index.ts'
+import { add, fromNumber, isFinite, lt } from '../core/big/index.ts'
+import type { Big } from '../core/big/index.ts'
+import { GRILL_MASTER_ID, drainOutbox, restoreRng } from '../core/index.ts'
+import { deepFreeze } from '../core/state/freeze.ts'
 import type { Action, Core, DeriveContext, GameEvent, GameState } from '../core/index.ts'
 import type { Platform, Unsubscribe } from '../core/ports/index.ts'
 import { createSnapshotStore } from './store.ts'
@@ -15,7 +18,18 @@ export type RuntimeDeps = {
   readonly state?: GameState
 }
 
+// Dev builds only (architecture 10): none of this exists in core, and the runtime has it only when
+// __DEBUG__ is true. Every hook sets state.debugUsed.
+export type DebugHooks = {
+  // 'full' goes through core.step; 'offline' needs settleOffline (Epic 6) and throws until then.
+  skip(seconds: number, mode?: 'full' | 'offline'): void
+  grantCash(amount: Big): void
+  // An item id from config, or Grill Master's id.
+  setLevel(id: string, level: number): void
+}
+
 export type Runtime = Store & {
+  debugHooks?: DebugHooks
   dispatch(action: Action): void
   onEvents(listener: (events: readonly GameEvent[]) => void): Unsubscribe
   start(): void
@@ -193,8 +207,51 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     unsubscribe = []
   }
 
+  // Settles to now first, like dispatch, so a debug change lands on a current state.
+  const debugChange = (change: () => void) => {
+    const now = readClock()
+    advance(now, 'exact')
+    finishPending()
+    change()
+    settle(now, true)
+  }
+  const marked = (next: GameState): GameState => deepFreeze({ ...next, debugUsed: true, revision: next.revision + 1 })
+
+  const debugHooks: DebugHooks = {
+    skip: (seconds, mode = 'full') => {
+      if (mode === 'offline') throw new Error('offline skip needs settleOffline, which arrives with Epic 6')
+      if (!Number.isFinite(seconds) || seconds < 0)
+        throw new RangeError('skip needs a finite number of seconds, 0 or more')
+      debugChange(() => {
+        guarded(() => core.step(state, seconds, rng))
+        finishPending()
+        guarded(() => marked(state))
+      })
+    },
+    grantCash: (amount) => {
+      if (!isFinite(amount) || lt(amount, fromNumber(0)))
+        throw new RangeError('grantCash needs a finite amount, 0 or more')
+      debugChange(() => guarded(() => marked({ ...state, cash: add(state.cash, amount) })))
+    },
+    setLevel: (id, level) => {
+      const known = id === GRILL_MASTER_ID || core.config.items.some((item) => item.id === id)
+      if (!known) throw new RangeError(`unknown item id "${id}"`)
+      if (!Number.isInteger(level) || level < 0) throw new RangeError('setLevel needs a whole number, 0 or more')
+      debugChange(() =>
+        guarded(() =>
+          marked(
+            id === GRILL_MASTER_ID
+              ? { ...state, grillMaster: level }
+              : { ...state, owned: { ...state.owned, [id]: level } },
+          ),
+        ),
+      )
+    },
+  }
+
   return {
     ...store,
+    ...(__DEBUG__ ? { debugHooks } : {}),
     dispatch,
     onEvents: (listener) => {
       const entry = (events: readonly GameEvent[]) => listener(events)

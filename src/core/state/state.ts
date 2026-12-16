@@ -19,6 +19,7 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     clickTokenAt: 0,
     boundaries: [],
     rng: createRng(seed).snapshot(),
+    debugUsed: false,
     attention: false,
     outbox: [],
   })
@@ -60,4 +61,5 @@ export const serializeState = (state: GameState) => ({
   clicks: state.clicks,
   boundaries: state.boundaries.map((b) => ({ at: b.at, kind: b.kind })),
   rng: state.rng,
+  debugUsed: state.debugUsed,
 })

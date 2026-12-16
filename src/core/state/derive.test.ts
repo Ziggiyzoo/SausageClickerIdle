@@ -83,6 +83,7 @@ describe('derive memo key covers every state field derive reads', () => {
     'boundaries',
     'rng',
     'attention',
+    'debugUsed',
     'outbox',
   ]
 
