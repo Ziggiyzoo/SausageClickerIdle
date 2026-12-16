@@ -392,7 +392,7 @@ export const migrations: Record<number, (old: unknown) => unknown> = { 1: v1ToV2
 ## 10. Debug panel and build flags
 
 - Vite `define: { __DEBUG__: mode !== 'production' }`, plus a CI-only release build. `app/main.ts` does `if (__DEBUG__) await import('../debug')`, so a release build tree-shakes the whole directory.
-- **The debug panel does not live in `core`.** It cannot be a core action, because core ships in release. `runtime` exposes `debugHooks` (`replaceState`, `skip(seconds)`, `grantCash(Big)`, `setLevel`) only when `__DEBUG__` is true. `skip` goes through `settleOffline` (honest about caps) or `step` (full rate), selectable.
+- **The debug panel does not live in `core`.** It cannot be a core action, because core ships in release. `runtime` exposes `debugHooks` (`skip(seconds, mode)`, `grantCash(Big)`, `setLevel(id, level)`; built as Story 3.3, with no `replaceState`) only when `__DEBUG__` is true. `skip` goes through `settleOffline` (honest about caps) or `step` (full rate), selectable.
 - Any debug use sets `state.debugUsed = true`, which is saved and shown in diagnostics, so playtest feedback can be trusted or discounted.
 - **Release check:** `scripts/check-release-bundle.sh` builds with `--mode production` and fails if the output contains the sentinel `__SC_DEBUG_PANEL__` (a string inside the panel module). Runs in `make lint`.
 - Dev builds show a visible "DEBUG BUILD" strip.
