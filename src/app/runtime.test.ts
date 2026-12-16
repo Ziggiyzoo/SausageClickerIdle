@@ -563,3 +563,52 @@ describe('runtime with pending time and bad clocks', () => {
     expect(runtime.getSnapshot().state.time).toBeCloseTo(TICK, 9)
   })
 })
+
+describe('runtime clock guard at start, stop and creation', () => {
+  const bad = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY]
+  const unstarted = () => {
+    const platform = createMemoryPlatform()
+    const runtime = createRuntime({ core, platform, seed: 1, state: earning(), reportError: vi.fn() })
+    return { platform, runtime }
+  }
+
+  it.each(bad)('start with a clock reading of %s throws and requests no frame', (value) => {
+    const { runtime, platform } = unstarted()
+    vi.spyOn(platform.clock, 'monotonicNow').mockReturnValue(value)
+    expect(() => runtime.start()).toThrow(/clock/)
+    expect(platform.frames.pending()).toBe(0)
+  })
+
+  it.each(bad)('stop with a clock reading of %s throws but still publishes the held-back state', (value) => {
+    const platform = createMemoryPlatform()
+    const slow = { ...core, config: { ...core.config, balance: { ...core.config.balance, PUBLISH_MS: 60_000 } } }
+    const runtime = createRuntime({ core: slow, platform, seed: 1, state: earning(), reportError: vi.fn() })
+    runtime.start()
+    const before = runtime.getSnapshot()
+    platform.clock.advance(TICK_MS)
+    platform.frames.tick(platform.clock.monotonicNow())
+    expect(runtime.getSnapshot()).toBe(before)
+    vi.spyOn(platform.clock, 'monotonicNow').mockReturnValue(value)
+    expect(() => runtime.stop()).toThrow(/clock/)
+    expect(runtime.getSnapshot().state.time).toBeCloseTo(TICK, 9)
+    expect(platform.frames.pending()).toBe(0)
+  })
+
+  it.each(bad)('createRuntime with a first clock reading of %s throws', (value) => {
+    const platform = createMemoryPlatform()
+    vi.spyOn(platform.clock, 'monotonicNow').mockReturnValue(value)
+    expect(() => createRuntime({ core, platform, seed: 1, reportError: vi.fn() })).toThrow(/clock/)
+  })
+
+  it('dispatch runs at most 100 pending passes before it fails, and applies nothing', () => {
+    const applied = vi.fn(core.apply)
+    const stepper = vi.fn((s: GameState) => ({ ...s, pending: 1 }))
+    const { runtime } = setup({ step: stepper, apply: applied }, { ...earning(), pending: 1 })
+    stepper.mockClear()
+    applied.mockClear()
+    expect(() => runtime.dispatch({ type: 'click' })).toThrow(/pending/)
+    // One exact step for the elapsed gap (none here, the clock has not moved) plus 100 passes.
+    expect(stepper).toHaveBeenCalledTimes(100)
+    expect(applied).not.toHaveBeenCalled()
+  })
+})

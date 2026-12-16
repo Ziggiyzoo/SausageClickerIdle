@@ -203,9 +203,10 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     },
     start: () => {
       if (running) return
+      // Read first so a bad clock leaves nothing to unwind.
+      lastWake = readClock()
       running = true
       hidden = false
-      lastWake = readClock()
       lastPublish = lastWake
       accMs = 0
       unsubscribe = [
@@ -231,10 +232,18 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     },
     // Publishes what the throttle held back, so a stopped runtime does not leave the UI behind its
     // state. A runtime that already failed (halt ran) publishes nothing: its state may be the cause.
+    // On a bad clock it still publishes at the last good time, then rethrows: the state is sound.
     stop: () => {
       if (!running) return
       halt()
-      settle(readClock(), true)
+      let now: number
+      try {
+        now = finiteNow()
+      } catch (error) {
+        settle(lastWake, true)
+        throw error
+      }
+      settle(now, true)
     },
   }
 }
