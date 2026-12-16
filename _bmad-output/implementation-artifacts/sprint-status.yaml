@@ -29,13 +29,13 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-15-2026 12:00
+last_updated: 12-15-2026 23:27
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
 story_location: _bmad-output/implementation-artifacts
 development_status:
-  epic-1: in-progress
+  epic-1: done
   1-1-project-scaffold-and-quality-gates: done
   1-2-big-number-facade-and-codec: done
   1-3-config-schema-data-modules-and-validation: done
@@ -43,7 +43,7 @@ development_status:
   1-5-game-state-and-exact-stepping: done
   1-6-platform-ports-and-adapters: done
   1-7-runtime-loop-and-store: done
-  epic-1-retrospective: optional
+  epic-1-retrospective: done
 
   epic-2: backlog
   2-1-buy-items-and-earn-cash: backlog
@@ -121,3 +121,78 @@ development_status:
   10-7-performance-and-bundle-gates: backlog
   10-8-phase-1-exit-verification: backlog
   epic-10-retrospective: optional
+action_items:
+  - id: "epic-1-retro-item-1-confirm-or-revert-the-reworded-story-1-7"
+    epic: 1
+    action: "Confirm or revert the reworded Story 1.7 AC (state unchanged) in epics.md
+      and architecture 7.3"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
+  - id: "epic-1-retro-item-2-correct-the-stale-database-wording-in-th"
+    epic: 1
+    action: "Correct the stale database wording in the AGENTS.md Project commands
+      row, and reword Story 1.1 integration criterion to run smoke and e2e even if
+      one fails once the build passes"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
+  - id: "epic-1-retro-item-3-set-epic-1-to-done-in-sprint-status-yaml"
+    epic: 1
+    action: "Set epic-1 to done in sprint-status.yaml"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
+  - id: "epic-1-retro-item-4-add-a-failure-path-checklist-subscriber"
+    epic: 1
+    action: "Add a failure-path checklist (subscriber throws, step fails mid-loop,
+      stopped or restarted) to the story template or story spec"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
+  - id: "epic-1-retro-item-5-carry-the-story-1-7-runtime-open-items-i"
+    epic: 1
+    action: "Carry the Story 1.7 runtime open items into stories: fatal-error routing
+      and boot failure into Story 10.1, event consumer into Story 2.1, lifecycle test
+      gaps into a fix branch before Epic 2"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
+  - id: "epic-1-retro-item-6-add-a-browser-assertion-that-state-advan"
+    epic: 1
+    action: "Add a browser assertion that state advances, plus the Story 1.6 timer
+      and bfcache follow-ups, when the shell first binds to the runtime"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
+  - id: "epic-1-retro-item-7-add-a-windows-portability-check-so-gate"
+    epic: 1
+    action: "Add a Windows portability check so gate scripts run without sh before
+      a story closes"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
+  - id: "epic-1-retro-item-8-handle-latent-core-and-runtime-items-bef"
+    epic: 1
+    action: "Handle latent core and runtime items before the first boundary kind lands:
+      apply only when pending is 0, check handler invariants, guard non-finite clock
+      readings, reject duplicate override keys, wire BACKGROUND_MAX_GAP_SECONDS in
+      Story 6.2"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
+  - id: "epic-1-retro-item-9-test-make-lint-and-make-integration-thro"
+    epic: 1
+    action: "Test make lint and make integration through make, add a smoke.mjs test
+      against a fixture dist, and move the lint recipe into a Node script"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
+  - id: "epic-1-retro-item-10-keep-the-failing-test-first-definition-o"
+    epic: 1
+    action: "Keep the failing-test-first definition of done, and make it checkable:
+      for each new test, record the red run in the story file notes or commit the
+      failing test before the code"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
