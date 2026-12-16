@@ -3,6 +3,7 @@ import type { Big } from '../big/index.ts'
 import { GRILL_MASTER_ID } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { deepFreeze } from './freeze.ts'
+import { createMilestones } from './milestone.ts'
 import type { Derived, DeriveContext, GameState } from './types.ts'
 
 // Memoised on the revision counter, as the architecture says. The owned map's identity is part
@@ -11,6 +12,8 @@ import type { Derived, DeriveContext, GameState } from './types.ts'
 // per entitlements set, so step's internal context and the UI's do not evict each other.
 export const createDerive = (config: GameConfig) => {
   const growth = fromNumber(config.balance.ITEM_COST_GROWTH)
+  const milestones = createMilestones(config)
+  const bigGlobal = fromNumber(config.balance.MILESTONE_BIG_GLOBAL)
   const cache = new WeakMap<
     ReadonlySet<string>,
     { revision: number; owned: GameState['owned']; grillMaster: number; result: Derived }
@@ -26,16 +29,24 @@ export const createDerive = (config: GameConfig) => {
     )
       return hit.result
     let income: Big = ZERO
+    let bigReached = milestones.bigCount(state.grillMaster)
     const itemCosts: Record<string, Big> = {}
     for (const item of config.items) {
       const count = Object.hasOwn(state.owned, item.id) ? state.owned[item.id]! : 0
-      income = add(income, mul(fromNumber(count), fromNumber(item.baseOutput)))
+      bigReached += milestones.bigCount(count)
+      const output = mul(fromNumber(count), fromNumber(item.baseOutput))
+      income = add(income, mul(output, milestones.multiplier(count)))
       itemCosts[item.id] = mul(fromNumber(item.baseCost), pow(growth, count))
     }
     itemCosts[GRILL_MASTER_ID] = mul(fromNumber(config.balance.GRILL_MASTER_BASE_COST), pow(growth, state.grillMaster))
-    // Milestone multipliers join the flat part in Story 2.4.
-    const flat = config.balance.CLICK_FLAT * (1 + config.balance.CLICK_FLAT_PER_LEVEL * state.grillMaster)
-    const clickValue = add(fromNumber(flat), mul(income, fromNumber(config.balance.CLICK_INCOME_SHARE)))
+    // Each Big milestone, on any item or Grill Master, lifts all income. The click share below
+    // inherits it; the flat click part carries only Grill Master's own multiplier.
+    income = mul(income, pow(bigGlobal, bigReached))
+    const flat = mul(
+      fromNumber(config.balance.CLICK_FLAT * (1 + config.balance.CLICK_FLAT_PER_LEVEL * state.grillMaster)),
+      milestones.multiplier(state.grillMaster),
+    )
+    const clickValue = add(flat, mul(income, fromNumber(config.balance.CLICK_INCOME_SHARE)))
     // Timed effects join in a later epic; until then the cap is unscaled.
     const result = deepFreeze({ incomePerSecond: income, clickValue, clickCapMultiplier: 1, itemCosts })
     cache.set(ctx.entitlements, {

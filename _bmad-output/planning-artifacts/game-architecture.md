@@ -232,6 +232,11 @@ Consequences: any `dt` is valid, so the live loop (100 ms), the harness (seconds
 - Harness bots dispatch `{ type: 'clickBatch', count, window }`, which resolves through the same bucket: `count` clicks evenly spaced over the `window` seconds that end at `state.time` (step the window first, then dispatch). `count` is an integer up to 1,000,000; a bad payload throws `StateError`. A unit test asserts that a batch equals the same clicks dispatched one by one at evenly spaced times.
 - Enforced with a test that drives `apply` directly at 10,000 clicks per second for a simulated minute and asserts the counted total is at most `CLICK_CAP * 60 + CLICK_BURST`.
 
+### 6.4a Milestones (Story 2.4)
+
+- `core.milestones` derives a level's tier from `milestoneTiers` (only the highest applies) by level arithmetic. `derive` multiplies each item's output and Grill Master's flat click part by `MILESTONE_SMALL^nSmall * MILESTONE_BIG^nBig`, and all income by `MILESTONE_BIG_GLOBAL^(Big milestones across items and Grill Master)`. Huge levels add no multiplier until the signature effects (Story 2.5).
+- A buy that crosses a milestone emits `milestone` after `buy`, on the same revision bump, so income is recomputed at once.
+
 ### 6.5 Data and config
 
 - `data/*.ts` export typed objects (`satisfies GameConfig`). They are TypeScript, not JSON, because type checking catches a misspelt item ID at `tsc` time, and comments can record why a number is what it is. All tunables in GDD "Balance constants" live here.

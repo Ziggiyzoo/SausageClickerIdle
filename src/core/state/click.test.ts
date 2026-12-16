@@ -17,9 +17,9 @@ const clickValueAt = (level: number, income: number) =>
 
 describe('Story 2.2 acceptance: Grill Master', () => {
   it('AC1: derives clickValue from the Grill Master level and income', () => {
-    for (const level of [0, 1, 9, 120]) {
-      const s = make(0, level, { 'bun-tray': 10, 'condiment-station': 4 })
-      const income = 0.2 * 10 + 1.5 * 4
+    for (const level of [0, 1, 9]) {
+      const s = make(0, level, { 'bun-tray': 9, 'condiment-station': 4 })
+      const income = 0.2 * 9 + 1.5 * 4
       expect(toNumber(core.derive(s, ctx).clickValue)).toBeCloseTo(clickValueAt(level, income), 9)
     }
   })

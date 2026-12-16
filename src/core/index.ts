@@ -3,6 +3,7 @@ import type { GameConfig } from './config/index.ts'
 import { createApply } from './state/apply.ts'
 import { createDerive } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
+import { createMilestones } from './state/milestone.ts'
 import { initialState } from './state/state.ts'
 import { createStep } from './state/step.ts'
 import type { BoundaryHandler } from './state/step.ts'
@@ -33,6 +34,8 @@ export type Core = {
   readonly applyResult: ReturnType<typeof createApply>['applyResult']
   readonly step: ReturnType<typeof createStep>
   readonly derive: ReturnType<typeof createDerive>
+  // Tier and multiplier rules, for UI and harness; derive applies them.
+  readonly milestones: ReturnType<typeof createMilestones>
 }
 
 // No boundary kinds exist yet; the stories that add customers, events and boosts register theirs.
@@ -52,6 +55,7 @@ export const createCore = (input: unknown): Core => {
     applyResult,
     step: createStep(config, derive, BOUNDARY_HANDLERS),
     derive,
+    milestones: createMilestones(config),
   })
 }
 

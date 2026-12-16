@@ -11,8 +11,8 @@ const ctx = { entitlements: new Set<string>() }
 describe('derive', () => {
   it('computes income as owned count times base output, summed over items', () => {
     const derive = createDerive(config)
-    const s = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 10, 'condiment-station': 2 } })
-    expect(toNumber(derive(s, ctx).incomePerSecond)).toBeCloseTo(10 * 0.2 + 2 * 1.5, 12)
+    const s = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 9, 'condiment-station': 2 } })
+    expect(toNumber(derive(s, ctx).incomePerSecond)).toBeCloseTo(9 * 0.2 + 2 * 1.5, 12)
   })
 
   it('prices each item at baseCost times ITEM_COST_GROWTH to the owned count', () => {

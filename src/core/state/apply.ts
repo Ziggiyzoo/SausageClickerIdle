@@ -3,6 +3,7 @@ import { GRILL_MASTER_ID } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
 import { deepFreeze } from './freeze.ts'
+import { createMilestones } from './milestone.ts'
 import { bumpRevision, emit } from './state.ts'
 import type { Derived, DeriveContext, GameState } from './types.ts'
 
@@ -29,6 +30,7 @@ const TOKEN_EPSILON = 1e-9
 // The runtime has already stepped the core to now (architecture 7.1). Actions that draw from an
 // rng stream add the parameter with the story that needs it.
 export const createApply = (config: GameConfig, derive: (state: GameState, ctx: DeriveContext) => Derived) => {
+  const milestones = createMilestones(config)
   const known = new Set([...config.items.map((item) => item.id), GRILL_MASTER_ID])
 
   // A failed buy returns the same state object, so callers can test for "nothing happened" by identity.
@@ -44,7 +46,12 @@ export const createApply = (config: GameConfig, derive: (state: GameState, ctx: 
         ? { ...paid, grillMaster: state.grillMaster + 1 }
         : { ...paid, owned: { ...state.owned, [item]: level + 1 } },
     )
-    return { state: emit(bumpRevision(bought), { type: 'buy', at: state.time }), result: 'ok' }
+    // Same revision bump as the buy, so derive sees the new multiplier at once.
+    let next = emit(bumpRevision(bought), { type: 'buy', at: state.time })
+    const reached = item === GRILL_MASTER_ID ? state.grillMaster + 1 : level + 1
+    for (let i = milestones.crossed(reached - 1, reached); i > 0; i--)
+      next = emit(next, { type: 'milestone', at: state.time })
+    return { state: next, result: 'ok' }
   }
 
   // Counts `count` clicks at times from `first` in steps of `gap`, each needing a token. Returns the
