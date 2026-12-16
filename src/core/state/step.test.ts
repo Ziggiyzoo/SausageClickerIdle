@@ -173,6 +173,36 @@ describe('handler contract', () => {
     expect(toNumber(derive(s1, ctx).incomePerSecond)).toBeCloseTo(1.8, 12)
   })
 
+  it('rejects a handler that changes pending and names the kind', () => {
+    const stall: BoundaryHandler = (s) => deepFreeze({ ...s, pending: s.pending + 5 })
+    const step = createStep(config, derive, { stall })
+    const s = schedule(initialState(config, 1), { at: 1, kind: 'stall' })
+    expect(() => step(s, 2, createRng(1))).toThrow(/stall.*pending/)
+    expect(() => step(s, 2, createRng(1))).toThrow(StateError)
+  })
+
+  it('rejects a handler that leaves boundaries out of order and names the kind', () => {
+    const shuffle: BoundaryHandler = (s) =>
+      deepFreeze({
+        ...s,
+        boundaries: [
+          { at: 9, kind: 'x' },
+          { at: 3, kind: 'x' },
+        ],
+      })
+    const step = createStep(config, derive, { shuffle, x: marker })
+    const s = schedule(initialState(config, 1), { at: 1, kind: 'shuffle' })
+    expect(() => step(s, 2, createRng(1))).toThrow(/shuffle.*order/)
+    expect(() => step(s, 2, createRng(1))).toThrow(StateError)
+  })
+
+  it('accepts a handler that schedules a later boundary in order', () => {
+    const chain: BoundaryHandler = (s) => schedule(s, { at: s.time + 1, kind: 'marker' })
+    const step = createStep(config, derive, { chain, marker })
+    const s = schedule(initialState(config, 1), { at: 1, kind: 'chain' })
+    expect(step(s, 5, createRng(1)).boundaries).toEqual([])
+  })
+
   it('hands the handler a frozen state', () => {
     const poke: BoundaryHandler = (s) => {
       ;(s as { cash: unknown }).cash = 0
