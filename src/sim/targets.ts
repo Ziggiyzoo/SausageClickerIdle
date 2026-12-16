@@ -133,11 +133,15 @@ export const evaluate = (input: {
       const m = measure(target, input.facts, group)
       // The income curve is a check on a stage the run always makes when it finishes: a run that
       // did not is a failure, not an absence.
-      const noProducer =
-        target.measure !== 'incomeCurve' &&
-        ((target.stage !== null && !produced.has(target.stage)) || (m.actual === null && target.type !== 'check'))
-      if (noProducer) {
+      const stageAbsent = target.stage !== null && !produced.has(target.stage)
+      const nothingToCompare = target.stage === null && m.actual === null && target.type !== 'check'
+      if (target.measure !== 'incomeCurve' && (stageAbsent || nothingToCompare)) {
         results.push({ ...base, status: 'not-yet-available', actual: null, detail: 'no producer for this stage yet' })
+        continue
+      }
+      // The stage is there but gave no number: a producer bug, not an absence.
+      if (target.measure !== 'incomeCurve' && m.actual === null && target.type !== 'check' && m.failure === undefined) {
+        results.push({ ...base, status: 'fail', actual: null, detail: 'stage produced without a measurement' })
         continue
       }
       if (m.failure !== undefined) {
@@ -145,11 +149,15 @@ export const evaluate = (input: {
         continue
       }
       const ok = m.actual === null || within(m.actual, effective)
+      // JSON turns Infinity into null, which would hide the worst stall; report the largest finite number.
+      const unbounded = m.actual === Infinity
       results.push({
         ...base,
         status: ok ? 'pass' : 'fail',
-        actual: m.actual,
-        detail: ok ? '' : 'outside the effective bounds',
+        actual: unbounded ? Number.MAX_VALUE : m.actual,
+        detail: ok
+          ? ''
+          : `outside the effective bounds${unbounded ? ' (the previous stage had zero length, so the ratio is unbounded)' : ''}`,
       })
     }
   }

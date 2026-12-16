@@ -71,6 +71,30 @@ describe('phase 1 targets as data', () => {
   })
 })
 
+describe('range boundaries', () => {
+  const region = (sec: number) =>
+    result(run('active', facts({ stages: [stage('region', sec)] })), 'first-region-complete').status
+  it('widens first-region-complete by 10 percent each way for the active profile', () => {
+    expect(region(3240)).toBe('pass')
+    expect(region(3239)).toBe('fail')
+    expect(region(11880)).toBe('pass')
+    expect(region(11881)).toBe('fail')
+  })
+  const attain = (...durations: number[]) =>
+    result(
+      run('idle', facts({ stages: durations.map((d, i) => stage('location', 1000 * (i + 1), d)) })),
+      'location-attainable',
+    )
+  it('widens location-attainable by 10 percent and takes the longest arrival-to-win', () => {
+    const limit = Math.round(balance.LOCATION_MAX_SECONDS * 1.1)
+    expect(attain(limit).status).toBe('pass')
+    expect(attain(limit + 1).status).toBe('fail')
+    expect(attain(100, limit + 1).status).toBe('fail')
+    expect(attain(limit + 1, 100).status).toBe('fail')
+    expect(attain(100, limit).status).toBe('pass')
+  })
+})
+
 describe('tolerance and reporting', () => {
   const at = (sec: number) => run('active', facts({ stages: [stage('location', sec)] }))
   it('widens each bound outwards by 10 percent, relative', () => {
@@ -108,6 +132,7 @@ describe('not-yet-available stages and the Phase 1 exit (H-1)', () => {
     const r = run('active', facts())
     for (const id of ['first-location-win', 'first-region-complete', 'stall-ratio', 'dividend-band', 'move-on-delay'])
       expect(result(r, id).status).toBe('not-yet-available')
+    expect(result(run('idle', facts()), 'location-attainable').status).toBe('not-yet-available')
     expect(r.verdict).toBe('pass')
     expect(r.stageStatus.find((s) => s.kind === 'location')!.status).toBe('not-yet-available')
     expect(r.stageStatus.find((s) => s.kind === 'firstPurchase')!.status).toBe('reached')
@@ -158,10 +183,27 @@ describe('stall detection', () => {
     const r = run('active', facts({ stages: [stage('location', 100, 100), stage('region', 5000, 5000)] }))
     expect(result(r, 'stall-ratio').status).toBe('not-yet-available')
   })
+  it('keeps an unbounded ratio visible: a finite capped value that survives JSON, with a reason', () => {
+    const r = run('active', facts({ stages: [stage('location', 0, 0), stage('location', 50, 50)] }))
+    const t = JSON.parse(JSON.stringify(result(r, 'stall-ratio'))) as { actual: number; detail: string }
+    expect(t.actual).toBe(Number.MAX_VALUE)
+    expect(t.detail).toMatch(/zero length/)
+  })
   it('fails no-stall when the run did not finish in time', () => {
     const r = run('active', facts({ finished: false }))
     expect(result(r, 'no-stall').status).toBe('fail')
     expect(r.verdict).toBe('fail')
+  })
+})
+
+describe('a stage without a measurement', () => {
+  it('fails rather than reporting not-yet-available when the stage exists but carries no value', () => {
+    const r = result(run('active', facts({ stages: [stage('dividend', 1, 1)] })), 'dividend-band')
+    expect(r.status).toBe('fail')
+    expect(r.detail).toBe('stage produced without a measurement')
+  })
+  it('stays not-yet-available when the stage is absent', () => {
+    expect(result(run('active', facts()), 'dividend-band').status).toBe('not-yet-available')
   })
 })
 
