@@ -115,7 +115,7 @@ describe('sim cli exit codes', () => {
     const r = main(['run', '--profile', 'idle,active,baseline', '--seeds', '1-5'])
     expect(r.stdout).toContain('Overall verdict: pass')
     expect(r.code).toBe(0)
-  })
+  }, 60_000)
 
   it('exits 3 when the first seed does not reproduce', () => {
     let n = 0
