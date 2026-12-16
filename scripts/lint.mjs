@@ -5,7 +5,12 @@
 import { spawnSync } from 'node:child_process'
 
 // shell on Windows because npx is npx.cmd there; arguments are fixed literals.
-const run = (args) => spawnSync('npx', args, { stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1
+const run = (args) => {
+  const r = spawnSync('npx', args, { stdio: 'inherit', shell: process.platform === 'win32' })
+  // A failed spawn (ENOENT) has no status and would otherwise fail without a word.
+  if (r.error) console.error(`lint: could not run npx ${args[0]}: ${r.error.message}`)
+  return r.status ?? 1
+}
 
 const checks = [
   ['tsc', '--noEmit'],
