@@ -395,6 +395,9 @@ All values are placeholders and live in the balance config. Constants defined in
 | `GENERATED_BASE` | 1.15 | Multiplier per generated region |
 | `RIVAL_GROWTH` | 0.0004 per s, scaled per location in config by a factor of 1.0 to 1.5 | Rival approach rate |
 | `SIG_GM_COUNTER` | 2 | Grill Master signature: counter strength multiplier (owner decision 2026-12-12, placeholder) |
+| `SIG_GRIDDLE_SHARE` | 2 | Second Griddle signature: multiplier on `CLICK_INCOME_SHARE` |
+| `SIG_CONDIMENT_INTERVAL` | 0.5 | Condiment Station signature: customer interval multiplier |
+| `SIG_URN_EVENT` | 0.5 | Tea Urn signature: rival event duration and impact multiplier |
 | `AUTO_COUNTER_RATE` | 2 equivalent clicks per s | Auto-counter progress, counted as `AUTO_COUNTER_RATE * clickValue * counterStrength` per second, bypassing the click bucket (placeholder) |
 | `CUSTOMER_WEIGHT_CRITIC` / `CUSTOMER_WEIGHT_BULK` | 50 / 50 | Relative chance of each Phase 1 customer type (placeholder) |
 | `START_CASH` | 10 | Cash at the start of a game and of each location, enough for one Bun Tray so an idle player can start (D19) |

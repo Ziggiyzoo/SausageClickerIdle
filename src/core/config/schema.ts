@@ -34,6 +34,9 @@ const BALANCE_SPEC = {
   MILESTONE_BIG_GLOBAL: positive,
   SIG_BUN_GLOBAL: positive,
   SIG_GM_COUNTER: positive,
+  SIG_GRIDDLE_SHARE: positive,
+  SIG_CONDIMENT_INTERVAL: positive,
+  SIG_URN_EVENT: positive,
   AUTO_COUNTER_RATE: nonNeg,
   // Dividends, shares, dimensions
   DIVIDEND_UPGRADE_SECONDS: nonNeg,

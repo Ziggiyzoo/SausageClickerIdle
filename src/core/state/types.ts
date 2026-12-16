@@ -51,5 +51,11 @@ export type Derived = {
   readonly clickValue: Big
   // Scales the bucket's refill rate; effects that raise the cap (later epics) change it.
   readonly clickCapMultiplier: number
+  // Signature effects (Story 2.5): neutral 1 until level 1000. Customers (Epic 9), rival events
+  // and counters (Epic 4) apply them to their own base values.
+  readonly customerIntervalMultiplier: number
+  readonly eventDurationMultiplier: number
+  readonly eventImpactMultiplier: number
+  readonly counterStrength: number
   readonly itemCosts: Readonly<Record<string, Big>>
 }

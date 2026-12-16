@@ -1,7 +1,7 @@
 import type { GameConfig } from '../core/config/index.ts'
 
 // GDD "Items by region", regions 1 to 3. Costs and outputs are placeholders; the item cost
-// step is about x12 and the output step about x8. Signature effects arrive with Epic 2.
+// step is about x12 and the output step about x8. Signature effects are in core/state/signature.ts.
 export const items = [
   { id: 'bun-tray', name: 'Bun Tray', baseCost: 10, baseOutput: 0.2 },
   { id: 'condiment-station', name: 'Condiment Station', baseCost: 120, baseOutput: 1.5 },
