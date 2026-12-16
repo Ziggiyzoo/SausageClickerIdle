@@ -334,6 +334,17 @@ describe('overrides', () => {
     expect(e.detail).toMatch(/twice/)
   })
 
+  it('rejects a nested override and a dotted path that overlap', () => {
+    const nested = { balance: { CLICK_CAP: 1 } }
+    expect(() => applyOverrides(tinyConfig(), { ...nested, 'balance.CLICK_CAP': 2 })).toThrow(/twice/)
+    expect(() => applyOverrides(tinyConfig(), { 'balance.CLICK_CAP': 2, ...nested })).toThrow(/twice/)
+    expect(() => applyOverrides(tinyConfig(), { balance: { CLICK_CAP: 1 }, CLICK_CAP: 2 })).toThrow(/twice/)
+  })
+
+  it('accepts sibling paths that merely share a prefix', () => {
+    expect(() => applyOverrides(tinyConfig(), { CLICK_CAP: 5, CLICK_INCOME_SHARE: 0.5 })).not.toThrow()
+  })
+
   it('rejects a dotted path that leaves the config', () => {
     expect(() => applyOverrides(tinyConfig(), { 'items.9.baseCost': 1 })).toThrow(ConfigError)
   })
