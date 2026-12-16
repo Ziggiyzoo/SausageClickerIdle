@@ -46,6 +46,15 @@ conversation, before implementation starts. Do not invent requirements; ask.
   review: `gh pr edit <pr> --add-reviewer <owner>`, where the owner is the
   first `@` name in `.github/CODEOWNERS`. That request is how the owner learns
   a PR is ready.
+- In the agent sandbox `gh pr edit` fails with a GraphQL "Projects (classic)"
+  error. Use the REST API instead: `gh api -X PATCH repos/<repo>/pulls/<n> -F body=@<file>`
+  for the description and `gh api -X POST repos/<repo>/pulls/<n>/requested_reviewers -f 'reviewers[]=<owner>'`
+  for the review request. If `gh pr ready` fails the same way, use the
+  `markPullRequestReadyForReview` GraphQL mutation. Confirm the result with
+  `gh pr view <n> --json isDraft,reviewRequests`.
+- A BMAD review step must launch its independent reviewer subagents. The
+  reviewing agent's report states whether they ran. A solo review is recorded
+  as one in the PR and does not count as the independent review.
 - When blocked or waiting on a decision, say so in a comment that `@`s the
   owner. Do not leave work silently stalled.
 - Stay inside the story's scope. Anything else becomes a follow-up noted in
