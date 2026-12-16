@@ -12,6 +12,14 @@ const run = (args) => {
   return r.status ?? 1
 }
 
+// Builds for production and fails if the debug panel's sentinel is in the output (Story 3.3).
+// Through an npm script so it runs the same way everywhere; the script itself needs `sh`.
+const runNpm = (args) => {
+  const r = spawnSync('npm', args, { stdio: 'inherit', shell: process.platform === 'win32' })
+  if (r.error) console.error(`lint: could not run npm ${args[0]}: ${r.error.message}`)
+  return r.status ?? 1
+}
+
 const checks = [
   ['tsc', '--noEmit'],
   ['eslint', '.'],
@@ -21,4 +29,5 @@ const checks = [
 
 let rc = 0
 for (const args of checks) rc = run(args) || rc
+rc = runNpm(['run', 'check:release-bundle']) || rc
 process.exit(rc)
