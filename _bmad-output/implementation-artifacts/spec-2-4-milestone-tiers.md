@@ -2,8 +2,8 @@
 title: 'Story 2.4: Milestone tiers'
 type: 'feature'
 created: '2026-12-16'
-baseline_commit: 'b7f63ad'
-status: 'in-review'
+baseline_commit: 'b7f63ad8b1713f6784380f9ab23990f7aa4da2c1'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []

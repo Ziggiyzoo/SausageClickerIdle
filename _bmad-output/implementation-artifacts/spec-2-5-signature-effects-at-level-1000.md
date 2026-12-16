@@ -2,8 +2,8 @@
 title: 'Story 2.5: Signature effects at level 1000'
 type: 'feature'
 created: '2026-12-16'
-baseline_commit: '1c8cf55'
-status: 'in-review'
+baseline_commit: '1c8cf55df7ea8842f7cd08c2c8ec1a8966b434ca'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []

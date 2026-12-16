@@ -2,8 +2,8 @@
 title: 'Story 2.3: Core-enforced click cap'
 type: 'feature'
 created: '2026-12-16'
-baseline_commit: '22d5da1'
-status: 'in-review'
+baseline_commit: '22d5da126eabb93caa1d279f0e609ec40074afd0'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
