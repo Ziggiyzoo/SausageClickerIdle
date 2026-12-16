@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { h, render } from 'preact'
 import { createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
@@ -16,5 +17,7 @@ const runtime = createRuntime({
   seed: Date.now() >>> 0,
 })
 runtime.start()
+// Without this a hot reload leaves the old runtime's frame loop and lifecycle listeners running.
+import.meta.hot?.dispose(() => runtime.stop())
 
 render(h(App, null), root)

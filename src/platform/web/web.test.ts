@@ -35,6 +35,24 @@ describe('web platform bundle', () => {
   })
 })
 
+describe('web platform storage override', () => {
+  it('writes and reads through the injected store', async () => {
+    const data = new Map<string, string>()
+    const platform = createWebPlatform({
+      storage: {
+        getItem: (key) => data.get(key) ?? null,
+        setItem: (key, value) => void data.set(key, value),
+        removeItem: (key) => void data.delete(key),
+      },
+    })
+    await platform.storage.write('k', 'v')
+    expect(data.get('k')).toBe('v')
+    await expect(platform.storage.read('k')).resolves.toBe('v')
+    await platform.storage.remove('k')
+    expect(data.has('k')).toBe(false)
+  })
+})
+
 describe('web entitlements', () => {
   it('owns nothing', () => {
     expect(createWebEntitlements().owned('anything')).toBe(false)
@@ -128,6 +146,26 @@ describe('web FrameScheduler', () => {
       expect(cb).toHaveBeenCalledWith(16)
       vi.advanceTimersByTime(100)
       expect(cb).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('releases the interval timer when the last pending request is cancelled', () => {
+    vi.useFakeTimers()
+    try {
+      const frames = createWebFrameScheduler({
+        now: () => 0,
+        setInterval: (fn, ms) => setInterval(fn, ms) as unknown as number,
+        clearInterval: (id) => clearInterval(id),
+      })
+      const a = frames.request(() => undefined)
+      const b = frames.request(() => undefined)
+      expect(vi.getTimerCount()).toBe(1)
+      frames.cancel(a)
+      expect(vi.getTimerCount()).toBe(1)
+      frames.cancel(b)
+      expect(vi.getTimerCount()).toBe(0)
     } finally {
       vi.useRealTimers()
     }

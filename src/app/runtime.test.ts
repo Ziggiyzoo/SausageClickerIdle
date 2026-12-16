@@ -359,4 +359,44 @@ describe('runtime lifecycle', () => {
     platform.lifecycle.hide()
     expect(platform.timers.pending()).toBe(0)
   })
+
+  it('leaves exactly one wake-up scheduled when a subscriber hides and shows the page during a wake', () => {
+    const { platform, runtime, frame } = setup()
+    let reentered = false
+    runtime.subscribe(() => {
+      if (reentered) return
+      reentered = true
+      platform.lifecycle.hide()
+      platform.lifecycle.show()
+    })
+    frame(PUBLISH_MS)
+    expect(reentered).toBe(true)
+    expect(platform.frames.pending()).toBe(1)
+    expect(platform.timers.pending()).toBe(0)
+    expect(runtime.getSnapshot().state.attention).toBe(true)
+  })
+
+  it('start() after stop() drops the stopped gap and assumes visible', () => {
+    const { platform, runtime } = setup()
+    platform.lifecycle.hide()
+    runtime.stop()
+    platform.clock.advance(5000)
+    runtime.start()
+    expect(platform.timers.pending()).toBe(0)
+    expect(platform.frames.pending()).toBe(1)
+    expect(runtime.getSnapshot().state.attention).toBe(true)
+    platform.frames.tick(0)
+    expect(runtime.getSnapshot().state.time).toBeCloseTo(0, 6)
+  })
+
+  it('dispatch on a stopped runtime steps to now, applies, and schedules no wake-up', () => {
+    const { platform, runtime } = setup()
+    runtime.stop()
+    platform.clock.advance(2000)
+    runtime.dispatch({ type: 'setAttention', on: false })
+    expect(runtime.getSnapshot().state.attention).toBe(false)
+    expect(runtime.getSnapshot().state.time).toBeCloseTo(2, 6)
+    expect(platform.frames.pending()).toBe(0)
+    expect(platform.timers.pending()).toBe(0)
+  })
 })
