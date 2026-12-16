@@ -5,6 +5,8 @@ import type { Report } from './report.ts'
 
 const isRecord = (x: unknown): x is Record<string, unknown> => x !== null && typeof x === 'object' && !Array.isArray(x)
 
+const isCount = (x: unknown): boolean => x === null || (typeof x === 'number' && Number.isFinite(x))
+
 // `--out` writes an array of reports; a single report object is accepted too. Only the fields
 // compare reads are checked: a report is a file the user chose, not a trust boundary, but a wrong
 // file must give a usage error rather than a crash.
@@ -30,7 +32,11 @@ export const parseReports = (text: string, name: string): Report[] => {
       !Array.isArray(r.stages) ||
       !Array.isArray(r.samples) ||
       !Array.isArray(r.targets) ||
-      !isRecord(r.stats)
+      !isRecord(r.stats) ||
+      !r.stages.every(isRecord) ||
+      !r.targets.every(isRecord) ||
+      !isCount(r.stats.decisions) ||
+      !isCount(r.stats.clicks)
     )
       throw new UsageError(`${name} is not a harness report file`)
   }
@@ -41,7 +47,7 @@ const key = (r: Report) => `${r.meta.profile}\u0000${r.meta.seed}`
 const label = (r: Report) => `${r.meta.profile} seed ${r.meta.seed}`
 const cell = (v: string | number): string => String(v).replaceAll('|', '\\|').replace(/\r?\n/g, ' ')
 const row = (cells: readonly (string | number)[]) => `| ${cells.map(cell).join(' | ')} |`
-const num = (n: number | null): string => (n === null ? 'n/a' : String(Number(n.toPrecision(6))))
+const num = (n: number | null): string => (typeof n === 'number' ? String(Number(n.toPrecision(6))) : 'n/a')
 const change = (a: number | null, b: number | null): string => {
   if (a === null || b === null || !Number.isFinite(a) || !Number.isFinite(b)) return 'n/a'
   const d = b - a

@@ -100,6 +100,28 @@ describe('parseReports', () => {
     expect(() => parseReports(JSON.stringify([{ ...a, meta }]), 'x.json')).toThrow(UsageError)
   })
 
+  it('refuses hollow stats, stages and targets', () => {
+    const a = make('idle', 1) as unknown as Record<string, unknown>
+    const bad = [
+      { stats: {} },
+      { stats: { decisions: 'x', clicks: 1 } },
+      { stages: [null] },
+      { stages: [1] },
+      { targets: [null] },
+      { targets: ['x'] },
+    ]
+    for (const over of bad) {
+      const text = JSON.stringify([{ ...a, ...over }])
+      expect(() => parseReports(text, 'x.json'), text.slice(0, 80)).toThrow(UsageError)
+    }
+  })
+
+  it('shows n/a for a non-numeric metric rather than crashing', () => {
+    const a = make('idle', 1)
+    const b = { ...a, targets: a.targets.map((t) => ({ ...t, actual: 'x' as never })) }
+    expect(() => compareReports([a], [b])).not.toThrow()
+  })
+
   it.each(['not json', '{}', '[]', '[1]', '[{"reportVersion":2}]', 'null'])('refuses %s', (text) => {
     expect(() => parseReports(text, 'x.json')).toThrow(UsageError)
   })
