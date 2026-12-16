@@ -5,6 +5,8 @@ import * as v from 'valibot'
 const num = v.pipe(v.number(), v.finite())
 const nonNeg = v.pipe(num, v.minValue(0))
 const positive = v.pipe(num, v.minValue(Number.MIN_VALUE))
+// (0, 1]: positive and no larger than 1.
+const unitInterval = v.pipe(num, v.minValue(Number.MIN_VALUE), v.maxValue(1))
 const count = v.pipe(num, v.integer(), v.minValue(1))
 const prob = v.pipe(num, v.minValue(0), v.maxValue(1))
 // Grill Master is bought through the item purchase action under this id, so no item may take it.
@@ -35,8 +37,9 @@ const BALANCE_SPEC = {
   SIG_BUN_GLOBAL: positive,
   SIG_GM_COUNTER: positive,
   SIG_GRIDDLE_SHARE: positive,
-  SIG_CONDIMENT_INTERVAL: positive,
-  SIG_URN_EVENT: positive,
+  // Shrinking effects: above 1 they would lengthen the interval or event instead.
+  SIG_CONDIMENT_INTERVAL: unitInterval,
+  SIG_URN_EVENT: unitInterval,
   AUTO_COUNTER_RATE: nonNeg,
   // Dividends, shares, dimensions
   DIVIDEND_UPGRADE_SECONDS: nonNeg,
@@ -115,6 +118,10 @@ const RegionSchema = v.strictObject({
   itemIds: v.array(id),
   locations: v.pipe(v.array(LocationSchema), v.minLength(1)),
 })
+
+// Signature effects look these items up by id (core/state/signature.ts), so a missing one would
+// silently disable its effect.
+const SIGNATURE_ITEM_IDS = ['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn']
 
 const TierSchema = v.strictObject({ id, every: v.pipe(num, v.integer(), v.minValue(1)) })
 
@@ -210,6 +217,14 @@ export const ConfigSchema = v.pipe(
         ]),
       })
     })
+    const present = new Set(items.map((item) => item.id))
+    for (const sigId of SIGNATURE_ITEM_IDS) {
+      if (present.has(sigId)) continue
+      addIssue({
+        message: `missing signature item "${sigId}"`,
+        path: pathOf([{ key: 'items', value: items }]),
+      })
+    }
     const known = new Set(items.map((item) => item.id))
     const listed = new Set(regions.flatMap((r) => r.itemIds))
     items.forEach((item, i) => {
@@ -263,6 +278,11 @@ export const ConfigSchema = v.pipe(
       b.CUSTOMER_WEIGHT_CRITIC + b.CUSTOMER_WEIGHT_BULK > 0,
       'CUSTOMER_WEIGHT_CRITIC',
       'customer weights must not both be 0',
+    )
+    relation(
+      b.CLICK_INCOME_SHARE * b.SIG_GRIDDLE_SHARE <= 1,
+      'SIG_GRIDDLE_SHARE',
+      'times CLICK_INCOME_SHARE must not exceed 1, or a click would out-earn a second of income',
     )
     relation(
       b.INCOME_CURVE_FIRST_PURCHASE_S <= b.INCOME_CURVE_HORIZON_S,

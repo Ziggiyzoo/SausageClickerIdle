@@ -87,12 +87,14 @@ export const tinyConfig = (): GameConfig => ({
   items: [
     { id: 'bun-tray', name: 'Bun Tray', baseCost: 10, baseOutput: 0.2 },
     { id: 'condiment-station', name: 'Condiment Station', baseCost: 120, baseOutput: 1.5 },
+    { id: 'second-griddle', name: 'Second Griddle', baseCost: 1400, baseOutput: 12 },
+    { id: 'tea-urn', name: 'Tea Urn', baseCost: 16000, baseOutput: 95 },
   ],
   regions: [
     {
       id: 'village-fete',
       name: 'Village Fête',
-      itemIds: ['bun-tray', 'condiment-station'],
+      itemIds: ['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn'],
       locations: [{ id: 'parish-green', name: 'Parish Green', rivalGrowthScale: 1 }],
     },
   ],
