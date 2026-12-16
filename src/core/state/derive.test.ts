@@ -64,3 +64,44 @@ describe('derive', () => {
     expect(derive(s, other)).toBe(second)
   })
 })
+
+// Retro F15: derive memoises on revision, owned and grillMaster. `click` and a failed `buy` do
+// not bump the revision, which is right only while derive reads nothing they change. This fails
+// when derive reads a state field that is not in the key, or when a new GameState field has not
+// been classified here.
+describe('derive memo key covers every state field derive reads', () => {
+  const MEMO_KEY = ['revision', 'owned', 'grillMaster']
+  // Not read by derive: changing any of these must not change what derive returns.
+  const NOT_AN_INPUT = [
+    'seed',
+    'time',
+    'pending',
+    'cash',
+    'clicks',
+    'clickTokens',
+    'clickTokenAt',
+    'boundaries',
+    'rng',
+    'attention',
+    'outbox',
+  ]
+
+  it('every GameState field is either in the key or documented as not an input', () => {
+    const fields = Object.keys(initialState(config, 1)).sort()
+    expect([...MEMO_KEY, ...NOT_AN_INPUT].sort()).toEqual(fields)
+  })
+
+  it('derive reads only fields in the memo key', () => {
+    const read = new Set<string>()
+    const real = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 12 }, grillMaster: 3 })
+    const spy = new Proxy(real, {
+      get: (target, key, receiver) => {
+        if (typeof key === 'string') read.add(key)
+        return Reflect.get(target, key, receiver)
+      },
+    })
+    createDerive(config)(spy, ctx)
+    expect(read.size).toBeGreaterThan(0)
+    expect([...read].filter((k) => !MEMO_KEY.includes(k))).toEqual([])
+  })
+})

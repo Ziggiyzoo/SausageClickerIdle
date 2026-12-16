@@ -115,3 +115,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-5-signature-effects-at-level-1000.md`
   summary: Validate that the signature item ids (bun-tray, condiment-station, second-griddle, tea-urn) exist in config, and decide whether SIG_* values need bounds.
   evidence: Edge-case and blind reviewers; ids are fixed in core and a rename would silently disable an effect.
+
+## Deferred from: Epic 2 retrospective (2026-12-16)
+
+- source_spec: `_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md` (F3)
+  summary: Entitlements are still not threaded through `apply`, `step` and the runtime; three separate empty contexts remain (`NO_ENTITLEMENTS` in `apply.ts`, `STEP_CONTEXT` in `step.ts`, `DERIVE_CONTEXT` in `runtime.ts`).
+  evidence: No story reads entitlements yet, so nothing can disagree. Deferred unchanged. With the first story whose derived value reads them (Epic 5 or 9), pass one context through all three and add a test that `apply` and `derive` agree on cost. The memo-key guard in `derive.test.ts` (F15) already fails if `derive` reads a new state field without a key change; entitlements are keyed by Set identity.
