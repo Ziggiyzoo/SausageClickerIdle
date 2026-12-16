@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 
 // The e2e build is a debug build (vite --mode e2e, __DEBUG__ true), so the panel is present.
 // The production build's absence is checked by scripts/check-release-bundle.sh in `make lint`.
-type Probe = { time: number; debugUsed: boolean }
+type Probe = { time: number; debugUsed: boolean; grillMaster: number }
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
 const POLL = { timeout: 15_000 }
@@ -63,9 +63,12 @@ test('the panel works by keyboard alone', async ({ page }) => {
   await page.keyboard.press('Control+A')
   await page.keyboard.type('5')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('status')).toContainText('level 5')
-  expect((await probe(page)).debugUsed).toBe(true)
-  // Tab order follows the page, and each stop shows a focus indicator (WCAG 2.4.3, 2.4.7).
+  await expect(page.getByRole('status')).toContainText('Grill Master to level 5')
+  const after = await probe(page)
+  expect(after.debugUsed).toBe(true)
+  expect(after.grillMaster).toBe(5)
+  // Tab order follows the page, and each stop shows a focus indicator of at least 2 CSS px
+  // (WCAG 2.4.3, 2.4.7, 2.4.13).
   await page.getByLabel('Seconds').focus()
   const focused = () =>
     page.evaluate(() => {
@@ -73,15 +76,84 @@ test('the panel works by keyboard alone', async ({ page }) => {
       const style = getComputedStyle(el)
       return {
         label: el.labels?.[0]?.textContent?.trim() ?? el.textContent?.trim(),
-        outline: `${style.outlineStyle}:${style.outlineWidth}`,
+        outlineStyle: style.outlineStyle,
+        outlineWidth: parseFloat(style.outlineWidth),
       }
     })
-  for (const expected of ['Full rate', 'Skip', 'Amount', 'Grant']) {
+  for (const expected of ['Full rate', 'Skip', 'Amount', 'Grant', 'Item', 'Level', 'Set level']) {
     await page.keyboard.press('Tab')
     const now = await focused()
-    expect(now.label).toContain(expected)
-    expect(now.outline, expected).not.toMatch(/^none:|:0px$/)
+    expect(now.label, expected).toContain(expected)
+    expect(now.outlineStyle, expected).not.toBe('none')
+    expect(now.outlineWidth, expected).toBeGreaterThanOrEqual(2)
   }
+  // Reset highWater is disabled, so Tab leaves it out of the order.
+  await expect(page.getByRole('button', { name: 'Reset highWater' })).toBeDisabled()
+  await page.keyboard.press('Tab')
+  expect(await page.evaluate(() => document.activeElement?.closest('[data-sc-debug-panel]') ?? null)).toBeNull()
+})
+
+test('out-of-range and fractional input is refused by the panel, not by the browser form check', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  await page.getByLabel('Seconds').fill('-1')
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Not done:')
+  await page.getByLabel('Level').fill('1.5')
+  await page.getByRole('button', { name: 'Set level' }).click()
+  await expect(page.getByRole('status')).toContainText('Not done:')
+  expect((await probe(page)).debugUsed).toBe(false)
+})
+
+test('a repeated identical action is announced again, and success names the item', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  await page.getByLabel('Item').selectOption({ label: 'Grill Master' })
+  await page.getByLabel('Level').fill(' 7 ')
+  await page.getByRole('button', { name: 'Set level' }).click()
+  const status = page.getByRole('status')
+  await expect(status).toHaveText('Set Grill Master to level 7.')
+  const first = await status.locator('span').elementHandle()
+  await page.getByRole('button', { name: 'Set level' }).click()
+  await expect(status).toHaveText('Set Grill Master to level 7.')
+  // A live region only announces what is added, so the text must be a new node each time.
+  expect(await first?.evaluate((el) => el.isConnected)).toBe(false)
+})
+
+test('the skip mode radios are a named group with 44 px targets', async ({ page }) => {
+  await page.goto('/')
+  const group = page.getByRole('radiogroup', { name: 'Skip mode' })
+  await expect(group).toBeVisible(POLL)
+  await expect(group.getByRole('radio', { name: 'Full rate' })).toBeChecked()
+  for (const label of await group.locator('label').all()) {
+    expect((await label.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+  }
+})
+
+test('a debug panel that fails to load says so on the page', async ({ page }) => {
+  await page.route(/\/assets\/debug-.*\.js/, (route) => route.abort())
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('DEBUG PANEL FAILED', POLL)
+})
+
+test('text spacing set by the user (WCAG 1.4.12) neither clips text nor scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  await page.addStyleTag({
+    content:
+      '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }' +
+      ' p { margin-bottom: 2em !important }',
+  })
+  const result = await page.evaluate(() => {
+    const clipped = [...document.querySelectorAll('[data-sc-debug-panel] *')]
+      .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+      .filter((el) => el.clientWidth > 0 && !(el instanceof HTMLSelectElement) && !(el instanceof HTMLInputElement))
+      .map((el) => `${el.tagName} ${el.textContent?.slice(0, 20)}`)
+    return { clipped, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }
+  })
+  expect(result.clipped).toEqual([])
+  expect(result.overflow).toBeLessThanOrEqual(0)
 })
 
 test('the panel reflows at 320 CSS px without horizontal scrolling', async ({ page }) => {

@@ -28,7 +28,13 @@ if (import.meta.env.MODE === 'e2e') {
     configurable: true,
     value: () => {
       const { state } = runtime.getSnapshot()
-      return { time: state.time, revision: state.revision, attention: state.attention, debugUsed: state.debugUsed }
+      return {
+        time: state.time,
+        revision: state.revision,
+        attention: state.attention,
+        debugUsed: state.debugUsed,
+        grillMaster: state.grillMaster,
+      }
     },
   })
 }
@@ -41,5 +47,13 @@ if (__DEBUG__ && runtime.debugHooks) {
   const items = [{ id: GRILL_MASTER_ID, name: 'Grill Master' }, ...config.items.map(({ id, name }) => ({ id, name }))]
   import('../debug/index.ts')
     .then(({ mountDebugPanel }) => mountDebugPanel({ hooks, store: runtime, items }))
-    .catch((error: unknown) => console.error(error))
+    .catch((error: unknown) => {
+      console.error(error)
+      // A dev who sees no panel would otherwise not know why.
+      const banner = document.createElement('div')
+      banner.setAttribute('role', 'alert')
+      banner.textContent = 'DEBUG PANEL FAILED: see the console'
+      banner.style.cssText = 'background:#000;color:#fff;padding:8px;font-weight:bold;text-align:center'
+      document.body.prepend(banner)
+    })
 }

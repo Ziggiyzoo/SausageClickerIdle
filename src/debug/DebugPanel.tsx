@@ -1,5 +1,5 @@
-import { useEffect, useId, useState } from 'preact/hooks'
-import { fromString, isFinite } from '../core/big/index.ts'
+import { useEffect, useId, useRef, useState } from 'preact/hooks'
+import { parseCash, parseNumber } from './parse.ts'
 import type { DebugHooks, Store } from '../runtime/index.ts'
 
 // A string inside this module only. scripts/check-release-bundle.sh fails a production build that
@@ -17,13 +17,17 @@ const control = {
   boxSizing: 'border-box',
   maxWidth: '100%',
 } as const
+// outline-offset keeps the 3 px ring clear of the control; the browser default is 1 px, under the 2 px
+// that WCAG 2.4.13 asks for.
+const focusRing = '[data-sc-debug-panel] :focus-visible { outline: 3px solid #005fcc; outline-offset: 2px }'
+const radioLabel = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  gap: '4px',
+  minHeight: '44px',
+  boxSizing: 'border-box',
+} as const
 const row = { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', margin: '8px 0' } as const
-
-// Number('') is 0, so an empty field would otherwise run as a valid zero.
-const parseNumber = (text: string, what: string) => {
-  if (text.trim() === '') throw new RangeError(`enter ${what}`)
-  return Number(text)
-}
 
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -43,47 +47,55 @@ export function DebugPanel({ hooks, store, items }: Props) {
   const id = useId()
   const [message, setMessage] = useState('')
   const [used, setUsed] = useState(store.getSnapshot().state.debugUsed)
+  // A new count remounts the status text, so a repeated identical message is announced again.
+  const [count, setCount] = useState(0)
+  const secondsField = useRef<HTMLInputElement>(null)
+  const levelField = useRef<HTMLInputElement>(null)
   const [seconds, setSeconds] = useState('600')
   const [cash, setCash] = useState('1e6')
   const [itemId, setItemId] = useState(items[0]?.id ?? '')
   const [level, setLevel] = useState('10')
 
-  useEffect(() => store.subscribe(() => setUsed(store.getSnapshot().state.debugUsed)), [store])
+  useEffect(() => {
+    // The value may have changed between render and subscribe.
+    setUsed(store.getSnapshot().state.debugUsed)
+    return store.subscribe(() => setUsed(store.getSnapshot().state.debugUsed))
+  }, [store])
 
-  // A failure is announced in text that says what is wrong (WCAG 3.3.1); success says what was done.
-  const attempt = (done: string, action: () => void) => (event: Event) => {
+  // A failure is announced in text that says what is wrong (WCAG 3.3.1); success says what was done,
+  // from the values as parsed rather than the raw field text.
+  const attempt = (action: () => string) => (event: Event) => {
     event.preventDefault()
     try {
-      action()
-      setMessage(done)
+      setMessage(action())
     } catch (error) {
       setMessage(`Not done: ${messageOf(error)}`)
     }
-  }
-
-  const parseCash = () => {
-    if (!/^(\d+(\.\d+)?|\.\d+)(e\+?\d+)?$/i.test(cash.trim()))
-      throw new RangeError('enter a number such as 5000 or 1e9')
-    const amount = fromString(cash.trim())
-    if (!isFinite(amount)) throw new RangeError('that amount is too large')
-    return amount
+    setCount((n) => n + 1)
   }
 
   return (
     <section aria-labelledby={`${id}-h`} data-sc-debug-panel={SENTINEL} style={{ padding: '8px', maxWidth: '100%' }}>
+      <style>{focusRing}</style>
       <h2 id={`${id}-h`}>Debug panel</h2>
       <p>
         Using any control marks this run as debug-used (debugUsed: <strong>{used ? 'yes' : 'no'}</strong>).
       </p>
 
       <form
-        onSubmit={attempt(`Skipped ${seconds} seconds.`, () => hooks.skip(parseNumber(seconds, 'seconds'), 'full'))}
+        noValidate
+        onSubmit={attempt(() => {
+          const amount = parseNumber(seconds, 'seconds', secondsField.current?.validity.badInput)
+          hooks.skip(amount, 'full')
+          return `Skipped ${amount} seconds.`
+        })}
       >
         <fieldset style={{ minWidth: 0 }}>
           <legend>Skip time</legend>
           <div style={row}>
             <label for={`${id}-s`}>Seconds</label>
             <input
+              ref={secondsField}
               id={`${id}-s`}
               type="number"
               min="0"
@@ -93,25 +105,13 @@ export function DebugPanel({ hooks, store, items }: Props) {
               style={control}
             />
           </div>
-          <div style={row}>
-            <label>
-              <input
-                type="radio"
-                name={`${id}-mode`}
-                value="full"
-                checked
-                style={{ minHeight: '24px', minWidth: '24px' }}
-              />{' '}
+          <div role="radiogroup" aria-label="Skip mode" style={row}>
+            <label style={radioLabel}>
+              <input type="radio" name={`${id}-mode`} value="full" checked style={{ margin: 0 }} />
               Full rate
             </label>
-            <label>
-              <input
-                type="radio"
-                name={`${id}-mode`}
-                value="offline"
-                disabled
-                style={{ minHeight: '24px', minWidth: '24px' }}
-              />{' '}
+            <label style={radioLabel}>
+              <input type="radio" name={`${id}-mode`} value="offline" disabled style={{ margin: 0 }} />
               Offline (unavailable until Epic 6)
             </label>
           </div>
@@ -121,7 +121,14 @@ export function DebugPanel({ hooks, store, items }: Props) {
         </fieldset>
       </form>
 
-      <form onSubmit={attempt(`Granted ${cash} Cash.`, () => hooks.grantCash(parseCash()))}>
+      <form
+        noValidate
+        onSubmit={attempt(() => {
+          const amount = parseCash(cash)
+          hooks.grantCash(amount)
+          return `Granted ${cash.trim()} Cash.`
+        })}
+      >
         <fieldset style={{ minWidth: 0 }}>
           <legend>Grant Cash</legend>
           <div style={row}>
@@ -142,9 +149,13 @@ export function DebugPanel({ hooks, store, items }: Props) {
       </form>
 
       <form
-        onSubmit={attempt(`Set ${itemId} to level ${level}.`, () =>
-          hooks.setLevel(itemId, parseNumber(level, 'a level')),
-        )}
+        noValidate
+        onSubmit={attempt(() => {
+          const amount = parseNumber(level, 'the level', levelField.current?.validity.badInput)
+          hooks.setLevel(itemId, amount)
+          const name = items.find((item) => item.id === itemId)?.name ?? itemId
+          return `Set ${name} to level ${amount}.`
+        })}
       >
         <fieldset style={{ minWidth: 0 }}>
           <legend>Set item level</legend>
@@ -159,6 +170,7 @@ export function DebugPanel({ hooks, store, items }: Props) {
             </select>
             <label for={`${id}-l`}>Level</label>
             <input
+              ref={levelField}
               id={`${id}-l`}
               type="number"
               min="0"
@@ -167,7 +179,7 @@ export function DebugPanel({ hooks, store, items }: Props) {
               onInput={(e) => setLevel(e.currentTarget.value)}
               style={control}
             />
-            <button type="submit" style={control}>
+            <button type="submit" disabled={itemId === ''} style={control}>
               Set level
             </button>
           </div>
@@ -181,7 +193,9 @@ export function DebugPanel({ hooks, store, items }: Props) {
         <span id={`${id}-hw`}>Unavailable until the offline guard exists (Epic 6).</span>
       </div>
 
-      <p role="status">{message}</p>
+      <p role="status">
+        <span key={count}>{message}</span>
+      </p>
     </section>
   )
 }

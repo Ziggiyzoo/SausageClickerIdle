@@ -7,8 +7,11 @@ import type { DebugItem } from './DebugPanel.tsx'
 // goes above the app and the panel below it, both in normal flow so neither covers the game or a
 // focused control (WCAG 2.4.12).
 export function mountDebugPanel(deps: { hooks: DebugHooks; store: Store; items: readonly DebugItem[] }): void {
+  // A second mount (a hot reload re-running main) would stack a second panel with the same ids.
+  if (document.querySelector('[data-sc-debug-mount]')) return
   const strip = document.createElement('div')
   const panel = document.createElement('div')
+  panel.dataset.scDebugMount = ''
   document.body.prepend(strip)
   document.body.append(panel)
   render(h(DebugStrip, null), strip)
