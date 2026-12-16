@@ -36,7 +36,8 @@ export const createDerive = (config: GameConfig) => {
     // Milestone multipliers join the flat part in Story 2.4.
     const flat = config.balance.CLICK_FLAT * (1 + config.balance.CLICK_FLAT_PER_LEVEL * state.grillMaster)
     const clickValue = add(fromNumber(flat), mul(income, fromNumber(config.balance.CLICK_INCOME_SHARE)))
-    const result = deepFreeze({ incomePerSecond: income, clickValue, itemCosts })
+    // Timed effects join in a later epic; until then the cap is unscaled.
+    const result = deepFreeze({ incomePerSecond: income, clickValue, clickCapMultiplier: 1, itemCosts })
     cache.set(ctx.entitlements, {
       revision: state.revision,
       owned: state.owned,

@@ -90,3 +90,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-2-grill-master-click-item.md`
   summary: Validate `grillMaster` and `clicks` when saves load.
   evidence: A negative, fractional or NaN level gives a NaN cost; Story 7.1 owns untrusted save validation.
+
+## Deferred from: Story 2.3 (2026-12-16)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-3-core-enforced-click-cap.md`
+  summary: Story 7.1 must reset `clickTokenAt` to the loaded `time` and start a full bucket when loading a save.
+  evidence: The bucket is not saved; a stale `clickTokenAt` of 0 would only over-fill to `CLICK_BURST`, but should be explicit.
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-3-core-enforced-click-cap.md`
+  summary: Owner to confirm the `clickBatch` window direction (ends at `state.time`) and the 1,000,000 count bound.
+  evidence: The epic does not say which side of `state.time` the window lies on.

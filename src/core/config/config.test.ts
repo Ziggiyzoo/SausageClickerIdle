@@ -131,6 +131,7 @@ describe('range classes', () => {
     ['PUBLISH_MS', -1],
     ['BACKGROUND_MAX_GAP_SECONDS', 0],
     ['CLICK_CAP', 0],
+    ['CLICK_BURST', 0.5],
     ['ITEM_COST_GROWTH', 0],
     ['START_CASH', -1],
     ['DIVIDEND_CAP', 1.1],
@@ -325,7 +326,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('aea0b51d9bbb381a')
+    expect(configHash(tinyConfig())).toBe('559bf472186c1e33')
   })
 
   it('changes when any value changes', () => {

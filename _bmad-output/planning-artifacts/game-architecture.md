@@ -192,7 +192,7 @@ Seed §10 names storage, clock, RNG, ad provider and entitlements. The shell als
 const core = createCore(config)             // closure over the validated config
 core.step(state, dt, rng): GameState        // seed signature, config closed over
 core.apply(state, action, rng): GameState   // buy, click, moveOn, ascend, claim, ...
-core.applyResult(state, action): { state, result }   // same, plus why a buy changed nothing: 'ok' | 'insufficient' | 'unknown'
+core.applyResult(state, action): { state, result }   // same, plus why a buy changed nothing: 'ok' | 'insufficient' | 'unknown' | 'capped'
 core.derive(state, ctx): Derived            // income/s, share, costs; pure, memoised
 core.settleOffline(state, away): { state, summary }   // closed form, no RNG
 ```
@@ -225,11 +225,11 @@ Consequences: any `dt` is valid, so the live loop (100 ms), the harness (seconds
 
 ### 6.4 Click cap (D-10)
 
-- A token bucket on simulation time lives in state: `clicks.tokens`, refilling at `CLICK_CAP` per second up to `CLICK_BURST` (default 2, placeholder), so a cap of 15 per second cannot be spent as a 15-click burst after idling.
-- `apply({ type: 'click' })` first spends a token; with none, the click is ignored: no cash, no counter progress, no achievement count. The UI still plays feedback.
+- A token bucket on simulation time lives in state as `clickTokens` and `clickTokenAt` (flat fields beside the `clicks` counter, not saved; a loaded state restarts with a full bucket), refilling at `CLICK_CAP` per second up to `CLICK_BURST` (default 2, placeholder), so a cap of 15 per second cannot be spent as a 15-click burst after idling.
+- Refill is computed lazily from `state.time`, so `step` never touches the bucket. `apply({ type: 'click' })` first spends a token; with none, the click is ignored (`applyResult` reports `'capped'`, the state is the identical object): no cash, no counter progress, no achievement count. The UI still plays feedback.
 - **The runtime advances the core to "now" before applying a click**, so token accounting uses simulation time, not event arrival time. A held key and a script that fires 1000 events per second both produce at most `CLICK_CAP` counted clicks per second.
 - Click frenzy and the street performer's boost change `clickCapMultiplier` (a timed effect), read through `derive`.
-- Harness bots dispatch `{ type: 'clickBatch', count, window }`, which resolves through the same bucket. A unit test asserts that a batch equals the same clicks dispatched one by one at evenly spaced times.
+- Harness bots dispatch `{ type: 'clickBatch', count, window }`, which resolves through the same bucket: `count` clicks evenly spaced over the `window` seconds that end at `state.time` (step the window first, then dispatch). `count` is an integer up to 1,000,000; a bad payload throws `StateError`. A unit test asserts that a batch equals the same clicks dispatched one by one at evenly spaced times.
 - Enforced with a test that drives `apply` directly at 10,000 clicks per second for a simulated minute and asserts the counted total is at most `CLICK_CAP * 60 + CLICK_BURST`.
 
 ### 6.5 Data and config
