@@ -37,7 +37,9 @@ describe('Story 2.1 acceptance: buy', () => {
   })
 
   it('rejects a missing action with a StateError', () => {
-    expect(() => core.apply(s0, null as never)).toThrow('Invalid state operation')
+    for (const action of [null, undefined, 5, 'buy']) {
+      expect(() => core.apply(s0, action as never)).toThrow('Invalid state operation')
+    }
   })
 
   it('accumulates levels and raises the price across two buys', () => {
