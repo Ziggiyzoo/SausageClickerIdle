@@ -2,16 +2,16 @@
 // behaviour; this catches a build that emitted nothing usable.
 import { createServer } from 'node:http'
 import { readFile, readdir, stat } from 'node:fs/promises'
-import { extname, join, normalize, sep } from 'node:path'
+import { extname, join } from 'node:path'
+import { distFile } from './dist-path.mjs'
 
 const dist = join(process.cwd(), 'dist')
 const PROBE = '__sausageProbe'
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
 
 const server = createServer(async (req, res) => {
-  const path = normalize(new URL(req.url ?? '/', 'http://x').pathname)
-  const file = join(dist, path === '/' ? 'index.html' : path)
-  if (file !== dist && !file.startsWith(dist + sep)) return void res.writeHead(403).end()
+  const file = distFile(dist, new URL(req.url ?? '/', 'http://x').pathname)
+  if (file === undefined) return void res.writeHead(403).end()
   try {
     const body = await readFile(file)
     res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(body)
