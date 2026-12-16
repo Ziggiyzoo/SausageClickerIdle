@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createCore } from '../core/index.ts'
+import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport, toMarkdown } from './report.ts'
@@ -83,6 +83,26 @@ describe('report targets (Story 3.2)', () => {
     expect(curve.actual).toBe(r.stages[0]!.reachedAtSec)
     expect(r.stageStatus.find((s) => s.kind === 'location')!.status).toBe('not-yet-available')
     expect(r.stats.formulas.signatureEffects).toEqual({ count: 5, of: 5 })
+  })
+
+  it('follows balance overrides in the nominal and effective bounds', () => {
+    const tuned = createCore(applyOverrides(config, { INCOME_CURVE_FIRST_PURCHASE_S: 100, STALL_RATIO: 5 }))
+    const r = buildReport({
+      core: tuned,
+      profile: PROFILES.active!,
+      seed: 2,
+      phase: 1,
+      result: runOne(tuned, PROFILES.active!, 2, { endTime: 300 }),
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+    })
+    const curve = r.targets.find((t) => t.id === 'income-curve')!
+    expect(curve.nominal).toEqual({ max: 100 })
+    expect(curve.effective.max).toBeCloseTo(110, 9)
+    const stall = r.targets.find((t) => t.id === 'stall-ratio')!
+    expect(stall.nominal).toEqual({ max: 5 })
+    expect(stall.effective.max).toBeCloseTo(5.5, 9)
   })
 
   it('takes its verdict from the targets and keeps the reasons', () => {
