@@ -16,6 +16,7 @@ const report = () =>
     gameVersion: '0.0.0',
     nodeVersion: 'v26.0.0',
     phaseExit: false,
+    maxSimDays: 14,
   })
 
 describe('report', () => {
@@ -29,6 +30,8 @@ describe('report', () => {
       seed: 2,
       profile: 'active',
       phase: 1,
+      maxSimDays: 14,
+      phaseExit: false,
     })
     expect(r.stages.length).toBeGreaterThan(0)
     expect(r.samples.length).toBeGreaterThan(1)
@@ -85,6 +88,12 @@ describe('report targets (Story 3.2)', () => {
     expect(r.stats.formulas.signatureEffects).toEqual({ count: 5, of: 5 })
   })
 
+  it('records the run window and exit mode in meta', () => {
+    const r = report()
+    expect(r.meta.maxSimDays).toBe(14)
+    expect(r.meta.phaseExit).toBe(false)
+  })
+
   it('follows balance overrides in the nominal and effective bounds', () => {
     const tuned = createCore(applyOverrides(config, { INCOME_CURVE_FIRST_PURCHASE_S: 100, STALL_RATIO: 5 }))
     const r = buildReport({
@@ -96,6 +105,7 @@ describe('report targets (Story 3.2)', () => {
       gameVersion: '0.0.0',
       nodeVersion: 'v26.0.0',
       phaseExit: false,
+      maxSimDays: 14,
     })
     const curve = r.targets.find((t) => t.id === 'income-curve')!
     expect(curve.nominal).toEqual({ max: 100 })
@@ -115,6 +125,7 @@ describe('report targets (Story 3.2)', () => {
       gameVersion: '0.0.0',
       nodeVersion: 'v26.0.0',
       phaseExit: false,
+      maxSimDays: 14,
     })
     expect(r.verdict).toBe('fail')
     expect(r.reasons.join()).toMatch(/income-curve/)

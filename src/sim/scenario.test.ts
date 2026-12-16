@@ -26,6 +26,7 @@ const verdictFor = (profile: 'idle' | 'active', options: RunOptions = {}) => {
     gameVersion: '0.0.0',
     nodeVersion: process.version,
     phaseExit: false,
+    maxSimDays: 14,
   })
 }
 

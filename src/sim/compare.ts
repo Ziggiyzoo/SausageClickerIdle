@@ -67,8 +67,19 @@ const endIncome = (r: Report): number | null => {
 // Metrics are numbers (with a change) or labels (shown as old -> new when they differ).
 const metrics = (a: Report, b: Report): string[] => {
   const lines: string[] = []
+  const label2 = (name: string, x: string | number | boolean, y: string | number | boolean, how: string) =>
+    lines.push(row([a.meta.profile, a.meta.seed, name, String(x), String(y), how]))
+  if (a.meta.configHash !== b.meta.configHash) label2('config hash', a.meta.configHash, b.meta.configHash, 'changed')
+  if (a.meta.phaseExit !== b.meta.phaseExit) label2('phase exit', a.meta.phaseExit, b.meta.phaseExit, 'changed')
   const numeric = (name: string, x: number | null, y: number | null) =>
     lines.push(row([a.meta.profile, a.meta.seed, name, num(x), num(y), change(x, y)]))
+  if (a.meta.maxSimDays !== b.meta.maxSimDays)
+    label2(
+      'max sim days',
+      a.meta.maxSimDays,
+      b.meta.maxSimDays,
+      change(a.meta.maxSimDays ?? null, b.meta.maxSimDays ?? null),
+    )
   const first = (r: Report) => r.stages.find((s) => s.kind === 'firstPurchase')?.reachedAtSec ?? null
   numeric('first purchase (s)', first(a), first(b))
   numeric('end income (/s)', endIncome(a), endIncome(b))
@@ -81,7 +92,10 @@ const metrics = (a: Report, b: Report): string[] => {
     numeric(`target ${id}`, x?.actual ?? null, y?.actual ?? null)
     const from = x?.status ?? 'absent'
     const to = y?.status ?? 'absent'
-    if (from !== to) lines.push(row([a.meta.profile, a.meta.seed, `target ${id} status`, from, to, `${from} -> ${to}`]))
+    if (from !== to) {
+      const why = y?.detail ? `: ${y.detail}` : ''
+      lines.push(row([a.meta.profile, a.meta.seed, `target ${id} status`, from, to, `${from} -> ${to}${why}`]))
+    }
   }
   if (a.verdict !== b.verdict)
     lines.push(row([a.meta.profile, a.meta.seed, 'verdict', a.verdict, b.verdict, `${a.verdict} -> ${b.verdict}`]))
@@ -97,15 +111,26 @@ export const compareReports = (a: readonly Report[], b: readonly Report[]): stri
       throw new UsageError(
         `report version ${String(r.reportVersion)} cannot be compared (this harness writes ${REPORT_VERSION})`,
       )
+  // The last of a repeated profile and seed is the one compared.
   const byKey = new Map(b.map((r) => [key(r), r]))
+  const dupes = (side: string, list: readonly Report[]): string[] => {
+    const seen = new Set<string>()
+    const out = new Set<string>()
+    for (const r of list) (seen.has(key(r)) ? out : seen).add(key(r))
+    return [...out].map(
+      (k) => `Warning: ${side} holds ${label(list.find((r) => key(r) === k)!)} more than once; the last is compared.`,
+    )
+  }
   const lines = ['# Balance harness comparison', '']
   const a0 = a[0]!.meta
   const b0 = b[0]!.meta
   lines.push(`Config: ${a0.configHash} -> ${b0.configHash}`, `Game version: ${a0.gameVersion} -> ${b0.gameVersion}`)
+  lines.push(...dupes('A', a), ...dupes('B', b))
   lines.push(a0.node === b0.node ? `Node: ${a0.node}` : `Node: ${a0.node} -> ${b0.node} (not compared)`, '')
   lines.push(row(['Profile', 'Seed', 'Metric', 'A', 'B', 'Change']), row(['---', '---', '---', '---', '---', '---']))
   const matched = new Set<string>()
-  for (const r of a) {
+  const lastA = new Map(a.map((r) => [key(r), r]))
+  for (const r of lastA.values()) {
     const other = byKey.get(key(r))
     if (other === undefined) continue
     matched.add(key(r))

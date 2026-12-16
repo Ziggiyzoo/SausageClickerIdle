@@ -92,6 +92,7 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
       gameVersion: version,
       nodeVersion: process.version,
       phaseExit: args.phaseExit,
+      maxSimDays: args.maxSimDays,
     })
     return report
   }

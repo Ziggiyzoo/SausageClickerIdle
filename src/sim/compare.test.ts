@@ -19,6 +19,7 @@ const make = (profile: 'idle' | 'active', seed: number, node = 'v26.0.0'): Repor
     gameVersion: '0.0.0',
     nodeVersion: node,
     phaseExit: false,
+    maxSimDays: 14,
   })
 
 describe('compareReports', () => {
@@ -50,6 +51,33 @@ describe('compareReports', () => {
     }
     const text = compareReports([a], [b])
     expect(text).toContain('pass -> fail')
+  })
+
+  it('says why a target status changed', () => {
+    const a = make('idle', 1)
+    const b: Report = {
+      ...a,
+      targets: a.targets.map((t) =>
+        t.id === 'income-curve' ? { ...t, status: 'fail' as const, detail: 'no purchase was made' } : t,
+      ),
+    }
+    expect(compareReports([a], [b])).toContain('pass -> fail: no purchase was made')
+  })
+
+  it('warns when a file holds the same profile and seed twice', () => {
+    const a = make('idle', 1)
+    const text = compareReports([a, a], [a])
+    expect(text).toMatch(/Warning: A holds idle seed 1 more than once/)
+  })
+
+  it('compares the config hash, run window and exit mode per matched pair', () => {
+    const a = make('idle', 1)
+    const b: Report = { ...a, meta: { ...a.meta, configHash: 'beef', maxSimDays: 3, phaseExit: true } }
+    const text = compareReports([a], [b])
+    expect(text).toContain(`| idle | 1 | config hash | ${a.meta.configHash} | beef | changed |`)
+    expect(text).toContain('| idle | 1 | max sim days | 14 | 3 | -11 |')
+    expect(text).toContain('| idle | 1 | phase exit | false | true | changed |')
+    expect(compareReports([a], [a])).not.toContain('config hash')
   })
 
   it('lists runs present in only one file and compares by profile and seed', () => {

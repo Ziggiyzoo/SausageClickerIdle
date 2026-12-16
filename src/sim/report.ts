@@ -7,7 +7,8 @@ import { evaluate } from './targets.ts'
 import type { StageStatus, TargetResult } from './targets.ts'
 
 // Bump when a field changes meaning; `compare` refuses to mix versions.
-// 2: targets carry nominal and effective bounds; stageStatus, reasons and stats.formulas added.
+// 2: targets carry nominal and effective bounds; stageStatus, reasons and stats.formulas added;
+// meta carries maxSimDays and phaseExit. Version 2 is not yet released, so it absorbs these.
 export const REPORT_VERSION = 2
 
 export type Report = {
@@ -19,6 +20,8 @@ export type Report = {
     readonly seed: number
     readonly profile: string
     readonly phase: number
+    readonly maxSimDays: number
+    readonly phaseExit: boolean
   }
   readonly stages: readonly Stage[]
   readonly stageStatus: readonly StageStatus[]
@@ -40,6 +43,7 @@ export const buildReport = (input: {
   gameVersion: string
   nodeVersion: string
   phaseExit: boolean
+  maxSimDays: number
 }): Report => {
   const { result } = input
   const evaluation = evaluate({
@@ -63,6 +67,8 @@ export const buildReport = (input: {
       seed: input.seed,
       profile: input.profile.name,
       phase: input.phase,
+      maxSimDays: input.maxSimDays,
+      phaseExit: input.phaseExit,
     },
     stages: result.stages,
     stageStatus: evaluation.stageStatus,
