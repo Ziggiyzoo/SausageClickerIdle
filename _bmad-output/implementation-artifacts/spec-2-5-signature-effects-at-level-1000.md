@@ -71,6 +71,8 @@ Owner to confirm:
 - The fixture holds only two items; Griddle tests add the item.
 - The Bun factor applies to income, so it reaches the click share but not the flat click part, matching Story 2.4's global factor.
 
+- Epic 2 retro fix (`spec-epic-2-retro-fixes.md`, F14): config validation rejects a config missing `bun-tray`, `condiment-station`, `second-griddle` or `tea-urn` (path `items`), bounds `SIG_CONDIMENT_INTERVAL` and `SIG_URN_EVENT` to (0, 1], and requires `CLICK_INCOME_SHARE * SIG_GRIDDLE_SHARE <= 1`. The test fixture now holds all four items, so its pinned hash changed.
+
 ## Spec Change Log
 
 ## Review Triage Log

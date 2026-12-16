@@ -115,9 +115,19 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-5-signature-effects-at-level-1000.md`
   summary: Validate that the signature item ids (bun-tray, condiment-station, second-griddle, tea-urn) exist in config, and decide whether SIG_* values need bounds.
   evidence: Edge-case and blind reviewers; ids are fixed in core and a rename would silently disable an effect.
+  resolved: done in the Epic 2 retro fixes. Config validation requires the four ids and bounds `SIG_CONDIMENT_INTERVAL` and `SIG_URN_EVENT` to (0, 1] and `CLICK_INCOME_SHARE * SIG_GRIDDLE_SHARE` to at most 1. Upper bounds for the other keys still wait for the harness (Story 1.3 entry).
 
 ## Deferred from: Epic 2 retrospective (2026-12-16)
 
 - source_spec: `_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md` (F3)
   summary: Entitlements are still not threaded through `apply`, `step` and the runtime; three separate empty contexts remain (`NO_ENTITLEMENTS` in `apply.ts`, `STEP_CONTEXT` in `step.ts`, `DERIVE_CONTEXT` in `runtime.ts`).
   evidence: No story reads entitlements yet, so nothing can disagree. Deferred unchanged. With the first story whose derived value reads them (Epic 5 or 9), pass one context through all three and add a test that `apply` and `derive` agree on cost. The memo-key guard in `derive.test.ts` (F15) already fails if `derive` reads a new state field without a key change; entitlements are keyed by Set identity.
+- source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 6)
+  summary: A Playwright assertion that state advances once the shell is bound to the runtime is still missing.
+  evidence: Skipped in the Epic 2 retro fixes: the shell renders only a placeholder and exposes no snapshot. Add it with the first UI that shows runtime state (Epic 10), or a test-only hook stripped from production builds.
+- source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 7)
+  summary: Gates are not checked on Windows in CI.
+  evidence: Needs a `windows-latest` job in `.github/workflows/ci.yaml`, which agents may not edit. Proposed in the Epic 2 retro fixes PR for the owner.
+- source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 8)
+  summary: Remaining latent items: `BACKGROUND_MAX_GAP_SECONDS` handling (Story 6.2), handler invariants beyond "must not change time", and a handler that reschedules itself at the current time.
+  evidence: Done in the Epic 2 retro fixes: `dispatch` applies only at zero `pending`, non-finite clock readings halt the runtime, aliased override keys are rejected. The rest waits for the first boundary kind (Epic 4).

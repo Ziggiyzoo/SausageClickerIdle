@@ -73,6 +73,8 @@ context:
 - Deferred NaN item from Story 1.2: config rejects NaN and Infinity at the boundary. Story 1.5 still owns state.
 - No `.github/` change is needed.
 
+- Epic 2 retro fix (`spec-epic-2-retro-fixes.md`): `applyOverrides` now rejects two keys that name the same value (`CLICK_CAP` and `balance.CLICK_CAP`) with "override given twice".
+
 ## Verification
 
 **Commands:**
