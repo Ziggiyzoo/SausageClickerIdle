@@ -48,6 +48,15 @@ describe('scripts/check-release-bundle.sh', () => {
     expect(check(dir).status).toBe(1)
   })
 
+  it('counts a script reached only through a symlink as a built script', () => {
+    const dir = bundle({})
+    const target = mkdtempSync(join(tmpdir(), 'bundle-target-'))
+    dirs.push(target)
+    writeFileSync(join(target, 'app.js'), '1')
+    symlinkSync(target, join(dir, 'linked'), 'dir')
+    expect(check(dir).status).toBe(0)
+  })
+
   it('fails on a folder that does not exist or is empty, so a missing build cannot pass', () => {
     expect(check(join(tmpdir(), 'no-such-bundle-dir')).status).toBe(1)
     expect(check(bundle({})).status).toBe(1)
