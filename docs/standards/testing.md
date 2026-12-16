@@ -42,6 +42,8 @@ A product whose architecture records that it has no database may define
 - The architecture states that the product has no database, and the owner
   approves the exception in the PR that defines the targets.
 
+The golden balance report is a snapshot; regenerate it after an accepted balance change with `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5 --out tests/fixtures/reports/phase1.json`.
+
 ## Databases in CI
 
 - Service containers, created fresh per job and destroyed afterwards. Products with no database have none.

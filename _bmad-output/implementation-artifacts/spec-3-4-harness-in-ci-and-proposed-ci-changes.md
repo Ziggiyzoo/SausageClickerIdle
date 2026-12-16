@@ -64,7 +64,7 @@ context: []
 
 ## Workflow changes needed
 
-None required. `ci.yaml` already runs `make migrate seed integration` on Linux and Windows, uploads `reports/`, and the harness takes about 2 s, well inside the timeouts (30 min). Optional, cosmetic only: the comment in the `integration` job says "owner-approved exception needed", which is now decided (testing.md carries it); the owner may delete it.
+None required. `ci.yaml` already runs `make migrate seed integration` on Linux and Windows, uploads `reports/`, and the harness takes about 2 s, well inside the timeouts (30 min). Optional, cosmetic only: the comment in the `integration` job says "owner-approved exception needed", which is now decided (testing.md carries it); the owner may delete it (the comment is at about lines 63 to 65 of `ci.yaml`). `test-windows` also runs the harness through `make integration` and uploads `harness-report-windows`, so it needs no change either.
 
 ## Implementation Notes
 
