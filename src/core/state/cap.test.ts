@@ -52,7 +52,8 @@ describe('Story 2.3 acceptance: core-enforced click cap', () => {
     }
     expect(s.clicks).toBeLessThanOrEqual(b.CLICK_CAP * 60 + b.CLICK_BURST)
     expect(s.clicks).toBeGreaterThan(b.CLICK_CAP * 60 - 1)
-  })
+    // 600,000 core calls take about 2 s alone; the default 5 s timed out on a loaded CI runner.
+  }, 30_000)
 
   it('AC4: clickBatch equals the same clicks dispatched one by one at evenly spaced times', () => {
     const rng = createRng(1)
@@ -187,7 +188,7 @@ describe('clickCapMultiplier scales the token refill rate', () => {
     for (let i = 1; i <= 600_000; i++) s = doubled.apply(deepFreeze({ ...s, time: i / 10_000 }), click)
     expect(s.clicks).toBeLessThanOrEqual(2 * b.CLICK_CAP * 60 + b.CLICK_BURST)
     expect(s.clicks).toBeGreaterThan(2 * b.CLICK_CAP * 60 - 1)
-  })
+  }, 30_000)
 })
 
 // Spends `n` tokens at the state's own time.
