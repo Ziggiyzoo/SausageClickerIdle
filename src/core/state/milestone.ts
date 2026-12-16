@@ -35,7 +35,7 @@ export const createMilestones = (config: GameConfig) => {
       return level % smallEvery === 0 ? 'small' : null
     },
     counts,
-    // Huge levels add no multiplier here; signature effects arrive with Story 2.5.
+    // Huge adds no milestone multiplier; signature effects live in signature.ts.
     multiplier: (level: number): Big => {
       const c = counts(level)
       return c.small === 0 && c.big === 0 ? ONE : mul(pow(small, c.small), pow(big, c.big))

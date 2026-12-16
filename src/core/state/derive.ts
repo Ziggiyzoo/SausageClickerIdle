@@ -4,6 +4,7 @@ import { GRILL_MASTER_ID } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { deepFreeze } from './freeze.ts'
 import { createMilestones } from './milestone.ts'
+import { createSignatures } from './signature.ts'
 import type { Derived, DeriveContext, GameState } from './types.ts'
 
 // Memoised on the revision counter, as the architecture says. The owned map's identity is part
@@ -13,6 +14,7 @@ import type { Derived, DeriveContext, GameState } from './types.ts'
 export const createDerive = (config: GameConfig) => {
   const growth = fromNumber(config.balance.ITEM_COST_GROWTH)
   const milestones = createMilestones(config)
+  const signatures = createSignatures(config)
   const bigGlobal = fromNumber(config.balance.MILESTONE_BIG_GLOBAL)
   const cache = new WeakMap<
     ReadonlySet<string>,
@@ -39,16 +41,26 @@ export const createDerive = (config: GameConfig) => {
       itemCosts[item.id] = mul(fromNumber(item.baseCost), pow(growth, count))
     }
     itemCosts[GRILL_MASTER_ID] = mul(fromNumber(config.balance.GRILL_MASTER_BASE_COST), pow(growth, state.grillMaster))
-    // Each Big milestone, on any item or Grill Master, lifts all income. The click share below
-    // inherits it; the flat click part carries only Grill Master's own multiplier.
-    income = mul(income, pow(bigGlobal, bigReached))
+    // Each Big milestone, on any item or Grill Master, lifts all income, and so does Bun Tray's
+    // signature. The click share below inherits both; the flat click part carries only Grill Master's own multiplier.
+    const sig = signatures(state.owned, state.grillMaster)
+    income = mul(mul(income, pow(bigGlobal, bigReached)), sig.incomeMultiplier)
     const flat = mul(
       fromNumber(config.balance.CLICK_FLAT * (1 + config.balance.CLICK_FLAT_PER_LEVEL * state.grillMaster)),
       milestones.multiplier(state.grillMaster),
     )
-    const clickValue = add(flat, mul(income, fromNumber(config.balance.CLICK_INCOME_SHARE)))
+    const clickValue = add(flat, mul(income, fromNumber(config.balance.CLICK_INCOME_SHARE * sig.clickShareMultiplier)))
     // Timed effects join in a later epic; until then the cap is unscaled.
-    const result = deepFreeze({ incomePerSecond: income, clickValue, clickCapMultiplier: 1, itemCosts })
+    const result = deepFreeze({
+      incomePerSecond: income,
+      clickValue,
+      clickCapMultiplier: 1,
+      customerIntervalMultiplier: sig.customerIntervalMultiplier,
+      eventDurationMultiplier: sig.eventDurationMultiplier,
+      eventImpactMultiplier: sig.eventImpactMultiplier,
+      counterStrength: sig.counterStrength,
+      itemCosts,
+    })
     cache.set(ctx.entitlements, {
       revision: state.revision,
       owned: state.owned,

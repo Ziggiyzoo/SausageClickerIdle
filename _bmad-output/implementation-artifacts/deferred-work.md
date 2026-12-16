@@ -111,3 +111,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
   summary: `milestone` events carry no level or tier.
   evidence: Payloads are added by the consuming story (Phase 5 audio).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-5-signature-effects-at-level-1000.md`
+  summary: Validate that the signature item ids (bun-tray, condiment-station, second-griddle, tea-urn) exist in config, and decide whether SIG_* values need bounds.
+  evidence: Edge-case and blind reviewers; ids are fixed in core and a rename would silently disable an effect.

@@ -234,7 +234,7 @@ Consequences: any `dt` is valid, so the live loop (100 ms), the harness (seconds
 
 ### 6.4a Milestones (Story 2.4)
 
-- `core.milestones` derives a level's tier from `milestoneTiers` (only the highest applies) by level arithmetic. `derive` multiplies each item's output and Grill Master's flat click part by `MILESTONE_SMALL^nSmall * MILESTONE_BIG^nBig`, and all income by `MILESTONE_BIG_GLOBAL^(Big milestones across items and Grill Master)`. Huge levels add no multiplier until the signature effects (Story 2.5).
+- `core.milestones` derives a level's tier from `milestoneTiers` (only the highest applies) by level arithmetic. `derive` multiplies each item's output and Grill Master's flat click part by `MILESTONE_SMALL^nSmall * MILESTONE_BIG^nBig`, and all income by `MILESTONE_BIG_GLOBAL^(Big milestones across items and Grill Master)`. Huge adds no milestone multiplier; at level 1000 `signature.ts` switches on each item's signature (Bun Tray income, Second Griddle click share) and `Derived` exposes the neutral-1 multipliers for customer interval, rival event duration and impact, and `counterStrength`.
 - A buy that crosses a milestone emits `milestone` after `buy`, on the same revision bump, so income is recomputed at once.
 
 ### 6.5 Data and config
