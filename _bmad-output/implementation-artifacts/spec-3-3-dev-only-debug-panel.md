@@ -3,9 +3,9 @@ title: 'Story 3.3: Dev-only debug panel'
 type: 'feature'
 created: '2026-12-16'
 baseline_commit: '14a9d7b996a0b9edcdf6adb25a5f201f69746325'
-status: 'done'
+status: 'review'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -63,10 +63,10 @@ context: []
 - `debugUsed` is plain data in `GameState` (and `serializeState`); the only code that sets it is in `runtime`. A debug action settles to now, changes state, bumps `revision` and publishes at once. Skip runs `core.step` then clears `pending`.
 - Decisions the epic leaves open, simplest reading taken, owner to confirm:
   1. `scripts/check-release-bundle.sh` needs `sh`. `make lint` reaches it through `npm run check:release-bundle`; Windows needs Git's `sh` (the repo's other gates are Node scripts for portability). The script builds into a temp folder, so `dist/` is untouched.
-  2. "Set item level" includes Grill Master (id `grill-master`) as well as the eight items; levels are whole numbers of 0 or more; no upper bound.
+  2. "Set item level" includes Grill Master (id `grill-master`) as well as the eight items; levels are whole numbers from 0 to `MAX_DEBUG_LEVEL` (1e6); skip seconds are 0 to `MAX_DEBUG_SKIP_SECONDS` (1e9); the Cash exponent is capped at 6 digits. Owner to confirm caps versus unbounded.
   3. Grant Cash takes a plain or exponent number (`5000`, `1e9`); skip takes any finite seconds of 0 or more.
   4. Hooks are `skip(seconds, mode)`, `grantCash`, `setLevel`; the architecture's `replaceState` was not built (nothing needs it). Reset `highWater` has no hook yet: Epic 6 and 7 add `highWater`.
-  5. The panel sits below the app and the strip above it, in normal flow (no overlay), and uses no stylesheet, only inline styles.
+  5. The panel sits below the app and the strip above it, in normal flow (no overlay), and uses inline styles plus one `<style>` rule for the 3 px focus ring.
   6. `vitest.config.ts` runs tests as a debug build (`__DEBUG__` true).
 - Accessibility evidence: Playwright checks names, disabled controls with visible reasons, keyboard operation, focus outline present and 320 px reflow. axe-core is not a dependency yet, so no automated axe run; follow-up for the owner (new dependency).
 - CI Change needed: none. The bundle check runs inside `make lint`, which CI's `test` job already runs.
@@ -82,10 +82,19 @@ Three independent reviewers ran (blind hunter, edge case hunter, verification ga
 | Empty Seconds or Level field ran as 0 | medium, patched | `parseNumber` refuses empty; e2e test added |
 | grep error read as clean bundle; build with no scripts passed | medium, patched | exit codes handled; scan requires a `.js` file; fixture tests added |
 | Reset highWater reason not tied to the button | low, patched | `aria-describedby`; e2e asserts the description |
-| Failed `core.step` still marks `debugUsed` | false | `guarded` halts the runtime and rethrows, so `marked` never runs |
+| Failed `core.step` still marks `debugUsed` | patched (review 1 was wrong to call it false) | The old order stepped first, so a failed step left `debugUsed` false. `skip` now marks first, then steps; the publish is in a `finally`; tested with a throwing `core.step` |
 | Time can run backwards after skip | false | `advance` reads the monotonic clock gap, not `state.time` |
-| Hooks in `runtime` carry no sentinel, so the check proves only the panel is gone | maybe-false | Checked once by hand: production bundle has no `grantCash` text. Deferred. |
-| No upper bound on skip seconds or level (1e300) | low, deferred | debug only; one exact step, no loop; derive may go non-finite |
+| Hooks in `runtime` carry no sentinel | patched | `__SC_DEBUG_HOOKS__` sits in the hooks object; the script fails on either marker; fixtures per marker; a debug build was checked to contain it |
+| No upper bound on skip seconds or level | patched | caps and a finite-Cash check before commit; tests |
 | `debugUsed` has no loader or migration yet | defer | Story 7.1 owns loading; noted |
 | Double `revision` bump on skip | false | harmless: revision only needs to change |
 | `Full rate` radio is fixed, mode hard-coded | low | offline is unavailable; wire the mode with Epic 6 |
+
+### Review round 2 (patches applied)
+
+Items fixed: hooks marker and two-marker bundle check; 44 px radio targets (label `minHeight`); `noValidate` on all forms with e2e for `-1` and `1.5`; `debugUsed` marked before stepping and published in a `finally`; bounds; status text remounted per action and naming the item; `radiogroup` "Skip mode"; stronger keyboard e2e (3 px focus ring, level asserted via the probe's `grillMaster`); automated 1.4.12 text-spacing e2e; decimal-only `parseNumber` with `badInput` ("not a valid number"); `skip` rejects unknown modes; hooks refuse once the runtime is not running; `setLevel(id, 0)` deletes the entry; a source test that `src/core` has no debug code besides `debugUsed`; script uses `npx --no-install`, traps INT/TERM/HUP, scans `.js` and `.mjs` with `find -L`/`grep -R`; mount guard, effect resync, disabled Set level with no item, visible "DEBUG PANEL FAILED" banner (e2e by aborting the chunk).
+
+- The no-argument (build) path of `check-release-bundle.sh` runs in CI through `make lint` (`npm run check:release-bundle`); the fixture tests cover the folder-argument path.
+- Not re-derived after a level or Cash jump: `boundaries` and `clickTokenAt` (and milestone state) are not recomputed by `setLevel` or `grantCash`. Debug-only; owner to confirm whether they should be.
+- The mount guard in `src/debug/index.ts` has no automated test (no DOM environment in vitest); the e2e asserts exactly one panel.
+- Deferred: `debugUsed` loader (older saves load false; Story 7.1); axe-core (new dependency); porting the bundle check to Node; double `revision` bump on skip.

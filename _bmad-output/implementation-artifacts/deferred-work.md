@@ -165,14 +165,14 @@ Recorded 2026-12-16, from the owner.
 ## Deferred from: Story 3.3 (2026-12-16)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
-  summary: The release-bundle check scans for one sentinel that lives in the panel module only, so it does not prove the `runtime` debug hooks are tree-shaken.
-  evidence: Checked once by hand (production bundle has no `grantCash` text). Add a second marker in the hooks if the owner wants it enforced.
-- source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
-  summary: Debug `skip` seconds and `setLevel` level have no upper bound.
-  evidence: Dev builds only; a huge level can make derived income non-finite. Add bounds if it bites.
-- source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Wire `debugUsed` through the save loader and diagnostics, enable offline skip and reset `highWater`.
   evidence: Stories 6.x and 7.x provide `settleOffline`, `highWater`, the loader and diagnostics; the panel shows those controls disabled until then. An older save without `debugUsed` must load as false (Story 7.1).
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Run axe-core through Playwright on the panel and the app.
   evidence: The accessibility standard names axe-core in CI but it is not a dependency; adding one needs the owner's approval.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
+  summary: Port `scripts/check-release-bundle.sh` to Node so it needs no `sh` on Windows.
+  evidence: Owner to confirm (PR 35 question). The repo's other gates are Node scripts.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
+  summary: `skip` bumps `revision` twice (marking, then the step).
+  evidence: Harmless; revision only needs to change.
