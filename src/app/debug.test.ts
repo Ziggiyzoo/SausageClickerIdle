@@ -152,7 +152,7 @@ describe('runtime debug hooks', () => {
     expect(runtime.getSnapshot().state.debugUsed).toBe(true)
   })
 
-  it('refuses skip, setLevel and grantCash with an explicit message for an unknown mode', () => {
+  it('skip refuses a mode other than full or offline', () => {
     const { runtime } = setup()
     expect(() => hooksOf(runtime).skip(1, 'bogus' as 'full')).toThrow(/mode/)
     expect(runtime.getSnapshot().state.debugUsed).toBe(false)

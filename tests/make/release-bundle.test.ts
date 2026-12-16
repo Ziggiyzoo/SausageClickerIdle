@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -23,14 +23,29 @@ describe('scripts/check-release-bundle.sh', () => {
     expect(r.status).toBe(0)
   })
 
-  it('fails when the sentinel is in a script, naming the file', () => {
-    const r = check(bundle({ 'index.html': '<html></html>', 'assets/app.js': 'x="__SC_DEBUG_PANEL__"' }))
+  it.each(['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__'])('fails when %s is in a script, naming the file', (marker) => {
+    const r = check(bundle({ 'index.html': '<html></html>', 'assets/app.js': `x="${marker}"` }))
     expect(r.status).toBe(1)
     expect(r.stderr).toContain('app.js')
+    expect(r.stderr).toContain(marker)
   })
 
-  it('fails when the sentinel is in the html', () => {
-    expect(check(bundle({ 'index.html': '<p>__SC_DEBUG_PANEL__</p>', 'assets/app.js': '1' })).status).toBe(1)
+  it.each(['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__'])('fails when %s is in the html', (marker) => {
+    expect(check(bundle({ 'index.html': `<p>${marker}</p>`, 'assets/app.js': '1' })).status).toBe(1)
+  })
+
+  it('scans .mjs scripts too, and counts one as a built script', () => {
+    expect(check(bundle({ 'assets/app.mjs': 'x="__SC_DEBUG_HOOKS__"' })).status).toBe(1)
+    expect(check(bundle({ 'assets/app.mjs': '1' })).status).toBe(0)
+  })
+
+  it('follows symlinked folders', () => {
+    const dir = bundle({ 'assets/app.js': '1' })
+    const target = mkdtempSync(join(tmpdir(), 'bundle-target-'))
+    dirs.push(target)
+    writeFileSync(join(target, 'app.js'), 'x="__SC_DEBUG_HOOKS__"')
+    symlinkSync(target, join(dir, 'linked'), 'dir')
+    expect(check(dir).status).toBe(1)
   })
 
   it('fails on a folder that does not exist or is empty, so a missing build cannot pass', () => {
