@@ -26,8 +26,8 @@ export const parseSeeds = (text: string): number[] => {
     if (m === null) throw new UsageError(`--seeds must look like 1-5 or 1,3 (got "${text}")`)
     const from = Number(m[1])
     const to = m[2] === undefined ? from : Number(m[2])
-    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to)) throw new UsageError('--seeds values are too large')
     if (to < from) throw new UsageError(`--seeds range "${part}" runs backwards`)
+    // Also keeps every value a safe integer.
     if (to >= 2 ** 32) throw new UsageError('--seeds values must be below 2^32')
     if (seeds.length + (to - from + 1) > MAX_SEEDS) throw new UsageError(`--seeds allows at most ${MAX_SEEDS} seeds`)
     for (let s = from; s <= to; s++) seeds.push(s)
