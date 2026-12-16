@@ -3,7 +3,7 @@ title: 'Story 2.5: Signature effects at level 1000'
 type: 'feature'
 created: '2026-12-16'
 baseline_commit: '1c8cf55'
-status: 'done'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -37,7 +37,7 @@ context: []
 
 ## Code Map
 
-- `src/core/state/signature.ts` (new) -- `createSignatures(config)`: `active(id, level)`, threshold from the `huge` tier.
+- `src/core/state/signature.ts` (new) -- `createSignatures(config)` returns one function `(owned, grillMaster)` giving `{incomeMultiplier, clickShareMultiplier, customerIntervalMultiplier, eventDurationMultiplier, eventImpactMultiplier, counterStrength}`; threshold from the `huge` tier.
 - `src/core/state/derive.ts` -- applies Bun and Griddle effects; adds `customerIntervalMultiplier`, `eventDurationMultiplier`, `eventImpactMultiplier`, `counterStrength`.
 - `src/core/state/types.ts` -- `Derived` fields. `src/core/config/schema.ts`, `fixture.ts`, `src/data/balance.ts`, `data.test.ts`, GDD constants table -- new keys `SIG_GRIDDLE_SHARE` (2), `SIG_CONDIMENT_INTERVAL` (0.5), `SIG_URN_EVENT` (0.5).
 - `src/core/state/signature.test.ts` -- acceptance tests.

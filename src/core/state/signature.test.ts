@@ -33,8 +33,10 @@ describe('Story 2.5 acceptance: signature effects', () => {
     const base = core.derive(make({ 'bun-tray': 999, 'condiment-station': 5 }), ctx)
     const at = core.derive(make({ 'bun-tray': 1000, 'condiment-station': 5 }), ctx)
     const m = core.milestones
+    const out = (id: string) => core.config.items.find((i) => i.id === id)!.baseOutput
     const expected =
-      (1000 * 0.2 * toNumber(m.multiplier(1000)) + 5 * 1.5 * toNumber(m.multiplier(5))) *
+      (1000 * out('bun-tray') * toNumber(m.multiplier(1000)) +
+        5 * out('condiment-station') * toNumber(m.multiplier(5))) *
       b.MILESTONE_BIG_GLOBAL ** m.bigCount(1000) *
       b.SIG_BUN_GLOBAL
     expect(toNumber(at.incomePerSecond) / expected).toBeCloseTo(1, 9)
@@ -94,7 +96,7 @@ describe('Story 2.5 acceptance: signature effects', () => {
     const ratio = (c: typeof core, owned: Record<string, number>) =>
       toNumber(c.derive(deepFreeze({ ...s0, owned }), ctx).incomePerSecond)
     expect(ratio(tuned, { 'bun-tray': 1000 }) / ratio(createCore(withGriddle()), { 'bun-tray': 1000 })).toBeCloseTo(
-      3 / 1.5,
+      3 / b.SIG_BUN_GLOBAL,
       9,
     )
     const g = { 'second-griddle': 1000 }
@@ -105,7 +107,7 @@ describe('Story 2.5 acceptance: signature effects', () => {
     expect(share(tuned)).toBeCloseTo(b.CLICK_INCOME_SHARE * 4, 9)
   })
 
-  it('AC6: Bun Tray and Second Griddle apply once above 1000, and each effect is independent', () => {
+  it('AC6b: Bun Tray and Second Griddle apply once above 1000, and each effect is independent', () => {
     const at = (n: number) => d({ 'bun-tray': n })
     // Same level arithmetic at 1000 and 2000 differs only by milestones, so compare with the factor removed.
     const m = core.milestones
@@ -122,7 +124,15 @@ describe('Story 2.5 acceptance: signature effects', () => {
     expect(d({ 'condiment-station': 1001 }).customerIntervalMultiplier).toBe(0.5)
   })
 
-  it('AC7: the threshold follows the huge tier, not a literal', () => {
+  it('AC6c: Bun Tray and Second Griddle together compound: Bun income feeds the doubled click share', () => {
+    const x = d({ 'bun-tray': 1000, 'second-griddle': 1000 })
+    expect((toNumber(x.clickValue) - b.CLICK_FLAT) / toNumber(x.incomePerSecond)).toBeCloseTo(
+      b.CLICK_INCOME_SHARE * b.SIG_GRIDDLE_SHARE,
+      9,
+    )
+  })
+
+  it('AC7b: the threshold follows the huge tier, not a literal', () => {
     const cfg = withGriddle()
     const tiers = cfg.milestoneTiers.map((tier) => (tier.id === 'huge' ? { ...tier, every: 500 } : tier))
     const c = createCore({ ...cfg, milestoneTiers: tiers })
