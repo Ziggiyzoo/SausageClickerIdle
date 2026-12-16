@@ -2,14 +2,9 @@
 # documented no-ops that standard allows; every other target runs real checks.
 .PHONY: lint unit migrate seed integration
 
-# Run every check even if one fails, so one run shows every failure.
+# Runs every check even if one fails; the sequencing is in scripts/lint.mjs so it is portable.
 lint:
-	@rc=0; \
-	npx tsc --noEmit || rc=$$?; \
-	npx eslint . || rc=$$?; \
-	npx depcruise src --config .dependency-cruiser.cjs || rc=$$?; \
-	npx prettier --check . || rc=$$?; \
-	exit $$rc
+	@node scripts/lint.mjs
 
 unit:
 	npm test
