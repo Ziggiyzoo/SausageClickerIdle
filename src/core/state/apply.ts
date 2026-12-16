@@ -62,8 +62,9 @@ export const createApply = (config: GameConfig, derive: (state: GameState, ctx: 
     let at = state.clickTokenAt
     const times: number[] = []
     for (let i = 0; i < count; i++) {
-      // Time never runs backwards for the bucket, whatever the batch window reaches back to.
-      const t = Math.max(first + i * gap, at)
+      // Time never runs backwards for the bucket, whatever the batch window reaches back to, and
+      // float rounding in `first + i * gap` must not push a click past state.time.
+      const t = Math.min(Math.max(first + i * gap, at), Math.max(state.time, at))
       tokens = Math.min(CLICK_BURST, tokens + (t - at) * rate)
       at = t
       if (tokens >= 1 - TOKEN_EPSILON) {
@@ -80,7 +81,9 @@ export const createApply = (config: GameConfig, derive: (state: GameState, ctx: 
       clickTokens: tokens,
       clickTokenAt: at,
     })
-    return { state: times.reduce((s, t) => emit(s, { type: 'click', at: t }), base), result: 'ok' }
+    // One update for all events: emitting per click would copy and freeze the outbox each time.
+    const events = times.map((t) => ({ type: 'click' as const, at: t }))
+    return { state: deepFreeze({ ...base, outbox: [...base.outbox, ...events] }), result: 'ok' }
   }
 
   const click = (state: GameState) => clickTrain(state, 1, state.time, 0)

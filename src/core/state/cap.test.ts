@@ -97,6 +97,54 @@ describe('Story 2.3 acceptance: core-enforced click cap', () => {
     }
   })
 
+  it('a batch of 50,000 clicks runs in one pass, not quadratic time', () => {
+    const count = 50_000
+    const window = (2 * count) / b.CLICK_CAP
+    const idle = deepFreeze({ ...s0, time: window, clickTokenAt: 0 })
+    const out = core.apply(idle, { type: 'clickBatch', count, window })
+    expect(out.clicks).toBeGreaterThan(count / 2)
+    expect(out.outbox.length).toBe(out.clicks)
+    // The test timeout is the time bound: core code may not read a clock.
+  }, 1000)
+
+  it('a batch never stamps an event or the bucket after state.time', () => {
+    for (const time of [0.1 + 0.2, 1 / 3, 7.77, 123.456789, 1e6 + 0.1]) {
+      for (const [count, window] of [
+        [3, 0.1],
+        [7, 0.3],
+        [49, 0.7],
+        [1000, 1 / 3],
+        [13, 2.9],
+      ] as const) {
+        const s = deepFreeze({ ...s0, time, clickTokenAt: time - window })
+        const out = core.apply(s, { type: 'clickBatch', count, window })
+        for (const e of out.outbox) expect(e.at).toBeLessThanOrEqual(time)
+        expect(out.clickTokenAt).toBeLessThanOrEqual(time)
+      }
+    }
+  })
+
+  it('a batch window reaching before clickTokenAt counts nothing and returns the same state', () => {
+    const spent = deepFreeze({ ...counted0(deepFreeze({ ...s0, time: 10 }), b.CLICK_BURST), time: 10 })
+    expect(spent.clickTokenAt).toBe(10)
+    const out = core.applyResult(spent, { type: 'clickBatch', count: 50, window: 1000 })
+    expect(out.result).toBe('capped')
+    expect(out.state).toBe(spent)
+  })
+
+  it('clickTokenAt never decreases, even when it is ahead of state.time', () => {
+    const ahead = deepFreeze({ ...s0, time: 10, clickTokens: 0, clickTokenAt: 10.5 })
+    const out = core.applyResult(ahead, { type: 'clickBatch', count: 50, window: 1000 })
+    expect(out.result).toBe('capped')
+    expect(out.state.clickTokenAt).toBeGreaterThanOrEqual(10.5)
+    const full = deepFreeze({ ...ahead, clickTokens: b.CLICK_BURST })
+    const counted = core.apply(full, { type: 'clickBatch', count: 50, window: 1000 })
+    expect(counted.clicks).toBe(b.CLICK_BURST)
+    expect(counted.clickTokenAt).toBeGreaterThanOrEqual(10.5)
+    const single = core.apply(ahead, click)
+    expect(single.clickTokenAt).toBeGreaterThanOrEqual(10.5)
+  })
+
   it('AC6: clickCapMultiplier defaults to 1 and is read through derive', () => {
     expect(core.derive(s0, ctx).clickCapMultiplier).toBe(1)
   })

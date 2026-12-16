@@ -72,6 +72,9 @@ context: []
 |---|---|---|
 | Batch with window reaching before `clickTokenAt` | handled | Bucket time clamps to `max(t, at)` |
 | Huge batch count hangs core | patch | `MAX_BATCH` throws |
+| Quadratic cost in `clickTrain` (outbox copied and frozen per click; 8,000 clicks took 476 ms) | patch | Events built in one pass, one `deepFreeze`; 50,000-click test failed first (22.9 s), now under 1 s |
+| Last batch click lands a few ulps after `state.time` | patch | Click time clamped to `max(state.time, clickTokenAt)`; rounding test failed first (`clickTokenAt` 0.3000000000000001 > 0.30000000000000004) |
+| No test for a window reaching before `clickTokenAt` | patch | Tests added for capped identity and for `clickTokenAt` never decreasing; the second fails if the `Math.max(.., at)` clamp is removed |
 
 ## Verification
 
