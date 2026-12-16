@@ -4,6 +4,7 @@ persistent_facts = [
   "file:{project-root}/AGENTS.md",
   "file:{project-root}/docs/standards/testing.md",
   "file:{project-root}/docs/standards/security.md",
+  "file:{project-root}/docs/standards/failure-paths.md",
 ]
 # Owner prefers serial work over subagents; BMAD's review layers still run independently.
 implementation_handoff = """
