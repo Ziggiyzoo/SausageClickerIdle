@@ -56,7 +56,11 @@ const stallRatio = (stages: readonly Stage[]): number | null => {
   for (const kind of ['location', 'region']) {
     const list = ofKind(stages, kind)
     for (let i = 1; i < list.length; i++) {
-      const ratio = list[i]!.durationSec / list[i - 1]!.durationSec
+      const before = list[i - 1]!.durationSec
+      const now = list[i]!.durationSec
+      // A zero-length previous stage makes any longer stage a stall; two zero-length ones are no ratio.
+      const ratio = before > 0 ? now / before : now > 0 ? Infinity : null
+      if (ratio === null) continue
       if (worst === null || ratio > worst) worst = ratio
     }
   }
@@ -88,6 +92,7 @@ const measure = (target: Target, facts: RunFacts, group: string): Measured => {
       const first = ofKind(stages, 'firstPurchase')[0]
       const problems: string[] = []
       if (first === undefined) problems.push('no purchase was made')
+      if (ofKind(stages, 'incomeCurve').length === 0) problems.push('the run did not reach the horizon')
       if (!facts.incomeFinite) problems.push('income was not finite')
       if (!facts.incomeNonDecreasing) problems.push('income was not non-decreasing')
       for (const name of target.requiredFormulas?.[group] ?? []) {
@@ -155,7 +160,8 @@ export const evaluate = (input: {
   }))
   const reasons: string[] = []
   for (const r of results) if (r.status === 'fail') reasons.push(`target ${r.id} failed: ${r.detail}`)
-  if (input.phaseExit && group !== null)
+  // An exit run needs no target group: a profile with none must not pass it vacuously.
+  if (input.phaseExit)
     for (const s of stageStatus)
       if (s.requiredAtPhase1Exit && s.status === 'not-yet-available')
         reasons.push(`stage ${s.kind} is required at the Phase 1 exit and is not-yet-available (H-1)`)

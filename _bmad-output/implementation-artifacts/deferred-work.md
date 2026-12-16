@@ -152,3 +152,6 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: Producers for the location, region, dividend and move-on stages, and a real three-location scenario.
   evidence: Their targets are `not-yet-available` and fail only a `--phase-exit` run; Epics 4 and 5 add the producers. Epic 2 retro item 14: income-curve passes now; Bun and Second Griddle compounding (click value x2.68 at level 1000) is for the owner to judge.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
+  summary: `track()` in `sim/run.ts` flags any fall in income, which a timed effect expiring would trigger falsely; and `exercise.ts` assumes the four signature ids and the `huge` tier.
+  evidence: Review (edge-case hunter). No timed effects exist yet; the schema already requires the ids. Revisit with the first timed effect (Epic 4 events).

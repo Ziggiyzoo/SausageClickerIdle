@@ -140,6 +140,8 @@ export const toMarkdown = (reports: readonly Report[]): string => {
     '',
     '## Formulas exercised',
     '',
+    'Items, Grill Master and milestones are counted from play. Click cap and signature effects are probed on the real core (level 1000 is out of reach by play, R-02).',
+    '',
     row(['Profile', 'Seed', 'Items', 'Grill Master', 'Click cap', 'Milestones', 'Signature effects']),
     row(['---', '---', '---', '---', '---', '---', '---']),
   )

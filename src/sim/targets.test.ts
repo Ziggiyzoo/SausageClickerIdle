@@ -62,7 +62,7 @@ describe('phase 1 targets as data', () => {
   })
 
   it('has no target value as a literal in src/sim', () => {
-    const literals = [300, 900, 1800, 10800, 21600, 0.44, 0.81, 3.3]
+    const literals = [300, 900, 1800, 10800, 21600, 0.09, 0.4, 0.44, 0.81, 0.9, 3.3, 66]
     for (const file of readdirSync(new URL('.', import.meta.url))) {
       if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue
       const code = readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '')
@@ -122,6 +122,11 @@ describe('not-yet-available stages and the Phase 1 exit (H-1)', () => {
     const r = run('active', facts(), true)
     expect(r.reasons.join('\n')).not.toMatch(/milestone1000/)
   })
+  it('fails an exit run for a profile that has no targets, so it cannot pass vacuously', () => {
+    const r = run('longRun', facts(), true)
+    expect(r.verdict).toBe('fail')
+    expect(r.reasons.join('\n')).toMatch(/location.*not-yet-available/)
+  })
   it('passes the exit run when every required stage exists', () => {
     const value = (kind: string) => (kind === 'dividend' ? 0.2 : kind === 'moveOn' ? 1 : undefined)
     const at = (kind: string) => (kind === 'firstPurchase' ? 0 : kind === 'region' ? 5000 : 600)
@@ -145,6 +150,10 @@ describe('stall detection', () => {
   it('passes at the effective ratio of 3.3', () => {
     expect(result(run('active', facts({ stages: locs(100, 330) })), 'stall-ratio').status).toBe('pass')
   })
+  it('treats a zero-length previous stage as a stall rather than hiding it', () => {
+    const r = run('active', facts({ stages: [stage('location', 0, 0), stage('location', 50, 50)] }))
+    expect(result(r, 'stall-ratio').status).toBe('fail')
+  })
   it('compares like with like: a region is not compared with a location', () => {
     const r = run('active', facts({ stages: [stage('location', 100, 100), stage('region', 5000, 5000)] }))
     expect(result(r, 'stall-ratio').status).toBe('not-yet-available')
@@ -165,6 +174,11 @@ describe('income-curve target', () => {
     const at = (s: number) => run('idle', facts({ stages: [stage('firstPurchase', s), stage('incomeCurve', 3600)] }))
     expect(result(at(66), 'income-curve').status).toBe('pass')
     expect(result(at(67), 'income-curve').status).toBe('fail')
+  })
+  it('fails a run that never reached the horizon, even with a first purchase', () => {
+    const r = run('idle', facts({ stages: [stage('firstPurchase', 0)] }))
+    expect(result(r, 'income-curve').status).toBe('fail')
+    expect(result(r, 'income-curve').detail).toMatch(/horizon/)
   })
   it('fails without a first purchase, with falling or non-finite income', () => {
     expect(result(run('idle', facts({ stages: [stage('incomeCurve', 3600)] })), 'income-curve').status).toBe('fail')

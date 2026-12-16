@@ -46,7 +46,13 @@ const clickCap = (core: Core): FormulaCount => {
   return count(counted > 0 && counted < asked ? 1 : 0, 1)
 }
 
-export const probeFormulas = (core: Core): { clickCap: FormulaCount; signatureEffects: FormulaCount } => ({
-  clickCap: clickCap(core),
-  signatureEffects: signatureEffects(core),
-})
+// The result depends only on the core, so a multi-seed run probes once.
+const cache = new WeakMap<Core, { clickCap: FormulaCount; signatureEffects: FormulaCount }>()
+export const probeFormulas = (core: Core): { clickCap: FormulaCount; signatureEffects: FormulaCount } => {
+  let hit = cache.get(core)
+  if (hit === undefined) {
+    hit = { clickCap: clickCap(core), signatureEffects: signatureEffects(core) }
+    cache.set(core, hit)
+  }
+  return hit
+}

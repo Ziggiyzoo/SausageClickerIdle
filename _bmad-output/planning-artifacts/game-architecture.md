@@ -494,7 +494,7 @@ Built in Story 3.2 as `reportVersion` 2: `targets` carry `nominal`, `effective`,
 
 ```jsonc
 {
-  "reportVersion": 1,
+  "reportVersion": 2,
   "meta": { "gameVersion", "configHash", "node", "seed", "profile", "phase", "startedAt" },
   "stages": [ { "kind": "firstPurchase|location|region|dimension", "id": "1.2",
                 "reachedAtSec": 812.4, "durationSec": 400.1, "ratioToPrevious": 1.4 } ],

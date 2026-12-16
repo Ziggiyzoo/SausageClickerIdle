@@ -77,3 +77,24 @@ context: []
 ## Spec Change Log
 
 ## Review Triage Log
+
+Three independent subagent layers ran together (blind hunter, edge-case hunter, verification-gap); no solo review. Verdicts are mine.
+
+| Finding | Verdict | Route | Evidence |
+|---|---|---|---|
+| `--phase-exit` passes vacuously for a profile with no target group (longRun) | medium | patched | test red when the group condition is restored |
+| `parseReports` lets a version 2 file without `stages`, `verdict` or config hash through; `compareReports([], x)` crashes | medium | patched | tests, mutation-checked |
+| Zero-length previous stage gives NaN or Infinity ratio | low | patched | zero-duration test |
+| Income-curve passes a run that never reached the horizon | low | patched | test; `no-stall` also fails it |
+| `incomeFinite` never observed false through `runOne` | medium | patched | test shows `runOne` throws on non-finite income (sampling refuses it, exit 3); the flag stays as a defence |
+| `compare` end income and target deltas not asserted | medium | patched | row asserted in full |
+| Click cap and signature effects probed, not played; report said "exercised" | medium | patched | note in Markdown; spec notes say so |
+| Probe rebuilds five cores per run | low | patched | cached per core |
+| `architecture.md` 13.5 JSON example says version 1; profile comment overstates `longRun`/`moveOnDelaySeconds` | low | patched | edited |
+| Literal guard checks few values | low | patched | list extended |
+| Probe assumes the four signature ids and `huge` tier exist; a custom config could crash it | low | deferred | the schema already requires the ids; the harness only runs shipped or validated configs |
+| `track()` would flag a timed effect expiring as falling income | maybe-false | deferred | no timed effects exist; revisit with the first one (Epic 4 events) |
+| `no-stall` cannot fail at defaults (14 days over a 1 hour window) | low | false | by the AC: it fails only past `--max-sim-days`; becomes meaningful with the region stage |
+| A `--set STALL_RATIO=100` loosens a target silently | low | false | nominal and effective bounds are printed from the overridden values and `configHash` changes |
+| `compare` refuses same-old-version files; ignores formula counts; duplicate keys collapse; `.5` days refused | low | rejected | refusing other versions is the stated contract; the rest is cosmetic with no named harm |
+| Fail rows omit `detail` in the Targets table | low | rejected | the Failures section carries it |

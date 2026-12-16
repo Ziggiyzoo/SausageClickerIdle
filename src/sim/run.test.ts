@@ -213,6 +213,18 @@ describe('runOne facts for the targets (Story 3.2)', () => {
     expect(runOne(falling, PROFILES.idle!, 1, { endTime: 200 }).incomeNonDecreasing).toBe(false)
   })
 
+  it('does not carry on with income that is not finite', () => {
+    const blown: Core = {
+      ...core,
+      derive: (state, ctx) => {
+        const d = core.derive(state, ctx)
+        return state.time > 50 ? { ...d, incomePerSecond: fromString('NaN') } : d
+      },
+    }
+    // A non-finite income cannot be sampled (encodeBig refuses it), so the run throws and the CLI exits 3.
+    expect(() => runOne(blown, PROFILES.idle!, 1, { endTime: 200 })).toThrow(/not finite/)
+  })
+
   it('takes a replacement policy, and a policy that never buys leaves no first purchase', () => {
     const r = runOne(core, PROFILES.idle!, 1, { endTime: 100, policy: () => null })
     expect(r.stages).toEqual([

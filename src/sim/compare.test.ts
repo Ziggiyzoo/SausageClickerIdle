@@ -34,7 +34,10 @@ describe('compareReports', () => {
     expect(text).toMatch(
       new RegExp(`\\| idle \\| 1 \\| decisions \\| ${a.stats.decisions} \\| ${a.stats.decisions + 10} \\| \\+10 \\|`),
     )
-    expect(text).toMatch(/end income/)
+    const before = Number(a.samples[a.samples.length - 1]!.income)
+    const change = Number((20000 - before).toPrecision(6))
+    expect(text).toContain(`| idle | 1 | end income (/s) | ${Number(before.toPrecision(6))} | 20000 | +${change} |`)
+    expect(text).toMatch(/\| idle \| 1 \| target income-curve \| 0 \| 0 \| 0 \|/)
     expect(text).toMatch(/income-curve/)
   })
 
@@ -70,6 +73,10 @@ describe('compareReports', () => {
     ).not.toContain('v26')
   })
 
+  it('refuses an empty side', () => {
+    expect(() => compareReports([], [make('idle', 1)])).toThrow(UsageError)
+  })
+
   it('refuses to mix report versions', () => {
     const a = make('idle', 1)
     expect(() => compareReports([a], [{ ...a, reportVersion: 1 as never }])).toThrow(UsageError)
@@ -81,6 +88,16 @@ describe('parseReports', () => {
     const a = make('idle', 1)
     expect(parseReports(JSON.stringify([a]), 'x')).toEqual([a])
     expect(parseReports(JSON.stringify(a), 'x')).toEqual([a])
+  })
+
+  it('refuses a version 2 report that lacks stages, a verdict or a config hash', () => {
+    const a = make('idle', 1) as unknown as Record<string, unknown>
+    for (const field of ['stages', 'verdict', 'stats']) {
+      const rest = Object.fromEntries(Object.entries(a).filter(([k]) => k !== field))
+      expect(() => parseReports(JSON.stringify([rest]), 'x.json')).toThrow(UsageError)
+    }
+    const meta = { ...(a.meta as object), configHash: 1 }
+    expect(() => parseReports(JSON.stringify([{ ...a, meta }]), 'x.json')).toThrow(UsageError)
   })
 
   it.each(['not json', '{}', '[]', '[1]', '[{"reportVersion":2}]', 'null'])('refuses %s', (text) => {

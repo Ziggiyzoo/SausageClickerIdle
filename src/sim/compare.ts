@@ -24,6 +24,10 @@ export const parseReports = (text: string, name: string): Report[] => {
       !isRecord(r.meta) ||
       typeof r.meta.profile !== 'string' ||
       typeof r.meta.seed !== 'number' ||
+      typeof r.meta.configHash !== 'string' ||
+      typeof r.meta.gameVersion !== 'string' ||
+      typeof r.verdict !== 'string' ||
+      !Array.isArray(r.stages) ||
       !Array.isArray(r.samples) ||
       !Array.isArray(r.targets) ||
       !isRecord(r.stats)
@@ -81,6 +85,7 @@ const metrics = (a: Report, b: Report): string[] => {
 // Informational only (architecture 13.6): pacing changes on purpose, so compare never gates.
 // `meta.node` is shown but not compared: it differs across patch releases without meaning anything.
 export const compareReports = (a: readonly Report[], b: readonly Report[]): string => {
+  if (a.length === 0 || b.length === 0) throw new UsageError('compare needs at least one report on each side')
   for (const r of [...a, ...b])
     if (r.reportVersion !== REPORT_VERSION)
       throw new UsageError(
