@@ -13,3 +13,4 @@ docs/
 *.yaml
 *.yml
 toolchain.env
+dist-e2e/

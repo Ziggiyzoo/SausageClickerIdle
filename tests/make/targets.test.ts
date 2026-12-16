@@ -192,6 +192,16 @@ describe('scripts/smoke.mjs', () => {
     expect(r.out).toContain('empty')
   })
 
+  it('fails when any shipped script contains the e2e-only runtime probe', () => {
+    const r = smoke({
+      'index.html': page,
+      'assets/app.js': 'console.log(1)',
+      'assets/chunk.js': 'window.__sausageProbe=1',
+    })
+    expect(r.status).not.toBe(0)
+    expect(r.out).toContain('__sausageProbe')
+  })
+
   it('fails when the page has no module script', () => {
     const r = smoke({ 'index.html': '<!doctype html><p>hi</p>' })
     expect(r.status).not.toBe(0)

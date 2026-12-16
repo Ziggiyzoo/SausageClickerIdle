@@ -21,4 +21,15 @@ runtime.start()
 // Without this a hot reload leaves the old runtime's frame loop and lifecycle listeners running.
 import.meta.hot?.dispose(() => runtime.stop())
 
+// Test-only: Vite replaces MODE at build time, so the production bundle drops this branch
+// (scripts/smoke.mjs checks that). Read-only, and exposes numbers, not the runtime.
+if (import.meta.env.MODE === 'e2e') {
+  Object.defineProperty(window, '__sausageProbe', {
+    value: () => {
+      const { state } = runtime.getSnapshot()
+      return { time: state.time, revision: state.revision, attention: state.attention }
+    },
+  })
+}
+
 render(h(App, null), root)
