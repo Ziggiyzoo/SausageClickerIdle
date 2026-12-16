@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-16-2026 14:00
+last_updated: 12-16-2026 14:32
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -46,12 +46,12 @@ development_status:
   epic-1-retrospective: done
 
   epic-2: in-progress
-  2-1-buy-items-and-earn-cash: review
-  2-2-grill-master-click-item: review
-  2-3-core-enforced-click-cap: review
-  2-4-milestone-tiers: review
-  2-5-signature-effects-at-level-1000: review
-  epic-2-retrospective: optional
+  2-1-buy-items-and-earn-cash: done
+  2-2-grill-master-click-item: done
+  2-3-core-enforced-click-cap: done
+  2-4-milestone-tiers: done
+  2-5-signature-effects-at-level-1000: done
+  epic-2-retrospective: done
 
   epic-3: backlog
   3-1-harness-cli-over-the-real-core: backlog
@@ -127,7 +127,7 @@ action_items:
     action: "Confirm or revert the reworded Story 1.7 AC (state unchanged) in epics.md
       and architecture 7.3"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
   - id: "epic-1-retro-item-2-correct-the-stale-database-wording-in-th"
     epic: 1
@@ -135,20 +135,20 @@ action_items:
       row, and reword Story 1.1 integration criterion to run smoke and e2e even if
       one fails once the build passes"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
   - id: "epic-1-retro-item-3-set-epic-1-to-done-in-sprint-status-yaml"
     epic: 1
     action: "Set epic-1 to done in sprint-status.yaml"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
   - id: "epic-1-retro-item-4-add-a-failure-path-checklist-subscriber"
     epic: 1
     action: "Add a failure-path checklist (subscriber throws, step fails mid-loop,
       stopped or restarted) to the story template or story spec"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
   - id: "epic-1-retro-item-5-carry-the-story-1-7-runtime-open-items-i"
     epic: 1
@@ -156,21 +156,21 @@ action_items:
       and boot failure into Story 10.1, event consumer into Story 2.1, lifecycle test
       gaps into a fix branch before Epic 2"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
   - id: "epic-1-retro-item-6-add-a-browser-assertion-that-state-advan"
     epic: 1
     action: "Add a browser assertion that state advances, plus the Story 1.6 timer
       and bfcache follow-ups, when the shell first binds to the runtime"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
   - id: "epic-1-retro-item-7-add-a-windows-portability-check-so-gate"
     epic: 1
     action: "Add a Windows portability check so gate scripts run without sh before
       a story closes"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
   - id: "epic-1-retro-item-8-handle-latent-core-and-runtime-items-bef"
     epic: 1
@@ -179,14 +179,14 @@ action_items:
       readings, reject duplicate override keys, wire BACKGROUND_MAX_GAP_SECONDS in
       Story 6.2"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
   - id: "epic-1-retro-item-9-test-make-lint-and-make-integration-thro"
     epic: 1
     action: "Test make lint and make integration through make, add a smoke.mjs test
       against a fixture dist, and move the lint recipe into a Node script"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
   - id: "epic-1-retro-item-10-keep-the-failing-test-first-definition-o"
     epic: 1
@@ -194,5 +194,41 @@ action_items:
       for each new test, record the red run in the story file notes or commit the
       failing test before the code"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md"
+  - id: "epic-2-retro-item-11-add-the-region-gate-a-story-4-4-criterio"
+    epic: 2
+    action: "Add the region gate: a Story 4.4 criterion that buy returns locked for
+      items outside the current region's itemIds, and a Story 3.1 criterion that the
+      harness bot buys only regions[0].itemIds until then"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md"
+  - id: "epic-2-retro-item-12-decide-whether-the-outbox-is-sorted-by-a"
+    epic: 2
+    action: "Decide whether the outbox is sorted by at or documented as unordered,
+      before the first story that consumes events in order"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md"
+  - id: "epic-2-retro-item-13-with-the-first-story-that-reads-entitlem"
+    epic: 2
+    action: "With the first story that reads entitlements, thread one context through
+      apply, step and the runtime, and make apply and derive agree on cost"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md"
+  - id: "epic-2-retro-item-14-story-3-2-the-harness-must-exercise-ever"
+    epic: 2
+    action: "Story 3.2: the harness must exercise every Epic 2 formula and the income-curve
+      target must pass before Epic 3 closes; watch the Bun and Second Griddle compounding"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md"
+  - id: "epic-2-retro-item-15-share-one-list-of-signature-item-ids-bet"
+    epic: 2
+    action: "Share one list of signature item ids between schema.ts and signature.ts,
+      and handle the pageshow bfcache signal when the shell needs it"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md"
