@@ -15,15 +15,18 @@ export type RunArgs = {
 }
 
 const MAX_SEEDS = 1000
+// A positive integer with no leading zero, so "01" and "0" are not quietly accepted.
+const COUNT = '[1-9]\\d*'
 
 // "1-5", "7" and "1,3-4" all work.
 export const parseSeeds = (text: string): number[] => {
   const seeds: number[] = []
   for (const part of text.split(',')) {
-    const m = /^(\d+)(?:-(\d+))?$/.exec(part)
+    const m = new RegExp(`^(${COUNT})(?:-(${COUNT}))?$`).exec(part)
     if (m === null) throw new UsageError(`--seeds must look like 1-5 or 1,3 (got "${text}")`)
     const from = Number(m[1])
     const to = m[2] === undefined ? from : Number(m[2])
+    if (!Number.isSafeInteger(from) || !Number.isSafeInteger(to)) throw new UsageError('--seeds values are too large')
     if (to < from) throw new UsageError(`--seeds range "${part}" runs backwards`)
     if (to >= 2 ** 32) throw new UsageError('--seeds values must be below 2^32')
     if (seeds.length + (to - from + 1) > MAX_SEEDS) throw new UsageError(`--seeds allows at most ${MAX_SEEDS} seeds`)
@@ -53,7 +56,8 @@ export const parseRunArgs = (argv: readonly string[]): RunArgs => {
   } catch (e) {
     throw new UsageError(e instanceof Error ? e.message : String(e))
   }
-  if (!/^\d+$/.test(values.phase)) throw new UsageError(`--phase must be a number (got "${values.phase}")`)
+  if (!new RegExp(`^${COUNT}$`).test(values.phase) || !Number.isSafeInteger(Number(values.phase)))
+    throw new UsageError(`--phase must be a positive whole number (got "${values.phase}")`)
   return {
     profiles: [...new Set(values.profile.split(',').filter((p) => p !== ''))],
     seeds: parseSeeds(values.seeds),
