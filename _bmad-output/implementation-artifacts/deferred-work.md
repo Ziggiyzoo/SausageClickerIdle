@@ -1,7 +1,7 @@
 
 ## Deferred from: code review of spec-1-1-project-scaffold (2026-12-12)
 
-- Root `AGENTS.md` Project commands row says integration tests run "locally if the database is installed". The product has no database, so the wording is stale. Agent-context file: the owner updates it (the agent edited it in PR #21 without an explicit grant, then reverted).
+- Resolved: the `AGENTS.md` Project commands row no longer mentions a database.
 
 ## Deferred from: code review of spec-1-2-big-number-facade-and-codec (2026-12-14)
 
