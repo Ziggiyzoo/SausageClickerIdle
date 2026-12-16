@@ -495,20 +495,37 @@ Built in Story 3.2 as `reportVersion` 2: `targets` carry `nominal`, `effective`,
 ```jsonc
 {
   "reportVersion": 2,
-  "meta": { "gameVersion", "configHash", "node", "seed", "profile", "phase", "startedAt" },
-  "stages": [ { "kind": "firstPurchase|location|region|dimension", "id": "1.2",
-                "reachedAtSec": 812.4, "durationSec": 400.1, "ratioToPrevious": 1.4 } ],
-  "samples": [ { "t", "cash": "1e12", "shares", "dimCurrency", "income", "dividendShare": 0.23 } ],
-  "targets": [ { "id": "first-location-win", "description", "expect": { "min": 300, "max": 900 },
-                 "actual": 612, "unit": "s", "pass": true } ],
+  "meta": { "gameVersion", "configHash", "node", "seed", "profile", "phase", "maxSimDays": 14, "phaseExit": false },
+  "stages": [ { "kind": "firstPurchase|incomeCurve|location|region|dividend|moveOn|milestone1000", "id": "1.2",
+                "reachedAtSec": 812.4, "durationSec": 400.1, "ratioToPrevious": null, "value": 0.23 } ],
+  "stageStatus": [ { "kind": "location", "status": "reached|not-yet-available", "requiredAtPhase1Exit": true } ],
+  "samples": [ { "t", "cash": "1e12", "income": "5e3", "grillMaster": 0 } ],
+  "stats": { "decisions", "purchases", "clicks", "endTime", "stoppedEarly", "refusedClicks",
+             "formulas": { "items": { "count": 420, "of": 1 }, "signatureEffects": { "count": 5, "of": 5 } } },
+  "targets": [ { "id": "first-location-win", "description", "type": "range", "unit": "s",
+                 "status": "pass|fail|not-yet-available",
+                 "nominal": { "min": 300, "max": 900 }, "effective": { "min": 270, "max": 990 },
+                 "actual": 612, "detail": "" } ],
+  "reasons": [ "target stall-ratio failed: outside the effective bounds" ],
   "verdict": "pass|fail"
 }
 ```
+`ratioToPrevious` is reserved and always null today; `value` is a measured quantity a stage carries besides time (dividend share, move-on ratio). `startedAt` is left out so the determinism self-check can compare whole reports. An unbounded stall ratio (a zero-length previous stage) is reported as `Number.MAX_VALUE`, because JSON would turn `Infinity` into null.
 `samples` are logarithmically spaced (a day of play stays under about 500 points). Big values are `encodeBig` strings.
 
 ### 13.6 Pass/fail and CI
 
-Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder until test design with the owner), each a typed rule: a range, a ratio limit (stall detection: stage duration at most 3x the previous comparable stage) or a band over a window (dividends 10 to 40% across the middle third of a region). A run that exceeds `--max-sim-days` fails with the stall rule (`no-stall`). The stall ratio is the balance key `STALL_RATIO`, which `phase1.ts` reads for the `stall-ratio` target. One `TOLERANCE` (0.10, relative) widens each bound outwards at evaluation.
+Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder until test design with the owner), each a typed rule: a range, a ratio limit (stall detection: stage duration at most 3x the previous comparable stage) or a band over a window (dividends 10 to 40% across the middle third of a region). A run that exceeds `--max-sim-days` fails with the stall rule (`no-stall`). The stall ratio is the balance key `STALL_RATIO`, which `phase1.ts` reads for the `stall-ratio` target. One `TOLERANCE` (0.10, relative) widens each bound outwards at evaluation. The effective stall limit is therefore `STALL_RATIO` x 1.1 = 3.3 (Story 3.3 shows the limit, nominal and effective, in the report).
+
+Balance keys the targets read, so an override (`--set`) changes the target and the report prints the bound that was applied:
+
+| Key | Shipped | Used by |
+|---|---|---|
+| `STALL_RATIO` | 3 | `stall-ratio` (maximum duration over the previous comparable stage) |
+| `INCOME_CURVE_FIRST_PURCHASE_S` | 60 | `income-curve` (latest first purchase; placeholder) |
+| `LOCATION_MAX_SECONDS` | 5400 | `location-attainable` (longest arrival-to-win; placeholder) |
+
+The schema puts no ceiling on these (owner decision pending); `src/data/data.test.ts` pins the shipped values.
 
 | Exit code | Meaning |
 |---|---|
