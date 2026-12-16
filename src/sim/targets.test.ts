@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { balance } from '../data/balance.ts'
 import { TOLERANCE, profileGroups, stageDefs, targetsFor } from '../data/targets/phase1.ts'
 import type { StageKind } from '../data/targets/phase1.ts'
-import { evaluate } from './targets.ts'
+import ts from 'typescript'
+import { evaluate, widen } from './targets.ts'
 import type { RunFacts } from './targets.ts'
 import type { Stage } from './types.ts'
 
@@ -63,11 +64,32 @@ describe('phase 1 targets as data', () => {
   })
 
   it('has no target value as a literal in src/sim', () => {
-    const literals = [300, 900, 1800, 10800, 21600, 0.09, 0.4, 0.44, 0.81, 0.9, 3.3, 66]
+    // Every bound the data holds, its widened form, the tolerance and the three balance keys the
+    // targets read, taken from the data so the list cannot go stale. 0.1, 60 and 3 are named
+    // because the tolerance and two balance keys share those values.
+    const values = new Set<number>([TOLERANCE, 0.1, 60, 3, 1 - TOLERANCE, 1 + TOLERANCE])
+    for (const t of targets)
+      for (const group of Object.values(t.profiles))
+        for (const bound of [group, widen(group, TOLERANCE)])
+          for (const v of [bound.min, bound.max]) if (v !== undefined) values.add(v)
+    // Known innocent uses of a shared value: exit code 3 (harness fault) and the 3x overshoot the
+    // click-cap probe asks for. Anything else with these values is a copied target.
+    const innocent: Record<string, number[]> = { 'cli.ts': [3], 'exercise.ts': [3] }
     for (const file of readdirSync(new URL('.', import.meta.url))) {
       if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue
-      const code = readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\/\/.*$/gm, '')
-      for (const n of literals) expect(code, `${file} holds ${n}`).not.toMatch(new RegExp(`(?<![\\w.])${n}(?![\\w.])`))
+      // The parser skips comments and strings, so a `//` inside a string cannot hide a literal.
+      const source = ts.createSourceFile(
+        file,
+        readFileSync(new URL(file, import.meta.url), 'utf8'),
+        ts.ScriptTarget.Latest,
+      )
+      const found: number[] = []
+      const walk = (node: ts.Node): void => {
+        if (ts.isNumericLiteral(node)) found.push(Number(node.text))
+        ts.forEachChild(node, walk)
+      }
+      walk(source)
+      for (const n of found) expect(values.has(n) && !innocent[file]?.includes(n), `${file} holds ${n}`).toBe(false)
     }
   })
 })
