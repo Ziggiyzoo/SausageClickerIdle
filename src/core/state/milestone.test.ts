@@ -65,6 +65,18 @@ describe('Story 2.4 acceptance: milestone tiers', () => {
     )
   })
 
+  it('AC3: Grill Master level 100 and 120 clicks: global factor reaches the income share only', () => {
+    const owned = { 'bun-tray': 100, 'condiment-station': 3 }
+    const s = make(0, owned, 100)
+    const d = core.derive(s, ctx)
+    const flat = b.CLICK_FLAT * (1 + b.CLICK_FLAT_PER_LEVEL * 100) * toNumber(m.multiplier(100))
+    const share = toNumber(d.incomePerSecond) * b.CLICK_INCOME_SHARE
+    expect(toNumber(d.clickValue)).toBeCloseTo(flat + share, 6)
+    const d120 = core.derive(make(0, {}, 120), ctx)
+    expect(m.counts(120)).toEqual({ small: 11, big: 1, huge: 0 })
+    expect(toNumber(d120.clickValue)).toBeCloseTo(b.CLICK_FLAT * (1 + b.CLICK_FLAT_PER_LEVEL * 120) * 1.25 ** 11 * 3, 6)
+  })
+
   it('AC4: a buy that crosses a milestone raises a milestone event on the same revision', () => {
     const s = make(1000, { 'bun-tray': 9 })
     const { state } = core.applyResult(s, { type: 'buy', item: 'bun-tray' })
@@ -81,11 +93,23 @@ describe('Story 2.4 acceptance: milestone tiers', () => {
     expect(plain.state.outbox.map((e) => e.type)).toEqual(['buy'])
   })
 
+  it('AC4: a Huge crossing raises the event but adds no multiplier yet', () => {
+    const s = make(1e300, { 'bun-tray': 999 })
+    const { state } = core.applyResult(s, { type: 'buy', item: 'bun-tray' })
+    expect(state.outbox.map((e) => e.type)).toEqual(['buy', 'milestone'])
+    expect(toNumber(m.multiplier(1000))).toBe(toNumber(m.multiplier(999)))
+  })
+
   it('AC5: a bulk jump counts every crossed milestone', () => {
     expect(m.crossed(0, 1000)).toBe(100)
     expect(m.crossed(95, 205)).toBe(11)
     expect(m.crossed(10, 11)).toBe(0)
     expect(m.crossed(9, 10)).toBe(1)
+    expect(toNumber(m.multiplier(1000))).toBe(toNumber(m.multiplier(999)))
+    expect(toNumber(m.multiplier(1001))).toBe(toNumber(m.multiplier(999)))
+    expect(m.counts(1000)).toEqual({ small: 90, big: 9, huge: 1 })
+    expect(m.bigCount(1000)).toBe(9)
+    expect(m.bigCount(999)).toBe(9)
     expect(toNumber(core.derive(make(0, { 'bun-tray': 1000 }), ctx).incomePerSecond)).toBeGreaterThan(
       toNumber(core.derive(make(0, { 'bun-tray': 999 }), ctx).incomePerSecond),
     )
