@@ -1,4 +1,4 @@
-import { ZERO, add, div, fromNumber, gt, lt, mul, pow, sub } from '../core/big/index.ts'
+import { ZERO, add, div, fromNumber, gt, isFinite, lt, mul, pow, sub } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
 import { GRILL_MASTER_ID } from '../core/index.ts'
 import type { Core, DeriveContext, GameConfig, GameState } from '../core/index.ts'
@@ -55,6 +55,8 @@ export const createPaybackPolicy = (core: Core, profile: Profile) => {
       if (milestone - level <= MILESTONE_LOOKAHEAD && milestone > level + 1) targets.push(milestone)
       for (const to of targets) {
         const gain = sub(rate(at(state, id, to)), now)
+        // Skipping a NaN gain would hide a broken economy as "nothing worth buying".
+        if (!isFinite(gain)) throw new Error(`the income gain from ${id} level ${to} is not finite`)
         if (!gt(gain, ZERO)) continue
         const payback = div(costBetween(id, level, to), gain)
         if (best === null || lt(payback, best.payback)) {

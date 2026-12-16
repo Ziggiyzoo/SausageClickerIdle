@@ -27,6 +27,8 @@ export type RunResult = {
     endTime: number
     // Why the bot stopped buying before endTime (nothing eligible, or no income), else null.
     stoppedEarly: string | null
+    // Click batches the core refused (for example a rate-limited bucket); they are not counted in clicks.
+    refusedClicks: number
   }
   // Why the run stopped early, or null. A fault is exit code 3.
   readonly fault: string | null
@@ -47,7 +49,10 @@ export const jumpLength = (wait: number, boundariesPending: boolean, maxJump: nu
 export const findFault = (core: Core, state: GameState): string | null => {
   if (!Number.isFinite(state.time)) return `time is not finite (${String(state.time)})`
   if (!isFinite(state.cash)) return 'cash is not finite'
-  if (!isFinite(core.derive(state, { entitlements: new Set() }).incomePerSecond)) return 'income is not finite'
+  const d = core.derive(state, { entitlements: new Set() })
+  if (!isFinite(d.incomePerSecond)) return 'income is not finite'
+  if (!isFinite(d.clickValue)) return 'click value is not finite'
+  if (!Number.isFinite(state.clicks)) return `clicks is not finite (${String(state.clicks)})`
   return null
 }
 
@@ -72,6 +77,7 @@ export const runOne = (
   const purchases: Record<string, number> = {}
   let decisions = 0
   let clickCarry = 0
+  let refusedClicks = 0
   let nextSample = 1
   let stoppedEarly: string | null = null
 
@@ -101,7 +107,11 @@ export const runOne = (
       clickCarry += profile.clicksPerSecond * part
       const count = Math.floor(clickCarry)
       clickCarry -= count
-      if (count > 0) state = core.apply(state, { type: 'clickBatch', count, window: part })
+      if (count > 0) {
+        const next = core.apply(state, { type: 'clickBatch', count, window: part })
+        if (next === state) refusedClicks++
+        state = next
+      }
       left -= part
     }
     sampleDue()
@@ -138,6 +148,10 @@ export const runOne = (
     } else {
       const d = core.derive(state, ctx)
       const perSecond = toNumber(d.incomePerSecond) + toNumber(d.clickValue) * effectiveCps
+      if (!Number.isFinite(perSecond)) {
+        fault = `income for the wait on ${choice.item} is not finite`
+        break
+      }
       if (!(perSecond > 0)) {
         stoppedEarly = `${choice.item} is unaffordable and income is zero`
         break
@@ -152,7 +166,9 @@ export const runOne = (
       const dt = Math.min(wait, endTime - state.time)
       // Below the float resolution of the clock a jump cannot move time; finish the run instead.
       if (state.time + dt === state.time) {
+        stoppedEarly = 'jump below clock resolution'
         advance(endTime - state.time)
+        fault = findFault(core, state)
         break
       }
       advance(dt)
@@ -173,7 +189,7 @@ export const runOne = (
   return {
     stages,
     samples,
-    stats: { decisions, purchases, clicks: state.clicks, endTime: state.time, stoppedEarly },
+    stats: { decisions, purchases, clicks: state.clicks, endTime: state.time, stoppedEarly, refusedClicks },
     fault,
   }
 }
