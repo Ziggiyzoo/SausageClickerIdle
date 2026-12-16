@@ -101,7 +101,10 @@ describe('sim cli exit codes', () => {
     const r = main(['run', '--profile', 'idle', '--seeds', '1', '--phase-exit', ...SHORT])
     expect(r.code).toBe(1)
     expect(r.stdout).toMatch(/not-yet-available/)
-    expect(r.stdout).not.toMatch(/milestone1000.*required/)
+    const failures = r.stdout.split('## Failures')[1] ?? ''
+    for (const kind of ['location', 'region', 'dividend', 'moveOn'])
+      expect(failures).toContain(`stage ${kind} is required at the Phase 1 exit`)
+    expect(failures).not.toContain('milestone1000')
   })
 
   it('runs the baseline and longRun profiles', () => {
