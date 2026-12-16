@@ -23,11 +23,13 @@ describe('golden report', () => {
     expect(reports.every((r) => r.meta.phase === 1)).toBe(true)
   })
 
-  it('compares with itself as no change: only the header rows, nothing one-sided', () => {
+  it('compares with itself as no change: every row shows 0 or n/a, nothing one-sided', () => {
     const text = readFileSync(GOLDEN, 'utf8')
     const out = compareReports(parseReports(text, GOLDEN), parseReports(text, GOLDEN))
     expect(out).toContain('Balance harness comparison')
-    expect(out.split('\n').filter((l) => l.startsWith('|'))).toHaveLength(2)
+    const rows = out.split('\n').filter((l) => l.startsWith('|')).slice(2)
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.filter((l) => !/\| (0|n\/a) \|$/.test(l))).toEqual([])
     expect(out).not.toContain('Only in')
   })
 })
