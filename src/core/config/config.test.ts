@@ -50,8 +50,8 @@ describe('createCore validation', () => {
 
   it('reports an unknown item id in a region', () => {
     const c = tinyConfig()
-    c.regions[0]!.itemIds = ['bun-tray', 'condiment-station', 'nope']
-    expect(failure(c).path).toBe('regions.0.itemIds.2')
+    c.regions[0]!.itemIds = [...c.regions[0]!.itemIds, 'nope']
+    expect(failure(c).path).toBe('regions.0.itemIds.4')
   })
 
   it('reports a probability outside [0, 1]', () => {
@@ -207,7 +207,7 @@ describe('structure rules', () => {
     l.regions[0]!.locations.push({ ...l.regions[0]!.locations[0]! })
     expect(failure(l).path).toBe('regions.0.locations.1.id')
     const i = tinyConfig()
-    i.regions[0]!.itemIds = ['bun-tray', 'bun-tray', 'condiment-station']
+    i.regions[0]!.itemIds = ['bun-tray', 'bun-tray', 'condiment-station', 'second-griddle', 'tea-urn']
     expect(failure(i).path).toBe('regions.0.itemIds.1')
   })
 
@@ -321,6 +321,30 @@ describe('overrides', () => {
     expect(() => parseOverridePairs(['CLICK_CAP=1', 'CLICK_CAP=2'])).toThrow(/twice/)
   })
 
+  it('rejects two override keys that name the same value', () => {
+    const e = (() => {
+      try {
+        applyOverrides(tinyConfig(), { CLICK_CAP: 1, 'balance.CLICK_CAP': 2 })
+      } catch (err) {
+        return err as ConfigError
+      }
+      throw new Error('expected a ConfigError')
+    })()
+    expect(e).toBeInstanceOf(ConfigError)
+    expect(e.detail).toMatch(/twice/)
+  })
+
+  it('rejects a nested override and a dotted path that overlap', () => {
+    const nested = { balance: { CLICK_CAP: 1 } }
+    expect(() => applyOverrides(tinyConfig(), { ...nested, 'balance.CLICK_CAP': 2 })).toThrow(/twice/)
+    expect(() => applyOverrides(tinyConfig(), { 'balance.CLICK_CAP': 2, ...nested })).toThrow(/twice/)
+    expect(() => applyOverrides(tinyConfig(), { balance: { CLICK_CAP: 1 }, CLICK_CAP: 2 })).toThrow(/twice/)
+  })
+
+  it('accepts sibling paths that merely share a prefix', () => {
+    expect(() => applyOverrides(tinyConfig(), { CLICK_CAP: 5, CLICK_INCOME_SHARE: 0.5 })).not.toThrow()
+  })
+
   it('rejects a dotted path that leaves the config', () => {
     expect(() => applyOverrides(tinyConfig(), { 'items.9.baseCost': 1 })).toThrow(ConfigError)
   })
@@ -329,6 +353,43 @@ describe('overrides', () => {
     expect(() => applyOverrides(tinyConfig(), JSON.parse(`{"${key}": {"x": 1}}`))).toThrow(ConfigError)
     expect(() => applyOverrides(tinyConfig(), { [`balance.${key}`]: 1 })).toThrow(ConfigError)
     expect(({} as Record<string, unknown>)['x']).toBeUndefined()
+  })
+})
+
+describe('signature items and SIG_* bounds (retro F14)', () => {
+  const SIGNATURE_IDS = ['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn']
+
+  it('the fixture has every signature item', () => {
+    expect(tinyConfig().items.map((i) => i.id)).toEqual(expect.arrayContaining(SIGNATURE_IDS))
+  })
+
+  it.each(SIGNATURE_IDS)('rejects a config missing "%s", naming the id and the items path', (missing) => {
+    const c = tinyConfig()
+    c.items = c.items.filter((i) => i.id !== missing)
+    c.regions[0]!.itemIds = c.regions[0]!.itemIds.filter((i) => i !== missing)
+    const e = failure(c)
+    expect(e.path).toBe('items')
+    expect(e.detail).toContain(missing)
+  })
+
+  it.each(['SIG_CONDIMENT_INTERVAL', 'SIG_URN_EVENT'] as const)('%s must be in (0, 1]', (key) => {
+    for (const bad of [0, -0.5, 1.5]) {
+      const c = tinyConfig()
+      c.balance[key] = bad
+      expect(failure(c).path).toBe(`balance.${key}`)
+    }
+    const c = tinyConfig()
+    c.balance[key] = 1
+    expect(() => createCore(c)).not.toThrow()
+  })
+
+  it('CLICK_INCOME_SHARE * SIG_GRIDDLE_SHARE must not exceed 1', () => {
+    const c = tinyConfig()
+    c.balance.CLICK_INCOME_SHARE = 0.5
+    c.balance.SIG_GRIDDLE_SHARE = 2.5
+    expect(failure(c).path).toBe('balance.SIG_GRIDDLE_SHARE')
+    c.balance.SIG_GRIDDLE_SHARE = 2
+    expect(() => createCore(c)).not.toThrow()
   })
 })
 
@@ -342,7 +403,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('2c963daa761b81ab')
+    expect(configHash(tinyConfig())).toBe('29f4fe475dc9b506')
   })
 
   it('changes when any value changes', () => {

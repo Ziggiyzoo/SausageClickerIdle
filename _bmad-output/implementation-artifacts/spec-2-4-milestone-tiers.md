@@ -2,8 +2,8 @@
 title: 'Story 2.4: Milestone tiers'
 type: 'feature'
 created: '2026-12-16'
-baseline_commit: 'b7f63ad'
-status: 'in-review'
+baseline_commit: 'b7f63ad8b1713f6784380f9ab23990f7aa4da2c1'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -58,8 +58,9 @@ context: []
 
 ## Implementation Notes
 
+- Owner confirmed the choices below on 2026-12-16; see `deferred-work.md` ("Owner decisions, Epic 2 retro").
 - The epic writes `milestoneMultiplier(item, L)`; the multiplier is item-independent until Story 2.5 adds per-item signatures, so it takes the level only.
-- Grill Master's Big milestones also count towards the global multiplier ("all income" applies to the whole run); the global factor is not applied to the flat click part, only through the income share. Owner to confirm.
+- Grill Master's Big milestones also count towards the global multiplier ("all income" applies to the whole run); the global factor is not applied to the flat click part, only through the income share.
 - Entitlements: the follow-up to make click and buy use the runtime's entitlements is not in this story's criteria and no derived value depends on entitlements yet, so `NO_ENTITLEMENTS` stays; recorded in `deferred-work.md`.
 - Red run: all 8 acceptance tests failed before the code (`core.milestones` absent). Existing 2.1/2.2/step tests used level 10 and now use level 9 or 11 so they test their own behaviour, not milestones; Story 2.2's level-120 click case now lives in the new tests (Grill Master level 100 and 120 click test).
 - A buy from level 999 to 1000 emits `buy` then `milestone` (a Huge crossing) but adds no multiplier until Story 2.5.

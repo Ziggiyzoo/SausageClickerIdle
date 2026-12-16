@@ -6,7 +6,11 @@ export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: !!process.env.CI,
   webServer: {
-    command: 'npx vite preview --host 127.0.0.1 --port 4173 --strictPort',
+    // The e2e bundle (mode `e2e`) carries the runtime probe in tests/e2e/runtime.spec.ts. It goes to its
+    // own folder so `npm run build` and the smoke check still see the shipped bundle in dist/.
+    command:
+      'npx vite build --mode e2e --outDir dist-e2e && npx vite preview --mode e2e --outDir dist-e2e --host 127.0.0.1 --port 4173 --strictPort',
+    timeout: 120_000,
     url: 'http://127.0.0.1:4173',
     reuseExistingServer: false,
   },

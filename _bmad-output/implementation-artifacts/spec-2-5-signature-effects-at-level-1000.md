@@ -2,8 +2,8 @@
 title: 'Story 2.5: Signature effects at level 1000'
 type: 'feature'
 created: '2026-12-16'
-baseline_commit: '1c8cf55'
-status: 'in-review'
+baseline_commit: '1c8cf55df7ea8842f7cd08c2c8ec1a8966b434ca'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -61,7 +61,7 @@ context: []
 
 ## Implementation Notes
 
-Owner to confirm:
+- Owner confirmed the choices below on 2026-12-16; see `deferred-work.md` ("Owner decisions, Epic 2 retro").
 - "At level 1000" means level >= 1000, once, not per multiple of 1000.
 - The threshold is the `huge` tier's `every`, not a separate constant.
 - Item ids are fixed in core (like `GRILL_MASTER_ID`); the epic's "doubled" and "halved" are new config keys (GDD constants table updated).
@@ -70,6 +70,8 @@ Owner to confirm:
 - The `configHash` pin changed deliberately (new balance keys).
 - The fixture holds only two items; Griddle tests add the item.
 - The Bun factor applies to income, so it reaches the click share but not the flat click part, matching Story 2.4's global factor.
+
+- Epic 2 retro fix (`spec-epic-2-retro-fixes.md`, F14): config validation rejects a config missing `bun-tray`, `condiment-station`, `second-griddle` or `tea-urn` (path `items`), bounds `SIG_CONDIMENT_INTERVAL` and `SIG_URN_EVENT` to (0, 1], and requires `CLICK_INCOME_SHARE * SIG_GRIDDLE_SHARE <= 1`. The test fixture now holds all four items, so its pinned hash changed.
 
 ## Spec Change Log
 

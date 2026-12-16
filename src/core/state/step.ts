@@ -6,7 +6,9 @@ import { deepFreeze } from './freeze.ts'
 import type { Boundary, Derived, DeriveContext, GameState } from './types.ts'
 
 // Receives the state with `time` set to the boundary's time and the boundary already removed.
-// It must not change `time`; step rejects a handler that does.
+// It must not change `time` or `pending`, and must leave `boundaries` sorted by `at`, finite, and
+// none earlier than the boundary it handled; step rejects a handler that breaks any of these,
+// because step reads boundaries[0] as the next due one.
 export type BoundaryHandler = (state: GameState, boundary: Boundary, rng: Rng) => GameState
 
 // A constant so derive's memo stays warm across calls. Entitlements do not affect income yet;
@@ -52,6 +54,13 @@ export const createStep = (
       const due = advanceTo(current, at)
       const result = handler(deepFreeze({ ...due, boundaries: due.boundaries.slice(1) }), next, rng)
       if (result.time !== at) throw new StateError(`handler for "${next.kind}" changed time`)
+      if (result.pending !== due.pending) throw new StateError(`handler for "${next.kind}" changed pending`)
+      if (result.boundaries.some((b) => !Number.isFinite(b.at)))
+        throw new StateError(`handler for "${next.kind}" returned a boundary at a non-finite time`)
+      if (result.boundaries[0] !== undefined && result.boundaries[0].at < next.at)
+        throw new StateError(`handler for "${next.kind}" returned a boundary earlier than the one it handled`)
+      if (result.boundaries.some((b, i) => i > 0 && b.at < (result.boundaries[i - 1] as Boundary).at))
+        throw new StateError(`handler for "${next.kind}" left boundaries out of order`)
       current = { ...result, revision: Math.max(result.revision, due.revision + 1) }
       fired++
     }

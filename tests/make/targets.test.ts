@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 
 // Runs the real scripts with shim `npm` and `node` first on PATH. The shims log each call and
@@ -27,14 +27,20 @@ function shimDir(failStep: string) {
     impl,
     `const [name, ...args] = process.argv.slice(2)
 const a = args.join(' ')
+// The repo's own entry scripts run for real, so the tests cover them and not just the shims.
+if (name === 'node' && /^scripts\\/(integration|lint)\\.mjs$/.test(args[0] ?? '')) {
+  const r = require('node:child_process').spawnSync(${JSON.stringify(process.execPath)}, args, { stdio: 'inherit' })
+  process.exit(r.status ?? 1)
+}
 const step = name === 'npm' && a === 'run build' ? 'build'
   : name === 'npm' && a === 'run test:e2e' ? 'e2e'
-  : name === 'node' && a === 'scripts/smoke.mjs' ? 'smoke' : 'other'
+  : name === 'node' && a === 'scripts/smoke.mjs' ? 'smoke'
+  : name === 'npx' ? args[0] : 'other'
 require('node:fs').appendFileSync(${JSON.stringify(log)}, step + '\\n')
 process.exit(step === ${JSON.stringify(failStep)} ? 1 : 0)
 `,
   )
-  for (const name of ['npm', 'node']) {
+  for (const name of ['npm', 'npx', 'node']) {
     const node = process.execPath
     if (win) {
       writeFileSync(join(dir, `${name}.cmd`), `@"${node}" "${impl}" ${name} %*\r\n`)
@@ -59,10 +65,12 @@ function readCalls(log: string) {
   return existsSync(log) ? readFileSync(log, 'utf8').split(/\r?\n/).filter(Boolean) : []
 }
 
-function integration(failStep = '') {
+// Runs a repo script directly, or through make when `via` is 'make'.
+function run(script: 'integration' | 'lint', failStep = '', via: 'node' | 'make' = 'node') {
   const { env, log } = withShims(failStep)
   // process.execPath, not `node`: the shim named `node` is first on PATH.
-  const result = spawnSync(process.execPath, ['scripts/integration.mjs'], {
+  const [cmd, args] = via === 'make' ? ['make', [script]] : [process.execPath, [`scripts/${script}.mjs`]]
+  const result = spawnSync(cmd, args, {
     cwd: process.cwd(),
     env,
     encoding: 'utf8',
@@ -70,6 +78,8 @@ function integration(failStep = '') {
   if (result.error) throw result.error
   return { status: result.status, calls: readCalls(log) }
 }
+
+const integration = (failStep = '') => run('integration', failStep)
 
 function make(targets: string[]) {
   const result = spawnSync('make', targets, { cwd: process.cwd(), encoding: 'utf8' })
@@ -107,6 +117,120 @@ describe('make integration', () => {
   it('exits non-zero when e2e fails', () => {
     const r = integration('e2e')
     expect(r.calls).toEqual(['build', 'smoke', 'e2e'])
+    expect(r.status).not.toBe(0)
+  })
+})
+
+describe('make integration, through make', () => {
+  it('runs build, smoke and e2e, and exits 0 when all pass', () => {
+    const r = run('integration', '', 'make')
+    expect(r.calls).toEqual(['build', 'smoke', 'e2e'])
+    expect(r.status).toBe(0)
+  })
+
+  it.each(['build', 'smoke', 'e2e'])('exits non-zero when %s fails', (step) => {
+    const r = run('integration', step, 'make')
+    expect(r.calls).toEqual(step === 'build' ? ['build'] : ['build', 'smoke', 'e2e'])
+    expect(r.status).not.toBe(0)
+  })
+})
+
+const CHECKS = ['tsc', 'eslint', 'depcruise', 'prettier']
+
+describe('make lint', () => {
+  it('runs every check and exits 0 when all pass', () => {
+    const r = run('lint', '', 'make')
+    expect(r.calls).toEqual(CHECKS)
+    expect(r.status).toBe(0)
+  })
+
+  it.each(CHECKS)('exits non-zero when %s fails, and still runs the other checks', (check) => {
+    const r = run('lint', check, 'make')
+    expect(r.calls).toEqual(CHECKS)
+    expect(r.status).not.toBe(0)
+  })
+})
+
+describe('scripts/lint.mjs', () => {
+  it('runs every check without make, and fails when one fails', () => {
+    expect(run('lint').calls).toEqual(CHECKS)
+    expect(run('lint').status).toBe(0)
+    expect(run('lint', 'eslint').status).not.toBe(0)
+  })
+})
+
+// Fixture dist/ in a temp directory: smoke serves process.cwd()/dist.
+describe('scripts/smoke.mjs', () => {
+  const smoke = (files: Record<string, string>) => {
+    const dir = mkdtempSync(join(tmpdir(), 'smoke-fixture-'))
+    dirs.push(dir)
+    mkdirSync(join(dir, 'dist', 'assets'), { recursive: true })
+    for (const [name, body] of Object.entries(files)) {
+      if (name.endsWith('/')) mkdirSync(join(dir, 'dist', name), { recursive: true })
+      else {
+        mkdirSync(dirname(join(dir, 'dist', name)), { recursive: true })
+        writeFileSync(join(dir, 'dist', name), body)
+      }
+    }
+    const r = spawnSync(process.execPath, [join(process.cwd(), 'scripts', 'smoke.mjs')], {
+      cwd: dir,
+      encoding: 'utf8',
+    })
+    return { status: r.status, out: `${r.stdout}${r.stderr}` }
+  }
+  const page = '<!doctype html><script type="module" src="/assets/app.js"></script>'
+
+  it('passes for a page with a non-empty module entry script', () => {
+    const r = smoke({ 'index.html': page, 'assets/app.js': 'console.log(1)' })
+    expect(r.status).toBe(0)
+    expect(r.out).toContain('smoke: ok')
+  })
+
+  it('fails when the entry script is missing', () => {
+    const r = smoke({ 'index.html': page })
+    expect(r.status).not.toBe(0)
+    expect(r.out).toContain('404')
+  })
+
+  it('fails when the entry script is empty', () => {
+    const r = smoke({ 'index.html': page, 'assets/app.js': '  ' })
+    expect(r.status).not.toBe(0)
+    expect(r.out).toContain('empty')
+  })
+
+  it('fails when any shipped script contains the e2e-only runtime probe', () => {
+    const r = smoke({
+      'index.html': page,
+      'assets/app.js': 'console.log(1)',
+      'assets/chunk.js': 'window.__sausageProbe=1',
+    })
+    expect(r.status).not.toBe(0)
+    expect(r.out).toContain('__sausageProbe')
+  })
+
+  it.each(['assets/deep/nested/chunk.js', 'assets/worker.mjs', 'assets/page.html', 'other.html'])(
+    'finds the probe in %s',
+    (name) => {
+      const r = smoke({ 'index.html': page, 'assets/app.js': 'console.log(1)', [name]: 'x.__sausageProbe' })
+      expect(r.status).not.toBe(0)
+      expect(r.out).toContain('__sausageProbe')
+    },
+  )
+
+  it('skips a directory whose name ends in .js', () => {
+    const r = smoke({ 'index.html': page, 'assets/app.js': 'console.log(1)', 'assets/vendor.js/': '' })
+    expect(r.status).toBe(0)
+    expect(r.out).toContain('smoke: ok')
+  })
+
+  it('fails when the page has no module script', () => {
+    const r = smoke({ 'index.html': '<!doctype html><p>hi</p>' })
+    expect(r.status).not.toBe(0)
+    expect(r.out).toContain('no module entry script')
+  })
+
+  it('fails when index.html is missing', () => {
+    const r = smoke({})
     expect(r.status).not.toBe(0)
   })
 })
