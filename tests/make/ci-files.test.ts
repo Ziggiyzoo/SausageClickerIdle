@@ -18,11 +18,17 @@ describe('golden report', () => {
     expect(keys).toEqual(want)
   })
 
-  it('compares with itself as no change, without throwing', () => {
+  it('was made in Phase 1', () => {
+    const reports = parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN)
+    expect(reports.every((r) => r.meta.phase === 1)).toBe(true)
+  })
+
+  it('compares with itself as no change: only the header rows, nothing one-sided', () => {
     const text = readFileSync(GOLDEN, 'utf8')
-    expect(compareReports(parseReports(text, GOLDEN), parseReports(text, GOLDEN))).toContain(
-      'Balance harness comparison',
-    )
+    const out = compareReports(parseReports(text, GOLDEN), parseReports(text, GOLDEN))
+    expect(out).toContain('Balance harness comparison')
+    expect(out.split('\n').filter((l) => l.startsWith('|'))).toHaveLength(2)
+    expect(out).not.toContain('Only in')
   })
 })
 

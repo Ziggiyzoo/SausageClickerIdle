@@ -41,7 +41,9 @@ const step = name === 'npm' && a === 'run build' ? 'build'
   : name === 'npx' ? args[0] : 'other'
 require('node:fs').appendFileSync(${JSON.stringify(log)}, step + '\\n')
 if (step === 'sim' || step === 'compare') require('node:fs').appendFileSync(${JSON.stringify(log + '.args')}, a + '\\n')
-process.exit(step === ${JSON.stringify(failStep)} ? 1 : 0)
+// failStep is 'step' or 'step:code'; the code lets a test mimic the harness's exit 2 and 3.
+const [failName, failCode] = ${JSON.stringify(failStep)}.split(':')
+process.exit(step === failName ? Number(failCode ?? 1) : 0)
 `,
   )
   for (const name of ['npm', 'npx', 'node']) {
@@ -137,6 +139,18 @@ describe('make integration', () => {
 
   it('exits non-zero when the harness fails, and still compares and runs the other checks', () => {
     const r = integration('sim')
+    expect(r.calls).toEqual(ALL)
+    expect(r.status).not.toBe(0)
+  })
+
+  it.each(['sim:2', 'sim:3'])('does not compare when the harness exits %s, which wrote no report', (fail) => {
+    const r = integration(fail)
+    expect(r.calls).toEqual(['build', 'smoke', 'e2e', 'sim'])
+    expect(r.status).not.toBe(0)
+  })
+
+  it('still compares when the harness exits 1, which wrote a report', () => {
+    const r = integration('sim:1')
     expect(r.calls).toEqual(ALL)
     expect(r.status).not.toBe(0)
   })
