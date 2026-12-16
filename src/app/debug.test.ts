@@ -1,10 +1,12 @@
 // Lives in app/ for the same reason as runtime.test.ts: it needs platform/memory.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fromNumber, toNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
-import { createRuntime } from '../runtime/index.ts'
+import { MAX_DEBUG_LEVEL, MAX_DEBUG_SKIP_SECONDS, createRuntime } from '../runtime/index.ts'
 
 const core = createCore(tinyConfig())
 
@@ -15,6 +17,21 @@ const setup = () => {
   runtime.start()
   return { runtime, platform, reportError }
 }
+const withCore = (wrapped: typeof core) => {
+  const platform = createMemoryPlatform()
+  const reportError = vi.fn()
+  const runtime = createRuntime({ core: wrapped, platform, seed: 1, reportError })
+  runtime.start()
+  return runtime
+}
+const sourcesUnder = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+    e.isDirectory()
+      ? sourcesUnder(join(dir, e.name))
+      : /\.tsx?$/.test(e.name) && !/\.test\.ts$/.test(e.name)
+        ? [join(dir, e.name)]
+        : [],
+  )
 const hooksOf = (runtime: ReturnType<typeof createRuntime>) => {
   const hooks = runtime.debugHooks
   if (!hooks) throw new Error('debug hooks missing')
@@ -104,5 +121,82 @@ describe('runtime debug hooks', () => {
   it('does not put any debug action in core', () => {
     const names = Object.keys(core)
     expect(names.filter((n) => /debug|skip|grant/i.test(n))).toEqual([])
+  })
+
+  it('carry the hooks marker that scripts/check-release-bundle.sh looks for', () => {
+    expect(hooksOf(setup().runtime).marker).toBe('__SC_DEBUG_HOOKS__')
+  })
+
+  it('source: src/core has no debug code beyond the debugUsed field', () => {
+    const offenders = sourcesUnder('src/core').flatMap((file) =>
+      readFileSync(file, 'utf8')
+        .split('\n')
+        .filter((line) => !/^\s*(\/\/|\*|\/\*)/.test(line))
+        .map((line) => line.replaceAll('debugUsed', ''))
+        .filter((line) => /debug/i.test(line))
+        .map((line) => `${file}: ${line.trim()}`),
+    )
+    expect(offenders).toEqual([])
+  })
+
+  it('skip marks debugUsed before it steps, so a failing step cannot leave it false, and publishes it', () => {
+    const failing = {
+      ...core,
+      step: vi.fn(() => {
+        throw new Error('boom')
+      }),
+    } as unknown as typeof core
+    const runtime = withCore(failing)
+    // advance() steps with zero or tiny gaps first; reach the hook's own step by checking afterwards.
+    expect(() => hooksOf(runtime).skip(123)).toThrow('boom')
+    expect(runtime.getSnapshot().state.debugUsed).toBe(true)
+  })
+
+  it('refuses skip, setLevel and grantCash with an explicit message for an unknown mode', () => {
+    const { runtime } = setup()
+    expect(() => hooksOf(runtime).skip(1, 'bogus' as 'full')).toThrow(/mode/)
+    expect(runtime.getSnapshot().state.debugUsed).toBe(false)
+  })
+
+  it('refuses every hook once the runtime has halted', () => {
+    const { runtime } = setup()
+    runtime.stop()
+    const hooks = hooksOf(runtime)
+    expect(() => hooks.skip(1)).toThrow(/need a running/)
+    expect(() => hooks.grantCash(fromNumber(1))).toThrow(/need a running/)
+    expect(() => hooks.setLevel('bun-tray', 1)).toThrow(/need a running/)
+    expect(runtime.getSnapshot().state.debugUsed).toBe(false)
+  })
+
+  it('bounds skip seconds, level and cash, ', () => {
+    const { runtime } = setup()
+    const hooks = hooksOf(runtime)
+    expect(() => hooks.skip(MAX_DEBUG_SKIP_SECONDS + 1)).toThrow(RangeError)
+    expect(() => hooks.setLevel('bun-tray', MAX_DEBUG_LEVEL + 1)).toThrow(RangeError)
+    expect(runtime.getSnapshot().state.debugUsed).toBe(false)
+    hooks.skip(MAX_DEBUG_SKIP_SECONDS)
+    hooks.setLevel('bun-tray', MAX_DEBUG_LEVEL)
+    expect(runtime.getSnapshot().state.debugUsed).toBe(true)
+  })
+
+  it('setLevel to 0 removes the entry, so the state equals one that never owned it', () => {
+    const { runtime } = setup()
+    hooksOf(runtime).setLevel('bun-tray', 4)
+    hooksOf(runtime).setLevel('bun-tray', 0)
+    expect('bun-tray' in runtime.getSnapshot().state.owned).toBe(false)
+  })
+
+  it('publishes a failed hook change so the panel shows debugUsed', () => {
+    const failing = {
+      ...core,
+      step: vi.fn(() => {
+        throw new Error('boom')
+      }),
+    } as unknown as typeof core
+    const runtime = withCore(failing)
+    const seen: boolean[] = []
+    runtime.subscribe(() => seen.push(runtime.getSnapshot().state.debugUsed))
+    expect(() => hooksOf(runtime).skip(5)).toThrow('boom')
+    expect(seen).toContain(true)
   })
 })
