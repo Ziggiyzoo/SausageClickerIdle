@@ -29,6 +29,17 @@ describe('step', () => {
     expect(s1.time).toBe(10)
   })
 
+  // Retro F13: other tests assert derive's income; none paid milestone income into Cash via step.
+  it('pays milestone-multiplied income into Cash at level 10 and the Big global factor at 100', () => {
+    const step = createStep(config, derive, {})
+    const b = config.balance
+    const at10 = step(withOwned(initialState(config, 1), { 'bun-tray': 10 }), 10, createRng(1))
+    expect(toNumber(at10.cash)).toBeCloseTo(b.START_CASH + 10 * (10 * 0.2 * b.MILESTONE_SMALL), 9)
+    const rate100 = 100 * 0.2 * b.MILESTONE_SMALL ** 9 * b.MILESTONE_BIG * b.MILESTONE_BIG_GLOBAL
+    const at100 = step(withOwned(initialState(config, 1), { 'bun-tray': 100 }), 10, createRng(1))
+    expect(toNumber(at100.cash)).toBeCloseTo(b.START_CASH + 10 * rate100, 6)
+  })
+
   it('does not throw on a deep-frozen state and leaves the original unchanged', () => {
     const step = createStep(config, derive, { m: marker })
     let s0 = withOwned(initialState(config, 1), { 'bun-tray': 5 })

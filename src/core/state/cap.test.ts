@@ -3,6 +3,8 @@ import { fromNumber, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { StateError, createCore, createRng, serializeState } from '../index.ts'
 import type { Action, GameState } from '../index.ts'
+import { createApply } from './apply.ts'
+import { createDerive } from './derive.ts'
 import { deepFreeze } from './freeze.ts'
 
 const core = createCore(tinyConfig())
@@ -160,6 +162,31 @@ describe('Story 2.3 acceptance: core-enforced click cap', () => {
     const s = deepFreeze({ ...s0, cash: fromNumber(0) })
     const value = toNumber(core.derive(s, ctx).clickValue)
     expect(toNumber(core.apply(s, click).cash)).toBeCloseTo(value, 9)
+  })
+})
+
+// Retro F13: the only other test of clickCapMultiplier reads the default 1, so a formula that
+// ignored the derived value would pass. These run the bucket with a derive that returns 2.
+describe('clickCapMultiplier scales the token refill rate', () => {
+  const realDerive = createDerive(core.config)
+  const doubled = createApply(core.config, (s, c) => ({ ...realDerive(s, c), clickCapMultiplier: 2 }))
+  const spent = counted0(s0, b.CLICK_BURST)
+
+  it('refills at twice CLICK_CAP', () => {
+    // Half a token's wait at the default rate is a whole token's wait at 2x.
+    const t = 0.5 / b.CLICK_CAP + 1e-6
+    const later = deepFreeze({ ...spent, time: t })
+    expect(doubled.applyResult(later, click).result).toBe('ok')
+    expect(core.applyResult(later, click).result).toBe('capped')
+    const tooSoon = deepFreeze({ ...spent, time: 0.4 / b.CLICK_CAP })
+    expect(doubled.applyResult(tooSoon, click).result).toBe('capped')
+  })
+
+  it('bounds a simulated minute at 2 * CLICK_CAP * 60 + CLICK_BURST', () => {
+    let s = s0
+    for (let i = 1; i <= 600_000; i++) s = doubled.apply(deepFreeze({ ...s, time: i / 10_000 }), click)
+    expect(s.clicks).toBeLessThanOrEqual(2 * b.CLICK_CAP * 60 + b.CLICK_BURST)
+    expect(s.clicks).toBeGreaterThan(2 * b.CLICK_CAP * 60 - 1)
   })
 })
 
