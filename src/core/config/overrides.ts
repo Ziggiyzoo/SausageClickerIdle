@@ -49,8 +49,13 @@ const merge = (base: unknown, patch: unknown, where: string): unknown => {
 // a dotted path (`items.0.baseCost`) or a nested object (from a JSON file) are all accepted.
 export const applyOverrides = (base: GameConfig, overrides: Overrides): GameConfig => {
   let draft: unknown = structuredClone(base)
+  // `CLICK_CAP` and `balance.CLICK_CAP` are one target; the later would silently win.
+  const targets = new Set<string>()
   for (const [key, value] of Object.entries(overrides)) {
     const parts = BALANCE.has(key) ? ['balance', key] : key.split('.')
+    const target = parts.join('.')
+    if (targets.has(target)) throw new ConfigError(key, 'override given twice')
+    targets.add(target)
     draft = writePath(draft, parts, value, key)
   }
   try {

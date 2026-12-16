@@ -508,3 +508,58 @@ describe('Story 2.3: click cap through runtime.dispatch', () => {
     expect(clicksOf(runtime)).toBe(CLICK_BURST)
   })
 })
+
+// Epic 1 action item 8: latent hazards that matter before the first boundary kind lands.
+describe('runtime with pending time and bad clocks', () => {
+  const stuck = (s: GameState): GameState => ({ ...s, pending: 2 })
+
+  it('dispatch steps until pending is 0 before it applies the action', () => {
+    const seen: number[] = []
+    const { runtime } = setup(
+      {
+        step: (s) => ({ ...s, pending: Math.max(0, s.pending - 1) }),
+        apply: (s, a) => {
+          if (a.type === 'click') seen.push(s.pending)
+          return core.apply(s, a)
+        },
+      },
+      stuck(earning()),
+    )
+    runtime.dispatch({ type: 'click' })
+    expect(seen).toEqual([0])
+    expect(runtime.getSnapshot().state.clicks).toBe(1)
+  })
+
+  it('fails clearly, applies nothing and halts when pending never clears', () => {
+    const applied = vi.fn(core.apply)
+    const { runtime, platform } = setup({ step: (s) => ({ ...s, pending: 1 }), apply: applied }, stuck(earning()))
+    applied.mockClear()
+    expect(() => runtime.dispatch({ type: 'click' })).toThrow(/pending/)
+    expect(applied).not.toHaveBeenCalled()
+    expect(platform.frames.pending()).toBe(0)
+  })
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'a monotonic clock reading of %s fails on dispatch, changes nothing and halts',
+    (bad) => {
+      const { runtime, platform } = setup()
+      const before = runtime.getSnapshot()
+      vi.spyOn(platform.clock, 'monotonicNow').mockReturnValue(bad)
+      expect(() => runtime.dispatch({ type: 'click' })).toThrow(/clock/)
+      expect(runtime.getSnapshot()).toBe(before)
+      expect(platform.frames.pending()).toBe(0)
+    },
+  )
+
+  it('a non-finite reading on a frame does not corrupt the carried gap', () => {
+    const { runtime, platform } = setup()
+    const clock = vi.spyOn(platform.clock, 'monotonicNow')
+    clock.mockReturnValue(Number.NaN)
+    expect(() => platform.frames.tick(0)).toThrow(/clock/)
+    clock.mockRestore()
+    platform.clock.advance(TICK_MS)
+    runtime.dispatch({ type: 'setAttention', on: false })
+    expect(Number.isFinite(cashOf(runtime.getSnapshot().state))).toBe(true)
+    expect(runtime.getSnapshot().state.time).toBeCloseTo(TICK, 9)
+  })
+})

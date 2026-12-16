@@ -23,6 +23,9 @@ export type Runtime = Store & {
 }
 
 const HIDDEN_WAKE_MS = 1000
+// Each pass runs a full boundary cap, so this bounds a dispatch at passes * MAX_BOUNDARIES_PER_STEP
+// boundaries. Past it the boundary chain is treated as a runaway handler, not as work to finish.
+const MAX_PENDING_PASSES = 100
 // Constant so derive's memo stays warm. Entitlements do not affect income yet.
 const DERIVE_CONTEXT: DeriveContext = { entitlements: new Set() }
 
@@ -36,7 +39,22 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
   // A loaded state carries its own streams; the seed only starts a new game.
   let rng = initial === undefined ? platform.rng.fromSeed(seed) : restoreRng(initial.rng)
   let accMs = 0
-  let lastWake = clock.monotonicNow()
+  // A NaN or infinite reading would poison the carried gap for good, so it is refused at the source.
+  const finiteNow = (): number => {
+    const now = clock.monotonicNow()
+    if (!Number.isFinite(now)) throw new Error(`monotonicNow returned ${String(now)}; the clock must be finite`)
+    return now
+  }
+  // A failed read stops the loop: later reads would likely fail too and the gap is unknown.
+  const readClock = (): number => {
+    try {
+      return finiteNow()
+    } catch (error) {
+      halt()
+      throw error
+    }
+  }
+  let lastWake = finiteNow()
   let lastPublish = lastWake
   let running = false
   let hidden = false
@@ -117,7 +135,7 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
   }
 
   const wake = () => {
-    const now = clock.monotonicNow()
+    const now = readClock()
     advance(now, 'ticks')
     settle(now, false)
   }
@@ -141,9 +159,22 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     }
   }
 
+  // The core carries `pending` time when a step stopped at the boundary cap; an action must see
+  // the state at the end of that time, so finish it first (architecture 7.1).
+  const finishPending = () => {
+    for (let pass = 0; state.pending > 0; pass++) {
+      if (pass === MAX_PENDING_PASSES) {
+        halt()
+        throw new Error(`pending time did not clear after ${MAX_PENDING_PASSES} steps; no action applied`)
+      }
+      stepBy(0)
+    }
+  }
+
   const dispatch = (action: Action) => {
-    const now = clock.monotonicNow()
+    const now = readClock()
     advance(now, 'exact')
+    finishPending()
     guarded(() => core.apply(state, action))
     settle(now, true)
   }
@@ -174,7 +205,7 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
       if (running) return
       running = true
       hidden = false
-      lastWake = clock.monotonicNow()
+      lastWake = readClock()
       lastPublish = lastWake
       accMs = 0
       unsubscribe = [
@@ -203,7 +234,7 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     stop: () => {
       if (!running) return
       halt()
-      settle(clock.monotonicNow(), true)
+      settle(readClock(), true)
     },
   }
 }

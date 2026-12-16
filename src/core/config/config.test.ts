@@ -321,6 +321,19 @@ describe('overrides', () => {
     expect(() => parseOverridePairs(['CLICK_CAP=1', 'CLICK_CAP=2'])).toThrow(/twice/)
   })
 
+  it('rejects two override keys that name the same value', () => {
+    const e = (() => {
+      try {
+        applyOverrides(tinyConfig(), { CLICK_CAP: 1, 'balance.CLICK_CAP': 2 })
+      } catch (err) {
+        return err as ConfigError
+      }
+      throw new Error('expected a ConfigError')
+    })()
+    expect(e).toBeInstanceOf(ConfigError)
+    expect(e.detail).toMatch(/twice/)
+  })
+
   it('rejects a dotted path that leaves the config', () => {
     expect(() => applyOverrides(tinyConfig(), { 'items.9.baseCost': 1 })).toThrow(ConfigError)
   })
