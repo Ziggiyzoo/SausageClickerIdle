@@ -1,7 +1,9 @@
 import type { GameConfig } from './schema.ts'
 
 // A tiny valid config for core tests, which may not import src/data (architecture 5.1).
-// Every balance key is present because the schema requires them all.
+// Every balance key is present because the schema requires them all. The values start as a copy
+// of data/balance.ts but are deliberately not kept in step: retuning the game must not break core
+// tests, so only the key set (type-checked) and validity (config tests) are guarded.
 export const tinyConfig = (): GameConfig => ({
   balance: {
     TICK_MS: 100,

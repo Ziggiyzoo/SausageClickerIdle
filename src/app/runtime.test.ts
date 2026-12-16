@@ -21,7 +21,14 @@ const cashOf = (s: GameState) => toNumber(s.cash)
 const setup = (overrides: Partial<Core> = {}, state: GameState = earning()) => {
   const platform = createMemoryPlatform()
   const stepSpy = vi.fn(core.step)
-  const runtime = createRuntime({ core: { ...core, step: stepSpy, ...overrides }, platform, seed: 1, state })
+  const reportError = vi.fn()
+  const runtime = createRuntime({
+    core: { ...core, step: stepSpy, ...overrides },
+    platform,
+    seed: 1,
+    state,
+    reportError,
+  })
   runtime.start()
   // One frame per wake, as a browser delivers them.
   const frame = (ms: number) => {
@@ -29,7 +36,7 @@ const setup = (overrides: Partial<Core> = {}, state: GameState = earning()) => {
     platform.frames.tick(platform.clock.monotonicNow())
   }
   const dts = () => stepSpy.mock.calls.map((c) => c[1])
-  return { platform, runtime, stepSpy, frame, dts }
+  return { platform, runtime, stepSpy, frame, dts, reportError }
 }
 
 describe('runtime frame loop', () => {
@@ -111,34 +118,35 @@ describe('runtime store', () => {
     expect(listener).not.toHaveBeenCalled()
   })
 
-  it('stops notifying after unsubscribe and isolates a throwing subscriber', () => {
-    const { runtime, frame } = setup()
+  it('stops notifying after unsubscribe and reports a throwing subscriber without starving the others', () => {
+    const { runtime, frame, reportError } = setup()
     const good = vi.fn()
     const off = runtime.subscribe(good)
     runtime.subscribe(() => {
       throw new Error('boom')
     })
-    expect(() => frame(PUBLISH_MS)).toThrow('boom')
+    frame(PUBLISH_MS)
     expect(good).toHaveBeenCalledTimes(1)
+    expect(reportError).toHaveBeenCalledTimes(1)
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'boom' }))
     off()
   })
 
   it('keeps the loop running and delivers events after a subscriber throws', () => {
-    const { runtime, platform, frame } = setup()
+    const { runtime, platform, frame, reportError } = setup()
     runtime.subscribe(() => {
       throw new Error('boom')
     })
-    const events = vi.fn()
-    runtime.onEvents(events)
     const before = cashOf(runtime.getSnapshot().state)
-    expect(() => frame(PUBLISH_MS)).toThrow('boom')
+    frame(PUBLISH_MS)
     expect(platform.frames.pending()).toBe(1)
-    expect(() => frame(PUBLISH_MS)).toThrow('boom')
+    frame(PUBLISH_MS)
+    expect(reportError).toHaveBeenCalledTimes(2)
     expect(cashOf(runtime.getSnapshot().state)).toBeGreaterThan(before)
   })
 
-  it('a throwing onEvents listener does not starve the others', () => {
-    const { runtime, platform, frame } = setup({
+  it('a throwing onEvents listener is reported and does not starve the others', () => {
+    const { runtime, platform, frame, reportError } = setup({
       step: (s, dt, rng) => emit(core.step(s, dt, rng), { type: 'toast', at: s.time, message: 'hi' }),
     })
     const second = vi.fn()
@@ -146,15 +154,59 @@ describe('runtime store', () => {
       throw new Error('listener')
     })
     runtime.onEvents(second)
-    expect(() => frame(TICK_MS)).toThrow('listener')
+    frame(TICK_MS)
     expect(second).toHaveBeenCalledTimes(1)
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'listener' }))
     expect(platform.frames.pending()).toBe(1)
+  })
+
+  it('dispatch does not throw when a subscriber throws, because the action was applied', () => {
+    const { runtime, reportError } = setup(undefined, core.initialState(1))
+    runtime.subscribe(() => {
+      throw new Error('render bug')
+    })
+    expect(() => runtime.dispatch({ type: 'setAttention', on: false })).not.toThrow()
+    expect(runtime.getSnapshot().state.attention).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'render bug' }))
+  })
+
+  it('stop() publishes state that the throttle had not yet published', () => {
+    // A tick shorter than the publish interval, so a step can land inside the throttle window.
+    const config = { ...core.config, balance: { ...core.config.balance, TICK_MS: PUBLISH_MS / 5 } }
+    const { runtime, frame } = setup({ config })
+    const listener = vi.fn()
+    runtime.subscribe(listener)
+    frame(PUBLISH_MS / 5)
+    expect(listener).not.toHaveBeenCalled()
+    const pending = cashOf(runtime.getSnapshot().state)
+    runtime.stop()
+    expect(listener).toHaveBeenCalledTimes(1)
+    expect(cashOf(runtime.getSnapshot().state)).toBeGreaterThan(pending)
+  })
+
+  it('stop() on a runtime that already failed publishes nothing', () => {
+    // The first ticks succeed and advance state, then one throws: state is ahead of the snapshot.
+    const config = { ...core.config, balance: { ...core.config.balance, TICK_MS: PUBLISH_MS / 5 } }
+    let calls = 0
+    const { runtime, frame } = setup({
+      config,
+      step: (s, dt, rng) => {
+        if (++calls === 3) throw new Error('step failed')
+        return core.step(s, dt, rng)
+      },
+    })
+    const listener = vi.fn()
+    runtime.subscribe(listener)
+    expect(() => frame(PUBLISH_MS)).toThrow('step failed')
+    listener.mockClear()
+    runtime.stop()
+    expect(listener).not.toHaveBeenCalled()
   })
 
   it('start publishes nothing when the state is unchanged', () => {
     const platform = createMemoryPlatform()
     const attentive = { ...earning(), attention: true }
-    const runtime = createRuntime({ core, platform, seed: 1, state: attentive })
+    const runtime = createRuntime({ core, platform, seed: 1, state: attentive, reportError: vi.fn() })
     const listener = vi.fn()
     runtime.subscribe(listener)
     runtime.start()

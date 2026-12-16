@@ -1,16 +1,14 @@
 
 ## Deferred from: code review of spec-1-1-project-scaffold (2026-12-12)
 
-- Root `AGENTS.md` Project commands row says integration tests run "locally if the database is installed". The product has no database, so the wording is stale. Agent-context file: the owner updates it.
+- Resolved in the Epic 1 cleanup: `AGENTS.md` Project commands row no longer mentions a database.
 
 ## Deferred from: code review of spec-1-2-big-number-facade-and-codec (2026-12-14)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-2-big-number-facade-and-codec.md`
   summary: Prove in a production Vite build that `break_infinity.js` default import is the class, not the namespace.
   evidence: `core/big/library.ts` casts the default import for typing only. Nothing in `src/app` imports core yet, so `npm run build` cannot exercise it; Story 1.7 (runtime) is the first story that bundles core. Add a smoke assertion there.
-- source_spec: `_bmad-output/implementation-artifacts/spec-1-2-big-number-facade-and-codec.md`
-  summary: Decide where NaN is rejected when it enters through `fromNumber`/`fromString`/`div` by zero.
-  evidence: `fromNumber(NaN)` returns a NaN Big silently and division by zero returns zero silently (pinned in `big.test.ts`); `isFinite` catches only the NaN case and nothing calls it. Story 1.3 (config validation) and 1.5 (state) are where an input boundary exists; `decodeBig` already never returns NaN.
+- Decided in the Epic 1 cleanup: NaN is rejected at the input boundaries, not in the `Big` facade. Config validation rejects NaN and Infinity for every number (`v.finite()`, tested for balance, items, locations and overrides) and `decodeBig` never returns NaN. Still to do at the remaining boundaries: `owned` counts when saves load (Story 7.1) and action payloads (Epic 2).
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-2-big-number-facade-and-codec.md`
   summary: Contract round-trip for break_eternity.js is epsilon-only and positive-only.
   evidence: break_eternity's `fromMantissaExponent` perturbs the mantissa by an ulp, so exactness cannot be asserted for it. Zero and negatives are covered for the facade in `codec.test.ts` only.
@@ -20,9 +18,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-3-config-schema-data-modules-and-validation.md`
   summary: Add upper bounds to config values.
   evidence: Every range is open-ended above, so a huge cost or rate validates. Pick limits once the harness shows real ranges (Epic 3).
-- source_spec: `_bmad-output/implementation-artifacts/spec-1-3-config-schema-data-modules-and-validation.md`
-  summary: Guard `core/config/fixture.ts` against drifting from `data/balance.ts`.
-  evidence: Core tests cannot import `data`, so the fixture copies every balance value by hand. Only its keys are type-checked.
+- Closed by design in the Epic 1 cleanup: `core/config/fixture.ts` is deliberately not kept equal to `data/balance.ts`, so retuning does not break core tests. Its keys are type-checked and its validity is tested; the fixture comment says so.
 
 ## Deferred from: code review of spec-1-4-seeded-rng-with-named-streams (2026-12-14)
 
@@ -67,10 +63,10 @@
 
 ## Deferred from: code review of spec-1-7-runtime-loop-and-store (2026-12-15)
 
-- Owner to confirm the reworded Story 1.7 AC ("state unchanged" instead of "revision unchanged") in `epics.md` and architecture 7.3.
-- A step that fails mid-tick-loop leaves earlier ticks unpublished and halts the loop; decide how a fatal error reaches the UI.
-- `stop()` does not publish pending throttled state or flush queued events.
+- Done: the owner confirmed the reworded Story 1.7 AC on 2026-12-15.
+- A step that fails mid-tick-loop leaves earlier ticks unpublished and halts the loop; decide how a fatal error reaches the UI (Story 10.1). Events queued by those earlier ticks are never delivered.
+- Done in the Epic 1 cleanup: `stop()` publishes pending throttled state (not after a failure).
 - Events emitted while no `onEvents` listener exists are discarded; settle when Epic 2 adds the first consumer.
-- `dispatch` throws after applying the action when a subscriber throws; needs an error-reporting hook.
+- Done in the Epic 1 cleanup: subscriber and `onEvents` listener errors go to the `reportError` dependency, so `dispatch` no longer throws for an applied action.
 - Done in the Epic 1 cleanup: tests for hide/show from inside a subscriber during a wake, `start()` after `stop()` (drops the gap, assumes visible) and `dispatch` on a stopped runtime (steps to now, applies, schedules nothing); `main.ts` stops the runtime on hot reload.
 - `main.ts`: blank page on boot failure (Story 10.1, per the Epic 1 retro).

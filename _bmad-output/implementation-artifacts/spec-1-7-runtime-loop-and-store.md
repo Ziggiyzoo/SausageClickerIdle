@@ -68,7 +68,7 @@ context:
 - "Nothing is published if the revision is unchanged" is read as "if the state object is unchanged". Income accrues without a revision bump, so a literal revision check would freeze the UI's cash. Time passing is a change; no time and a no-op action is not.
 - `createRuntime` takes an optional `state` for a loaded save (Epic 7) and for tests.
 - `start()` assumes the page is visible (the `Lifecycle` port has no visibility query) and sets `attention` true.
-- A throwing `step` or `apply` restores the rng from `state.rng`, stops the loop and rethrows. A throwing subscriber does not stop the loop.
+- A throwing `step` or `apply` restores the rng from `state.rng`, stops the loop and rethrows. A throwing subscriber or `onEvents` listener does not stop the loop and does not make `dispatch` throw: its error goes to the `reportError` dependency (Epic 1 deferred-work cleanup). `stop()` publishes state the throttle held back, unless the runtime already failed.
 - Answers the 1.6 deferred question: frame timestamps are ignored; only `Clock.monotonicNow` is used.
 - `src/app/main.ts` builds `createCore(data config)` and starts the runtime, so the production build now bundles core; the Playwright shell test boots it with no console errors. That closes the Story 1.2 deferral about the `break_infinity.js` default import in a Vite build.
 - Runtime tests are in `src/app/runtime.test.ts` because lint forbids `runtime -> platform`.
@@ -88,9 +88,9 @@ Independent review (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance
 - [x] [Review][Patch] `start()` on an unchanged state published a spurious snapshot, untested [src/app/runtime.test.ts]. Test added; it failed before the fix.
 - [x] [Review][Defer] AC "nothing is published if the revision is unchanged" was reworded in `epics.md` and architecture 7.3 by the story. Owner to confirm the rewording. — deferred: planning artefacts are owner-owned.
 - [x] [Review][Defer] A step that fails mid-tick-loop leaves earlier ticks unpublished and halts the loop. — deferred: stale UI after a fatal error; decide with the error-surface design.
-- [x] [Review][Defer] `stop()` does not publish pending throttled state or flush events. — deferred: no consumer yet.
+- [x] [Review][Defer] `stop()` does not publish pending throttled state or flush events. — resolved in the Epic 1 deferred-work cleanup (publishes pending state; events are already flushed on every wake).
 - [x] [Review][Defer] Events emitted with no `onEvents` listener are discarded. — deferred: decide when the first consumer lands (Epic 2 toasts).
-- [x] [Review][Defer] `dispatch` throws after the action was applied if a subscriber throws. — deferred: needs an error-reporting hook.
+- [x] [Review][Defer] `dispatch` throws after the action was applied if a subscriber throws. — resolved in the Epic 1 deferred-work cleanup (`reportError` dependency).
 - [x] [Review][Defer] Hide/show from inside a subscriber during a wake (double-request guards) is untested; `start()` after `stop()` drops the gap and assumes visible; `dispatch` on a stopped runtime. — deferred: edge cases, low harm.
 - [x] [Review][Defer] `main.ts` shows a blank page on boot failure and does not stop the runtime on HMR dispose. — deferred: shell work (Epic 10).
 

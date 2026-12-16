@@ -15,6 +15,7 @@ const runtime = createRuntime({
   core: createCore(config),
   platform: createWebPlatform(),
   seed: Date.now() >>> 0,
+  reportError: (error) => console.error(error),
 })
 runtime.start()
 // Without this a hot reload leaves the old runtime's frame loop and lifecycle listeners running.
