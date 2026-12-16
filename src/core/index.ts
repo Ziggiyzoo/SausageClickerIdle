@@ -8,7 +8,14 @@ import { createStep } from './state/step.ts'
 import type { BoundaryHandler } from './state/step.ts'
 import type { GameState } from './state/types.ts'
 
-export { ConfigError, applyOverrides, configHash, parseOverridePairs, validateConfig } from './config/index.ts'
+export {
+  ConfigError,
+  GRILL_MASTER_ID,
+  applyOverrides,
+  configHash,
+  parseOverridePairs,
+  validateConfig,
+} from './config/index.ts'
 export type { BalanceConfig, GameConfig } from './config/index.ts'
 
 export type { Action, ApplyResult } from './state/apply.ts'

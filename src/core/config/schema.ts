@@ -7,6 +7,8 @@ const nonNeg = v.pipe(num, v.minValue(0))
 const positive = v.pipe(num, v.minValue(Number.MIN_VALUE))
 const count = v.pipe(num, v.integer(), v.minValue(1))
 const prob = v.pipe(num, v.minValue(0), v.maxValue(1))
+// Grill Master is bought through the item purchase action under this id, so no item may take it.
+export const GRILL_MASTER_ID = 'grill-master'
 const id = v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/))
 
 // Which schema each balance key uses is the only place a range rule lives. Keys not named
@@ -170,6 +172,17 @@ export const ConfigSchema = v.pipe(
         seen.add(entry.id)
       })
     }
+    items.forEach((item, i) => {
+      if (item.id !== GRILL_MASTER_ID) return
+      addIssue({
+        message: `id "${GRILL_MASTER_ID}" is reserved for Grill Master`,
+        path: pathOf([
+          { key: 'items', value: items },
+          { key: i, value: item },
+          { key: 'id', value: item.id },
+        ]),
+      })
+    })
     const known = new Set(items.map((item) => item.id))
     const listed = new Set(regions.flatMap((r) => r.itemIds))
     items.forEach((item, i) => {

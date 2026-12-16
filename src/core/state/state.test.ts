@@ -72,7 +72,7 @@ describe('outbox', () => {
     expect(s.outbox.length).toBe(1)
     const json = JSON.stringify(serializeState(s))
     expect(json).not.toContain('outbox')
-    expect(json).not.toContain('click')
+    expect(json).not.toContain('"click"')
     expect(json).not.toContain('attention')
   })
 
@@ -120,7 +120,17 @@ describe('time advances only through step', () => {
     let s = initialState(config, 4)
     s = schedule({ ...s, owned: { 'bun-tray': 2 }, revision: 7 }, { at: 3, kind: 'k' })
     const out = serializeState(s)
-    expect(Object.keys(out).sort()).toEqual(['boundaries', 'cash', 'owned', 'pending', 'rng', 'seed', 'time'])
+    expect(Object.keys(out).sort()).toEqual([
+      'boundaries',
+      'cash',
+      'clicks',
+      'grillMaster',
+      'owned',
+      'pending',
+      'rng',
+      'seed',
+      'time',
+    ])
     expect(out.boundaries).toEqual([{ at: 3, kind: 'k' }])
     expect(out.owned).toEqual({ 'bun-tray': 2 })
     expect(out.rng).toEqual(s.rng)

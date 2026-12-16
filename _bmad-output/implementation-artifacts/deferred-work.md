@@ -81,3 +81,12 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-1-buy-items-and-earn-cash.md`
   summary: `core.applyResult` has no production caller; the runtime's `dispatch` returns void, so the UI cannot yet see `insufficient` or `unknown`.
   evidence: Epic 10 UI should use `applyResult` or derive affordability from `derive`.
+
+## Deferred from: code review of spec-2-2-grill-master-click-item (2026-12-16)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-2-grill-master-click-item.md`
+  summary: The `buy` event carries no item id, so audio or UI cannot tell what was bought.
+  evidence: `GameEvent` payloads are added by the consuming story (Phase 5 audio); add the id then.
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-2-grill-master-click-item.md`
+  summary: Validate `grillMaster` and `clicks` when saves load.
+  evidence: A negative, fractional or NaN level gives a NaN cost; Story 7.1 owns untrusted save validation.

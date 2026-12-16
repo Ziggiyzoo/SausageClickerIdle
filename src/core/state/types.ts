@@ -26,6 +26,10 @@ export type GameState = {
   readonly revision: number
   readonly cash: Big
   readonly owned: Readonly<Record<string, number>>
+  // Grill Master level and counted clicks: plain counts, kept apart from `owned` so item income
+  // and the location reset treat them separately.
+  readonly grillMaster: number
+  readonly clicks: number
   // Sorted by `at`, then insertion order.
   readonly boundaries: readonly Boundary[]
   readonly rng: RngSnapshot
@@ -39,5 +43,6 @@ export type DeriveContext = { readonly entitlements: ReadonlySet<string> }
 
 export type Derived = {
   readonly incomePerSecond: Big
+  readonly clickValue: Big
   readonly itemCosts: Readonly<Record<string, Big>>
 }
