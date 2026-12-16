@@ -33,4 +33,14 @@ describe('probeFormulas', () => {
     const flat = createCore(applyOverrides(core.config, { SIG_BUN_GLOBAL: 1, SIG_GM_COUNTER: 1 }))
     expect(probeFormulas(flat).signatureEffects.count).toBe(3)
   })
+
+  it('sizes the burst from the bucket, so a large CLICK_BURST is still truncated', () => {
+    const big = createCore(applyOverrides(core.config, { CLICK_BURST: 500 }))
+    expect(probeFormulas(big).clickCap.count).toBe(1)
+  })
+
+  it('counts nothing, without throwing, when the huge tier is missing', () => {
+    const noTier = { ...core, config: { ...core.config, milestoneTiers: [] } } as Core
+    expect(probeFormulas(noTier).signatureEffects).toEqual({ count: 0, of: 5 })
+  })
 })

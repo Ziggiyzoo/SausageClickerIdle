@@ -1,3 +1,5 @@
+import { eq } from '../core/big/index.ts'
+import type { Big } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import type { FormulaCount } from './types.ts'
@@ -19,8 +21,14 @@ const SIGNATURE_PROBES = [
   { key: 'SIG_GM_COUNTER', field: 'counterStrength' },
 ] as const
 
+// Two fields are Big (income, click value); the rest are plain numbers.
+const differs = (a: number | Big, b: number | Big): boolean =>
+  typeof a === 'number' || typeof b === 'number' ? a !== b : !eq(a, b)
+
 const signatureEffects = (core: Core): FormulaCount => {
-  const huge = core.config.milestoneTiers.find((t) => t.id === 'huge')!.every
+  const huge = core.config.milestoneTiers.find((t) => t.id === 'huge')?.every
+  // The schema requires the tier; a core without one counts nothing, so the target fails cleanly.
+  if (huge === undefined) return count(0, SIGNATURE_PROBES.length)
   const base = core.initialState(1)
   const owned = Object.fromEntries(
     ['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn'].map((id) => [id, huge]),
@@ -31,15 +39,17 @@ const signatureEffects = (core: Core): FormulaCount => {
   for (const probe of SIGNATURE_PROBES) {
     const off = createCore(applyOverrides(core.config, { [probe.key]: NEUTRAL }))
     const without = off.derive(state, CTX)
-    if (JSON.stringify(real[probe.field]) !== JSON.stringify(without[probe.field])) hits++
+    if (differs(real[probe.field], without[probe.field])) hits++
   }
   return count(hits, SIGNATURE_PROBES.length)
 }
 
-// A burst of three times what the bucket can pass in the window; the real bucket must refuse some.
+// A burst of three times what the bucket can pass in the window (its burst plus the refill); the
+// real bucket must refuse some.
 const clickCap = (core: Core): FormulaCount => {
   const window = 10
-  const asked = Math.ceil(core.config.balance.CLICK_CAP * window * 3)
+  const { CLICK_CAP, CLICK_BURST } = core.config.balance
+  const asked = Math.ceil((CLICK_BURST + CLICK_CAP * window) * 3)
   const state = core.initialState(1)
   const next = core.apply({ ...state, time: window, clickTokenAt: 0 }, { type: 'clickBatch', count: asked, window })
   const counted = next.clicks - state.clicks
