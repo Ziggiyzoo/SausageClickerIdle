@@ -56,10 +56,11 @@ context: []
 
 ## Implementation Notes
 
+- Owner confirmed the choices below on 2026-12-16; see `deferred-work.md` ("Owner decisions, Epic 2 retro").
 - Red run: cap.test fails before code (`CLICK_BURST` and bucket absent); the runtime tests were also seen failing with the token check forced true.
 - Bucket stored as `clickTokens` at `clickTokenAt` and refilled lazily from `state.time`; `step` is untouched and clicks do not bump the revision.
 - A `1e-9` slack on the token test absorbs float rounding; it cannot raise the long-run total.
-- `clickBatch` window ends at `state.time`; count capped at 1,000,000 as a payload bound. Not in the epic text: the window direction and the bound are my decisions, for the owner to confirm.
+- `clickBatch` window ends at `state.time`; count capped at 1,000,000 as a payload bound. Not in the epic text: the window direction and the bound are my decisions. Confirmed by the owner.
 - A loaded save (Story 7.1) must set `clickTokenAt` to the loaded time and start with a full bucket.
 - Story 2.2's "clicks accumulate" test now spaces its clicks one second apart.
 - Self-review only (no independent reviewer subagent, per repo rule to work serially).

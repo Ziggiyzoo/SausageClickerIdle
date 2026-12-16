@@ -61,7 +61,7 @@ context: []
 
 ## Implementation Notes
 
-Owner to confirm:
+- Owner confirmed the choices below on 2026-12-16; see `deferred-work.md` ("Owner decisions, Epic 2 retro").
 - "At level 1000" means level >= 1000, once, not per multiple of 1000.
 - The threshold is the `huge` tier's `every`, not a separate constant.
 - Item ids are fixed in core (like `GRILL_MASTER_ID`); the epic's "doubled" and "halved" are new config keys (GDD constants table updated).
