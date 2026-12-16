@@ -46,10 +46,13 @@ export const buildReport = (input: {
   samples: input.result.samples,
   stats: input.result.stats,
   targets: [],
+  // Placeholder until Story 3.2 supplies targets; an early stop is surfaced as a warning, not a verdict.
   verdict: 'pass',
 })
 
-const row = (cells: readonly (string | number)[]) => `| ${cells.join(' | ')} |`
+// A profile name or stop reason may hold a pipe or newline, which would split or break a table row.
+const cell = (value: string | number): string => String(value).replaceAll('|', '\\|').replace(/\r?\n/g, ' ')
+const row = (cells: readonly (string | number)[]) => `| ${cells.map(cell).join(' | ')} |`
 
 export const toMarkdown = (reports: readonly Report[]): string => {
   const lines = ['# Balance harness report', '']
@@ -58,7 +61,7 @@ export const toMarkdown = (reports: readonly Report[]): string => {
   lines.push(
     `Config \`${first.configHash}\`, game ${first.gameVersion}, Node ${first.node}, phase ${first.phase}.`,
     '',
-    'No balance targets exist yet (Story 3.2), so a verdict of pass means only that every run completed with finite state.',
+    'No balance targets exist yet (Story 3.2), so a verdict of pass means only that every run finished with finite state. A run that stopped buying early still passes here; it is listed under Warnings.',
     '',
     row([
       'Profile',
@@ -66,11 +69,12 @@ export const toMarkdown = (reports: readonly Report[]): string => {
       'First purchase (s)',
       'Decisions',
       'Clicks',
+      'Refused clicks',
       'End income (/s)',
       'Stopped early',
       'Verdict',
     ]),
-    row(['---', '---', '---', '---', '---', '---', '---', '---']),
+    row(['---', '---', '---', '---', '---', '---', '---', '---', '---']),
   )
   for (const r of reports) {
     const last = r.samples[r.samples.length - 1]
@@ -81,11 +85,18 @@ export const toMarkdown = (reports: readonly Report[]): string => {
         r.stages[0]?.reachedAtSec.toFixed(1) ?? 'none',
         r.stats.decisions,
         r.stats.clicks,
+        r.stats.refusedClicks,
         last?.income ?? 'n/a',
         r.stats.stoppedEarly ?? 'no',
         r.verdict,
       ]),
     )
+  }
+  const stopped = reports.filter((r) => r.stats.stoppedEarly !== null)
+  if (stopped.length > 0) {
+    lines.push('', '## Warnings', '')
+    for (const r of stopped)
+      lines.push(`- ${cell(r.meta.profile)} seed ${r.meta.seed} stopped early: ${cell(r.stats.stoppedEarly!)}`)
   }
   const overall = reports.every((r) => r.verdict === 'pass') ? 'pass' : 'fail'
   lines.push('', `Overall verdict: ${overall}`, '')

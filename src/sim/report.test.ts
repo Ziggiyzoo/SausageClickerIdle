@@ -42,4 +42,33 @@ describe('report', () => {
     expect(md).toContain(core.configHash)
     expect(md).toMatch(/verdict.*pass/i)
   })
+
+  it('escapes pipes and newlines in table cells', () => {
+    const r = { ...report(), meta: { ...report().meta, profile: 'a|b\nc' } }
+    const line = toMarkdown([r])
+      .split('\n')
+      .find((l) => l.startsWith('| a'))!
+    expect(line).toContain('a\\|b c')
+    expect(line.split(/(?<!\\)\|/).length).toBe(11)
+  })
+
+  it('shows a fail verdict as the overall verdict', () => {
+    expect(toMarkdown([{ ...report(), verdict: 'fail' }])).toContain('Overall verdict: fail')
+  })
+
+  it('states why a run stopped early and does not call it a clean pass', () => {
+    const r = report()
+    const stopped = { ...r, stats: { ...r.stats, stoppedEarly: 'no eligible purchase' } }
+    const md = toMarkdown([stopped])
+    expect(md).toContain('no eligible purchase')
+    expect(md).toMatch(/stopped early/i)
+    expect(md).toContain('## Warnings')
+    expect(toMarkdown([r])).not.toContain('## Warnings')
+  })
+
+  it('shows refused clicks', () => {
+    const r = report()
+    expect(toMarkdown([{ ...r, stats: { ...r.stats, refusedClicks: 7 } }])).toMatch(/Refused clicks/)
+    expect(toMarkdown([{ ...r, stats: { ...r.stats, refusedClicks: 7 } }])).toContain('| 7 |')
+  })
 })
