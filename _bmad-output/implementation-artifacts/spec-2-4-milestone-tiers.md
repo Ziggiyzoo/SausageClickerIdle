@@ -2,7 +2,7 @@
 title: 'Story 2.4: Milestone tiers'
 type: 'feature'
 created: '2026-12-16'
-baseline_commit: '46e45fe'
+baseline_commit: 'b7f63ad'
 status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -49,19 +49,21 @@ context: []
 - [x] Architecture note
 
 **Acceptance Criteria:**
-- Highest tier only; levels 10 to 90, 100, 1000 give Small, Big, Huge (tier tests).
-- `milestoneMultiplier(L)` equals `SMALL^nSmall * BIG^nBig`; each Big adds `BIG_GLOBAL` to all income (derive tests).
-- A crossing buy raises `milestone` and recomputes income on the same revision (buy tests).
-- A bulk jump counts every crossed milestone (derive and `crossed` tests).
-- fast-check: tier and multiplier agree with a per-level reference loop.
+1. Highest tier only; levels 10 to 90, 100, 1000 give Small, Big, Huge (tier tests, AC1/AC2).
+2. `milestoneMultiplier(L)` equals `SMALL^nSmall * BIG^nBig`; each Big adds `BIG_GLOBAL` to all income (derive tests, AC3).
+3. A crossing buy raises `milestone` and recomputes income on the same revision (buy tests, AC4).
+4. A bulk jump counts every crossed milestone, including the 999/1000/1001 boundary (derive and `crossed` tests, AC5).
+5. fast-check: tier and multiplier agree with a per-level reference loop (AC6).
+6. Config validation requires tier ids exactly small, big, huge in that order (config test).
 
 ## Implementation Notes
 
 - The epic writes `milestoneMultiplier(item, L)`; the multiplier is item-independent until Story 2.5 adds per-item signatures, so it takes the level only.
 - Grill Master's Big milestones also count towards the global multiplier ("all income" applies to the whole run); the global factor is not applied to the flat click part, only through the income share. Owner to confirm.
 - Entitlements: the follow-up to make click and buy use the runtime's entitlements is not in this story's criteria and no derived value depends on entitlements yet, so `NO_ENTITLEMENTS` stays; recorded in `deferred-work.md`.
-- Red run: all 8 acceptance tests failed before the code (`core.milestones` absent). Existing 2.1/2.2/step tests used level 10 and now use level 9 or 11 so they test their own behaviour, not milestones; Story 2.2's level-120 click case moved into the new tests.
-- Self-review only (serial work, no reviewer subagent).
+- Red run: all 8 acceptance tests failed before the code (`core.milestones` absent). Existing 2.1/2.2/step tests used level 10 and now use level 9 or 11 so they test their own behaviour, not milestones; Story 2.2's level-120 click case now lives in the new tests (Grill Master level 100 and 120 click test).
+- A buy from level 999 to 1000 emits `buy` then `milestone` (a Huge crossing) but adds no multiplier until Story 2.5.
+- Independent review found no blocking defects; its test-gap items and tier-id validation are applied.
 - `clickCapMultiplier` stays 1 (no effect exists to raise it).
 
 ## Spec Change Log
