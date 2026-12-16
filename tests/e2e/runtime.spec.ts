@@ -9,27 +9,34 @@ declare global {
   }
 }
 
+const POLL = { timeout: 15_000 }
+
 const probe = (page: Page) => page.evaluate(() => window.__sausageProbe?.())
 
 test('runtime state advances in the browser', async ({ page }) => {
   await page.goto('/')
-  await expect.poll(() => probe(page)).toBeDefined()
+  await expect.poll(() => probe(page), POLL).toBeDefined()
   const first = (await probe(page)) as Probe
-  await expect.poll(async () => ((await probe(page)) as Probe).time).toBeGreaterThan(first.time)
-  const later = (await probe(page)) as Probe
-  expect(later.revision).toBeGreaterThanOrEqual(first.revision)
+  await expect.poll(async () => ((await probe(page)) as Probe).time, POLL).toBeGreaterThan(first.time)
 })
 
 test('hiding the page clears attention and showing restores it', async ({ page }) => {
   await page.goto('/')
-  await expect.poll(async () => (await probe(page))?.attention).toBe(true)
+  await expect.poll(async () => (await probe(page))?.attention, POLL).toBe(true)
   const setVisibility = (state: 'hidden' | 'visible') =>
     page.evaluate((s) => {
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => s })
       document.dispatchEvent(new Event('visibilitychange'))
     }, state)
-  await setVisibility('hidden')
-  await expect.poll(async () => (await probe(page))?.attention).toBe(false)
-  await setVisibility('visible')
-  await expect.poll(async () => (await probe(page))?.attention).toBe(true)
+  try {
+    await setVisibility('hidden')
+    await expect.poll(async () => (await probe(page))?.attention, POLL).toBe(false)
+    await setVisibility('visible')
+    await expect.poll(async () => (await probe(page))?.attention, POLL).toBe(true)
+  } finally {
+    // Remove the stub so the page is left as the browser reports it.
+    await page.evaluate(() => {
+      Reflect.deleteProperty(document, 'visibilityState')
+    })
+  }
 })

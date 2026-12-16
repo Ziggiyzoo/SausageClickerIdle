@@ -196,6 +196,22 @@ describe('handler contract', () => {
     expect(() => step(s, 2, createRng(1))).toThrow(StateError)
   })
 
+  it.each([NaN, Infinity, -Infinity])('rejects a handler that returns a boundary at %s and names the kind', (at) => {
+    const bad: BoundaryHandler = (s) => deepFreeze({ ...s, boundaries: [{ at, kind: 'x' }] })
+    const step = createStep(config, derive, { bad, x: marker })
+    const s = schedule(initialState(config, 1), { at: 1, kind: 'bad' })
+    expect(() => step(s, 2, createRng(1))).toThrow(/bad.*finite/)
+    expect(() => step(s, 2, createRng(1))).toThrow(StateError)
+  })
+
+  it('rejects a handler whose first returned boundary is earlier than the one it handled', () => {
+    const back: BoundaryHandler = (s) => deepFreeze({ ...s, boundaries: [{ at: 2, kind: 'x' }] })
+    const step = createStep(config, derive, { back, x: marker })
+    const s = schedule(initialState(config, 1), { at: 3, kind: 'back' })
+    expect(() => step(s, 5, createRng(1))).toThrow(/back.*earlier/)
+    expect(() => step(s, 5, createRng(1))).toThrow(StateError)
+  })
+
   it('accepts a handler that schedules a later boundary in order', () => {
     const chain: BoundaryHandler = (s) => schedule(s, { at: s.time + 1, kind: 'marker' })
     const step = createStep(config, derive, { chain, marker })

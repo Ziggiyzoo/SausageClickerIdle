@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process'
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
+import { delimiter, dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 
 // Runs the real scripts with shim `npm` and `node` first on PATH. The shims log each call and
@@ -165,7 +165,13 @@ describe('scripts/smoke.mjs', () => {
     const dir = mkdtempSync(join(tmpdir(), 'smoke-fixture-'))
     dirs.push(dir)
     mkdirSync(join(dir, 'dist', 'assets'), { recursive: true })
-    for (const [name, body] of Object.entries(files)) writeFileSync(join(dir, 'dist', name), body)
+    for (const [name, body] of Object.entries(files)) {
+      if (name.endsWith('/')) mkdirSync(join(dir, 'dist', name), { recursive: true })
+      else {
+        mkdirSync(dirname(join(dir, 'dist', name)), { recursive: true })
+        writeFileSync(join(dir, 'dist', name), body)
+      }
+    }
     const r = spawnSync(process.execPath, [join(process.cwd(), 'scripts', 'smoke.mjs')], {
       cwd: dir,
       encoding: 'utf8',
@@ -200,6 +206,21 @@ describe('scripts/smoke.mjs', () => {
     })
     expect(r.status).not.toBe(0)
     expect(r.out).toContain('__sausageProbe')
+  })
+
+  it.each(['assets/deep/nested/chunk.js', 'assets/worker.mjs', 'assets/page.html', 'other.html'])(
+    'finds the probe in %s',
+    (name) => {
+      const r = smoke({ 'index.html': page, 'assets/app.js': 'console.log(1)', [name]: 'x.__sausageProbe' })
+      expect(r.status).not.toBe(0)
+      expect(r.out).toContain('__sausageProbe')
+    },
+  )
+
+  it('skips a directory whose name ends in .js', () => {
+    const r = smoke({ 'index.html': page, 'assets/app.js': 'console.log(1)', 'assets/vendor.js/': '' })
+    expect(r.status).toBe(0)
+    expect(r.out).toContain('smoke: ok')
   })
 
   it('fails when the page has no module script', () => {

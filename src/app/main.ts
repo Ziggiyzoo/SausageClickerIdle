@@ -25,6 +25,7 @@ import.meta.hot?.dispose(() => runtime.stop())
 // (scripts/smoke.mjs checks that). Read-only, and exposes numbers, not the runtime.
 if (import.meta.env.MODE === 'e2e') {
   Object.defineProperty(window, '__sausageProbe', {
+    configurable: true,
     value: () => {
       const { state } = runtime.getSnapshot()
       return { time: state.time, revision: state.revision, attention: state.attention }
