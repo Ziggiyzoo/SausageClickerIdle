@@ -111,6 +111,13 @@ describe('shipped data', () => {
     )
   })
 
+  it('ships the harness target keys at their confirmed values', () => {
+    // The schema has no ceiling on these, so only this pin stops an edit from loosening a target.
+    expect(config.balance.STALL_RATIO).toBe(3)
+    expect(config.balance.INCOME_CURVE_FIRST_PURCHASE_S).toBe(60)
+    expect(config.balance.LOCATION_MAX_SECONDS).toBe(5400)
+  })
+
   it('gives the four region 1 items a cost and an output, and START_CASH a value', () => {
     const region1 = config.regions[0]!.itemIds.map((id) => config.items.find((i) => i.id === id))
     expect(region1.map((i) => i?.name)).toEqual(['Bun Tray', 'Condiment Station', 'Second Griddle', 'Tea Urn'])

@@ -73,7 +73,7 @@ describe('sim cli exit codes', () => {
     const stalled: typeof runOne = (...args) => {
       const r = runOne(...args)
       const loc = (id: string, at: number, d: number) => ({
-        kind: 'location',
+        kind: 'location' as const,
         id,
         reachedAtSec: at,
         durationSec: d,

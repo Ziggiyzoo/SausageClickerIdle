@@ -13,9 +13,8 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
   // The non-paying, ad-free profile: `active` with no ads and no entitlements, so today identical
   // to it. It exists so CI can name it (NFR9); it uses the active targets.
   baseline: { name: 'baseline', clicksPerSecond: 8, moveOnDelaySeconds: 0 },
-  // `active` that moves on at the win threshold through every available location, up to
-  // --max-sim-days. No later location exists to move to yet, so its one stage,
-  // milestone-1000-reachable, is not-yet-available.
+  // `active` with no targets today. It is for later regions: no later location exists yet, so
+  // milestone-1000-reachable is not-yet-available.
   longRun: { name: 'longRun', clicksPerSecond: 8, moveOnDelaySeconds: 0 },
 }
 

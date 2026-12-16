@@ -2,13 +2,14 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { balance } from '../data/balance.ts'
 import { TOLERANCE, profileGroups, stageDefs, targetsFor } from '../data/targets/phase1.ts'
+import type { StageKind } from '../data/targets/phase1.ts'
 import { evaluate } from './targets.ts'
 import type { RunFacts } from './targets.ts'
 import type { Stage } from './types.ts'
 
 const targets = targetsFor(balance)
 const byId = (id: string) => targets.find((t) => t.id === id)!
-const stage = (kind: string, reachedAtSec: number, durationSec = reachedAtSec, value?: number): Stage => ({
+const stage = (kind: StageKind, reachedAtSec: number, durationSec = reachedAtSec, value?: number): Stage => ({
   kind,
   id: `${kind}-${reachedAtSec}`,
   reachedAtSec,

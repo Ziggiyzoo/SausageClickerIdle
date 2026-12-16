@@ -1,6 +1,8 @@
+import type { StageKind } from '../data/targets/phase1.ts'
+
 // Shared by the runner and the evaluator, which would otherwise import each other.
 export type Stage = {
-  readonly kind: string
+  readonly kind: StageKind
   readonly id: string
   readonly reachedAtSec: number
   readonly durationSec: number
