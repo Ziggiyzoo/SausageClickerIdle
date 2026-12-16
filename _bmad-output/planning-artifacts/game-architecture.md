@@ -452,9 +452,10 @@ node src/sim/cli.ts run \
   --phase 1                        # selects data/targets/phase1.ts and config (dimensionUnlockRegion)
   --set KEY=value ...              # config overrides, validated
   --config overrides.json
-  --max-sim-days 14                # (Story 3.2; not built in 3.1) abort a run that has not finished (counts as a stall failure)
+  --max-sim-days 14                # stop a run that has not finished by then; counts as a stall failure (Story 3.2)
+  --phase-exit                     # Phase 1 exit run: a requiredAtPhase1Exit stage that is not-yet-available fails (H-1)
   --out report.json  --md report.md  --summary   # --summary appends to $GITHUB_STEP_SUMMARY
-node src/sim/cli.ts compare a.json b.json        # delta table between two reports
+node src/sim/cli.ts compare a.json b.json        # delta table between two --out files (Story 3.2); informational, exit 0
 ```
 
 Node 26 runs TypeScript directly through type stripping, so the CLI needs no build or `tsx`. This requires `erasableSyntaxOnly` (no enums, namespaces or parameter properties) and `.ts` extensions in relative imports, and Vite and Vitest accept both. **Verify at P1-E3 start**; if it causes friction, fall back to `tsx` as a pinned devDependency.
@@ -485,9 +486,11 @@ interface BotPolicy { decide(view: DerivedView, t: number, rng: Rng): Action[] }
   moveOnDelaySeconds, usesAdBoost: false /* payer profile in Phase 4 */, entitlements: [] }
 ```
 
-Shipped: `longAbsence` (an active session, then 3 days away, then active again; measures the share lost to `RIVAL_OFFLINE_RATE`), `idle` (0 clicks/s, no events), `active` (8 clicks/s), `mixed` (active for 20 min, away 8 h, repeated; the basis for the "1 to 2 days of mixed play" target) and `baseline` (the non-paying, ad-free profile every target must pass: `active` with no ads, `entitlements: []`). `payer` arrives in Phase 4 and the baseline must still pass alongside it.
+Profiles: `idle` (0 clicks/s, no events), `active` (8 clicks/s), `baseline` (the non-paying, ad-free profile every target must pass: `active` with no ads, `entitlements: []`; today identical to `active`) and `longRun` (`active`; no targets until later regions exist, so `milestone-1000-reachable` stays `not-yet-available`) are built (Stories 3.1 and 3.2). Still to ship: `longAbsence` (an active session, then 3 days away, then active again; measures the share lost to `RIVAL_OFFLINE_RATE`) and `mixed` (active for 20 min, away 8 h, repeated; the basis for the "1 to 2 days of mixed play" target). `payer` arrives in Phase 4 and the baseline must still pass alongside it.
 
 ### 13.5 Report (versioned)
+
+Built in Story 3.2 as `reportVersion` 2: `targets` carry `nominal`, `effective`, `actual`, `status` (`pass`, `fail`, `not-yet-available`) and a detail; `stageStatus` lists every stage in `data/targets/phase1.ts` as `reached` or `not-yet-available`; `reasons` explains a fail; `stats.formulas` counts how often each Epic 2 formula was exercised. `compare` refuses to mix versions and does not compare `meta.node`.
 
 ```jsonc
 {
@@ -505,7 +508,7 @@ Shipped: `longAbsence` (an active session, then 3 days away, then active again; 
 
 ### 13.6 Pass/fail and CI
 
-Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder until test design with the owner), each a typed rule: a range, a ratio limit (stall detection: stage duration at most 3x the previous comparable stage) or a band over a window (dividends 10 to 40% across the middle third of a region). A run that exceeds `--max-sim-days` fails with the stall rule (`--max-sim-days` arrives in Story 3.2).
+Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder until test design with the owner), each a typed rule: a range, a ratio limit (stall detection: stage duration at most 3x the previous comparable stage) or a band over a window (dividends 10 to 40% across the middle third of a region). A run that exceeds `--max-sim-days` fails with the stall rule (`no-stall`). The stall ratio is the balance key `STALL_RATIO`, which `phase1.ts` reads for the `stall-ratio` target. One `TOLERANCE` (0.10, relative) widens each bound outwards at evaluation.
 
 | Exit code | Meaning |
 |---|---|

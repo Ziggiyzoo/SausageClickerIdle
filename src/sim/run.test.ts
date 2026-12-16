@@ -96,7 +96,7 @@ describe('runOne', () => {
   })
 
   it('counts clicks through the real bucket, so 30 per second is truncated to CLICK_CAP', () => {
-    const fast = { name: 'fast', clicksPerSecond: 30 }
+    const fast = { name: 'fast', clicksPerSecond: 30, moveOnDelaySeconds: 0 }
     const { CLICK_CAP, CLICK_BURST } = core.config.balance
     const r = runOne(core, fast, 1, { endTime: 600 })
     expect(r.stats.clicks).toBeLessThanOrEqual(CLICK_CAP * 600 + CLICK_BURST)
@@ -179,5 +179,51 @@ describe('runOne refused clicks', () => {
     const r = runOne(refusing, PROFILES.active!, 1, { endTime: 30 })
     expect(r.stats.refusedClicks).toBeGreaterThan(0)
     expect(runOne(core, PROFILES.active!, 1, { endTime: 30 }).stats.refusedClicks).toBe(0)
+  })
+})
+
+describe('runOne facts for the targets (Story 3.2)', () => {
+  it('records the income-curve stage at the end and counts the Epic 2 formulas it plays', () => {
+    const r = runOne(core, PROFILES.active!, 1, { endTime: 600 })
+    expect(r.stages.map((s) => s.kind)).toEqual(['firstPurchase', 'incomeCurve'])
+    expect(r.stages[1]!.reachedAtSec).toBe(600)
+    expect(r.finished).toBe(true)
+    expect(r.incomeFinite).toBe(true)
+    expect(r.incomeNonDecreasing).toBe(true)
+    expect(r.stats.formulas.items!.count).toBeGreaterThan(0)
+    expect(r.stats.formulas.grillMaster!.count).toBeGreaterThan(0)
+    expect(r.stats.formulas.milestones!.count).toBeGreaterThan(0)
+  })
+
+  it('stops at --max-sim-days and reports the run unfinished, with no income-curve stage', () => {
+    const r = runOne(core, PROFILES.idle!, 1, { endTime: 3600, maxSimSeconds: 100 })
+    expect(r.finished).toBe(false)
+    expect(r.stats.endTime).toBeLessThanOrEqual(100)
+    expect(r.stages.map((s) => s.kind)).toEqual(['firstPurchase'])
+  })
+
+  it('notices income that falls', () => {
+    const falling: Core = {
+      ...core,
+      derive: (state, ctx) => {
+        const d = core.derive(state, ctx)
+        return state.time > 50 ? { ...d, incomePerSecond: fromString('1e-30') } : d
+      },
+    }
+    expect(runOne(falling, PROFILES.idle!, 1, { endTime: 200 }).incomeNonDecreasing).toBe(false)
+  })
+
+  it('takes a replacement policy, and a policy that never buys leaves no first purchase', () => {
+    const r = runOne(core, PROFILES.idle!, 1, { endTime: 100, policy: () => null })
+    expect(r.stages).toEqual([
+      { kind: 'incomeCurve', id: 'income-curve', reachedAtSec: 100, durationSec: 100, ratioToPrevious: null },
+    ])
+    expect(r.stats.stoppedEarly).toMatch(/no eligible/)
+  })
+
+  it('bounds the closing loop by decisions too', () => {
+    const slow = farBoundary(createCore(applyOverrides(core.config, { HARNESS_MAX_JUMP: 1e-6, START_CASH: 0 })), 0)
+    const r = runOne(slow, PROFILES.idle!, 1, { endTime: 50, maxDecisions: 200, policy: () => null })
+    expect(r.fault).toMatch(/decision limit/)
   })
 })

@@ -1,9 +1,14 @@
+import { targetsFor } from '../data/targets/phase1.ts'
+import type { Bounds } from '../data/targets/phase1.ts'
 import type { Core } from '../core/index.ts'
 import type { Profile } from './profiles.ts'
 import type { RunResult, Sample, Stage } from './run.ts'
+import { evaluate } from './targets.ts'
+import type { StageStatus, TargetResult } from './targets.ts'
 
-// Bump when a field changes meaning; `compare` (Story 3.2) refuses to mix versions.
-export const REPORT_VERSION = 1
+// Bump when a field changes meaning; `compare` refuses to mix versions.
+// 2: targets carry nominal and effective bounds; stageStatus, reasons and stats.formulas added.
+export const REPORT_VERSION = 2
 
 export type Report = {
   readonly reportVersion: typeof REPORT_VERSION
@@ -16,10 +21,12 @@ export type Report = {
     readonly phase: number
   }
   readonly stages: readonly Stage[]
+  readonly stageStatus: readonly StageStatus[]
   readonly samples: readonly Sample[]
   readonly stats: RunResult['stats']
-  // Story 3.2 fills this from data/targets; until then no target exists to fail.
-  readonly targets: readonly never[]
+  readonly targets: readonly TargetResult[]
+  // Why the verdict is fail: failed targets and, in an exit run, stages that are not-yet-available.
+  readonly reasons: readonly string[]
   readonly verdict: 'pass' | 'fail'
 }
 
@@ -32,27 +39,52 @@ export const buildReport = (input: {
   result: RunResult
   gameVersion: string
   nodeVersion: string
-}): Report => ({
-  reportVersion: REPORT_VERSION,
-  meta: {
-    gameVersion: input.gameVersion,
-    configHash: input.core.configHash,
-    node: input.nodeVersion,
-    seed: input.seed,
+  phaseExit: boolean
+}): Report => {
+  const { result } = input
+  const evaluation = evaluate({
+    targets: targetsFor(input.core.config.balance),
     profile: input.profile.name,
-    phase: input.phase,
-  },
-  stages: input.result.stages,
-  samples: input.result.samples,
-  stats: input.result.stats,
-  targets: [],
-  // Placeholder until Story 3.2 supplies targets; an early stop is surfaced as a warning, not a verdict.
-  verdict: 'pass',
-})
+    facts: {
+      stages: result.stages,
+      finished: result.finished,
+      incomeFinite: result.incomeFinite,
+      incomeNonDecreasing: result.incomeNonDecreasing,
+      formulas: result.stats.formulas,
+    },
+    phaseExit: input.phaseExit,
+  })
+  return {
+    reportVersion: REPORT_VERSION,
+    meta: {
+      gameVersion: input.gameVersion,
+      configHash: input.core.configHash,
+      node: input.nodeVersion,
+      seed: input.seed,
+      profile: input.profile.name,
+      phase: input.phase,
+    },
+    stages: result.stages,
+    stageStatus: evaluation.stageStatus,
+    samples: result.samples,
+    stats: result.stats,
+    targets: evaluation.targets,
+    reasons: evaluation.reasons,
+    verdict: evaluation.verdict,
+  }
+}
 
 // A profile name or stop reason may hold a pipe or newline, which would split or break a table row.
 const cell = (value: string | number): string => String(value).replaceAll('|', '\\|').replace(/\r?\n/g, ' ')
 const row = (cells: readonly (string | number)[]) => `| ${cells.map(cell).join(' | ')} |`
+const bounds = (b: Bounds): string => {
+  if (b.min !== undefined && b.max !== undefined) return `${b.min} to ${b.max}`
+  if (b.max !== undefined) return `at most ${b.max}`
+  if (b.min !== undefined) return `at least ${b.min}`
+  return 'n/a'
+}
+const measured = (t: TargetResult): string =>
+  t.actual === null ? 'n/a' : `${Number(t.actual.toPrecision(6))} ${t.unit}`
 
 export const toMarkdown = (reports: readonly Report[]): string => {
   const lines = ['# Balance harness report', '']
@@ -60,8 +92,6 @@ export const toMarkdown = (reports: readonly Report[]): string => {
   const first = reports[0]!.meta
   lines.push(
     `Config \`${first.configHash}\`, game ${first.gameVersion}, Node ${first.node}, phase ${first.phase}.`,
-    '',
-    'No balance targets exist yet (Story 3.2), so a verdict of pass means only that every run finished with finite state. A run that stopped buying early still passes here; it is listed under Warnings.',
     '',
     row([
       'Profile',
@@ -82,7 +112,7 @@ export const toMarkdown = (reports: readonly Report[]): string => {
       row([
         r.meta.profile,
         r.meta.seed,
-        r.stages[0]?.reachedAtSec.toFixed(1) ?? 'none',
+        r.stages.find((s) => s.kind === 'firstPurchase')?.reachedAtSec.toFixed(1) ?? 'none',
         r.stats.decisions,
         r.stats.clicks,
         r.stats.refusedClicks,
@@ -91,6 +121,45 @@ export const toMarkdown = (reports: readonly Report[]): string => {
         r.verdict,
       ]),
     )
+  }
+  lines.push(
+    '',
+    '## Targets',
+    '',
+    'A target with no producer yet is not-yet-available; it fails only a Phase 1 exit run.',
+    '',
+    row(['Profile', 'Seed', 'Target', 'Status', 'Nominal', 'Effective', 'Measured']),
+    row(['---', '---', '---', '---', '---', '---', '---']),
+  )
+  for (const r of reports)
+    for (const t of r.targets)
+      lines.push(
+        row([r.meta.profile, r.meta.seed, t.id, t.status, bounds(t.nominal), bounds(t.effective), measured(t)]),
+      )
+  lines.push(
+    '',
+    '## Formulas exercised',
+    '',
+    row(['Profile', 'Seed', 'Items', 'Grill Master', 'Click cap', 'Milestones', 'Signature effects']),
+    row(['---', '---', '---', '---', '---', '---', '---']),
+  )
+  const count = (r: Report, name: string): string => {
+    const f = r.stats.formulas[name]
+    return f === undefined ? 'n/a' : f.of > 1 ? `${f.count}/${f.of}` : String(f.count)
+  }
+  for (const r of reports)
+    lines.push(
+      row([
+        r.meta.profile,
+        r.meta.seed,
+        ...['items', 'grillMaster', 'clickCap', 'milestones', 'signatureEffects'].map((n) => count(r, n)),
+      ]),
+    )
+  const failures = reports.filter((r) => r.reasons.length > 0)
+  if (failures.length > 0) {
+    lines.push('', '## Failures', '')
+    for (const r of failures)
+      for (const reason of r.reasons) lines.push(`- ${cell(r.meta.profile)} seed ${r.meta.seed}: ${cell(reason)}`)
   }
   const stopped = reports.filter((r) => r.stats.stoppedEarly !== null)
   if (stopped.length > 0) {

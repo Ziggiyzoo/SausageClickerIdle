@@ -143,3 +143,12 @@ Recorded 2026-12-16, from the owner.
   - Story 2.4: Grill Master's Big milestones count towards the global income factor; the global factor does not multiply the flat click part; a level-1000 buy emits a `milestone` event with no extra multiplier; click and buy keep the empty-entitlements context for now.
   - Story 2.5: signature effects apply once at level 1000 or more; the threshold is read from the `huge` tier's `every`; `counterStrength` is a multiplier starting at 1 and Epic 4 supplies the base; "doubled" and "halved" are config multipliers; Bun Tray's bonus reaches the click income share but not the flat click part (Bun and Second Griddle compound; watch it in Epic 3).
 - F11 (outbox not sorted by time) and F3 (threading entitlements through `apply`, `step` and the runtime) are deliberately deferred. Decide F11 at the first story that consumes events in order, and F3 at the first story that reads entitlements.
+
+## Deferred from: Story 3.2 (2026-12-16)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
+  summary: A floor for `HARNESS_MAX_JUMP`, or a wall-clock budget for a run, and a floor for `ITEM_COST_GROWTH` near 1 (bundle-cost precision).
+  evidence: A tiny `HARNESS_MAX_JUMP` or a huge horizon now ends in a decision-limit fault (exit 3) rather than hanging, but the limit is in decisions, not seconds. Decide the floors with Story 3.4 when CI sets a time budget.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
+  summary: Producers for the location, region, dividend and move-on stages, and a real three-location scenario.
+  evidence: Their targets are `not-yet-available` and fail only a `--phase-exit` run; Epics 4 and 5 add the producers. Epic 2 retro item 14: income-curve passes now; Bun and Second Griddle compounding (click value x2.68 at level 1000) is for the owner to judge.

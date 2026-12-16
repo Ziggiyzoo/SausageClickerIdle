@@ -4,7 +4,8 @@ import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { ConfigError, applyOverrides, createCore, parseOverridePairs } from '../core/index.ts'
 import type { Overrides } from '../core/config/index.ts'
 import { config as shipped } from '../data/index.ts'
-import { UsageError, parseRunArgs } from './args.ts'
+import { UsageError, parseCompareArgs, parseRunArgs } from './args.ts'
+import { compareReports, parseReports } from './compare.ts'
 import { findProfile } from './profiles.ts'
 import type { Profile } from './profiles.ts'
 import { buildReport, toMarkdown } from './report.ts'
@@ -16,16 +17,15 @@ class HarnessFault extends Error {}
 
 export type CliResult = { code: number; stdout: string; stderr: string }
 
-// Injection points for tests: the runner (to prove the determinism check and the exit codes),
-// the verdict (targets arrive in Story 3.2) and the environment. Temporary: Story 3.2 gives exit 1
-// a real route through data/targets, and the verdict seam should go with it.
+// Injection points for tests: the runner (to prove the determinism check and the exit codes) and
+// the environment.
 export type CliDeps = {
   runner?: typeof runOne
-  verdictOf?: (report: Report) => 'pass' | 'fail'
   env?: Readonly<Record<string, string | undefined>>
 }
 
 const PHASES = [1]
+const SECONDS_PER_DAY = 86_400
 
 const gameVersion = (): string => {
   const text = readFileSync(new URL('../../package.json', import.meta.url), 'utf8')
@@ -77,12 +77,11 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
     throw new UsageError(`overrides could not be applied: ${e instanceof Error ? e.message : String(e)}`)
   }
   const runner = deps.runner ?? runOne
-  const verdictOf = deps.verdictOf ?? ((r: Report) => r.verdict)
   const version = gameVersion()
   const reports: Report[] = []
   const warnings: string[] = []
   const makeReport = (profile: Profile, seed: number): Report => {
-    const result = runner(core, profile, seed)
+    const result = runner(core, profile, seed, { maxSimSeconds: args.maxSimDays * SECONDS_PER_DAY })
     if (result.fault !== null) throw new HarnessFault(`${profile.name} seed ${seed}: ${result.fault}`)
     const report = buildReport({
       core,
@@ -92,8 +91,9 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
       result,
       gameVersion: version,
       nodeVersion: process.version,
+      phaseExit: args.phaseExit,
     })
-    return { ...report, verdict: verdictOf(report) }
+    return report
   }
   try {
     for (const profile of profiles) {
@@ -130,17 +130,31 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
   return { code: failed ? 1 : 0, stdout: md, stderr: warnings.join('') }
 }
 
+const compareCommand = (argv: readonly string[]): CliResult => {
+  const { a, b } = parseCompareArgs(argv)
+  const read = (file: string): Report[] => {
+    let text: string
+    try {
+      text = readFileSync(file, 'utf8')
+    } catch (e) {
+      throw new UsageError(`cannot read ${file}: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    return parseReports(text, file)
+  }
+  return { code: 0, stdout: compareReports(read(a), read(b)), stderr: '' }
+}
+
 export function main(argv: readonly string[], deps: CliDeps = {}): CliResult {
   const [command, ...flags] = argv
-  if (command !== 'run')
+  if (command !== 'run' && command !== 'compare')
     return {
       code: 2,
       stdout: '',
       stderr:
-        'usage: sim run [--profile idle,active] [--seeds 1-5] [--phase 1] [--set KEY=value] [--config file] [--out file] [--md file] [--summary]\n',
+        'usage: sim run [--profile idle,active] [--seeds 1-5] [--phase 1] [--set KEY=value] [--config file] [--out file] [--md file] [--summary] [--max-sim-days 14] [--phase-exit]\n       sim compare a.json b.json\n',
     }
   try {
-    return runCommand(flags, deps)
+    return command === 'compare' ? compareCommand(flags) : runCommand(flags, deps)
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)
     if (e instanceof UsageError || e instanceof ConfigError) return { code: 2, stdout: '', stderr: `sim: ${message}\n` }

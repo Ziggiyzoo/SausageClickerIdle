@@ -15,12 +15,13 @@ const report = () =>
     result: runOne(core, PROFILES.active!, 2, { endTime: 300 }),
     gameVersion: '0.0.0',
     nodeVersion: 'v26.0.0',
+    phaseExit: false,
   })
 
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()
-    expect(r.reportVersion).toBe(1)
+    expect(r.reportVersion).toBe(2)
     expect(r.meta).toEqual({
       gameVersion: '0.0.0',
       configHash: core.configHash,
@@ -70,5 +71,40 @@ describe('report', () => {
     const r = report()
     expect(toMarkdown([{ ...r, stats: { ...r.stats, refusedClicks: 7 } }])).toMatch(/Refused clicks/)
     expect(toMarkdown([{ ...r, stats: { ...r.stats, refusedClicks: 7 } }])).toContain('| 7 |')
+  })
+})
+
+describe('report targets (Story 3.2)', () => {
+  it('carries each target with nominal and effective bounds and the measured value', () => {
+    const r = report()
+    const curve = r.targets.find((t) => t.id === 'income-curve')!
+    expect(curve.nominal).toEqual({ max: 60 })
+    expect(curve.effective.max).toBeCloseTo(66, 9)
+    expect(curve.actual).toBe(r.stages[0]!.reachedAtSec)
+    expect(r.stageStatus.find((s) => s.kind === 'location')!.status).toBe('not-yet-available')
+    expect(r.stats.formulas.signatureEffects).toEqual({ count: 5, of: 5 })
+  })
+
+  it('takes its verdict from the targets and keeps the reasons', () => {
+    const r = buildReport({
+      core,
+      profile: PROFILES.active!,
+      seed: 1,
+      phase: 1,
+      result: runOne(core, PROFILES.active!, 1, { endTime: 300, policy: () => null }),
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+    })
+    expect(r.verdict).toBe('fail')
+    expect(r.reasons.join()).toMatch(/income-curve/)
+  })
+
+  it('prints nominal bounds, effective bounds, the measured value and not-yet-available targets', () => {
+    const md = toMarkdown([report()])
+    expect(md).toContain('## Targets')
+    expect(md).toMatch(/income-curve \| pass \| at most 60 \| at most 66 \|/)
+    expect(md).toContain('not-yet-available')
+    expect(md).toContain('## Formulas exercised')
   })
 })

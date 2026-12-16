@@ -1,0 +1,109 @@
+import { decodeBig, toNumber } from '../core/big/index.ts'
+import { UsageError } from './args.ts'
+import { REPORT_VERSION } from './report.ts'
+import type { Report } from './report.ts'
+
+const isRecord = (x: unknown): x is Record<string, unknown> => x !== null && typeof x === 'object' && !Array.isArray(x)
+
+// `--out` writes an array of reports; a single report object is accepted too. Only the fields
+// compare reads are checked: a report is a file the user chose, not a trust boundary, but a wrong
+// file must give a usage error rather than a crash.
+export const parseReports = (text: string, name: string): Report[] => {
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch (e) {
+    throw new UsageError(`${name} is not JSON: ${e instanceof Error ? e.message : String(e)}`)
+  }
+  const list = Array.isArray(parsed) ? parsed : [parsed]
+  if (list.length === 0) throw new UsageError(`${name} holds no reports`)
+  for (const r of list) {
+    if (
+      !isRecord(r) ||
+      typeof r.reportVersion !== 'number' ||
+      !isRecord(r.meta) ||
+      typeof r.meta.profile !== 'string' ||
+      typeof r.meta.seed !== 'number' ||
+      !Array.isArray(r.samples) ||
+      !Array.isArray(r.targets) ||
+      !isRecord(r.stats)
+    )
+      throw new UsageError(`${name} is not a harness report file`)
+  }
+  return list as Report[]
+}
+
+const key = (r: Report) => `${r.meta.profile}\u0000${r.meta.seed}`
+const label = (r: Report) => `${r.meta.profile} seed ${r.meta.seed}`
+const cell = (v: string | number): string => String(v).replaceAll('|', '\\|').replace(/\r?\n/g, ' ')
+const row = (cells: readonly (string | number)[]) => `| ${cells.map(cell).join(' | ')} |`
+const num = (n: number | null): string => (n === null ? 'n/a' : String(Number(n.toPrecision(6))))
+const change = (a: number | null, b: number | null): string => {
+  if (a === null || b === null || !Number.isFinite(a) || !Number.isFinite(b)) return 'n/a'
+  const d = b - a
+  return d === 0 ? '0' : `${d > 0 ? '+' : ''}${num(d)}`
+}
+const endIncome = (r: Report): number | null => {
+  const last = r.samples[r.samples.length - 1] as { income?: unknown } | undefined
+  if (typeof last?.income !== 'string') return null
+  try {
+    const n = toNumber(decodeBig(last.income))
+    return Number.isFinite(n) ? n : null
+  } catch {
+    return null
+  }
+}
+
+// Metrics are numbers (with a change) or labels (shown as old -> new when they differ).
+const metrics = (a: Report, b: Report): string[] => {
+  const lines: string[] = []
+  const numeric = (name: string, x: number | null, y: number | null) =>
+    lines.push(row([a.meta.profile, a.meta.seed, name, num(x), num(y), change(x, y)]))
+  const first = (r: Report) => r.stages.find((s) => s.kind === 'firstPurchase')?.reachedAtSec ?? null
+  numeric('first purchase (s)', first(a), first(b))
+  numeric('end income (/s)', endIncome(a), endIncome(b))
+  numeric('decisions', a.stats.decisions, b.stats.decisions)
+  numeric('clicks', a.stats.clicks, b.stats.clicks)
+  const ids = [...new Set([...a.targets, ...b.targets].map((t) => t.id))]
+  for (const id of ids) {
+    const x = a.targets.find((t) => t.id === id)
+    const y = b.targets.find((t) => t.id === id)
+    numeric(`target ${id}`, x?.actual ?? null, y?.actual ?? null)
+    const from = x?.status ?? 'absent'
+    const to = y?.status ?? 'absent'
+    if (from !== to) lines.push(row([a.meta.profile, a.meta.seed, `target ${id} status`, from, to, `${from} -> ${to}`]))
+  }
+  if (a.verdict !== b.verdict)
+    lines.push(row([a.meta.profile, a.meta.seed, 'verdict', a.verdict, b.verdict, `${a.verdict} -> ${b.verdict}`]))
+  return lines
+}
+
+// Informational only (architecture 13.6): pacing changes on purpose, so compare never gates.
+// `meta.node` is shown but not compared: it differs across patch releases without meaning anything.
+export const compareReports = (a: readonly Report[], b: readonly Report[]): string => {
+  for (const r of [...a, ...b])
+    if (r.reportVersion !== REPORT_VERSION)
+      throw new UsageError(
+        `report version ${String(r.reportVersion)} cannot be compared (this harness writes ${REPORT_VERSION})`,
+      )
+  const byKey = new Map(b.map((r) => [key(r), r]))
+  const lines = ['# Balance harness comparison', '']
+  const a0 = a[0]!.meta
+  const b0 = b[0]!.meta
+  lines.push(`Config: ${a0.configHash} -> ${b0.configHash}`, `Game version: ${a0.gameVersion} -> ${b0.gameVersion}`)
+  lines.push(a0.node === b0.node ? `Node: ${a0.node}` : `Node: ${a0.node} -> ${b0.node} (not compared)`, '')
+  lines.push(row(['Profile', 'Seed', 'Metric', 'A', 'B', 'Change']), row(['---', '---', '---', '---', '---', '---']))
+  const matched = new Set<string>()
+  for (const r of a) {
+    const other = byKey.get(key(r))
+    if (other === undefined) continue
+    matched.add(key(r))
+    lines.push(...metrics(r, other))
+  }
+  const onlyA = a.filter((r) => !matched.has(key(r)))
+  const onlyB = b.filter((r) => !matched.has(key(r)))
+  if (onlyA.length > 0) lines.push('', `Only in A: ${onlyA.map(label).join(', ')}`)
+  if (onlyB.length > 0) lines.push('', `Only in B: ${onlyB.map(label).join(', ')}`)
+  lines.push('')
+  return lines.join('\n')
+}

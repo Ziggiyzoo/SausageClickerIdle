@@ -9,7 +9,7 @@ import type { Report } from './report.ts'
 import { runOne } from './run.ts'
 
 // A short horizon keeps CLI tests quick; it is a config override, as a user would pass it.
-const SHORT = ['--set', 'INCOME_CURVE_HORIZON_S=120']
+const SHORT = ['--set', 'INCOME_CURVE_HORIZON_S=300']
 const dir = () => mkdtempSync(join(tmpdir(), 'sim-test-'))
 
 describe('sim cli exit codes', () => {
@@ -58,13 +58,63 @@ describe('sim cli exit codes', () => {
     expect(r.stdout).toContain('pass')
   })
 
-  it('exits 1 when a report fails its targets', () => {
-    const failing = (...args: Parameters<typeof runOne>) => runOne(...args)
-    const r = main(['run', '--seeds', '1', ...SHORT], {
-      runner: failing,
-      verdictOf: () => 'fail',
+  it('exits 1 when a run fails a target, and still writes the reports', () => {
+    const out = join(dir(), 'fail.json')
+    const r = main(['run', '--profile', 'idle', '--seeds', '1', '--out', out, ...SHORT], {
+      runner: (core, profile, seed, options) => runOne(core, profile, seed, { ...options, policy: () => null }),
     })
     expect(r.code).toBe(1)
+    expect(r.stdout).toContain('income-curve')
+    const written = JSON.parse(readFileSync(out, 'utf8')) as Report[]
+    expect(written[0]!.verdict).toBe('fail')
+  })
+
+  it('exits 1 on the stall rule when a stage takes more than 3.3 times the one before', () => {
+    const stalled: typeof runOne = (...args) => {
+      const r = runOne(...args)
+      const loc = (id: string, at: number, d: number) => ({
+        kind: 'location',
+        id,
+        reachedAtSec: at,
+        durationSec: d,
+        ratioToPrevious: null,
+      })
+      return { ...r, stages: [...r.stages, loc('l1', 100, 100), loc('l2', 500, 400)] }
+    }
+    const r = main(['run', '--profile', 'idle', '--seeds', '1', ...SHORT], { runner: stalled })
+    expect(r.code).toBe(1)
+    expect(r.stdout).toMatch(/stall-ratio.*fail/)
+  })
+
+  it('exits 1 when a run is not finished by --max-sim-days', () => {
+    const r = main(['run', '--profile', 'idle', '--seeds', '1', '--max-sim-days', '0.001', ...SHORT])
+    expect(r.code).toBe(1)
+    expect(r.stdout).toMatch(/no-stall.*fail/)
+  })
+
+  it('accepts a --max-sim-days that is long enough, and rejects a bad one with 2', () => {
+    expect(main(['run', '--profile', 'idle', '--seeds', '1', '--max-sim-days', '1', ...SHORT]).code).toBe(0)
+    expect(main(['run', '--max-sim-days', '0', ...SHORT]).code).toBe(2)
+  })
+
+  it('fails a Phase 1 exit run while a required stage has no producer (H-1)', () => {
+    const r = main(['run', '--profile', 'idle', '--seeds', '1', '--phase-exit', ...SHORT])
+    expect(r.code).toBe(1)
+    expect(r.stdout).toMatch(/not-yet-available/)
+    expect(r.stdout).not.toMatch(/milestone1000.*required/)
+  })
+
+  it('runs the baseline and longRun profiles', () => {
+    const r = main(['run', '--profile', 'baseline,longRun', '--seeds', '1', ...SHORT])
+    expect(r.code).toBe(0)
+    expect(r.stdout).toContain('baseline')
+    expect(r.stdout).toContain('longRun')
+  })
+
+  it('passes idle and active on seeds 1 to 5 at the shipped horizon', () => {
+    const r = main(['run', '--profile', 'idle,active,baseline', '--seeds', '1-5'])
+    expect(r.stdout).toContain('Overall verdict: pass')
+    expect(r.code).toBe(0)
   })
 
   it('exits 3 when the first seed does not reproduce', () => {
@@ -98,9 +148,10 @@ describe('sim cli faults and early stops', () => {
     'INCOME_CURVE_HORIZON_S=100',
   ]
 
-  it('warns on stderr for each run that stopped early, keeps exit 0 and shows the reason', () => {
+  it('warns on stderr for each run that stopped early and shows the reason; with no first purchase the income-curve target fails it', () => {
     const r = main(['run', '--profile', 'idle', '--seeds', '1-2', ...dearArgs])
-    expect(r.code).toBe(0)
+    expect(r.code).toBe(1)
+    expect(r.stdout).toMatch(/no purchase was made/)
     expect(r.stderr.match(/stopped early/g)).toHaveLength(2)
     expect(r.stderr).toContain('income is zero')
     expect(r.stdout).toContain('income is zero')
@@ -182,7 +233,7 @@ describe('sim cli output', () => {
     expect(r.code).toBe(0)
     const reports = JSON.parse(readFileSync(out, 'utf8')) as Report[]
     expect(reports.map((x) => x.meta.profile)).toEqual(['idle', 'active'])
-    expect(reports[0]!.reportVersion).toBe(1)
+    expect(reports[0]!.reportVersion).toBe(2)
     expect(readFileSync(md, 'utf8')).toContain('# Balance harness report')
     const appended = readFileSync(summary, 'utf8')
     expect(appended.startsWith('existing\n')).toBe(true)
@@ -241,5 +292,34 @@ describe('sim cli under Node type stripping', () => {
   it('exits 2 for a bad flag', () => {
     const r = spawnSync(process.execPath, ['src/sim/cli.ts', 'run', '--nope'], { encoding: 'utf8' })
     expect(r.status).toBe(2)
+  })
+})
+
+describe('sim cli compare', () => {
+  const written = (extra: string[] = []) => {
+    const out = join(dir(), 'r.json')
+    expect(main(['run', '--profile', 'idle', '--seeds', '1', '--out', out, ...SHORT, ...extra]).code).toBe(0)
+    return out
+  }
+  it('prints a delta table for two report files and exits 0', () => {
+    const a = written()
+    const b = written(['--set', 'START_CASH=500'])
+    const r = main(['compare', a, b])
+    expect(r.code).toBe(0)
+    expect(r.stdout).toContain('| Profile | Seed | Metric | A | B | Change |')
+    expect(r.stdout).toContain('Config:')
+  })
+  it('exits 2 for the wrong number of files, a missing file, or an invalid report', () => {
+    const a = written()
+    expect(main(['compare', a]).code).toBe(2)
+    expect(main(['compare', a, '/no/such/file.json']).code).toBe(2)
+    const bad = join(dir(), 'bad.json')
+    writeFileSync(bad, '{"nope":1}')
+    expect(main(['compare', a, bad]).code).toBe(2)
+  })
+  it('runs through node', () => {
+    const a = written()
+    const r = spawnSync(process.execPath, ['src/sim/cli.ts', 'compare', a, a], { encoding: 'utf8' })
+    expect(r.status, r.stderr).toBe(0)
   })
 })
