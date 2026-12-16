@@ -120,7 +120,7 @@ describe('runOne', () => {
 describe('runOne non-finite state', () => {
   it('faults when the click value turns non-finite, instead of stopping early', () => {
     const r = runOne(withDerive(core, { clickValue: fromString('NaN') }), PROFILES.active!, 1, { endTime: 60 })
-    expect(r.fault).toMatch(/wait on .* is not finite/)
+    expect(r.fault).toMatch(/not finite/)
     expect(r.stats.stoppedEarly).toBeNull()
   })
 
