@@ -176,3 +176,12 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: `skip` bumps `revision` twice (marking, then the step).
   evidence: Harmless; revision only needs to change.
+
+## Deferred from: Story 3.4 (2026-12-16)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
+  summary: Add a `--phase-exit` run to CI once Epics 4 and 5 supply the producers, and decide the `HARNESS_MAX_JUMP` floor and `--max-sim-days` cap.
+  evidence: The CI run takes about 2 s at the default horizon, so no wall-clock cap was needed. `--phase-exit` fails today by design (not-yet-available stages).
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
+  summary: Regenerate `tests/fixtures/reports/phase1.json` whenever the owner accepts a balance change; `compare` only informs.
+  evidence: Owner to confirm whether a staleness check should ever gate (the epic says it never gates).

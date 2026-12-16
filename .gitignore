@@ -10,5 +10,7 @@ node_modules/
 test-results/
 playwright-report/
 reports/
+# The golden report for `sim compare` is committed.
+!tests/fixtures/reports/
 dist/
 dist-e2e/
