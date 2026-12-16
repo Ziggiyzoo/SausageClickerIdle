@@ -105,6 +105,16 @@ test('out-of-range and fractional input is refused by the panel, not by the brow
   expect((await probe(page)).debugUsed).toBe(false)
 })
 
+test('text a number field cannot read is reported as not a valid number', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  await page.getByLabel('Level').focus()
+  await page.keyboard.press('Control+A')
+  await page.keyboard.type('1e')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('status')).toContainText('not a valid number')
+})
+
 test('a repeated identical action is announced again, and success names the item', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
