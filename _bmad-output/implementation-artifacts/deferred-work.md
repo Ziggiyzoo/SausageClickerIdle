@@ -128,6 +128,6 @@
 - source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 7)
   summary: Gates are not checked on Windows in CI.
   evidence: Needs a `windows-latest` job in `.github/workflows/ci.yaml`, which agents may not edit. Proposed in the Epic 2 retro fixes PR for the owner.
-- source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 8)
+- source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 9, not done)
   summary: Remaining latent items: `BACKGROUND_MAX_GAP_SECONDS` handling (Story 6.2), handler invariants beyond "must not change time", and a handler that reschedules itself at the current time.
-  evidence: Done in the Epic 2 retro fixes: `dispatch` applies only at zero `pending`, non-finite clock readings halt the runtime, aliased override keys are rejected. The rest waits for the first boundary kind (Epic 4).
+  evidence: Wait for the first boundary kind (Epic 4); no one-line guard fits today.

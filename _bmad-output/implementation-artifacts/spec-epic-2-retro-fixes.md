@@ -54,7 +54,14 @@ context: []
 - Item 6: skipped. The shell renders a static placeholder and exposes no snapshot, so the browser cannot observe state. Needs either UI that renders runtime state (Epic 10) or a test hook exposing `runtime.getSnapshot()` from `src/app/main.ts` that is stripped from the production build; both are product changes.
 - Item 7: `docs/standards/failure-paths.md`, loaded through `_bmad/custom/bmad-build.toml`.
 - Item 8: specs 2-3 to 2-5 `done` with full SHAs; `game-architecture.md` `core.apply` without `rng`.
-- Owner to confirm: the 100-pass cap in `finishPending`; that `dispatch` fails (halts the runtime) rather than applying when pending cannot clear; the `SIG_*` bounds (0, 1]; that a missing signature item reports at path `items`.
+- Item 9: docs follow behaviour. Specs and `deferred-work.md` record the retro fix behaviour (`4ddb3fb`). Epic 1 retro item 9 (latent hazards) is done in part: `dispatch` applies only at zero `pending`, non-finite clock readings halt the runtime, overlapping override keys are rejected; the rest is in `deferred-work.md`.
+- Outside the declared list: the AC3 cap test timeout is 30 s in `cap.test.ts` (`c78f978`), because the 600,000-call loop is slow on CI; `withGriddle()` is removed from `signature.test.ts`, a follow-on of the fixture change.
+- Review patch (clock guard tests): `start`, `stop` and `createRuntime` with NaN or infinite readings are tested. Mutating `start`, `stop` or the constructor to read `clock.monotonicNow()` raw failed 3 tests each.
+- Review patch (`stop` on a bad clock): `stop` now publishes what is pending at the last good time (`settle(lastWake, true)`) and rethrows, so queued events and a held-back snapshot are not lost. Safe because `halt()` has already run and the state was not produced by the clock fault. Deleting that publish fails the new test. `start` reads the clock before setting `running` and `hidden`, so a bad reading needs no unwinding.
+- Review patch (pass bound): a counting `step` stub that never clears `pending` is called exactly 100 times, `apply` is not called; setting `MAX_PENDING_PASSES` to 101 fails it.
+- Review patch (overrides): a target path that is a prefix of another (`{balance:{CLICK_CAP:1}}` with `'balance.CLICK_CAP'`) is rejected as "given twice". This also rejects a nested object plus a dotted sibling under it (`{balance:{A:1}, 'balance.B':2}`), which is conservative. Test failed before the change.
+- Review patch: `scripts/lint.mjs` prints the spawn error message to stderr; exit codes are unchanged. No test added.
+- Owner to confirm: the 100-pass cap in `finishPending`; that `dispatch` fails (halts the runtime) rather than applying when pending cannot clear; the `SIG_*` bounds (0, 1]; that a missing signature item reports at path `items`; that overlapping override paths are rejected even when they would merge cleanly; that `stop` publishes then rethrows on a bad clock.
 
 ## Spec Change Log
 
