@@ -408,6 +408,8 @@ All values are placeholders and live in the balance config. Constants defined in
 | `NIGHT_SHIFT_RATE_STEP` / `NIGHT_SHIFT_CAP_STEP_HOURS` | 0.05 / 1 | Offline rate and cap gained per Night Shift level (D19) |
 | `SC_SPAWN_INTERVAL` / `SC_BURNT_SHARE` / `SC_POINTS` / `SC_BURNT_PENALTY` | 0.8 s / 0.2 / 1 / 2 | Sausage Catch parameters (D19) |
 | `INCOME_CURVE_HORIZON_S` / `INCOME_CURVE_FIRST_PURCHASE_S` | 3600 / 60 | Harness income-curve check used before the rival exists (D22) |
+| `HARNESS_MAX_JUMP` | 5 s | Longest bot jump while customers or rival events are possible (Story 3.1) |
+| `MILESTONE_LOOKAHEAD` | 10 levels | How near the next milestone must be for the bot to count it in a purchase's payback (Story 3.1, placeholder) |
 
 ### Meta-Progression
 

@@ -461,7 +461,7 @@ Node 26 runs TypeScript directly through type stripping, so the CLI needs no bui
 
 ### 13.2 Virtual time
 
-Event-driven, not tick-driven. The bot asks `derive` for the time to afford its target (`(cost - cash) / income`), jumps there with one exact `core.step`, buys, and repeats. Wall-clock cost is proportional to the number of decisions (thousands per virtual day), not virtual seconds. Maximum jump is `HARNESS_MAX_JUMP = 5 s` while customers or rival events are possible, so their timers are honoured at their own boundaries (the core handles that, §6.2).
+Event-driven, not tick-driven. The bot asks `derive` for the time to afford its target (`(cost - cash) / income`), jumps there with one exact `core.step`, buys, and repeats. Wall-clock cost is proportional to the number of decisions (thousands per virtual day), not virtual seconds. Maximum jump is `HARNESS_MAX_JUMP = 5 s` (a balance key, Story 3.1) while customers or rival events are possible, so their timers are honoured at their own boundaries (the core handles that, §6.2).
 
 ### 13.3 Bot policies
 
@@ -469,7 +469,7 @@ Event-driven, not tick-driven. The bot asks `derive` for the time to afford its 
 interface BotPolicy { decide(view: DerivedView, t: number, rng: Rng): Action[] }
 ```
 
-- **`paybackPolicy` (default):** buys the purchase with the lowest payback time, `cost / Δincome`, where `Δincome` includes the next milestone multiplier when the cost to reach it is within `MILESTONE_LOOKAHEAD` levels (otherwise milestone-gated items are never chosen). Buys dividend upgrades by the same rule, Franchise upgrades and Night Shift by payback in seconds of income.
+- **`paybackPolicy` (default):** (`sim/policy.ts`; until Story 4.4 gates regions in the core it considers only Grill Master and `regions[0].itemIds`; `MILESTONE_LOOKAHEAD` is a balance key.) buys the purchase with the lowest payback time, `cost / Δincome`, where `Δincome` includes the next milestone multiplier when the cost to reach it is within `MILESTONE_LOOKAHEAD` levels (otherwise milestone-gated items are never chosen). Buys dividend upgrades by the same rule, Franchise upgrades and Night Shift by payback in seconds of income.
 - **Move on:** at the win threshold plus `moveOnDelaySeconds` (profile setting), so the dominance reward is testable (delay 0 vs 600 s).
 - **Clicking:** `clickBatch` at the profile's rate through the real bucket, so `clicksPerSecond: 12` is truncated to `CLICK_CAP` exactly as in the game.
 - **Events and customers:** the active profile counters events (a click budget is spent on the counter) and takes free rewards, and takes bigger rewards through a "mini-game" resolved by a scripted band (`miniGameBand` in the profile), since the harness does not play games. Idle ignores both.

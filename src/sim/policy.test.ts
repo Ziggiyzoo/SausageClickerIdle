@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+import { applyOverrides, createCore } from '../core/index.ts'
+import type { GameState } from '../core/index.ts'
+import { fromNumber } from '../core/big/index.ts'
+import { config } from '../data/index.ts'
+import { createPaybackPolicy, eligibleItemIds } from './policy.ts'
+import { PROFILES } from './profiles.ts'
+
+const stateWith = (core: ReturnType<typeof createCore>, patch: Partial<GameState>): GameState => ({
+  ...core.initialState(1),
+  ...patch,
+})
+
+describe('paybackPolicy', () => {
+  const core = createCore(config)
+
+  it('considers Grill Master and region 1 items only', () => {
+    expect(eligibleItemIds(core.config)).toEqual([
+      'grill-master',
+      'bun-tray',
+      'condiment-station',
+      'second-griddle',
+      'tea-urn',
+    ])
+  })
+
+  it('buys the lowest cost / delta-income: Bun Tray when idle, Grill Master when clicking', () => {
+    const state = stateWith(core, { cash: fromNumber(1000) })
+    expect(createPaybackPolicy(core, PROFILES.idle!)(state)?.item).toBe('bun-tray')
+    expect(createPaybackPolicy(core, PROFILES.active!)(state)?.item).toBe('grill-master')
+  })
+
+  it('never chooses an item from a later region, even when it would pay back fastest', () => {
+    // Onion Fryer (region 2, items index 4) made absurdly cheap: unrestricted it would win.
+    const cheap = createCore(applyOverrides(core.config, { 'items.4.baseCost': 0.001 }))
+    const state = stateWith(cheap, { cash: fromNumber(1000) })
+    for (const profile of Object.values(PROFILES)) {
+      const choice = createPaybackPolicy(cheap, profile)(state)
+      expect(eligibleItemIds(cheap.config)).toContain(choice?.item)
+      expect(choice?.item).not.toBe('onion-fryer')
+    }
+  })
+
+  it('chooses a milestone-gated item when the next milestone is within the lookahead', () => {
+    // Bun Tray at 9 levels is one level from the x1.25 milestone, so its bundle pays back
+    // faster than the cheaper-looking single purchases; with lookahead 1 and 8 owned it cannot
+    // see the milestone and picks the other item.
+    const owned = { 'bun-tray': 8, 'condiment-station': 0 }
+    const state = stateWith(core, { owned, cash: fromNumber(1e6), revision: 1 })
+    const near = createCore(applyOverrides(core.config, { MILESTONE_LOOKAHEAD: 10 }))
+    const blind = createCore(applyOverrides(core.config, { MILESTONE_LOOKAHEAD: 1 }))
+    const withSight = createPaybackPolicy(near, PROFILES.idle!)(state)?.item
+    const withoutSight = createPaybackPolicy(blind, PROFILES.idle!)(state)?.item
+    expect(withSight).toBe('bun-tray')
+    expect(withoutSight).not.toBe('bun-tray')
+  })
+
+  it('returns the cost of the next level of the chosen item', () => {
+    const choice = createPaybackPolicy(core, PROFILES.idle!)(core.initialState(1))
+    expect(choice?.item).toBe('bun-tray')
+    expect(choice?.cost.toNumber()).toBe(10)
+  })
+})
