@@ -58,12 +58,12 @@ describe('step', () => {
   })
 
   it('credits income before and after a boundary that changes income', () => {
-    const grow: BoundaryHandler = (s) => deepFreeze({ ...s, owned: { 'bun-tray': 10 }, revision: s.revision + 1 })
+    const grow: BoundaryHandler = (s) => deepFreeze({ ...s, owned: { 'bun-tray': 9 }, revision: s.revision + 1 })
     const step = createStep(config, derive, { grow })
     let s = withOwned(initialState(config, 1), { 'bun-tray': 5 }) // 1/s
-    s = schedule(s, { at: 4, kind: 'grow' }) // 2/s afterwards
+    s = schedule(s, { at: 4, kind: 'grow' }) // 1.8/s afterwards
     s = step(s, 10, createRng(1))
-    expect(toNumber(s.cash)).toBeCloseTo(config.balance.START_CASH + 4 + 12, 12)
+    expect(toNumber(s.cash)).toBeCloseTo(config.balance.START_CASH + 4 + 6 * 1.8, 12)
   })
 
   it('fires boundaries sharing a time in insertion order', () => {
@@ -152,14 +152,14 @@ describe('handler contract', () => {
   })
 
   it('bumps the revision after a boundary even when the handler does not', () => {
-    const buy: BoundaryHandler = (s) => deepFreeze({ ...s, owned: { 'bun-tray': 10 } })
+    const buy: BoundaryHandler = (s) => deepFreeze({ ...s, owned: { 'bun-tray': 9 } })
     const step = createStep(config, derive, { buy })
     const ctx = { entitlements: new Set<string>() }
     const s0 = schedule(initialState(config, 1), { at: 1, kind: 'buy' })
     expect(toNumber(derive(s0, ctx).incomePerSecond)).toBe(0)
     const s1 = step(s0, 2, createRng(1))
     expect(s1.revision).toBeGreaterThan(s0.revision)
-    expect(toNumber(derive(s1, ctx).incomePerSecond)).toBeCloseTo(2, 12)
+    expect(toNumber(derive(s1, ctx).incomePerSecond)).toBeCloseTo(1.8, 12)
   })
 
   it('hands the handler a frozen state', () => {

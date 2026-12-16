@@ -171,6 +171,22 @@ describe('structure rules', () => {
     expect(failure(c).path).toBe('milestoneTiers.1.every')
   })
 
+  it('rejects milestone tier ids other than small, big, huge in order', () => {
+    const renamed = tinyConfig()
+    renamed.milestoneTiers[2]!.id = 'giant'
+    expect(failure(renamed).path).toBe('milestoneTiers.2.id')
+    const swapped = tinyConfig()
+    swapped.milestoneTiers = [
+      { id: 'big', every: 10 },
+      { id: 'small', every: 100 },
+      { id: 'huge', every: 1000 },
+    ]
+    expect(failure(swapped).path).toBe('milestoneTiers.0.id')
+    const short = tinyConfig()
+    short.milestoneTiers.pop()
+    expect(failure(short).path).toBe('milestoneTiers')
+  })
+
   it('rejects equal tiers', () => {
     const c = tinyConfig()
     c.milestoneTiers = [

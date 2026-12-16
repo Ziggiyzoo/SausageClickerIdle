@@ -174,6 +174,28 @@ export const ConfigSchema = v.pipe(
         seen.add(entry.id)
       })
     }
+    // Tier ids are fixed by the GDD; milestone.ts looks them up by name.
+    const tierIds = ['small', 'big', 'huge']
+    const tierKey = (i: number, value: unknown) => [
+      { key: 'milestoneTiers', value: milestoneTiers },
+      ...(milestoneTiers[i] === undefined
+        ? []
+        : [
+            { key: i, value: milestoneTiers[i] },
+            { key: 'id', value },
+          ]),
+    ]
+    if (milestoneTiers.length !== tierIds.length) {
+      addIssue({
+        message: `milestoneTiers must be exactly ${tierIds.join(', ')}`,
+        path: pathOf(tierKey(-1, undefined)),
+      })
+    } else {
+      milestoneTiers.forEach((tier, i) => {
+        if (tier.id === tierIds[i]) return
+        addIssue({ message: `milestone tier ${i} must be "${tierIds[i]}"`, path: pathOf(tierKey(i, tier.id)) })
+      })
+    }
     items.forEach((item, i) => {
       if (item.id !== GRILL_MASTER_ID) return
       addIssue({

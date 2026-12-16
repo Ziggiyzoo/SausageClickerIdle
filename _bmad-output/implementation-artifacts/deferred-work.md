@@ -99,3 +99,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-3-core-enforced-click-cap.md`
   summary: Owner to confirm the `clickBatch` window direction (ends at `state.time`) and the 1,000,000 count bound.
   evidence: The epic does not say which side of `state.time` the window lies on.
+
+## Deferred from: Story 2.4 (2026-12-16)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
+  summary: `click` and `buy` still derive with an empty `NO_ENTITLEMENTS` set, and `step` and the runtime use constant empty contexts.
+  evidence: No story-2.4 criterion or derived value depends on entitlements. Thread the runtime's entitlements through `apply` and `step` with the first story whose derived value reads them (Epic 5 or 9).
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
+  summary: Owner to confirm that Grill Master Big milestones count towards the global `MILESTONE_BIG_GLOBAL` factor and that the factor does not multiply the flat click part.
+  evidence: The epic says each Big milestone multiplies "all income"; Grill Master has the same milestone rules but earns no income itself.
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
+  summary: `milestone` events carry no level or tier.
+  evidence: Payloads are added by the consuming story (Phase 5 audio).
