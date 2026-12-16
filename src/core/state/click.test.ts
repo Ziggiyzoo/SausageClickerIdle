@@ -39,8 +39,9 @@ describe('Story 2.2 acceptance: Grill Master', () => {
   })
 
   it('AC2: clicks accumulate', () => {
+    // Spaced past the bucket's refill so every click counts (Story 2.3 caps simultaneous ones).
     let s = s0
-    for (let i = 0; i < 3; i++) s = core.apply(s, { type: 'click' })
+    for (let i = 0; i < 3; i++) s = core.apply({ ...s, time: s.time + 1 }, { type: 'click' })
     expect(s.clicks).toBe(3)
     expect(toNumber(s.cash)).toBeCloseTo(b.START_CASH + 3 * clickValueAt(0, 0), 9)
   })

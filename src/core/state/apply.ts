@@ -1,4 +1,4 @@
-import { add, gte, sub } from '../big/index.ts'
+import { add, fromNumber, gte, mul, sub } from '../big/index.ts'
 import { GRILL_MASTER_ID } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
@@ -6,17 +6,25 @@ import { deepFreeze } from './freeze.ts'
 import { bumpRevision, emit } from './state.ts'
 import type { Derived, DeriveContext, GameState } from './types.ts'
 
-// `setAttention` is how the runtime reports the lifecycle. `click` is uncapped until Story 2.3
-// puts the token bucket in front of it.
+// `setAttention` is how the runtime reports the lifecycle. A click counts only if the bucket has a
+// token. `clickBatch` is a train of `count` clicks evenly spaced over the `window` seconds that end
+// at state.time (a harness bot steps the window, then dispatches the batch).
 export type Action =
   | { readonly type: 'setAttention'; readonly on: boolean }
   | { readonly type: 'buy'; readonly item: string }
   | { readonly type: 'click' }
+  | { readonly type: 'clickBatch'; readonly count: number; readonly window: number }
 
-// Why a buy changed nothing. Only actions that can fail in play report one.
-export type ApplyResult = 'ok' | 'insufficient' | 'unknown'
+// Why an action changed nothing. Only actions that can fail in play report one.
+export type ApplyResult = 'ok' | 'insufficient' | 'unknown' | 'capped'
 
 const NO_ENTITLEMENTS: DeriveContext = { entitlements: new Set() }
+
+// Payload bound (ASVS 2.2.1): a batch loops once per click, so an absurd count must not hang the core.
+const MAX_BATCH = 1_000_000
+// Float slack so a token that arrives "exactly" on a boundary is not lost to rounding. It cannot
+// add a click: the shortfall is repaid by the next refill, so the long-run bound is unchanged.
+const TOKEN_EPSILON = 1e-9
 
 // The runtime has already stepped the core to now (architecture 7.1). Actions that draw from an
 // rng stream add the parameter with the story that needs it.
@@ -39,10 +47,56 @@ export const createApply = (config: GameConfig, derive: (state: GameState, ctx: 
     return { state: emit(bumpRevision(bought), { type: 'buy', at: state.time }), result: 'ok' }
   }
 
-  const click = (state: GameState): { state: GameState; result: ApplyResult } => {
-    const value = derive(state, NO_ENTITLEMENTS).clickValue
-    const clicked = deepFreeze({ ...state, cash: add(state.cash, value), clicks: state.clicks + 1 })
-    return { state: emit(clicked, { type: 'click', at: state.time }), result: 'ok' }
+  // Counts `count` clicks at times from `first` in steps of `gap`, each needing a token. Returns the
+  // identical state when none counted, so callers can test for "nothing happened" by identity.
+  const clickTrain = (
+    state: GameState,
+    count: number,
+    first: number,
+    gap: number,
+  ): { state: GameState; result: ApplyResult } => {
+    const derived = derive(state, NO_ENTITLEMENTS)
+    const { CLICK_CAP, CLICK_BURST } = config.balance
+    const rate = CLICK_CAP * derived.clickCapMultiplier
+    let tokens = state.clickTokens
+    let at = state.clickTokenAt
+    const times: number[] = []
+    for (let i = 0; i < count; i++) {
+      // Time never runs backwards for the bucket, whatever the batch window reaches back to, and
+      // float rounding in `first + i * gap` must not push a click past state.time.
+      const t = Math.min(Math.max(first + i * gap, at), Math.max(state.time, at))
+      tokens = Math.min(CLICK_BURST, tokens + (t - at) * rate)
+      at = t
+      if (tokens >= 1 - TOKEN_EPSILON) {
+        tokens -= 1
+        times.push(t)
+      }
+    }
+    if (times.length === 0) return { state, result: 'capped' }
+    const paid = add(state.cash, mul(derived.clickValue, fromNumber(times.length)))
+    const base = deepFreeze({
+      ...state,
+      cash: paid,
+      clicks: state.clicks + times.length,
+      clickTokens: tokens,
+      clickTokenAt: at,
+    })
+    // One update for all events: emitting per click would copy and freeze the outbox each time.
+    const events = times.map((t) => ({ type: 'click' as const, at: t }))
+    return { state: deepFreeze({ ...base, outbox: [...base.outbox, ...events] }), result: 'ok' }
+  }
+
+  const click = (state: GameState) => clickTrain(state, 1, state.time, 0)
+
+  const clickBatch = (state: GameState, count: unknown, window: unknown) => {
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 0 || count > MAX_BATCH)
+      throw new StateError(`clickBatch count must be an integer from 0 to ${MAX_BATCH}`)
+    if (typeof window !== 'number' || !Number.isFinite(window) || window < 0)
+      throw new StateError('clickBatch window must be a finite number of seconds >= 0')
+    if (count === 0) return { state, result: 'capped' as const }
+    // The last click lands at state.time; spacing is window / count.
+    const gap = window / count
+    return clickTrain(state, count, state.time - window + gap, gap)
   }
 
   const applyResult = (state: GameState, action: Action): { state: GameState; result: ApplyResult } => {
@@ -58,6 +112,8 @@ export const createApply = (config: GameConfig, derive: (state: GameState, ctx: 
         return buy(state, action.item)
       case 'click':
         return click(state)
+      case 'clickBatch':
+        return clickBatch(state, action.count, action.window)
       default:
         throw new StateError(`unknown action "${String((action as { type?: unknown }).type)}"`)
     }

@@ -15,6 +15,8 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     owned: {},
     grillMaster: 0,
     clicks: 0,
+    clickTokens: config.balance.CLICK_BURST,
+    clickTokenAt: 0,
     boundaries: [],
     rng: createRng(seed).snapshot(),
     attention: false,

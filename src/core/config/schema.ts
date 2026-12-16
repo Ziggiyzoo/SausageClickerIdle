@@ -22,6 +22,8 @@ const BALANCE_SPEC = {
   MAX_BOUNDARIES_PER_STEP: count,
   // Clicks and items
   CLICK_CAP: positive,
+  // A click spends a whole token, so a burst under 1 would block every click.
+  CLICK_BURST: v.pipe(num, v.minValue(1)),
   CLICK_FLAT: nonNeg,
   CLICK_FLAT_PER_LEVEL: nonNeg,
   CLICK_INCOME_SHARE: prob,

@@ -30,6 +30,11 @@ export type GameState = {
   // and the location reset treat them separately.
   readonly grillMaster: number
   readonly clicks: number
+  // Click token bucket (architecture 6.4): `clickTokens` as of simulation time `clickTokenAt`.
+  // Refill is computed lazily from state.time, so step never touches it. Not saved; a loaded
+  // state restarts with a full bucket (Story 7.1 sets `clickTokenAt` to the loaded time).
+  readonly clickTokens: number
+  readonly clickTokenAt: number
   // Sorted by `at`, then insertion order.
   readonly boundaries: readonly Boundary[]
   readonly rng: RngSnapshot
@@ -44,5 +49,7 @@ export type DeriveContext = { readonly entitlements: ReadonlySet<string> }
 export type Derived = {
   readonly incomePerSecond: Big
   readonly clickValue: Big
+  // Scales the bucket's refill rate; effects that raise the cap (later epics) change it.
+  readonly clickCapMultiplier: number
   readonly itemCosts: Readonly<Record<string, Big>>
 }

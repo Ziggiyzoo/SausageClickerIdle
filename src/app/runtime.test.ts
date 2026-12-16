@@ -481,3 +481,30 @@ describe('runtime buy', () => {
     expect(listener).not.toHaveBeenCalled()
   })
 })
+
+describe('Story 2.3: click cap through runtime.dispatch', () => {
+  const { CLICK_CAP, CLICK_BURST } = core.config.balance
+  const clicksOf = (r: { getSnapshot(): { state: GameState } }) => r.getSnapshot().state.clicks
+
+  it('counts at most CLICK_CAP per second for a script sending 1000 key events per second', () => {
+    const { platform, runtime } = setup({}, core.initialState(1))
+    const seconds = 10
+    const marks: number[] = [clicksOf(runtime)]
+    for (let ms = 1; ms <= seconds * 1000; ms++) {
+      platform.clock.advance(1)
+      runtime.dispatch({ type: 'click' })
+      if (ms % 1000 === 0) marks.push(clicksOf(runtime))
+    }
+    expect(clicksOf(runtime)).toBeLessThanOrEqual(CLICK_CAP * seconds + CLICK_BURST)
+    expect(clicksOf(runtime)).toBeGreaterThanOrEqual(CLICK_CAP * seconds - 1)
+    for (let i = 1; i < marks.length; i++)
+      expect(marks[i]! - marks[i - 1]!).toBeLessThanOrEqual(CLICK_CAP + CLICK_BURST)
+  })
+
+  it('counts at most CLICK_BURST clicks at one instant after idling', () => {
+    const { platform, runtime } = setup({}, core.initialState(1))
+    platform.clock.advance(60_000)
+    for (let i = 0; i < 100; i++) runtime.dispatch({ type: 'click' })
+    expect(clicksOf(runtime)).toBe(CLICK_BURST)
+  })
+})

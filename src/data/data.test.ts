@@ -100,7 +100,9 @@ describe('shipped data', () => {
   })
 
   it('holds every GDD balance key and every loop key', () => {
-    expect(Object.keys(config.balance).sort()).toEqual([...GDD_KEYS, ...LOOP_KEYS, 'GRILL_MASTER_BASE_COST'].sort())
+    expect(Object.keys(config.balance).sort()).toEqual(
+      [...GDD_KEYS, ...LOOP_KEYS, 'GRILL_MASTER_BASE_COST', 'CLICK_BURST'].sort(),
+    )
   })
 
   it('gives the four region 1 items a cost and an output, and START_CASH a value', () => {
