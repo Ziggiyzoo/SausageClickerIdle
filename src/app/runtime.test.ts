@@ -1,6 +1,6 @@
 // Lives in app/ because runtime may not import platform, and these tests need platform/memory.
 import { describe, expect, it, vi } from 'vitest'
-import { toNumber } from '../core/big/index.ts'
+import { fromNumber, toNumber } from '../core/big/index.ts'
 import { createCore, emit, restoreRng } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
@@ -458,5 +458,26 @@ describe('runtime lifecycle', () => {
     expect(runtime.getSnapshot().state.time).toBeCloseTo(2, 6)
     expect(platform.frames.pending()).toBe(0)
     expect(platform.timers.pending()).toBe(0)
+  })
+})
+
+describe('runtime buy', () => {
+  it('publishes an affordable buy at once', () => {
+    const { runtime } = setup({}, { ...core.initialState(1), cash: fromNumber(100) })
+    const listener = vi.fn()
+    runtime.subscribe(listener)
+    runtime.dispatch({ type: 'buy', item: 'bun-tray' })
+    expect(runtime.getSnapshot().state.owned).toEqual({ 'bun-tray': 1 })
+    expect(listener).toHaveBeenCalledTimes(1)
+  })
+
+  it('publishes nothing for a buy that is refused', () => {
+    const { runtime } = setup({}, { ...core.initialState(1), cash: fromNumber(1) })
+    const listener = vi.fn()
+    runtime.subscribe(listener)
+    runtime.dispatch({ type: 'buy', item: 'bun-tray' })
+    runtime.dispatch({ type: 'buy', item: 'nope' })
+    expect(runtime.getSnapshot().state.owned).toEqual({})
+    expect(listener).not.toHaveBeenCalled()
   })
 })

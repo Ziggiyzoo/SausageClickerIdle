@@ -103,6 +103,16 @@ describe('shipped data', () => {
     expect(Object.keys(config.balance).sort()).toEqual([...GDD_KEYS, ...LOOP_KEYS, 'GRILL_MASTER_BASE_COST'].sort())
   })
 
+  it('gives the four region 1 items a cost and an output, and START_CASH a value', () => {
+    const region1 = config.regions[0]!.itemIds.map((id) => config.items.find((i) => i.id === id))
+    expect(region1.map((i) => i?.name)).toEqual(['Bun Tray', 'Condiment Station', 'Second Griddle', 'Tea Urn'])
+    for (const item of region1) {
+      expect(item!.baseCost).toBeGreaterThan(0)
+      expect(item!.baseOutput).toBeGreaterThan(0)
+    }
+    expect(config.balance.START_CASH).toBeGreaterThanOrEqual(0)
+  })
+
   it('has region 1 to 3 items and 12 locations', () => {
     expect(config.items).toHaveLength(8)
     expect(config.regions.flatMap((r) => r.locations)).toHaveLength(12)

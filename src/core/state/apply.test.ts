@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { tinyConfig } from '../config/fixture.ts'
-import { apply } from './apply.ts'
+import { createApply } from './apply.ts'
 import type { Action } from './apply.ts'
+import { createDerive } from './derive.ts'
 import { initialState } from './state.ts'
 
-const s0 = initialState(tinyConfig(), 1)
+const config = tinyConfig()
+const { apply } = createApply(config, createDerive(config))
+const s0 = initialState(config, 1)
 
 describe('apply', () => {
   it('sets attention without touching anything else', () => {

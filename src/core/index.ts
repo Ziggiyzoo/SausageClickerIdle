@@ -1,6 +1,6 @@
 import { configHash, validateConfig } from './config/index.ts'
 import type { GameConfig } from './config/index.ts'
-import { apply } from './state/apply.ts'
+import { createApply } from './state/apply.ts'
 import { createDerive } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
 import { initialState } from './state/state.ts'
@@ -11,7 +11,7 @@ import type { GameState } from './state/types.ts'
 export { ConfigError, applyOverrides, configHash, parseOverridePairs, validateConfig } from './config/index.ts'
 export type { BalanceConfig, GameConfig } from './config/index.ts'
 
-export type { Action } from './state/apply.ts'
+export type { Action, ApplyResult } from './state/apply.ts'
 export { StateError } from './state/error.ts'
 export { bumpRevision, drainOutbox, emit, initialState, schedule, serializeState } from './state/state.ts'
 export type { BoundaryHandler } from './state/step.ts'
@@ -21,7 +21,9 @@ export type Core = {
   readonly config: GameConfig
   readonly configHash: string
   readonly initialState: (seed: number) => GameState
-  readonly apply: typeof apply
+  readonly apply: ReturnType<typeof createApply>['apply']
+  // Same as apply, plus why a buy changed nothing.
+  readonly applyResult: ReturnType<typeof createApply>['applyResult']
   readonly step: ReturnType<typeof createStep>
   readonly derive: ReturnType<typeof createDerive>
 }
@@ -34,11 +36,13 @@ const BOUNDARY_HANDLERS: Readonly<Record<string, BoundaryHandler>> = {}
 export const createCore = (input: unknown): Core => {
   const config = deepFreeze(validateConfig(input))
   const derive = createDerive(config)
+  const { apply, applyResult } = createApply(config, derive)
   return Object.freeze({
     config,
     configHash: configHash(config),
     initialState: (seed: number) => initialState(config, seed),
     apply,
+    applyResult,
     step: createStep(config, derive, BOUNDARY_HANDLERS),
     derive,
   })
