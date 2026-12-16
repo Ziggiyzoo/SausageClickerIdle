@@ -61,7 +61,7 @@ context: []
 
 ## Implementation Notes
 
-- Red run: `click.test.ts` failed 9 of 9 (no `grillMaster`, `clickValue` or `click` action) before the code; the reserved-id config test was added with the schema change.
+- Red run: 9 `click.test.ts` tests were seen failing (no `grillMaster`, `clickValue` or `click` action) before the code; the reserved-id config test was added with the schema change. The stale-memo test (10th) was added afterwards and confirmed to fail with the `hit.grillMaster === state.grillMaster` memo condition removed from `derive.ts`.
 - `state.test.ts` key-list and `"type"` assertions updated for the two new saved fields (`clicks` contained the substring the old check forbade; the new check still forbids a serialised event).
 - Architecture 6.1 gained a Grill Master and clicks bullet.
 - Epic's "token available": every click counts until Story 2.3 adds the bucket.
