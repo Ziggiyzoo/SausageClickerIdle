@@ -13,6 +13,8 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     revision: 0,
     cash: fromNumber(config.balance.START_CASH),
     owned: {},
+    grillMaster: 0,
+    clicks: 0,
     boundaries: [],
     rng: createRng(seed).snapshot(),
     attention: false,
@@ -52,6 +54,8 @@ export const serializeState = (state: GameState) => ({
   pending: state.pending,
   cash: encodeBig(state.cash),
   owned: { ...state.owned },
+  grillMaster: state.grillMaster,
+  clicks: state.clicks,
   boundaries: state.boundaries.map((b) => ({ at: b.at, kind: b.kind })),
   rng: state.rng,
 })

@@ -198,6 +198,7 @@ core.settleOffline(state, away): { state, summary }   // closed form, no RNG
 ```
 
 - `GameState` is plain data (no classes, no functions, no `Date`), `Big` fields included. Transitions return new objects and share unchanged subtrees. At 10 Hz with about 20 items this costs nothing; the harness does not step at 10 Hz (§13).
+- **Grill Master and clicks.** `state.grillMaster` (level) and `state.clicks` (counted clicks) are plain numbers, separate from `owned`. Grill Master is bought with `{ type: 'buy', item: 'grill-master' }`, an id reserved in config validation and priced in `derive().itemCosts` like any item. `derive().clickValue` follows the GDD formula; `apply({ type: 'click' })` pays it. Until Story 2.3 every click counts.
 - **Derived values are never stored.** `derive` recomputes income, share and costs from state, memoised on a per-state revision counter that purchases, milestones and boost changes bump. The same function serves UI, bot and tests, so they cannot disagree.
 - **Events for the outside world** (audio hooks, toasts, achievement pop-ups) go to `state.outbox: GameEvent[]`, which is transient, excluded from saves, and drained by `runtime` via `drainOutbox(state)`. The pure signature is preserved and the hooks that Phase 5 audio needs exist from day one.
 - **All time is simulation time.** The core never reads a clock. `state.time` (seconds) advances only through `step`. Timers (customers, events, boosts, cooldowns) are stored as absolute simulation times.

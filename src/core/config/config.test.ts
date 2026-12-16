@@ -99,6 +99,14 @@ describe('createCore validation', () => {
     expect(failure(c).path).toBe('items.1.id')
   })
 
+  it('reserves the Grill Master id', () => {
+    const c = tinyConfig()
+    c.items[1]!.id = 'grill-master'
+    c.regions[0]!.itemIds = c.regions[0]!.itemIds.map((id) => (id === 'condiment-station' ? 'grill-master' : id))
+    expect(failure(c).path).toBe('items.1.id')
+    expect(failure(c).message).toContain('reserved')
+  })
+
   it('rejects a non-object config', () => {
     expect(failure(null).path).toBe('')
   })

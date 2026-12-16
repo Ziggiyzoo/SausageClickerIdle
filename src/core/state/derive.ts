@@ -1,5 +1,6 @@
 import { ZERO, add, fromNumber, mul, pow } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
+import { GRILL_MASTER_ID } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { deepFreeze } from './freeze.ts'
 import type { Derived, DeriveContext, GameState } from './types.ts'
@@ -10,11 +11,20 @@ import type { Derived, DeriveContext, GameState } from './types.ts'
 // per entitlements set, so step's internal context and the UI's do not evict each other.
 export const createDerive = (config: GameConfig) => {
   const growth = fromNumber(config.balance.ITEM_COST_GROWTH)
-  const cache = new WeakMap<ReadonlySet<string>, { revision: number; owned: GameState['owned']; result: Derived }>()
+  const cache = new WeakMap<
+    ReadonlySet<string>,
+    { revision: number; owned: GameState['owned']; grillMaster: number; result: Derived }
+  >()
 
   return (state: GameState, ctx: DeriveContext): Derived => {
     const hit = cache.get(ctx.entitlements)
-    if (hit !== undefined && hit.revision === state.revision && hit.owned === state.owned) return hit.result
+    if (
+      hit !== undefined &&
+      hit.revision === state.revision &&
+      hit.owned === state.owned &&
+      hit.grillMaster === state.grillMaster
+    )
+      return hit.result
     let income: Big = ZERO
     const itemCosts: Record<string, Big> = {}
     for (const item of config.items) {
@@ -22,8 +32,17 @@ export const createDerive = (config: GameConfig) => {
       income = add(income, mul(fromNumber(count), fromNumber(item.baseOutput)))
       itemCosts[item.id] = mul(fromNumber(item.baseCost), pow(growth, count))
     }
-    const result = deepFreeze({ incomePerSecond: income, itemCosts })
-    cache.set(ctx.entitlements, { revision: state.revision, owned: state.owned, result })
+    itemCosts[GRILL_MASTER_ID] = mul(fromNumber(config.balance.GRILL_MASTER_BASE_COST), pow(growth, state.grillMaster))
+    // Milestone multipliers join the flat part in Story 2.4.
+    const flat = config.balance.CLICK_FLAT * (1 + config.balance.CLICK_FLAT_PER_LEVEL * state.grillMaster)
+    const clickValue = add(fromNumber(flat), mul(income, fromNumber(config.balance.CLICK_INCOME_SHARE)))
+    const result = deepFreeze({ incomePerSecond: income, clickValue, itemCosts })
+    cache.set(ctx.entitlements, {
+      revision: state.revision,
+      owned: state.owned,
+      grillMaster: state.grillMaster,
+      result,
+    })
     return result
   }
 }
