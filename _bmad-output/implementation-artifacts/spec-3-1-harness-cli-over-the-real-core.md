@@ -43,7 +43,7 @@ context: []
 - `src/sim/args.ts`, `profiles.ts`, `policy.ts`, `run.ts`, `report.ts` (new) -- parsing, profiles, payback policy, virtual-time runner, report and Markdown.
 - `src/core/config/schema.ts`, `fixture.ts`, `src/data/balance.ts`, `data.test.ts`, GDD constants table -- new keys `HARNESS_MAX_JUMP` (5) and `MILESTONE_LOOKAHEAD` (10).
 - `src/core/index.ts` -- `createCore`, `restoreRng`, `applyOverrides`, `parseOverridePairs`. `core/big` `encodeBig`.
-- `Makefile`, `src/AGENTS.md` comments -- stub notes.
+- `Makefile` comment -- the sim joins `make integration` in Story 3.4.
 
 ## Tasks & Acceptance
 
