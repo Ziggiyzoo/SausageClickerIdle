@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { fromString } from '../core/big/index.ts'
 import { main } from './cli.ts'
 import type { Report } from './report.ts'
 import { runOne } from './run.ts'
@@ -41,14 +42,14 @@ describe('sim cli exit codes', () => {
     expect(main(['run', '--config', file, ...SHORT]).code).toBe(2)
   })
 
-  it('runs repeated profiles and seeds once', () => {
-    let calls = 0
-    const counting: typeof runOne = (...args) => {
-      calls++
-      return runOne(...args)
+  it('runs each profile and seed once, plus a determinism rerun of the first seed of each profile', () => {
+    const calls: string[] = []
+    const recording: typeof runOne = (core, profile, seed, options) => {
+      calls.push(`${profile.name}:${seed}`)
+      return runOne(core, profile, seed, options)
     }
-    main(['run', '--profile', 'idle,idle', '--seeds', '1-3,2', ...SHORT], { runner: counting })
-    expect(calls).toBe(4)
+    main(['run', '--profile', 'idle,idle,active', '--seeds', '1-3,2', ...SHORT], { runner: recording })
+    expect(calls).toEqual(['idle:1', 'idle:1', 'idle:2', 'idle:3', 'active:1', 'active:1', 'active:2', 'active:3'])
   })
 
   it('exits 0 when the run completes and every target passes', () => {
@@ -84,15 +85,84 @@ describe('sim cli exit codes', () => {
     expect(r.code).toBe(3)
     expect(r.stderr).toContain('cash is not finite')
   })
+})
 
-  it('runs the first seed twice and every other seed once', () => {
+describe('sim cli faults and early stops', () => {
+  const dearArgs = [
+    '--set',
+    'START_CASH=0',
+    '--set',
+    'GRILL_MASTER_BASE_COST=1e300',
+    ...[0, 1, 2, 3].flatMap((i) => ['--set', `items.${i}.baseCost=1e300`]),
+    '--set',
+    'INCOME_CURVE_HORIZON_S=100',
+  ]
+
+  it('warns on stderr for each run that stopped early, keeps exit 0 and shows the reason', () => {
+    const r = main(['run', '--profile', 'idle', '--seeds', '1-2', ...dearArgs])
+    expect(r.code).toBe(0)
+    expect(r.stderr.match(/stopped early/g)).toHaveLength(2)
+    expect(r.stderr).toContain('income is zero')
+    expect(r.stdout).toContain('income is zero')
+    expect(main(['run', '--profile', 'idle', '--seeds', '1', ...SHORT]).stderr).toBe('')
+  })
+
+  it('exits 2 when a config the schema cannot read throws something other than a ConfigError', () => {
+    const file = join(dir(), 'bad.json')
+    writeFileSync(file, '{"balance":[]}')
+    const r = main(['run', '--config', file, ...SHORT])
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain('sim:')
+  })
+
+  it.each(['__proto__.x=1', 'constructor.prototype.x=1', 'balance.__proto__.x=1'])(
+    'rejects --set %s with 2',
+    (pair) => {
+      expect(main(['run', '--set', pair, ...SHORT]).code).toBe(2)
+    },
+  )
+
+  it('rejects --out and --md naming one file before running anything', () => {
     let calls = 0
     const counting: typeof runOne = (...args) => {
       calls++
       return runOne(...args)
     }
-    main(['run', '--profile', 'idle', '--seeds', '1-3', ...SHORT], { runner: counting })
-    expect(calls).toBe(4)
+    const same = join(dir(), 'same.out')
+    const r = main(['run', '--out', same, '--md', same, ...SHORT], { runner: counting })
+    expect(r.code).toBe(2)
+    expect(calls).toBe(0)
+  })
+
+  it('exits 3 on a poisoned click value and on a non-finite purchase gain', () => {
+    const nan = fromString('NaN')
+    const clickPoisoned: typeof runOne = (core, ...rest) =>
+      runOne({ ...core, derive: (s, c) => ({ ...core.derive(s, c), clickValue: nan }) }, ...rest)
+    const gainPoisoned: typeof runOne = (core, ...rest) =>
+      runOne(
+        {
+          ...core,
+          derive: (s, c) => {
+            const d = core.derive(s, c)
+            return s.owned['bun-tray'] === 1 ? { ...d, incomePerSecond: nan } : d
+          },
+        },
+        ...rest,
+      )
+    expect(main(['run', '--profile', 'active', '--seeds', '1', ...SHORT], { runner: clickPoisoned }).code).toBe(3)
+    expect(main(['run', '--profile', 'idle', '--seeds', '1', ...SHORT], { runner: gainPoisoned }).code).toBe(3)
+  })
+
+  it('writes the completed reports to --out before exiting 3 on a later seed', () => {
+    const out = join(dir(), 'partial.json')
+    const failsOnThree: typeof runOne = (core, profile, seed, options) => {
+      const r = runOne(core, profile, seed, options)
+      return seed === 3 ? { ...r, fault: 'cash is not finite' } : r
+    }
+    const r = main(['run', '--profile', 'idle', '--seeds', '1-4', '--out', out, ...SHORT], { runner: failsOnThree })
+    expect(r.code).toBe(3)
+    const written = JSON.parse(readFileSync(out, 'utf8')) as Report[]
+    expect(written.map((x) => x.meta.seed)).toEqual([1, 2])
   })
 })
 
@@ -152,6 +222,20 @@ describe('sim cli under Node type stripping', () => {
       { encoding: 'utf8' },
     )
     expect(r.status, r.stderr).toBe(0)
+  })
+
+  it('appends the Markdown to $GITHUB_STEP_SUMMARY for --summary', () => {
+    const summary = join(dir(), 'summary.md')
+    writeFileSync(summary, 'before\n')
+    const r = spawnSync(
+      process.execPath,
+      ['src/sim/cli.ts', 'run', '--profile', 'idle', '--seeds', '1', '--summary', ...SHORT],
+      { encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: summary } },
+    )
+    expect(r.status, r.stderr).toBe(0)
+    const text = readFileSync(summary, 'utf8')
+    expect(text.startsWith('before\n')).toBe(true)
+    expect(text).toContain('# Balance harness report')
   })
 
   it('exits 2 for a bad flag', () => {

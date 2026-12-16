@@ -11,10 +11,14 @@ import { buildReport, toMarkdown } from './report.ts'
 import type { Report } from './report.ts'
 import { runOne } from './run.ts'
 
+// A fault in the harness or the economy it drives, as opposed to a bad invocation; exit code 3.
+class HarnessFault extends Error {}
+
 export type CliResult = { code: number; stdout: string; stderr: string }
 
 // Injection points for tests: the runner (to prove the determinism check and the exit codes),
-// the verdict (targets arrive in Story 3.2) and the environment.
+// the verdict (targets arrive in Story 3.2) and the environment. Temporary: Story 3.2 gives exit 1
+// a real route through data/targets, and the verdict seam should go with it.
 export type CliDeps = {
   runner?: typeof runOne
   verdictOf?: (report: Report) => 'pass' | 'fail'
@@ -64,34 +68,54 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
   const summaryPath = env.GITHUB_STEP_SUMMARY
   if (args.summary && summaryPath === undefined) throw new UsageError('--summary needs GITHUB_STEP_SUMMARY to be set')
 
-  const core = createCore(applyOverrides(shipped, loadOverrides(args.set, args.config)))
+  let core: ReturnType<typeof createCore>
+  try {
+    core = createCore(applyOverrides(shipped, loadOverrides(args.set, args.config)))
+  } catch (e) {
+    // A ConfigError is already a usage error; anything else came from the user's override shape.
+    if (e instanceof UsageError || e instanceof ConfigError) throw e
+    throw new UsageError(`overrides could not be applied: ${e instanceof Error ? e.message : String(e)}`)
+  }
   const runner = deps.runner ?? runOne
   const verdictOf = deps.verdictOf ?? ((r: Report) => r.verdict)
   const version = gameVersion()
   const reports: Report[] = []
-  for (const profile of profiles) {
-    args.seeds.forEach((seed, i) => {
-      const make = () => {
-        const result = runner(core, profile, seed)
-        if (result.fault !== null) throw new HarnessFault(`${profile.name} seed ${seed}: ${result.fault}`)
-        const report = buildReport({
-          core,
-          profile,
-          seed,
-          phase: args.phase,
-          result,
-          gameVersion: version,
-          nodeVersion: process.version,
-        })
-        return { ...report, verdict: verdictOf(report) }
-      }
-      const report = make()
-      // The first seed of each profile runs twice: any difference means hidden state or a
-      // non-deterministic call somewhere in the run.
-      if (i === 0 && JSON.stringify(make()) !== JSON.stringify(report))
-        throw new HarnessFault(`determinism check failed for ${profile.name} seed ${seed}: two runs differ`)
-      reports.push(report)
+  const warnings: string[] = []
+  const makeReport = (profile: Profile, seed: number): Report => {
+    const result = runner(core, profile, seed)
+    if (result.fault !== null) throw new HarnessFault(`${profile.name} seed ${seed}: ${result.fault}`)
+    const report = buildReport({
+      core,
+      profile,
+      seed,
+      phase: args.phase,
+      result,
+      gameVersion: version,
+      nodeVersion: process.version,
     })
+    return { ...report, verdict: verdictOf(report) }
+  }
+  try {
+    for (const profile of profiles) {
+      for (const [i, seed] of args.seeds.entries()) {
+        const report = makeReport(profile, seed)
+        // Determinism self-check: the first seed of each profile (not only the first overall) runs
+        // twice; any difference means hidden state or a non-deterministic call somewhere in the run.
+        if (i === 0 && JSON.stringify(makeReport(profile, seed)) !== JSON.stringify(report))
+          throw new HarnessFault(`determinism check failed for ${profile.name} seed ${seed}: two runs differ`)
+        if (report.stats.stoppedEarly !== null)
+          warnings.push(`sim: warning: ${profile.name} seed ${seed} stopped early: ${report.stats.stoppedEarly}\n`)
+        reports.push(report)
+      }
+    }
+  } catch (e) {
+    // Keep what finished: a fault in a later seed should not throw away the earlier runs.
+    try {
+      if (args.out !== undefined && reports.length > 0) writeFileSync(args.out, `${JSON.stringify(reports, null, 2)}\n`)
+    } catch {
+      // The fault being reported matters more than a failed partial write.
+    }
+    throw e
   }
 
   const md = toMarkdown(reports)
@@ -103,10 +127,8 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
     throw new UsageError(`cannot write output: ${e instanceof Error ? e.message : String(e)}`)
   }
   const failed = reports.some((r) => r.verdict !== 'pass')
-  return { code: failed ? 1 : 0, stdout: md, stderr: '' }
+  return { code: failed ? 1 : 0, stdout: md, stderr: warnings.join('') }
 }
-
-class HarnessFault extends Error {}
 
 export function main(argv: readonly string[], deps: CliDeps = {}): CliResult {
   const [command, ...flags] = argv
