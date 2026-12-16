@@ -192,6 +192,7 @@ Seed §10 names storage, clock, RNG, ad provider and entitlements. The shell als
 const core = createCore(config)             // closure over the validated config
 core.step(state, dt, rng): GameState        // seed signature, config closed over
 core.apply(state, action, rng): GameState   // buy, click, moveOn, ascend, claim, ...
+core.applyResult(state, action): { state, result }   // same, plus why a buy changed nothing: 'ok' | 'insufficient' | 'unknown'
 core.derive(state, ctx): Derived            // income/s, share, costs; pure, memoised
 core.settleOffline(state, away): { state, summary }   // closed form, no RNG
 ```

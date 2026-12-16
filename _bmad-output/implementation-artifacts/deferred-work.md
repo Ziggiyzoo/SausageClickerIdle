@@ -72,3 +72,12 @@
 - `main.ts`: blank page on boot failure (Story 10.1, per the Epic 1 retro).
 - `main.ts` passes `console.error` as `reportError`, so subscriber and listener failures are effectively silent in production until Story 10.1 routes them to the UI.
 - Open items with no home in `epics.md` yet: fatal-error routing and stranded events (Story 10.1), `owned` count validation (Story 7.1), action payload validation (Epic 2). The agent left `epics.md` alone because planning is the owner's; add pointers there if wanted.
+
+## Deferred from: code review of spec-2-1-buy-items-and-earn-cash (2026-12-16)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-1-buy-items-and-earn-cash.md`
+  summary: Events raised with no `onEvents` listener are still discarded and the core outbox is only drained by the runtime.
+  evidence: Story 2.1 raises `buy` events but the first consumer is audio (Phase 5); decide then whether to buffer.
+- source_spec: `_bmad-output/implementation-artifacts/spec-2-1-buy-items-and-earn-cash.md`
+  summary: `core.applyResult` has no production caller; the runtime's `dispatch` returns void, so the UI cannot yet see `insufficient` or `unknown`.
+  evidence: Epic 10 UI should use `applyResult` or derive affordability from `derive`.
