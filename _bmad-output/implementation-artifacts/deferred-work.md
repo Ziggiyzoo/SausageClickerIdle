@@ -137,7 +137,7 @@
 
 Recorded 2026-12-16, from the owner.
 
-- F6, items from regions 2 and 3 being buyable: accepted for now. It will be gated later: `buy` will reject items outside the current region's `itemIds`, in a story the owner will name in `epics.md` (not decided here). Until then the Epic 3 harness bot must restrict itself to the region 1 items (`regions[0].itemIds`).
+- F6, items from regions 2 and 3 being buyable: accepted for now. It will be gated later: `buy` will reject items outside the current region's `itemIds`, in Story 4.4 (criterion added to `epics.md` on 2026-12-16). Until then the Epic 3 harness bot restricts itself to the region 1 items (`regions[0].itemIds`), which Story 3.1 now states as a criterion and Story 4.4 removes.
 - F7, confirmed as built.
   - Story 2.3: the `clickBatch` window ends at `state.time`; the batch count is capped at 1,000,000.
   - Story 2.4: Grill Master's Big milestones count towards the global income factor; the global factor does not multiply the flat click part; a level-1000 buy emits a `milestone` event with no extra multiplier; click and buy keep the empty-entitlements context for now.

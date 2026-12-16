@@ -744,6 +744,12 @@ So that I can check the economy before I play it.
 **Then** it buys the purchase with the lowest `cost / Δincome`, counting the next milestone when it is within `MILESTONE_LOOKAHEAD` levels
 **And** a unit test shows that a milestone-gated item is chosen
 
+**Given** the core does not yet reject items outside the current region (Story 4.4 adds that gate)
+**When** the bot chooses a purchase
+**Then** it considers only Grill Master and the items in `regions[0].itemIds`, so the measured curve matches the game as shipped
+**And** a unit test shows that an item from a later region is never chosen
+**And** Story 4.4 removes this restriction
+
 **Given** virtual time
 **When** the bot waits to afford a target
 **Then** one exact `core.step` jumps there, up to `HARNESS_MAX_JUMP` while customers or events are possible
@@ -1024,6 +1030,13 @@ So that the slice has a start, a middle and an end.
 **Given** location N is won and I Move on
 **When** the next loads
 **Then** it is location N+1 with that location's `RIVAL_BASE`
+
+**Given** an item that is not in the current region's `itemIds` (for example Onion Fryer while in region 1)
+**When** I try to buy it
+**Then** `buy` changes nothing, charges nothing and reports `locked`
+**And** every item in the current region's `itemIds`, and Grill Master, stay buyable, and a property test shows that no item outside the region can be bought
+**And** `ApplyResult` gains `locked`, and the architecture's `applyResult` result list (section 6.1) is updated in the same PR
+**And** the region 1 restriction on the harness bot (Story 3.1) is removed, so the bot buys whatever `buy` accepts
 
 **Given** the final location is won
 **When** the win fires
