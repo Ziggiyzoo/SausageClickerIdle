@@ -122,12 +122,11 @@
 - source_spec: `_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md` (F3)
   summary: Entitlements are still not threaded through `apply`, `step` and the runtime; three separate empty contexts remain (`NO_ENTITLEMENTS` in `apply.ts`, `STEP_CONTEXT` in `step.ts`, `DERIVE_CONTEXT` in `runtime.ts`).
   evidence: No story reads entitlements yet, so nothing can disagree. Deferred unchanged. With the first story whose derived value reads them (Epic 5 or 9), pass one context through all three and add a test that `apply` and `derive` agree on cost. The memo-key guard in `derive.test.ts` (F15) already fails if `derive` reads a new state field without a key change; entitlements are keyed by Set identity.
-- source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 6)
-  summary: A Playwright assertion that state advances once the shell is bound to the runtime is still missing.
-  evidence: Skipped in the Epic 2 retro fixes: the shell renders only a placeholder and exposes no snapshot. Add it with the first UI that shows runtime state (Epic 10), or a test-only hook stripped from production builds.
+- Done (Epic 1 retro item 6): `tests/e2e/runtime.spec.ts` reads a probe that exists only in the `e2e` Vite mode build; `scripts/smoke.mjs` fails if the probe is in `dist/`. Hidden-tab time is not asserted: a hidden runtime still wakes once a second, so the test checks `attention` instead.
 - source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 7)
   summary: Gates are not checked on Windows in CI.
   evidence: Needs a `windows-latest` job in `.github/workflows/ci.yaml`, which agents may not edit. Proposed in the Epic 2 retro fixes PR for the owner.
-- source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 9, not done)
-  summary: Remaining latent items: `BACKGROUND_MAX_GAP_SECONDS` handling (Story 6.2), handler invariants beyond "must not change time", and a handler that reschedules itself at the current time.
-  evidence: Wait for the first boundary kind (Epic 4); no one-line guard fits today.
+- source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (items 8 and 9, remaining)
+  summary: A handler that reschedules itself at the current time is still bounded only by `MAX_BOUNDARIES_PER_STEP`.
+  evidence: Handler invariants are now checked in `step` (time, `pending`, boundary order; tested with fake handlers). `BACKGROUND_MAX_GAP_SECONDS` is homed in Story 6.2's criteria in `epics.md`, so no code waits on it here. The self-rescheduling handler waits for the first boundary kind (Epic 4); see the Story 1.5 entry.
+- Done (Epic 1 retro item 5): the Story 1.7 open items (fatal-error routing, blank page on boot failure, silent `console.error`, events discarded with no listener) are noted in `epics.md` under Stories 10.1 and 7.2 as proposed carries, for the owner to confirm. Still open in their stories: `owned` count validation (Story 7.1), action payload validation (Epic 2).
