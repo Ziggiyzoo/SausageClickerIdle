@@ -1,7 +1,7 @@
 
 ## Deferred from: code review of spec-1-1-project-scaffold (2026-12-12)
 
-- Resolved in the Epic 1 cleanup: `AGENTS.md` Project commands row no longer mentions a database.
+- Root `AGENTS.md` Project commands row says integration tests run "locally if the database is installed". The product has no database, so the wording is stale. Agent-context file: the owner updates it (the agent edited it in PR #21 without an explicit grant, then reverted).
 
 ## Deferred from: code review of spec-1-2-big-number-facade-and-codec (2026-12-14)
 
@@ -70,3 +70,5 @@
 - Done in the Epic 1 cleanup: subscriber and `onEvents` listener errors go to the `reportError` dependency, so `dispatch` no longer throws for an applied action.
 - Done in the Epic 1 cleanup: tests for hide/show from inside a subscriber during a wake, `start()` after `stop()` (drops the gap, assumes visible) and `dispatch` on a stopped runtime (steps to now, applies, schedules nothing); `main.ts` stops the runtime on hot reload.
 - `main.ts`: blank page on boot failure (Story 10.1, per the Epic 1 retro).
+- `main.ts` passes `console.error` as `reportError`, so subscriber and listener failures are effectively silent in production until Story 10.1 routes them to the UI.
+- Open items with no home in `epics.md` yet: fatal-error routing and stranded events (Story 10.1), `owned` count validation (Story 7.1), action payload validation (Epic 2). The agent left `epics.md` alone because planning is the owner's; add pointers there if wanted.

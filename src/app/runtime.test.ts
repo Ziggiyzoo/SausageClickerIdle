@@ -130,17 +130,25 @@ describe('runtime store', () => {
     expect(reportError).toHaveBeenCalledTimes(1)
     expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'boom' }))
     off()
+    frame(PUBLISH_MS)
+    expect(good).toHaveBeenCalledTimes(1)
   })
 
   it('keeps the loop running and delivers events after a subscriber throws', () => {
-    const { runtime, platform, frame, reportError } = setup()
+    const { runtime, platform, frame, reportError } = setup({
+      step: (s, dt, rng) => emit(core.step(s, dt, rng), { type: 'toast', at: s.time, message: 'hi' }),
+    })
     runtime.subscribe(() => {
       throw new Error('boom')
     })
+    const events = vi.fn()
+    runtime.onEvents(events)
     const before = cashOf(runtime.getSnapshot().state)
     frame(PUBLISH_MS)
+    expect(events).toHaveBeenCalledTimes(1)
     expect(platform.frames.pending()).toBe(1)
     frame(PUBLISH_MS)
+    expect(events).toHaveBeenCalledTimes(2)
     expect(reportError).toHaveBeenCalledTimes(2)
     expect(cashOf(runtime.getSnapshot().state)).toBeGreaterThan(before)
   })
