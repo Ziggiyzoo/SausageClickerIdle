@@ -1567,6 +1567,8 @@ So that a crash or a bad save does not cost me my progress.
 **When** they are tested
 **Then** they run against the in-memory storage adapter with a fake clock, with no browser
 
+**Carries from the Epic 1 retro (proposed, for the owner to confirm; not an acceptance criterion):** this is the earliest story that consumes core events (`beforeMoveOn`, raised by Epic 4, through `runtime.onEvents`); Epic 8 achievements come later. The runtime discards events raised while no listener is attached. Decide here whether to buffer them until the first listener subscribes, and register the listener before `runtime.start()` if not. Source: `_bmad-output/implementation-artifacts/deferred-work.md`, Stories 1.7 and 2.1.
+
 ### Story 7.3: Migration chain and fixtures
 
 As the owner,
@@ -2151,6 +2153,8 @@ So that I can see where I stand at a glance.
 **Given** `data/artSlots.ts`
 **When** the shell renders
 **Then** it lists the fixed art slots (stand per tier, rival shop per region, customer per type, map tiles) and each Phase 1 slot renders a placeholder card, so Phase 5 fills slots without a layout change
+
+**Carries from the Epic 1 retro (proposed, for the owner to confirm; not an acceptance criterion):** the runtime has no route for a fatal error yet. Decide, with tests, how a failed step reaches the UI (the loop halts and events queued by the earlier ticks of that step are never delivered), what the player sees when boot fails (today `src/app/main.ts` leaves a blank page), and where subscriber and `onEvents` listener errors go (`main.ts` passes `console.error` as `reportError`, so they are effectively silent). Source: `_bmad-output/implementation-artifacts/deferred-work.md`, Story 1.7.
 
 ### Story 10.2: Play screen, share bar and rival events
 

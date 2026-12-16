@@ -52,7 +52,7 @@
 - Done in the Epic 1 cleanup: `cancel` releases the fallback frame timer; `createWebPlatform({ storage })` writes through the injected store. Widen overrides (clock, frames, lifecycle) only when a story needs them.
 - Memory storage hooks to fail `read` and `remove`, with the first load-failure test (1.7 or Epic 7).
 - Decide whether frame time and `Clock.monotonicNow` share an origin in the fake platform (1.7).
-- bfcache restore signal (`pageshow`) and `persist` retry after denial, if the shell needs them.
+- bfcache restore signal (`pageshow`) and `persist` retry after denial, if the shell needs them. `pageshow` is still open after the Epic 2 retro fixes.
 
 ## From Story 1.7
 
@@ -66,18 +66,18 @@
 - Done: the owner confirmed the reworded Story 1.7 AC on 2026-12-15.
 - A step that fails mid-tick-loop leaves earlier ticks unpublished and halts the loop; decide how a fatal error reaches the UI (Story 10.1). Events queued by those earlier ticks are never delivered.
 - Done in the Epic 1 cleanup: `stop()` publishes pending throttled state (not after a failure).
-- Events emitted while no `onEvents` listener exists are discarded; settle when Epic 2 adds the first consumer.
+- Events emitted while no `onEvents` listener exists are discarded; settle with Story 7.2, the first story to subscribe to `onEvents` (proposed note in `epics.md`; Epic 2 raises events but adds no consumer).
 - Done in the Epic 1 cleanup: subscriber and `onEvents` listener errors go to the `reportError` dependency, so `dispatch` no longer throws for an applied action.
 - Done in the Epic 1 cleanup: tests for hide/show from inside a subscriber during a wake, `start()` after `stop()` (drops the gap, assumes visible) and `dispatch` on a stopped runtime (steps to now, applies, schedules nothing); `main.ts` stops the runtime on hot reload.
 - `main.ts`: blank page on boot failure (Story 10.1, per the Epic 1 retro).
 - `main.ts` passes `console.error` as `reportError`, so subscriber and listener failures are effectively silent in production until Story 10.1 routes them to the UI.
-- Open items with no home in `epics.md` yet: fatal-error routing and stranded events (Story 10.1), `owned` count validation (Story 7.1), action payload validation (Epic 2). The agent left `epics.md` alone because planning is the owner's; add pointers there if wanted.
+- Homes in `epics.md`: fatal-error routing, boot failure and silent `reportError` are proposed notes at the end of Story 10.1 (before 10.2); events with no listener is a proposed note at the end of Story 7.2 (before 7.3). Both wait for the owner to confirm. Still without a home: `owned` count validation (Story 7.1) and action payload validation (Epic 2).
 
 ## Deferred from: code review of spec-2-1-buy-items-and-earn-cash (2026-12-16)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-1-buy-items-and-earn-cash.md`
   summary: Events raised with no `onEvents` listener are still discarded and the core outbox is only drained by the runtime.
-  evidence: Story 2.1 raises `buy` events but the first consumer is audio (Phase 5); decide then whether to buffer.
+  evidence: Story 2.1 raises `buy` events but the first event consumer is Story 7.2 (`beforeMoveOn` autosave trigger; proposed note in `epics.md`), ahead of audio (Phase 5); decide there whether to buffer.
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-1-buy-items-and-earn-cash.md`
   summary: `core.applyResult` has no production caller; the runtime's `dispatch` returns void, so the UI cannot yet see `insufficient` or `unknown`.
   evidence: Epic 10 UI should use `applyResult` or derive affordability from `derive`.
@@ -97,8 +97,9 @@
   summary: Story 7.1 must reset `clickTokenAt` to the loaded `time` and start a full bucket when loading a save.
   evidence: The bucket is not saved; a stale `clickTokenAt` of 0 would only over-fill to `CLICK_BURST`, but should be explicit.
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-3-core-enforced-click-cap.md`
-  summary: Owner to confirm the `clickBatch` window direction (ends at `state.time`) and the 1,000,000 count bound.
+  summary: The `clickBatch` window direction (ends at `state.time`) and the 1,000,000 count bound.
   evidence: The epic does not say which side of `state.time` the window lies on.
+  resolved: the owner confirmed both as built on 2026-12-16 (see "Owner decisions, Epic 2 retro").
 
 ## Deferred from: Story 2.4 (2026-12-16)
 
@@ -106,8 +107,9 @@
   summary: `click` and `buy` still derive with an empty `NO_ENTITLEMENTS` set, and `step` and the runtime use constant empty contexts.
   evidence: No story-2.4 criterion or derived value depends on entitlements. Thread the runtime's entitlements through `apply` and `step` with the first story whose derived value reads them (Epic 5 or 9).
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
-  summary: Owner to confirm that Grill Master Big milestones count towards the global `MILESTONE_BIG_GLOBAL` factor and that the factor does not multiply the flat click part.
+  summary: Grill Master Big milestones count towards the global `MILESTONE_BIG_GLOBAL` factor and the factor does not multiply the flat click part.
   evidence: The epic says each Big milestone multiplies "all income"; Grill Master has the same milestone rules but earns no income itself.
+  resolved: the owner confirmed both as built on 2026-12-16 (see "Owner decisions, Epic 2 retro").
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
   summary: `milestone` events carry no level or tier.
   evidence: Payloads are added by the consuming story (Phase 5 audio).
@@ -115,3 +117,29 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-5-signature-effects-at-level-1000.md`
   summary: Validate that the signature item ids (bun-tray, condiment-station, second-griddle, tea-urn) exist in config, and decide whether SIG_* values need bounds.
   evidence: Edge-case and blind reviewers; ids are fixed in core and a rename would silently disable an effect.
+  resolved: done in the Epic 2 retro fixes. Config validation requires the four ids and bounds `SIG_CONDIMENT_INTERVAL` and `SIG_URN_EVENT` to (0, 1] and `CLICK_INCOME_SHARE * SIG_GRIDDLE_SHARE` to at most 1. Upper bounds for the other keys still wait for the harness (Story 1.3 entry).
+
+## Deferred from: Epic 2 retrospective (2026-12-16)
+
+- source_spec: `_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md` (F3)
+  summary: Entitlements are still not threaded through `apply`, `step` and the runtime; three separate empty contexts remain (`NO_ENTITLEMENTS` in `apply.ts`, `STEP_CONTEXT` in `step.ts`, `DERIVE_CONTEXT` in `runtime.ts`).
+  evidence: No story reads entitlements yet, so nothing can disagree. Deferred unchanged. With the first story whose derived value reads them (Epic 5 or 9), pass one context through all three and add a test that `apply` and `derive` agree on cost. The memo-key guard in `derive.test.ts` (F15) already fails if `derive` reads a new state field without a key change; entitlements are keyed by Set identity.
+- Done (Epic 1 retro item 6): `tests/e2e/runtime.spec.ts` reads a probe that exists only in the `e2e` Vite mode build; `scripts/smoke.mjs` fails if the probe is in `dist/`. Hidden-tab time is not asserted: a hidden runtime still wakes once a second, so the test checks `attention` instead. The `pageshow` bfcache signal from the Story 1.6 follow-ups remains open.
+- source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 7)
+  summary: Gates are not checked on Windows in CI.
+  evidence: Needs a `windows-latest` job in `.github/workflows/ci.yaml`, which agents may not edit. Proposed in the Epic 2 retro fixes PR for the owner.
+- source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 9, remaining)
+  summary: A handler that reschedules itself at the current time is still bounded only by `MAX_BOUNDARIES_PER_STEP`.
+  evidence: Handler invariants (Epic 1 retro item 9, F15) are now checked in `step`: time, `pending`, boundary order, finite boundary times and no returned boundary earlier than the one handled; tested with fake handlers. Numbering follows the retro document; `sprint-status.yaml` calls this action `epic-1-retro-item-8-...`. `BACKGROUND_MAX_GAP_SECONDS` is homed in Story 6.2's criteria in `epics.md`, so no code waits on it here. The self-rescheduling handler waits for the first boundary kind (Epic 4); see the Story 1.5 entry.
+- Done (Epic 1 retro item 5): the Story 1.7 open items (fatal-error routing, blank page on boot failure, silent `console.error`, events discarded with no listener) are noted in `epics.md` under Stories 10.1 and 7.2 as proposed carries, for the owner to confirm. Still open in their stories: `owned` count validation (Story 7.1), action payload validation (Epic 2).
+
+## Owner decisions, Epic 2 retro
+
+Recorded 2026-12-16, from the owner.
+
+- F6, items from regions 2 and 3 being buyable: accepted for now. It will be gated later: `buy` will reject items outside the current region's `itemIds`, in a story the owner will name in `epics.md` (not decided here). Until then the Epic 3 harness bot must restrict itself to the region 1 items (`regions[0].itemIds`).
+- F7, confirmed as built.
+  - Story 2.3: the `clickBatch` window ends at `state.time`; the batch count is capped at 1,000,000.
+  - Story 2.4: Grill Master's Big milestones count towards the global income factor; the global factor does not multiply the flat click part; a level-1000 buy emits a `milestone` event with no extra multiplier; click and buy keep the empty-entitlements context for now.
+  - Story 2.5: signature effects apply once at level 1000 or more; the threshold is read from the `huge` tier's `every`; `counterStrength` is a multiplier starting at 1 and Epic 4 supplies the base; "doubled" and "halved" are config multipliers; Bun Tray's bonus reaches the click income share but not the flat click part (Bun and Second Griddle compound; watch it in Epic 3).
+- F11 (outbox not sorted by time) and F3 (threading entitlements through `apply`, `step` and the runtime) are deliberately deferred. Decide F11 at the first story that consumes events in order, and F3 at the first story that reads entitlements.

@@ -74,6 +74,8 @@ context:
 - Runtime tests are in `src/app/runtime.test.ts` because lint forbids `runtime -> platform`.
 - Tests were written before the code, but the red run was an import failure plus one ordering failure in a test, not a per-test red. No independent BMAD review layer was run (unattended request); the PR says so.
 
+- Epic 2 retro fix (`spec-epic-2-retro-fixes.md`): `dispatch` steps until `pending` is 0 before applying (at most 100 passes, then it halts and throws, applying nothing). A non-finite `monotonicNow` reading halts the runtime and throws before it reaches the carried gap. Handler invariants beyond "must not change `time`" were not added: no handler exists to size a guard against.
+
 ## Spec Change Log
 
 ## Review Triage Log

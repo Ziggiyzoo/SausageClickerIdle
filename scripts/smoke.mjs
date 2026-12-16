@@ -1,16 +1,17 @@
 // Serves dist/ and checks the built page and its entry script load. Playwright covers
 // behaviour; this catches a build that emitted nothing usable.
 import { createServer } from 'node:http'
-import { readFile } from 'node:fs/promises'
-import { extname, join, normalize, sep } from 'node:path'
+import { readFile, readdir, stat } from 'node:fs/promises'
+import { extname, join } from 'node:path'
+import { distFile } from './dist-path.mjs'
 
 const dist = join(process.cwd(), 'dist')
+const PROBE = '__sausageProbe'
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }
 
 const server = createServer(async (req, res) => {
-  const path = normalize(new URL(req.url ?? '/', 'http://x').pathname)
-  const file = join(dist, path === '/' ? 'index.html' : path)
-  if (file !== dist && !file.startsWith(dist + sep)) return void res.writeHead(403).end()
+  const file = distFile(dist, new URL(req.url ?? '/', 'http://x').pathname)
+  if (file === undefined) return void res.writeHead(403).end()
   try {
     const body = await readFile(file)
     res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' }).end(body)
@@ -36,6 +37,13 @@ async function main() {
     const script = await get(base, entry)
     if (script.status !== 200) throw new Error(`entry script ${entry} returned ${script.status}`)
     if (!script.text.trim()) throw new Error(`entry script ${entry} is empty`)
+    // The e2e build adds a state probe to window (src/app/main.ts); it must never ship.
+    for (const name of await readdir(dist, { recursive: true })) {
+      if (!/\.(js|mjs|html)$/.test(name)) continue
+      if ((await stat(join(dist, name))).isDirectory()) continue
+      if ((await readFile(join(dist, name), 'utf8')).includes(PROBE))
+        throw new Error(`${name} contains ${PROBE}; the e2e probe leaked into the production build`)
+    }
     console.log(`smoke: ok (${entry})`)
   } finally {
     server.close()

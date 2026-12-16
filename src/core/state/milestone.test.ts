@@ -126,3 +126,80 @@ describe('Story 2.4 acceptance: milestone tiers', () => {
     )
   })
 })
+
+// Retro F13: the suite above fixes the spacing at 10/100/1000, so a lookup replaced by its literal
+// would pass. Here the same rules run at 5/50/500 against a reference that takes the spacing.
+describe('milestone tiers at non-default spacing', () => {
+  const spacing = { small: 5, big: 50, huge: 500 }
+  const custom = createCore({
+    ...tinyConfig(),
+    milestoneTiers: [
+      { id: 'small', every: spacing.small },
+      { id: 'big', every: spacing.big },
+      { id: 'huge', every: spacing.huge },
+    ],
+  })
+  const cm = custom.milestones
+  const cb = custom.config.balance
+
+  const tierAt = (l: number) =>
+    l <= 0
+      ? null
+      : l % spacing.huge === 0
+        ? 'huge'
+        : l % spacing.big === 0
+          ? 'big'
+          : l % spacing.small === 0
+            ? 'small'
+            : null
+  const walk = (level: number) => {
+    const n = { small: 0, big: 0, huge: 0 }
+    for (let l = 1; l <= level; l++) {
+      const t = tierAt(l)
+      if (t !== null) n[t]++
+    }
+    return n
+  }
+
+  it('tier and counts follow the configured spacing', () => {
+    expect(cm.tier(5)).toBe('small')
+    expect(cm.tier(10)).toBe('small')
+    expect(cm.tier(50)).toBe('big')
+    expect(cm.tier(500)).toBe('huge')
+    for (const l of [0, 1, 4, 6, 49, 51, 499]) expect(cm.tier(l)).toBeNull()
+    expect(cm.counts(260)).toEqual({ small: 47, big: 5, huge: 0 })
+    expect(cm.bigCount(260)).toBe(5)
+  })
+
+  it('multiplier, counts and crossed agree with a spacing-aware reference', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 2000 }), fc.integer({ min: 0, max: 2000 }), (a, z) => {
+        const [from, to] = a <= z ? [a, z] : [z, a]
+        const ref = walk(to)
+        expect(cm.counts(to)).toEqual(ref)
+        expect(log10(cm.multiplier(to))).toBeCloseTo(
+          ref.small * Math.log10(cb.MILESTONE_SMALL) + ref.big * Math.log10(cb.MILESTONE_BIG),
+          6,
+        )
+        const before = walk(from)
+        expect(cm.crossed(from, to)).toBe(ref.small + ref.big + ref.huge - before.small - before.big - before.huge)
+        expect(cm.tier(to)).toBe(tierAt(to))
+      }),
+    )
+  })
+
+  it('a buy raises a milestone event at the configured levels only', () => {
+    const types = (level: number) => {
+      const s = deepFreeze({ ...custom.initialState(1), cash: fromNumber(1e300), owned: { 'bun-tray': level - 1 } })
+      return custom.applyResult(s, { type: 'buy', item: 'bun-tray' }).state.outbox.map((e) => e.type)
+    }
+    for (const level of [5, 50, 500]) expect(types(level)).toEqual(['buy', 'milestone'])
+    for (const level of [4, 6, 9, 11]) expect(types(level)).toEqual(['buy'])
+    expect(types(10)).toEqual(['buy', 'milestone'])
+  })
+
+  it('income uses the configured spacing', () => {
+    const s = deepFreeze({ ...custom.initialState(1), owned: { 'bun-tray': 5 } })
+    expect(toNumber(custom.derive(s, ctx).incomePerSecond)).toBeCloseTo(5 * 0.2 * 1.25, 9)
+  })
+})

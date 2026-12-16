@@ -5,16 +5,7 @@ import { applyOverrides, createCore } from '../index.ts'
 import type { GameState } from './types.ts'
 import { deepFreeze } from './freeze.ts'
 
-// The fixture holds two items; Second Griddle needs an output to give the click share something to scale.
-const withGriddle = () => {
-  const cfg = tinyConfig()
-  return {
-    ...cfg,
-    regions: [{ ...cfg.regions[0]!, itemIds: [...cfg.regions[0]!.itemIds, 'second-griddle'] }],
-    items: [...cfg.items, { id: 'second-griddle', name: 'Second Griddle', baseCost: 1400, baseOutput: 12 }],
-  }
-}
-const core = createCore(withGriddle())
+const core = createCore(tinyConfig())
 const b = core.config.balance
 const ctx = { entitlements: new Set<string>() }
 const s0 = core.initialState(1)
@@ -79,7 +70,7 @@ describe('Story 2.5 acceptance: signature effects', () => {
 
   it('AC7: effects come from config', () => {
     const tuned = createCore(
-      applyOverrides(withGriddle(), {
+      applyOverrides(tinyConfig(), {
         SIG_GM_COUNTER: 3,
         SIG_CONDIMENT_INTERVAL: 0.25,
         SIG_URN_EVENT: 0.4,
@@ -95,7 +86,7 @@ describe('Story 2.5 acceptance: signature effects', () => {
     expect(x.eventDurationMultiplier).toBe(0.4)
     const ratio = (c: typeof core, owned: Record<string, number>) =>
       toNumber(c.derive(deepFreeze({ ...s0, owned }), ctx).incomePerSecond)
-    expect(ratio(tuned, { 'bun-tray': 1000 }) / ratio(createCore(withGriddle()), { 'bun-tray': 1000 })).toBeCloseTo(
+    expect(ratio(tuned, { 'bun-tray': 1000 }) / ratio(createCore(tinyConfig()), { 'bun-tray': 1000 })).toBeCloseTo(
       3 / b.SIG_BUN_GLOBAL,
       9,
     )
@@ -133,7 +124,7 @@ describe('Story 2.5 acceptance: signature effects', () => {
   })
 
   it('AC7b: the threshold follows the huge tier, not a literal', () => {
-    const cfg = withGriddle()
+    const cfg = tinyConfig()
     const tiers = cfg.milestoneTiers.map((tier) => (tier.id === 'huge' ? { ...tier, every: 500 } : tier))
     const c = createCore({ ...cfg, milestoneTiers: tiers })
     const st = (n: number) => deepFreeze({ ...s0, owned: { 'condiment-station': n } })

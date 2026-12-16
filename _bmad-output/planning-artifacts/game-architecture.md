@@ -191,12 +191,13 @@ Seed §10 names storage, clock, RNG, ad provider and entitlements. The shell als
 ```ts
 const core = createCore(config)             // closure over the validated config
 core.step(state, dt, rng): GameState        // seed signature, config closed over
-core.apply(state, action, rng): GameState   // buy, click, moveOn, ascend, claim, ...
+core.apply(state, action): GameState        // buy, click, moveOn, ascend, claim, ...
 core.applyResult(state, action): { state, result }   // same, plus why a buy changed nothing: 'ok' | 'insufficient' | 'unknown' | 'capped'
 core.derive(state, ctx): Derived            // income/s, share, costs; pure, memoised
 core.settleOffline(state, away): { state, summary }   // closed form, no RNG
 ```
 
+- `apply` takes no `rng` today. An action that draws randomness adds the parameter, with the story that needs it (none does yet).
 - `GameState` is plain data (no classes, no functions, no `Date`), `Big` fields included. Transitions return new objects and share unchanged subtrees. At 10 Hz with about 20 items this costs nothing; the harness does not step at 10 Hz (§13).
 - **Grill Master and clicks.** `state.grillMaster` (level) and `state.clicks` (counted clicks) are plain numbers, separate from `owned`. Grill Master is bought with `{ type: 'buy', item: 'grill-master' }`, an id reserved in config validation and priced in `derive().itemCosts` like any item. `derive().clickValue` follows the GDD formula; `apply({ type: 'click' })` pays it. Until Story 2.3 every click counts.
 - **Derived values are never stored.** `derive` recomputes income, share and costs from state, memoised on a per-state revision counter that purchases, milestones and boost changes bump. The same function serves UI, bot and tests, so they cannot disagree.

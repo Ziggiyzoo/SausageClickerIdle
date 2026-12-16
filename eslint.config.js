@@ -72,7 +72,18 @@ const coreGlobals = [
 ]
 
 export default tseslint.config(
-  { ignores: ['dist/', 'node_modules/', 'reports/', 'playwright-report/', 'test-results/', '_bmad/', '.claude/'] },
+  {
+    ignores: [
+      'dist/',
+      'dist-e2e/',
+      'node_modules/',
+      'reports/',
+      'playwright-report/',
+      'test-results/',
+      '_bmad/',
+      '.claude/',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
