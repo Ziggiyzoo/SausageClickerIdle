@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { fromNumber, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
-import { GRILL_MASTER_ID, applyOverrides, createCore } from '../index.ts'
+import { applyOverrides, createCore } from '../index.ts'
 import type { GameState } from './types.ts'
 import { deepFreeze } from './freeze.ts'
 
-const core = createCore(tinyConfig())
+// The fixture holds two items; Second Griddle needs an output to give the click share something to scale.
+const withGriddle = () => {
+  const cfg = tinyConfig()
+  return {
+    ...cfg,
+    regions: [{ ...cfg.regions[0]!, itemIds: [...cfg.regions[0]!.itemIds, 'second-griddle'] }],
+    items: [...cfg.items, { id: 'second-griddle', name: 'Second Griddle', baseCost: 1400, baseOutput: 12 }],
+  }
+}
+const core = createCore(withGriddle())
 const b = core.config.balance
 const ctx = { entitlements: new Set<string>() }
 const s0 = core.initialState(1)
@@ -33,12 +42,12 @@ describe('Story 2.5 acceptance: signature effects', () => {
   })
 
   it('AC2: Second Griddle at 1000 doubles the effective click income share', () => {
-    const owned = { 'second-griddle': 1000 }
-    const dd = d(owned)
-    const flat = b.CLICK_FLAT
-    expect(toNumber(dd.clickValue)).toBeCloseTo(flat + toNumber(dd.incomePerSecond) * b.CLICK_INCOME_SHARE * 2, 6)
-    const below = d({ 'second-griddle': 999 })
-    expect(toNumber(below.clickValue)).toBeCloseTo(flat + toNumber(below.incomePerSecond) * b.CLICK_INCOME_SHARE, 6)
+    const share = (level: number) => {
+      const dd = d({ 'second-griddle': level })
+      return (toNumber(dd.clickValue) - b.CLICK_FLAT) / toNumber(dd.incomePerSecond)
+    }
+    expect(share(1000)).toBeCloseTo(b.CLICK_INCOME_SHARE * 2, 9)
+    expect(share(999)).toBeCloseTo(b.CLICK_INCOME_SHARE, 9)
   })
 
   it('AC3: Condiment Station at 1000 halves the customer interval', () => {
@@ -68,13 +77,57 @@ describe('Story 2.5 acceptance: signature effects', () => {
 
   it('AC7: effects come from config', () => {
     const tuned = createCore(
-      applyOverrides(tinyConfig(), { SIG_GM_COUNTER: 3, SIG_CONDIMENT_INTERVAL: 0.25, SIG_URN_EVENT: 0.4 }),
+      applyOverrides(withGriddle(), {
+        SIG_GM_COUNTER: 3,
+        SIG_CONDIMENT_INTERVAL: 0.25,
+        SIG_URN_EVENT: 0.4,
+        SIG_BUN_GLOBAL: 3,
+        SIG_GRIDDLE_SHARE: 4,
+      }),
     )
     const st = deepFreeze({ ...s0, owned: { 'condiment-station': 1000, 'tea-urn': 1000 }, grillMaster: 1000 })
     const x = tuned.derive(st, ctx)
     expect(x.counterStrength).toBe(3)
     expect(x.customerIntervalMultiplier).toBe(0.25)
     expect(x.eventImpactMultiplier).toBe(0.4)
-    expect(GRILL_MASTER_ID).toBeTruthy()
+    expect(x.eventDurationMultiplier).toBe(0.4)
+    const ratio = (c: typeof core, owned: Record<string, number>) =>
+      toNumber(c.derive(deepFreeze({ ...s0, owned }), ctx).incomePerSecond)
+    expect(ratio(tuned, { 'bun-tray': 1000 }) / ratio(createCore(withGriddle()), { 'bun-tray': 1000 })).toBeCloseTo(
+      3 / 1.5,
+      9,
+    )
+    const g = { 'second-griddle': 1000 }
+    const share = (c: typeof core) => {
+      const dd = c.derive(deepFreeze({ ...s0, owned: g }), ctx)
+      return (toNumber(dd.clickValue) - b.CLICK_FLAT) / toNumber(dd.incomePerSecond)
+    }
+    expect(share(tuned)).toBeCloseTo(b.CLICK_INCOME_SHARE * 4, 9)
+  })
+
+  it('AC6: Bun Tray and Second Griddle apply once above 1000, and each effect is independent', () => {
+    const at = (n: number) => d({ 'bun-tray': n })
+    // Same level arithmetic at 1000 and 2000 differs only by milestones, so compare with the factor removed.
+    const m = core.milestones
+    const raw = (n: number) => n * 0.2 * toNumber(m.multiplier(n)) * b.MILESTONE_BIG_GLOBAL ** m.bigCount(n)
+    expect(toNumber(at(2000).incomePerSecond) / raw(2000)).toBeCloseTo(b.SIG_BUN_GLOBAL, 9)
+    const gr = d({ 'second-griddle': 2000 })
+    expect((toNumber(gr.clickValue) - b.CLICK_FLAT) / toNumber(gr.incomePerSecond)).toBeCloseTo(
+      b.CLICK_INCOME_SHARE * 2,
+      9,
+    )
+    expect(d({ 'tea-urn': 1000 }).customerIntervalMultiplier).toBe(1)
+    expect(d({ 'condiment-station': 1000 }).eventDurationMultiplier).toBe(1)
+    expect(d({}, 999).counterStrength).toBe(1)
+    expect(d({ 'condiment-station': 1001 }).customerIntervalMultiplier).toBe(0.5)
+  })
+
+  it('AC7: the threshold follows the huge tier, not a literal', () => {
+    const cfg = withGriddle()
+    const tiers = cfg.milestoneTiers.map((tier) => (tier.id === 'huge' ? { ...tier, every: 500 } : tier))
+    const c = createCore({ ...cfg, milestoneTiers: tiers })
+    const st = (n: number) => deepFreeze({ ...s0, owned: { 'condiment-station': n } })
+    expect(c.derive(st(499), ctx).customerIntervalMultiplier).toBe(1)
+    expect(c.derive(st(500), ctx).customerIntervalMultiplier).toBe(0.5)
   })
 })

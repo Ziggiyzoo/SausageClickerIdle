@@ -3,7 +3,7 @@ title: 'Story 2.5: Signature effects at level 1000'
 type: 'feature'
 created: '2026-12-16'
 baseline_commit: '1c8cf55'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -46,9 +46,9 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Acceptance tests first, seen failing
-- [ ] Config keys, `signature.ts`, derive and types
-- [ ] Architecture and GDD notes; sprint status
+- [x] Acceptance tests first, seen failing
+- [x] Config keys, `signature.ts`, derive and types
+- [x] Architecture and GDD notes; sprint status
 
 **Acceptance Criteria:**
 1. Bun Tray at 1000 multiplies all income by `SIG_BUN_GLOBAL`.
@@ -66,9 +66,26 @@ Owner to confirm:
 - The threshold is the `huge` tier's `every`, not a separate constant.
 - Item ids are fixed in core (like `GRILL_MASTER_ID`); the epic's "doubled" and "halved" are new config keys (GDD constants table updated).
 - `counterStrength` on `Derived` is the multiplier (neutral 1); Epic 4 supplies the base.
+- Config keys hold multipliers, so "doubled" and "halved" are defaults, not fixed.
+- The `configHash` pin changed deliberately (new balance keys).
+- The fixture holds only two items; Griddle tests add the item.
 - The Bun factor applies to income, so it reaches the click share but not the flat click part, matching Story 2.4's global factor.
 
 ## Spec Change Log
+
+## Review Triage Log
+
+| Finding | Verdict | Route | Evidence |
+|---|---|---|---|
+| AC7 override skipped Bun and Griddle | medium | patched | override test now sets both and asserts the ratios |
+| Above-1000 no-stack untested for Bun, Griddle | medium | patched | level-2000 test |
+| Griddle test was vacuous (fixture has no Griddle item, income 0) | high | patched | test config adds the item; red when the effect is removed |
+| Threshold literal vs `huge.every` | low | patched | test with huge.every 500 |
+| Filler `GRILL_MASTER_ID` assertion, per-effect independence, 1001 boundary | low | patched | removed or added |
+| Hardcoded item ids unchecked against config | low | deferred | follow-up, deferred-work.md |
+| SIG_* values not bounded (e.g. interval above 1) | low | deferred | owner to confirm whether bounds are wanted |
+| Product `CLICK_INCOME_SHARE * SIG_GRIDDLE_SHARE` above 1 | false | none | 0.02 with placeholders; no stated ceiling in the epic |
+| huge.every non-positive | false | none | schema validation already rejects it |
 
 ## Verification
 
