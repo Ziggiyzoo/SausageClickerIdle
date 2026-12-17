@@ -177,6 +177,14 @@ describe('runtime debug hooks', () => {
     expect(runtime.getSnapshot().state.debugUsed).toBe(true)
   })
 
+  it('a skip at the cap leaves the runtime running instead of halting on pending boundaries', () => {
+    const { runtime, reportError } = setup()
+    hooksOf(runtime).skip(MAX_DEBUG_SKIP_SECONDS)
+    expect(reportError).not.toHaveBeenCalled()
+    expect(runtime.getSnapshot().state.pending).toBe(0)
+    expect(() => hooksOf(runtime).skip(1)).not.toThrow()
+  })
+
   it('skip refuses a mode other than full or offline', () => {
     const { runtime } = setup()
     expect(() => hooksOf(runtime).skip(1, 'bogus' as 'full')).toThrow(/mode/)
