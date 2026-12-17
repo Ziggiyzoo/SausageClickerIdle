@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -55,7 +55,9 @@ describe('sim cli exit codes', () => {
   it('exits 0 when the run completes and every target passes', () => {
     const r = main(['run', '--profile', 'idle,active', '--seeds', '1-2', ...SHORT])
     expect(r.code).toBe(0)
-    expect(r.stdout).toContain('pass')
+    expect(r.stdout).toContain('Overall verdict: pass')
+    expect(r.stdout).not.toContain('## Failures')
+    expect(r.stderr).toBe('')
   })
 
   it('exits 1 when a run fails a target, and still writes the reports', () => {
@@ -162,6 +164,8 @@ describe('sim cli faults and early stops', () => {
     expect(r.stderr).toContain('income is zero')
     expect(r.stdout).toContain('income is zero')
     expect(r.stdout).toContain('Overall verdict: fail')
+    expect(r.stdout).toContain('## Failures')
+    expect(r.stdout).toContain('stopped early: ')
     const reports = JSON.parse(readFileSync(out, 'utf8')) as { verdict: string; failures: string[] }[]
     expect(reports.map((x) => x.verdict)).toEqual(['fail', 'fail'])
     expect(reports[0]!.failures[0]).toContain('income is zero')
@@ -180,6 +184,96 @@ describe('sim cli faults and early stops', () => {
     expect(failures).toContain('stopped early: jump below clock resolution')
     expect(failures).not.toContain('target ')
     expect(r.stdout).toContain('Overall verdict: fail')
+  })
+
+  const earlyThenFault: typeof runOne = (core, profile, seed, options) => {
+    const r = runOne(core, profile, seed, options)
+    return seed === 2 ? { ...r, fault: 'cash is not finite' } : r
+  }
+
+  it('exits 3, not 1, when one seed stops early and a later one faults; --out keeps the early-stop report', () => {
+    const out = join(dir(), 'mixed.json')
+    const r = main(['run', '--profile', 'idle', '--seeds', '1-2', '--out', out, ...dearArgs], {
+      runner: earlyThenFault,
+    })
+    expect(r.code).toBe(3)
+    const written = JSON.parse(readFileSync(out, 'utf8')) as Report[]
+    expect(written.map((x) => x.meta.seed)).toEqual([1])
+    expect(written[0]!.verdict).toBe('fail')
+    expect(written[0]!.failures[0]).toContain('stopped early')
+  })
+
+  it('exits 2 when an early-stopped run cannot write --out', () => {
+    const r = main(['run', '--profile', 'idle', '--seeds', '1', '--out', join(dir(), 'no', 'such.json'), ...dearArgs])
+    expect(r.code).toBe(2)
+  })
+
+  it('keeps a run that stopped early failed (the verdict is derived from the report, with no override)', () => {
+    const r = main(['run', '--profile', 'idle', '--seeds', '1', ...dearArgs])
+    expect(r.code).toBe(1)
+    expect(r.stdout).toContain('Overall verdict: fail')
+  })
+
+  it('writes partial Markdown to --md and the summary on a fault, with the early-stop failures', () => {
+    const d = dir()
+    const md = join(d, 'p.md')
+    const summary = join(d, 's.md')
+    const r = main(['run', '--profile', 'idle', '--seeds', '1-2', '--md', md, '--summary', ...dearArgs], {
+      runner: earlyThenFault,
+      env: { GITHUB_STEP_SUMMARY: summary },
+    })
+    expect(r.code).toBe(3)
+    for (const file of [md, summary]) {
+      const text = readFileSync(file, 'utf8')
+      expect(text).toContain('(partial: the run faulted)')
+      expect(text).toContain('## Failures')
+      expect(text).toContain('stopped early: ')
+    }
+  })
+
+  it('adds a note to the fault message when a partial write fails', () => {
+    const r = main(['run', '--profile', 'idle', '--seeds', '1-2', '--md', join(dir(), 'no', 'p.md'), ...dearArgs], {
+      runner: earlyThenFault,
+    })
+    expect(r.code).toBe(3)
+    expect(r.stderr).toContain('cash is not finite')
+    expect(r.stderr).toMatch(/partial .*not written/)
+  })
+
+  it('does not leave a stale --out file when the fault comes before any report', () => {
+    const out = join(dir(), 'old.json')
+    writeFileSync(out, 'OLD')
+    const broken: typeof runOne = (...args) => ({ ...runOne(...args), fault: 'cash is not finite' })
+    const r = main(['run', '--seeds', '1', '--out', out, ...SHORT], { runner: broken })
+    expect(r.code).toBe(3)
+    expect(existsSync(out)).toBe(false)
+  })
+
+  it('rejects an empty GITHUB_STEP_SUMMARY with --summary before running anything', () => {
+    let calls = 0
+    const counting: typeof runOne = (...args) => {
+      calls++
+      return runOne(...args)
+    }
+    const r = main(['run', '--summary', ...SHORT], { runner: counting, env: { GITHUB_STEP_SUMMARY: '' } })
+    expect(r.code).toBe(2)
+    expect(calls).toBe(0)
+  })
+
+  it.each([
+    ['./x', 'x', undefined],
+    ['x', undefined, 'x'],
+  ])('rejects output paths that resolve to one file: %s %s %s', (out, md, summaryPath) => {
+    let calls = 0
+    const counting: typeof runOne = (...args) => {
+      calls++
+      return runOne(...args)
+    }
+    const argv = ['run', '--out', out, ...(md ? ['--md', md] : []), ...(summaryPath ? ['--summary'] : []), ...SHORT]
+    const r = main(argv, { runner: counting, env: { GITHUB_STEP_SUMMARY: summaryPath } })
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain('output paths must differ')
+    expect(calls).toBe(0)
   })
 
   it('exits 2 when a config the schema cannot read throws something other than a ConfigError', () => {

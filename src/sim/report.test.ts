@@ -123,6 +123,14 @@ describe('report', () => {
     expect(toMarkdown([{ ...r, stats: { ...r.stats, refusedClicks: 7 } }])).toMatch(/Refused clicks/)
     expect(toMarkdown([{ ...r, stats: { ...r.stats, refusedClicks: 7 } }])).toContain('| 7 |')
   })
+
+  it('renders a Failures section with the failure lines escaped', () => {
+    const base = report()
+    const md = toMarkdown([{ ...base, verdict: 'fail', failures: ['stopped early: a|b\nc'] }])
+    expect(md).toContain('## Failures')
+    expect(md).toContain('- active seed 2: stopped early: a\\|b c')
+    expect(toMarkdown([base])).not.toContain('## Failures')
+  })
 })
 
 describe('report targets (Story 3.2)', () => {

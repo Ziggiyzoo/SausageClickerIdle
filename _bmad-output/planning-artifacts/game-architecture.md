@@ -464,6 +464,8 @@ Node 26 runs TypeScript directly through type stripping, so the CLI needs no bui
 
 Event-driven, not tick-driven. The bot asks `derive` for the time to afford its target (`(cost - cash) / income`), jumps there with one exact `core.step`, buys, and repeats. Wall-clock cost is proportional to the number of decisions (thousands per virtual day), not virtual seconds. Maximum jump is `HARNESS_MAX_JUMP = 5 s` (a balance key, Story 3.1) while customers or rival events are possible, so their timers are honoured at their own boundaries (the core handles that, §6.2).
 
+Known limit (Story 3.1): an active profile waits at least `1/clicksPerSecond` between decisions, so a purchase can be delayed by up to one click interval.
+
 ### 13.3 Bot policies
 
 ```ts
@@ -531,7 +533,7 @@ The schema puts no ceiling on these (owner decision, Story 3.2): `src/data/data.
 
 | Exit code | Meaning |
 |---|---|
-| 0 | every target passed for every profile and seed |
+| 0 | every target passed for every profile and seed, and no run stopped buying early |
 | 1 | at least one target failed, or a run stopped buying early (the report says which) |
 | 2 | usage or config error (bad flag, invalid override, schema failure) |
 | 3 | harness fault (exception, non-finite value in state, determinism self-check failed) |
