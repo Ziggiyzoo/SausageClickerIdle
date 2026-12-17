@@ -22,7 +22,7 @@ export type ApplyResult = 'ok' | 'insufficient' | 'unknown' | 'capped'
 const NO_ENTITLEMENTS: DeriveContext = { entitlements: new Set() }
 
 // Payload bound (ASVS 2.2.1): a batch loops once per click, so an absurd count must not hang the core.
-const MAX_BATCH = 1_000_000
+export const MAX_BATCH = 1_000_000
 // Float slack so a token that arrives "exactly" on a boundary is not lost to rounding. It cannot
 // add a click: the shortfall is repaid by the next refill, so the long-run bound is unchanged.
 const TOKEN_EPSILON = 1e-9
