@@ -44,3 +44,31 @@ describe('probeFormulas', () => {
     expect(probeFormulas(noTier).signatureEffects).toEqual({ count: 0, of: 5 })
   })
 })
+
+describe('probeFormulas on extreme or trimmed configs', () => {
+  it('fails the click cap cleanly, without throwing, when the burst cannot be asked for', () => {
+    const huge = createCore(applyOverrides(core.config, { CLICK_BURST: 5_000_000 }))
+    expect(probeFormulas(huge).clickCap).toEqual({ count: 0, of: 1 })
+    const fast = createCore(applyOverrides(core.config, { CLICK_CAP: 1e9 }))
+    expect(probeFormulas(fast).clickCap).toEqual({ count: 0, of: 1 })
+  })
+
+  it('reports signature effects not exercised when a signature item is missing', () => {
+    const trimmed = {
+      ...core,
+      config: { ...core.config, items: core.config.items.filter((i) => i.id !== 'tea-urn') },
+    } as Core
+    expect(() => probeFormulas(trimmed)).not.toThrow()
+    expect(probeFormulas(trimmed).signatureEffects).toEqual({ count: 0, of: 5 })
+  })
+
+  it('does not throw when switching an effect off is refused by the config', () => {
+    // SIG_URN_EVENT is out of range, so every merged config except the one that resets it is invalid.
+    const broken = {
+      ...core,
+      config: { ...core.config, balance: { ...core.config.balance, SIG_URN_EVENT: 5 } },
+    } as Core
+    expect(() => probeFormulas(broken)).not.toThrow()
+    expect(probeFormulas(broken).signatureEffects.count).toBeLessThan(5)
+  })
+})

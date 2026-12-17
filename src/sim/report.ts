@@ -94,7 +94,7 @@ const bounds = (b: Bounds): string => {
   return 'n/a'
 }
 const measured = (t: TargetResult): string =>
-  t.actual === null ? 'n/a' : `${Number(t.actual.toPrecision(6))} ${t.unit}`
+  typeof t.actual === 'number' && Number.isFinite(t.actual) ? `${Number(t.actual.toPrecision(6))} ${t.unit}` : 'n/a'
 
 export const toMarkdown = (reports: readonly Report[]): string => {
   const lines = ['# Balance harness report', '']

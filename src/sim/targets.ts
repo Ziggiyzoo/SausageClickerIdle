@@ -47,6 +47,11 @@ export const widen = (b: Bounds, tolerance: number): Bounds => ({
 const within = (value: number, b: Bounds): boolean =>
   (b.min === undefined || value >= b.min) && (b.max === undefined || value <= b.max)
 
+const describe = (b: Bounds): string => {
+  if (b.min !== undefined && b.max !== undefined) return `${b.min} to ${b.max}`
+  return b.max !== undefined ? `at most ${b.max}` : `at least ${b.min ?? 'n/a'}`
+}
+
 const ofKind = (stages: readonly Stage[], kind: string): Stage[] => stages.filter((s) => s.kind === kind)
 
 // The largest duration ratio between consecutive stages of one kind (location to location, region
@@ -142,7 +147,7 @@ export const evaluate = (input: {
         continue
       }
       // The stage is there but gave no number: a producer bug, not an absence.
-      if (target.measure !== 'incomeCurve' && m.actual === null && target.type !== 'check' && m.failure === undefined) {
+      if (target.measure !== 'incomeCurve' && m.actual === null && target.stage !== null && m.failure === undefined) {
         results.push({ ...base, status: 'fail', actual: null, detail: 'stage produced without a measurement' })
         continue
       }
@@ -150,9 +155,15 @@ export const evaluate = (input: {
         results.push({ ...base, status: 'fail', actual: m.actual, detail: m.failure })
         continue
       }
+      // Only the stall ratio is unbounded on purpose (a zero-length previous stage); anywhere else a
+      // non-finite number is a producer bug, and JSON would turn it into null.
+      const unbounded = target.measure === 'stallRatio' && m.actual === Infinity
+      if (m.actual !== null && !Number.isFinite(m.actual) && !unbounded) {
+        results.push({ ...base, status: 'fail', actual: null, detail: 'non-finite measurement' })
+        continue
+      }
       const ok = m.actual === null || within(m.actual, effective)
       // JSON turns Infinity into null, which would hide the worst stall; report the largest finite number.
-      const unbounded = m.actual === Infinity
       results.push({
         ...base,
         status: ok ? 'pass' : 'fail',
@@ -169,7 +180,14 @@ export const evaluate = (input: {
     requiredAtPhase1Exit: d.requiredAtPhase1Exit,
   }))
   const reasons: string[] = []
-  for (const r of results) if (r.status === 'fail') reasons.push(`target ${r.id} failed: ${r.detail}`)
+  for (const r of results)
+    if (r.status === 'fail')
+      reasons.push(
+        `target ${r.id} failed: ${r.detail}` +
+          (r.actual !== null && r.detail.startsWith('outside')
+            ? ` (actual ${Number(r.actual.toPrecision(6))} ${r.unit}, effective ${describe(r.effective)})`
+            : ''),
+      )
   // An exit run needs no target group: a profile with none must not pass it vacuously.
   if (input.phaseExit)
     for (const s of stageStatus)

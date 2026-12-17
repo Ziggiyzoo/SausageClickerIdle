@@ -1,6 +1,6 @@
 import { eq } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
-import { applyOverrides, createCore } from '../core/index.ts'
+import { MAX_BATCH, applyOverrides, createCore } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import type { FormulaCount } from './types.ts'
 
@@ -13,6 +13,7 @@ const count = (hits: number, of: number): FormulaCount => ({ count: hits, of })
 // or neutralised effect shows up as a missing count (R-14, a vacuous harness).
 // A multiplier of 1 changes nothing, which is what "effect off" means for every signature key.
 const NEUTRAL = 1
+const SIGNATURE_ITEM_IDS = ['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn']
 const SIGNATURE_PROBES = [
   { key: 'SIG_BUN_GLOBAL', field: 'incomePerSecond' },
   { key: 'SIG_GRIDDLE_SHARE', field: 'clickValue' },
@@ -30,15 +31,19 @@ const signatureEffects = (core: Core): FormulaCount => {
   // The schema requires the tier; a core without one counts nothing, so the target fails cleanly.
   if (huge === undefined) return count(0, SIGNATURE_PROBES.length)
   const base = core.initialState(1)
-  const owned = Object.fromEntries(
-    ['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn'].map((id) => [id, huge]),
-  )
+  const owned = Object.fromEntries(SIGNATURE_ITEM_IDS.map((id) => [id, huge]))
   const state: GameState = { ...base, owned, grillMaster: huge }
   const real = core.derive(state, CTX)
   let hits = 0
   for (const probe of SIGNATURE_PROBES) {
-    const off = createCore(applyOverrides(core.config, { [probe.key]: NEUTRAL }))
-    const without = off.derive(state, CTX)
+    // Not exercised, rather than a throw: a trimmed config (a missing signature item), or a key whose
+    // range excludes NEUTRAL, makes the switched-off config invalid.
+    let without
+    try {
+      without = createCore(applyOverrides(core.config, { [probe.key]: NEUTRAL })).derive(state, CTX)
+    } catch {
+      continue
+    }
     if (differs(real[probe.field], without[probe.field])) hits++
   }
   return count(hits, SIGNATURE_PROBES.length)
@@ -49,7 +54,10 @@ const signatureEffects = (core: Core): FormulaCount => {
 const clickCap = (core: Core): FormulaCount => {
   const window = 10
   const { CLICK_CAP, CLICK_BURST } = core.config.balance
-  const asked = Math.ceil((CLICK_BURST + CLICK_CAP * window) * 3)
+  const wanted = Math.ceil((CLICK_BURST + CLICK_CAP * window) * 3)
+  // One batch is at most MAX_BATCH. A bucket that passes all of that cannot be shown to refuse any,
+  // so the target fails cleanly (count 0) instead of the core refusing the action.
+  const asked = Math.min(wanted, MAX_BATCH)
   const state = core.initialState(1)
   const next = core.apply({ ...state, time: window, clickTokenAt: 0 }, { type: 'clickBatch', count: asked, window })
   const counted = next.clicks - state.clicks

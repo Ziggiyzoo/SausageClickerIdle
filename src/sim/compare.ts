@@ -5,6 +5,13 @@ import type { Report } from './report.ts'
 
 const isRecord = (x: unknown): x is Record<string, unknown> => x !== null && typeof x === 'object' && !Array.isArray(x)
 
+const isString = (x: unknown): boolean => typeof x === 'string'
+const isNumber = (x: unknown): boolean => typeof x === 'number' && Number.isFinite(x)
+const isOptionalNumber = (x: unknown): boolean => x === undefined || x === null || isNumber(x)
+
+const versionMessage = (version: unknown): string =>
+  `report version ${String(version)} cannot be compared (this harness writes ${REPORT_VERSION})`
+
 const isCount = (x: unknown): boolean => x === null || (typeof x === 'number' && Number.isFinite(x))
 
 // `--out` writes an array of reports; a single report object is accepted too. Only the fields
@@ -19,11 +26,18 @@ export const parseReports = (text: string, name: string): Report[] => {
   }
   const list = Array.isArray(parsed) ? parsed : [parsed]
   if (list.length === 0) throw new UsageError(`${name} holds no reports`)
+  // The version comes first: an older file must get the version message, not a shape complaint.
+  for (const r of list)
+    if (isRecord(r) && typeof r.reportVersion === 'number' && r.reportVersion !== REPORT_VERSION)
+      throw new UsageError(`${name}: ${versionMessage(r.reportVersion)}`)
   for (const r of list) {
     if (
       !isRecord(r) ||
       typeof r.reportVersion !== 'number' ||
       !isRecord(r.meta) ||
+      !isString(r.meta.node) ||
+      !isNumber(r.meta.maxSimDays) ||
+      typeof r.meta.phaseExit !== 'boolean' ||
       typeof r.meta.profile !== 'string' ||
       typeof r.meta.seed !== 'number' ||
       typeof r.meta.configHash !== 'string' ||
@@ -33,8 +47,9 @@ export const parseReports = (text: string, name: string): Report[] => {
       !Array.isArray(r.samples) ||
       !Array.isArray(r.targets) ||
       !isRecord(r.stats) ||
-      !r.stages.every(isRecord) ||
-      !r.targets.every(isRecord) ||
+      !r.stages.every((s) => isRecord(s) && isString(s.kind) && isOptionalNumber(s.reachedAtSec)) ||
+      !r.samples.every(isRecord) ||
+      !r.targets.every((t) => isRecord(t) && isString(t.id) && isString(t.status)) ||
       !isCount(r.stats.decisions) ||
       !isCount(r.stats.clicks)
     )
@@ -85,6 +100,9 @@ const metrics = (a: Report, b: Report): string[] => {
   numeric('end income (/s)', endIncome(a), endIncome(b))
   numeric('decisions', a.stats.decisions, b.stats.decisions)
   numeric('clicks', a.stats.clicks, b.stats.clicks)
+  // Why a run fails is in the reports; the count shows when it changed without a verdict change.
+  const reasonCount = (r: Report) => (r.reasons?.length ?? 0) + (r.failures?.length ?? 0)
+  if (reasonCount(a) !== reasonCount(b)) numeric('failure reasons', reasonCount(a), reasonCount(b))
   if (a.stats.stoppedEarly !== b.stats.stoppedEarly)
     label2('stopped early', a.stats.stoppedEarly ?? 'no', b.stats.stoppedEarly ?? 'no', 'changed')
   const ids = [...new Set([...a.targets, ...b.targets].map((t) => t.id))]
@@ -109,10 +127,7 @@ const metrics = (a: Report, b: Report): string[] => {
 export const compareReports = (a: readonly Report[], b: readonly Report[]): string => {
   if (a.length === 0 || b.length === 0) throw new UsageError('compare needs at least one report on each side')
   for (const r of [...a, ...b])
-    if (r.reportVersion !== REPORT_VERSION)
-      throw new UsageError(
-        `report version ${String(r.reportVersion)} cannot be compared (this harness writes ${REPORT_VERSION})`,
-      )
+    if (r.reportVersion !== REPORT_VERSION) throw new UsageError(versionMessage(r.reportVersion))
   // The last of a repeated profile and seed is the one compared.
   const byKey = new Map(b.map((r) => [key(r), r]))
   const dupes = (side: string, list: readonly Report[]): string[] => {
@@ -123,11 +138,16 @@ export const compareReports = (a: readonly Report[], b: readonly Report[]): stri
       (k) => `Warning: ${side} holds ${label(list.find((r) => key(r) === k)!)} more than once; the last is compared.`,
     )
   }
+  // The header shows the first report's meta, so a file that mixes runs would mislead.
+  const mixed = (side: string, list: readonly Report[]): string[] =>
+    (['configHash', 'gameVersion', 'node'] as const)
+      .filter((f) => list.some((r) => r.meta[f] !== list[0]!.meta[f]))
+      .map((f) => `Warning: ${side} holds reports with different ${f}; the header shows the first.`)
   const lines = ['# Balance harness comparison', '']
   const a0 = a[0]!.meta
   const b0 = b[0]!.meta
   lines.push(`Config: ${a0.configHash} -> ${b0.configHash}`, `Game version: ${a0.gameVersion} -> ${b0.gameVersion}`)
-  lines.push(...dupes('A', a), ...dupes('B', b))
+  lines.push(...dupes('A', a), ...dupes('B', b), ...mixed('A', a), ...mixed('B', b))
   lines.push(a0.node === b0.node ? `Node: ${a0.node}` : `Node: ${a0.node} -> ${b0.node} (not compared)`, '')
   lines.push(row(['Profile', 'Seed', 'Metric', 'A', 'B', 'Change']), row(['---', '---', '---', '---', '---', '---']))
   const matched = new Set<string>()
@@ -138,6 +158,7 @@ export const compareReports = (a: readonly Report[], b: readonly Report[]): stri
     matched.add(key(r))
     lines.push(...metrics(r, other))
   }
+  if (matched.size === 0) lines.push('', 'Warning: no run is present in both files; nothing compared.')
   const onlyA = a.filter((r) => !matched.has(key(r)))
   const onlyB = b.filter((r) => !matched.has(key(r)))
   if (onlyA.length > 0) lines.push('', `Only in A: ${onlyA.map(label).join(', ')}`)

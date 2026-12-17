@@ -239,7 +239,8 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     stages,
     samples,
     stats: { decisions, purchases, clicks: state.clicks, endTime: state.time, stoppedEarly, refusedClicks, formulas },
-    finished,
+    // An early stop is a failed run (Story 3.1), so it never counts as finished.
+    finished: finished && stoppedEarly === null,
     incomeFinite,
     incomeNonDecreasing,
     fault,

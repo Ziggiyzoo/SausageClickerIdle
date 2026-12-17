@@ -72,6 +72,11 @@ describe('runOne long waits and early stops', () => {
     expect(r.stats.endTime).toBe(100)
     expect(runOne(core, PROFILES.idle!, 1, { endTime: 100 }).stats.stoppedEarly).toBeNull()
   })
+
+  it('does not call a run that stopped early finished', () => {
+    expect(runOne(dear, PROFILES.idle!, 1, { endTime: 100 }).finished).toBe(false)
+    expect(runOne(core, PROFILES.idle!, 1, { endTime: 100 }).finished).toBe(true)
+  })
 })
 
 describe('runOne', () => {

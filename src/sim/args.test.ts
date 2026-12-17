@@ -61,6 +61,12 @@ describe('--max-sim-days and --phase-exit', () => {
   it('reads a positive number of days and the exit flag', () => {
     expect(parseRunArgs(['--max-sim-days', '0.5', '--phase-exit'])).toMatchObject({ maxSimDays: 0.5, phaseExit: true })
   })
+  it('refuses a cap whose seconds are not finite or beyond a century', () => {
+    expect(() => parseRunArgs(['--max-sim-days', `1${'0'.repeat(300)}`])).toThrow(UsageError)
+    expect(() => parseRunArgs(['--max-sim-days', `1${'0'.repeat(306)}`])).toThrow(UsageError)
+    expect(() => parseRunArgs(['--max-sim-days', '36501'])).toThrow(UsageError)
+    expect(parseRunArgs(['--max-sim-days', '36500']).maxSimDays).toBe(36500)
+  })
   it.each(['0', '-1', 'x', '', 'Infinity', 'NaN', '1e999', '0x10'])('refuses --max-sim-days "%s"', (v) => {
     expect(() => parseRunArgs(['--max-sim-days', v])).toThrow(UsageError)
   })
