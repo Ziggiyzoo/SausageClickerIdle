@@ -152,6 +152,31 @@ describe('runtime debug hooks', () => {
     expect(runtime.getSnapshot().state.debugUsed).toBe(true)
   })
 
+  it('skip steps the core by the requested seconds', () => {
+    const step = vi.fn(core.step)
+    const runtime = withCore({ ...core, step } as typeof core)
+    hooksOf(runtime).skip(123)
+    expect(step.mock.calls.some(([, seconds]) => seconds === 123)).toBe(true)
+  })
+
+  it('marks debugUsed even when settling a non-zero clock gap fails before the change runs', () => {
+    const platform = createMemoryPlatform()
+    const step = vi.fn(core.step)
+    const runtime = createRuntime({
+      core: { ...core, step } as typeof core,
+      platform,
+      seed: 1,
+      reportError: vi.fn(),
+    })
+    runtime.start()
+    platform.clock.advance(250)
+    step.mockImplementation(() => {
+      throw new Error('gap failed')
+    })
+    expect(() => hooksOf(runtime).grantCash(fromNumber(5))).toThrow('gap failed')
+    expect(runtime.getSnapshot().state.debugUsed).toBe(true)
+  })
+
   it('skip refuses a mode other than full or offline', () => {
     const { runtime } = setup()
     expect(() => hooksOf(runtime).skip(1, 'bogus' as 'full')).toThrow(/mode/)
