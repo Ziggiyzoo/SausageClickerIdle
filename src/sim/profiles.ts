@@ -14,7 +14,7 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
   // to it. It exists so CI can name it (NFR9); it uses the active targets.
   baseline: { name: 'baseline', clicksPerSecond: 8, moveOnDelaySeconds: 0 },
   // `active` with no targets today. It is for later regions: no later location exists yet, so
-  // milestone-1000-reachable is not-yet-available.
+  // the milestone-1000-reachable row (on idle and active) is not-yet-available.
   longRun: { name: 'longRun', clicksPerSecond: 8, moveOnDelaySeconds: 0 },
 }
 

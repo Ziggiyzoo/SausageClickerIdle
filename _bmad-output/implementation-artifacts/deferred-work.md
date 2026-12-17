@@ -160,4 +160,4 @@ Recorded 2026-12-16, from the owner.
   evidence: (a) revisits with the first timed effect (Epic 4 events), (b) is closed; (c) when Story 3.4 sets a CI cap; (d) when the location stories give stages a comparable predecessor; (e) intended until later regions give `longRun` targets, and an exit run already fails it.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: The `move-on-delay` run (a second run with `moveOnDelaySeconds` 0 against a wait of `DOMINANCE_TIME_CAP` at each win) is not built.
-  evidence: Needs locations to wait at, so it moves to Epics 4 and 5 with the other producers. The target is `not-yet-available` and fails an exit run until then. Owner to confirm (PR 34 question Q1).
+  evidence: Needs locations to wait at, so it moves to Epics 4 and 5 with the other producers. The target is `not-yet-available` and fails an exit run until then. Deliberate deferral, owner decision on PR 34.

@@ -486,7 +486,7 @@ interface BotPolicy { decide(view: DerivedView, t: number, rng: Rng): Action[] }
   moveOnDelaySeconds, usesAdBoost: false /* payer profile in Phase 4 */, entitlements: [] }
 ```
 
-Profiles: `idle` (0 clicks/s, no events), `active` (8 clicks/s), `baseline` (the non-paying, ad-free profile every target must pass: `active` with no ads, `entitlements: []`; today identical to `active`) and `longRun` (`active`; no targets until later regions exist, so `milestone-1000-reachable` stays `not-yet-available`) are built (Stories 3.1 and 3.2). Still to ship: `longAbsence` (an active session, then 3 days away, then active again; measures the share lost to `RIVAL_OFFLINE_RATE`) and `mixed` (active for 20 min, away 8 h, repeated; the basis for the "1 to 2 days of mixed play" target). `payer` arrives in Phase 4 and the baseline must still pass alongside it.
+Profiles: `idle` (0 clicks/s, no events), `active` (8 clicks/s), `baseline` (the non-paying, ad-free profile every target must pass: `active` with no ads, `entitlements: []`; today identical to `active`) and `longRun` (`active`; no targets of its own; `milestone-1000-reachable` is a visible row on `idle`, `active` and `baseline`, `not-yet-available` until later regions exist) are built (Stories 3.1 and 3.2). Still to ship: `longAbsence` (an active session, then 3 days away, then active again; measures the share lost to `RIVAL_OFFLINE_RATE`) and `mixed` (active for 20 min, away 8 h, repeated; the basis for the "1 to 2 days of mixed play" target). `payer` arrives in Phase 4 and the baseline must still pass alongside it.
 
 ### 13.5 Report (versioned)
 
@@ -527,7 +527,7 @@ Balance keys the targets read, so an override (`--set`) changes the target and t
 | `INCOME_CURVE_FIRST_PURCHASE_S` | 60 | `income-curve` (latest first purchase; placeholder) |
 | `LOCATION_MAX_SECONDS` | 5400 | `location-attainable` (longest arrival-to-win; placeholder) |
 
-The schema puts no ceiling on these (owner decision pending); `src/data/data.test.ts` pins the shipped values.
+The schema puts no ceiling on these (owner decision, Story 3.2): `src/data/data.test.ts` pins the shipped values only. `milestone-1000-reachable` is listed in `targets` as `not-yet-available` (never failing, not required at the Phase 1 exit) until a producer exists; `move-on-delay` runs wait for Epics 4 and 5.
 
 | Exit code | Meaning |
 |---|---|
