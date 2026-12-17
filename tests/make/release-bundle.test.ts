@@ -63,4 +63,22 @@ describe('scripts/check-release-bundle.mjs', () => {
     expect(check(bundle({})).status).toBe(1)
     expect(check(bundle({ 'index.html': '<html></html>' })).status).toBe(1)
   })
+
+  // Proves the scan can see the markers in a real build: a check that passes on production is
+  // meaningless if a debug build does not contain them either. The panel marker may sit in a
+  // separate chunk, which the folder scan covers.
+  it('finds both markers in a real debug build', { timeout: 120_000 }, () => {
+    const out = mkdtempSync(join(tmpdir(), 'bundle-debug-'))
+    dirs.push(out)
+    const build = spawnSync(
+      'npx',
+      ['--no-install', 'vite', 'build', '--mode', 'e2e', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'],
+      { encoding: 'utf8', shell: process.platform === 'win32' },
+    )
+    expect(build.status, build.stderr).toBe(0)
+    const r = check(out)
+    expect(r.status).toBe(1)
+    expect(r.stderr).toContain('__SC_DEBUG_PANEL__')
+    expect(r.stderr).toContain('__SC_DEBUG_HOOKS__')
+  })
 })
