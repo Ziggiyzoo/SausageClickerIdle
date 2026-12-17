@@ -62,7 +62,7 @@ inputDocuments:
 |---|---|---|
 | H-1 (approved) | `not-yet-available` stages report as non-failing (Story 3.2). This is correct while epics land, but at Phase 1 exit it lets a missing stage pass silently. | Add a `requiredAtPhase1Exit` flag per stage. The Phase 1 exit run fails if any required stage is `not-yet-available`. |
 | H-2 (approved) | Only `schemaVersion` 1 will exist at Phase 1 exit, so "migration from every prior version" has nothing real to migrate. | Add a test-only synthetic chain (v0 to v1 to v2 fixtures under `tests/fixtures/saves/synthetic/`) that exercises the chain machinery, the forced backup and the failure path. Real fixtures replace it as versions ship. |
-| H-3 (approved) | `integration` is build, smoke test and Playwright shell tests from Story 1.1 until Story 3.4 adds the harness. A green `integration` check in between has no balance coverage. | Until Story 3.4, the PR template must say integration has no balance coverage (now an AC in Story 1.1). |
+| H-3 (approved) | Resolved by Story 3.4: `integration` runs the Phase 1 harness (idle, active, baseline, seeds 1-5). | The PR template's integration-coverage line was an AC of Story 1.1 and stays. |
 | H-4 | A permanently failing target would fail `integration` and block every merge (exit code 1). | `milestone-1000-reachable` is `not-yet-available` in Phase 1 and not required at exit, so it cannot block merges. It goes live when the harness can produce it (R-02). |
 
 ### Info only
@@ -97,7 +97,7 @@ Scoring: probability 1 to 3 times impact 3 levels, giving 1 to 9. A score of 6 o
 | R-16 | PERF | **Performance misses.** 60 fps, 8 h offline under 1 s, bundle over 150 kB gzip, load over 3 s. | 2 | 2 | 4 | Offline benchmark in unit; size check in lint; throttled Playwright run; owner checks the iPhone SE at exit. | Dev, Owner | 6.1, 10.7 |
 | R-17 | BUS | **Accessibility regression.** Keyboard path, share bar label, reduced motion, Relaxed timing. | 2 | 2 | 4 | axe on every tab; keyboard-only run to Move on. | Dev | 10.4, 10.6 |
 | R-18 | TECH | **Dividend circularity** (B-2). | 2 | 2 | 4 | Resolve the definition, then a property test that dividends do not feed their own base. | Architect | 5.1 |
-| R-19 | OPS | **CI green with nothing run.** `make` targets that exit 0 without testing; `integration` smoke only (H-3). | 2 | 3 | **6** | The `not configured yet` failure stays until real; a PR that adds a target must show a failing run first (ATDD). | Dev | 1.1, 3.4 |
+| R-19 | OPS | **CI green with nothing run.** `make` targets that exit 0 without testing. | 2 | 3 | **6** | The `not configured yet` failure stays until real; a PR that adds a target must show a failing run first (ATDD). | Dev | 1.1, 3.4 |
 
 Twelve risks score 6. R-02 is owner-held, so eleven need engineering mitigation.
 
