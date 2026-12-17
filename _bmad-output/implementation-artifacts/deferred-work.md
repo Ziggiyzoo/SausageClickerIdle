@@ -194,3 +194,9 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: Structural test that the `baseline` profile equals `active` minus ads and entitlements.
   evidence: Review item 10.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
+  summary: `integration`'s final line loses the 1/2/3 distinction between failing steps.
+  evidence: Consider a closing stderr line naming the failing steps. Review of the PR 36 fix round.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
+  summary: The proposed `_headers` CSP is only regex-checked.
+  evidence: A runtime check, an `includeSubDomains` assertion and a check that the headers are indented under `/*` stay deferred with the host decision. Review of the PR 36 fix round.
