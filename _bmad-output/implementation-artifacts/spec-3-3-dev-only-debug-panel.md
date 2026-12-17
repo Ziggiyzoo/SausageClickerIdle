@@ -3,7 +3,7 @@ title: 'Story 3.3: Dev-only debug panel'
 type: 'feature'
 created: '2026-12-16'
 baseline_commit: '14a9d7b996a0b9edcdf6adb25a5f201f69746325'
-status: 'review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 1
 context: []

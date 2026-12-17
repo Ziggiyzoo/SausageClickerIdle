@@ -3,7 +3,7 @@ title: 'Story 3.4: Harness in CI and proposed CI changes'
 type: 'feature'
 created: '2026-12-16'
 baseline_commit: 'ac1acc3b6b28d43543a4371d125b0ee1c1f71a8d'
-status: 'review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []

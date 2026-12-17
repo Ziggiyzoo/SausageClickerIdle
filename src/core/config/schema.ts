@@ -126,8 +126,14 @@ const RegionSchema = v.strictObject({
 })
 
 // Signature effects look these items up by id (core/state/signature.ts), so a missing one would
-// silently disable its effect.
-const SIGNATURE_ITEM_IDS = ['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn']
+// silently disable its effect. The one list: the schema, the effects and the harness's probes share it.
+export const SIGNATURE_ITEMS = {
+  bun: 'bun-tray',
+  condiment: 'condiment-station',
+  griddle: 'second-griddle',
+  urn: 'tea-urn',
+} as const
+export const SIGNATURE_ITEM_IDS: readonly string[] = Object.values(SIGNATURE_ITEMS)
 
 const TierSchema = v.strictObject({ id, every: v.pipe(num, v.integer(), v.minValue(1)) })
 

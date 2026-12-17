@@ -54,6 +54,7 @@ export const buildReport = (input: {
     facts: {
       stages: result.stages,
       finished: result.finished,
+      stoppedEarly: result.stats.stoppedEarly,
       incomeFinite: result.incomeFinite,
       incomeNonDecreasing: result.incomeNonDecreasing,
       formulas: result.stats.formulas,

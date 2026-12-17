@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fromNumber, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
-import { applyOverrides, createCore } from '../index.ts'
+import { SIGNATURE_ITEM_IDS, applyOverrides, createCore } from '../index.ts'
 import type { GameState } from './types.ts'
 import { deepFreeze } from './freeze.ts'
 
@@ -130,5 +130,11 @@ describe('Story 2.5 acceptance: signature effects', () => {
     const st = (n: number) => deepFreeze({ ...s0, owned: { 'condiment-station': n } })
     expect(c.derive(st(499), ctx).customerIntervalMultiplier).toBe(1)
     expect(c.derive(st(500), ctx).customerIntervalMultiplier).toBe(0.5)
+  })
+})
+
+describe('the shared signature item id list', () => {
+  it('names exactly the four items whose Huge-tier level switches an effect on', () => {
+    expect([...SIGNATURE_ITEM_IDS].sort()).toEqual(['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn'])
   })
 })

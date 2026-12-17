@@ -1,12 +1,10 @@
 import { fromNumber } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
+import { SIGNATURE_ITEMS } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 
 // Item ids are fixed by the GDD "Items by region" table; only the effect sizes are tunable.
-const BUN = 'bun-tray'
-const CONDIMENT = 'condiment-station'
-const GRIDDLE = 'second-griddle'
-const URN = 'tea-urn'
+const { bun: BUN, condiment: CONDIMENT, griddle: GRIDDLE, urn: URN } = SIGNATURE_ITEMS
 
 // Signature effects switch on once at the Huge tier's level and do not stack above it.
 // Every value is a neutral 1 below it, so callers multiply without branching.

@@ -1,6 +1,6 @@
 import { eq } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
-import { MAX_BATCH, applyOverrides, createCore } from '../core/index.ts'
+import { MAX_BATCH, SIGNATURE_ITEM_IDS, applyOverrides, createCore } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import type { FormulaCount } from './types.ts'
 
@@ -13,7 +13,6 @@ const count = (hits: number, of: number): FormulaCount => ({ count: hits, of })
 // or neutralised effect shows up as a missing count (R-14, a vacuous harness).
 // A multiplier of 1 changes nothing, which is what "effect off" means for every signature key.
 const NEUTRAL = 1
-const SIGNATURE_ITEM_IDS = ['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn']
 const SIGNATURE_PROBES = [
   { key: 'SIG_BUN_GLOBAL', field: 'incomePerSecond' },
   { key: 'SIG_GRIDDLE_SHARE', field: 'clickValue' },
