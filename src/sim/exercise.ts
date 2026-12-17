@@ -30,16 +30,14 @@ const signatureEffects = (core: Core): FormulaCount => {
   const huge = core.config.milestoneTiers.find((t) => t.id === 'huge')?.every
   // The schema requires the tier; a core without one counts nothing, so the target fails cleanly.
   if (huge === undefined) return count(0, SIGNATURE_PROBES.length)
-  // The schema requires these ids; a trimmed core counts nothing rather than throwing.
-  if (SIGNATURE_ITEM_IDS.some((id) => !core.config.items.some((i) => i.id === id)))
-    return count(0, SIGNATURE_PROBES.length)
   const base = core.initialState(1)
   const owned = Object.fromEntries(SIGNATURE_ITEM_IDS.map((id) => [id, huge]))
   const state: GameState = { ...base, owned, grillMaster: huge }
   const real = core.derive(state, CTX)
   let hits = 0
   for (const probe of SIGNATURE_PROBES) {
-    // A key whose range excludes NEUTRAL, or a config the override makes invalid, is not exercised.
+    // Not exercised, rather than a throw: a trimmed config (a missing signature item), or a key whose
+    // range excludes NEUTRAL, makes the switched-off config invalid.
     let without
     try {
       without = createCore(applyOverrides(core.config, { [probe.key]: NEUTRAL })).derive(state, CTX)
@@ -57,10 +55,9 @@ const clickCap = (core: Core): FormulaCount => {
   const window = 10
   const { CLICK_CAP, CLICK_BURST } = core.config.balance
   const wanted = Math.ceil((CLICK_BURST + CLICK_CAP * window) * 3)
-  // One batch is at most MAX_BATCH. A burst that cannot exceed the cap within it cannot test the
-  // cap, so the target fails cleanly instead of the core refusing the action.
+  // One batch is at most MAX_BATCH. A bucket that passes all of that cannot be shown to refuse any,
+  // so the target fails cleanly (count 0) instead of the core refusing the action.
   const asked = Math.min(wanted, MAX_BATCH)
-  if (!Number.isFinite(asked) || asked <= CLICK_BURST + CLICK_CAP * window) return count(0, 1)
   const state = core.initialState(1)
   const next = core.apply({ ...state, time: window, clickTokenAt: 0 }, { type: 'clickBatch', count: asked, window })
   const counted = next.clicks - state.clicks
