@@ -69,13 +69,13 @@ None required. `ci.yaml` already runs `make migrate seed integration` on Linux a
 ## Implementation Notes
 
 - Red runs: with the new tests and no code, `npx vitest run tests/make` gave 24 failed (targets.test.ts, the new call sequence and arguments) and 13 failed (ci-files.test.ts, no golden or `_headers`). After the script, golden and headers: 60 passed.
-- `--summary` is passed only when `GITHUB_STEP_SUMMARY` is set; without it the CLI exits 2, which would break local `make integration`. Simplest reading of the epic's command; owner to confirm.
-- Harness stays inside the build-gated block (a failed build skips smoke, e2e and harness, as before).
+- `--summary` is passed only when `GITHUB_STEP_SUMMARY` is set; without it the CLI exits 2, which would break local `make integration`. Simplest reading of the epic's command. Owner decision: accepted as built.
+- Harness stays inside the build-gated block (a failed build skips smoke, e2e and harness, as before). Owner decision: the harness runs only after a successful build, like smoke and e2e.
 - Compare runs only if the harness exit was 0 or 1 (a report exists). It compares golden (A) with the new report (B).
 - Timing: the CI command takes about 1.8 s; `--profile idle,active,baseline,longRun --seeds 1-5` about 2.7 s. Both are full default horizon (14 simulated days). No wall-clock cap is added; the 3.2 deferrals (a `HARNESS_MAX_JUMP` floor, `no-stall` vacuous at the default `--max-sim-days`) stay open because the run is cheap.
-- Phase exit: `--phase-exit` is not in CI; it fails today with `not-yet-available` stages by design (Epics 4 and 5 add producers). Owner to confirm that CI should not gate on it yet.
-- The golden is a snapshot of today's economy. A balance change makes `compare` show differences; regenerate it with the CI command and `--out tests/fixtures/reports/phase1.json` when the owner accepts the new numbers. It carries `meta.node`, which `compare` ignores. It was regenerated when the early-stop decision (a `failures` array) and the `milestone-1000-reachable` row changed the report; `ci-files.test.ts` fails if its fields or target rows drift from a fresh report.
-- CSP: no `unsafe-inline`; the production build has no inline script or style (debug panel excluded). Host syntax is Cloudflare Pages or Netlify; the host is not yet decided. Owner to confirm.
+- Phase exit: `--phase-exit` is not in CI; it fails today with `not-yet-available` stages by design (Epics 4 and 5 add producers). Owner decision: CI does not run `--phase-exit` until Epics 4 and 5 add the producers.
+- The golden is a snapshot of today's economy. A balance change makes `compare` show differences; regenerate it with the CI command and `--out tests/fixtures/reports/phase1.json` when the owner accepts the new numbers. Owner decision: the golden is a snapshot of today's economy, someone regenerates it when a balance change is accepted, and `compare` never gates. It carries `meta.node`, which `compare` ignores. It was regenerated when the early-stop decision (a `failures` array) and the `milestone-1000-reachable` row changed the report; `ci-files.test.ts` fails if its fields or target rows drift from a fresh report.
+- CSP: no `unsafe-inline`; the production build has no inline script or style (debug panel excluded). Host syntax is Cloudflare Pages or Netlify; the host is not yet decided. Owner decision: the file stays a proposal in `docs/proposed-ci/` until the host is chosen. HSTS preload, Permissions-Policy, upgrade-insecure-requests and CSP reporting stay deferred until then (see `deferred-work.md`).
 
 ## Spec Change Log
 

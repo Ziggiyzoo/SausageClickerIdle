@@ -184,13 +184,13 @@ Recorded 2026-12-16, from the owner.
   evidence: The CI run takes about 2 s at the default horizon, so no wall-clock cap was needed. `--phase-exit` fails today by design (not-yet-available stages).
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: Regenerate `tests/fixtures/reports/phase1.json` whenever the owner accepts a balance change; `compare` only informs.
-  evidence: Owner to confirm whether a staleness check should ever gate (the epic says it never gates).
+  evidence: Owner decision: the golden never gates.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: Serve `dist/` with the `_headers` CSP in Playwright and smoke, and fail on `securitypolicyviolation`.
   evidence: Do it in the story that adopts the file (review item 4).
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: `_headers` extras: Permissions-Policy, upgrade-insecure-requests, HSTS preload, CSP reporting, tighter Referrer-Policy regex.
-  evidence: Owner to confirm which are wanted (review item 5).
+  evidence: Owner decision: all stay deferred until the host is chosen (review item 5).
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: Write the compare output to `GITHUB_STEP_SUMMARY`.
   evidence: Review item 8; information only.
