@@ -507,11 +507,13 @@ Built in Story 3.2 as `reportVersion` 2: `targets` carry `nominal`, `effective`,
                  "nominal": { "min": 300, "max": 900 }, "effective": { "min": 270, "max": 990 },
                  "actual": 612, "detail": "" } ],
   "reasons": [ "target stall-ratio failed: outside the effective bounds" ],
+  "failures": [ "stopped early: income is zero" ],
   "verdict": "pass|fail"
 }
 ```
 `ratioToPrevious` is reserved and always null today; `value` is a measured quantity a stage carries besides time (dividend share, move-on ratio). `startedAt` is left out so the determinism self-check can compare whole reports. An unbounded stall ratio (a zero-length previous stage) is reported as `Number.MAX_VALUE`, because JSON would turn `Infinity` into null.
 `samples` are logarithmically spaced (a day of play stays under about 500 points). Big values are `encodeBig` strings.
+`failures` lists the reasons a run is `fail` that are not a target: today, a run that stopped buying early, whatever the targets say (Story 3.1 owner decision; the run also exits 1). `reasons` lists failed targets and, in an exit run, stages not yet available; the verdict is `fail` when either list is non-empty, and the Markdown `Failures` section prints both.
 
 ### 13.6 Pass/fail and CI
 
@@ -530,7 +532,7 @@ The schema puts no ceiling on these (owner decision pending); `src/data/data.tes
 | Exit code | Meaning |
 |---|---|
 | 0 | every target passed for every profile and seed |
-| 1 | at least one target failed (the report says which) |
+| 1 | at least one target failed, or a run stopped buying early (the report says which) |
 | 2 | usage or config error (bad flag, invalid override, schema failure) |
 | 3 | harness fault (exception, non-finite value in state, determinism self-check failed) |
 

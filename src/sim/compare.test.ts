@@ -53,6 +53,18 @@ describe('compareReports', () => {
     expect(text).toContain('pass -> fail')
   })
 
+  it('shows when a run starts or stops stopping early', () => {
+    const a = make('idle', 1)
+    const b: Report = {
+      ...a,
+      verdict: 'fail',
+      failures: ['stopped early: income is zero'],
+      stats: { ...a.stats, stoppedEarly: 'income is zero' },
+    }
+    expect(compareReports([a], [b])).toContain('| idle | 1 | stopped early | no | income is zero | changed |')
+    expect(compareReports([a], [a])).not.toContain('stopped early')
+  })
+
   it('says why a target status changed', () => {
     const a = make('idle', 1)
     const b: Report = {

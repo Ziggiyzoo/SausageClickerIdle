@@ -85,6 +85,8 @@ const metrics = (a: Report, b: Report): string[] => {
   numeric('end income (/s)', endIncome(a), endIncome(b))
   numeric('decisions', a.stats.decisions, b.stats.decisions)
   numeric('clicks', a.stats.clicks, b.stats.clicks)
+  if (a.stats.stoppedEarly !== b.stats.stoppedEarly)
+    label2('stopped early', a.stats.stoppedEarly ?? 'no', b.stats.stoppedEarly ?? 'no', 'changed')
   const ids = [...new Set([...a.targets, ...b.targets].map((t) => t.id))]
   for (const id of ids) {
     const x = a.targets.find((t) => t.id === id)
