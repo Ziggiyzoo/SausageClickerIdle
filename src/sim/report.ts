@@ -1,9 +1,15 @@
+import { targetsFor } from '../data/targets/phase1.ts'
+import type { Bounds } from '../data/targets/phase1.ts'
 import type { Core } from '../core/index.ts'
 import type { Profile } from './profiles.ts'
 import type { RunResult, Sample, Stage } from './run.ts'
+import { evaluate } from './targets.ts'
+import type { StageStatus, TargetResult } from './targets.ts'
 
-// Bump when a field changes meaning; `compare` (Story 3.2) refuses to mix versions.
-export const REPORT_VERSION = 1
+// Bump when a field changes meaning; `compare` refuses to mix versions.
+// 2: targets carry nominal and effective bounds; stageStatus, reasons and stats.formulas added;
+// meta carries maxSimDays and phaseExit. Version 2 is not yet released, so it absorbs these.
+export const REPORT_VERSION = 2
 
 export type Report = {
   readonly reportVersion: typeof REPORT_VERSION
@@ -14,13 +20,17 @@ export type Report = {
     readonly seed: number
     readonly profile: string
     readonly phase: number
+    readonly maxSimDays: number
+    readonly phaseExit: boolean
   }
   readonly stages: readonly Stage[]
+  readonly stageStatus: readonly StageStatus[]
   readonly samples: readonly Sample[]
   readonly stats: RunResult['stats']
-  // Story 3.2 fills this from data/targets; until then no target exists to fail.
-  readonly targets: readonly never[]
-  // Why the verdict is fail, one entry per cause; empty when it is pass.
+  readonly targets: readonly TargetResult[]
+  // Why the verdict is fail: failed targets and, in an exit run, stages that are not-yet-available.
+  readonly reasons: readonly string[]
+  // Failures that are not a target: an early stop fails the run (owner decision, PR 33), whatever the targets say.
   readonly failures: readonly string[]
   readonly verdict: 'pass' | 'fail'
 }
@@ -34,9 +44,23 @@ export const buildReport = (input: {
   result: RunResult
   gameVersion: string
   nodeVersion: string
+  phaseExit: boolean
+  maxSimDays: number
 }): Report => {
-  // An early stop means the run did not cover the window it claims to, so it cannot pass (owner decision, PR 33).
-  const failures = input.result.stats.stoppedEarly === null ? [] : [`stopped early: ${input.result.stats.stoppedEarly}`]
+  const { result } = input
+  const evaluation = evaluate({
+    targets: targetsFor(input.core.config.balance),
+    profile: input.profile.name,
+    facts: {
+      stages: result.stages,
+      finished: result.finished,
+      incomeFinite: result.incomeFinite,
+      incomeNonDecreasing: result.incomeNonDecreasing,
+      formulas: result.stats.formulas,
+    },
+    phaseExit: input.phaseExit,
+  })
+  const failures = result.stats.stoppedEarly === null ? [] : [`stopped early: ${result.stats.stoppedEarly}`]
   return {
     reportVersion: REPORT_VERSION,
     meta: {
@@ -46,19 +70,31 @@ export const buildReport = (input: {
       seed: input.seed,
       profile: input.profile.name,
       phase: input.phase,
+      maxSimDays: input.maxSimDays,
+      phaseExit: input.phaseExit,
     },
-    stages: input.result.stages,
-    samples: input.result.samples,
-    stats: input.result.stats,
-    targets: [],
+    stages: result.stages,
+    stageStatus: evaluation.stageStatus,
+    samples: result.samples,
+    stats: result.stats,
+    targets: evaluation.targets,
+    reasons: evaluation.reasons,
     failures,
-    verdict: failures.length === 0 ? 'pass' : 'fail',
+    verdict: evaluation.verdict === 'pass' && failures.length === 0 ? 'pass' : 'fail',
   }
 }
 
 // A profile name or stop reason may hold a pipe or newline, which would split or break a table row.
 const cell = (value: string | number): string => String(value).replaceAll('|', '\\|').replace(/\r?\n/g, ' ')
 const row = (cells: readonly (string | number)[]) => `| ${cells.map(cell).join(' | ')} |`
+const bounds = (b: Bounds): string => {
+  if (b.min !== undefined && b.max !== undefined) return `${b.min} to ${b.max}`
+  if (b.max !== undefined) return `at most ${b.max}`
+  if (b.min !== undefined) return `at least ${b.min}`
+  return 'n/a'
+}
+const measured = (t: TargetResult): string =>
+  typeof t.actual === 'number' && Number.isFinite(t.actual) ? `${Number(t.actual.toPrecision(6))} ${t.unit}` : 'n/a'
 
 export const toMarkdown = (reports: readonly Report[]): string => {
   const lines = ['# Balance harness report', '']
@@ -66,8 +102,6 @@ export const toMarkdown = (reports: readonly Report[]): string => {
   const first = reports[0]!.meta
   lines.push(
     `Config \`${first.configHash}\`, game ${first.gameVersion}, Node ${first.node}, phase ${first.phase}.`,
-    '',
-    'No balance targets exist yet (Story 3.2), so a verdict of pass means only that every run finished with finite state and did not stop buying early. A run that stopped early fails and is listed under Failures.',
     '',
     row([
       'Profile',
@@ -88,7 +122,7 @@ export const toMarkdown = (reports: readonly Report[]): string => {
       row([
         r.meta.profile,
         r.meta.seed,
-        r.stages[0]?.reachedAtSec.toFixed(1) ?? 'none',
+        r.stages.find((s) => s.kind === 'firstPurchase')?.reachedAtSec.toFixed(1) ?? 'none',
         r.stats.decisions,
         r.stats.clicks,
         r.stats.refusedClicks,
@@ -98,11 +132,47 @@ export const toMarkdown = (reports: readonly Report[]): string => {
       ]),
     )
   }
-  const failing = reports.filter((r) => r.failures.length > 0)
+  lines.push(
+    '',
+    '## Targets',
+    '',
+    'A target with no producer yet is not-yet-available; it fails only a Phase 1 exit run.',
+    '',
+    row(['Profile', 'Seed', 'Target', 'Status', 'Nominal', 'Effective', 'Measured']),
+    row(['---', '---', '---', '---', '---', '---', '---']),
+  )
+  for (const r of reports)
+    for (const t of r.targets)
+      lines.push(
+        row([r.meta.profile, r.meta.seed, t.id, t.status, bounds(t.nominal), bounds(t.effective), measured(t)]),
+      )
+  lines.push(
+    '',
+    '## Formulas exercised',
+    '',
+    'Items, Grill Master and milestones are counted from play. Click cap and signature effects are probed on the real core (level 1000 is out of reach by play, R-02).',
+    '',
+    row(['Profile', 'Seed', 'Items', 'Grill Master', 'Click cap', 'Milestones', 'Signature effects']),
+    row(['---', '---', '---', '---', '---', '---', '---']),
+  )
+  const count = (r: Report, name: string): string => {
+    const f = r.stats.formulas[name]
+    return f === undefined ? 'n/a' : f.of > 1 ? `${f.count}/${f.of}` : String(f.count)
+  }
+  for (const r of reports)
+    lines.push(
+      row([
+        r.meta.profile,
+        r.meta.seed,
+        ...['items', 'grillMaster', 'clickCap', 'milestones', 'signatureEffects'].map((n) => count(r, n)),
+      ]),
+    )
+  const failing = reports.filter((r) => r.failures.length > 0 || r.reasons.length > 0)
   if (failing.length > 0) {
     lines.push('', '## Failures', '')
     for (const r of failing)
-      for (const f of r.failures) lines.push(`- ${cell(r.meta.profile)} seed ${r.meta.seed}: ${cell(f)}`)
+      for (const reason of [...r.failures, ...r.reasons])
+        lines.push(`- ${cell(r.meta.profile)} seed ${r.meta.seed}: ${cell(reason)}`)
   }
   const overall = reports.every((r) => r.verdict === 'pass') ? 'pass' : 'fail'
   lines.push('', `Overall verdict: ${overall}`, '')

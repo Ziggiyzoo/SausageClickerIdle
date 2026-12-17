@@ -101,6 +101,8 @@ const BALANCE_SPEC = {
   HARNESS_MAX_JUMP: positive,
   // How many levels ahead the bot looks for a milestone when judging a purchase.
   MILESTONE_LOOKAHEAD: count,
+  // A stage may take at most this many times the previous comparable stage (stall detection).
+  STALL_RATIO: v.pipe(num, v.gtValue(1)),
 } as const
 
 export const BALANCE_KEYS = Object.keys(BALANCE_SPEC) as (keyof typeof BALANCE_SPEC)[]

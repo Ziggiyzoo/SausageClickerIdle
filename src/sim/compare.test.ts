@@ -1,0 +1,231 @@
+import { describe, expect, it } from 'vitest'
+import { createCore } from '../core/index.ts'
+import { config } from '../data/index.ts'
+import { UsageError } from './args.ts'
+import { compareReports, parseReports } from './compare.ts'
+import { PROFILES } from './profiles.ts'
+import { buildReport } from './report.ts'
+import type { Report } from './report.ts'
+import { runOne } from './run.ts'
+
+const core = createCore(config)
+const make = (profile: 'idle' | 'active', seed: number, node = 'v26.0.0'): Report =>
+  buildReport({
+    core,
+    profile: PROFILES[profile]!,
+    seed,
+    phase: 1,
+    result: runOne(core, PROFILES[profile]!, seed, { endTime: 200 }),
+    gameVersion: '0.0.0',
+    nodeVersion: node,
+    phaseExit: false,
+    maxSimDays: 14,
+  })
+
+describe('compareReports', () => {
+  it('prints a delta table with the old value, the new value and the change', () => {
+    const a = make('idle', 1)
+    const b: Report = {
+      ...a,
+      stats: { ...a.stats, decisions: a.stats.decisions + 10 },
+      samples: a.samples.map((s, i) => (i === a.samples.length - 1 ? { ...s, income: '2e4' } : s)),
+    }
+    const text = compareReports([a], [b])
+    expect(text).toContain('| Profile | Seed | Metric | A | B | Change |')
+    expect(text).toMatch(
+      new RegExp(`\\| idle \\| 1 \\| decisions \\| ${a.stats.decisions} \\| ${a.stats.decisions + 10} \\| \\+10 \\|`),
+    )
+    const before = Number(a.samples[a.samples.length - 1]!.income)
+    const change = Number((20000 - before).toPrecision(6))
+    expect(text).toContain(`| idle | 1 | end income (/s) | ${Number(before.toPrecision(6))} | 20000 | +${change} |`)
+    expect(text).toMatch(/\| idle \| 1 \| target income-curve \| 0 \| 0 \| 0 \|/)
+    expect(text).toMatch(/income-curve/)
+  })
+
+  it('shows target status changes and a verdict change', () => {
+    const a = make('idle', 1)
+    const b: Report = {
+      ...a,
+      verdict: 'fail',
+      targets: a.targets.map((t) => (t.id === 'income-curve' ? { ...t, status: 'fail' as const } : t)),
+    }
+    const text = compareReports([a], [b])
+    expect(text).toContain('pass -> fail')
+  })
+
+  it('shows when a run starts or stops stopping early', () => {
+    const a = make('idle', 1)
+    const b: Report = {
+      ...a,
+      verdict: 'fail',
+      failures: ['stopped early: income is zero'],
+      stats: { ...a.stats, stoppedEarly: 'income is zero' },
+    }
+    expect(compareReports([a], [b])).toContain('| idle | 1 | stopped early | no | income is zero | changed |')
+    expect(compareReports([a], [a])).not.toContain('stopped early')
+  })
+
+  it('lists milestone-1000-reachable and shows it going live', () => {
+    const a = make('idle', 1)
+    expect(compareReports([a], [a])).toContain('target milestone-1000-reachable')
+    const b: Report = {
+      ...a,
+      targets: a.targets.map((t) =>
+        t.id === 'milestone-1000-reachable' ? { ...t, status: 'pass' as const, actual: 5000 } : t,
+      ),
+    }
+    expect(compareReports([a], [b])).toContain('not-yet-available -> pass')
+  })
+
+  it('says why a target status changed', () => {
+    const a = make('idle', 1)
+    const b: Report = {
+      ...a,
+      targets: a.targets.map((t) =>
+        t.id === 'income-curve' ? { ...t, status: 'fail' as const, detail: 'no purchase was made' } : t,
+      ),
+    }
+    expect(compareReports([a], [b])).toContain('pass -> fail: no purchase was made')
+  })
+
+  it('warns when a file holds the same profile and seed twice', () => {
+    const a = make('idle', 1)
+    const text = compareReports([a, a], [a])
+    expect(text).toMatch(/Warning: A holds idle seed 1 more than once/)
+  })
+
+  it('compares the config hash, run window and exit mode per matched pair', () => {
+    const a = make('idle', 1)
+    const b: Report = { ...a, meta: { ...a.meta, configHash: 'beef', maxSimDays: 3, phaseExit: true } }
+    const text = compareReports([a], [b])
+    expect(text).toContain(`| idle | 1 | config hash | ${a.meta.configHash} | beef | changed |`)
+    expect(text).toContain('| idle | 1 | max sim days | 14 | 3 | -11 |')
+    expect(text).toContain('| idle | 1 | phase exit | false | true | changed |')
+    expect(compareReports([a], [a])).not.toContain('config hash')
+  })
+
+  it('lists runs present in only one file and compares by profile and seed', () => {
+    const text = compareReports([make('idle', 1), make('idle', 2)], [make('idle', 2), make('active', 1)])
+    expect(text).toMatch(/Only in A.*idle seed 1/s)
+    expect(text).toMatch(/Only in B.*active seed 1/s)
+  })
+
+  it('names config and game version changes, and notes Node without treating it as a delta', () => {
+    const a = make('idle', 1)
+    const b = { ...a, meta: { ...a.meta, node: 'v26.1.0', configHash: 'ffff', gameVersion: '1.0.0' } }
+    const text = compareReports([a], [b])
+    expect(text).toContain(`Config: ${a.meta.configHash} -> ffff`)
+    expect(text).toContain('Game version: 0.0.0 -> 1.0.0')
+    expect(text).toContain('Node: v26.0.0 -> v26.1.0 (not compared)')
+    expect(
+      text
+        .split('\n')
+        .filter((l) => l.startsWith('| idle'))
+        .join('\n'),
+    ).not.toContain('v26')
+  })
+
+  it('says so when no run is present in both files', () => {
+    const text = compareReports([make('idle', 1)], [make('idle', 2)])
+    expect(text).toContain('Warning: no run is present in both files; nothing compared.')
+    expect(compareReports([make('idle', 1)], [make('idle', 1)])).not.toContain('nothing compared')
+  })
+
+  it('warns when later reports in a file differ from the first in config, game version or node', () => {
+    const a = make('idle', 1)
+    const other = {
+      ...make('idle', 2),
+      meta: { ...make('idle', 2).meta, configHash: 'beef', gameVersion: '9', node: 'v1' },
+    }
+    const text = compareReports([a, other], [a])
+    expect(text).toMatch(/Warning: A holds reports with different configHash/)
+    expect(text).toMatch(/Warning: A holds reports with different gameVersion/)
+    expect(text).toMatch(/Warning: A holds reports with different node/)
+    expect(text).not.toMatch(/Warning: B holds reports with different/)
+  })
+
+  it('shows a changed count of failure reasons', () => {
+    const a = make('idle', 1)
+    const b: Report = { ...a, verdict: 'fail', reasons: ['target x failed: y'], failures: ['bot stopped early'] }
+    expect(compareReports([a], [b])).toContain('| idle | 1 | failure reasons | 0 | 2 | +2 |')
+    expect(compareReports([a], [a])).not.toContain('failure reasons')
+  })
+
+  it('refuses an empty side', () => {
+    expect(() => compareReports([], [make('idle', 1)])).toThrow(UsageError)
+  })
+
+  it('refuses to mix report versions', () => {
+    const a = make('idle', 1)
+    expect(() => compareReports([a], [{ ...a, reportVersion: 1 as never }])).toThrow(UsageError)
+  })
+})
+
+describe('parseReports', () => {
+  it('reads an array or a single report', () => {
+    const a = make('idle', 1)
+    expect(parseReports(JSON.stringify([a]), 'x')).toEqual([a])
+    expect(parseReports(JSON.stringify(a), 'x')).toEqual([a])
+  })
+
+  it('refuses a version 2 report that lacks stages, a verdict or a config hash', () => {
+    const a = make('idle', 1) as unknown as Record<string, unknown>
+    for (const field of ['stages', 'verdict', 'stats']) {
+      const rest = Object.fromEntries(Object.entries(a).filter(([k]) => k !== field))
+      expect(() => parseReports(JSON.stringify([rest]), 'x.json')).toThrow(UsageError)
+    }
+    const meta = { ...(a.meta as object), configHash: 1 }
+    expect(() => parseReports(JSON.stringify([{ ...a, meta }]), 'x.json')).toThrow(UsageError)
+  })
+
+  it('refuses hollow stats, stages and targets', () => {
+    const a = make('idle', 1) as unknown as Record<string, unknown>
+    const bad = [
+      { stats: {} },
+      { stats: { decisions: 'x', clicks: 1 } },
+      { stages: [null] },
+      { stages: [1] },
+      { targets: [null] },
+      { targets: ['x'] },
+    ]
+    for (const over of bad) {
+      const text = JSON.stringify([{ ...a, ...over }])
+      expect(() => parseReports(text, 'x.json'), text.slice(0, 80)).toThrow(UsageError)
+    }
+  })
+
+  it('shows n/a for a non-numeric metric rather than crashing', () => {
+    const a = make('idle', 1)
+    const b = { ...a, targets: a.targets.map((t) => ({ ...t, actual: 'x' as never })) }
+    expect(() => compareReports([a], [b])).not.toThrow()
+  })
+
+  it('gives a version 1 file the version message, not the shape one', () => {
+    const v1 = JSON.stringify([{ reportVersion: 1, meta: { profile: 'idle', seed: 1 }, runs: [] }])
+    expect(() => parseReports(v1, 'old.json')).toThrow(/report version 1 .*cannot be compared/)
+  })
+
+  it('refuses targets without a string id or status, and meta or stage fields that would print undefined', () => {
+    const a = make('idle', 1) as unknown as { meta: object; stages: object[]; targets: object[]; samples: unknown[] }
+    const bad: Record<string, unknown>[] = [
+      { targets: [{}] },
+      { targets: [{ id: 'x' }] },
+      { targets: [{ id: 1, status: 'pass' }] },
+      { targets: [{ id: 'x', status: 2 }] },
+      { meta: { ...a.meta, node: 3 } },
+      { meta: { ...a.meta, maxSimDays: 'x' } },
+      { meta: { ...a.meta, phaseExit: 'yes' } },
+      { stages: [{ kind: 5 }] },
+      { stages: [{ kind: 'location', reachedAtSec: 'x' }] },
+      { samples: [null] },
+    ]
+    for (const over of bad) {
+      const text = JSON.stringify([{ ...a, ...over }])
+      expect(() => parseReports(text, 'x.json'), text.slice(0, 120)).toThrow(UsageError)
+    }
+  })
+
+  it.each(['not json', '{}', '[]', '[1]', '[{"reportVersion":2}]', 'null'])('refuses %s', (text) => {
+    expect(() => parseReports(text, 'x.json')).toThrow(UsageError)
+  })
+})

@@ -1,0 +1,155 @@
+import type { BalanceConfig } from '../../core/config/index.ts'
+
+// Owner-confirmed balance targets (test-design-qa.md, "Confirmed balance targets"). Bounds are
+// nominal; one relative tolerance widens each outwards at evaluation, never in the data.
+// Tune by changing these values or config, never by editing the evaluator in src/sim.
+export const TOLERANCE = 0.1
+
+export type Bounds = { readonly min?: number; readonly max?: number }
+export type TargetType = 'range' | 'ratioLimit' | 'band' | 'check'
+
+// What the harness measures; src/sim/targets.ts maps each to a value from a run.
+export type Measure =
+  | 'firstLocationWin'
+  | 'firstRegionComplete'
+  | 'stallRatio'
+  | 'dividendShare'
+  | 'moveOnRatio'
+  | 'locationArrivalToWin'
+  | 'incomeCurve'
+  | 'noStall'
+  | 'milestone1000'
+
+export type StageKind =
+  'firstPurchase' | 'incomeCurve' | 'location' | 'region' | 'dividend' | 'moveOn' | 'milestone1000'
+
+export type StageDef = {
+  readonly kind: StageKind
+  readonly description: string
+  // At the Phase 1 exit run a required stage that is `not-yet-available` fails the run (H-1).
+  readonly requiredAtPhase1Exit: boolean
+}
+
+export type Target = {
+  readonly id: string
+  readonly description: string
+  readonly unit: string
+  readonly type: TargetType
+  readonly measure: Measure
+  // The stage that must exist for the target to be measurable; null when the run itself is the evidence.
+  readonly stage: StageKind | null
+  // Nominal bounds by profile group (see profileGroups).
+  readonly profiles: Readonly<Record<string, Bounds>>
+  // Epic 2 formulas the run must exercise, by profile group (income-curve only).
+  readonly requiredFormulas?: Readonly<Record<string, readonly string[]>>
+}
+
+// baseline is `active` with no ads and no entitlements, so it uses the active targets (NFR9).
+// A profile with no group (longRun) has no targets.
+export const profileGroups: Readonly<Record<string, string>> = { idle: 'idle', active: 'active', baseline: 'active' }
+
+export const stageDefs: readonly StageDef[] = [
+  { kind: 'firstPurchase', description: 'First purchase', requiredAtPhase1Exit: true },
+  { kind: 'incomeCurve', description: 'Income curve to the horizon', requiredAtPhase1Exit: true },
+  { kind: 'location', description: 'Location won', requiredAtPhase1Exit: true },
+  { kind: 'region', description: 'Region completed', requiredAtPhase1Exit: true },
+  { kind: 'dividend', description: 'Dividend share window', requiredAtPhase1Exit: true },
+  { kind: 'moveOn', description: 'Move-on delay comparison', requiredAtPhase1Exit: true },
+  {
+    kind: 'milestone1000',
+    description: 'Bun Tray at level 1000 in a long run (R-02; needs later regions)',
+    requiredAtPhase1Exit: false,
+  },
+]
+
+const ALL_FORMULAS = ['items', 'milestones', 'clickCap', 'signatureEffects'] as const
+
+// Values the owner marked as config keys come from `balance`, so an override changes the target.
+export const targetsFor = (b: BalanceConfig): readonly Target[] => [
+  {
+    id: 'first-location-win',
+    description: 'Time from start to the first location won',
+    unit: 's',
+    type: 'range',
+    measure: 'firstLocationWin',
+    stage: 'location',
+    profiles: { active: { min: 300, max: 900 }, idle: { min: 300, max: 1800 } },
+  },
+  {
+    id: 'first-region-complete',
+    description: 'Time from start to the final location of region 1 won',
+    unit: 's',
+    type: 'range',
+    measure: 'firstRegionComplete',
+    stage: 'region',
+    profiles: { active: { min: 3600, max: 10800 }, idle: { min: 3600, max: 21600 } },
+  },
+  {
+    id: 'stall-ratio',
+    description: 'Each stage duration over the previous comparable stage',
+    unit: 'ratio',
+    type: 'ratioLimit',
+    measure: 'stallRatio',
+    stage: null,
+    profiles: { active: { max: b.STALL_RATIO }, idle: { max: b.STALL_RATIO } },
+  },
+  {
+    id: 'dividend-band',
+    description: 'Dividend share of income across every location of a region except its first and last (D21)',
+    unit: 'fraction',
+    type: 'band',
+    measure: 'dividendShare',
+    stage: 'dividend',
+    profiles: { active: { min: 0.1, max: 0.4 }, idle: { min: 0.1, max: 0.4 } },
+  },
+  {
+    id: 'no-stall',
+    description: 'The run finishes within --max-sim-days',
+    unit: 'n/a',
+    type: 'check',
+    measure: 'noStall',
+    stage: null,
+    profiles: { active: {}, idle: {} },
+  },
+  {
+    id: 'income-curve',
+    description:
+      'Income per second is finite and non-decreasing to the horizon, every Epic 2 formula is exercised, and the first purchase comes in time (placeholder bounds)',
+    unit: 's',
+    type: 'check',
+    measure: 'incomeCurve',
+    stage: 'incomeCurve',
+    profiles: { active: { max: b.INCOME_CURVE_FIRST_PURCHASE_S }, idle: { max: b.INCOME_CURVE_FIRST_PURCHASE_S } },
+    requiredFormulas: { active: [...ALL_FORMULAS, 'grillMaster'], idle: ALL_FORMULAS },
+  },
+  {
+    // Covers the idle profile only (D23): the other profiles carry no attainability bound.
+    id: 'location-attainable',
+    description: 'Each location is won within LOCATION_MAX_SECONDS of arriving (D23, placeholder)',
+    unit: 's',
+    type: 'range',
+    measure: 'locationArrivalToWin',
+    stage: 'location',
+    profiles: { idle: { max: b.LOCATION_MAX_SECONDS } },
+  },
+  {
+    // Informational until Epics 4 and 5 produce the stage: shown, never failing, never required at exit (H-1, H-4).
+    id: 'milestone-1000-reachable',
+    description: 'Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)',
+    unit: 's',
+    type: 'check',
+    measure: 'milestone1000',
+    stage: 'milestone1000',
+    profiles: { active: {}, idle: {} },
+  },
+  {
+    id: 'move-on-delay',
+    description:
+      'Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)',
+    unit: 'ratio',
+    type: 'ratioLimit',
+    measure: 'moveOnRatio',
+    stage: 'moveOn',
+    profiles: { active: { min: 0.9 } },
+  },
+]

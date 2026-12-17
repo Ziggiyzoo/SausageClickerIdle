@@ -50,6 +50,7 @@ const GDD_KEYS = [
   'START_CASH',
   'HARNESS_MAX_JUMP',
   'MILESTONE_LOOKAHEAD',
+  'STALL_RATIO',
   'RELAXED_TIME_SCALE',
   'NIGHT_SHIFT_MAX_LEVEL',
   'NIGHT_SHIFT_BASE_HOURS',
@@ -108,6 +109,13 @@ describe('shipped data', () => {
     expect(Object.keys(config.balance).sort()).toEqual(
       [...GDD_KEYS, ...LOOP_KEYS, 'GRILL_MASTER_BASE_COST', 'CLICK_BURST'].sort(),
     )
+  })
+
+  it('ships the harness target keys at their confirmed values', () => {
+    // The schema has no ceiling on these, so only this pin stops an edit from loosening a target.
+    expect(config.balance.STALL_RATIO).toBe(3)
+    expect(config.balance.INCOME_CURVE_FIRST_PURCHASE_S).toBe(60)
+    expect(config.balance.LOCATION_MAX_SECONDS).toBe(5400)
   })
 
   it('gives the four region 1 items a cost and an output, and START_CASH a value', () => {

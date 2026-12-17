@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createCore } from '../core/index.ts'
+import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport, toMarkdown } from './report.ts'
@@ -15,12 +15,14 @@ const report = () =>
     result: runOne(core, PROFILES.active!, 2, { endTime: 300 }),
     gameVersion: '0.0.0',
     nodeVersion: 'v26.0.0',
+    phaseExit: false,
+    maxSimDays: 14,
   })
 
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()
-    expect(r.reportVersion).toBe(1)
+    expect(r.reportVersion).toBe(2)
     expect(r.meta).toEqual({
       gameVersion: '0.0.0',
       configHash: core.configHash,
@@ -28,6 +30,8 @@ describe('report', () => {
       seed: 2,
       profile: 'active',
       phase: 1,
+      maxSimDays: 14,
+      phaseExit: false,
     })
     expect(r.stages.length).toBeGreaterThan(0)
     expect(r.samples.length).toBeGreaterThan(1)
@@ -52,13 +56,31 @@ describe('report', () => {
     expect(line.split(/(?<!\\)\|/).length).toBe(11)
   })
 
+  it('prints n/a, not a crash or NaN, for a measurement that is not a finite number', () => {
+    const r = report()
+    for (const bad of [NaN, Infinity, undefined, '7']) {
+      const odd = { ...r, targets: r.targets.map((t, i) => (i === 0 ? { ...t, actual: bad } : t)) } as typeof r
+      const md = toMarkdown([odd])
+      expect(md).not.toMatch(/NaN|Infinity|undefined/)
+    }
+  })
+
   it('shows a fail verdict as the overall verdict', () => {
     expect(toMarkdown([{ ...report(), verdict: 'fail' }])).toContain('Overall verdict: fail')
   })
 
   it('fails a run that stopped early and states the reason as a failure', () => {
     const base = runOne(core, PROFILES.active!, 2, { endTime: 300 })
-    const input = { core, profile: PROFILES.active!, seed: 2, phase: 1, gameVersion: '0.0.0', nodeVersion: 'v26.0.0' }
+    const input = {
+      core,
+      profile: PROFILES.active!,
+      seed: 2,
+      phase: 1,
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+    }
     const stopped = buildReport({
       ...input,
       result: { ...base, stats: { ...base.stats, stoppedEarly: 'no eligible purchase' } },
@@ -75,6 +97,27 @@ describe('report', () => {
     expect(toMarkdown([clean])).not.toContain('## Failures')
   })
 
+  it('lists an early stop beside the target failures it also causes, in one Failures section', () => {
+    const r = buildReport({
+      core,
+      profile: PROFILES.active!,
+      seed: 1,
+      phase: 1,
+      result: runOne(core, PROFILES.active!, 1, { endTime: 300, policy: () => null }),
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+    expect(r.failures).toEqual(['stopped early: no eligible purchase'])
+    expect(r.reasons.join()).toMatch(/income-curve/)
+    const md = toMarkdown([r])
+    const section = md.split('## Failures')[1] ?? ''
+    expect(section).toContain('stopped early: no eligible purchase')
+    expect(section).toContain('target income-curve failed')
+    expect(md).not.toContain('## Warnings')
+  })
+
   it('shows refused clicks', () => {
     const r = report()
     expect(toMarkdown([{ ...r, stats: { ...r.stats, refusedClicks: 7 } }])).toMatch(/Refused clicks/)
@@ -87,5 +130,76 @@ describe('report', () => {
     expect(md).toContain('## Failures')
     expect(md).toContain('- active seed 2: stopped early: a\\|b c')
     expect(toMarkdown([base])).not.toContain('## Failures')
+  })
+})
+
+describe('report targets (Story 3.2)', () => {
+  it('carries each target with nominal and effective bounds and the measured value', () => {
+    const r = report()
+    const curve = r.targets.find((t) => t.id === 'income-curve')!
+    expect(curve.nominal).toEqual({ max: 60 })
+    expect(curve.effective.max).toBeCloseTo(66, 9)
+    expect(curve.actual).toBe(r.stages[0]!.reachedAtSec)
+    expect(r.stageStatus.find((s) => s.kind === 'location')!.status).toBe('not-yet-available')
+    expect(r.stats.formulas.signatureEffects).toEqual({ count: 5, of: 5 })
+  })
+
+  it('records the run window and exit mode in meta', () => {
+    const r = report()
+    expect(r.meta.maxSimDays).toBe(14)
+    expect(r.meta.phaseExit).toBe(false)
+  })
+
+  it('follows balance overrides in the nominal and effective bounds', () => {
+    const tuned = createCore(applyOverrides(config, { INCOME_CURVE_FIRST_PURCHASE_S: 100, STALL_RATIO: 5 }))
+    const r = buildReport({
+      core: tuned,
+      profile: PROFILES.active!,
+      seed: 2,
+      phase: 1,
+      result: runOne(tuned, PROFILES.active!, 2, { endTime: 300 }),
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+    const curve = r.targets.find((t) => t.id === 'income-curve')!
+    expect(curve.nominal).toEqual({ max: 100 })
+    expect(curve.effective.max).toBeCloseTo(110, 9)
+    const stall = r.targets.find((t) => t.id === 'stall-ratio')!
+    expect(stall.nominal).toEqual({ max: 5 })
+    expect(stall.effective.max).toBeCloseTo(5.5, 9)
+  })
+
+  it('takes its verdict from the targets and keeps the reasons', () => {
+    const r = buildReport({
+      core,
+      profile: PROFILES.active!,
+      seed: 1,
+      phase: 1,
+      result: runOne(core, PROFILES.active!, 1, { endTime: 300, policy: () => null }),
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+    expect(r.verdict).toBe('fail')
+    expect(r.reasons.join()).toMatch(/income-curve/)
+  })
+
+  it('shows milestone-1000-reachable as a row in JSON and in the Targets table', () => {
+    const r = report()
+    const row = r.targets.find((t) => t.id === 'milestone-1000-reachable')!
+    expect(row.status).toBe('not-yet-available')
+    expect(r.verdict).toBe('pass')
+    expect(toMarkdown([r])).toMatch(/milestone-1000-reachable \| not-yet-available \|/)
+  })
+
+  it('prints nominal bounds, effective bounds, the measured value and not-yet-available targets', () => {
+    const md = toMarkdown([report()])
+    expect(md).toContain('## Targets')
+    expect(md).toMatch(/income-curve \| pass \| at most 60 \| at most 66 \|/)
+    expect(md).toContain('not-yet-available')
+    expect(md).toContain('## Formulas exercised')
   })
 })

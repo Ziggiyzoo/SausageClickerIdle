@@ -1,0 +1,197 @@
+import { TOLERANCE, profileGroups, stageDefs } from '../data/targets/phase1.ts'
+import type { Bounds, StageKind, Target } from '../data/targets/phase1.ts'
+import type { Formulas, Stage } from './types.ts'
+
+// What a run offers the evaluator.
+export type RunFacts = {
+  readonly stages: readonly Stage[]
+  // The run reached the end of its window inside --max-sim-days.
+  readonly finished: boolean
+  readonly incomeFinite: boolean
+  readonly incomeNonDecreasing: boolean
+  readonly formulas: Formulas
+}
+
+export type TargetStatus = 'pass' | 'fail' | 'not-yet-available'
+export type TargetResult = {
+  readonly id: string
+  readonly description: string
+  readonly type: Target['type']
+  readonly unit: string
+  readonly status: TargetStatus
+  readonly nominal: Bounds
+  readonly effective: Bounds
+  readonly actual: number | null
+  readonly detail: string
+}
+export type StageStatus = {
+  readonly kind: StageKind
+  readonly status: 'reached' | 'not-yet-available'
+  readonly requiredAtPhase1Exit: boolean
+}
+export type Evaluation = {
+  readonly targets: TargetResult[]
+  readonly stageStatus: StageStatus[]
+  readonly reasons: string[]
+  readonly verdict: 'pass' | 'fail'
+}
+
+// A lower bound passes down to lo * (1 - tolerance), an upper bound up to hi * (1 + tolerance).
+// Trap: 0.1 * 0.9 is 0.09000000000000001 in floating point, which would fail the documented
+// effective bound of 0.09; rounding to 12 significant digits removes only that noise.
+const tidy = (x: number): number => Number(x.toPrecision(12))
+export const widen = (b: Bounds, tolerance: number): Bounds => ({
+  ...(b.min === undefined ? {} : { min: tidy(b.min * (1 - tolerance)) }),
+  ...(b.max === undefined ? {} : { max: tidy(b.max * (1 + tolerance)) }),
+})
+const within = (value: number, b: Bounds): boolean =>
+  (b.min === undefined || value >= b.min) && (b.max === undefined || value <= b.max)
+
+const describe = (b: Bounds): string => {
+  if (b.min !== undefined && b.max !== undefined) return `${b.min} to ${b.max}`
+  return b.max !== undefined ? `at most ${b.max}` : `at least ${b.min ?? 'n/a'}`
+}
+
+const ofKind = (stages: readonly Stage[], kind: string): Stage[] => stages.filter((s) => s.kind === kind)
+
+// The largest duration ratio between consecutive stages of one kind (location to location, region
+// to region); null when no kind has two stages.
+const stallRatio = (stages: readonly Stage[]): number | null => {
+  let worst: number | null = null
+  for (const kind of ['location', 'region']) {
+    const list = ofKind(stages, kind)
+    for (let i = 1; i < list.length; i++) {
+      const before = list[i - 1]!.durationSec
+      const now = list[i]!.durationSec
+      // A zero-length previous stage makes any longer stage a stall; two zero-length ones are no ratio.
+      const ratio = before > 0 ? now / before : now > 0 ? Infinity : null
+      if (ratio === null) continue
+      if (worst === null || ratio > worst) worst = ratio
+    }
+  }
+  return worst
+}
+
+type Measured = { actual: number | null; detail?: string; failure?: string }
+
+const measure = (target: Target, facts: RunFacts, group: string): Measured => {
+  const { stages } = facts
+  switch (target.measure) {
+    case 'firstLocationWin':
+      return { actual: ofKind(stages, 'location')[0]?.reachedAtSec ?? null }
+    case 'firstRegionComplete':
+      return { actual: ofKind(stages, 'region')[0]?.reachedAtSec ?? null }
+    case 'locationArrivalToWin': {
+      const d = ofKind(stages, 'location').map((s) => s.durationSec)
+      return { actual: d.length === 0 ? null : Math.max(...d) }
+    }
+    case 'dividendShare':
+      return { actual: ofKind(stages, 'dividend')[0]?.value ?? null }
+    case 'moveOnRatio':
+      return { actual: ofKind(stages, 'moveOn')[0]?.value ?? null }
+    case 'stallRatio':
+      return { actual: stallRatio(stages) }
+    case 'milestone1000':
+      return { actual: ofKind(stages, 'milestone1000')[0]?.reachedAtSec ?? null }
+    case 'noStall':
+      return { actual: null, failure: facts.finished ? undefined : 'the run did not finish within --max-sim-days' }
+    case 'incomeCurve': {
+      const first = ofKind(stages, 'firstPurchase')[0]
+      const problems: string[] = []
+      if (first === undefined) problems.push('no purchase was made')
+      if (ofKind(stages, 'incomeCurve').length === 0) problems.push('the run did not reach the horizon')
+      if (!facts.incomeFinite) problems.push('income was not finite')
+      if (!facts.incomeNonDecreasing) problems.push('income was not non-decreasing')
+      for (const name of target.requiredFormulas?.[group] ?? []) {
+        const f = facts.formulas[name]
+        if (f === undefined || f.count < f.of) problems.push(`formula ${name} not fully exercised`)
+      }
+      return { actual: first?.reachedAtSec ?? null, failure: problems.length > 0 ? problems.join('; ') : undefined }
+    }
+  }
+}
+
+// Pure: the same facts always give the same results. Targets without a producer are
+// not-yet-available and fail only an exit run (H-1).
+export const evaluate = (input: {
+  targets: readonly Target[]
+  profile: string
+  facts: RunFacts
+  phaseExit: boolean
+  tolerance?: number
+}): Evaluation => {
+  const tolerance = input.tolerance ?? TOLERANCE
+  const group = Object.hasOwn(profileGroups, input.profile) ? profileGroups[input.profile]! : null
+  const produced = new Set(input.facts.stages.map((s) => s.kind))
+  const results: TargetResult[] = []
+  if (group !== null) {
+    for (const target of input.targets) {
+      const nominal = Object.hasOwn(target.profiles, group) ? target.profiles[group]! : undefined
+      if (nominal === undefined) continue
+      const effective = widen(nominal, tolerance)
+      const base = {
+        id: target.id,
+        description: target.description,
+        type: target.type,
+        unit: target.unit,
+        nominal,
+        effective,
+      }
+      const m = measure(target, input.facts, group)
+      // The income curve is a check on a stage the run always makes when it finishes: a run that
+      // did not is a failure, not an absence.
+      const stageAbsent = target.stage !== null && !produced.has(target.stage)
+      const nothingToCompare = target.stage === null && m.actual === null && target.type !== 'check'
+      if (target.measure !== 'incomeCurve' && (stageAbsent || nothingToCompare)) {
+        results.push({ ...base, status: 'not-yet-available', actual: null, detail: 'no producer for this stage yet' })
+        continue
+      }
+      // The stage is there but gave no number: a producer bug, not an absence.
+      if (target.measure !== 'incomeCurve' && m.actual === null && target.stage !== null && m.failure === undefined) {
+        results.push({ ...base, status: 'fail', actual: null, detail: 'stage produced without a measurement' })
+        continue
+      }
+      if (m.failure !== undefined) {
+        results.push({ ...base, status: 'fail', actual: m.actual, detail: m.failure })
+        continue
+      }
+      // Only the stall ratio is unbounded on purpose (a zero-length previous stage); anywhere else a
+      // non-finite number is a producer bug, and JSON would turn it into null.
+      const unbounded = target.measure === 'stallRatio' && m.actual === Infinity
+      if (m.actual !== null && !Number.isFinite(m.actual) && !unbounded) {
+        results.push({ ...base, status: 'fail', actual: null, detail: 'non-finite measurement' })
+        continue
+      }
+      const ok = m.actual === null || within(m.actual, effective)
+      // JSON turns Infinity into null, which would hide the worst stall; report the largest finite number.
+      results.push({
+        ...base,
+        status: ok ? 'pass' : 'fail',
+        actual: unbounded ? Number.MAX_VALUE : m.actual,
+        detail: ok
+          ? ''
+          : `outside the effective bounds${unbounded ? ' (the previous stage had zero length, so the ratio is unbounded)' : ''}`,
+      })
+    }
+  }
+  const stageStatus: StageStatus[] = stageDefs.map((d) => ({
+    kind: d.kind,
+    status: produced.has(d.kind) ? 'reached' : 'not-yet-available',
+    requiredAtPhase1Exit: d.requiredAtPhase1Exit,
+  }))
+  const reasons: string[] = []
+  for (const r of results)
+    if (r.status === 'fail')
+      reasons.push(
+        `target ${r.id} failed: ${r.detail}` +
+          (r.actual !== null && r.detail.startsWith('outside')
+            ? ` (actual ${Number(r.actual.toPrecision(6))} ${r.unit}, effective ${describe(r.effective)})`
+            : ''),
+      )
+  // An exit run needs no target group: a profile with none must not pass it vacuously.
+  if (input.phaseExit)
+    for (const s of stageStatus)
+      if (s.requiredAtPhase1Exit && s.status === 'not-yet-available')
+        reasons.push(`stage ${s.kind} is required at the Phase 1 exit and is not-yet-available (H-1)`)
+  return { targets: results, stageStatus, reasons, verdict: reasons.length === 0 ? 'pass' : 'fail' }
+}

@@ -1,0 +1,328 @@
+import { readFileSync, readdirSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { balance } from '../data/balance.ts'
+import { TOLERANCE, profileGroups, stageDefs, targetsFor } from '../data/targets/phase1.ts'
+import type { StageKind } from '../data/targets/phase1.ts'
+import ts from 'typescript'
+import { evaluate, widen } from './targets.ts'
+import type { RunFacts } from './targets.ts'
+import type { Stage } from './types.ts'
+
+const targets = targetsFor(balance)
+const byId = (id: string) => targets.find((t) => t.id === id)!
+const stage = (kind: StageKind, reachedAtSec: number, durationSec = reachedAtSec, value?: number): Stage => ({
+  kind,
+  id: `${kind}-${reachedAtSec}`,
+  reachedAtSec,
+  durationSec,
+  ratioToPrevious: null,
+  ...(value === undefined ? {} : { value }),
+})
+const ALL_FORMULAS = {
+  items: { count: 40, of: 1 },
+  grillMaster: { count: 10, of: 1 },
+  clickCap: { count: 3, of: 1 },
+  milestones: { count: 5, of: 1 },
+  signatureEffects: { count: 5, of: 5 },
+}
+const facts = (over: Partial<RunFacts> = {}): RunFacts => ({
+  stages: [stage('firstPurchase', 0), stage('incomeCurve', 3600, 3600)],
+  finished: true,
+  incomeFinite: true,
+  incomeNonDecreasing: true,
+  formulas: ALL_FORMULAS,
+  ...over,
+})
+const run = (profile: string, f: RunFacts, phaseExit = false) => evaluate({ targets, profile, facts: f, phaseExit })
+const result = (r: ReturnType<typeof run>, id: string) => r.targets.find((t) => t.id === id)!
+
+describe('phase 1 targets as data', () => {
+  it('holds the nominal bounds of test-design-qa.md', () => {
+    expect(TOLERANCE).toBe(0.1)
+    expect(byId('first-location-win').profiles).toEqual({
+      active: { min: 300, max: 900 },
+      idle: { min: 300, max: 1800 },
+    })
+    expect(byId('first-region-complete').profiles).toEqual({
+      active: { min: 3600, max: 10800 },
+      idle: { min: 3600, max: 21600 },
+    })
+    expect(byId('dividend-band').profiles).toEqual({ active: { min: 0.1, max: 0.4 }, idle: { min: 0.1, max: 0.4 } })
+    expect(byId('stall-ratio').profiles.active).toEqual({ max: balance.STALL_RATIO })
+    expect(balance.STALL_RATIO).toBe(3)
+    expect(byId('move-on-delay').profiles).toEqual({ active: { min: 0.9 } })
+    expect(byId('location-attainable').profiles).toEqual({ idle: { max: balance.LOCATION_MAX_SECONDS } })
+    expect(byId('income-curve').profiles.idle).toEqual({ max: balance.INCOME_CURVE_FIRST_PURCHASE_S })
+    expect(byId('first-location-win').type).toBe('range')
+    expect(byId('stall-ratio').type).toBe('ratioLimit')
+    expect(byId('dividend-band').type).toBe('band')
+  })
+
+  it('makes baseline use the active targets and gives longRun none', () => {
+    expect(profileGroups.baseline).toBe('active')
+    expect(run('longRun', facts()).targets).toEqual([])
+  })
+
+  it('has no target value as a literal in src/sim', () => {
+    // Every bound the data holds, its widened form, the tolerance and the three balance keys the
+    // targets read, taken from the data so the list cannot go stale. 0.1, 60 and 3 are named
+    // because the tolerance and two balance keys share those values.
+    const values = new Set<number>([TOLERANCE, 0.1, 60, 3, 1 - TOLERANCE, 1 + TOLERANCE])
+    for (const t of targets)
+      for (const group of Object.values(t.profiles))
+        for (const bound of [group, widen(group, TOLERANCE)])
+          for (const v of [bound.min, bound.max]) if (v !== undefined) values.add(v)
+    // Known innocent uses of a shared value: exit code 3 (harness fault) and the 3x overshoot the
+    // click-cap probe asks for. Anything else with these values is a copied target.
+    const innocent: Record<string, number[]> = { 'cli.ts': [3], 'exercise.ts': [3] }
+    for (const file of readdirSync(new URL('.', import.meta.url))) {
+      if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue
+      // The parser skips comments and strings, so a `//` inside a string cannot hide a literal.
+      const source = ts.createSourceFile(
+        file,
+        readFileSync(new URL(file, import.meta.url), 'utf8'),
+        ts.ScriptTarget.Latest,
+      )
+      const found: number[] = []
+      const walk = (node: ts.Node): void => {
+        if (ts.isNumericLiteral(node)) found.push(Number(node.text))
+        ts.forEachChild(node, walk)
+      }
+      walk(source)
+      for (const n of found) expect(values.has(n) && !innocent[file]?.includes(n), `${file} holds ${n}`).toBe(false)
+    }
+  })
+})
+
+describe('range boundaries', () => {
+  const region = (sec: number) =>
+    result(run('active', facts({ stages: [stage('region', sec)] })), 'first-region-complete').status
+  it('widens first-region-complete by 10 percent each way for the active profile', () => {
+    expect(region(3240)).toBe('pass')
+    expect(region(3239)).toBe('fail')
+    expect(region(11880)).toBe('pass')
+    expect(region(11881)).toBe('fail')
+  })
+  const attain = (...durations: number[]) =>
+    result(
+      run('idle', facts({ stages: durations.map((d, i) => stage('location', 1000 * (i + 1), d)) })),
+      'location-attainable',
+    )
+  it('widens location-attainable by 10 percent and takes the longest arrival-to-win', () => {
+    const limit = Math.round(balance.LOCATION_MAX_SECONDS * 1.1)
+    expect(attain(limit).status).toBe('pass')
+    expect(attain(limit + 1).status).toBe('fail')
+    expect(attain(100, limit + 1).status).toBe('fail')
+    expect(attain(limit + 1, 100).status).toBe('fail')
+    expect(attain(100, limit).status).toBe('pass')
+  })
+})
+
+describe('tolerance and reporting', () => {
+  const at = (sec: number) => run('active', facts({ stages: [stage('location', sec)] }))
+  it('widens each bound outwards by 10 percent, relative', () => {
+    expect(result(at(990), 'first-location-win').status).toBe('pass')
+    expect(result(at(991), 'first-location-win').status).toBe('fail')
+    expect(result(at(270), 'first-location-win').status).toBe('pass')
+    expect(result(at(269), 'first-location-win').status).toBe('fail')
+  })
+  it('uses the idle bounds for idle', () => {
+    expect(result(run('idle', facts({ stages: [stage('location', 1980)] })), 'first-location-win').status).toBe('pass')
+    expect(result(run('idle', facts({ stages: [stage('location', 1981)] })), 'first-location-win').status).toBe('fail')
+  })
+  it('prints nominal and effective bounds and the measured value', () => {
+    const r = result(at(500), 'first-location-win')
+    expect(r.nominal).toEqual({ min: 300, max: 900 })
+    expect(r.effective.min).toBeCloseTo(270, 9)
+    expect(r.effective.max).toBeCloseTo(990, 9)
+    expect(r.actual).toBe(500)
+    expect(r.unit).toBe('s')
+  })
+  it('checks a band over a window and a move-on ratio limit', () => {
+    const band = (v: number) => result(run('active', facts({ stages: [stage('dividend', 1, 1, v)] })), 'dividend-band')
+    expect(band(0.09).status).toBe('pass')
+    expect(band(0.0899).status).toBe('fail')
+    expect(band(0.44).status).toBe('pass')
+    expect(band(0.45).status).toBe('fail')
+    const ratio = (v: number) => result(run('active', facts({ stages: [stage('moveOn', 1, 1, v)] })), 'move-on-delay')
+    expect(ratio(0.81).status).toBe('pass')
+    expect(ratio(0.8).status).toBe('fail')
+  })
+})
+
+describe('not-yet-available stages and the Phase 1 exit (H-1)', () => {
+  it('reports targets without a producer as not-yet-available and does not fail them', () => {
+    const r = run('active', facts())
+    for (const id of ['first-location-win', 'first-region-complete', 'stall-ratio', 'dividend-band', 'move-on-delay'])
+      expect(result(r, id).status).toBe('not-yet-available')
+    expect(result(run('idle', facts()), 'location-attainable').status).toBe('not-yet-available')
+    expect(r.verdict).toBe('pass')
+    expect(r.stageStatus.find((s) => s.kind === 'location')!.status).toBe('not-yet-available')
+    expect(r.stageStatus.find((s) => s.kind === 'firstPurchase')!.status).toBe('reached')
+  })
+  it('fails the exit run when a required stage is not-yet-available', () => {
+    const r = run('active', facts(), true)
+    expect(r.verdict).toBe('fail')
+    expect(r.reasons.join('\n')).toMatch(/location.*not-yet-available/)
+  })
+  it('does not require milestone-1000-reachable at exit', () => {
+    expect(stageDefs.find((s) => s.kind === 'milestone1000')!.requiredAtPhase1Exit).toBe(false)
+    const r = run('active', facts(), true)
+    expect(r.reasons.join('\n')).not.toMatch(/milestone1000/)
+  })
+  it('shows milestone-1000-reachable as a not-yet-available row that never fails a run, exit run included (H-1)', () => {
+    for (const profile of ['idle', 'active', 'baseline']) {
+      const normal = result(run(profile, facts()), 'milestone-1000-reachable')
+      expect(normal.status).toBe('not-yet-available')
+      expect(normal.actual).toBeNull()
+      const exit = run(profile, facts(), true)
+      expect(result(exit, 'milestone-1000-reachable').status).toBe('not-yet-available')
+      expect(exit.reasons.join('\n')).not.toMatch(/milestone/i)
+    }
+    const at = (kind: string) => (kind === 'firstPurchase' ? 0 : kind === 'region' ? 5000 : 600)
+    const all = stageDefs
+      .filter((d) => d.requiredAtPhase1Exit)
+      .map((d) =>
+        stage(d.kind, at(d.kind), at(d.kind), d.kind === 'dividend' ? 0.2 : d.kind === 'moveOn' ? 1 : undefined),
+      )
+    const exit = run('active', facts({ stages: all }), true)
+    expect(result(exit, 'milestone-1000-reachable').status).toBe('not-yet-available')
+    expect(exit.verdict).toBe('pass')
+  })
+  it('measures milestone-1000-reachable once the stage has a producer', () => {
+    const r = run('active', facts({ stages: [...facts().stages, stage('milestone1000', 5000, 5000)] }))
+    expect(result(r, 'milestone-1000-reachable').status).toBe('pass')
+    expect(result(r, 'milestone-1000-reachable').actual).toBe(5000)
+    expect(r.stageStatus.find((s) => s.kind === 'milestone1000')!.status).toBe('reached')
+  })
+  it('fails an exit run for a profile that has no targets, so it cannot pass vacuously', () => {
+    const r = run('longRun', facts(), true)
+    expect(r.verdict).toBe('fail')
+    expect(r.reasons.join('\n')).toMatch(/location.*not-yet-available/)
+  })
+  it('passes the exit run when every required stage exists', () => {
+    const value = (kind: string) => (kind === 'dividend' ? 0.2 : kind === 'moveOn' ? 1 : undefined)
+    const at = (kind: string) => (kind === 'firstPurchase' ? 0 : kind === 'region' ? 5000 : 600)
+    const all = stageDefs
+      .filter((d) => d.requiredAtPhase1Exit)
+      .map((d) => stage(d.kind, at(d.kind), at(d.kind), value(d.kind)))
+    const r = run('active', facts({ stages: all }), true)
+    expect(r.reasons).toEqual([])
+    expect(r.verdict).toBe('pass')
+  })
+})
+
+describe('stall detection', () => {
+  const locs = (a: number, b: number) => [stage('location', a, a), stage('location', a + b, b)]
+  it('fails a stage longer than the ratio times the previous comparable stage', () => {
+    const r = run('active', facts({ stages: locs(100, 331) }))
+    expect(result(r, 'stall-ratio').status).toBe('fail')
+    expect(result(r, 'stall-ratio').actual).toBeCloseTo(3.31, 9)
+    expect(r.verdict).toBe('fail')
+  })
+  it('passes at the effective ratio of 3.3', () => {
+    expect(result(run('active', facts({ stages: locs(100, 330) })), 'stall-ratio').status).toBe('pass')
+  })
+  it('treats a zero-length previous stage as a stall rather than hiding it', () => {
+    const r = run('active', facts({ stages: [stage('location', 0, 0), stage('location', 50, 50)] }))
+    expect(result(r, 'stall-ratio').status).toBe('fail')
+  })
+  it('compares like with like: a region is not compared with a location', () => {
+    const r = run('active', facts({ stages: [stage('location', 100, 100), stage('region', 5000, 5000)] }))
+    expect(result(r, 'stall-ratio').status).toBe('not-yet-available')
+  })
+  it('keeps an unbounded ratio visible: a finite capped value that survives JSON, with a reason', () => {
+    const r = run('active', facts({ stages: [stage('location', 0, 0), stage('location', 50, 50)] }))
+    const t = JSON.parse(JSON.stringify(result(r, 'stall-ratio'))) as { actual: number; detail: string }
+    expect(t.actual).toBe(Number.MAX_VALUE)
+    expect(t.detail).toMatch(/zero length/)
+  })
+  it('fails no-stall when the run did not finish in time', () => {
+    const r = run('active', facts({ finished: false }))
+    expect(result(r, 'no-stall').status).toBe('fail')
+    expect(r.verdict).toBe('fail')
+  })
+})
+
+describe('a stage without a measurement', () => {
+  it('fails rather than reporting not-yet-available when the stage exists but carries no value', () => {
+    const r = result(run('active', facts({ stages: [stage('dividend', 1, 1)] })), 'dividend-band')
+    expect(r.status).toBe('fail')
+    expect(r.detail).toBe('stage produced without a measurement')
+  })
+  it('fails a present stage whose measurement is missing, even for a check target', () => {
+    const noTime = { ...stage('milestone1000', 1, 1), reachedAtSec: undefined } as unknown as Stage
+    const r = result(run('active', facts({ stages: [noTime] })), 'milestone-1000-reachable')
+    expect(r.status).toBe('fail')
+    expect(r.detail).toBe('stage produced without a measurement')
+  })
+  it.each([
+    ['NaN', NaN],
+    ['-Infinity', -Infinity],
+    ['Infinity', Infinity],
+  ])('fails a measurement of %s as non-finite, on a range target', (_name, bad) => {
+    const r = result(run('active', facts({ stages: [stage('location', bad, 100)] })), 'first-location-win')
+    expect(r.status).toBe('fail')
+    expect(r.detail).toBe('non-finite measurement')
+  })
+  it('fails a non-finite measurement on a check target too', () => {
+    const r = result(run('active', facts({ stages: [stage('milestone1000', NaN, 1)] })), 'milestone-1000-reachable')
+    expect(r.status).toBe('fail')
+    expect(r.detail).toBe('non-finite measurement')
+  })
+  it('stays not-yet-available when the stage is absent', () => {
+    expect(result(run('active', facts()), 'dividend-band').status).toBe('not-yet-available')
+  })
+})
+
+describe('failure reasons carry the numbers', () => {
+  it('names the actual and the effective bound for a failed range target', () => {
+    const r = run('active', facts({ stages: [stage('location', 99999, 100)] }))
+    expect(r.reasons.join('\n')).toMatch(
+      /first-location-win failed: outside the effective bounds \(actual 99999 s, effective [^)]*\d/,
+    )
+  })
+  it('names the actual and the effective limit for a failed ratio', () => {
+    const r = run('active', facts({ stages: [stage('location', 100, 100), stage('location', 531, 431)] }))
+    expect(r.reasons.join('\n')).toMatch(/stall-ratio failed:.*actual 4\.31 ratio, effective at most 3\.3\)/)
+  })
+  it('names the actual and the effective band for a failed band', () => {
+    const r = run('active', facts({ stages: [stage('dividend', 1, 1, 0.9)] }))
+    expect(r.reasons.join('\n')).toMatch(/dividend-band failed:.*actual 0\.9 fraction, effective 0\.09 to 0\.44\)/)
+  })
+})
+
+describe('income-curve target', () => {
+  it('passes a finite, non-decreasing run that exercises every formula', () => {
+    expect(result(run('active', facts()), 'income-curve').status).toBe('pass')
+    expect(result(run('idle', facts()), 'income-curve').status).toBe('pass')
+  })
+  it('bounds the first purchase with the tolerance', () => {
+    const at = (s: number) => run('idle', facts({ stages: [stage('firstPurchase', s), stage('incomeCurve', 3600)] }))
+    expect(result(at(66), 'income-curve').status).toBe('pass')
+    expect(result(at(67), 'income-curve').status).toBe('fail')
+  })
+  it('fails a run that never reached the horizon, even with a first purchase', () => {
+    const r = run('idle', facts({ stages: [stage('firstPurchase', 0)] }))
+    expect(result(r, 'income-curve').status).toBe('fail')
+    expect(result(r, 'income-curve').detail).toMatch(/horizon/)
+  })
+  it('fails without a first purchase, with falling or non-finite income', () => {
+    expect(result(run('idle', facts({ stages: [stage('incomeCurve', 3600)] })), 'income-curve').status).toBe('fail')
+    expect(result(run('idle', facts({ incomeNonDecreasing: false })), 'income-curve').detail).toMatch(/non-decreasing/)
+    expect(result(run('idle', facts({ incomeFinite: false })), 'income-curve').status).toBe('fail')
+  })
+  it('fails when a formula was not exercised, naming it', () => {
+    const f = facts({ formulas: { ...ALL_FORMULAS, milestones: { count: 0, of: 1 } } })
+    const r = result(run('idle', f), 'income-curve')
+    expect(r.status).toBe('fail')
+    expect(r.detail).toMatch(/milestones/)
+    const sig = facts({ formulas: { ...ALL_FORMULAS, signatureEffects: { count: 4, of: 5 } } })
+    expect(result(run('idle', sig), 'income-curve').detail).toMatch(/signatureEffects/)
+  })
+  it('asks only the clicking profiles to exercise Grill Master', () => {
+    const f = facts({ formulas: { ...ALL_FORMULAS, grillMaster: { count: 0, of: 1 } } })
+    expect(result(run('idle', f), 'income-curve').status).toBe('pass')
+    expect(result(run('active', f), 'income-curve').status).toBe('fail')
+  })
+})

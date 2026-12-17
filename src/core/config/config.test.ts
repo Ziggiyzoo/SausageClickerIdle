@@ -28,6 +28,10 @@ describe('createCore validation', () => {
     expect(balance.MILESTONE_LOOKAHEAD).toBe(10)
   })
 
+  it('carries the stall ratio (Story 3.2)', () => {
+    expect(createCore(tinyConfig()).config.balance.STALL_RATIO).toBe(3)
+  })
+
   it('freezes the core and the config at every depth, leaving the input alone', () => {
     const input = tinyConfig()
     const core = createCore(input)
@@ -148,6 +152,8 @@ describe('range classes', () => {
     ['HARNESS_MAX_JUMP', 0],
     ['MILESTONE_LOOKAHEAD', 0],
     ['MILESTONE_LOOKAHEAD', 2.5],
+    ['STALL_RATIO', 1],
+    ['STALL_RATIO', 0.5],
   ] as const)('rejects %s = %s', (key, value) => {
     expect(bad(key, value)).toBe(`balance.${key}`)
   })
@@ -412,7 +418,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('cf6e35d0ee434887')
+    expect(configHash(tinyConfig())).toBe('44979ef2291f3d1a')
   })
 
   it('changes when any value changes', () => {

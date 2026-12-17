@@ -144,6 +144,27 @@ Recorded 2026-12-16, from the owner.
   - Story 2.5: signature effects apply once at level 1000 or more; the threshold is read from the `huge` tier's `every`; `counterStrength` is a multiplier starting at 1 and Epic 4 supplies the base; "doubled" and "halved" are config multipliers; Bun Tray's bonus reaches the click income share but not the flat click part (Bun and Second Griddle compound; watch it in Epic 3).
 - F11 (outbox not sorted by time) and F3 (threading entitlements through `apply`, `step` and the runtime) are deliberately deferred. Decide F11 at the first story that consumes events in order, and F3 at the first story that reads entitlements.
 
+## Deferred from: Story 3.2 (2026-12-16)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
+  summary: A floor for `HARNESS_MAX_JUMP`, or a wall-clock budget for a run, and a floor for `ITEM_COST_GROWTH` near 1 (bundle-cost precision).
+  evidence: A tiny `HARNESS_MAX_JUMP` or a huge horizon now ends in a decision-limit fault (exit 3) rather than hanging, but the limit is in decisions, not seconds. Decide the floors with Story 3.4 when CI sets a time budget.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
+  summary: Producers for the location, region, dividend and move-on stages, and a real three-location scenario.
+  evidence: Their targets are `not-yet-available` and fail only a `--phase-exit` run; Epics 4 and 5 add the producers. Epic 2 retro item 14: income-curve passes now; Bun and Second Griddle compounding (click value x2.68 at level 1000) is for the owner to judge.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
+  summary: `track()` in `sim/run.ts` flags any fall in income, which a timed effect expiring would trigger falsely; and `exercise.ts` assumes the four signature ids and the `huge` tier.
+  evidence: Review (edge-case hunter). No timed effects exist yet; the schema already requires the ids. Revisit with the first timed effect (Epic 4 events).
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
+  summary: Review of PR 34, deferred. (a) The non-decreasing income check has no epsilon and no allowance for a timed effect expiring. (b) A run that stopped early still gets an `incomeCurve` stage: moot, since any early stop now fails the run (Story 3.1 owner decision), so the stage cannot turn a stopped run into a pass. (c) `no-stall` is close to vacuous at the default `--max-sim-days`. (d) `ratioToPrevious` is always null: populate it or drop it. (e) A profile with no target group (`longRun`) passes silently outside an exit run.
+  evidence: (a) revisits with the first timed effect (Epic 4 events), (b) is closed; (c) when Story 3.4 sets a CI cap; (d) when the location stories give stages a comparable predecessor; (e) intended until later regions give `longRun` targets, and an exit run already fails it.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
+  summary: The `move-on-delay` run (a second run with `moveOnDelaySeconds` 0 against a wait of `DOMINANCE_TIME_CAP` at each win) is not built.
+  evidence: Needs locations to wait at, so it moves to Epics 4 and 5 with the other producers. The target is `not-yet-available` and fails an exit run until then. Deliberate deferral, owner decision on PR 34.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
+  summary: Review of PR 34, deferred by owner decision. (a) An exit run can pass with `stall-ratio` unmeasurable (fewer than two comparable stages). (b) No test pins the stage shape a future producer must emit.
+  evidence: (a) Epic 4 should fail an exit run when the stall ratio could not be measured. (b) Epic 4 adds a run-level test that each required stage kind yields a numeric measurement. No code now.
+
 ## Story 3.1 review fixes (PR 33)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-1-harness-cli-over-the-real-core.md` (review item 14)

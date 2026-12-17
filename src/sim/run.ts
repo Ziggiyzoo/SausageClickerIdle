@@ -1,16 +1,14 @@
-import { encodeBig, gte, isFinite, sub, toNumber } from '../core/big/index.ts'
-import { restoreRng } from '../core/index.ts'
+import { encodeBig, gte, isFinite, lt, sub, toNumber } from '../core/big/index.ts'
+import { GRILL_MASTER_ID, drainOutbox, restoreRng } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
+import { probeFormulas } from './exercise.ts'
 import { createPaybackPolicy } from './policy.ts'
+import type { Choice } from './policy.ts'
 import type { Profile } from './profiles.ts'
+import type { Formulas, Stage } from './types.ts'
 
-export type Stage = {
-  readonly kind: string
-  readonly id: string
-  readonly reachedAtSec: number
-  readonly durationSec: number
-  readonly ratioToPrevious: number | null
-}
+export type { Stage }
+
 export type Sample = {
   readonly t: number
   readonly cash: string
@@ -29,7 +27,13 @@ export type RunResult = {
     stoppedEarly: string | null
     // Click batches the core refused (for example a rate-limited bucket); they are not counted in clicks.
     refusedClicks: number
+    // How often each Epic 2 formula was exercised, for the income-curve target (R-14).
+    formulas: Formulas
   }
+  // The run covered its whole window inside the sim-time cap.
+  readonly finished: boolean
+  readonly incomeFinite: boolean
+  readonly incomeNonDecreasing: boolean
   // Why the run stopped early, or null. A fault is exit code 3.
   readonly fault: string | null
 }
@@ -58,15 +62,22 @@ export const findFault = (core: Core, state: GameState): string | null => {
 
 // `endTime` defaults to the income-curve horizon, the one Phase 1 window that exists before the
 // rival does.
-export const runOne = (
-  core: Core,
-  profile: Profile,
-  seed: number,
-  options: { readonly endTime?: number } = {},
-): RunResult => {
+export type RunOptions = {
+  readonly endTime?: number
+  // Stop here if the run is not finished by then (--max-sim-days); the run counts as a stall.
+  readonly maxSimSeconds?: number
+  // Replaces the payback policy; tests use it to prove a broken bot fails the targets.
+  readonly policy?: (state: GameState) => Choice | null
+  readonly maxDecisions?: number
+}
+
+export const runOne = (core: Core, profile: Profile, seed: number, options: RunOptions = {}): RunResult => {
   const { balance } = core.config
-  const endTime = options.endTime ?? balance.INCOME_CURVE_HORIZON_S
-  const policy = createPaybackPolicy(core, profile)
+  const wanted = options.endTime ?? balance.INCOME_CURVE_HORIZON_S
+  const endTime = Math.min(wanted, options.maxSimSeconds ?? Infinity)
+  const finished = endTime === wanted
+  const maxDecisions = options.maxDecisions ?? MAX_DECISIONS
+  const policy = options.policy ?? createPaybackPolicy(core, profile)
   const ctx = { entitlements: new Set<string>() }
   const effectiveCps = Math.min(profile.clicksPerSecond, balance.CLICK_CAP)
 
@@ -80,6 +91,10 @@ export const runOne = (
   let refusedClicks = 0
   let nextSample = 1
   let stoppedEarly: string | null = null
+  let milestones = 0
+  let lastIncome = core.derive(state, ctx).incomePerSecond
+  let incomeNonDecreasing = true
+  let incomeFinite = true
 
   const sample = () => {
     const d = core.derive(state, ctx)
@@ -94,6 +109,17 @@ export const runOne = (
     if (state.time < nextSample) return
     sample()
     while (nextSample <= state.time) nextSample *= 10 ** (1 / SAMPLES_PER_DECADE)
+  }
+
+  // Milestone events are counted as they are emitted; income is checked after every change.
+  const track = () => {
+    const drained = drainOutbox(state)
+    state = drained.state
+    for (const e of drained.events) if (e.type === 'milestone') milestones++
+    const income = core.derive(state, ctx).incomePerSecond
+    if (!isFinite(income)) incomeFinite = false
+    else if (lt(income, lastIncome)) incomeNonDecreasing = false
+    lastIncome = income
   }
 
   // Step exactly dt, then dispatch the clicks the profile makes in that window through the real
@@ -114,13 +140,14 @@ export const runOne = (
       }
       left -= part
     }
+    track()
     sampleDue()
   }
 
   sample()
   let fault: string | null = null
   while (state.time < endTime) {
-    if (++decisions > MAX_DECISIONS) {
+    if (++decisions > maxDecisions) {
       fault = 'decision limit reached without finishing'
       break
     }
@@ -136,6 +163,7 @@ export const runOne = (
         break
       }
       state = next
+      track()
       purchases[choice.item] = (purchases[choice.item] ?? 0) + 1
       if (stages.length === 0)
         stages.push({
@@ -180,16 +208,41 @@ export const runOne = (
     // Nothing left to buy or earn: let the clock run out so every run covers the same window,
     // in capped hops while boundaries are pending.
     while (state.time < endTime) {
+      if (++decisions > maxDecisions) {
+        fault = 'decision limit reached without finishing'
+        break
+      }
       const dt = jumpLength(endTime - state.time, state.boundaries.length > 0, balance.HARNESS_MAX_JUMP)
       advance(state.time + dt > state.time ? dt : endTime - state.time)
+      fault = findFault(core, state)
+      if (fault !== null) break
     }
-    fault = findFault(core, state)
   }
   if (samples[samples.length - 1]!.t !== state.time) sample()
+  if (fault === null && finished)
+    stages.push({
+      kind: 'incomeCurve',
+      id: 'income-curve',
+      reachedAtSec: endTime,
+      durationSec: endTime,
+      ratioToPrevious: null,
+    })
+  const bought = Object.entries(purchases)
+  const probe = probeFormulas(core)
+  const formulas: Formulas = {
+    items: { count: bought.filter(([id]) => id !== GRILL_MASTER_ID).reduce((n, [, c]) => n + c, 0), of: 1 },
+    grillMaster: { count: purchases[GRILL_MASTER_ID] ?? 0, of: 1 },
+    milestones: { count: milestones, of: 1 },
+    ...probe,
+  }
   return {
     stages,
     samples,
-    stats: { decisions, purchases, clicks: state.clicks, endTime: state.time, stoppedEarly, refusedClicks },
+    stats: { decisions, purchases, clicks: state.clicks, endTime: state.time, stoppedEarly, refusedClicks, formulas },
+    // An early stop is a failed run (Story 3.1), so it never counts as finished.
+    finished: finished && stoppedEarly === null,
+    incomeFinite,
+    incomeNonDecreasing,
     fault,
   }
 }
