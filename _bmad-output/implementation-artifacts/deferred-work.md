@@ -223,3 +223,9 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same (item 17)
   summary: Smaller gaps. The determinism check is weak until the bot draws from the RNG; the policy rebuilds the next-level cost instead of using `derive`; `meta.node` is the full version string; the `--max-sim-days` unknown-flag message; no `toMarkdown([])` test; `report.test.ts` hard-codes the column count 11.
   evidence: Low risk; pick up in Story 3.2.
+
+## Epic 3 code review
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-debug-grant-e2e-check.md`
+  summary: `src/sim/run.ts:160` calls `core.apply(buy)` without the runtime's `finishPending` step (`src/runtime/runtime.ts:185`, called before `core.apply` in `dispatch`, line 198), so once `state.pending > 0` the harness models a different clock than the runtime.
+  evidence: Only boundaries (customers, events) can leave `state.pending > 0` and none exist until Epic 4. The Epic 4 story that introduces boundaries must add a criterion for it, next to the F8/F9 criteria in `_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md` (PR #37).
