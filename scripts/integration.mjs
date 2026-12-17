@@ -3,33 +3,24 @@
 // Build gates the rest; smoke, e2e and the harness all run so one run shows every failure.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync } from 'node:fs'
+import { ciSimArgs } from './ci-sim-args.mjs'
 
 // shell on Windows because npm is npm.cmd there; arguments are fixed literals.
 const run = (cmd, args) => spawnSync(cmd, args, { stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1
 
 let rc = run('npm', ['run', 'build'])
 if (rc === 0) {
+  // `make lint` scans a fresh production rebuild; this scans the dist/ that was just built.
+  rc = run('node', ['scripts/check-release-bundle.mjs', 'dist']) || rc
   rc = run('node', ['scripts/smoke.mjs']) || rc
   rc = run('npm', ['run', 'test:e2e']) || rc
 
   // The harness gates (Story 3.4). `--out` does not create the folder.
   mkdirSync('reports', { recursive: true })
-  // A stale local report must never be compared when the harness fails before writing one.
+  // A stale local report must never be compared or uploaded when the harness fails before writing one.
   rmSync('reports/report.json', { force: true })
-  const sim = [
-    'src/sim/cli.ts',
-    'run',
-    '--phase',
-    '1',
-    '--profile',
-    'idle,active,baseline',
-    '--seeds',
-    '1-5',
-    '--out',
-    'reports/report.json',
-    '--md',
-    'reports/report.md',
-  ]
+  rmSync('reports/report.md', { force: true })
+  const sim = ciSimArgs({ out: 'reports/report.json', md: 'reports/report.md' })
   // --summary needs GITHUB_STEP_SUMMARY, which only Actions sets; locally the Markdown report is enough.
   if (process.env.GITHUB_STEP_SUMMARY) sim.push('--summary')
   const simRc = run('node', sim)

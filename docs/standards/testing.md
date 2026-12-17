@@ -43,6 +43,23 @@ A product whose architecture records that it has no database may define
   approves the exception in the PR that defines the targets.
 
 The golden balance report is a snapshot; regenerate it after an accepted balance change with `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5 --out tests/fixtures/reports/phase1.json`.
+The CI arguments live in `scripts/ci-sim-args.mjs`; `scripts/integration.mjs` and the golden test use it, and a test fails if this paragraph stops matching it.
+`make unit` compares the golden with a fresh run: decisions, clicks, last-sample income, first purchase, each target's status and `actual`, and the verdict, as well as the config hash. Pacing drift with an unchanged config fails there.
+
+## What the Phase 1 integration gate asserts today
+
+The harness step of `make integration` runs the `idle`, `active` and `baseline` profiles and fails on:
+
+- income that is not finite, or that decreases (the income-curve target);
+- a first purchase later than its bound;
+- a Phase 1 formula group that the run did not exercise (items, Grill Master, milestones, click cap, signature effects);
+- a run that stops early or does not finish within `--max-sim-days` (`no-stall`; with a 3,600 s horizon under the 14-day cap, only an early stop can fail it today).
+
+It does not validate balance as a whole. Six of the eight Phase 1 targets are `not-yet-available` (`first-location-win`, `first-region-complete`, `stall-ratio`, `dividend-band`, `location-attainable`, `milestone-1000-reachable`) and `move-on-delay` is `n/a`, because no location or region stage exists yet. CI does not pass `--phase-exit`, so those never fail it. They start to count when Epics 4 and 5 add the stages, and `--phase-exit` should be switched on then. A green `integration` check means the checks above held, not that pacing is right.
+
+`baseline` is `active` with no ads and no entitlements. Neither exists yet, so its report equals `active` row for row. When ads or entitlements land, the two should diverge, and a test should then pin the difference as deliberate.
+
+Seeds change nothing until customers or events consume the RNG, so seeds 1 to 5 give identical reports today (five runs for one result). The golden test asserts this, and re-runs seed 1 only. How many seeds CI runs is the owner's decision.
 
 ## Databases in CI
 

@@ -2,7 +2,7 @@
 title: 'Story 3.1: Harness CLI over the real core'
 type: 'feature'
 created: '2026-12-16'
-status: 'in-review'
+status: 'done'
 baseline_commit: 'a6a4c447b727da1b3998e711974ee9770c4cbf18'
 route: 'dispatch'
 review_loop_iteration: 0

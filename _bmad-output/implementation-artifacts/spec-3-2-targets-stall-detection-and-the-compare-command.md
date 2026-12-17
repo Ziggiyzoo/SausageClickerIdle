@@ -2,7 +2,7 @@
 title: 'Story 3.2: Targets, stall detection and the compare command'
 type: 'feature'
 created: '2026-12-16'
-status: 'in-review'
+status: 'done'
 baseline_commit: '8db5b9f39d8b588f66294e48d0cb841e8422c319'
 route: 'dispatch'
 review_loop_iteration: 1

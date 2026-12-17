@@ -69,6 +69,24 @@ describe('report', () => {
     expect(toMarkdown([{ ...report(), verdict: 'fail' }])).toContain('Overall verdict: fail')
   })
 
+  it('reports an early stop as the cause of the no-stall failure', () => {
+    const base = runOne(core, PROFILES.active!, 2, { endTime: 300 })
+    const report = buildReport({
+      core,
+      profile: PROFILES.active!,
+      seed: 2,
+      phase: 1,
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+      result: { ...base, finished: false, stats: { ...base.stats, stoppedEarly: 'no eligible purchase' } },
+    })
+    const detail = report.targets.find((t) => t.id === 'no-stall')?.detail
+    expect(detail).toContain('no eligible purchase')
+    expect(detail).not.toContain('--max-sim-days')
+  })
+
   it('fails a run that stopped early and states the reason as a failure', () => {
     const base = runOne(core, PROFILES.active!, 2, { endTime: 300 })
     const input = {

@@ -12,6 +12,8 @@ import type { GameState } from './state/types.ts'
 export {
   ConfigError,
   GRILL_MASTER_ID,
+  SIGNATURE_ITEM_IDS,
+  SIGNATURE_ITEMS,
   applyOverrides,
   configHash,
   parseOverridePairs,
