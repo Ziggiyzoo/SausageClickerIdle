@@ -43,7 +43,9 @@ require('node:fs').appendFileSync(${JSON.stringify(log)}, step + '\\n')
 if (step === 'sim' || step === 'compare') require('node:fs').appendFileSync(${JSON.stringify(log + '.args')}, a + '\\n')
 // failStep is 'step' or 'step:code'; the code lets a test mimic the harness's exit 2 and 3.
 const [failName, failCode] = ${JSON.stringify(failStep)}.split(':')
-process.exit(step === failName ? Number(failCode ?? 1) : 0)
+const code = failCode === undefined ? 1 : parseInt(failCode, 10)
+if (Number.isNaN(code)) throw new Error('malformed failStep: ' + ${JSON.stringify(failStep)})
+process.exit(step === failName ? code : 0)
 `,
   )
   for (const name of ['npm', 'npx', 'node']) {
@@ -78,17 +80,34 @@ function readCalls(log: string) {
 }
 
 // Runs a repo script directly, or through make when `via` is 'make'.
-function run(script: 'integration' | 'lint', failStep = '', via: 'node' | 'make' = 'node') {
+function run(
+  script: 'integration' | 'lint',
+  failStep = '',
+  via: 'node' | 'make' = 'node',
+  prepare?: (cwd: string) => void,
+) {
   const { env, log } = withShims(failStep)
   // process.execPath, not `node`: the shim named `node` is first on PATH.
-  const [cmd, args] = via === 'make' ? ['make', [script]] : [process.execPath, [`scripts/${script}.mjs`]]
+  // The node route runs in a temp cwd, so the reports/ folder the script makes is not left in the repo.
+  const cwd = via === 'make' ? process.cwd() : mkdtempSync(join(tmpdir(), 'make-cwd-'))
+  if (via !== 'make') dirs.push(cwd)
+  prepare?.(cwd)
+  const [cmd, args] =
+    via === 'make' ? ['make', [script]] : [process.execPath, [join(process.cwd(), 'scripts', `${script}.mjs`)]]
   const result = spawnSync(cmd, args, {
-    cwd: process.cwd(),
+    cwd,
     env,
     encoding: 'utf8',
   })
   if (result.error) throw result.error
-  return { status: result.status, calls: readCalls(log), args: readArgs(log), stdout: result.stdout }
+  return {
+    status: result.status,
+    calls: readCalls(log),
+    args: readArgs(log),
+    stdout: result.stdout,
+    stderr: result.stderr,
+    cwd,
+  }
 }
 
 const integration = (failStep = '') => run('integration', failStep)
@@ -159,6 +178,31 @@ describe('make integration', () => {
     const r = integration('compare')
     expect(r.calls).toEqual(ALL)
     expect(r.status).toBe(0)
+  })
+
+  it('warns visibly when the compare exits non-zero, without changing the exit status', () => {
+    const r = integration('compare:2')
+    expect(r.status).toBe(0)
+    expect(r.stderr).toContain('compare exited 2; the golden report may be missing or invalid')
+  })
+
+  it('does not warn when the compare succeeds', () => {
+    expect(integration().stderr).not.toContain('compare exited')
+  })
+
+  it.each(['sim:2', 'sim:3'])('removes a stale reports/report.json before the harness runs (%s)', (fail) => {
+    const r = run('integration', fail, 'node', (cwd) => {
+      mkdirSync(join(cwd, 'reports'))
+      writeFileSync(join(cwd, 'reports', 'report.json'), '{"stale":true}')
+    })
+    expect(r.calls).not.toContain('compare')
+    expect(existsSync(join(r.cwd, 'reports', 'report.json'))).toBe(false)
+  })
+
+  it('rejects a malformed shim failStep, so a typo cannot pass vacuously', () => {
+    const r = integration('sim:x')
+    expect(r.status).not.toBe(0)
+    expect(r.calls).toEqual(['build'])
   })
 
   it('exits non-zero when the build fails, and runs nothing after it', () => {

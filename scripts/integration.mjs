@@ -2,7 +2,7 @@
 // on Windows and Linux and can be tested without `make` or `sh`.
 // Build gates the rest; smoke, e2e and the harness all run so one run shows every failure.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
+import { mkdirSync, rmSync } from 'node:fs'
 
 // shell on Windows because npm is npm.cmd there; arguments are fixed literals.
 const run = (cmd, args) => spawnSync(cmd, args, { stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1
@@ -14,6 +14,8 @@ if (rc === 0) {
 
   // The harness gates (Story 3.4). `--out` does not create the folder.
   mkdirSync('reports', { recursive: true })
+  // A stale local report must never be compared when the harness fails before writing one.
+  rmSync('reports/report.json', { force: true })
   const sim = [
     'src/sim/cli.ts',
     'run',
@@ -35,7 +37,13 @@ if (rc === 0) {
 
   // Information only, never gates: exit 1 still wrote a report worth comparing; 2 and 3 did not.
   if (simRc <= 1) {
-    run('node', ['src/sim/cli.ts', 'compare', 'tests/fixtures/reports/phase1.json', 'reports/report.json'])
+    const compareRc = run('node', [
+      'src/sim/cli.ts',
+      'compare',
+      'tests/fixtures/reports/phase1.json',
+      'reports/report.json',
+    ])
+    if (compareRc !== 0) console.warn(`compare exited ${compareRc}; the golden report may be missing or invalid`)
   }
 }
 process.exit(rc === 0 ? 0 : 1)
