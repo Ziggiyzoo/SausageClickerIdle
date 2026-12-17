@@ -111,7 +111,7 @@ Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Sourc
 - NFR7 (determinism): the same seed, config and actions give an identical state; the harness self-checks determinism. [Architecture 12, 13]
 - NFR8 (privacy): no backend, accounts, telemetry or network calls after load. [Out of Scope]
 - NFR9 (balance): the non-paying, ad-free baseline profile meets every target. [Success Metrics]
-- NFR10 (balance): targets are first location win in the active profile's range, first region complete range, stall ratio at most 3× the previous comparable stage, dividends 10–40% of income in the middle third of a region (targets in `data/targets/`, placeholders until test design with the owner). [Number Balancing]
+- NFR10 (balance): targets are first location win in the active profile's range, first region complete range, stall ratio at most 3× the previous comparable stage, dividends 10–40% of income across every location of a region except its first and last (D21) (targets in `data/targets/`, placeholders until test design with the owner). [Number Balancing]
 - NFR11 (testing): Vitest for core, Playwright for end-to-end, the harness in CI; ATDD per `AGENTS.md`. [Technical Specifications; `docs/standards/testing.md`]
 - NFR12 (portability): avoid APIs that break inside a Capacitor WebView. [Technical Specifications]
 - NFR13 (language): UK English in prose, American English in code. [`AGENTS.md`]
@@ -1201,7 +1201,7 @@ So that dividends stay worth buying at any scale.
 
 **Given** the dividend-band target
 **When** the harness runs the `idle`, `active` and `baseline` profiles
-**Then** dividends are 10 to 40% of total income across the middle third of a region's locations (values in `data/targets/phase1.ts`) and the run passes
+**Then** dividends are 10 to 40% of total income across every location of a region except its first and last (D21) (values in `data/targets/phase1.ts`) and the run passes
 **And** the stall rule and the Epic 4 targets still pass
 
 ### Story 5.3: Shares from conquered locations ⚖

@@ -517,7 +517,7 @@ Built in Story 3.2 as `reportVersion` 2: `targets` carry `nominal`, `effective`,
 
 ### 13.6 Pass/fail and CI
 
-Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder until test design with the owner), each a typed rule: a range, a ratio limit (stall detection: stage duration at most 3x the previous comparable stage) or a band over a window (dividends 10 to 40% across the middle third of a region). A run that exceeds `--max-sim-days` fails with the stall rule (`no-stall`). The stall ratio is the balance key `STALL_RATIO`, which `phase1.ts` reads for the `stall-ratio` target. One `TOLERANCE` (0.10, relative) widens each bound outwards at evaluation. The effective stall limit is therefore `STALL_RATIO` x 1.1 = 3.3 (Story 3.3 shows the limit, nominal and effective, in the report).
+Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder until test design with the owner), each a typed rule: a range, a ratio limit (stall detection: stage duration at most 3x the previous comparable stage) or a band over a window (dividends 10 to 40% across every location of a region except its first and last, D21). A run that exceeds `--max-sim-days` fails with the stall rule (`no-stall`). The stall ratio is the balance key `STALL_RATIO`, which `phase1.ts` reads for the `stall-ratio` target. One `TOLERANCE` (0.10, relative) widens each bound outwards at evaluation. The effective stall limit is therefore `STALL_RATIO` x 1.1 = 3.3 (the report shows the nominal and effective limit).
 
 Balance keys the targets read, so an override (`--set`) changes the target and the report prints the bound that was applied:
 

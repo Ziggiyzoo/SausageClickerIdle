@@ -123,6 +123,7 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
     requiredFormulas: { active: [...ALL_FORMULAS, 'grillMaster'], idle: ALL_FORMULAS },
   },
   {
+    // Covers the idle profile only (D23): the other profiles carry no attainability bound.
     id: 'location-attainable',
     description: 'Each location is won within LOCATION_MAX_SECONDS of arriving (D23, placeholder)',
     unit: 's',

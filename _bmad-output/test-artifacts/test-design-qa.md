@@ -92,7 +92,7 @@ Runs per PR on seeds 1 to 5 with the other targets. If dominance ever pays more 
 
 | Target ID | Definition | Status |
 |---|---|---|
-| `milestone-1000-reachable` | The cheapest item (Bun Tray) reaches level 1000 in a late location of a long multi-location run: `longRun` plays `active`, moves on at the win threshold (delay 0) through every available location, up to `--max-sim-days 14` | **`not-yet-available` in Phase 1.** Region 1 has four locations and no permanent tree, so the stage cannot be produced. `requiredAtPhase1Exit` is false for it. |
+| `milestone-1000-reachable` | The cheapest item (Bun Tray) reaches level 1000 in a late location of a long multi-location run: `longRun` plays `active`, moves on at the win threshold (delay 0) through every available location, up to `--max-sim-days 14` | **`not-yet-available` in Phase 1.** Region 1 has four locations and no permanent tree, so the stage cannot be produced. The row appears on the `idle` and `active` profiles; `longRun` carries no targets in Phase 1 (owner decision), so it shows nothing there. `requiredAtPhase1Exit` is false for it. |
 
 Owner decision: keep the target, measure it in a long multi-location run, because staying put must stay hard. It becomes live when later regions and the permanent tree exist (Phase 2 and 3). It is a tracked risk (R-02), not a Phase 1 gate. It is not disabled or weakened. Nothing runs it until the harness can produce the stage, and the stage list is data-driven for this reason.
 
@@ -121,7 +121,7 @@ Evidence for the failure, from the placeholders (Bun Tray, cumulative cost and m
 |---|---|---|
 | B-1 | Resolved: equivalence test uses a second core with `RIVAL_GROWTH * RIVAL_OFFLINE_RATE`; no production hook | Story 6.1 |
 | B-2 | Resolved: dividends are a separate line, not part of `currentLocationIncome` | Story 5.1 |
-| B-3 | Resolved: `longRun` is `active`, moves on at the win threshold, plays through every available location, up to 14 days | Story 3.2 |
+| B-3 | Resolved: `longRun` is `active`, moves on at the win threshold, plays through every available location, up to 14 days; it carries no targets in Phase 1, and the `milestone-1000-reachable` row is `not-yet-available` on `idle` and `active` until the producer exists | Story 3.2 |
 
 **Test infrastructure to build once, early (Epic 1 and 3):**
 
@@ -146,7 +146,7 @@ See `test-design-architecture.md` for the full register. High priority (score 6 
 
 ## Exit criteria (Phase 1, from the phase map)
 
-- Harness passes for idle, active and baseline on seeds 1 to 5, including `move-on-delay`. `milestone-1000-reachable` is `not-yet-available` and is tracked under R-02.
+- Harness passes for idle, active and baseline on seeds 1 to 5; `move-on-delay` is `not-yet-available` until its producer exists. `milestone-1000-reachable` is `not-yet-available` and is tracked under R-02.
 - All unit and end-to-end tests pass; save round-trip and migration tests pass.
 - No P0 or P1 test failing, skipped or disabled.
 - axe: zero violations on every Phase 1 tab (matches Stories 10.2, 10.3 and 10.6); keyboard-only run reaches Move on.

@@ -161,3 +161,6 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: The `move-on-delay` run (a second run with `moveOnDelaySeconds` 0 against a wait of `DOMINANCE_TIME_CAP` at each win) is not built.
   evidence: Needs locations to wait at, so it moves to Epics 4 and 5 with the other producers. The target is `not-yet-available` and fails an exit run until then. Deliberate deferral, owner decision on PR 34.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
+  summary: Review of PR 34, deferred by owner decision. (a) An exit run can pass with `stall-ratio` unmeasurable (fewer than two comparable stages). (b) No test pins the stage shape a future producer must emit.
+  evidence: (a) Epic 4 should fail an exit run when the stall ratio could not be measured. (b) Epic 4 adds a run-level test that each required stage kind yields a numeric measurement. No code now.
