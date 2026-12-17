@@ -70,15 +70,25 @@ context: []
 - `configHash` pin in `config.test.ts` changed deliberately (two new balance keys).
 - `npm run sim -- --profile idle,active --seeds 1-5 --phase 1`: exit 0 in about 4 s. Each run covers `INCOME_CURVE_HORIZON_S` (3600 s): idle ends at 6.3e4 income/s, active at 4.0e5/s with 28,800 counted clicks (8 per s, under the cap). Seeds give identical results because nothing draws from the rng yet.
 - Policy trap: the bot's target cost must be `base * growth^level` exactly as `derive` computes it; a geometric-series figure differed by a float and the core refused the buy.
-- Simplest readings taken, owner to confirm:
-  1. No targets exist until Story 3.2, so every completed run is `pass`; reports say so and carry `targets: []`.
+- Simplest readings taken; the owner answered all five questions on PR 33 (below):
+  1. No targets exist until Story 3.2, so a run that completes with finite state and does not stop early is `pass`; reports say so and carry `targets: []`.
   2. A run covers `INCOME_CURVE_HORIZON_S`; `--max-sim-days` is Story 3.2's (stall rule), so the flag is rejected for now.
   3. `HARNESS_MAX_JUMP` (5) and `MILESTONE_LOOKAHEAD` (10) are new balance keys with placeholder values.
   4. "Customers or events are possible" is read as "boundaries are pending in state"; none can exist yet.
   5. `--out` writes a JSON array of per-run reports; `gameVersion` is `package.json` version, `0.0.0` while it has none; `meta.startedAt` is omitted so reports compare whole.
   6. `baseline` profile is not shipped (identical to `active` today); CI-sized runs and adding the sim to `make integration` are Story 3.4's. CI Change needed: none in this PR; Story 3.4 adds the step.
 
+## Owner Decisions (PR 33)
+
+1. Early stops are failures. Any `stoppedEarly` run ("no eligible purchase", "income is zero", "jump below clock resolution") has verdict `fail` and the CLI exits 1. Verdict semantics: `pass` means the run completed with finite state AND did not stop early. The reason is in the report (`failures: ["stopped early: <reason>"]`, the `stats.stoppedEarly` field, a Markdown `## Failures` section) and on stderr (`sim: fail: ...`). Exit 3 (fault, non-finite state, failed determinism check) still wins over exit 1; exit 2 is usage. Applied.
+2. "Customers or events possible" as `boundaries.length > 0` is accepted. No change.
+3. Exit 1 reachable only through the test seam (`verdictOf`) is accepted until Story 3.2 adds real targets. No change.
+4. The determinism self-check on the first seed of each profile stays as built. No change.
+5. No schema floor for `ITEM_COST_GROWTH`. No change.
+
 ## Spec Change Log
+
+- Owner decision 1 changed the early-stop behaviour from warn-and-exit-0 to fail-and-exit-1 (`report.ts` `buildReport`, `cli.ts`, tests in `report.test.ts`, `cli.test.ts`).
 
 ## Review Triage Log
 
@@ -86,7 +96,7 @@ Review ran three independent subagent layers (blind hunter, edge-case hunter, ve
 
 | Finding | Verdict | Route | Evidence |
 |---|---|---|---|
-| Early stop (nothing to buy, zero income) reported as plain pass | medium | patched | `stats.stoppedEarly`, shown in Markdown; test |
+| Early stop (nothing to buy, zero income) reported as plain pass | medium | patched, then made a failure by owner decision 1 | `stats.stoppedEarly`, `failures`, verdict `fail`, exit 1; tests |
 | Non-finite wait, or a jump below clock resolution, spins to the decision limit | medium | patched | fault and finish-run guards in `run.ts` |
 | Fast-forward ignored the jump cap with boundaries pending | low | patched | capped hops |
 | Click batch slicing untested | medium | patched | 2.5e5 s test; red when slicing is removed |

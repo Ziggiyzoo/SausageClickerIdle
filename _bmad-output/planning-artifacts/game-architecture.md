@@ -498,10 +498,12 @@ Shipped: `longAbsence` (an active session, then 3 days away, then active again; 
   "samples": [ { "t", "cash": "1e12", "shares", "dimCurrency", "income", "dividendShare": 0.23 } ],
   "targets": [ { "id": "first-location-win", "description", "expect": { "min": 300, "max": 900 },
                  "actual": 612, "unit": "s", "pass": true } ],
+  "failures": [ "stopped early: income is zero" ],
   "verdict": "pass|fail"
 }
 ```
 `samples` are logarithmically spaced (a day of play stays under about 500 points). Big values are `encodeBig` strings.
+`failures` lists the reasons a run is `fail` that are not a target: today, a run that stopped buying early (Story 3.1 owner decision; the run also exits 1).
 
 ### 13.6 Pass/fail and CI
 
@@ -510,7 +512,7 @@ Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder u
 | Exit code | Meaning |
 |---|---|
 | 0 | every target passed for every profile and seed |
-| 1 | at least one target failed (the report says which) |
+| 1 | at least one target failed, or a run stopped buying early (the report says which) |
 | 2 | usage or config error (bad flag, invalid override, schema failure) |
 | 3 | harness fault (exception, non-finite value in state, determinism self-check failed) |
 
