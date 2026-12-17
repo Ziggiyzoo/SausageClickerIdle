@@ -15,7 +15,7 @@
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "depcruise": "depcruise src --config .dependency-cruiser.cjs",
-    "check:release-bundle": "sh scripts/check-release-bundle.sh",
+    "check:release-bundle": "node scripts/check-release-bundle.mjs",
     "smoke": "node scripts/smoke.mjs",
     "lint": "make lint",
     "preview": "vite preview"

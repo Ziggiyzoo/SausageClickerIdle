@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'preact/hooks'
 import { parseCash, parseNumber } from './parse.ts'
 import type { DebugHooks, Store } from '../runtime/index.ts'
 
-// A string inside this module only. scripts/check-release-bundle.sh fails a production build that
+// A string inside this module only. scripts/check-release-bundle.mjs fails a production build that
 // contains it, which proves the panel was tree-shaken out (architecture 10).
 export const SENTINEL = '__SC_DEBUG_PANEL__'
 

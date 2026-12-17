@@ -123,7 +123,7 @@ describe('runtime debug hooks', () => {
     expect(names.filter((n) => /debug|skip|grant/i.test(n))).toEqual([])
   })
 
-  it('carry the hooks marker that scripts/check-release-bundle.sh looks for', () => {
+  it('carry the hooks marker that scripts/check-release-bundle.mjs looks for', () => {
     expect(hooksOf(setup().runtime).marker).toBe('__SC_DEBUG_HOOKS__')
   })
 

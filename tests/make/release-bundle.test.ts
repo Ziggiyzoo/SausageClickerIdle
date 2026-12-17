@@ -15,9 +15,10 @@ const bundle = (files: Record<string, string>) => {
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, name), text)
   return dir
 }
-const check = (dir: string) => spawnSync('sh', ['scripts/check-release-bundle.sh', dir], { encoding: 'utf8' })
+const check = (dir: string) =>
+  spawnSync(process.execPath, ['scripts/check-release-bundle.mjs', dir], { encoding: 'utf8' })
 
-describe('scripts/check-release-bundle.sh', () => {
+describe('scripts/check-release-bundle.mjs', () => {
   it('passes a bundle without the sentinel', () => {
     const r = check(bundle({ 'index.html': '<html></html>', 'assets/app.js': 'console.log(1)' }))
     expect(r.status).toBe(0)

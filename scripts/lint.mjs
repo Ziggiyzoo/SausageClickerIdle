@@ -13,7 +13,7 @@ const run = (args) => {
 }
 
 // Builds for production and fails if the debug panel's sentinel is in the output (Story 3.3).
-// Through an npm script so it runs the same way everywhere; the script itself needs `sh`.
+// Through an npm script so it runs the same way everywhere; the script is Node, so no `sh`.
 const runNpm = (args) => {
   const r = spawnSync('npm', args, { stdio: 'inherit', shell: process.platform === 'win32' })
   if (r.error) console.error(`lint: could not run npm ${args[0]}: ${r.error.message}`)

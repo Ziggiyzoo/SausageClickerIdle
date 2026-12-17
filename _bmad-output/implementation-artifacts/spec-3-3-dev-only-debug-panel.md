@@ -42,7 +42,7 @@ context: []
 - `src/runtime/runtime.ts` -- `debugHooks` (`skip`, `grantCash`, `setLevel`) behind `__DEBUG__`; each marks `debugUsed`.
 - `src/debug/` -- `DebugPanel.tsx` (UI, sentinel), `index.ts` (`mountDebugPanel`).
 - `src/app/main.ts` -- `if (__DEBUG__)` dynamic import. `vite.config.ts` -- `define`. `src/env.d.ts` -- the global.
-- `scripts/check-release-bundle.sh`, `scripts/lint.mjs` -- bundle check, run by `make lint`.
+- `scripts/check-release-bundle.mjs`, `scripts/lint.mjs` -- bundle check, run by `make lint`.
 - `tests/e2e/debug.spec.ts` -- panel in the e2e (debug) build.
 
 ## Tasks & Acceptance
@@ -61,9 +61,9 @@ context: []
 - Red runs (ATDD): `state.test.ts` (new `debugUsed` key and saved field) and `src/app/debug.test.ts` failed first (`debugHooks` and `debugUsed` undefined, then `__DEBUG__` not defined until `vitest.config.ts` defined it). `tests/make/release-bundle.test.ts` failed with the script missing; `tests/make/targets.test.ts` failed with the new `bundle` check missing from `make lint`. The e2e spec was written after the panel and passed at once, so it was mutation-checked: disabling the mount in `main.ts` failed 5 of 5 desktop tests; making the hooks unconditional failed the flag-off test. Both mutations were reverted.
 - Positive control for the release check: `vite build --mode e2e` puts `__SC_DEBUG_PANEL__` in a separate `debug-*.js` chunk; `--mode production` has no such chunk and no `grantCash` or `settleOffline` text, so the dynamic import and the hooks are tree-shaken.
 - `debugUsed` is plain data in `GameState` (and `serializeState`); the only code that sets it is in `runtime`. A debug action settles to now, changes state, bumps `revision` and publishes at once. Skip runs `core.step` then clears `pending`.
-- Decisions the epic leaves open, simplest reading taken, owner to confirm:
-  1. `scripts/check-release-bundle.sh` needs `sh`. `make lint` reaches it through `npm run check:release-bundle`; Windows needs Git's `sh` (the repo's other gates are Node scripts for portability). The script builds into a temp folder, so `dist/` is untouched.
-  2. "Set item level" includes Grill Master (id `grill-master`) as well as the eight items; levels are whole numbers from 0 to `MAX_DEBUG_LEVEL` (1e6); skip seconds are 0 to `MAX_DEBUG_SKIP_SECONDS` (1e9); the Cash exponent is capped at 6 digits. Owner to confirm caps versus unbounded.
+- Decisions the epic left open. The owner reviewed them: item 1 was changed; the rest are accepted as written (caps, session-only `debugUsed` until Story 7.1, no boundary or milestone re-derivation by `setLevel` or `grantCash`, Grill Master in Set item level, plain or exponent Cash, no `replaceState`, automated text-spacing check, 44 px radios). Only the axe-core dependency is still open:
+  1. DECIDED (owner): `scripts/check-release-bundle.mjs` is a Node script (ported from a `sh` script) so `make lint` and Windows contributors need no `sh`. `make lint` reaches it through `npm run check:release-bundle`. It builds into a temp folder, so `dist/` is untouched.
+  2. "Set item level" includes Grill Master (id `grill-master`) as well as the eight items; levels are whole numbers from 0 to `MAX_DEBUG_LEVEL` (1e6); skip seconds are 0 to `MAX_DEBUG_SKIP_SECONDS` (1e9); the Cash exponent is capped at 6 digits.
   3. Grant Cash takes a plain or exponent number (`5000`, `1e9`); skip takes any finite seconds of 0 or more.
   4. Hooks are `skip(seconds, mode)`, `grantCash`, `setLevel`; the architecture's `replaceState` was not built (nothing needs it). Reset `highWater` has no hook yet: Epic 6 and 7 add `highWater`.
   5. The panel sits below the app and the strip above it, in normal flow (no overlay), and uses inline styles plus one `<style>` rule for the 3 px focus ring.
@@ -94,7 +94,7 @@ Three independent reviewers ran (blind hunter, edge case hunter, verification ga
 
 Items fixed: hooks marker and two-marker bundle check; 44 px radio targets (label `minHeight`); `noValidate` on all forms with e2e for `-1` and `1.5`; `debugUsed` marked before stepping and published in a `finally`; bounds; status text remounted per action and naming the item; `radiogroup` "Skip mode"; stronger keyboard e2e (3 px focus ring, level asserted via the probe's `grillMaster`); automated 1.4.12 text-spacing e2e; decimal-only `parseNumber` with `badInput` ("not a valid number"); `skip` rejects unknown modes; hooks refuse once the runtime is not running; `setLevel(id, 0)` deletes the entry; a source test that `src/core` has no debug code besides `debugUsed`; script uses `npx --no-install`, traps INT/TERM/HUP, scans `.js` and `.mjs` with `find -L`/`grep -R`; mount guard, effect resync, disabled Set level with no item, visible "DEBUG PANEL FAILED" banner (e2e by aborting the chunk).
 
-- The no-argument (build) path of `check-release-bundle.sh` runs in CI through `make lint` (`npm run check:release-bundle`); the fixture tests cover the folder-argument path.
-- Not re-derived after a level or Cash jump: `boundaries` and `clickTokenAt` (and milestone state) are not recomputed by `setLevel` or `grantCash`. Debug-only; owner to confirm whether they should be.
+- (Now Node.) The no-argument (build) path of `check-release-bundle.mjs` runs in CI through `make lint` (`npm run check:release-bundle`); the fixture tests cover the folder-argument path.
+- Not re-derived after a level or Cash jump: `boundaries` and `clickTokenAt` (and milestone state) are not recomputed by `setLevel` or `grantCash`. Debug-only; accepted by the owner as dev-tool behaviour.
 - The mount guard in `src/debug/index.ts` has no automated test (no DOM environment in vitest); the e2e asserts exactly one panel.
-- Deferred: `debugUsed` loader (older saves load false; Story 7.1); axe-core (new dependency); porting the bundle check to Node; double `revision` bump on skip.
+- Deferred: `debugUsed` loader (older saves load false; Story 7.1); axe-core (new dependency; the one open owner question); double `revision` bump on skip.

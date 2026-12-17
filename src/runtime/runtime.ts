@@ -21,7 +21,7 @@ export type RuntimeDeps = {
 // Dev builds only (architecture 10): none of this exists in core, and the runtime has it only when
 // __DEBUG__ is true. Every hook sets state.debugUsed.
 export type DebugHooks = {
-  // Lets scripts/check-release-bundle.sh prove these hooks are absent from a production build.
+  // Lets scripts/check-release-bundle.mjs prove these hooks are absent from a production build.
   readonly marker: typeof DEBUG_HOOKS_MARKER
   // 'full' goes through core.step; 'offline' needs settleOffline (Epic 6) and throws until then.
   skip(seconds: number, mode?: 'full' | 'offline'): void
