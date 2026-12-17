@@ -171,8 +171,5 @@ Recorded 2026-12-16, from the owner.
   summary: Run axe-core through Playwright on the panel and the app.
   evidence: The accessibility standard names axe-core in CI but it is not a dependency; adding one needs the owner's approval.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
-  summary: Port `scripts/check-release-bundle.sh` to Node so it needs no `sh` on Windows.
-  evidence: Owner to confirm (PR 35 question). The repo's other gates are Node scripts.
-- source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: `skip` bumps `revision` twice (marking, then the step).
   evidence: Harmless; revision only needs to change.

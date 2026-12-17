@@ -130,7 +130,7 @@ From `game-architecture.md`.
 - AR8: Click cap is a token bucket on simulation time with `CLICK_BURST`. [6.4]
 - AR9: Save envelope, key layout, write order, time-spaced backups, `highWater`. [9]
 - AR10: Settings live in a separate key `sc:settings`. [9.1]
-- AR11: The debug panel is dynamically imported behind `__DEBUG__`; `scripts/check-release-bundle.sh` fails the release build if the sentinel `__SC_DEBUG_PANEL__` appears. [10]
+- AR11: The debug panel is dynamically imported behind `__DEBUG__`; `scripts/check-release-bundle.mjs` fails the release build if the sentinel `__SC_DEBUG_PANEL__` appears. [10]
 - AR12: Harness is a Node CLI using type stripping (`erasableSyntaxOnly`), with `tsx` as the fallback. Event-driven virtual time, pluggable `BotPolicy`, versioned JSON and Markdown report, exit codes 0 to 3. [13]
 - AR13: Harness CI step: `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5`; non-zero exit fails `integration`. [13.6]
 - AR14: Playwright with axe: a keyboard-only test plays a location to Move on. [12, 16]
@@ -863,7 +863,7 @@ So that I can reach any game state quickly and playtest notes can be trusted.
 **Then** no debug action exists in it
 **And** the hooks sit in `runtime`, only when `__DEBUG__` is true, with a test with the flag off asserting they are absent
 
-**Given** `scripts/check-release-bundle.sh` and a `--mode production` build
+**Given** `scripts/check-release-bundle.mjs` and a `--mode production` build
 **When** `make lint` runs
 **Then** it fails if the output contains `__SC_DEBUG_PANEL__`
 **And** a fixture test proves it fails when the sentinel is present

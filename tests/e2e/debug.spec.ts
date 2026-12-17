@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 
 // The e2e build is a debug build (vite --mode e2e, __DEBUG__ true), so the panel is present.
-// The production build's absence is checked by scripts/check-release-bundle.sh in `make lint`.
+// The production build's absence is checked by scripts/check-release-bundle.mjs in `make lint`.
 type Probe = { time: number; debugUsed: boolean; grillMaster: number }
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
@@ -16,7 +16,7 @@ test('a debug build shows the strip and the panel with its controls named', asyn
   await expect(panel.getByRole('button', { name: 'Skip', exact: true })).toBeEnabled()
   await expect(panel.getByRole('button', { name: 'Grant' })).toBeEnabled()
   await expect(panel.getByRole('button', { name: 'Set level' })).toBeEnabled()
-  // The sentinel is what scripts/check-release-bundle.sh looks for: prove a debug build emits it,
+  // The sentinel is what scripts/check-release-bundle.mjs looks for: prove a debug build emits it,
   // or that check could pass for the wrong reason.
   await expect(page.locator('[data-sc-debug-panel="__SC_DEBUG_PANEL__"]')).toHaveCount(1)
   await expect(panel.getByRole('radio', { name: /Offline/ })).toBeDisabled()
