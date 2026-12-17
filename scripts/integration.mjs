@@ -20,20 +20,7 @@ if (rc === 0) {
   // A stale local report must never be compared or uploaded when the harness fails before writing one.
   rmSync('reports/report.json', { force: true })
   rmSync('reports/report.md', { force: true })
-  const sim = [
-    'src/sim/cli.ts',
-    'run',
-    '--phase',
-    '1',
-    '--profile',
-    'idle,active,baseline',
-    '--seeds',
-    '1-5',
-    '--out',
-    'reports/report.json',
-    '--md',
-    'reports/report.md',
-  ]
+  const sim = ciSimArgs({ out: 'reports/report.json', md: 'reports/report.md' })
   // --summary needs GITHUB_STEP_SUMMARY, which only Actions sets; locally the Markdown report is enough.
   if (process.env.GITHUB_STEP_SUMMARY) sim.push('--summary')
   const simRc = run('node', sim)
