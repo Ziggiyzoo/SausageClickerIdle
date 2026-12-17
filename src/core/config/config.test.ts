@@ -22,6 +22,12 @@ describe('createCore validation', () => {
     expect(core.configHash).toMatch(/^[0-9a-f]{16}$/)
   })
 
+  it('carries the harness keys (Story 3.1)', () => {
+    const { balance } = createCore(tinyConfig()).config
+    expect(balance.HARNESS_MAX_JUMP).toBe(5)
+    expect(balance.MILESTONE_LOOKAHEAD).toBe(10)
+  })
+
   it('freezes the core and the config at every depth, leaving the input alone', () => {
     const input = tinyConfig()
     const core = createCore(input)
@@ -139,6 +145,9 @@ describe('range classes', () => {
     ['NIGHT_SHIFT_MAX_LEVEL', 1.5],
     ['RIVAL_LIMIT_RATIO', 0.5],
     ['FAMILY_STEP', 0.5],
+    ['HARNESS_MAX_JUMP', 0],
+    ['MILESTONE_LOOKAHEAD', 0],
+    ['MILESTONE_LOOKAHEAD', 2.5],
   ] as const)('rejects %s = %s', (key, value) => {
     expect(bad(key, value)).toBe(`balance.${key}`)
   })
@@ -403,7 +412,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('29f4fe475dc9b506')
+    expect(configHash(tinyConfig())).toBe('cf6e35d0ee434887')
   })
 
   it('changes when any value changes', () => {

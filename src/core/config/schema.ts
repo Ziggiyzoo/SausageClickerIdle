@@ -97,6 +97,10 @@ const BALANCE_SPEC = {
   START_CASH: nonNeg,
   INCOME_CURVE_HORIZON_S: positive,
   INCOME_CURVE_FIRST_PURCHASE_S: positive,
+  // Longest bot jump, in seconds, while boundaries (customers, events) are pending.
+  HARNESS_MAX_JUMP: positive,
+  // How many levels ahead the bot looks for a milestone when judging a purchase.
+  MILESTONE_LOOKAHEAD: count,
 } as const
 
 export const BALANCE_KEYS = Object.keys(BALANCE_SPEC) as (keyof typeof BALANCE_SPEC)[]

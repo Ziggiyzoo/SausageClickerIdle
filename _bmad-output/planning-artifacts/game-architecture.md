@@ -452,7 +452,7 @@ node src/sim/cli.ts run \
   --phase 1                        # selects data/targets/phase1.ts and config (dimensionUnlockRegion)
   --set KEY=value ...              # config overrides, validated
   --config overrides.json
-  --max-sim-days 14                # abort a run that has not finished (counts as a stall failure)
+  --max-sim-days 14                # (Story 3.2; not built in 3.1) abort a run that has not finished (counts as a stall failure)
   --out report.json  --md report.md  --summary   # --summary appends to $GITHUB_STEP_SUMMARY
 node src/sim/cli.ts compare a.json b.json        # delta table between two reports
 ```
@@ -461,7 +461,9 @@ Node 26 runs TypeScript directly through type stripping, so the CLI needs no bui
 
 ### 13.2 Virtual time
 
-Event-driven, not tick-driven. The bot asks `derive` for the time to afford its target (`(cost - cash) / income`), jumps there with one exact `core.step`, buys, and repeats. Wall-clock cost is proportional to the number of decisions (thousands per virtual day), not virtual seconds. Maximum jump is `HARNESS_MAX_JUMP = 5 s` while customers or rival events are possible, so their timers are honoured at their own boundaries (the core handles that, §6.2).
+Event-driven, not tick-driven. The bot asks `derive` for the time to afford its target (`(cost - cash) / income`), jumps there with one exact `core.step`, buys, and repeats. Wall-clock cost is proportional to the number of decisions (thousands per virtual day), not virtual seconds. Maximum jump is `HARNESS_MAX_JUMP = 5 s` (a balance key, Story 3.1) while customers or rival events are possible, so their timers are honoured at their own boundaries (the core handles that, §6.2).
+
+Known limit (Story 3.1): an active profile waits at least `1/clicksPerSecond` between decisions, so a purchase can be delayed by up to one click interval.
 
 ### 13.3 Bot policies
 
@@ -469,7 +471,9 @@ Event-driven, not tick-driven. The bot asks `derive` for the time to afford its 
 interface BotPolicy { decide(view: DerivedView, t: number, rng: Rng): Action[] }
 ```
 
-- **`paybackPolicy` (default):** buys the purchase with the lowest payback time, `cost / Δincome`, where `Δincome` includes the next milestone multiplier when the cost to reach it is within `MILESTONE_LOOKAHEAD` levels (otherwise milestone-gated items are never chosen). Buys dividend upgrades by the same rule, Franchise upgrades and Night Shift by payback in seconds of income.
+- **`paybackPolicy` (default):** (`sim/policy.ts`; until Story 4.4 gates regions in the core it considers only Grill Master and `regions[0].itemIds`; `MILESTONE_LOOKAHEAD` is a balance key.) Buys the purchase with the lowest payback time, `cost / Δincome`. `Δincome` includes the next milestone multiplier when the levels needed to reach it are within `MILESTONE_LOOKAHEAD` (otherwise milestone-gated items are never chosen). A candidate whose `Δincome` is not positive is skipped; a non-finite one is a harness fault (exit 3).
+  - Built in Story 3.1: items and Grill Master by payback, clicking through the bucket.
+  - Pending: dividend upgrades and Franchise upgrades (Epic 5), Night Shift (Epic 6), Move on (Epic 5 location move, with the `longRun` profile in Story 3.2 or later), rival events (Epic 4) and customers (Epic 9). Until each lands, the bot does not buy or react to it; in 3.1 `boundaries.length > 0` stands in for "customers or events possible" when capping jumps.
 - **Move on:** at the win threshold plus `moveOnDelaySeconds` (profile setting), so the dominance reward is testable (delay 0 vs 600 s).
 - **Clicking:** `clickBatch` at the profile's rate through the real bucket, so `clicksPerSecond: 12` is truncated to `CLICK_CAP` exactly as in the game.
 - **Events and customers:** the active profile counters events (a click budget is spent on the counter) and takes free rewards, and takes bigger rewards through a "mini-game" resolved by a scripted band (`miniGameBand` in the profile), since the harness does not play games. Idle ignores both.
@@ -496,19 +500,21 @@ Shipped: `longAbsence` (an active session, then 3 days away, then active again; 
   "samples": [ { "t", "cash": "1e12", "shares", "dimCurrency", "income", "dividendShare": 0.23 } ],
   "targets": [ { "id": "first-location-win", "description", "expect": { "min": 300, "max": 900 },
                  "actual": 612, "unit": "s", "pass": true } ],
+  "failures": [ "stopped early: income is zero" ],
   "verdict": "pass|fail"
 }
 ```
 `samples` are logarithmically spaced (a day of play stays under about 500 points). Big values are `encodeBig` strings.
+`failures` lists the reasons a run is `fail` that are not a target: today, a run that stopped buying early (Story 3.1 owner decision; the run also exits 1).
 
 ### 13.6 Pass/fail and CI
 
-Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder until test design with the owner), each a typed rule: a range, a ratio limit (stall detection: stage duration at most 3x the previous comparable stage) or a band over a window (dividends 10 to 40% across the middle third of a region). A run that exceeds `--max-sim-days` fails with the stall rule.
+Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder until test design with the owner), each a typed rule: a range, a ratio limit (stall detection: stage duration at most 3x the previous comparable stage) or a band over a window (dividends 10 to 40% across the middle third of a region). A run that exceeds `--max-sim-days` fails with the stall rule (`--max-sim-days` arrives in Story 3.2).
 
 | Exit code | Meaning |
 |---|---|
-| 0 | every target passed for every profile and seed |
-| 1 | at least one target failed (the report says which) |
+| 0 | every target passed for every profile and seed, and no run stopped buying early |
+| 1 | at least one target failed, or a run stopped buying early (the report says which) |
 | 2 | usage or config error (bad flag, invalid override, schema failure) |
 | 3 | harness fault (exception, non-finite value in state, determinism self-check failed) |
 

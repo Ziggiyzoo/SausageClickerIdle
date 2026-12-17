@@ -1,0 +1,195 @@
+import { encodeBig, gte, isFinite, sub, toNumber } from '../core/big/index.ts'
+import { restoreRng } from '../core/index.ts'
+import type { Core, GameState } from '../core/index.ts'
+import { createPaybackPolicy } from './policy.ts'
+import type { Profile } from './profiles.ts'
+
+export type Stage = {
+  readonly kind: string
+  readonly id: string
+  readonly reachedAtSec: number
+  readonly durationSec: number
+  readonly ratioToPrevious: number | null
+}
+export type Sample = {
+  readonly t: number
+  readonly cash: string
+  readonly income: string
+  readonly grillMaster: number
+}
+export type RunResult = {
+  readonly stages: Stage[]
+  readonly samples: Sample[]
+  readonly stats: {
+    decisions: number
+    purchases: Record<string, number>
+    clicks: number
+    endTime: number
+    // Why the bot stopped buying before endTime (nothing eligible, or no income), else null.
+    stoppedEarly: string | null
+    // Click batches the core refused (for example a rate-limited bucket); they are not counted in clicks.
+    refusedClicks: number
+  }
+  // Why the run stopped early, or null. A fault is exit code 3.
+  readonly fault: string | null
+}
+
+// Samples sit at powers of 10^(1/SAMPLES_PER_DECADE) seconds, so a 14-day run stays near 100 points.
+const SAMPLES_PER_DECADE = 20
+// One batch is at most MAX_BATCH clicks (core/state/apply.ts); a sub-step keeps well under it.
+const MAX_CLICKS_PER_BATCH = 500_000
+// Backstop against a policy that stops making progress.
+const MAX_DECISIONS = 2_000_000
+
+// Wait until the target is affordable in one jump; only pending boundaries (customers, events)
+// make the bot jump in short hops so their timers fire at their own times.
+export const jumpLength = (wait: number, boundariesPending: boolean, maxJump: number): number =>
+  boundariesPending ? Math.min(wait, maxJump) : wait
+
+export const findFault = (core: Core, state: GameState): string | null => {
+  if (!Number.isFinite(state.time)) return `time is not finite (${String(state.time)})`
+  if (!isFinite(state.cash)) return 'cash is not finite'
+  const d = core.derive(state, { entitlements: new Set() })
+  if (!isFinite(d.incomePerSecond)) return 'income is not finite'
+  if (!isFinite(d.clickValue)) return 'click value is not finite'
+  if (!Number.isFinite(state.clicks)) return `clicks is not finite (${String(state.clicks)})`
+  return null
+}
+
+// `endTime` defaults to the income-curve horizon, the one Phase 1 window that exists before the
+// rival does.
+export const runOne = (
+  core: Core,
+  profile: Profile,
+  seed: number,
+  options: { readonly endTime?: number } = {},
+): RunResult => {
+  const { balance } = core.config
+  const endTime = options.endTime ?? balance.INCOME_CURVE_HORIZON_S
+  const policy = createPaybackPolicy(core, profile)
+  const ctx = { entitlements: new Set<string>() }
+  const effectiveCps = Math.min(profile.clicksPerSecond, balance.CLICK_CAP)
+
+  let state = core.initialState(seed)
+  const rng = restoreRng(state.rng)
+  const stages: Stage[] = []
+  const samples: Sample[] = []
+  const purchases: Record<string, number> = {}
+  let decisions = 0
+  let clickCarry = 0
+  let refusedClicks = 0
+  let nextSample = 1
+  let stoppedEarly: string | null = null
+
+  const sample = () => {
+    const d = core.derive(state, ctx)
+    samples.push({
+      t: state.time,
+      cash: encodeBig(state.cash),
+      income: encodeBig(d.incomePerSecond),
+      grillMaster: state.grillMaster,
+    })
+  }
+  const sampleDue = () => {
+    if (state.time < nextSample) return
+    sample()
+    while (nextSample <= state.time) nextSample *= 10 ** (1 / SAMPLES_PER_DECADE)
+  }
+
+  // Step exactly dt, then dispatch the clicks the profile makes in that window through the real
+  // bucket. Long waits are split so one batch never nears the payload bound.
+  const advance = (dt: number) => {
+    let left = dt
+    const slice = profile.clicksPerSecond > 0 ? MAX_CLICKS_PER_BATCH / profile.clicksPerSecond : Infinity
+    while (left > 0) {
+      const part = Math.min(left, slice)
+      state = core.step(state, part, rng)
+      clickCarry += profile.clicksPerSecond * part
+      const count = Math.floor(clickCarry)
+      clickCarry -= count
+      if (count > 0) {
+        const next = core.apply(state, { type: 'clickBatch', count, window: part })
+        if (next === state) refusedClicks++
+        state = next
+      }
+      left -= part
+    }
+    sampleDue()
+  }
+
+  sample()
+  let fault: string | null = null
+  while (state.time < endTime) {
+    if (++decisions > MAX_DECISIONS) {
+      fault = 'decision limit reached without finishing'
+      break
+    }
+    const choice = policy(state)
+    if (choice === null) {
+      stoppedEarly = 'no eligible purchase'
+      break
+    }
+    if (gte(state.cash, choice.cost)) {
+      const next = core.apply(state, { type: 'buy', item: choice.item })
+      if (next === state) {
+        fault = `a buy of ${choice.item} that the policy judged affordable was refused`
+        break
+      }
+      state = next
+      purchases[choice.item] = (purchases[choice.item] ?? 0) + 1
+      if (stages.length === 0)
+        stages.push({
+          kind: 'firstPurchase',
+          id: choice.item,
+          reachedAtSec: state.time,
+          durationSec: state.time,
+          ratioToPrevious: null,
+        })
+    } else {
+      const d = core.derive(state, ctx)
+      const perSecond = toNumber(d.incomePerSecond) + toNumber(d.clickValue) * effectiveCps
+      if (!Number.isFinite(perSecond)) {
+        fault = `income for the wait on ${choice.item} is not finite`
+        break
+      }
+      if (!(perSecond > 0)) {
+        stoppedEarly = `${choice.item} is unaffordable and income is zero`
+        break
+      }
+      const need = toNumber(sub(choice.cost, state.cash))
+      let wait = Math.max(need / perSecond, effectiveCps > 0 ? 1 / profile.clicksPerSecond : 1e-6)
+      if (!Number.isFinite(wait)) {
+        fault = `the wait for ${choice.item} is not finite`
+        break
+      }
+      wait = jumpLength(wait, state.boundaries.length > 0, balance.HARNESS_MAX_JUMP)
+      const dt = Math.min(wait, endTime - state.time)
+      // Below the float resolution of the clock a jump cannot move time; finish the run instead.
+      if (state.time + dt === state.time) {
+        stoppedEarly = 'jump below clock resolution'
+        advance(endTime - state.time)
+        fault = findFault(core, state)
+        break
+      }
+      advance(dt)
+    }
+    fault = findFault(core, state)
+    if (fault !== null) break
+  }
+  if (fault === null && state.time < endTime) {
+    // Nothing left to buy or earn: let the clock run out so every run covers the same window,
+    // in capped hops while boundaries are pending.
+    while (state.time < endTime) {
+      const dt = jumpLength(endTime - state.time, state.boundaries.length > 0, balance.HARNESS_MAX_JUMP)
+      advance(state.time + dt > state.time ? dt : endTime - state.time)
+    }
+    fault = findFault(core, state)
+  }
+  if (samples[samples.length - 1]!.t !== state.time) sample()
+  return {
+    stages,
+    samples,
+    stats: { decisions, purchases, clicks: state.clicks, endTime: state.time, stoppedEarly, refusedClicks },
+    fault,
+  }
+}

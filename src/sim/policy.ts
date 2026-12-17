@@ -1,0 +1,69 @@
+import { ZERO, add, div, fromNumber, gt, isFinite, lt, mul, pow, sub } from '../core/big/index.ts'
+import type { Big } from '../core/big/index.ts'
+import { GRILL_MASTER_ID } from '../core/index.ts'
+import type { Core, DeriveContext, GameConfig, GameState } from '../core/index.ts'
+import type { Profile } from './profiles.ts'
+
+export type Choice = { readonly item: string; readonly cost: Big }
+
+const CTX: DeriveContext = { entitlements: new Set() }
+
+// Until Story 4.4 gates regions in the core, buy would accept any item, so the bot restricts itself
+// to what a player can reach in region 1. Story 4.4 removes this.
+export const eligibleItemIds = (config: GameConfig): string[] => [GRILL_MASTER_ID, ...config.regions[0]!.itemIds]
+
+// Lowest cost / delta-income wins. A purchase's delta is what the whole economy earns per second
+// (items plus the profile's counted clicks). Where the next small milestone is within
+// MILESTONE_LOOKAHEAD levels, the bundle of levels up to it competes too, so milestone-gated items
+// are not starved by a first level that looks poor on its own.
+export const createPaybackPolicy = (core: Core, profile: Profile) => {
+  const { config } = core
+  const { ITEM_COST_GROWTH, CLICK_CAP, MILESTONE_LOOKAHEAD } = config.balance
+  const growth = fromNumber(ITEM_COST_GROWTH)
+  const clicksPerSecond = fromNumber(Math.min(profile.clicksPerSecond, CLICK_CAP))
+  // Every tier's spacing is a multiple of the small tier's, so the next milestone of any tier is
+  // always a multiple of it.
+  const smallEvery = config.milestoneTiers.find((t) => t.id === 'small')!.every
+  const baseCost = (id: string): number =>
+    id === GRILL_MASTER_ID ? config.balance.GRILL_MASTER_BASE_COST : config.items.find((i) => i.id === id)!.baseCost
+  const levelOf = (state: GameState, id: string): number =>
+    id === GRILL_MASTER_ID ? state.grillMaster : Object.hasOwn(state.owned, id) ? state.owned[id]! : 0
+
+  const rate = (state: GameState): Big => {
+    const d = core.derive(state, CTX)
+    return add(d.incomePerSecond, mul(d.clickValue, clicksPerSecond))
+  }
+  // A forked state at another level. The bumped revision stops derive serving a stale memo.
+  const at = (state: GameState, id: string, level: number): GameState =>
+    id === GRILL_MASTER_ID
+      ? { ...state, grillMaster: level, revision: state.revision + 1 }
+      : { ...state, owned: { ...state.owned, [id]: level }, revision: state.revision + 1 }
+  // Cost of levels [from, to): a geometric series. The next level's own price (the one the core
+  // charges) is base * growth^level, computed as derive does so the two agree to the bit.
+  const costBetween = (id: string, from: number, to: number): Big =>
+    ITEM_COST_GROWTH === 1
+      ? mul(fromNumber(baseCost(id)), fromNumber(to - from))
+      : mul(fromNumber(baseCost(id)), div(sub(pow(growth, to), pow(growth, from)), fromNumber(ITEM_COST_GROWTH - 1)))
+
+  return (state: GameState): Choice | null => {
+    const now = rate(state)
+    let best: { choice: Choice; payback: Big } | null = null
+    for (const id of eligibleItemIds(config)) {
+      const level = levelOf(state, id)
+      const targets = [level + 1]
+      const milestone = (Math.floor(level / smallEvery) + 1) * smallEvery
+      if (milestone - level <= MILESTONE_LOOKAHEAD && milestone > level + 1) targets.push(milestone)
+      for (const to of targets) {
+        const gain = sub(rate(at(state, id, to)), now)
+        // Skipping a NaN gain would hide a broken economy as "nothing worth buying".
+        if (!isFinite(gain)) throw new Error(`the income gain from ${id} level ${to} is not finite`)
+        if (!gt(gain, ZERO)) continue
+        const payback = div(costBetween(id, level, to), gain)
+        if (best === null || lt(payback, best.payback)) {
+          best = { choice: { item: id, cost: mul(fromNumber(baseCost(id)), pow(growth, level)) }, payback }
+        }
+      }
+    }
+    return best?.choice ?? null
+  }
+}

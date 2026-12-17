@@ -12,7 +12,7 @@ unit:
 migrate seed:
 	@echo "no database in this product"
 
-# The sim harness is not part of this target: it exits 3 until Story 3.1 builds it, and
-# rejoins here then.
+# The sim harness (`npm run sim`) is not part of this target yet: Story 3.4 wires it into CI
+# and rejoins it here.
 integration:
 	@node scripts/integration.mjs
