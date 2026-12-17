@@ -52,7 +52,9 @@ test('granting Cash says what was granted, echoing the typed amount trimmed', as
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
   await page.getByLabel('Amount').fill('  5e3 ')
   await page.getByRole('button', { name: 'Grant' }).click()
-  await expect(page.getByRole('status')).toHaveText('Granted 5e3 Cash.')
+  await expect(page.getByRole('status')).toContainText('Granted')
+  // textContent, because toHaveText collapses the whitespace this checks.
+  expect(await page.getByRole('status').evaluate((el) => el.textContent)).toBe('Granted 5e3 Cash.')
   expect((await probe(page)).debugUsed).toBe(true)
 })
 
