@@ -16,7 +16,7 @@ The owner can run a bot through the real core in virtual time, read a pacing rep
 ## Requirements & Constraints
 
 - The harness runs the real `core` and `data` in event-driven virtual time; wall-clock cost scales with decisions, not virtual seconds.
-- Exit codes: 0 all targets pass, 1 target failed, 2 usage or config error, 3 harness fault (including non-finite state and a failed determinism self-check).
+- Exit codes: 0 all targets pass, 1 a target failed or a run stopped buying early, 2 usage or config error, 3 harness fault (including non-finite state and a failed determinism self-check).
 - Reports are versioned JSON plus Markdown; Big values go through `encodeBig`.
 - Targets and stages are data; stages with no producer yet are `not-yet-available`. Epics 4, 5 and 6 add location, region, dividend and `mixed`/`longAbsence` stages.
 - Until Story 4.4 gates regions in the core, the bot buys only Grill Master and `regions[0].itemIds`.

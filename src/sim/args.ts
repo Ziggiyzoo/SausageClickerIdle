@@ -3,6 +3,9 @@ import { parseArgs } from 'node:util'
 // A bad flag or value; the CLI maps it to exit code 2.
 export class UsageError extends Error {}
 
+// A century; beyond it a typo is more likely than a wish, and days times 86400 stays finite.
+const MAX_DAYS = 36_500
+
 export type RunArgs = {
   profiles: string[]
   seeds: number[]
@@ -64,7 +67,7 @@ export const parseRunArgs = (argv: readonly string[]): RunArgs => {
     throw new UsageError(`--phase must be a positive whole number (got "${values.phase}")`)
   // A plain decimal; hex, exponents and the like are refused so the cap is what the user typed.
   const days = Number(values['max-sim-days'])
-  if (!/^\d+(\.\d+)?$/.test(values['max-sim-days']) || !Number.isFinite(days) || days <= 0)
+  if (!/^\d+(\.\d+)?$/.test(values['max-sim-days']) || !Number.isFinite(days) || days <= 0 || days > MAX_DAYS)
     throw new UsageError(`--max-sim-days must be a positive number of days (got "${values['max-sim-days']}")`)
   return {
     profiles: [...new Set(values.profile.split(',').filter((p) => p !== ''))],

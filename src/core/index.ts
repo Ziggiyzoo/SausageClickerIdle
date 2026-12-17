@@ -19,6 +19,7 @@ export {
 } from './config/index.ts'
 export type { BalanceConfig, GameConfig } from './config/index.ts'
 
+export { MAX_BATCH } from './state/apply.ts'
 export type { Action, ApplyResult } from './state/apply.ts'
 export { StateError } from './state/error.ts'
 export { bumpRevision, drainOutbox, emit, initialState, schedule, serializeState } from './state/state.ts'

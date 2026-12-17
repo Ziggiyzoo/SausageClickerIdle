@@ -391,10 +391,10 @@ export const migrations: Record<number, (old: unknown) => unknown> = { 1: v1ToV2
 
 ## 10. Debug panel and build flags
 
-- Vite `define: { __DEBUG__: mode !== 'production' }`, plus a CI-only release build. `app/main.ts` does `if (__DEBUG__) await import('../debug')`, so a release build tree-shakes the whole directory.
+- Vite `define: { __DEBUG__: mode is development, e2e or test }`, plus a CI-only release build. `app/main.ts` does `if (__DEBUG__) await import('../debug')`, so a release build tree-shakes the whole directory.
 - **The debug panel does not live in `core`.** It cannot be a core action, because core ships in release. `runtime` exposes `debugHooks` (`skip(seconds, mode)`, `grantCash(Big)`, `setLevel(id, level)`; built as Story 3.3, with no `replaceState`) only when `__DEBUG__` is true. `skip` goes through `settleOffline` (honest about caps) or `step` (full rate), selectable.
 - Any debug use sets `state.debugUsed = true`, which is saved and shown in diagnostics, so playtest feedback can be trusted or discounted.
-- **Release check:** `scripts/check-release-bundle.mjs` builds with `--mode production` and fails if the output contains the sentinel `__SC_DEBUG_PANEL__` (a string inside the panel module). Runs in `make lint`.
+- **Release check:** `scripts/check-release-bundle.mjs` builds with `--mode production` and fails if the output contains the sentinels `__SC_DEBUG_PANEL__` (a string inside the panel module) and `__SC_DEBUG_HOOKS__` (the marker on the runtime's debug hooks). Runs in `make lint`.
 - Dev builds show a visible "DEBUG BUILD" strip.
 
 ## 11. Mini-games (D-9)
@@ -464,6 +464,8 @@ Node 26 runs TypeScript directly through type stripping, so the CLI needs no bui
 
 Event-driven, not tick-driven. The bot asks `derive` for the time to afford its target (`(cost - cash) / income`), jumps there with one exact `core.step`, buys, and repeats. Wall-clock cost is proportional to the number of decisions (thousands per virtual day), not virtual seconds. Maximum jump is `HARNESS_MAX_JUMP = 5 s` (a balance key, Story 3.1) while customers or rival events are possible, so their timers are honoured at their own boundaries (the core handles that, §6.2).
 
+Known limit (Story 3.1): an active profile waits at least `1/clicksPerSecond` between decisions, so a purchase can be delayed by up to one click interval.
+
 ### 13.3 Bot policies
 
 ```ts
@@ -517,7 +519,7 @@ Built in Story 3.2 as `reportVersion` 2: `targets` carry `nominal`, `effective`,
 
 ### 13.6 Pass/fail and CI
 
-Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder until test design with the owner), each a typed rule: a range, a ratio limit (stall detection: stage duration at most 3x the previous comparable stage) or a band over a window (dividends 10 to 40% across the middle third of a region). A run that exceeds `--max-sim-days` fails with the stall rule (`no-stall`). The stall ratio is the balance key `STALL_RATIO`, which `phase1.ts` reads for the `stall-ratio` target. One `TOLERANCE` (0.10, relative) widens each bound outwards at evaluation. The effective stall limit is therefore `STALL_RATIO` x 1.1 = 3.3 (Story 3.3 shows the limit, nominal and effective, in the report).
+Targets are data in `data/targets/` (GDD "Balance targets", marked placeholder until test design with the owner), each a typed rule: a range, a ratio limit (stall detection: stage duration at most 3x the previous comparable stage) or a band over a window (dividends 10 to 40% across every location of a region except its first and last, D21). A run that exceeds `--max-sim-days` fails with the stall rule (`no-stall`). The stall ratio is the balance key `STALL_RATIO`, which `phase1.ts` reads for the `stall-ratio` target. One `TOLERANCE` (0.10, relative) widens each bound outwards at evaluation. The effective stall limit is therefore `STALL_RATIO` x 1.1 = 3.3 (the report shows the nominal and effective limit).
 
 Balance keys the targets read, so an override (`--set`) changes the target and the report prints the bound that was applied:
 
@@ -531,7 +533,7 @@ The schema puts no ceiling on these (owner decision, Story 3.2): `src/data/data.
 
 | Exit code | Meaning |
 |---|---|
-| 0 | every target passed for every profile and seed |
+| 0 | every target passed for every profile and seed, and no run stopped buying early |
 | 1 | at least one target failed, or a run stopped buying early (the report says which) |
 | 2 | usage or config error (bad flag, invalid override, schema failure) |
 | 3 | harness fault (exception, non-finite value in state, determinism self-check failed) |

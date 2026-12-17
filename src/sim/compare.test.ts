@@ -125,6 +125,32 @@ describe('compareReports', () => {
     ).not.toContain('v26')
   })
 
+  it('says so when no run is present in both files', () => {
+    const text = compareReports([make('idle', 1)], [make('idle', 2)])
+    expect(text).toContain('Warning: no run is present in both files; nothing compared.')
+    expect(compareReports([make('idle', 1)], [make('idle', 1)])).not.toContain('nothing compared')
+  })
+
+  it('warns when later reports in a file differ from the first in config, game version or node', () => {
+    const a = make('idle', 1)
+    const other = {
+      ...make('idle', 2),
+      meta: { ...make('idle', 2).meta, configHash: 'beef', gameVersion: '9', node: 'v1' },
+    }
+    const text = compareReports([a, other], [a])
+    expect(text).toMatch(/Warning: A holds reports with different configHash/)
+    expect(text).toMatch(/Warning: A holds reports with different gameVersion/)
+    expect(text).toMatch(/Warning: A holds reports with different node/)
+    expect(text).not.toMatch(/Warning: B holds reports with different/)
+  })
+
+  it('shows a changed count of failure reasons', () => {
+    const a = make('idle', 1)
+    const b: Report = { ...a, verdict: 'fail', reasons: ['target x failed: y'], failures: ['bot stopped early'] }
+    expect(compareReports([a], [b])).toContain('| idle | 1 | failure reasons | 0 | 2 | +2 |')
+    expect(compareReports([a], [a])).not.toContain('failure reasons')
+  })
+
   it('refuses an empty side', () => {
     expect(() => compareReports([], [make('idle', 1)])).toThrow(UsageError)
   })
@@ -172,6 +198,31 @@ describe('parseReports', () => {
     const a = make('idle', 1)
     const b = { ...a, targets: a.targets.map((t) => ({ ...t, actual: 'x' as never })) }
     expect(() => compareReports([a], [b])).not.toThrow()
+  })
+
+  it('gives a version 1 file the version message, not the shape one', () => {
+    const v1 = JSON.stringify([{ reportVersion: 1, meta: { profile: 'idle', seed: 1 }, runs: [] }])
+    expect(() => parseReports(v1, 'old.json')).toThrow(/report version 1 .*cannot be compared/)
+  })
+
+  it('refuses targets without a string id or status, and meta or stage fields that would print undefined', () => {
+    const a = make('idle', 1) as unknown as { meta: object; stages: object[]; targets: object[]; samples: unknown[] }
+    const bad: Record<string, unknown>[] = [
+      { targets: [{}] },
+      { targets: [{ id: 'x' }] },
+      { targets: [{ id: 1, status: 'pass' }] },
+      { targets: [{ id: 'x', status: 2 }] },
+      { meta: { ...a.meta, node: 3 } },
+      { meta: { ...a.meta, maxSimDays: 'x' } },
+      { meta: { ...a.meta, phaseExit: 'yes' } },
+      { stages: [{ kind: 5 }] },
+      { stages: [{ kind: 'location', reachedAtSec: 'x' }] },
+      { samples: [null] },
+    ]
+    for (const over of bad) {
+      const text = JSON.stringify([{ ...a, ...over }])
+      expect(() => parseReports(text, 'x.json'), text.slice(0, 120)).toThrow(UsageError)
+    }
   })
 
   it.each(['not json', '{}', '[]', '[1]', '[{"reportVersion":2}]', 'null'])('refuses %s', (text) => {

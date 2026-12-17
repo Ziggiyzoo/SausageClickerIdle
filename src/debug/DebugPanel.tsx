@@ -62,8 +62,9 @@ export function DebugPanel({ hooks, store, items }: Props) {
     return store.subscribe(() => setUsed(store.getSnapshot().state.debugUsed))
   }, [store])
 
-  // A failure is announced in text that says what is wrong (WCAG 3.3.1); success says what was done,
-  // from the values as parsed rather than the raw field text.
+  // A failure is announced in text that says what is wrong (WCAG 3.3.1); success says what was done.
+  // Skip and level echo the parsed number; Grant Cash echoes the typed text, trimmed, because a Big
+  // has no shorter faithful form than what the user wrote (5e9 stays 5e9).
   const attempt = (action: () => string) => (event: Event) => {
     event.preventDefault()
     try {

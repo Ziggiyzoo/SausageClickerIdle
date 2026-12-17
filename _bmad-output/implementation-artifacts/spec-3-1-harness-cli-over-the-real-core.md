@@ -82,13 +82,17 @@ context: []
 
 1. Early stops are failures. Any `stoppedEarly` run ("no eligible purchase", "income is zero", "jump below clock resolution") has verdict `fail` and the CLI exits 1. Verdict semantics: `pass` means the run completed with finite state AND did not stop early. The reason is in the report (`failures: ["stopped early: <reason>"]`, the `stats.stoppedEarly` field, a Markdown `## Failures` section) and on stderr (`sim: fail: ...`). Exit 3 (fault, non-finite state, failed determinism check) still wins over exit 1; exit 2 is usage. Applied.
 2. "Customers or events possible" as `boundaries.length > 0` is accepted. No change.
-3. Exit 1 reachable only through the test seam (`verdictOf`) is accepted until Story 3.2 adds real targets. No change.
+3. Exit 1 is reached today through early stops (owner decision 1). The `verdictOf` test seam goes when Story 3.2 adds targets; exit 1 for a real target is still untested here. The seam cannot turn an early stop into a pass: a report with `failures` is always `fail`. Applied.
+3a. A jump below clock resolution fails the run (it is an early stop). Kept.
+3b. On a fault (exit 3) the partial Markdown of the finished runs goes to `--md` and the summary, as the partial JSON goes to `--out`. Applied.
 4. The determinism self-check on the first seed of each profile stays as built. No change.
 5. No schema floor for `ITEM_COST_GROWTH`. No change.
 
 ## Spec Change Log
 
 - Owner decision 1 changed the early-stop behaviour from warn-and-exit-0 to fail-and-exit-1 (`report.ts` `buildReport`, `cli.ts`, tests in `report.test.ts`, `cli.test.ts`).
+- Owner decision 1 supersedes the I/O matrix and acceptance criterion 8 for exit 1: exit 1 now also means a run stopped buying early.
+- Fix round (PR 33 review): verdict is `fail` whenever `failures` is non-empty; an empty `GITHUB_STEP_SUMMARY` and output paths that resolve to one file are usage errors before any run; a fault writes partial Markdown and removes a stale `--out`.
 
 ## Review Triage Log
 
@@ -106,6 +110,6 @@ Review ran three independent subagent layers (blind hunter, edge-case hunter, ve
 | Only small-tier lookahead | false | none | every tier spacing is a multiple of small's, so any milestone is a small multiple (comment added) |
 | `clickBatch` refusal drops clicks silently | false | none | `capped` is the bucket's normal answer |
 | `not-yet-available` stages absent | false | none | Story 3.2 owns them |
-| Exit 1 only tested with an injected verdict; `runOne` boundary wiring untested | low | deferred | no targets or boundary producers exist; Story 3.2 and Epic 4 |
+| Exit 1 for a real target untested (early stops reach exit 1 today); `runOne` boundary wiring untested | low | deferred | no targets or boundary producers exist; Story 3.2 and Epic 4 |
 | Geometric bundle cost loses precision when `ITEM_COST_GROWTH` is near 1 | low | deferred | placeholder is 1.07 |
 | Results lost when a later run faults; `meta.node` differs across Node patches; seeds identical until something draws from the `bot` stream | low | deferred | noted for Story 3.2 compare and the first story that draws randomly |

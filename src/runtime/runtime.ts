@@ -214,12 +214,14 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     unsubscribe = []
   }
 
-  // Settles to now first, like dispatch, so a debug change lands on a current state. The publish
-  // is in a finally so a change that marked debugUsed and then failed still shows it.
+  // Settles to now first, like dispatch, so a debug change lands on a current state. debugUsed is
+  // marked before anything can fail (settling a clock gap steps the core too), and the publish is
+  // in a finally so a failed change still shows it.
   const debugChange = (change: () => void) => {
     if (!running) throw new Error('debug hooks need a running runtime (it is stopped or has failed)')
     const now = readClock()
     try {
+      guarded(() => marked(state))
       advance(now, 'exact')
       finishPending()
       change()
@@ -237,8 +239,6 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
       if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_DEBUG_SKIP_SECONDS)
         throw new RangeError(`skip needs a finite number of seconds from 0 to ${MAX_DEBUG_SKIP_SECONDS}`)
       debugChange(() => {
-        // Marked first: if the step fails the run was still touched, and a failure must not hide that.
-        guarded(() => marked(state))
         stepBy(seconds)
         finishPending()
       })

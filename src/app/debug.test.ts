@@ -152,6 +152,39 @@ describe('runtime debug hooks', () => {
     expect(runtime.getSnapshot().state.debugUsed).toBe(true)
   })
 
+  it('skip steps the core by the requested seconds', () => {
+    const step = vi.fn(core.step)
+    const runtime = withCore({ ...core, step } as typeof core)
+    hooksOf(runtime).skip(123)
+    expect(step.mock.calls.some(([, seconds]) => seconds === 123)).toBe(true)
+  })
+
+  it('marks debugUsed even when settling a non-zero clock gap fails before the change runs', () => {
+    const platform = createMemoryPlatform()
+    const step = vi.fn(core.step)
+    const runtime = createRuntime({
+      core: { ...core, step } as typeof core,
+      platform,
+      seed: 1,
+      reportError: vi.fn(),
+    })
+    runtime.start()
+    platform.clock.advance(250)
+    step.mockImplementation(() => {
+      throw new Error('gap failed')
+    })
+    expect(() => hooksOf(runtime).grantCash(fromNumber(5))).toThrow('gap failed')
+    expect(runtime.getSnapshot().state.debugUsed).toBe(true)
+  })
+
+  it('a skip at the cap leaves the runtime running instead of halting on pending boundaries', () => {
+    const { runtime, reportError } = setup()
+    hooksOf(runtime).skip(MAX_DEBUG_SKIP_SECONDS)
+    expect(reportError).not.toHaveBeenCalled()
+    expect(runtime.getSnapshot().state.pending).toBe(0)
+    expect(() => hooksOf(runtime).skip(1)).not.toThrow()
+  })
+
   it('skip refuses a mode other than full or offline', () => {
     const { runtime } = setup()
     expect(() => hooksOf(runtime).skip(1, 'bogus' as 'full')).toThrow(/mode/)
@@ -168,9 +201,12 @@ describe('runtime debug hooks', () => {
     expect(runtime.getSnapshot().state.debugUsed).toBe(false)
   })
 
-  it('bounds skip seconds, level and cash, ', () => {
+  it('bounds skip seconds, level and cash', () => {
     const { runtime } = setup()
     const hooks = hooksOf(runtime)
+    const cash = toNumber(runtime.getSnapshot().state.cash)
+    expect(() => hooks.grantCash(fromNumber(-1))).toThrow(RangeError)
+    expect(toNumber(runtime.getSnapshot().state.cash)).toBe(cash)
     expect(() => hooks.skip(MAX_DEBUG_SKIP_SECONDS + 1)).toThrow(RangeError)
     expect(() => hooks.setLevel('bun-tray', MAX_DEBUG_LEVEL + 1)).toThrow(RangeError)
     expect(runtime.getSnapshot().state.debugUsed).toBe(false)
