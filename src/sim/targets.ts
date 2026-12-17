@@ -86,6 +86,8 @@ const measure = (target: Target, facts: RunFacts, group: string): Measured => {
       return { actual: ofKind(stages, 'moveOn')[0]?.value ?? null }
     case 'stallRatio':
       return { actual: stallRatio(stages) }
+    case 'milestone1000':
+      return { actual: ofKind(stages, 'milestone1000')[0]?.reachedAtSec ?? null }
     case 'noStall':
       return { actual: null, failure: facts.finished ? undefined : 'the run did not finish within --max-sim-days' }
     case 'incomeCurve': {

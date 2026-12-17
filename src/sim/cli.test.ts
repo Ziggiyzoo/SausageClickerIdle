@@ -105,6 +105,8 @@ describe('sim cli exit codes', () => {
     for (const kind of ['location', 'region', 'dividend', 'moveOn'])
       expect(failures).toContain(`stage ${kind} is required at the Phase 1 exit`)
     expect(failures).not.toContain('milestone1000')
+    expect(failures).not.toContain('milestone-1000-reachable')
+    expect(r.stdout).toMatch(/milestone-1000-reachable \| not-yet-available/)
   })
 
   it('runs the baseline and longRun profiles', () => {
@@ -151,14 +153,33 @@ describe('sim cli faults and early stops', () => {
     'INCOME_CURVE_HORIZON_S=100',
   ]
 
-  it('warns on stderr for each run that stopped early and shows the reason; with no first purchase the income-curve target fails it', () => {
-    const r = main(['run', '--profile', 'idle', '--seeds', '1-2', ...dearArgs])
+  it('fails every run that stopped early: exit 1, reason in stdout, stderr and the JSON report; with no first purchase the income-curve target also fails it', () => {
+    const out = join(dir(), 'early.json')
+    const r = main(['run', '--profile', 'idle', '--seeds', '1-2', '--out', out, ...dearArgs])
     expect(r.code).toBe(1)
     expect(r.stdout).toMatch(/no purchase was made/)
     expect(r.stderr.match(/stopped early/g)).toHaveLength(2)
     expect(r.stderr).toContain('income is zero')
     expect(r.stdout).toContain('income is zero')
+    expect(r.stdout).toContain('Overall verdict: fail')
+    const reports = JSON.parse(readFileSync(out, 'utf8')) as { verdict: string; failures: string[] }[]
+    expect(reports.map((x) => x.verdict)).toEqual(['fail', 'fail'])
+    expect(reports[0]!.failures[0]).toContain('income is zero')
     expect(main(['run', '--profile', 'idle', '--seeds', '1', ...SHORT]).stderr).toBe('')
+  })
+
+  it('fails a run that stopped early after its first purchase: exit 1, reason shown, nothing else wrong', () => {
+    const stops: typeof runOne = (...args) => {
+      const r = runOne(...args)
+      return { ...r, stats: { ...r.stats, stoppedEarly: 'jump below clock resolution' } }
+    }
+    const r = main(['run', '--profile', 'active', '--seeds', '1', ...SHORT], { runner: stops })
+    expect(r.code).toBe(1)
+    expect(r.stderr).toContain('stopped early: jump below clock resolution')
+    const failures = r.stdout.split('## Failures')[1] ?? ''
+    expect(failures).toContain('stopped early: jump below clock resolution')
+    expect(failures).not.toContain('target ')
+    expect(r.stdout).toContain('Overall verdict: fail')
   })
 
   it('exits 2 when a config the schema cannot read throws something other than a ConfigError', () => {

@@ -170,6 +170,31 @@ describe('not-yet-available stages and the Phase 1 exit (H-1)', () => {
     const r = run('active', facts(), true)
     expect(r.reasons.join('\n')).not.toMatch(/milestone1000/)
   })
+  it('shows milestone-1000-reachable as a not-yet-available row that never fails a run, exit run included (H-1)', () => {
+    for (const profile of ['idle', 'active', 'baseline']) {
+      const normal = result(run(profile, facts()), 'milestone-1000-reachable')
+      expect(normal.status).toBe('not-yet-available')
+      expect(normal.actual).toBeNull()
+      const exit = run(profile, facts(), true)
+      expect(result(exit, 'milestone-1000-reachable').status).toBe('not-yet-available')
+      expect(exit.reasons.join('\n')).not.toMatch(/milestone/i)
+    }
+    const at = (kind: string) => (kind === 'firstPurchase' ? 0 : kind === 'region' ? 5000 : 600)
+    const all = stageDefs
+      .filter((d) => d.requiredAtPhase1Exit)
+      .map((d) =>
+        stage(d.kind, at(d.kind), at(d.kind), d.kind === 'dividend' ? 0.2 : d.kind === 'moveOn' ? 1 : undefined),
+      )
+    const exit = run('active', facts({ stages: all }), true)
+    expect(result(exit, 'milestone-1000-reachable').status).toBe('not-yet-available')
+    expect(exit.verdict).toBe('pass')
+  })
+  it('measures milestone-1000-reachable once the stage has a producer', () => {
+    const r = run('active', facts({ stages: [...facts().stages, stage('milestone1000', 5000, 5000)] }))
+    expect(result(r, 'milestone-1000-reachable').status).toBe('pass')
+    expect(result(r, 'milestone-1000-reachable').actual).toBe(5000)
+    expect(r.stageStatus.find((s) => s.kind === 'milestone1000')!.status).toBe('reached')
+  })
   it('fails an exit run for a profile that has no targets, so it cannot pass vacuously', () => {
     const r = run('longRun', facts(), true)
     expect(r.verdict).toBe('fail')

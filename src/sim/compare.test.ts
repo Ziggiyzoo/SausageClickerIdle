@@ -53,6 +53,30 @@ describe('compareReports', () => {
     expect(text).toContain('pass -> fail')
   })
 
+  it('shows when a run starts or stops stopping early', () => {
+    const a = make('idle', 1)
+    const b: Report = {
+      ...a,
+      verdict: 'fail',
+      failures: ['stopped early: income is zero'],
+      stats: { ...a.stats, stoppedEarly: 'income is zero' },
+    }
+    expect(compareReports([a], [b])).toContain('| idle | 1 | stopped early | no | income is zero | changed |')
+    expect(compareReports([a], [a])).not.toContain('stopped early')
+  })
+
+  it('lists milestone-1000-reachable and shows it going live', () => {
+    const a = make('idle', 1)
+    expect(compareReports([a], [a])).toContain('target milestone-1000-reachable')
+    const b: Report = {
+      ...a,
+      targets: a.targets.map((t) =>
+        t.id === 'milestone-1000-reachable' ? { ...t, status: 'pass' as const, actual: 5000 } : t,
+      ),
+    }
+    expect(compareReports([a], [b])).toContain('not-yet-available -> pass')
+  })
+
   it('says why a target status changed', () => {
     const a = make('idle', 1)
     const b: Report = {
