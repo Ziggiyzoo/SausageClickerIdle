@@ -65,11 +65,11 @@ describe('paybackPolicy', () => {
   it('handles ITEM_COST_GROWTH of 1 (linear bundle cost) near a milestone and runs on', () => {
     const flat = createCore(applyOverrides(core.config, { ITEM_COST_GROWTH: 1, MILESTONE_LOOKAHEAD: 10 }))
     const state = stateWith(flat, {
-      owned: { 'bun-tray': 8, 'condiment-station': 0 },
+      owned: { 'condiment-station': 8 },
       cash: fromNumber(1e6),
       revision: 1,
     })
-    expect(createPaybackPolicy(flat, PROFILES.idle!)(state)?.item).toBe('bun-tray')
+    expect(createPaybackPolicy(flat, PROFILES.idle!)(state)?.item).toBe('condiment-station')
     const result = runOne(flat, PROFILES.idle!, 1, { endTime: 100 })
     expect(result.fault).toBeNull()
   })
