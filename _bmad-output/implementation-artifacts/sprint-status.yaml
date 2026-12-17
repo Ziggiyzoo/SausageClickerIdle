@@ -57,7 +57,7 @@ development_status:
   3-1-harness-cli-over-the-real-core: review
   3-2-targets-stall-detection-and-the-compare-command: review
   3-3-dev-only-debug-panel: review
-  3-4-harness-in-ci-and-proposed-ci-changes: backlog
+  3-4-harness-in-ci-and-proposed-ci-changes: review
   epic-3-retrospective: optional
 
   epic-4: backlog

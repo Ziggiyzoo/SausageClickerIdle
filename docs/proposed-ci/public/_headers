@@ -1,0 +1,12 @@
+# Proposed public/_headers (Story 3.4). The owner copies this file to public/_headers.
+# Format: Cloudflare Pages and Netlify. Another host needs the same headers in its own syntax.
+# Covers ASVS 5.0.0 3.4.1 (HSTS), 3.4.3 (CSP), 3.4.4 (nosniff), 3.4.5 (Referrer-Policy),
+# 3.4.6 (frame-ancestors) and 12.2.1 (TLS only).
+# The CSP has no 'unsafe-inline' or 'unsafe-eval': the production build has no inline script or
+# style (the debug panel, which uses inline styles, is not in a production bundle).
+# Loosen it only for a named third-party source, in a story that adds one.
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

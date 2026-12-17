@@ -173,6 +173,34 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: `skip` bumps `revision` twice (marking, then the step).
   evidence: Harmless; revision only needs to change.
+
+## Deferred from: Story 3.4 (2026-12-16)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
+  summary: Add a `--phase-exit` run to CI once Epics 4 and 5 supply the producers, and decide the `HARNESS_MAX_JUMP` floor and `--max-sim-days` cap.
+  evidence: The CI run takes about 2 s at the default horizon, so no wall-clock cap was needed. `--phase-exit` fails today by design (not-yet-available stages).
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
+  summary: Regenerate `tests/fixtures/reports/phase1.json` whenever the owner accepts a balance change; `compare` only informs.
+  evidence: Owner decision: the golden never gates.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
+  summary: Serve `dist/` with the `_headers` CSP in Playwright and smoke, and fail on `securitypolicyviolation`.
+  evidence: Do it in the story that adopts the file (review item 4).
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
+  summary: `_headers` extras: Permissions-Policy, upgrade-insecure-requests, HSTS preload, CSP reporting, tighter Referrer-Policy regex.
+  evidence: Owner decision: all stay deferred until the host is chosen (review item 5).
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
+  summary: Write the compare output to `GITHUB_STEP_SUMMARY`.
+  evidence: Review item 8; information only.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
+  summary: Structural test that the `baseline` profile equals `active` minus ads and entitlements.
+  evidence: Review item 10.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
+  summary: `integration`'s final line loses the 1/2/3 distinction between failing steps.
+  evidence: Consider a closing stderr line naming the failing steps. Review of the PR 36 fix round.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
+  summary: The proposed `_headers` CSP is only regex-checked.
+  evidence: A runtime check, an `includeSubDomains` assertion and a check that the headers are indented under `/*` stay deferred with the host decision. Review of the PR 36 fix round.
+
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Review of PR 35, deferred. (a) `check-release-bundle.mjs` registers signal handlers that cannot run during `spawnSync`; use async spawn so an interrupted run cleans its temp folder. (b) On Windows a temp path with spaces is unquoted in `--outDir` under `shell: true`. (c) `mountDebugPanel` returns early on hot reload and keeps the old runtime. (d) Manual accessibility pass: status re-announcement, 44 px radio targets vertical only, radio `checked` without `onChange`, contrast. (e) Tests: parser edge cases (`1e999`, `1e-3`, `5.`, `+5`), the grantCash "too large" path, the no-argument script path. (f) `debugUsed` is lost on reload until Story 7.1 (owner accepted).
   evidence: (a) and (b) matter only for an interrupted run or a Windows path with spaces; the handler comment now says so. (c) is dev-only. (d) needs a human with a screen reader; axe-core remains the open owner question. (e) low risk, covered indirectly. Also: `MAX_DEBUG_SKIP_SECONDS` must be re-checked against `MAX_PENDING_PASSES` when Epic 4 adds recurring boundaries.

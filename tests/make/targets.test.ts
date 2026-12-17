@@ -36,9 +36,16 @@ const step = name === 'npm' && a === 'run build' ? 'build'
   : name === 'npm' && a === 'run test:e2e' ? 'e2e'
   : name === 'npm' && a === 'run check:release-bundle' ? 'bundle'
   : name === 'node' && a === 'scripts/smoke.mjs' ? 'smoke'
+  : name === 'node' && a.startsWith('src/sim/cli.ts run ') ? 'sim'
+  : name === 'node' && a.startsWith('src/sim/cli.ts compare ') ? 'compare'
   : name === 'npx' ? args[0] : 'other'
 require('node:fs').appendFileSync(${JSON.stringify(log)}, step + '\\n')
-process.exit(step === ${JSON.stringify(failStep)} ? 1 : 0)
+if (step === 'sim' || step === 'compare') require('node:fs').appendFileSync(${JSON.stringify(log + '.args')}, a + '\\n')
+// failStep is 'step' or 'step:code'; the code lets a test mimic the harness's exit 2 and 3.
+const [failName, failCode] = ${JSON.stringify(failStep)}.split(':')
+const code = failCode === undefined ? 1 : parseInt(failCode, 10)
+if (Number.isNaN(code)) throw new Error('malformed failStep: ' + ${JSON.stringify(failStep)})
+process.exit(step === failName ? code : 0)
 `,
   )
   for (const name of ['npm', 'npx', 'node']) {
@@ -57,9 +64,15 @@ process.exit(step === ${JSON.stringify(failStep)} ? 1 : 0)
 function withShims(failStep: string) {
   const { dir, log } = shimDir(failStep)
   const env: NodeJS.ProcessEnv = { ...process.env }
+  // Set by Actions; only the test that wants --summary sets it.
+  delete env.GITHUB_STEP_SUMMARY
   const pathKey = Object.keys(env).find((k) => k.toLowerCase() === 'path') ?? 'PATH'
   env[pathKey] = `${dir}${delimiter}${env[pathKey] ?? ''}`
   return { env, log }
+}
+
+function readArgs(log: string) {
+  return existsSync(`${log}.args`) ? readFileSync(`${log}.args`, 'utf8').split(/\r?\n/).filter(Boolean) : []
 }
 
 function readCalls(log: string) {
@@ -67,17 +80,34 @@ function readCalls(log: string) {
 }
 
 // Runs a repo script directly, or through make when `via` is 'make'.
-function run(script: 'integration' | 'lint', failStep = '', via: 'node' | 'make' = 'node') {
+function run(
+  script: 'integration' | 'lint',
+  failStep = '',
+  via: 'node' | 'make' = 'node',
+  prepare?: (cwd: string) => void,
+) {
   const { env, log } = withShims(failStep)
   // process.execPath, not `node`: the shim named `node` is first on PATH.
-  const [cmd, args] = via === 'make' ? ['make', [script]] : [process.execPath, [`scripts/${script}.mjs`]]
+  // The node route runs in a temp cwd, so the reports/ folder the script makes is not left in the repo.
+  const cwd = via === 'make' ? process.cwd() : mkdtempSync(join(tmpdir(), 'make-cwd-'))
+  if (via !== 'make') dirs.push(cwd)
+  prepare?.(cwd)
+  const [cmd, args] =
+    via === 'make' ? ['make', [script]] : [process.execPath, [join(process.cwd(), 'scripts', `${script}.mjs`)]]
   const result = spawnSync(cmd, args, {
-    cwd: process.cwd(),
+    cwd,
     env,
     encoding: 'utf8',
   })
   if (result.error) throw result.error
-  return { status: result.status, calls: readCalls(log) }
+  return {
+    status: result.status,
+    calls: readCalls(log),
+    args: readArgs(log),
+    stdout: result.stdout,
+    stderr: result.stderr,
+    cwd,
+  }
 }
 
 const integration = (failStep = '') => run('integration', failStep)
@@ -96,11 +126,83 @@ describe('make migrate seed', () => {
   })
 })
 
+const ALL = ['build', 'smoke', 'e2e', 'sim', 'compare']
+const SIM_ARGS =
+  'src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5 --out reports/report.json --md reports/report.md'
+const COMPARE_ARGS = 'src/sim/cli.ts compare tests/fixtures/reports/phase1.json reports/report.json'
+
 describe('make integration', () => {
-  it('runs build, smoke and e2e, and exits 0 when all pass', () => {
+  it('runs build, smoke, e2e, the harness and the compare, and exits 0 when all pass', () => {
     const r = integration()
-    expect(r.calls).toEqual(['build', 'smoke', 'e2e'])
+    expect(r.calls).toEqual(ALL)
     expect(r.status).toBe(0)
+  })
+
+  it('runs the harness over the three Phase 1 profiles and five seeds, writing reports/', () => {
+    const r = integration()
+    expect(r.args[0]).toBe(SIM_ARGS)
+    expect(r.args[1]).toBe(COMPARE_ARGS)
+  })
+
+  it('passes --summary only where GITHUB_STEP_SUMMARY is set', () => {
+    const base = withShims('')
+    spawnSync(process.execPath, ['scripts/integration.mjs'], { env: base.env, cwd: process.cwd() })
+    expect(readArgs(base.log)[0]).toBe(SIM_ARGS)
+    const withSummary = withShims('')
+    spawnSync(process.execPath, ['scripts/integration.mjs'], {
+      env: { ...withSummary.env, GITHUB_STEP_SUMMARY: 'summary.md' },
+      cwd: process.cwd(),
+    })
+    expect(readArgs(withSummary.log)[0]).toBe(`${SIM_ARGS} --summary`)
+  })
+
+  it('exits non-zero when the harness fails, and still compares and runs the other checks', () => {
+    const r = integration('sim')
+    expect(r.calls).toEqual(ALL)
+    expect(r.status).not.toBe(0)
+  })
+
+  it.each(['sim:2', 'sim:3'])('does not compare when the harness exits %s, which wrote no report', (fail) => {
+    const r = integration(fail)
+    expect(r.calls).toEqual(['build', 'smoke', 'e2e', 'sim'])
+    expect(r.status).not.toBe(0)
+  })
+
+  it('still compares when the harness exits 1, which wrote a report', () => {
+    const r = integration('sim:1')
+    expect(r.calls).toEqual(ALL)
+    expect(r.status).not.toBe(0)
+  })
+
+  it('never fails on the compare: it is information only', () => {
+    const r = integration('compare')
+    expect(r.calls).toEqual(ALL)
+    expect(r.status).toBe(0)
+  })
+
+  it('warns visibly when the compare exits non-zero, without changing the exit status', () => {
+    const r = integration('compare:2')
+    expect(r.status).toBe(0)
+    expect(r.stderr).toContain('compare exited 2; the golden report may be missing or invalid')
+  })
+
+  it('does not warn when the compare succeeds', () => {
+    expect(integration().stderr).not.toContain('compare exited')
+  })
+
+  it.each(['sim:2', 'sim:3'])('removes a stale reports/report.json before the harness runs (%s)', (fail) => {
+    const r = run('integration', fail, 'node', (cwd) => {
+      mkdirSync(join(cwd, 'reports'))
+      writeFileSync(join(cwd, 'reports', 'report.json'), '{"stale":true}')
+    })
+    expect(r.calls).not.toContain('compare')
+    expect(existsSync(join(r.cwd, 'reports', 'report.json'))).toBe(false)
+  })
+
+  it('rejects a malformed shim failStep, so a typo cannot pass vacuously', () => {
+    const r = integration('sim:x')
+    expect(r.status).not.toBe(0)
+    expect(r.calls).toEqual(['build'])
   })
 
   it('exits non-zero when the build fails, and runs nothing after it', () => {
@@ -111,27 +213,27 @@ describe('make integration', () => {
 
   it('exits non-zero when smoke fails, and still runs e2e', () => {
     const r = integration('smoke')
-    expect(r.calls).toEqual(['build', 'smoke', 'e2e'])
+    expect(r.calls).toEqual(ALL)
     expect(r.status).not.toBe(0)
   })
 
   it('exits non-zero when e2e fails', () => {
     const r = integration('e2e')
-    expect(r.calls).toEqual(['build', 'smoke', 'e2e'])
+    expect(r.calls).toEqual(ALL)
     expect(r.status).not.toBe(0)
   })
 })
 
 describe('make integration, through make', () => {
-  it('runs build, smoke and e2e, and exits 0 when all pass', () => {
+  it('runs every step, and exits 0 when all pass', () => {
     const r = run('integration', '', 'make')
-    expect(r.calls).toEqual(['build', 'smoke', 'e2e'])
+    expect(r.calls).toEqual(ALL)
     expect(r.status).toBe(0)
   })
 
-  it.each(['build', 'smoke', 'e2e'])('exits non-zero when %s fails', (step) => {
+  it.each(['build', 'smoke', 'e2e', 'sim'])('exits non-zero when %s fails', (step) => {
     const r = run('integration', step, 'make')
-    expect(r.calls).toEqual(step === 'build' ? ['build'] : ['build', 'smoke', 'e2e'])
+    expect(r.calls).toEqual(step === 'build' ? ['build'] : ALL)
     expect(r.status).not.toBe(0)
   })
 })

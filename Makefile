@@ -12,7 +12,6 @@ unit:
 migrate seed:
 	@echo "no database in this product"
 
-# The sim harness (`npm run sim`) is not part of this target yet: Story 3.4 wires it into CI
-# and rejoins it here.
+# Build, smoke test, Playwright and the balance harness (scripts/integration.mjs).
 integration:
 	@node scripts/integration.mjs
