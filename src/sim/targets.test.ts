@@ -250,8 +250,45 @@ describe('a stage without a measurement', () => {
     expect(r.status).toBe('fail')
     expect(r.detail).toBe('stage produced without a measurement')
   })
+  it('fails a present stage whose measurement is missing, even for a check target', () => {
+    const noTime = { ...stage('milestone1000', 1, 1), reachedAtSec: undefined } as unknown as Stage
+    const r = result(run('active', facts({ stages: [noTime] })), 'milestone-1000-reachable')
+    expect(r.status).toBe('fail')
+    expect(r.detail).toBe('stage produced without a measurement')
+  })
+  it.each([
+    ['NaN', NaN],
+    ['-Infinity', -Infinity],
+    ['Infinity', Infinity],
+  ])('fails a measurement of %s as non-finite, on a range target', (_name, bad) => {
+    const r = result(run('active', facts({ stages: [stage('location', bad, 100)] })), 'first-location-win')
+    expect(r.status).toBe('fail')
+    expect(r.detail).toBe('non-finite measurement')
+  })
+  it('fails a non-finite measurement on a check target too', () => {
+    const r = result(run('active', facts({ stages: [stage('milestone1000', NaN, 1)] })), 'milestone-1000-reachable')
+    expect(r.status).toBe('fail')
+    expect(r.detail).toBe('non-finite measurement')
+  })
   it('stays not-yet-available when the stage is absent', () => {
     expect(result(run('active', facts()), 'dividend-band').status).toBe('not-yet-available')
+  })
+})
+
+describe('failure reasons carry the numbers', () => {
+  it('names the actual and the effective bound for a failed range target', () => {
+    const r = run('active', facts({ stages: [stage('location', 99999, 100)] }))
+    expect(r.reasons.join('\n')).toMatch(
+      /first-location-win failed: outside the effective bounds \(actual 99999 s, effective [^)]*\d/,
+    )
+  })
+  it('names the actual and the effective limit for a failed ratio', () => {
+    const r = run('active', facts({ stages: [stage('location', 100, 100), stage('location', 531, 431)] }))
+    expect(r.reasons.join('\n')).toMatch(/stall-ratio failed:.*actual 4\.31 ratio, effective at most 3\.3\)/)
+  })
+  it('names the actual and the effective band for a failed band', () => {
+    const r = run('active', facts({ stages: [stage('dividend', 1, 1, 0.9)] }))
+    expect(r.reasons.join('\n')).toMatch(/dividend-band failed:.*actual 0\.9 fraction, effective 0\.09 to 0\.44\)/)
   })
 })
 

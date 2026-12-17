@@ -56,6 +56,15 @@ describe('report', () => {
     expect(line.split(/(?<!\\)\|/).length).toBe(11)
   })
 
+  it('prints n/a, not a crash or NaN, for a measurement that is not a finite number', () => {
+    const r = report()
+    for (const bad of [NaN, Infinity, undefined, '7']) {
+      const odd = { ...r, targets: r.targets.map((t, i) => (i === 0 ? { ...t, actual: bad } : t)) } as typeof r
+      const md = toMarkdown([odd])
+      expect(md).not.toMatch(/NaN|Infinity|undefined/)
+    }
+  })
+
   it('shows a fail verdict as the overall verdict', () => {
     expect(toMarkdown([{ ...report(), verdict: 'fail' }])).toContain('Overall verdict: fail')
   })
