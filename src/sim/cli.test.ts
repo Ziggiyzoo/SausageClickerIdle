@@ -98,12 +98,17 @@ describe('sim cli faults and early stops', () => {
     'INCOME_CURVE_HORIZON_S=100',
   ]
 
-  it('warns on stderr for each run that stopped early, keeps exit 0 and shows the reason', () => {
-    const r = main(['run', '--profile', 'idle', '--seeds', '1-2', ...dearArgs])
-    expect(r.code).toBe(0)
+  it('fails every run that stopped early: exit 1, reason in stdout, stderr and the JSON report', () => {
+    const out = join(dir(), 'early.json')
+    const r = main(['run', '--profile', 'idle', '--seeds', '1-2', '--out', out, ...dearArgs])
+    expect(r.code).toBe(1)
     expect(r.stderr.match(/stopped early/g)).toHaveLength(2)
     expect(r.stderr).toContain('income is zero')
     expect(r.stdout).toContain('income is zero')
+    expect(r.stdout).toContain('Overall verdict: fail')
+    const reports = JSON.parse(readFileSync(out, 'utf8')) as { verdict: string; failures: string[] }[]
+    expect(reports.map((x) => x.verdict)).toEqual(['fail', 'fail'])
+    expect(reports[0]!.failures[0]).toContain('income is zero')
     expect(main(['run', '--profile', 'idle', '--seeds', '1', ...SHORT]).stderr).toBe('')
   })
 

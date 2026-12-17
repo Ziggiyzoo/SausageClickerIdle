@@ -1,5 +1,5 @@
 // Entry point for `npm run sim`. Exit codes follow architecture 13.6:
-// 0 all targets passed, 1 a target failed, 2 usage error, 3 harness fault.
+// 0 all targets passed, 1 a target failed or a run stopped early, 2 usage error, 3 harness fault.
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
 import { ConfigError, applyOverrides, createCore, parseOverridePairs } from '../core/index.ts'
 import type { Overrides } from '../core/config/index.ts'
@@ -80,7 +80,7 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
   const verdictOf = deps.verdictOf ?? ((r: Report) => r.verdict)
   const version = gameVersion()
   const reports: Report[] = []
-  const warnings: string[] = []
+  const failureLines: string[] = []
   const makeReport = (profile: Profile, seed: number): Report => {
     const result = runner(core, profile, seed)
     if (result.fault !== null) throw new HarnessFault(`${profile.name} seed ${seed}: ${result.fault}`)
@@ -104,7 +104,7 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
         if (i === 0 && JSON.stringify(makeReport(profile, seed)) !== JSON.stringify(report))
           throw new HarnessFault(`determinism check failed for ${profile.name} seed ${seed}: two runs differ`)
         if (report.stats.stoppedEarly !== null)
-          warnings.push(`sim: warning: ${profile.name} seed ${seed} stopped early: ${report.stats.stoppedEarly}\n`)
+          failureLines.push(`sim: fail: ${profile.name} seed ${seed} stopped early: ${report.stats.stoppedEarly}\n`)
         reports.push(report)
       }
     }
@@ -127,7 +127,7 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
     throw new UsageError(`cannot write output: ${e instanceof Error ? e.message : String(e)}`)
   }
   const failed = reports.some((r) => r.verdict !== 'pass')
-  return { code: failed ? 1 : 0, stdout: md, stderr: warnings.join('') }
+  return { code: failed ? 1 : 0, stdout: md, stderr: failureLines.join('') }
 }
 
 export function main(argv: readonly string[], deps: CliDeps = {}): CliResult {

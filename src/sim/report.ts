@@ -20,6 +20,8 @@ export type Report = {
   readonly stats: RunResult['stats']
   // Story 3.2 fills this from data/targets; until then no target exists to fail.
   readonly targets: readonly never[]
+  // Why the verdict is fail, one entry per cause; empty when it is pass.
+  readonly failures: readonly string[]
   readonly verdict: 'pass' | 'fail'
 }
 
@@ -32,23 +34,27 @@ export const buildReport = (input: {
   result: RunResult
   gameVersion: string
   nodeVersion: string
-}): Report => ({
-  reportVersion: REPORT_VERSION,
-  meta: {
-    gameVersion: input.gameVersion,
-    configHash: input.core.configHash,
-    node: input.nodeVersion,
-    seed: input.seed,
-    profile: input.profile.name,
-    phase: input.phase,
-  },
-  stages: input.result.stages,
-  samples: input.result.samples,
-  stats: input.result.stats,
-  targets: [],
-  // Placeholder until Story 3.2 supplies targets; an early stop is surfaced as a warning, not a verdict.
-  verdict: 'pass',
-})
+}): Report => {
+  // An early stop means the run did not cover the window it claims to, so it cannot pass (owner decision, PR 33).
+  const failures = input.result.stats.stoppedEarly === null ? [] : [`stopped early: ${input.result.stats.stoppedEarly}`]
+  return {
+    reportVersion: REPORT_VERSION,
+    meta: {
+      gameVersion: input.gameVersion,
+      configHash: input.core.configHash,
+      node: input.nodeVersion,
+      seed: input.seed,
+      profile: input.profile.name,
+      phase: input.phase,
+    },
+    stages: input.result.stages,
+    samples: input.result.samples,
+    stats: input.result.stats,
+    targets: [],
+    failures,
+    verdict: failures.length === 0 ? 'pass' : 'fail',
+  }
+}
 
 // A profile name or stop reason may hold a pipe or newline, which would split or break a table row.
 const cell = (value: string | number): string => String(value).replaceAll('|', '\\|').replace(/\r?\n/g, ' ')
@@ -61,7 +67,7 @@ export const toMarkdown = (reports: readonly Report[]): string => {
   lines.push(
     `Config \`${first.configHash}\`, game ${first.gameVersion}, Node ${first.node}, phase ${first.phase}.`,
     '',
-    'No balance targets exist yet (Story 3.2), so a verdict of pass means only that every run finished with finite state. A run that stopped buying early still passes here; it is listed under Warnings.',
+    'No balance targets exist yet (Story 3.2), so a verdict of pass means only that every run finished with finite state and did not stop buying early. A run that stopped early fails and is listed under Failures.',
     '',
     row([
       'Profile',
@@ -92,11 +98,11 @@ export const toMarkdown = (reports: readonly Report[]): string => {
       ]),
     )
   }
-  const stopped = reports.filter((r) => r.stats.stoppedEarly !== null)
-  if (stopped.length > 0) {
-    lines.push('', '## Warnings', '')
-    for (const r of stopped)
-      lines.push(`- ${cell(r.meta.profile)} seed ${r.meta.seed} stopped early: ${cell(r.stats.stoppedEarly!)}`)
+  const failing = reports.filter((r) => r.failures.length > 0)
+  if (failing.length > 0) {
+    lines.push('', '## Failures', '')
+    for (const r of failing)
+      for (const f of r.failures) lines.push(`- ${cell(r.meta.profile)} seed ${r.meta.seed}: ${cell(f)}`)
   }
   const overall = reports.every((r) => r.verdict === 'pass') ? 'pass' : 'fail'
   lines.push('', `Overall verdict: ${overall}`, '')

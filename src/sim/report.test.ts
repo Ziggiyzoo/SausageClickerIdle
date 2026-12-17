@@ -56,14 +56,23 @@ describe('report', () => {
     expect(toMarkdown([{ ...report(), verdict: 'fail' }])).toContain('Overall verdict: fail')
   })
 
-  it('states why a run stopped early and does not call it a clean pass', () => {
-    const r = report()
-    const stopped = { ...r, stats: { ...r.stats, stoppedEarly: 'no eligible purchase' } }
+  it('fails a run that stopped early and states the reason as a failure', () => {
+    const base = runOne(core, PROFILES.active!, 2, { endTime: 300 })
+    const input = { core, profile: PROFILES.active!, seed: 2, phase: 1, gameVersion: '0.0.0', nodeVersion: 'v26.0.0' }
+    const stopped = buildReport({
+      ...input,
+      result: { ...base, stats: { ...base.stats, stoppedEarly: 'no eligible purchase' } },
+    })
+    expect(stopped.verdict).toBe('fail')
+    expect(stopped.failures).toEqual(['stopped early: no eligible purchase'])
     const md = toMarkdown([stopped])
     expect(md).toContain('no eligible purchase')
-    expect(md).toMatch(/stopped early/i)
-    expect(md).toContain('## Warnings')
-    expect(toMarkdown([r])).not.toContain('## Warnings')
+    expect(md).toContain('## Failures')
+    expect(md).toContain('Overall verdict: fail')
+    const clean = buildReport({ ...input, result: base })
+    expect(clean.verdict).toBe('pass')
+    expect(clean.failures).toEqual([])
+    expect(toMarkdown([clean])).not.toContain('## Failures')
   })
 
   it('shows refused clicks', () => {
