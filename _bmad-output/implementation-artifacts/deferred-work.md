@@ -143,3 +143,18 @@ Recorded 2026-12-16, from the owner.
   - Story 2.4: Grill Master's Big milestones count towards the global income factor; the global factor does not multiply the flat click part; a level-1000 buy emits a `milestone` event with no extra multiplier; click and buy keep the empty-entitlements context for now.
   - Story 2.5: signature effects apply once at level 1000 or more; the threshold is read from the `huge` tier's `every`; `counterStrength` is a multiplier starting at 1 and Epic 4 supplies the base; "doubled" and "halved" are config multipliers; Bun Tray's bonus reaches the click income share but not the flat click part (Bun and Second Griddle compound; watch it in Epic 3).
 - F11 (outbox not sorted by time) and F3 (threading entitlements through `apply`, `step` and the runtime) are deliberately deferred. Decide F11 at the first story that consumes events in order, and F3 at the first story that reads entitlements.
+
+## Story 3.1 review fixes (PR 33)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-1-harness-cli-over-the-real-core.md` (review item 14)
+  summary: A zero-income early stop ignores pending boundaries.
+  evidence: Revisit when producers (customers, rival events) land.
+- source_spec: same (item 15)
+  summary: The closing loop has no backstop if `core.step` stops advancing time.
+  evidence: Add a guard when a handler can reschedule at the current time (Epic 4).
+- source_spec: same (item 16)
+  summary: The active-profile wait floor `1/clicksPerSecond` can delay a purchase by up to one click interval.
+  evidence: Documented in architecture 13.2; no code change.
+- source_spec: same (item 17)
+  summary: Smaller gaps. The determinism check is weak until the bot draws from the RNG; the policy rebuilds the next-level cost instead of using `derive`; `meta.node` is the full version string; the `--max-sim-days` unknown-flag message; no `toMarkdown([])` test; `report.test.ts` hard-codes the column count 11.
+  evidence: Low risk; pick up in Story 3.2.

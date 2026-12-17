@@ -17,8 +17,8 @@ class HarnessFault extends Error {}
 export type CliResult = { code: number; stdout: string; stderr: string }
 
 // Injection points for tests: the runner (to prove the determinism check and the exit codes),
-// the verdict (targets arrive in Story 3.2) and the environment. Temporary: Story 3.2 gives exit 1
-// a real route through data/targets, and the verdict seam should go with it.
+// the verdict (targets arrive in Story 3.2) and the environment. Temporary: Story 3.2 adds a
+// target-based route to exit 1, and the verdict seam should go with it.
 export type CliDeps = {
   runner?: typeof runOne
   verdictOf?: (report: Report) => 'pass' | 'fail'
