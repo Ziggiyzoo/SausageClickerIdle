@@ -424,9 +424,21 @@
         "status": "not-yet-available",
         "actual": null,
         "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -854,9 +866,21 @@
         "status": "not-yet-available",
         "actual": null,
         "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -1284,9 +1308,21 @@
         "status": "not-yet-available",
         "actual": null,
         "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -1714,9 +1750,21 @@
         "status": "not-yet-available",
         "actual": null,
         "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -2144,9 +2192,21 @@
         "status": "not-yet-available",
         "actual": null,
         "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -2730,6 +2790,17 @@
         "detail": ""
       },
       {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
         "id": "move-on-delay",
         "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
         "type": "ratioLimit",
@@ -2746,6 +2817,7 @@
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -3329,6 +3401,17 @@
         "detail": ""
       },
       {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
         "id": "move-on-delay",
         "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
         "type": "ratioLimit",
@@ -3345,6 +3428,7 @@
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -3928,6 +4012,17 @@
         "detail": ""
       },
       {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
         "id": "move-on-delay",
         "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
         "type": "ratioLimit",
@@ -3944,6 +4039,7 @@
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -4527,6 +4623,17 @@
         "detail": ""
       },
       {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
         "id": "move-on-delay",
         "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
         "type": "ratioLimit",
@@ -4543,6 +4650,7 @@
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -5126,6 +5234,17 @@
         "detail": ""
       },
       {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
         "id": "move-on-delay",
         "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
         "type": "ratioLimit",
@@ -5142,6 +5261,7 @@
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -5725,6 +5845,17 @@
         "detail": ""
       },
       {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
         "id": "move-on-delay",
         "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
         "type": "ratioLimit",
@@ -5741,6 +5872,7 @@
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -6324,6 +6456,17 @@
         "detail": ""
       },
       {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
         "id": "move-on-delay",
         "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
         "type": "ratioLimit",
@@ -6340,6 +6483,7 @@
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -6923,6 +7067,17 @@
         "detail": ""
       },
       {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
         "id": "move-on-delay",
         "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
         "type": "ratioLimit",
@@ -6939,6 +7094,7 @@
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -7522,6 +7678,17 @@
         "detail": ""
       },
       {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
         "id": "move-on-delay",
         "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
         "type": "ratioLimit",
@@ -7538,6 +7705,7 @@
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   },
   {
@@ -8121,6 +8289,17 @@
         "detail": ""
       },
       {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
         "id": "move-on-delay",
         "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
         "type": "ratioLimit",
@@ -8137,6 +8316,7 @@
       }
     ],
     "reasons": [],
+    "failures": [],
     "verdict": "pass"
   }
 ]

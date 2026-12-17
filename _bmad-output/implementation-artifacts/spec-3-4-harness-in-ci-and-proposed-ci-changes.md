@@ -74,7 +74,7 @@ None required. `ci.yaml` already runs `make migrate seed integration` on Linux a
 - Compare runs only if the harness exit was 0 or 1 (a report exists). It compares golden (A) with the new report (B).
 - Timing: the CI command takes about 1.8 s; `--profile idle,active,baseline,longRun --seeds 1-5` about 2.7 s. Both are full default horizon (14 simulated days). No wall-clock cap is added; the 3.2 deferrals (a `HARNESS_MAX_JUMP` floor, `no-stall` vacuous at the default `--max-sim-days`) stay open because the run is cheap.
 - Phase exit: `--phase-exit` is not in CI; it fails today with `not-yet-available` stages by design (Epics 4 and 5 add producers). Owner to confirm that CI should not gate on it yet.
-- The golden is a snapshot of today's economy. A balance change makes `compare` show differences; regenerate it with the CI command and `--out tests/fixtures/reports/phase1.json` when the owner accepts the new numbers. It carries `meta.node`, which `compare` ignores.
+- The golden is a snapshot of today's economy. A balance change makes `compare` show differences; regenerate it with the CI command and `--out tests/fixtures/reports/phase1.json` when the owner accepts the new numbers. It carries `meta.node`, which `compare` ignores. It was regenerated when the early-stop decision (a `failures` array) and the `milestone-1000-reachable` row changed the report; `ci-files.test.ts` fails if its fields or target rows drift from a fresh report.
 - CSP: no `unsafe-inline`; the production build has no inline script or style (debug panel excluded). Host syntax is Cloudflare Pages or Netlify; the host is not yet decided. Owner to confirm.
 
 ## Spec Change Log

@@ -1,6 +1,11 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { createCore } from '../../src/core/index.ts'
+import { config } from '../../src/data/index.ts'
 import { compareReports, parseReports } from '../../src/sim/compare.ts'
+import { PROFILES } from '../../src/sim/profiles.ts'
+import { buildReport } from '../../src/sim/report.ts'
+import { runOne } from '../../src/sim/run.ts'
 
 const GOLDEN = 'tests/fixtures/reports/phase1.json'
 const HEADERS = 'docs/proposed-ci/public/_headers'
@@ -21,6 +26,28 @@ describe('golden report', () => {
   it('was made in Phase 1', () => {
     const reports = parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN)
     expect(reports.every((r) => r.meta.phase === 1)).toBe(true)
+  })
+
+  it('has the fields and target rows of a fresh report, so it is regenerated when the report changes', () => {
+    const core = createCore(config)
+    const fresh = buildReport({
+      core,
+      profile: PROFILES.idle!,
+      seed: 1,
+      phase: 1,
+      result: runOne(core, PROFILES.idle!, 1),
+      gameVersion: '0.0.0',
+      nodeVersion: 'v0',
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+    const golden = parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN).find(
+      (r) => r.meta.profile === 'idle' && r.meta.seed === 1,
+    )!
+    expect(Object.keys(golden).sort()).toEqual(Object.keys(fresh).sort())
+    expect(golden.reportVersion).toBe(fresh.reportVersion)
+    expect(golden.targets.map((t) => t.id)).toEqual(fresh.targets.map((t) => t.id))
+    expect(golden.failures).toEqual([])
   })
 
   it('compares with itself as no change: every row shows 0 or n/a, nothing one-sided', () => {
