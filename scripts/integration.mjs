@@ -10,13 +10,16 @@ const run = (cmd, args) => spawnSync(cmd, args, { stdio: 'inherit', shell: proce
 
 let rc = run('npm', ['run', 'build'])
 if (rc === 0) {
+  // `make lint` scans a fresh production rebuild; this scans the dist/ that was just built.
+  rc = run('node', ['scripts/check-release-bundle.mjs', 'dist']) || rc
   rc = run('node', ['scripts/smoke.mjs']) || rc
   rc = run('npm', ['run', 'test:e2e']) || rc
 
   // The harness gates (Story 3.4). `--out` does not create the folder.
   mkdirSync('reports', { recursive: true })
-  // A stale local report must never be compared when the harness fails before writing one.
+  // A stale local report must never be compared or uploaded when the harness fails before writing one.
   rmSync('reports/report.json', { force: true })
+  rmSync('reports/report.md', { force: true })
   const sim = ciSimArgs({ out: 'reports/report.json', md: 'reports/report.md' })
   // --summary needs GITHUB_STEP_SUMMARY, which only Actions sets; locally the Markdown report is enough.
   if (process.env.GITHUB_STEP_SUMMARY) sim.push('--summary')

@@ -80,7 +80,8 @@ export function DebugPanel({ hooks, store, items }: Props) {
       <style>{focusRing}</style>
       <h2 id={`${id}-h`}>Debug panel</h2>
       <p>
-        Using any control marks this run as debug-used (debugUsed: <strong>{used ? 'yes' : 'no'}</strong>).
+        Using a control marks this run as debug-used, unless it rejects its arguments before changing anything
+        (debugUsed: <strong>{used ? 'yes' : 'no'}</strong>).
       </p>
 
       <form

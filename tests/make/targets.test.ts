@@ -36,6 +36,7 @@ const step = name === 'npm' && a === 'run build' ? 'build'
   : name === 'npm' && a === 'run test:e2e' ? 'e2e'
   : name === 'npm' && a === 'run check:release-bundle' ? 'bundle'
   : name === 'node' && a === 'scripts/smoke.mjs' ? 'smoke'
+  : name === 'node' && a === 'scripts/check-release-bundle.mjs dist' ? 'distBundle'
   : name === 'node' && a.startsWith('src/sim/cli.ts run ') ? 'sim'
   : name === 'node' && a.startsWith('src/sim/cli.ts compare ') ? 'compare'
   : name === 'npx' ? args[0] : 'other'
@@ -126,13 +127,13 @@ describe('make migrate seed', () => {
   })
 })
 
-const ALL = ['build', 'smoke', 'e2e', 'sim', 'compare']
+const ALL = ['build', 'distBundle', 'smoke', 'e2e', 'sim', 'compare']
 const SIM_ARGS =
   'src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5 --out reports/report.json --md reports/report.md'
 const COMPARE_ARGS = 'src/sim/cli.ts compare tests/fixtures/reports/phase1.json reports/report.json'
 
 describe('make integration', () => {
-  it('runs build, smoke, e2e, the harness and the compare, and exits 0 when all pass', () => {
+  it('runs build, the dist bundle scan, smoke, e2e, the harness and the compare, and exits 0 when all pass', () => {
     const r = integration()
     expect(r.calls).toEqual(ALL)
     expect(r.status).toBe(0)
@@ -164,7 +165,7 @@ describe('make integration', () => {
 
   it.each(['sim:2', 'sim:3'])('does not compare when the harness exits %s, which wrote no report', (fail) => {
     const r = integration(fail)
-    expect(r.calls).toEqual(['build', 'smoke', 'e2e', 'sim'])
+    expect(r.calls).toEqual(['build', 'distBundle', 'smoke', 'e2e', 'sim'])
     expect(r.status).not.toBe(0)
   })
 
@@ -199,6 +200,24 @@ describe('make integration', () => {
     expect(existsSync(join(r.cwd, 'reports', 'report.json'))).toBe(false)
   })
 
+  it('removes a stale reports/report.md before the harness runs, so a faulted run cannot leave it to be uploaded', () => {
+    const r = run('integration', 'sim:3', 'node', (cwd) => {
+      mkdirSync(join(cwd, 'reports'))
+      writeFileSync(join(cwd, 'reports', 'report.md'), 'stale')
+    })
+    expect(existsSync(join(r.cwd, 'reports', 'report.md'))).toBe(false)
+  })
+
+  it('scans the built dist/ for debug markers straight after the build', () => {
+    expect(integration().calls.slice(0, 2)).toEqual(['build', 'distBundle'])
+  })
+
+  it('exits non-zero when the dist/ scan fails, and still runs the other checks', () => {
+    const bad = integration('distBundle')
+    expect(bad.calls).toEqual(ALL)
+    expect(bad.status).not.toBe(0)
+  })
+
   it('rejects a malformed shim failStep, so a typo cannot pass vacuously', () => {
     const r = integration('sim:x')
     expect(r.status).not.toBe(0)
@@ -231,7 +250,7 @@ describe('make integration, through make', () => {
     expect(r.status).toBe(0)
   })
 
-  it.each(['build', 'smoke', 'e2e', 'sim'])('exits non-zero when %s fails', (step) => {
+  it.each(['build', 'distBundle', 'smoke', 'e2e', 'sim'])('exits non-zero when %s fails', (step) => {
     const r = run('integration', step, 'make')
     expect(r.calls).toEqual(step === 'build' ? ['build'] : ALL)
     expect(r.status).not.toBe(0)

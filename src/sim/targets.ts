@@ -7,6 +7,8 @@ export type RunFacts = {
   readonly stages: readonly Stage[]
   // The run reached the end of its window inside --max-sim-days.
   readonly finished: boolean
+  // Why the run stopped before the end of its window, when it did; names the cause no-stall reports.
+  readonly stoppedEarly?: string | null
   readonly incomeFinite: boolean
   readonly incomeNonDecreasing: boolean
   readonly formulas: Formulas
@@ -94,7 +96,14 @@ const measure = (target: Target, facts: RunFacts, group: string): Measured => {
     case 'milestone1000':
       return { actual: ofKind(stages, 'milestone1000')[0]?.reachedAtSec ?? null }
     case 'noStall':
-      return { actual: null, failure: facts.finished ? undefined : 'the run did not finish within --max-sim-days' }
+      if (facts.finished) return { actual: null }
+      return {
+        actual: null,
+        failure:
+          facts.stoppedEarly == null
+            ? 'the run did not finish within --max-sim-days'
+            : `the run stopped early (${facts.stoppedEarly}) before reaching its horizon`,
+      }
     case 'incomeCurve': {
       const first = ofKind(stages, 'firstPurchase')[0]
       const problems: string[] = []

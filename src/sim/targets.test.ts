@@ -242,6 +242,17 @@ describe('stall detection', () => {
     expect(result(r, 'no-stall').status).toBe('fail')
     expect(r.verdict).toBe('fail')
   })
+  it('names the real cause when a run stopped early, not the day cap', () => {
+    const r = run('active', facts({ finished: false, stoppedEarly: 'no eligible purchase' }))
+    const t = result(r, 'no-stall')
+    expect(t.status).toBe('fail')
+    expect(t.detail).toContain('no eligible purchase')
+    expect(t.detail).not.toContain('--max-sim-days')
+  })
+  it('still blames the day cap when the run did not stop early', () => {
+    const r = run('active', facts({ finished: false, stoppedEarly: null }))
+    expect(result(r, 'no-stall').detail).toContain('--max-sim-days')
+  })
 })
 
 describe('a stage without a measurement', () => {
