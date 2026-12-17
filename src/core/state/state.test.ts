@@ -13,6 +13,12 @@ const config = tinyConfig()
 const derive = createDerive(config)
 
 describe('initialState', () => {
+  it('starts with debugUsed false and saves it', () => {
+    const s = initialState(config, 7)
+    expect(s.debugUsed).toBe(false)
+    expect(serializeState({ ...s, debugUsed: true }).debugUsed).toBe(true)
+  })
+
   it('starts at time zero with START_CASH, nothing owned and an empty outbox', () => {
     const s = initialState(config, 7)
     expect(s.time).toBe(0)
@@ -124,6 +130,7 @@ describe('time advances only through step', () => {
       'boundaries',
       'cash',
       'clicks',
+      'debugUsed',
       'grillMaster',
       'owned',
       'pending',

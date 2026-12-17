@@ -34,6 +34,7 @@ if (name === 'node' && /^scripts\\/(integration|lint)\\.mjs$/.test(args[0] ?? ''
 }
 const step = name === 'npm' && a === 'run build' ? 'build'
   : name === 'npm' && a === 'run test:e2e' ? 'e2e'
+  : name === 'npm' && a === 'run check:release-bundle' ? 'bundle'
   : name === 'node' && a === 'scripts/smoke.mjs' ? 'smoke'
   : name === 'npx' ? args[0] : 'other'
 require('node:fs').appendFileSync(${JSON.stringify(log)}, step + '\\n')
@@ -135,7 +136,7 @@ describe('make integration, through make', () => {
   })
 })
 
-const CHECKS = ['tsc', 'eslint', 'depcruise', 'prettier']
+const CHECKS = ['tsc', 'eslint', 'depcruise', 'prettier', 'bundle']
 
 describe('make lint', () => {
   it('runs every check and exits 0 when all pass', () => {

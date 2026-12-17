@@ -1,4 +1,7 @@
-import { drainOutbox, restoreRng } from '../core/index.ts'
+import { add, fromNumber, isFinite, lt } from '../core/big/index.ts'
+import type { Big } from '../core/big/index.ts'
+import { GRILL_MASTER_ID, drainOutbox, restoreRng } from '../core/index.ts'
+import { deepFreeze } from '../core/state/freeze.ts'
 import type { Action, Core, DeriveContext, GameEvent, GameState } from '../core/index.ts'
 import type { Platform, Unsubscribe } from '../core/ports/index.ts'
 import { createSnapshotStore } from './store.ts'
@@ -15,7 +18,25 @@ export type RuntimeDeps = {
   readonly state?: GameState
 }
 
+// Dev builds only (architecture 10): none of this exists in core, and the runtime has it only when
+// __DEBUG__ is true. Every hook sets state.debugUsed.
+export type DebugHooks = {
+  // Lets scripts/check-release-bundle.mjs prove these hooks are absent from a production build.
+  readonly marker: typeof DEBUG_HOOKS_MARKER
+  // 'full' goes through core.step; 'offline' needs settleOffline (Epic 6) and throws until then.
+  skip(seconds: number, mode?: 'full' | 'offline'): void
+  grantCash(amount: Big): void
+  // An item id from config, or Grill Master's id.
+  setLevel(id: string, level: number): void
+}
+
+export const DEBUG_HOOKS_MARKER = '__SC_DEBUG_HOOKS__'
+// Dev-only bounds: past these a hook would only make state non-finite or spin for no reason.
+export const MAX_DEBUG_SKIP_SECONDS = 1e9
+export const MAX_DEBUG_LEVEL = 1e6
+
 export type Runtime = Store & {
+  debugHooks?: DebugHooks
   dispatch(action: Action): void
   onEvents(listener: (events: readonly GameEvent[]) => void): Unsubscribe
   start(): void
@@ -193,8 +214,63 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     unsubscribe = []
   }
 
+  // Settles to now first, like dispatch, so a debug change lands on a current state. debugUsed is
+  // marked before anything can fail (settling a clock gap steps the core too), and the publish is
+  // in a finally so a failed change still shows it.
+  const debugChange = (change: () => void) => {
+    if (!running) throw new Error('debug hooks need a running runtime (it is stopped or has failed)')
+    const now = readClock()
+    try {
+      guarded(() => marked(state))
+      advance(now, 'exact')
+      finishPending()
+      change()
+    } finally {
+      settle(now, true)
+    }
+  }
+  const marked = (next: GameState): GameState => deepFreeze({ ...next, debugUsed: true, revision: next.revision + 1 })
+
+  const debugHooks: DebugHooks = {
+    marker: DEBUG_HOOKS_MARKER,
+    skip: (seconds, mode = 'full') => {
+      if (mode !== 'full' && mode !== 'offline') throw new RangeError(`unknown skip mode "${String(mode)}"`)
+      if (mode === 'offline') throw new Error('offline skip needs settleOffline, which arrives with Epic 6')
+      if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_DEBUG_SKIP_SECONDS)
+        throw new RangeError(`skip needs a finite number of seconds from 0 to ${MAX_DEBUG_SKIP_SECONDS}`)
+      debugChange(() => {
+        stepBy(seconds)
+        finishPending()
+      })
+    },
+    grantCash: (amount) => {
+      if (!isFinite(amount) || lt(amount, fromNumber(0)))
+        throw new RangeError('grantCash needs a finite amount, 0 or more')
+      debugChange(() => {
+        const cash = add(state.cash, amount)
+        if (!isFinite(cash)) throw new RangeError('that grant would make Cash too large')
+        guarded(() => marked({ ...state, cash }))
+      })
+    },
+    setLevel: (id, level) => {
+      const known = id === GRILL_MASTER_ID || core.config.items.some((item) => item.id === id)
+      if (!known) throw new RangeError(`unknown item id "${id}"`)
+      if (!Number.isInteger(level) || level < 0 || level > MAX_DEBUG_LEVEL)
+        throw new RangeError(`setLevel needs a whole number from 0 to ${MAX_DEBUG_LEVEL}`)
+      debugChange(() =>
+        guarded(() => {
+          if (id === GRILL_MASTER_ID) return marked({ ...state, grillMaster: level })
+          // 0 removes the entry so the state matches one that never owned the item.
+          const owned = Object.fromEntries(Object.entries(state.owned).filter(([key]) => key !== id))
+          return marked({ ...state, owned: level === 0 ? owned : { ...owned, [id]: level } })
+        }),
+      )
+    },
+  }
+
   return {
     ...store,
+    ...(__DEBUG__ ? { debugHooks } : {}),
     dispatch,
     onEvents: (listener) => {
       const entry = (events: readonly GameEvent[]) => listener(events)

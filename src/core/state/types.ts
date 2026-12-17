@@ -38,6 +38,9 @@ export type GameState = {
   // Sorted by `at`, then insertion order.
   readonly boundaries: readonly Boundary[]
   readonly rng: RngSnapshot
+  // True once a dev-build debug action has touched the run, so playtest notes can be discounted
+  // (architecture 10). Plain data: the actions that set it live in runtime, never in core.
+  readonly debugUsed: boolean
   // Transient, set by the runtime from the lifecycle; never saved.
   readonly attention: boolean
   // Transient events for the outside world; never saved, drained by the runtime.

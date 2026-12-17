@@ -161,6 +161,22 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: The `move-on-delay` run (a second run with `moveOnDelaySeconds` 0 against a wait of `DOMINANCE_TIME_CAP` at each win) is not built.
   evidence: Needs locations to wait at, so it moves to Epics 4 and 5 with the other producers. The target is `not-yet-available` and fails an exit run until then. Deliberate deferral, owner decision on PR 34.
+
+## Deferred from: Story 3.3 (2026-12-16)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
+  summary: Wire `debugUsed` through the save loader and diagnostics, enable offline skip and reset `highWater`.
+  evidence: Stories 6.x and 7.x provide `settleOffline`, `highWater`, the loader and diagnostics; the panel shows those controls disabled until then. An older save without `debugUsed` must load as false (Story 7.1).
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
+  summary: Run axe-core through Playwright on the panel and the app.
+  evidence: The accessibility standard names axe-core in CI but it is not a dependency; adding one needs the owner's approval.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
+  summary: `skip` bumps `revision` twice (marking, then the step).
+  evidence: Harmless; revision only needs to change.
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
+  summary: Review of PR 35, deferred. (a) `check-release-bundle.mjs` registers signal handlers that cannot run during `spawnSync`; use async spawn so an interrupted run cleans its temp folder. (b) On Windows a temp path with spaces is unquoted in `--outDir` under `shell: true`. (c) `mountDebugPanel` returns early on hot reload and keeps the old runtime. (d) Manual accessibility pass: status re-announcement, 44 px radio targets vertical only, radio `checked` without `onChange`, contrast. (e) Tests: parser edge cases (`1e999`, `1e-3`, `5.`, `+5`), the grantCash "too large" path, the no-argument script path. (f) `debugUsed` is lost on reload until Story 7.1 (owner accepted).
+  evidence: (a) and (b) matter only for an interrupted run or a Windows path with spaces; the handler comment now says so. (c) is dev-only. (d) needs a human with a screen reader; axe-core remains the open owner question. (e) low risk, covered indirectly. Also: `MAX_DEBUG_SKIP_SECONDS` must be re-checked against `MAX_PENDING_PASSES` when Epic 4 adds recurring boundaries.
+
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: Review of PR 34, deferred by owner decision. (a) An exit run can pass with `stall-ratio` unmeasurable (fewer than two comparable stages). (b) No test pins the stage shape a future producer must emit.
   evidence: (a) Epic 4 should fail an exit run when the stall ratio could not be measured. (b) Epic 4 adds a run-level test that each required stage kind yields a numeric measurement. No code now.
