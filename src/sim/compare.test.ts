@@ -65,6 +65,18 @@ describe('compareReports', () => {
     expect(compareReports([a], [a])).not.toContain('stopped early')
   })
 
+  it('lists milestone-1000-reachable and shows it going live', () => {
+    const a = make('idle', 1)
+    expect(compareReports([a], [a])).toContain('target milestone-1000-reachable')
+    const b: Report = {
+      ...a,
+      targets: a.targets.map((t) =>
+        t.id === 'milestone-1000-reachable' ? { ...t, status: 'pass' as const, actual: 5000 } : t,
+      ),
+    }
+    expect(compareReports([a], [b])).toContain('not-yet-available -> pass')
+  })
+
   it('says why a target status changed', () => {
     const a = make('idle', 1)
     const b: Report = {

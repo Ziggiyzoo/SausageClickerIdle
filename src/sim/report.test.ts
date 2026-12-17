@@ -170,6 +170,14 @@ describe('report targets (Story 3.2)', () => {
     expect(r.reasons.join()).toMatch(/income-curve/)
   })
 
+  it('shows milestone-1000-reachable as a row in JSON and in the Targets table', () => {
+    const r = report()
+    const row = r.targets.find((t) => t.id === 'milestone-1000-reachable')!
+    expect(row.status).toBe('not-yet-available')
+    expect(r.verdict).toBe('pass')
+    expect(toMarkdown([r])).toMatch(/milestone-1000-reachable \| not-yet-available \|/)
+  })
+
   it('prints nominal bounds, effective bounds, the measured value and not-yet-available targets', () => {
     const md = toMarkdown([report()])
     expect(md).toContain('## Targets')

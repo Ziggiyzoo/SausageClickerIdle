@@ -18,6 +18,7 @@ export type Measure =
   | 'locationArrivalToWin'
   | 'incomeCurve'
   | 'noStall'
+  | 'milestone1000'
 
 export type StageKind =
   'firstPurchase' | 'incomeCurve' | 'location' | 'region' | 'dividend' | 'moveOn' | 'milestone1000'
@@ -129,6 +130,16 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
     measure: 'locationArrivalToWin',
     stage: 'location',
     profiles: { idle: { max: b.LOCATION_MAX_SECONDS } },
+  },
+  {
+    // Informational until Epics 4 and 5 produce the stage: shown, never failing, never required at exit (H-1, H-4).
+    id: 'milestone-1000-reachable',
+    description: 'Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)',
+    unit: 's',
+    type: 'check',
+    measure: 'milestone1000',
+    stage: 'milestone1000',
+    profiles: { active: {}, idle: {} },
   },
   {
     id: 'move-on-delay',
