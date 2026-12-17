@@ -3,6 +3,7 @@
 // Build gates the rest; smoke, e2e and the harness all run so one run shows every failure.
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync } from 'node:fs'
+import { ciSimArgs } from './ci-sim-args.mjs'
 
 // shell on Windows because npm is npm.cmd there; arguments are fixed literals.
 const run = (cmd, args) => spawnSync(cmd, args, { stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1

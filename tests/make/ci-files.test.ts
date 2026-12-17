@@ -1,6 +1,8 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+// @ts-expect-error plain .mjs script with no type declarations
+import { ciSimArgs, CI_SIM } from '../../scripts/ci-sim-args.mjs'
 import { createCore } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
 import { parseReports } from '../../src/sim/compare.ts'
@@ -9,6 +11,7 @@ import { buildReport } from '../../src/sim/report.ts'
 import { runOne } from '../../src/sim/run.ts'
 
 const GOLDEN = 'tests/fixtures/reports/phase1.json'
+const TESTING_DOC = 'docs/standards/testing.md'
 const HEADERS = 'docs/proposed-ci/public/_headers'
 
 describe('golden report', () => {
@@ -53,9 +56,21 @@ describe('golden report', () => {
     }
     // The config hash differs whenever any balance value, item or location changes, which is the
     // point: a deliberate change fails here until the golden is regenerated.
-    const regenerate = `regenerate with: node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5 --out ${GOLDEN}`
+    const regenerate = `regenerate with: node ${ciSimArgs({ out: GOLDEN }).join(' ')}`
+    // What a run produced that pacing changes move without moving the config hash (policy.ts,
+    // run.ts, a core formula). Same fields `compare` reads, so a failure here is what CI would show.
+    const pacing = (r: ReturnType<typeof buildReport>) => ({
+      decisions: r.stats.decisions,
+      clicks: r.stats.clicks,
+      stoppedEarly: r.stats.stoppedEarly,
+      lastSample: r.samples[r.samples.length - 1],
+      firstPurchase: r.stages.find((s) => s.kind === 'firstPurchase')?.reachedAtSec ?? null,
+      targets: r.targets.map((t) => ({ id: t.id, status: t.status, actual: t.actual })),
+      verdict: r.verdict,
+    })
+    const round = (r: unknown) => JSON.parse(JSON.stringify(r)) as ReturnType<typeof buildReport>
     for (const golden of goldens) {
-      const now = fresh.get(golden.meta.profile)!
+      const now = round(fresh.get(golden.meta.profile)!)
       const row = `${golden.meta.profile}:${golden.meta.seed}`
       expect(Object.keys(golden).sort(), row).toEqual(Object.keys(now).sort())
       expect(golden.reportVersion, row).toBe(now.reportVersion)
@@ -65,7 +80,26 @@ describe('golden report', () => {
       ).toEqual(now.targets.map((t) => t.id))
       expect(golden.failures, row).toEqual([])
       expect(golden.meta.configHash, `${row}: the config changed; ${regenerate}`).toBe(now.meta.configHash)
+      expect(pacing(golden), `${row}: pacing drifted with the same config; ${regenerate}`).toEqual(pacing(now))
     }
+  })
+
+  it('holds identical rows for every seed of a profile, which is why only seed 1 is re-run', () => {
+    // Seeds change nothing until customers or events consume the RNG. When one does, this fails:
+    // re-run every seed in the test above instead of seed 1 only.
+    const goldens = parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN)
+    const withoutSeed = (r: (typeof goldens)[number]) => ({ ...r, meta: { ...r.meta, seed: 0 } })
+    for (const name of new Set(goldens.map((g) => g.meta.profile))) {
+      const rows = goldens.filter((g) => g.meta.profile === name).map(withoutSeed)
+      for (const r of rows) expect(r, `${name}: seeds now differ`).toEqual(rows[0])
+    }
+  })
+
+  it('builds the regenerate command and the docs from the CI argument list', () => {
+    const doc = readFileSync(TESTING_DOC, 'utf8')
+    const args = ciSimArgs({ out: GOLDEN }).join(' ')
+    expect(args).toContain(`--profile ${CI_SIM.profiles} --seeds ${CI_SIM.seeds}`)
+    expect(doc).toContain(`node ${args}`)
   })
 
   it('compares with itself as no change: exit 0, no changed row, one row per golden metric', () => {
