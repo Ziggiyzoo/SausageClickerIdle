@@ -5,7 +5,7 @@ created: '2026-12-16'
 status: 'in-review'
 baseline_commit: '8db5b9f39d8b588f66294e48d0cb841e8422c319'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -73,6 +73,8 @@ context: []
   9. `move-on-delay`, `location-attainable`, `first-location-win`, `first-region-complete`, `stall-ratio` (between locations or regions) and `dividend-band` are not-yet-available (Epics 4 and 5). Profiles carry `moveOnDelaySeconds` (0) for them.
   Also accepted as built: the `--phase-exit` name; no schema ceiling on `STALL_RATIO` and the other target keys (`data.test.ts` pins the shipped values only); idle is exempt from the Grill Master requirement; the level-1000 and click-cap counts come from a probe on the real core; the 5-seed CI run (Story 3.4); `move-on-delay` run deferred on purpose to Epics 4 and 5 (a deliberate deferral, not an omission).
   10. Owner change: `milestone-1000-reachable` is a visible target row (id `milestone-1000-reachable`, type check, `idle` and `active`, so `baseline` too; `longRun` still has no targets). It is `not-yet-available` until the `milestone1000` stage has a producer (R-02), shows in the JSON `targets`, the Markdown Targets table and `compare`, never fails a run and is not required at the Phase 1 exit (H-1, H-4). `targets.test.ts` proves an exit run with every required stage present still passes with the row unavailable.
+  11. Owner decisions on the PR 34 review: an exit run that passes with `stall-ratio` unmeasurable is deferred to Epic 4 (it should fail then; see `deferred-work.md`); `longRun` stays target-less in Phase 1; the dividend band is every location of a region except its first and last (D21), and the architecture and epics were reworded to match.
+  12. Review patches: probe guards (click burst clamped to the core batch limit, missing signature items and out-of-range neutral values count as not exercised), `finished` is false after an early stop, `--max-sim-days` is capped at 36,500 and must give finite seconds, non-finite measurements fail, failure reasons carry the actual and the effective bound, and `compare` checks field types, checks the version first, and warns about empty or mixed comparisons.
 - Story 3.1 follow-ups handled: tail loop now counts decisions and checks for faults on each hop (`maxDecisions`); real exit-1 path; `not-yet-available` stages; `compare`; `meta.node` not compared; `--max-sim-days`. Not handled, recorded in `deferred-work.md`: a floor for `HARNESS_MAX_JUMP` or a wall-clock budget (the decision limit bounds it with exit 3), the `ITEM_COST_GROWTH` floor near 1.
 - CI Change needed: none in this PR. Story 3.4 adds `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5` and uses `--phase-exit` for the exit run.
 
