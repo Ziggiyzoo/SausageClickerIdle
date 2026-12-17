@@ -201,9 +201,12 @@ describe('runtime debug hooks', () => {
     expect(runtime.getSnapshot().state.debugUsed).toBe(false)
   })
 
-  it('bounds skip seconds, level and cash, ', () => {
+  it('bounds skip seconds, level and cash', () => {
     const { runtime } = setup()
     const hooks = hooksOf(runtime)
+    const cash = toNumber(runtime.getSnapshot().state.cash)
+    expect(() => hooks.grantCash(fromNumber(-1))).toThrow(RangeError)
+    expect(toNumber(runtime.getSnapshot().state.cash)).toBe(cash)
     expect(() => hooks.skip(MAX_DEBUG_SKIP_SECONDS + 1)).toThrow(RangeError)
     expect(() => hooks.setLevel('bun-tray', MAX_DEBUG_LEVEL + 1)).toThrow(RangeError)
     expect(runtime.getSnapshot().state.debugUsed).toBe(false)

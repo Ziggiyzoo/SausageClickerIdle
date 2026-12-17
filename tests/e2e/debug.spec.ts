@@ -47,6 +47,15 @@ test('a refused action says what is wrong and changes nothing', async ({ page })
   expect((await probe(page)).debugUsed).toBe(false)
 })
 
+test('granting Cash says what was granted, echoing the typed amount trimmed', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  await page.getByLabel('Amount').fill('  5e3 ')
+  await page.getByRole('button', { name: 'Grant' }).click()
+  await expect(page.getByRole('status')).toHaveText('Granted 5e3 Cash.')
+  expect((await probe(page)).debugUsed).toBe(true)
+})
+
 test('an empty seconds field is refused, not run as zero', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
