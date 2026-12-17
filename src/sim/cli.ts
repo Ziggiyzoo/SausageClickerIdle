@@ -1,6 +1,7 @@
 // Entry point for `npm run sim`. Exit codes follow architecture 13.6:
 // 0 all targets passed, 1 a target failed or a run stopped early, 2 usage error, 3 harness fault.
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs'
+import { appendFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { ConfigError, applyOverrides, createCore, parseOverridePairs } from '../core/index.ts'
 import type { Overrides } from '../core/config/index.ts'
 import { config as shipped } from '../data/index.ts'
@@ -54,6 +55,37 @@ const loadOverrides = (pairs: readonly string[], file: string | undefined): Over
   return merged
 }
 
+// On a fault, what finished is still written. With nothing finished an old --out file must not
+// survive to be mistaken for this run's result. Returns a note per write that failed.
+const writePartial = (
+  args: { readonly out?: string; readonly md?: string; readonly summary: boolean },
+  summaryPath: string | undefined,
+  reports: readonly Report[],
+): string[] => {
+  const notes: string[] = []
+  const attempt = (label: string, fn: () => void) => {
+    try {
+      fn()
+    } catch (e) {
+      notes.push(`${label}: ${e instanceof Error ? e.message : String(e)}`)
+    }
+  }
+  if (args.out !== undefined) {
+    const out = args.out
+    attempt('--out', () =>
+      reports.length > 0 ? writeFileSync(out, `${JSON.stringify(reports, null, 2)}\n`) : rmSync(out, { force: true }),
+    )
+  }
+  if (reports.length === 0) return notes
+  const md = `${toMarkdown(reports)}\n(partial: the run faulted)\n`
+  if (args.md !== undefined) {
+    const file = args.md
+    attempt('--md', () => writeFileSync(file, md))
+  }
+  if (args.summary && summaryPath) attempt('summary', () => appendFileSync(summaryPath, `${md}\n`))
+  return notes
+}
+
 const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
   const args = parseRunArgs(argv)
   if (!PHASES.includes(args.phase)) throw new UsageError(`--phase ${args.phase} is not available (phases: ${PHASES})`)
@@ -63,10 +95,14 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
     return p
   })
   if (profiles.length === 0) throw new UsageError('--profile needs at least one profile')
-  if (args.out !== undefined && args.out === args.md) throw new UsageError('--out and --md must be different files')
   const env = deps.env ?? process.env
   const summaryPath = env.GITHUB_STEP_SUMMARY
-  if (args.summary && summaryPath === undefined) throw new UsageError('--summary needs GITHUB_STEP_SUMMARY to be set')
+  if (args.summary && !summaryPath) throw new UsageError('--summary needs GITHUB_STEP_SUMMARY to be set')
+  // Compared after resolving, so "./x" and "x" are one file.
+  const outputs = [args.out, args.md, args.summary ? summaryPath : undefined]
+    .filter((p): p is string => p !== undefined)
+    .map((p) => resolve(p))
+  if (new Set(outputs).size !== outputs.length) throw new UsageError('output paths must differ')
 
   let core: ReturnType<typeof createCore>
   try {
@@ -93,7 +129,8 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
       gameVersion: version,
       nodeVersion: process.version,
     })
-    return { ...report, verdict: verdictOf(report) }
+    // A run with failures never passes, whatever the verdict seam says.
+    return { ...report, verdict: report.failures.length > 0 ? 'fail' : verdictOf(report) }
   }
   try {
     for (const profile of profiles) {
@@ -110,11 +147,9 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
     }
   } catch (e) {
     // Keep what finished: a fault in a later seed should not throw away the earlier runs.
-    try {
-      if (args.out !== undefined && reports.length > 0) writeFileSync(args.out, `${JSON.stringify(reports, null, 2)}\n`)
-    } catch {
-      // The fault being reported matters more than a failed partial write.
-    }
+    const notes = writePartial(args, summaryPath, reports)
+    if (notes.length > 0 && e instanceof Error)
+      throw new HarnessFault(`${e.message} (partial output not written: ${notes.join('; ')})`)
     throw e
   }
 
@@ -122,7 +157,7 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
   try {
     if (args.out !== undefined) writeFileSync(args.out, `${JSON.stringify(reports, null, 2)}\n`)
     if (args.md !== undefined) writeFileSync(args.md, md)
-    if (args.summary && summaryPath !== undefined) appendFileSync(summaryPath, `${md}\n`)
+    if (args.summary && summaryPath) appendFileSync(summaryPath, `${md}\n`)
   } catch (e) {
     throw new UsageError(`cannot write output: ${e instanceof Error ? e.message : String(e)}`)
   }

@@ -3,6 +3,7 @@ import { applyOverrides, createCore } from '../core/index.ts'
 import type { GameState } from '../core/index.ts'
 import { fromNumber } from '../core/big/index.ts'
 import { config } from '../data/index.ts'
+import { runOne } from './run.ts'
 import { createPaybackPolicy, eligibleItemIds } from './policy.ts'
 import { PROFILES } from './profiles.ts'
 
@@ -59,5 +60,17 @@ describe('paybackPolicy', () => {
     const choice = createPaybackPolicy(core, PROFILES.idle!)(core.initialState(1))
     expect(choice?.item).toBe('bun-tray')
     expect(choice?.cost.toNumber()).toBe(10)
+  })
+
+  it('handles ITEM_COST_GROWTH of 1 (linear bundle cost) near a milestone and runs on', () => {
+    const flat = createCore(applyOverrides(core.config, { ITEM_COST_GROWTH: 1, MILESTONE_LOOKAHEAD: 10 }))
+    const state = stateWith(flat, {
+      owned: { 'bun-tray': 8, 'condiment-station': 0 },
+      cash: fromNumber(1e6),
+      revision: 1,
+    })
+    expect(createPaybackPolicy(flat, PROFILES.idle!)(state)?.item).toBe('bun-tray')
+    const result = runOne(flat, PROFILES.idle!, 1, { endTime: 100 })
+    expect(result.fault).toBeNull()
   })
 })
