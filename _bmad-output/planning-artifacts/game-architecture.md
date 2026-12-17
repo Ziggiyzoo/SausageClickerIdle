@@ -486,7 +486,7 @@ interface BotPolicy { decide(view: DerivedView, t: number, rng: Rng): Action[] }
   moveOnDelaySeconds, usesAdBoost: false /* payer profile in Phase 4 */, entitlements: [] }
 ```
 
-Profiles: `idle` (0 clicks/s, no events), `active` (8 clicks/s), `baseline` (the non-paying, ad-free profile every target must pass: `active` with no ads, `entitlements: []`; today identical to `active`) and `longRun` (`active`; no targets until later regions exist, so `milestone-1000-reachable` stays `not-yet-available`) are built (Stories 3.1 and 3.2). Still to ship: `longAbsence` (an active session, then 3 days away, then active again; measures the share lost to `RIVAL_OFFLINE_RATE`) and `mixed` (active for 20 min, away 8 h, repeated; the basis for the "1 to 2 days of mixed play" target). `payer` arrives in Phase 4 and the baseline must still pass alongside it.
+Profiles: `idle` (0 clicks/s, no events), `active` (8 clicks/s), `baseline` (the non-paying, ad-free profile every target must pass: `active` with no ads, `entitlements: []`; today identical to `active`) and `longRun` (`active`; no targets of its own; `milestone-1000-reachable` is a visible row on `idle`, `active` and `baseline`, `not-yet-available` until later regions exist) are built (Stories 3.1 and 3.2). Still to ship: `longAbsence` (an active session, then 3 days away, then active again; measures the share lost to `RIVAL_OFFLINE_RATE`) and `mixed` (active for 20 min, away 8 h, repeated; the basis for the "1 to 2 days of mixed play" target). `payer` arrives in Phase 4 and the baseline must still pass alongside it.
 
 ### 13.5 Report (versioned)
 
@@ -507,11 +507,13 @@ Built in Story 3.2 as `reportVersion` 2: `targets` carry `nominal`, `effective`,
                  "nominal": { "min": 300, "max": 900 }, "effective": { "min": 270, "max": 990 },
                  "actual": 612, "detail": "" } ],
   "reasons": [ "target stall-ratio failed: outside the effective bounds" ],
+  "failures": [ "stopped early: income is zero" ],
   "verdict": "pass|fail"
 }
 ```
 `ratioToPrevious` is reserved and always null today; `value` is a measured quantity a stage carries besides time (dividend share, move-on ratio). `startedAt` is left out so the determinism self-check can compare whole reports. An unbounded stall ratio (a zero-length previous stage) is reported as `Number.MAX_VALUE`, because JSON would turn `Infinity` into null.
 `samples` are logarithmically spaced (a day of play stays under about 500 points). Big values are `encodeBig` strings.
+`failures` lists the reasons a run is `fail` that are not a target: today, a run that stopped buying early, whatever the targets say (Story 3.1 owner decision; the run also exits 1). `reasons` lists failed targets and, in an exit run, stages not yet available; the verdict is `fail` when either list is non-empty, and the Markdown `Failures` section prints both.
 
 ### 13.6 Pass/fail and CI
 
@@ -525,12 +527,12 @@ Balance keys the targets read, so an override (`--set`) changes the target and t
 | `INCOME_CURVE_FIRST_PURCHASE_S` | 60 | `income-curve` (latest first purchase; placeholder) |
 | `LOCATION_MAX_SECONDS` | 5400 | `location-attainable` (longest arrival-to-win; placeholder) |
 
-The schema puts no ceiling on these (owner decision pending); `src/data/data.test.ts` pins the shipped values.
+The schema puts no ceiling on these (owner decision, Story 3.2): `src/data/data.test.ts` pins the shipped values only. `milestone-1000-reachable` is listed in `targets` as `not-yet-available` (never failing, not required at the Phase 1 exit) until a producer exists; `move-on-delay` runs wait for Epics 4 and 5.
 
 | Exit code | Meaning |
 |---|---|
 | 0 | every target passed for every profile and seed |
-| 1 | at least one target failed (the report says which) |
+| 1 | at least one target failed, or a run stopped buying early (the report says which) |
 | 2 | usage or config error (bad flag, invalid override, schema failure) |
 | 3 | harness fault (exception, non-finite value in state, determinism self-check failed) |
 

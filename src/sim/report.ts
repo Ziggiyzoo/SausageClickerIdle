@@ -30,6 +30,8 @@ export type Report = {
   readonly targets: readonly TargetResult[]
   // Why the verdict is fail: failed targets and, in an exit run, stages that are not-yet-available.
   readonly reasons: readonly string[]
+  // Failures that are not a target: an early stop fails the run (owner decision, PR 33), whatever the targets say.
+  readonly failures: readonly string[]
   readonly verdict: 'pass' | 'fail'
 }
 
@@ -58,6 +60,7 @@ export const buildReport = (input: {
     },
     phaseExit: input.phaseExit,
   })
+  const failures = result.stats.stoppedEarly === null ? [] : [`stopped early: ${result.stats.stoppedEarly}`]
   return {
     reportVersion: REPORT_VERSION,
     meta: {
@@ -76,7 +79,8 @@ export const buildReport = (input: {
     stats: result.stats,
     targets: evaluation.targets,
     reasons: evaluation.reasons,
-    verdict: evaluation.verdict,
+    failures,
+    verdict: evaluation.verdict === 'pass' && failures.length === 0 ? 'pass' : 'fail',
   }
 }
 
@@ -163,17 +167,12 @@ export const toMarkdown = (reports: readonly Report[]): string => {
         ...['items', 'grillMaster', 'clickCap', 'milestones', 'signatureEffects'].map((n) => count(r, n)),
       ]),
     )
-  const failures = reports.filter((r) => r.reasons.length > 0)
-  if (failures.length > 0) {
+  const failing = reports.filter((r) => r.failures.length > 0 || r.reasons.length > 0)
+  if (failing.length > 0) {
     lines.push('', '## Failures', '')
-    for (const r of failures)
-      for (const reason of r.reasons) lines.push(`- ${cell(r.meta.profile)} seed ${r.meta.seed}: ${cell(reason)}`)
-  }
-  const stopped = reports.filter((r) => r.stats.stoppedEarly !== null)
-  if (stopped.length > 0) {
-    lines.push('', '## Warnings', '')
-    for (const r of stopped)
-      lines.push(`- ${cell(r.meta.profile)} seed ${r.meta.seed} stopped early: ${cell(r.stats.stoppedEarly!)}`)
+    for (const r of failing)
+      for (const reason of [...r.failures, ...r.reasons])
+        lines.push(`- ${cell(r.meta.profile)} seed ${r.meta.seed}: ${cell(reason)}`)
   }
   const overall = reports.every((r) => r.verdict === 'pass') ? 'pass' : 'fail'
   lines.push('', `Overall verdict: ${overall}`, '')

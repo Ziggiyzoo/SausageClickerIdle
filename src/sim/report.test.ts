@@ -60,14 +60,53 @@ describe('report', () => {
     expect(toMarkdown([{ ...report(), verdict: 'fail' }])).toContain('Overall verdict: fail')
   })
 
-  it('states why a run stopped early and does not call it a clean pass', () => {
-    const r = report()
-    const stopped = { ...r, stats: { ...r.stats, stoppedEarly: 'no eligible purchase' } }
+  it('fails a run that stopped early and states the reason as a failure', () => {
+    const base = runOne(core, PROFILES.active!, 2, { endTime: 300 })
+    const input = {
+      core,
+      profile: PROFILES.active!,
+      seed: 2,
+      phase: 1,
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+    }
+    const stopped = buildReport({
+      ...input,
+      result: { ...base, stats: { ...base.stats, stoppedEarly: 'no eligible purchase' } },
+    })
+    expect(stopped.verdict).toBe('fail')
+    expect(stopped.failures).toEqual(['stopped early: no eligible purchase'])
     const md = toMarkdown([stopped])
     expect(md).toContain('no eligible purchase')
-    expect(md).toMatch(/stopped early/i)
-    expect(md).toContain('## Warnings')
-    expect(toMarkdown([r])).not.toContain('## Warnings')
+    expect(md).toContain('## Failures')
+    expect(md).toContain('Overall verdict: fail')
+    const clean = buildReport({ ...input, result: base })
+    expect(clean.verdict).toBe('pass')
+    expect(clean.failures).toEqual([])
+    expect(toMarkdown([clean])).not.toContain('## Failures')
+  })
+
+  it('lists an early stop beside the target failures it also causes, in one Failures section', () => {
+    const r = buildReport({
+      core,
+      profile: PROFILES.active!,
+      seed: 1,
+      phase: 1,
+      result: runOne(core, PROFILES.active!, 1, { endTime: 300, policy: () => null }),
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+    expect(r.failures).toEqual(['stopped early: no eligible purchase'])
+    expect(r.reasons.join()).toMatch(/income-curve/)
+    const md = toMarkdown([r])
+    const section = md.split('## Failures')[1] ?? ''
+    expect(section).toContain('stopped early: no eligible purchase')
+    expect(section).toContain('target income-curve failed')
+    expect(md).not.toContain('## Warnings')
   })
 
   it('shows refused clicks', () => {
@@ -129,6 +168,14 @@ describe('report targets (Story 3.2)', () => {
     })
     expect(r.verdict).toBe('fail')
     expect(r.reasons.join()).toMatch(/income-curve/)
+  })
+
+  it('shows milestone-1000-reachable as a row in JSON and in the Targets table', () => {
+    const r = report()
+    const row = r.targets.find((t) => t.id === 'milestone-1000-reachable')!
+    expect(row.status).toBe('not-yet-available')
+    expect(r.verdict).toBe('pass')
+    expect(toMarkdown([r])).toMatch(/milestone-1000-reachable \| not-yet-available \|/)
   })
 
   it('prints nominal bounds, effective bounds, the measured value and not-yet-available targets', () => {
