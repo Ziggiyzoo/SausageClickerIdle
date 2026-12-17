@@ -37,6 +37,8 @@ let temp
 if (dir === undefined) {
   temp = mkdtempSync(join(tmpdir(), 'release-bundle-'))
   dir = temp
+  // Best-effort cleanup on exit. spawnSync blocks the event loop, so a signal handler cannot run
+  // until the build returns: an interrupted run may leave the temporary folder behind.
   const cleanup = () => temp && rmSync(temp, { recursive: true, force: true })
   process.on('exit', cleanup)
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1))
@@ -60,7 +62,13 @@ if (!all.some((f) => ['.js', '.mjs'].includes(extname(f)))) fail(`check-release-
 
 let found = false
 for (const marker of MARKERS) {
-  const hits = all.filter((f) => readFileSync(f).includes(marker))
+  const hits = all.filter((f) => {
+    try {
+      return readFileSync(f).includes(marker)
+    } catch (error) {
+      return fail(`check-release-bundle: cannot read ${f}: ${error.message}`)
+    }
+  })
   if (hits.length > 0) {
     found = true
     console.error(`check-release-bundle: ${marker} found in the production build:\n${hits.join('\n')}`)

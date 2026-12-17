@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -81,4 +81,29 @@ describe('scripts/check-release-bundle.mjs', () => {
     expect(r.stderr).toContain('__SC_DEBUG_PANEL__')
     expect(r.stderr).toContain('__SC_DEBUG_HOOKS__')
   })
+
+  // Release builds use `production`; any mode outside the debug allow-list must also be debug-free.
+  it('an unlisted build mode is free of both markers', { timeout: 120_000 }, () => {
+    const out = mkdtempSync(join(tmpdir(), 'bundle-staging-'))
+    dirs.push(out)
+    const build = spawnSync(
+      'npx',
+      ['--no-install', 'vite', 'build', '--mode', 'staging', '--outDir', out, '--emptyOutDir', '--logLevel', 'warn'],
+      { encoding: 'utf8', shell: process.platform === 'win32' },
+    )
+    expect(build.status, build.stderr).toBe(0)
+    expect(check(out).status).toBe(0)
+  })
+
+  it.skipIf(process.platform === 'win32' || process.getuid?.() === 0)(
+    'names a file it cannot read instead of crashing',
+    () => {
+      const dir = bundle({ 'assets/app.js': '1', 'assets/locked.js': '2' })
+      chmodSync(join(dir, 'assets/locked.js'), 0)
+      const r = check(dir)
+      expect(r.status).toBe(1)
+      expect(r.stderr).toContain('cannot read')
+      expect(r.stderr).toContain('locked.js')
+    },
+  )
 })
