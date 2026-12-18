@@ -20,7 +20,7 @@ export type GameEvent =
 // Permanent until Move on, even if share falls back below the threshold (D15).
 export type Win = { readonly heldSince: number; readonly peakShare: number }
 
-// One per location the player has left (and, from Story 4.4, the region's final location at its
+// One per location the player has left (and the region's final location at its
 // win). Plain data that Epic 5 pays dividends and Shares from: `startDividendPct` is the Cash
 // dividend's starting percentage and `dominanceBonus` the fractional bonus to the Shares rate.
 // `peakShare` and `secondsHeld` are the inputs that produced `dominance`, kept for the report.

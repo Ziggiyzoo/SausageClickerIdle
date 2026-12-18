@@ -266,8 +266,14 @@ Recorded 2026-12-16, from the owner.
   evidence: Low. Pinning the rival values, as `run.test.ts` does with `gentle`, is an owner decision (the criterion may intend to track shipped values); see the PR comment.
 - source_spec: same
   summary: If the Move on delay ends exactly at `endTime`, the bot presses Move on in the final iteration and the last sample and end-of-run report read the reset location.
-  evidence: Low and unlikely with the shipped profiles (`moveOnDelaySeconds` is 0). A guard of `state.time < endTime` on `pressMoveOn(true)` in `src/sim/run.ts` fixes it.
+  evidence: Low and unlikely: `activeHeld` delays Move on by `DOMINANCE_TIME_CAP`, but landing exactly on `endTime` is negligible. A guard of `state.time < endTime` on `pressMoveOn(true)` in `src/sim/run.ts` fixes it.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3-dominance.md`
   summary: Add the `activeHeld` profile to the CI harness arguments (`scripts/ci-sim-args.mjs`) and the golden, so the delay of `DOMINANCE_TIME_CAP` run is gated in CI.
   evidence: CI runs `idle,active,baseline`, all with Move on delay 0; the held run is covered by a unit test on the shipped config and a manual harness run only. Which profiles CI runs is the owner's call (the golden and testing.md quote the list).
+
+## Deferred from: code review of spec-4-3-dominance (2026-12-18)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3-dominance.md`
+  summary: `conquer` and `moveon.ts` do not guard against a duplicate record for the same region and location, or an out-of-range region and location.
+  evidence: Low. Nothing today can produce a duplicate: Move on leaves a location once, and the final location never Moves on. The story that appends the final location's record at the win (D17) should state which path owns that record.

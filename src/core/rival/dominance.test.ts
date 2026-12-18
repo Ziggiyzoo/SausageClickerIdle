@@ -194,7 +194,7 @@ describe('the conquered-location record at Move on (AC 3)', () => {
     expect(Object.isFrozen(next.conquered[0])).toBe(true)
   })
 
-  it('builds the same record through core.dominance.conquer for a state that has not moved on (Story 4.4 reuse)', () => {
+  it('builds the same record through core.dominance.conquer for a state that has not moved on', () => {
     const s = core.step(won(), 30, rng())
     const record = core.dominance.conquer(s)
     expect(record).toEqual(core.apply(s, { type: 'moveOn' }).conquered[0])

@@ -30,7 +30,7 @@ export type RunResult = {
     refusedClicks: number
     // How often each Epic 2 formula was exercised, for the income-curve target (R-14).
     formulas: Formulas
-    // Each location the bot left, with the dominance it scored (Story 4.3); a location the bot stays in is not here.
+    // A location the bot stays in is not here.
     conquered: readonly Conquered[]
   }
   // The run covered its whole window inside the sim-time cap.

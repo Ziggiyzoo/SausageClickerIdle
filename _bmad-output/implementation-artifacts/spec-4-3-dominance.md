@@ -3,7 +3,7 @@ title: 'Story 4.3: Dominance'
 type: 'feature'
 created: '2026-12-18'
 baseline_commit: 'c9726663c42a35694cbe92b15105893da74e5da0'
-status: 'done'
+status: 'review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -44,11 +44,11 @@ context: []
 
 - `src/core/rival/dominance.ts` -- new: `createDominance(config)` returns `score(peakShare, secondsHeld)` (pure) and `conquer(state)` (the record at the state's time). `rival/index.ts` re-exports.
 - `src/core/state/types.ts`, `state.ts` -- `Conquered` type; `GameState.conquered`; `initialState` sets `[]`; `serializeState` saves it.
-- `src/core/state/moveon.ts`, `apply.ts` -- `createMoveOn(config, dominance)` appends the record before the D16 reset.
+- `src/core/state/moveon.ts`, `apply.ts` -- `createMoveOn(config, conquer)` appends the record before the D16 reset.
 - `src/core/index.ts` -- builds dominance once, exposes `core.dominance`, exports `Conquered`.
-- `src/sim/profiles.ts`, `run.ts`, `report.ts`, `types.ts` -- profile `activeHeld` (waits `DOMINANCE_TIME_CAP`); `stats.conquered`; a Dominance table in the Markdown. `src/data/targets/phase1.ts` -- `activeHeld` uses the active targets; `move-on-delay` wording.
+- `src/sim/profiles.ts`, `run.ts`, `report.ts`, `types.ts` -- profile `activeHeld` (waits `DOMINANCE_TIME_CAP`); `stats.conquered`; a Dominance table in the Markdown. `src/data/targets/phase1.ts` -- `activeHeld` joins the `active` profile group (active targets).
 - `tests/fixtures/reports/phase1.json` -- regenerated if the report changes.
-- Docs: `game-architecture.md` §6.1, §13.3 to §13.5; GDD dominance and D15 notes; `docs/standards/testing.md`; `sprint-status.yaml`.
+- Docs: `game-architecture.md` §6.1, §13.3 to §13.5; GDD dominance note (`secondsHeldAfterWin` is simulation time); `docs/standards/testing.md`; `sprint-status.yaml`.
 - Reuse: `win.peakShare`, `win.heldSince`, `emit`, `bumpRevision`, `deepFreeze`, `src/core/state/derive.test.ts` memo-key list.
 
 ## Tasks & Acceptance

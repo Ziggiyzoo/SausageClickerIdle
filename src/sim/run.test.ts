@@ -342,7 +342,7 @@ describe('runOne locations (Story 4.2)', () => {
   })
 })
 
-describe('runOne dominance (Story 4.3)', () => {
+describe('runOne dominance', () => {
   const conqueredOf = (r: ReturnType<typeof runOne>) => r.stats.conquered
   const cap = gentle.config.balance.DOMINANCE_TIME_CAP
 

@@ -29,7 +29,7 @@ export const createDominance = (config: GameConfig) => {
   }
 
   // The conquered-location record for the won location the player is in, as of `state.time`.
-  // Move on stores it on leaving; Story 4.4 stores the region's final location's with it at the win (D17).
+  // Move on stores it on leaving; the region's final location is stored with it at the win (D17).
   const conquer = (state: GameState): Conquered => {
     if (state.win === null) throw new StateError('a location that is not won cannot be conquered')
     // Simulation time; a clock behind the win (a corrupt loaded state) or NaN reads as 0, never negative or NaN.
