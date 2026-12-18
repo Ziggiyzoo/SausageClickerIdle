@@ -60,7 +60,7 @@ describe('sim cli exit codes', () => {
   })
 
   it('exits 0 when the run completes and every target passes', () => {
-    const r = main(['run', '--profile', 'idle,active', '--seeds', '1-2', ...SHORT])
+    const r = main(['run', '--profile', 'idle,active', '--seeds', '1-2', ...SHORT], WINDOW)
     expect(r.code).toBe(0)
     expect(r.stdout).toContain('Overall verdict: pass')
     expect(r.stdout).not.toContain('## Failures')
@@ -122,7 +122,7 @@ describe('sim cli exit codes', () => {
   })
 
   it('runs the baseline and longRun profiles', () => {
-    const r = main(['run', '--profile', 'baseline,longRun', '--seeds', '1', ...SHORT])
+    const r = main(['run', '--profile', 'baseline,longRun', '--seeds', '1', ...SHORT], WINDOW)
     expect(r.code).toBe(0)
     expect(r.stdout).toContain('baseline')
     expect(r.stdout).toContain('longRun')
