@@ -1156,7 +1156,7 @@ So that tapping with purpose beats the chippy's tricks.
 **Given** an active event
 **When** a counted click lands
 **Then** `clickValue * counterStrength` is added to its counter
-**And** the event ends early when the counter reaches `counterFactor * incomePerSecond`
+**And** the event ends early when the counter reaches `counterFactor * incomeBeforeEvents` (your income before events, read live at the click)
 
 **Given** clicks blocked by the cap
 **When** they land
