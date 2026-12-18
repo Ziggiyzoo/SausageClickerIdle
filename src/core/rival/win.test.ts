@@ -47,8 +47,6 @@ const ctx = { entitlements: new Set<string>() }
 const rng = () => restoreRng(core.initialState(1).rng)
 const buy = (s: GameState, item = 'bun-tray'): GameState => core.apply(s, { type: 'buy', item })
 const wins = (s: GameState) => s.outbox.filter((e) => e.type === 'win')
-// One Bun Tray earns 0.2/s against a 0.1/s rival: share 0.667, below 0.95. Four reach 0.889,
-// eight 0.941, nine 0.947 and ten (with the x1.25 milestone) 0.962.
 const ofBuys = (n: number): GameState => {
   let s = core.initialState(1)
   for (let i = 0; i < n; i++) s = buy(s)
@@ -107,7 +105,11 @@ describe('the win check runs after an income change (AC 1)', () => {
 })
 
 describe('a won location (AC 2)', () => {
-  const won = (): GameState => ofBuys(10)
+  const won = (): GameState => {
+    const s = ofBuys(10)
+    expect(s.win).not.toBeNull()
+    return s
+  }
 
   it('stays won while the rival grows and share falls below the threshold (D15)', () => {
     const s = core.step(won(), 5000, rng())

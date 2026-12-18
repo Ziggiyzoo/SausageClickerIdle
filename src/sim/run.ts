@@ -142,8 +142,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     }
   }
 
-  // The bot presses Move on `moveOnDelaySeconds` after the win. `force` is for the instant a wait
-  // was cut short to land on it, which float rounding may leave a hair early.
+  // `force`: a wait cut short to land on the due time may be a hair early through float rounding.
   const moveOnAt = (): number | null =>
     state.win === null || stayed ? null : state.win.heldSince + profile.moveOnDelaySeconds
   const pressMoveOn = (force = false) => {
@@ -230,7 +229,6 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
         break
       }
       wait = jumpLength(wait, state.boundaries.length > 0, balance.HARNESS_MAX_JUMP)
-      // A win waiting out its Move on delay ends the wait where the bot presses the button.
       const due = moveOnAt()
       const dt = Math.min(wait, endTime - state.time, due === null ? Infinity : Math.max(due - state.time, 0))
       const landsOnMoveOn = due !== null && dt === due - state.time

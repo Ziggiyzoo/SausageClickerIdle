@@ -3,7 +3,7 @@
 export type Profile = {
   readonly name: string
   readonly clicksPerSecond: number
-  // Seconds the bot waits after a win before pressing Move on (Story 4.2).
+  // Seconds.
   readonly moveOnDelaySeconds: number
 }
 

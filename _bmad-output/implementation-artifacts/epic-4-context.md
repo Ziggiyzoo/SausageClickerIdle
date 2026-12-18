@@ -32,7 +32,7 @@ A player competes with a rival chippy (Batterside). Share of the location rises 
 ## Technical Decisions
 
 - Core stays pure: no clock, no `Math.random`. Time is `state.time` via `step`. The same `step` serves the live loop, harness and offline. `src/core/rival/` holds curve, share, events and dominance. Region data lives in `data/regions.ts`.
-- Position is plain state: `state.region` and `state.location` (0-based config indexes) and `state.arrivedAt` (simulation time of arrival). Rival seconds are `max(0, time - arrivedAt)`. Move on must set all three. Epic 6 credits offline rival time by moving `arrivedAt` back.
+- Position is plain state: `state.region` and `state.location` (0-based config indexes) and `state.arrivedAt` (simulation time of arrival). Rival seconds are `max(0, time - arrivedAt)`. Move on (Story 4.2) sets `location` and `arrivedAt` and clears `win`; it never sets `region`. Epic 6 credits offline rival time by moving `arrivedAt` back.
 - Rival income and share vary with `state.time`, not the revision, so they live on `core.rival` (`income(state)` as `Big`, `share(state, ctx)` as a number in [0, 1], plus `base`, `limit`, `growth`), outside the memoised `Derived`. Per-location `rivalGrowthScale` scales `RIVAL_GROWTH`. Harness samples carry `share` (additive, report version stays 2).
 - Rival income is evaluated from its closed form, never integrated per tick. `step` fires boundaries (event start or end, purchase, boost) and recomputes income and re-runs the win check at each. `apply` runs the win check after any income-changing action. There is no timer-based check.
 - The win check records `peakShare` and `heldSince`. `settleOffline` (Epic 6) must not run it.

@@ -17,12 +17,9 @@ export type GameEvent =
   // Raised by Move on for Epic 7's autosave. A hook, not audio; it carries no payload.
   | { readonly type: 'beforeMoveOn'; readonly at: number }
 
-// Set when the current location is won (Story 4.2). `heldSince` is the simulation time of the win;
-// `peakShare` is the highest share seen from then until Move on (D15).
+// Permanent until Move on, even if share falls back below the threshold (D15).
 export type Win = { readonly heldSince: number; readonly peakShare: number }
 
-// Returns the state with the win recorded when share has reached WIN_THRESHOLD. Runs after every
-// change to income, in apply and at each boundary in step (architecture 6.2).
 export type WinCheck = (state: GameState, ctx: DeriveContext) => GameState
 
 // Plain data. Nothing derivable lives here (architecture 6.1): income and costs come from derive.

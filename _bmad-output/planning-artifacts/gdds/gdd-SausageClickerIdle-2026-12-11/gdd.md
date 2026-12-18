@@ -146,7 +146,7 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 | `RIVAL_REGION_STEP` | 14 | Rival base growth per region |
 | `RIVAL_LOCATION_STEP` | 2 | Rival base growth per location within a region |
 | `RIVAL_GROWTH` | 0.002 per s | Rate at which the rival approaches its ceiling (about 8 min per e-fold; varies by location in config) |
-| `RIVAL_LIMIT_RATIO` | 10 | Ceiling over base for each location (per location in config) |
+| `RIVAL_LIMIT_RATIO` | 10 | Ceiling over base; one ratio, the ceiling is computed per location |
 | `LOCATION_MAX_SECONDS` | 5400 | Longest the idle profile may take to win one location (D23) |
 
 *Traceability: seed §2.2, §10, §12.5.*
