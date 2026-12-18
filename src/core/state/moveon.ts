@@ -3,7 +3,7 @@ import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
 import { deepFreeze } from './freeze.ts'
 import { bumpRevision, emit } from './state.ts'
-import type { GameState } from './types.ts'
+import type { Conquered, GameState } from './types.ts'
 
 export type MoveOnResult = 'ok' | 'notWon' | 'noNext'
 
@@ -13,7 +13,7 @@ export type MoveOnResult = 'ok' | 'notWon' | 'noNext'
 // Trap: `boundaries` is left alone because no boundary kind exists yet. The stories that add
 // customer, event and boost boundaries (4.5, 9.1, 9.3) must drop their own kinds here, and the
 // mini-game cooldown must not be among them.
-export const createMoveOn = (config: GameConfig) => {
+export const createMoveOn = (config: GameConfig, conquer: (state: GameState) => Conquered) => {
   const { START_CASH } = config.balance
   return (state: GameState): { state: GameState; result: MoveOnResult } => {
     if (state.win === null) return { state, result: 'notWon' }
@@ -35,6 +35,8 @@ export const createMoveOn = (config: GameConfig) => {
       location: state.location + 1,
       arrivedAt: state.time,
       win: null,
+      // Taken from the state before the reset: the win and the clock are what dominance reads.
+      conquered: [...state.conquered, conquer(state)],
     })
     return { state: bumpRevision(arrived), result: 'ok' }
   }

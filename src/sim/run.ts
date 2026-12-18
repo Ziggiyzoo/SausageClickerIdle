@@ -1,6 +1,6 @@
 import { encodeBig, gte, isFinite, lt, sub, toNumber } from '../core/big/index.ts'
 import { GRILL_MASTER_ID, drainOutbox, restoreRng } from '../core/index.ts'
-import type { Core, GameState } from '../core/index.ts'
+import type { Conquered, Core, GameState } from '../core/index.ts'
 import { probeFormulas } from './exercise.ts'
 import { createPaybackPolicy } from './policy.ts'
 import type { Choice } from './policy.ts'
@@ -30,6 +30,8 @@ export type RunResult = {
     refusedClicks: number
     // How often each Epic 2 formula was exercised, for the income-curve target (R-14).
     formulas: Formulas
+    // A location the bot stays in is not here.
+    conquered: readonly Conquered[]
   }
   // The run covered its whole window inside the sim-time cap.
   readonly finished: boolean
@@ -81,6 +83,8 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   const maxDecisions = options.maxDecisions ?? MAX_DECISIONS
   const policy = options.policy ?? createPaybackPolicy(core, profile)
   const ctx = { entitlements: new Set<string>() }
+  const moveOnDelay =
+    profile.moveOnDelaySeconds === 'dominanceCap' ? balance.DOMINANCE_TIME_CAP : profile.moveOnDelaySeconds
   const effectiveCps = Math.min(profile.clicksPerSecond, balance.CLICK_CAP)
 
   let state = core.initialState(seed)
@@ -143,8 +147,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   }
 
   // `force`: a wait cut short to land on the due time may be a hair early through float rounding.
-  const moveOnAt = (): number | null =>
-    state.win === null || stayed ? null : state.win.heldSince + profile.moveOnDelaySeconds
+  const moveOnAt = (): number | null => (state.win === null || stayed ? null : state.win.heldSince + moveOnDelay)
   const pressMoveOn = (force = false) => {
     const due = moveOnAt()
     if (due === null || (!force && state.time < due)) return
@@ -279,7 +282,16 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   return {
     stages,
     samples,
-    stats: { decisions, purchases, clicks: state.clicks, endTime: state.time, stoppedEarly, refusedClicks, formulas },
+    stats: {
+      decisions,
+      purchases,
+      clicks: state.clicks,
+      endTime: state.time,
+      stoppedEarly,
+      refusedClicks,
+      formulas,
+      conquered: state.conquered,
+    },
     // An early stop is a failed run (Story 3.1), so it never counts as finished.
     finished: finished && stoppedEarly === null,
     incomeFinite,

@@ -63,6 +63,11 @@ describe('phase 1 targets as data', () => {
     expect(run('longRun', facts()).targets).toEqual([])
   })
 
+  it('gives the held profile the active targets', () => {
+    expect(profileGroups.activeHeld).toBe('active')
+    expect(run('activeHeld', facts()).targets.map((t) => t.id)).toEqual(run('active', facts()).targets.map((t) => t.id))
+  })
+
   it('has no target value as a literal in src/sim', () => {
     // Every bound the data holds, its widened form, the tolerance and the three balance keys the
     // targets read, taken from the data so the list cannot go stale. 0.1, 60 and 3 are named

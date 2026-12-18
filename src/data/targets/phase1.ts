@@ -46,7 +46,12 @@ export type Target = {
 
 // baseline is `active` with no ads and no entitlements, so it uses the active targets (NFR9).
 // A profile with no group (longRun) has no targets.
-export const profileGroups: Readonly<Record<string, string>> = { idle: 'idle', active: 'active', baseline: 'active' }
+export const profileGroups: Readonly<Record<string, string>> = {
+  idle: 'idle',
+  active: 'active',
+  baseline: 'active',
+  activeHeld: 'active',
+}
 
 export const stageDefs: readonly StageDef[] = [
   { kind: 'firstPurchase', description: 'First purchase', requiredAtPhase1Exit: true },

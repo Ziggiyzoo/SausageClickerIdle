@@ -188,6 +188,32 @@ export const toMarkdown = (reports: readonly Report[]): string => {
         fixed(shares(r).length > 0 ? Math.max(...shares(r)) : undefined),
       ]),
     )
+  lines.push(
+    '',
+    '## Dominance',
+    '',
+    'Each location the bot left: the peak share and the seconds held after the win, and what they earn.',
+    '',
+    row(['Profile', 'Seed', 'Location', 'Peak share', 'Held (s)', 'Dominance', 'Start dividend', 'Shares bonus']),
+    row(['---', '---', '---', '---', '---', '---', '---', '---']),
+  )
+  for (const r of reports) {
+    const { conquered } = r.stats
+    if (conquered.length === 0) lines.push(row([r.meta.profile, r.meta.seed, 'none', '-', '-', '-', '-', '-']))
+    for (const c of conquered)
+      lines.push(
+        row([
+          r.meta.profile,
+          r.meta.seed,
+          `${c.region + 1}.${c.location + 1}`,
+          fixed(c.peakShare),
+          Number(c.secondsHeld.toPrecision(6)),
+          fixed(c.dominance),
+          fixed(c.startDividendPct),
+          fixed(c.dominanceBonus),
+        ]),
+      )
+  }
   const failing = reports.filter((r) => r.failures.length > 0 || r.reasons.length > 0)
   if (failing.length > 0) {
     lines.push('', '## Failures', '')
