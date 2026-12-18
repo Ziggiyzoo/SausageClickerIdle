@@ -1,6 +1,6 @@
 [
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -586,6 +586,11 @@
           "free-mushy-peas": 12,
           "rain-shower": 12,
           "fish-friday-rush": 15
+        },
+        "counterSeconds": {
+          "mean": null,
+          "max": null,
+          "byId": {}
         }
       }
     },
@@ -714,7 +719,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -1300,6 +1305,11 @@
           "free-mushy-peas": 11,
           "fish-friday-rush": 12,
           "rain-shower": 12
+        },
+        "counterSeconds": {
+          "mean": null,
+          "max": null,
+          "byId": {}
         }
       }
     },
@@ -1428,7 +1438,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -2014,6 +2024,11 @@
           "rain-shower": 16,
           "free-mushy-peas": 12,
           "fish-friday-rush": 13
+        },
+        "counterSeconds": {
+          "mean": null,
+          "max": null,
+          "byId": {}
         }
       }
     },
@@ -2142,7 +2157,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -2728,6 +2743,11 @@
           "rain-shower": 12,
           "fish-friday-rush": 10,
           "free-mushy-peas": 14
+        },
+        "counterSeconds": {
+          "mean": null,
+          "max": null,
+          "byId": {}
         }
       }
     },
@@ -2856,7 +2876,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -3442,6 +3462,11 @@
           "free-mushy-peas": 20,
           "rain-shower": 12,
           "fish-friday-rush": 9
+        },
+        "counterSeconds": {
+          "mean": null,
+          "max": null,
+          "byId": {}
         }
       }
     },
@@ -3570,7 +3595,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -4213,6 +4238,27 @@
           "free-mushy-peas": 3,
           "rain-shower": 4,
           "fish-friday-rush": 9
+        },
+        "counterSeconds": {
+          "mean": 2.2005348635322193,
+          "max": 4.697006601861176,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 9,
+              "mean": 2.1269953578938736,
+              "max": 4.697006601861176
+            },
+            "free-mushy-peas": {
+              "count": 3,
+              "mean": 2.6285951541472437,
+              "max": 3.7248161440820695
+            },
+            "rain-shower": {
+              "count": 4,
+              "mean": 2.044953533257228,
+              "max": 4.613862665227543
+            }
+          }
         }
       }
     },
@@ -4341,7 +4387,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -4984,6 +5030,27 @@
           "free-mushy-peas": 3,
           "rain-shower": 8,
           "fish-friday-rush": 3
+        },
+        "counterSeconds": {
+          "mean": 1.9000896724344187,
+          "max": 4.4576801656294265,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 3,
+              "mean": 1.0729435984590812,
+              "max": 1.8598238254312491
+            },
+            "free-mushy-peas": {
+              "count": 3,
+              "mean": 1.6404289191909907,
+              "max": 2.571727519971006
+            },
+            "rain-shower": {
+              "count": 8,
+              "mean": 2.307642232641456,
+              "max": 4.4576801656294265
+            }
+          }
         }
       }
     },
@@ -5112,7 +5179,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -5755,6 +5822,27 @@
           "rain-shower": 9,
           "free-mushy-peas": 3,
           "fish-friday-rush": 7
+        },
+        "counterSeconds": {
+          "mean": 2.395219983331087,
+          "max": 4.965272049295436,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 7,
+              "mean": 2.7244958446226195,
+              "max": 4.932971633033958
+            },
+            "free-mushy-peas": {
+              "count": 3,
+              "mean": 2.374651653957585,
+              "max": 4.965272049295436
+            },
+            "rain-shower": {
+              "count": 9,
+              "mean": 2.1459726454510624,
+              "max": 3.7344812300877948
+            }
+          }
         }
       }
     },
@@ -5883,7 +5971,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -6526,6 +6614,27 @@
           "rain-shower": 10,
           "fish-friday-rush": 2,
           "free-mushy-peas": 3
+        },
+        "counterSeconds": {
+          "mean": 2.149992395506443,
+          "max": 4.358822979844717,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 2,
+              "mean": 1.8042913716225826,
+              "max": 2.73481798904686
+            },
+            "free-mushy-peas": {
+              "count": 3,
+              "mean": 2.424729193961715,
+              "max": 4.183455090099869
+            },
+            "rain-shower": {
+              "count": 10,
+              "mean": 2.136711560746633,
+              "max": 4.358822979844717
+            }
+          }
         }
       }
     },
@@ -6654,7 +6763,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -7297,6 +7406,27 @@
           "free-mushy-peas": 8,
           "fish-friday-rush": 3,
           "rain-shower": 5
+        },
+        "counterSeconds": {
+          "mean": 2.074470215972802,
+          "max": 4.769008597933862,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 3,
+              "mean": 1.9392988109481923,
+              "max": 2.624879824738059
+            },
+            "free-mushy-peas": {
+              "count": 8,
+              "mean": 1.9444698967359386,
+              "max": 4.769008597933862
+            },
+            "rain-shower": {
+              "count": 5,
+              "mean": 2.3635735697665496,
+              "max": 3.9315927239663324
+            }
+          }
         }
       }
     },
@@ -7425,7 +7555,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -8068,6 +8198,27 @@
           "free-mushy-peas": 3,
           "rain-shower": 4,
           "fish-friday-rush": 9
+        },
+        "counterSeconds": {
+          "mean": 2.2005348635322193,
+          "max": 4.697006601861176,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 9,
+              "mean": 2.1269953578938736,
+              "max": 4.697006601861176
+            },
+            "free-mushy-peas": {
+              "count": 3,
+              "mean": 2.6285951541472437,
+              "max": 3.7248161440820695
+            },
+            "rain-shower": {
+              "count": 4,
+              "mean": 2.044953533257228,
+              "max": 4.613862665227543
+            }
+          }
         }
       }
     },
@@ -8196,7 +8347,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -8839,6 +8990,27 @@
           "free-mushy-peas": 3,
           "rain-shower": 8,
           "fish-friday-rush": 3
+        },
+        "counterSeconds": {
+          "mean": 1.9000896724344187,
+          "max": 4.4576801656294265,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 3,
+              "mean": 1.0729435984590812,
+              "max": 1.8598238254312491
+            },
+            "free-mushy-peas": {
+              "count": 3,
+              "mean": 1.6404289191909907,
+              "max": 2.571727519971006
+            },
+            "rain-shower": {
+              "count": 8,
+              "mean": 2.307642232641456,
+              "max": 4.4576801656294265
+            }
+          }
         }
       }
     },
@@ -8967,7 +9139,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -9610,6 +9782,27 @@
           "rain-shower": 9,
           "free-mushy-peas": 3,
           "fish-friday-rush": 7
+        },
+        "counterSeconds": {
+          "mean": 2.395219983331087,
+          "max": 4.965272049295436,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 7,
+              "mean": 2.7244958446226195,
+              "max": 4.932971633033958
+            },
+            "free-mushy-peas": {
+              "count": 3,
+              "mean": 2.374651653957585,
+              "max": 4.965272049295436
+            },
+            "rain-shower": {
+              "count": 9,
+              "mean": 2.1459726454510624,
+              "max": 3.7344812300877948
+            }
+          }
         }
       }
     },
@@ -9738,7 +9931,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -10381,6 +10574,27 @@
           "rain-shower": 10,
           "fish-friday-rush": 2,
           "free-mushy-peas": 3
+        },
+        "counterSeconds": {
+          "mean": 2.149992395506443,
+          "max": 4.358822979844717,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 2,
+              "mean": 1.8042913716225826,
+              "max": 2.73481798904686
+            },
+            "free-mushy-peas": {
+              "count": 3,
+              "mean": 2.424729193961715,
+              "max": 4.183455090099869
+            },
+            "rain-shower": {
+              "count": 10,
+              "mean": 2.136711560746633,
+              "max": 4.358822979844717
+            }
+          }
         }
       }
     },
@@ -10509,7 +10723,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -11152,6 +11366,27 @@
           "free-mushy-peas": 8,
           "fish-friday-rush": 3,
           "rain-shower": 5
+        },
+        "counterSeconds": {
+          "mean": 2.074470215972802,
+          "max": 4.769008597933862,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 3,
+              "mean": 1.9392988109481923,
+              "max": 2.624879824738059
+            },
+            "free-mushy-peas": {
+              "count": 8,
+              "mean": 1.9444698967359386,
+              "max": 4.769008597933862
+            },
+            "rain-shower": {
+              "count": 5,
+              "mean": 2.3635735697665496,
+              "max": 3.9315927239663324
+            }
+          }
         }
       }
     },
@@ -11280,7 +11515,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -11944,6 +12179,27 @@
           "free-mushy-peas": 6,
           "rain-shower": 9,
           "fish-friday-rush": 7
+        },
+        "counterSeconds": {
+          "mean": 2.107451414756161,
+          "max": 4.7249779978483275,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 7,
+              "mean": 1.5567754354471421,
+              "max": 4.718549567114678
+            },
+            "free-mushy-peas": {
+              "count": 6,
+              "mean": 1.9696489252643044,
+              "max": 3.723333179684346
+            },
+            "rain-shower": {
+              "count": 9,
+              "mean": 2.6276232805466355,
+              "max": 4.7249779978483275
+            }
+          }
         }
       }
     },
@@ -12072,7 +12328,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -12736,6 +12992,27 @@
           "free-mushy-peas": 6,
           "fish-friday-rush": 7,
           "rain-shower": 8
+        },
+        "counterSeconds": {
+          "mean": 2.6502918201610646,
+          "max": 4.886517187266236,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 7,
+              "mean": 2.180694430302895,
+              "max": 4.375216628099224
+            },
+            "free-mushy-peas": {
+              "count": 6,
+              "mean": 2.865306925461695,
+              "max": 4.317479335368489
+            },
+            "rain-shower": {
+              "count": 8,
+              "mean": 2.89992820731149,
+              "max": 4.886517187266236
+            }
+          }
         }
       }
     },
@@ -12864,7 +13141,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -13528,6 +13805,27 @@
           "rain-shower": 8,
           "free-mushy-peas": 7,
           "fish-friday-rush": 8
+        },
+        "counterSeconds": {
+          "mean": 2.0020553845611793,
+          "max": 4.845407727187194,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 8,
+              "mean": 1.2999355456186663,
+              "max": 2.599424709851519
+            },
+            "free-mushy-peas": {
+              "count": 7,
+              "mean": 2.4695610042835647,
+              "max": 4.232332831390011
+            },
+            "rain-shower": {
+              "count": 8,
+              "mean": 2.2951078062466053,
+              "max": 4.845407727187194
+            }
+          }
         }
       }
     },
@@ -13656,7 +13954,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -14320,6 +14618,27 @@
           "rain-shower": 10,
           "fish-friday-rush": 8,
           "free-mushy-peas": 4
+        },
+        "counterSeconds": {
+          "mean": 2.179201380541293,
+          "max": 4.905075159771513,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 8,
+              "mean": 2.1548992514248866,
+              "max": 4.557627651973235
+            },
+            "free-mushy-peas": {
+              "count": 4,
+              "mean": 1.7101011239469415,
+              "max": 4.01267149799321
+            },
+            "rain-shower": {
+              "count": 10,
+              "mean": 2.3862831864721583,
+              "max": 4.905075159771513
+            }
+          }
         }
       }
     },
@@ -14448,7 +14767,7 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 2,
+    "reportVersion": 3,
     "meta": {
       "gameVersion": "0.0.0",
       "configHash": "4308ae6e42ec8719",
@@ -15112,6 +15431,27 @@
           "free-mushy-peas": 10,
           "rain-shower": 9,
           "fish-friday-rush": 5
+        },
+        "counterSeconds": {
+          "mean": 2.3550047280078132,
+          "max": 4.558734357016419,
+          "byId": {
+            "fish-friday-rush": {
+              "count": 5,
+              "mean": 2.2867630776212082,
+              "max": 4.2597155656546875
+            },
+            "free-mushy-peas": {
+              "count": 10,
+              "mean": 1.9636828817162155,
+              "max": 3.951835566518639
+            },
+            "rain-shower": {
+              "count": 9,
+              "mean": 2.82771880743548,
+              "max": 4.558734357016419
+            }
+          }
         }
       }
     },

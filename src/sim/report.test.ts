@@ -22,7 +22,7 @@ const report = () =>
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()
-    expect(r.reportVersion).toBe(2)
+    expect(r.reportVersion).toBe(3)
     expect(r.meta).toEqual({
       gameVersion: '0.0.0',
       configHash: core.configHash,
@@ -59,22 +59,39 @@ describe('report', () => {
     expect(md).toContain('| active | 2 | 0.5000 | 0.8000 |')
   })
 
-  it('prints how many rival events started and how many were countered, and by type', () => {
+  it('prints how many rival events started and were countered, how long a counter took, and by type', () => {
     const base = report()
     const r = {
       ...base,
       stats: {
         ...base.stats,
-        events: { started: 5, countered: 4, byId: { 'rain-shower': 3, 'fish-friday-rush': 2 } },
+        events: {
+          started: 5,
+          countered: 4,
+          byId: { 'rain-shower': 3, 'fish-friday-rush': 2 },
+          counterSeconds: {
+            mean: 12.5,
+            max: 21.25,
+            byId: {
+              'fish-friday-rush': { count: 1, mean: 21.25, max: 21.25 },
+              'rain-shower': { count: 3, mean: 9.5, max: 11 },
+            },
+          },
+        },
       },
     }
     const md = toMarkdown([r])
     expect(md).toContain('## Rival events')
-    expect(md).toMatch(/\| Profile \| Seed \| Started \| Countered \|/)
-    expect(md).toContain('| active | 2 | 5 | 4 | fish-friday-rush 2, rain-shower 3 |')
+    expect(md).toMatch(
+      /\| Profile \| Seed \| Started \| Countered \| Mean s to counter \| Max s to counter \| By type \| Mean s to counter by type \|/,
+    )
+    expect(md).toContain(
+      '| active | 2 | 5 | 4 | 12.5 | 21.25 | fish-friday-rush 2, rain-shower 3 | fish-friday-rush 21.25, rain-shower 9.5 |',
+    )
     expect(md).not.toContain('Nobody counters')
-    expect(toMarkdown([{ ...r, stats: { ...r.stats, events: { started: 0, countered: 0, byId: {} } } }])).toContain(
-      '| active | 2 | 0 | 0 | none |',
+    const none = { started: 0, countered: 0, byId: {}, counterSeconds: { mean: null, max: null, byId: {} } }
+    expect(toMarkdown([{ ...r, stats: { ...r.stats, events: none } }])).toContain(
+      '| active | 2 | 0 | 0 | n/a | n/a | none | none |',
     )
   })
 

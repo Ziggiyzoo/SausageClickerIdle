@@ -15,6 +15,13 @@ export type Sample = {
   readonly share: number
 }
 
+// How long countered events lasted before their click countered them, over the run and by event type.
+export type CounterSeconds = {
+  readonly mean: number | null
+  readonly max: number | null
+  readonly byId: Record<string, { readonly count: number; readonly mean: number; readonly max: number }>
+}
+
 // Samples sit at powers of 10^(1/SAMPLES_PER_DECADE) seconds, so a 14-day run stays near 100 points.
 const SAMPLES_PER_DECADE = 20
 
@@ -27,6 +34,9 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
   const eventsStarted: Record<string, number> = {}
   let eventCount = 0
   let counteredCount = 0
+  // One event runs at a time, so the last start is the one a counter ends.
+  let startedEventAt = 0
+  const counterTimes: Record<string, { count: number; sum: number; max: number }> = {}
   let milestones = 0
   let nextSample = 1
   let lastIncome = core.derive(live.state, ctx).incomeBeforeEvents
@@ -61,8 +71,16 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
     live.state = drained.state
     for (const e of drained.events) {
       if (e.type === 'milestone') milestones++
-      if (e.type === 'eventCountered') counteredCount++
+      if (e.type === 'eventCountered') {
+        counteredCount++
+        const seconds = e.at - startedEventAt
+        const t = (counterTimes[e.id] ??= { count: 0, sum: 0, max: 0 })
+        t.count++
+        t.sum += seconds
+        t.max = Math.max(t.max, seconds)
+      }
       if (e.type === 'eventStart') {
+        startedEventAt = e.at
         eventCount++
         eventsStarted[e.id] = (eventsStarted[e.id] ?? 0) + 1
       }
@@ -133,6 +151,21 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
       ratioToPrevious: null,
     })
   }
+  const counterSeconds = (): CounterSeconds => {
+    const byId: Record<string, { count: number; mean: number; max: number }> = {}
+    let sum = 0
+    let count = 0
+    let max: number | null = null
+    // Sorted so the report's key order does not depend on which event came first.
+    for (const id of Object.keys(counterTimes).sort()) {
+      const t = counterTimes[id]!
+      byId[id] = { count: t.count, mean: t.sum / t.count, max: t.max }
+      sum += t.sum
+      count += t.count
+      max = max === null ? t.max : Math.max(max, t.max)
+    }
+    return { mean: count === 0 ? null : sum / count, max, byId }
+  }
   const formulas = (): Formulas => {
     const bought = Object.entries(purchases)
     return {
@@ -156,7 +189,12 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
     finishSamples,
     noteIncomeCurve,
     formulas,
-    events: () => ({ started: eventCount, countered: counteredCount, byId: eventsStarted }),
+    events: () => ({
+      started: eventCount,
+      countered: counteredCount,
+      byId: eventsStarted,
+      counterSeconds: counterSeconds(),
+    }),
     incomeFlags: () => ({ incomeFinite, incomeNonDecreasing }),
   }
 }

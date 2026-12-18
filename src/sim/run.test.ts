@@ -529,6 +529,28 @@ describe('runOne with rival events', () => {
     expect(active.fault).toBeNull()
   })
 
+  it('measures seconds from an event start to its counter, per type, for the events clicks ended', () => {
+    const idle = runOne(core, PROFILES.idle!, 1, { endTime: 3000 }).stats.events.counterSeconds
+    expect(idle).toEqual({ mean: null, max: null, byId: {} })
+
+    const { events } = runOne(core, PROFILES.active!, 1, { endTime: 3000 }).stats
+    const { counterSeconds } = events
+    const typed = Object.entries(counterSeconds.byId)
+    expect(typed.length).toBeGreaterThan(0)
+    expect(typed.reduce((n, [, t]) => n + t.count, 0)).toBe(events.countered)
+    for (const [id, t] of typed) {
+      const def = core.config.events.find((e) => e.id === id)!
+      expect(t.count).toBeGreaterThan(0)
+      expect(t.mean).toBeGreaterThan(0)
+      expect(t.mean).toBeLessThanOrEqual(t.max)
+      // A counter ends the event early, so it cannot take longer than the event lasts.
+      expect(t.max).toBeLessThanOrEqual(def.durationSeconds)
+    }
+    expect(counterSeconds.max).toBe(Math.max(...typed.map(([, t]) => t.max)))
+    const total = typed.reduce((n, [, t]) => n + t.mean * t.count, 0)
+    expect(counterSeconds.mean).toBeCloseTo(total / events.countered, 9)
+  })
+
   it('gives each seed its own events, and the same seed the same run', () => {
     const run = (seed: number) => JSON.stringify(runOne(core, PROFILES.idle!, seed, { endTime: 3000 }).stats.events)
     expect(run(2)).toBe(run(2))

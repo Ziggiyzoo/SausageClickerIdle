@@ -4,7 +4,7 @@ import type { Conquered, Core, GameState } from '../core/index.ts'
 import { createDriver } from './driver.ts'
 import type { Driver } from './driver.ts'
 import { createRecorder } from './recorder.ts'
-import type { Ctx, Live, Recorder, Sample } from './recorder.ts'
+import type { CounterSeconds, Ctx, Live, Recorder, Sample } from './recorder.ts'
 import { createPaybackPolicy } from './policy.ts'
 import type { Choice } from './policy.ts'
 import type { Profile } from './profiles.ts'
@@ -31,7 +31,15 @@ export type RunResult = {
     conquered: readonly Conquered[]
     // Rival events that started, in all and by config id, and how many clicks ended early. Seeds change these,
     // nothing else in a report.
-    events: { started: number; countered: number; byId: Record<string, number> }
+    events: {
+      started: number
+      countered: number
+      byId: Record<string, number>
+      // Seconds from an event's start to the click that countered it, for the countered ones only; null
+      // when none was. The click is read at the end of the harness hop it landed in, so each figure
+      // is late by at most the hop (HARNESS_MAX_JUMP).
+      counterSeconds: CounterSeconds
+    }
   }
   // The run covered its whole window inside the sim-time cap.
   readonly finished: boolean
