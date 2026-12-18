@@ -35,6 +35,7 @@ const BALANCE_SPEC = {
   MILESTONE_BIG: positive,
   MILESTONE_BIG_GLOBAL: positive,
   SIG_BUN_GLOBAL: positive,
+  COUNTER_STRENGTH_BASE: positive,
   SIG_GM_COUNTER: positive,
   SIG_GRIDDLE_SHARE: positive,
   // Shrinking effects: above 1 they would lengthen the interval or event instead.

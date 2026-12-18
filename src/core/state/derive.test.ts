@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toNumber } from '../big/index.ts'
+import { ZERO, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { createDerive } from './derive.ts'
 import { bumpRevision, initialState } from './state.ts'
@@ -26,7 +26,15 @@ describe('derive', () => {
   it('scales income, not click value or income before events, by a "yours" event, and ignores a "rival" one', () => {
     const derive = createDerive(config)
     const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })
-    const event = { id: 'e', target: 'yours' as const, multiplier: 0.5, counterFactor: 0.1, startedAt: 0, endsAt: 9 }
+    const event = {
+      id: 'e',
+      target: 'yours' as const,
+      multiplier: 0.5,
+      counterFactor: 0.1,
+      counter: ZERO,
+      startedAt: 0,
+      endsAt: 9,
+    }
     const quiet = derive(base, ctx)
     expect(toNumber(quiet.incomeBeforeEvents)).toBe(toNumber(quiet.incomePerSecond))
     // Same revision, other event: the memo must not serve the stale entry.
@@ -36,6 +44,23 @@ describe('derive', () => {
     expect(toNumber(hit.clickValue)).toBeCloseTo(toNumber(quiet.clickValue), 12)
     const rival = derive(deepFreeze({ ...base, activeEvent: { ...event, target: 'rival' as const } }), ctx)
     expect(toNumber(rival.incomePerSecond)).toBeCloseTo(toNumber(quiet.incomePerSecond), 12)
+  })
+
+  it('serves a fresh income when only the event multiplier differs on an unchanged revision', () => {
+    const derive = createDerive(config)
+    const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })
+    const event = {
+      id: 'e',
+      target: 'yours' as const,
+      multiplier: 0.5,
+      counterFactor: 0.1,
+      counter: ZERO,
+      startedAt: 0,
+      endsAt: 9,
+    }
+    const half = derive(deepFreeze({ ...base, activeEvent: event }), ctx)
+    const seventy = derive(deepFreeze({ ...base, activeEvent: { ...event, multiplier: 0.7 } }), ctx)
+    expect(toNumber(seventy.incomePerSecond)).toBeCloseTo(toNumber(half.incomePerSecond) * 1.4, 12)
   })
 
   it('returns the memoised object on an unchanged revision', () => {

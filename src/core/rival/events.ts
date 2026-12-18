@@ -1,3 +1,4 @@
+import { ZERO } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import type { Rng } from '../rng/index.ts'
 import { deepFreeze } from '../state/freeze.ts'
@@ -32,6 +33,7 @@ export const createEvents = (config: GameConfig, derive: (state: GameState, ctx:
       target: def.target,
       multiplier: 1 + (def.multiplier - 1) * d.eventImpactMultiplier,
       counterFactor: def.counterFactor,
+      counter: ZERO,
       startedAt: state.time,
       endsAt: state.time + def.durationSeconds * d.eventDurationMultiplier,
     }

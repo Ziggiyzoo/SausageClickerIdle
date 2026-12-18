@@ -45,6 +45,7 @@ export const tinyConfig = (): GameConfig => ({
     GENERATED_BASE: 1.15,
     RIVAL_GROWTH: 0.0004,
     RIVAL_OFFLINE_RATE: 0.1,
+    COUNTER_STRENGTH_BASE: 1,
     SIG_GM_COUNTER: 2,
     SIG_GRIDDLE_SHARE: 2,
     SIG_CONDIMENT_INTERVAL: 0.5,

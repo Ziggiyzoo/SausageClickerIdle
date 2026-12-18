@@ -16,6 +16,8 @@ export type GameEvent =
     }
   // `id` is the event's config id, so the UI and audio can tell the three apart.
   | { readonly type: 'eventStart'; readonly at: number; readonly id: string }
+  // Raised when clicks end an event early (never by its natural end); `id` is as for eventStart.
+  | { readonly type: 'eventCountered'; readonly at: number; readonly id: string }
   | { readonly type: 'toast'; readonly at: number; readonly message: string }
   // Raised by Move on for Epic 7's autosave. A hook, not audio; it carries no payload.
   | { readonly type: 'beforeMoveOn'; readonly at: number }
@@ -39,12 +41,14 @@ export type Conquered = {
 
 // The rival event in progress. `multiplier` is the effect as it applies (the Tea Urn already
 // applied) and `endsAt` the end already scaled, both fixed when the event starts. `counterFactor`
-// is kept for countering. Never saved: no event runs offline, and a load starts with none.
+// is kept for countering, and `counter` is what counted clicks have added so far (clickValue x
+// counterStrength each). Never saved: no event runs offline, and a load starts with none.
 export type ActiveEvent = {
   readonly id: string
   readonly target: 'yours' | 'rival'
   readonly multiplier: number
   readonly counterFactor: number
+  readonly counter: Big
   readonly startedAt: number
   readonly endsAt: number
 }
