@@ -42,6 +42,7 @@ const step = name === 'npm' && a === 'run build' ? 'build'
   : name === 'npx' ? args[0] : 'other'
 require('node:fs').appendFileSync(${JSON.stringify(log)}, step + '\\n')
 if (step === 'sim' || step === 'compare') require('node:fs').appendFileSync(${JSON.stringify(log + '.args')}, a + '\\n')
+if (step === 'compare') process.stdout.write('| stage | change |\\n| --- | --- |\\n')
 // failStep is 'step' or 'step:code'; the code lets a test mimic the harness's exit 2 and 3.
 const [failName, failCode] = ${JSON.stringify(failStep)}.split(':')
 const code = failCode === undefined ? 1 : parseInt(failCode, 10)
@@ -151,7 +152,7 @@ describe('make integration', () => {
     expect(readArgs(base.log)[0]).toBe(SIM_ARGS)
     const withSummary = withShims('')
     spawnSync(process.execPath, ['scripts/integration.mjs'], {
-      env: { ...withSummary.env, GITHUB_STEP_SUMMARY: 'summary.md' },
+      env: { ...withSummary.env, GITHUB_STEP_SUMMARY: join(mkdtempSync(join(tmpdir(), 'summary-')), 'summary.md') },
       cwd: process.cwd(),
     })
     expect(readArgs(withSummary.log)[0]).toBe(`${SIM_ARGS} --summary`)
@@ -185,6 +186,40 @@ describe('make integration', () => {
     const r = integration('compare:2')
     expect(r.status).toBe(0)
     expect(r.stderr).toContain('compare exited 2; the golden report may be missing or invalid')
+  })
+
+  it('prints the compare table to the log and appends it to the job summary when one is set', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'summary-'))
+    dirs.push(dir)
+    const summary = join(dir, 'summary.md')
+    writeFileSync(summary, 'earlier step\n')
+    const shims = withShims('')
+    const r = spawnSync(process.execPath, [join(process.cwd(), 'scripts', 'integration.mjs')], {
+      env: { ...shims.env, GITHUB_STEP_SUMMARY: summary },
+      cwd: mkdtempSync(join(tmpdir(), 'make-cwd-')),
+      encoding: 'utf8',
+    })
+    expect(r.stdout).toContain('| stage | change |')
+    const text = readFileSync(summary, 'utf8')
+    expect(text.startsWith('earlier step\n')).toBe(true)
+    expect(text).toContain('Comparison with the golden report')
+    expect(text).toContain('| stage | change |')
+  })
+
+  it('writes no summary file and still prints the compare table when GITHUB_STEP_SUMMARY is unset', () => {
+    expect(integration().stdout).toContain('| stage | change |')
+  })
+
+  it('leaves the job summary alone when the compare fails', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'summary-'))
+    dirs.push(dir)
+    const summary = join(dir, 'summary.md')
+    const shims = withShims('compare:2')
+    spawnSync(process.execPath, [join(process.cwd(), 'scripts', 'integration.mjs')], {
+      env: { ...shims.env, GITHUB_STEP_SUMMARY: summary },
+      cwd: mkdtempSync(join(tmpdir(), 'make-cwd-')),
+    })
+    expect(existsSync(summary)).toBe(false)
   })
 
   it('does not warn when the compare succeeds', () => {
