@@ -1096,11 +1096,15 @@ So that active play matters but being away is never punished.
 **When** time passes
 **Then** events start about every `EVENT_INTERVAL`, drawn from the `events` RNG stream
 **And** the gap from one event's end to the next start is uniform in [0.5, 1.5] x `EVENT_INTERVAL`, one event runs at a time, and the three types are equally likely *(owner decision OD4, 2026-12-18)*
-**And** with `attention` false none start: a start that falls due while hidden is dropped and a fresh gap is drawn when `attention` returns, and an event already running ends at its time *(agent reading, owner to confirm)*
+**And** with `attention` false none start: a start that falls due while hidden is dropped and a fresh gap is drawn when `attention` returns, and an event already running is not paused and ends at its time *(agent reading, owner to confirm; the GDD's offline section says events "pause while hidden", which could mean a running event pauses)*
 
 **Given** an active event
 **When** I derive income or rival income
 **Then** the effect applies (Fish Friday on rival income, mushy peas and rain on mine) and ends at its duration boundary
+
+**Given** an event is active *(agent reading, owner to confirm)*
+**When** I derive `clickValue`
+**Then** it is computed from income before the event, so Rain shower and the peas promotion scale `incomePerSecond` only and do not cut click income
 
 **Given** the Tea Urn signature at level 1000
 **When** an event is active

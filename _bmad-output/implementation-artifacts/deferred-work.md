@@ -335,3 +335,9 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: The event types and the Tea Urn scaling use the empty entitlement set (`derive(state, CONTEXT)` in `core/rival/events.ts`).
   evidence: Matches `step`, `apply` and the runtime today; it moves with the entitlement threading item (F3) when an entitlement changes event duration or impact.
+
+## Deferred from: code review of spec-4-5-rival-events (2026-12-18)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-5-rival-events.md`
+  summary: `stats.events` in `src/sim/report.ts` is required but `REPORT_VERSION` stays at 2, so a stale v2 report file would throw a `TypeError` in `toMarkdown` and `compare` would not catch it.
+  evidence: Low. Bump the version with the next golden regeneration, or make the read tolerant. No stale report file is stored outside the golden, which was regenerated.
