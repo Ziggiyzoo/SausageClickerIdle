@@ -14,7 +14,6 @@ export type Sample = {
   readonly cash: string
   readonly income: string
   readonly grillMaster: number
-  // Market share in [0, 1] (core.rival).
   readonly share: number
 }
 export type RunResult = {

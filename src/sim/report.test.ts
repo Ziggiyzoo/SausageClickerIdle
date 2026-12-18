@@ -48,13 +48,18 @@ describe('report', () => {
   })
 
   it('prints share over time: a Market share section with the end and peak share', () => {
-    const md = toMarkdown([report()])
+    const base = report()
+    const shares = [0, 0.8, 0.5]
+    const r = { ...base, samples: shares.map((share, i) => ({ ...base.samples[i]!, share })) }
+    const md = toMarkdown([r])
     expect(md).toContain('## Market share')
     expect(md).toMatch(/\| Profile \| Seed \| End share \| Peak share \|/)
-    const shares = report().samples.map((s) => s.share)
-    const end = shares[shares.length - 1]!.toFixed(4)
-    const peak = Math.max(...shares).toFixed(4)
-    expect(md).toContain(`| active | 2 | ${end} | ${peak} |`)
+    expect(md).toContain('| active | 2 | 0.5000 | 0.8000 |')
+  })
+
+  it('prints n/a for both share cells when there are no samples', () => {
+    const md = toMarkdown([{ ...report(), samples: [] }])
+    expect(md).toContain('| active | 2 | n/a | n/a |')
   })
 
   it('escapes pipes and newlines in table cells', () => {

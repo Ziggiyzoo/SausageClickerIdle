@@ -98,12 +98,18 @@ describe('rival base, limit and growth (AC 1)', () => {
     expect(r.growth(0, 1)).toBeCloseTo(0.001 * 1.5, 15)
   })
 
-  it('stays a Big where a double would overflow, and the share stays finite', () => {
+  it('keeps a rival base past a double as a Big, so a small player has share 0', () => {
     const huge = applyOverrides(config, { RIVAL_REGION_STEP: 1e200, RIVAL_LOCATION_STEP: 1e200 })
     const r = createRival(huge, createDerive(huge))
     expect(gt(r.base(1, 1), fromString('1e400'))).toBe(true)
     const s = deepFreeze({ ...initialState(huge, 1), region: 1, location: 1, owned: { 'bun-tray': 50 } })
     expect(r.share(s, ctx)).toBe(0)
+  })
+
+  it('gives a finite share of 1 when the player income itself exceeds a double', () => {
+    const s = withIncome({ owned: { 'bun-tray': 1e6 }, grillMaster: 1e6 })
+    expect(gt(derive(s, ctx).incomePerSecond, fromString('1e400'))).toBe(true)
+    expect(rival.share(s, ctx)).toBe(1)
   })
 
   it('rejects an index outside the config (ASVS 2.2.1)', () => {
@@ -209,6 +215,10 @@ describe('share (AC 3)', () => {
     const mine = toNumber(derive(s, ctx).incomePerSecond)
     const theirs = toNumber(rival.income(s))
     expect(rival.share(s, ctx)).toBeCloseTo(mine / (mine + theirs), 12)
+  })
+
+  it('is NaN, not 0, when the player income is NaN, so the harness fault can see it', () => {
+    expect(shareOf(fromString('NaN'), fromNumber(5))).toBeNaN()
   })
 
   it('is 0 when both incomes are 0', () => {
@@ -319,10 +329,14 @@ describe('core.rival', () => {
     expect(toNumber(core.rival.limit(0, 0))).toBe(toNumber(rival.limit(0, 0)))
   })
 
-  it('does not consume or change the rng', () => {
+  it('leaves the rng untouched when a state is stepped, as share never takes one', () => {
     const core = createCore(config)
-    const s = core.initialState(3)
+    const s = withIncome({ time: 0 })
+    const before = JSON.stringify(s.rng)
     core.rival.share(s, ctx)
-    expect(s.rng).toEqual(core.initialState(3).rng)
+    const next = core.step(s, 60, restore(core))
+    core.rival.share(next, ctx)
+    expect(JSON.stringify(s.rng)).toBe(before)
+    expect(JSON.stringify(next.rng)).toBe(before)
   })
 })

@@ -1,14 +1,15 @@
-import { ZERO, add, div, fromNumber, gt, min, mul, pow, toNumber } from '../big/index.ts'
+import { ZERO, add, div, fromNumber, lte, min, mul, pow, toNumber } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from '../state/error.ts'
 import type { Derived, DeriveContext, GameState } from '../state/types.ts'
 
-// share = yours / (yours + rival), a plain number in [0, 1]. Zero when both are zero, which would
-// otherwise divide by zero; the Big division can only return a ratio, so no clamping is needed.
+// A zero total would divide by zero. Trap: break_infinity turns NaN into 0 in `add`, and `lte(NaN, 0)`
+// is true, so a NaN income would read as share 0; it is passed on as NaN for the harness fault to see.
 export const shareOf = (yours: Big, rival: Big): number => {
+  if (Number.isNaN(toNumber(yours)) || Number.isNaN(toNumber(rival))) return Number.NaN
   const total = add(yours, rival)
-  return gt(total, ZERO) ? toNumber(div(yours, total)) : 0
+  return lte(total, ZERO) ? 0 : toNumber(div(yours, total))
 }
 
 // Indexes are 0-based into config.regions and their locations; the GDD formula counts from 1,
@@ -35,7 +36,7 @@ export const createRival = (config: GameConfig, derive: (state: GameState, ctx: 
     return mul(mul(regionBase, pow(regionStep, region)), pow(locationStep, location))
   }
 
-  // One ceiling per location, from the shared ratio (owner to confirm there is no per-location ratio).
+  // One ceiling per location, from the shared ratio.
   const limit = (region: number, location: number): Big => mul(base(region, location), fromNumber(RIVAL_LIMIT_RATIO))
 
   const growth = (region: number, location: number): number =>
