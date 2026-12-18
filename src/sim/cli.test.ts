@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fromString } from '../core/big/index.ts'
 import { main } from './cli.ts'
 import type { CliDeps } from './cli.ts'
@@ -15,6 +15,9 @@ const SHORT = ['--set', 'INCOME_CURVE_HORIZON_S=300']
 const WINDOW: CliDeps = {
   runner: (core, profile, seed, options) => runOne(core, profile, seed, { ...options, endTime: 300 }),
 }
+// A harness run is a whole region of 5 s hops while events are possible: about a second here, several times that on a hosted runner.
+vi.setConfig({ testTimeout: 30_000 })
+
 const dir = () => mkdtempSync(join(tmpdir(), 'sim-test-'))
 
 describe('sim cli exit codes', () => {
@@ -69,7 +72,7 @@ describe('sim cli exit codes', () => {
 
   it('exits 1 when a run fails a target, and still writes the reports', () => {
     const out = join(dir(), 'fail.json')
-    const r = main(['run', '--profile', 'idle', '--seeds', '1', '--out', out, ...SHORT], {
+    const r = main(['run', '--profile', 'idle', '--seeds', '1', '--out', out, '--max-sim-days', '1', ...SHORT], {
       runner: (core, profile, seed, options) => runOne(core, profile, seed, { ...options, policy: () => null }),
     })
     expect(r.code).toBe(1)
@@ -163,6 +166,9 @@ describe('sim cli faults and early stops', () => {
     ...[0, 1, 2, 3].flatMap((i) => ['--set', `items.${i}.baseCost=1e300`]),
     '--set',
     'INCOME_CURVE_HORIZON_S=100',
+    // A stopped run waits out its window in capped hops while events are possible; an hour and a bit keeps that quick.
+    '--max-sim-days',
+    '0.05',
   ]
 
   it('fails every run that stopped early: exit 1, reason in stdout, stderr and the JSON report; with no first purchase the income-curve target also fails it', () => {
@@ -179,7 +185,7 @@ describe('sim cli faults and early stops', () => {
     const reports = JSON.parse(readFileSync(out, 'utf8')) as { verdict: string; failures: string[] }[]
     expect(reports.map((x) => x.verdict)).toEqual(['fail', 'fail'])
     expect(reports[0]!.failures[0]).toContain('income is zero')
-    expect(main(['run', '--profile', 'idle', '--seeds', '1', ...SHORT]).stderr).toBe('')
+    expect(main(['run', '--profile', 'idle', '--seeds', '1', ...SHORT], WINDOW).stderr).toBe('')
   })
 
   it('fails a run that stopped early after its first purchase: exit 1, reason shown, nothing else wrong', () => {
@@ -338,7 +344,9 @@ describe('sim cli faults and early stops', () => {
       const r = runOne(core, profile, seed, options)
       return seed === 3 ? { ...r, fault: 'cash is not finite' } : r
     }
-    const r = main(['run', '--profile', 'idle', '--seeds', '1-4', '--out', out, ...SHORT], { runner: failsOnThree })
+    const r = main(['run', '--profile', 'idle', '--seeds', '1-4', '--out', out, ...SHORT], {
+      runner: (core, profile, seed, options) => failsOnThree(core, profile, seed, { ...options, endTime: 300 }),
+    })
     expect(r.code).toBe(3)
     const written = JSON.parse(readFileSync(out, 'utf8')) as Report[]
     expect(written.map((x) => x.meta.seed)).toEqual([1, 2])
@@ -354,9 +362,7 @@ describe('sim cli output', () => {
     const md = join(d, 'r.md')
     const r = main(
       ['run', '--profile', 'idle,active', '--seeds', '1', '--out', out, '--md', md, '--summary', ...SHORT],
-      {
-        env: { GITHUB_STEP_SUMMARY: summary },
-      },
+      { ...WINDOW, env: { GITHUB_STEP_SUMMARY: summary } },
     )
     expect(r.code).toBe(0)
     const reports = JSON.parse(readFileSync(out, 'utf8')) as Report[]
@@ -401,7 +407,8 @@ describe('sim cli under Node type stripping', () => {
       { encoding: 'utf8' },
     )
     expect(r.status, r.stderr).toBe(0)
-  })
+    // Whole regions in a child process: two seconds locally, several times that on a hosted runner.
+  }, 60_000)
 
   it('appends the Markdown to $GITHUB_STEP_SUMMARY for --summary', () => {
     const summary = join(dir(), 'summary.md')
@@ -415,7 +422,7 @@ describe('sim cli under Node type stripping', () => {
     const text = readFileSync(summary, 'utf8')
     expect(text.startsWith('before\n')).toBe(true)
     expect(text).toContain('# Balance harness report')
-  })
+  }, 60_000)
 
   it('exits 2 for a bad flag', () => {
     const r = spawnSync(process.execPath, ['src/sim/cli.ts', 'run', '--nope'], { encoding: 'utf8' })
@@ -426,7 +433,7 @@ describe('sim cli under Node type stripping', () => {
 describe('sim cli compare', () => {
   const written = (extra: string[] = []) => {
     const out = join(dir(), 'r.json')
-    expect(main(['run', '--profile', 'idle', '--seeds', '1', '--out', out, ...SHORT, ...extra]).code).toBe(0)
+    expect(main(['run', '--profile', 'idle', '--seeds', '1', '--out', out, ...SHORT, ...extra], WINDOW).code).toBe(0)
     return out
   }
   it('prints a delta table for two report files and exits 0', () => {

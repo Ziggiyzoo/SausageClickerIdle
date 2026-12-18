@@ -1,6 +1,6 @@
 import { configHash, validateConfig } from './config/index.ts'
 import type { GameConfig } from './config/index.ts'
-import { createDominance, createRival, createWinCheck } from './rival/index.ts'
+import { createDominance, createEvents, createRival, createWinCheck } from './rival/index.ts'
 import { createApply } from './state/apply.ts'
 import { createDerive } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
@@ -25,9 +25,26 @@ export type { BalanceConfig, GameConfig } from './config/index.ts'
 export { MAX_BATCH } from './state/apply.ts'
 export type { Action, ApplyResult } from './state/apply.ts'
 export { StateError } from './state/error.ts'
-export { bumpRevision, drainOutbox, emit, initialState, schedule, serializeState } from './state/state.ts'
+export {
+  EVENT_BOUNDARY_KINDS,
+  bumpRevision,
+  drainOutbox,
+  emit,
+  initialState,
+  schedule,
+  serializeState,
+} from './state/state.ts'
 export type { BoundaryHandler } from './state/step.ts'
-export type { Boundary, Conquered, Derived, DeriveContext, GameEvent, GameState, Win } from './state/types.ts'
+export type {
+  ActiveEvent,
+  Boundary,
+  Conquered,
+  Derived,
+  DeriveContext,
+  GameEvent,
+  GameState,
+  Win,
+} from './state/types.ts'
 
 export type Rival = ReturnType<typeof createRival>
 
@@ -52,9 +69,6 @@ export type Core = {
   readonly checkWin: (state: GameState) => GameState
 }
 
-// No boundary kinds exist yet; the stories that add customers, events and boosts register theirs.
-const BOUNDARY_HANDLERS: Readonly<Record<string, BoundaryHandler>> = {}
-
 // Validates once; an invalid config is a boot failure, never a silent default (architecture 6.5).
 // `extraHandlers` lets a test register a boundary kind before a story ships one.
 // Later stories add settleOffline to this object.
@@ -64,6 +78,7 @@ export const createCore = (input: unknown, extraHandlers: Readonly<Record<string
   const rival = createRival(config, derive)
   const dominance = createDominance(config)
   const winCheck = createWinCheck(config, rival, dominance.conquer)
+  const events = createEvents(config, derive)
   const { apply, applyResult, buyable } = createApply(config, derive, winCheck, dominance.conquer)
   return Object.freeze({
     config,
@@ -72,7 +87,7 @@ export const createCore = (input: unknown, extraHandlers: Readonly<Record<string
     apply,
     applyResult,
     buyable,
-    step: createStep(config, derive, { ...BOUNDARY_HANDLERS, ...extraHandlers }, winCheck),
+    step: createStep(config, derive, { ...events.handlers, ...extraHandlers }, winCheck, events.prepare),
     derive,
     milestones: createMilestones(config),
     rival,

@@ -5,8 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { fromNumber, toNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
+import { config as shippedConfig } from '../data/index.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
-import { MAX_DEBUG_LEVEL, MAX_DEBUG_SKIP_SECONDS, createRuntime } from '../runtime/index.ts'
+import { MAX_PENDING_PASSES as SIM_MAX_PENDING_PASSES } from '../sim/run.ts'
+import { MAX_DEBUG_LEVEL, MAX_DEBUG_SKIP_SECONDS, MAX_PENDING_PASSES, createRuntime } from '../runtime/index.ts'
 
 const core = createCore(tinyConfig())
 
@@ -191,6 +193,22 @@ describe('runtime debug hooks', () => {
     expect(reportError).not.toHaveBeenCalled()
     expect(runtime.getSnapshot().state.pending).toBe(0)
     expect(() => hooksOf(runtime).skip(1)).not.toThrow()
+  })
+
+  it.each([
+    ['the test config', core.config],
+    ['the shipped config', shippedConfig],
+  ])('keeps the skip bound inside what the pending-pass limit can finish with events recurring (%s)', (_name, cfg) => {
+    // Worst case: the shortest gap (0.5 x EVENT_INTERVAL) and the shortest event under the Tea Urn, two boundaries per cycle.
+    const { EVENT_INTERVAL, MAX_BOUNDARIES_PER_STEP, SIG_URN_EVENT } = cfg.balance
+    const shortest = Math.min(...cfg.events.map((e) => e.durationSeconds)) * SIG_URN_EVENT
+    const cycle = 0.5 * EVENT_INTERVAL + shortest
+    const boundaries = (2 * MAX_DEBUG_SKIP_SECONDS) / cycle
+    expect(boundaries).toBeLessThan(MAX_PENDING_PASSES * MAX_BOUNDARIES_PER_STEP)
+  })
+
+  it("keeps the harness limit on finishing carried time equal to the runtime's", () => {
+    expect(SIM_MAX_PENDING_PASSES).toBe(MAX_PENDING_PASSES)
   })
 
   it('skip refuses a mode other than full or offline', () => {

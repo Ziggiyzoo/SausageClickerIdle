@@ -1,11 +1,14 @@
-import { describe, expect, it } from 'vitest'
-import { fromString } from '../core/big/index.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { fromString, gt } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
 import { findFault, jumpLength, runOne } from './run.ts'
 import type { Core, GameState } from '../core/index.ts'
+
+// A harness run is a whole region of 5 s hops while events are possible: about a second here, several times that on a hosted runner.
+vi.setConfig({ testTimeout: 30_000 })
 
 const core = createCore(config)
 
@@ -61,8 +64,11 @@ describe('runOne long waits and early stops', () => {
   )
 
   it('splits a very long wait so click batches stay within the payload bound', () => {
-    // 8 clicks per second over 2.5e5 s is 2e6 clicks, over one batch of 1e6.
-    const r = runOne(dear, PROFILES.active!, 1, { endTime: 2.5e5 })
+    // 8 clicks per second over 2.5e5 s is 2e6 clicks, over one batch of 1e6. Events make the bot hop in
+    // HARNESS_MAX_JUMP steps, so the jump is lifted to reach one long wait.
+    const r = runOne(createCore(applyOverrides(dear.config, { HARNESS_MAX_JUMP: 1e9 })), PROFILES.active!, 1, {
+      endTime: 2.5e5,
+    })
     expect(r.fault).toBeNull()
     expect(r.stats.clicks).toBeGreaterThan(1_900_000)
   })
@@ -114,7 +120,10 @@ describe('runOne', () => {
   })
 
   it('takes log-spaced samples that stay few for long runs', () => {
-    const r = runOne(core, PROFILES.idle!, 1, { endTime: 86400 })
+    // Events make the bot hop in HARNESS_MAX_JUMP steps; lifting the jump keeps this a test of the sampling.
+    const r = runOne(createCore(applyOverrides(core.config, { HARNESS_MAX_JUMP: 1e9 })), PROFILES.idle!, 1, {
+      endTime: 86400,
+    })
     const times = r.samples.map((s) => s.t)
     expect(times).toEqual([...times].sort((x, y) => x - y))
     expect(times.length).toBeLessThan(500)
@@ -151,7 +160,8 @@ describe('runOne non-finite state', () => {
       ...core,
       derive: (state, ctx) => {
         const d = core.derive(state, ctx)
-        return state.owned['bun-tray'] === 1 ? { ...d, incomePerSecond: fromString('NaN') } : d
+        const nan = fromString('NaN')
+        return state.owned['bun-tray'] === 1 ? { ...d, incomePerSecond: nan, incomeBeforeEvents: nan } : d
       },
     }
     expect(() => runOne(poisoned, PROFILES.idle!, 1, { endTime: 600 })).toThrow(/gain/)
@@ -230,7 +240,8 @@ describe('runOne facts for the targets (Story 3.2)', () => {
       ...core,
       derive: (state, ctx) => {
         const d = core.derive(state, ctx)
-        return state.time > 50 ? { ...d, incomePerSecond: fromString('1e-30') } : d
+        const low = fromString('1e-30')
+        return state.time > 50 ? { ...d, incomePerSecond: low, incomeBeforeEvents: low } : d
       },
     }
     expect(runOne(falling, PROFILES.idle!, 1, { endTime: 200 }).incomeNonDecreasing).toBe(false)
@@ -324,7 +335,8 @@ describe('runOne locations (Story 4.2)', () => {
       ...gentle,
       derive: (state, ctx) => {
         const d = gentle.derive(state, ctx)
-        return state.time > 50 ? { ...d, incomePerSecond: fromString('1e-30') } : d
+        const low = fromString('1e-30')
+        return state.time > 50 ? { ...d, incomePerSecond: low, incomeBeforeEvents: low } : d
       },
     }
     expect(runOne(falling, PROFILES.idle!, 1, { endTime: 200 }).incomeNonDecreasing).toBe(false)
@@ -393,7 +405,8 @@ describe('runOne region', () => {
     expect(r.finished).toBe(false)
     expect(r.stats.stoppedEarly).not.toBeNull()
     expect(r.stats.endTime).toBe(14 * 86_400)
-  })
+    // Fourteen days in 5 s hops, with events: a few seconds on a fast machine.
+  }, 60_000)
 
   it('buys whatever buy accepts: it takes every item of the region and nothing of another', () => {
     const r = runOne(core, PROFILES.active!, 1)
@@ -468,5 +481,115 @@ describe('runOne dominance', () => {
   it('records nothing before any location is left', () => {
     const r = runOne(gentle, PROFILES.idle!, 1, { endTime: 5 })
     expect(conqueredOf(r)).toEqual([])
+  })
+})
+
+describe('runOne with rival events', () => {
+  const eventful = (set: Record<string, number> = {}) => createCore(applyOverrides(core.config, set))
+  const startedOf = (r: ReturnType<typeof runOne>) => r.stats.events.started
+
+  it('plays with the game open, so events start, and counts them by type', () => {
+    const r = runOne(core, PROFILES.idle!, 1, { endTime: 3000 })
+    expect(startedOf(r)).toBeGreaterThan(3)
+    expect(Object.values(r.stats.events.byId).reduce((a, b) => a + b, 0)).toBe(startedOf(r))
+    expect(Object.keys(r.stats.events.byId).every((id) => core.config.events.some((e) => e.id === id))).toBe(true)
+  })
+
+  it('gives each seed its own events, and the same seed the same run', () => {
+    const run = (seed: number) => JSON.stringify(runOne(core, PROFILES.idle!, seed, { endTime: 3000 }).stats.events)
+    expect(run(2)).toBe(run(2))
+    expect(new Set([1, 2, 3, 4, 5].map(run)).size).toBe(5)
+  })
+
+  it('reads income before timed effects: an event cutting income is not a decrease (D25)', () => {
+    let cut = 0
+    const watching: Core = {
+      ...core,
+      derive: (state, ctx) => {
+        const d = core.derive(state, ctx)
+        if (
+          state.activeEvent !== null &&
+          state.activeEvent.target === 'yours' &&
+          gt(d.incomeBeforeEvents, d.incomePerSecond)
+        )
+          cut++
+        return d
+      },
+    }
+    const r = runOne(watching, PROFILES.idle!, 1, { endTime: 3000 })
+    expect(cut).toBeGreaterThan(0)
+    expect(r.incomeNonDecreasing).toBe(true)
+    expect(r.fault).toBeNull()
+  })
+
+  it('meets every apply with no carried time, as dispatch does (the step loop and the per-action settle both guard it)', () => {
+    // One boundary per step call and events every fraction of a second leave pending time after nearly every step.
+    const crowded = eventful({
+      MAX_BOUNDARIES_PER_STEP: 1,
+      EVENT_INTERVAL: 0.2,
+      'events.0.durationSeconds': 0.01,
+      'events.1.durationSeconds': 0.01,
+      'events.2.durationSeconds': 0.01,
+    })
+    let carried = 0
+    let appliedWhileCarried = 0
+    const spying: Core = {
+      ...crowded,
+      step: (state, dt, rng) => {
+        const next = crowded.step(state, dt, rng)
+        if (next.pending > 0) carried++
+        return next
+      },
+      apply: (state, action) => {
+        if (state.pending > 0) appliedWhileCarried++
+        return crowded.apply(state, action)
+      },
+      applyResult: (state, action) => {
+        if (state.pending > 0) appliedWhileCarried++
+        return crowded.applyResult(state, action)
+      },
+    }
+    const r = runOne(spying, PROFILES.active!, 1, { endTime: 120 })
+    expect(r.fault).toBeNull()
+    expect(carried).toBeGreaterThan(0)
+    expect(appliedWhileCarried).toBe(0)
+  })
+
+  it('meets Move on with no carried time too (the per-action settle is defence in depth; advance already clears it)', () => {
+    const crowded = createCore(
+      applyOverrides(gentle.config, {
+        MAX_BOUNDARIES_PER_STEP: 1,
+        EVENT_INTERVAL: 0.2,
+        'events.0.durationSeconds': 0.01,
+        'events.1.durationSeconds': 0.01,
+        'events.2.durationSeconds': 0.01,
+      }),
+    )
+    let moves = 0
+    let movedWhileCarried = 0
+    const spying: Core = {
+      ...crowded,
+      applyResult: (state, action) => {
+        if (action.type === 'moveOn') {
+          moves++
+          if (state.pending > 0) movedWhileCarried++
+        }
+        return crowded.applyResult(state, action)
+      },
+    }
+    const r = runOne(spying, PROFILES.active!, 1, { endTime: 900 })
+    expect(r.fault).toBeNull()
+    expect(moves).toBeGreaterThan(0)
+    expect(movedWhileCarried).toBe(0)
+  })
+
+  it('throws when carried time does not clear, rather than looping', () => {
+    const stuck: Core = { ...core, step: (state, dt, rng) => ({ ...core.step(state, dt, rng), pending: 1 }) }
+    expect(() => runOne(stuck, PROFILES.idle!, 1, { endTime: 100 })).toThrow(/pending time did not clear/)
+  })
+
+  it('throws in the closing loop when the core stops advancing time', () => {
+    const frozen: Core = { ...core, step: (state) => state }
+    expect(() => runOne(frozen, PROFILES.idle!, 1, { endTime: 100, policy: () => null })).toThrow(/did not advance/)
   })
 })

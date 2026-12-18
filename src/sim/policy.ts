@@ -26,9 +26,11 @@ export const createPaybackPolicy = (core: Core, profile: Profile) => {
   const levelOf = (state: GameState, id: string): number =>
     id === GRILL_MASTER_ID ? state.grillMaster : Object.hasOwn(state.owned, id) ? state.owned[id]! : 0
 
+  // Income before events: a purchase is judged on what it is worth, not on a timed effect that
+  // scales items but not clicks, which would swing the choice for as long as an event runs.
   const rate = (state: GameState): Big => {
     const d = core.derive(state, CTX)
-    return add(d.incomePerSecond, mul(d.clickValue, clicksPerSecond))
+    return add(d.incomeBeforeEvents, mul(d.clickValue, clicksPerSecond))
   }
   // A forked state at another level. The bumped revision stops derive serving a stale memo.
   const at = (state: GameState, id: string, level: number): GameState =>

@@ -58,7 +58,10 @@ export const createRival = (config: GameConfig, derive: (state: GameState, ctx: 
   const income = (state: GameState): Big => {
     if (!Number.isFinite(state.time) || !Number.isFinite(state.arrivedAt))
       throw new StateError('rival time needs a finite time and arrival time')
-    return incomeAt(state.region, state.location, Math.max(0, state.time - state.arrivedAt))
+    const curve = incomeAt(state.region, state.location, Math.max(0, state.time - state.arrivedAt))
+    // A rival event multiplies the curve; the curve's ceiling bounds the curve itself, not the event.
+    const event = state.activeEvent
+    return event !== null && event.target === 'rival' ? mul(curve, fromNumber(event.multiplier)) : curve
   }
 
   const share = (state: GameState, ctx: DeriveContext): number =>

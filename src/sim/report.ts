@@ -190,6 +190,22 @@ export const toMarkdown = (reports: readonly Report[]): string => {
     )
   lines.push(
     '',
+    '## Rival events',
+    '',
+    'Events that started in each run, in all and by type. Nobody counters them yet, and seeds change when they start, which changes the whole run.',
+    '',
+    row(['Profile', 'Seed', 'Started', 'By type']),
+    row(['---', '---', '---', '---']),
+  )
+  for (const r of reports) {
+    const { started, byId } = r.stats.events
+    const types = Object.entries(byId)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([id, n]) => `${id} ${n}`)
+    lines.push(row([r.meta.profile, r.meta.seed, started, types.length === 0 ? 'none' : types.join(', ')]))
+  }
+  lines.push(
+    '',
     '## Dominance',
     '',
     'Each location conquered: the peak share and the seconds held after the win, and what they earn. The last location of the region is conquered at its win and held 0 s.',

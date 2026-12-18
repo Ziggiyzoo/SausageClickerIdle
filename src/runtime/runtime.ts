@@ -32,7 +32,11 @@ export type DebugHooks = {
 
 export const DEBUG_HOOKS_MARKER = '__SC_DEBUG_HOOKS__'
 // Dev-only bounds: past these a hook would only make state non-finite or spin for no reason.
-export const MAX_DEBUG_SKIP_SECONDS = 1e9
+// Rival events recur: at the fastest a start and an end every 130 s (half an EVENT_INTERVAL plus the
+// shortest event, halved by the Tea Urn), so 1e6 s is about 15,000 boundaries, well inside
+// MAX_PENDING_PASSES passes of MAX_BOUNDARIES_PER_STEP. Raise it only with that sum. A skip above
+// it is refused even while hidden, when no event would run.
+export const MAX_DEBUG_SKIP_SECONDS = 1e6
 export const MAX_DEBUG_LEVEL = 1e6
 
 export type Runtime = Store & {
@@ -46,7 +50,7 @@ export type Runtime = Store & {
 const HIDDEN_WAKE_MS = 1000
 // Each pass runs a full boundary cap, so this bounds a dispatch at passes * MAX_BOUNDARIES_PER_STEP
 // boundaries. Past it the boundary chain is treated as a runaway handler, not as work to finish.
-const MAX_PENDING_PASSES = 100
+export const MAX_PENDING_PASSES = 100
 // Constant so derive's memo stays warm. Entitlements do not affect income yet.
 const DERIVE_CONTEXT: DeriveContext = { entitlements: new Set() }
 

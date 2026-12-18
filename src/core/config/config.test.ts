@@ -43,6 +43,44 @@ describe('createCore validation', () => {
     expect(Object.isFrozen(input)).toBe(false)
   })
 
+  it('carries each rival event with its target, multiplier, duration and counterFactor', () => {
+    const { events } = createCore(tinyConfig()).config
+    expect(events.map((e) => e.id)).toEqual(['fish-friday-rush', 'free-mushy-peas', 'rain-shower'])
+    expect(events.map((e) => [e.target, e.multiplier, e.durationSeconds, e.counterFactor])).toEqual([
+      ['rival', 1.5, 30, 0.25],
+      ['yours', 0.7, 40, 0.3],
+      ['yours', 0.5, 20, 0.15],
+    ])
+  })
+
+  it.each([
+    ['target', 'both', 'events.0.target'],
+    ['multiplier', 0, 'events.0.multiplier'],
+    ['multiplier', -1, 'events.0.multiplier'],
+    ['multiplier', Number.NaN, 'events.0.multiplier'],
+    ['durationSeconds', 0, 'events.0.durationSeconds'],
+    ['durationSeconds', Number.POSITIVE_INFINITY, 'events.0.durationSeconds'],
+    ['counterFactor', 0, 'events.0.counterFactor'],
+    ['counterFactor', -0.1, 'events.0.counterFactor'],
+    ['id', '', 'events.0.id'],
+  ])('refuses an event with %s %s, naming its path', (key, value, path) => {
+    const c = tinyConfig()
+    ;(c.events[0] as Record<string, unknown>)[key] = value
+    expect(failure(c).path).toBe(path)
+  })
+
+  it('refuses no events, a duplicate event id, and a missing events list', () => {
+    const none = tinyConfig()
+    none.events = []
+    expect(failure(none).path).toBe('events')
+    const twice = tinyConfig()
+    twice.events[1]!.id = twice.events[0]!.id
+    expect(failure(twice).path).toBe('events.1.id')
+    const missing = tinyConfig() as Partial<ReturnType<typeof tinyConfig>>
+    delete missing.events
+    expect(failure(missing).path).toBe('events')
+  })
+
   it('reports a negative cost with its path', () => {
     const c = tinyConfig()
     c.items[0]!.baseCost = -1
@@ -427,7 +465,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('1bae3d6e6647d42e')
+    expect(configHash(tinyConfig())).toBe('f19d70ecd671d988')
   })
 
   it('changes when any value changes', () => {

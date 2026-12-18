@@ -5,6 +5,10 @@ import { StateError } from './error.ts'
 import { deepFreeze } from './freeze.ts'
 import type { Boundary, GameEvent, GameState } from './types.ts'
 
+// The boundary kinds of rival events. Move on drops them and a save leaves them out, because the
+// active event is never saved (architecture 8) and a restored state schedules afresh.
+export const EVENT_BOUNDARY_KINDS: readonly string[] = ['eventStart', 'eventEnd']
+
 export const initialState = (config: GameConfig, seed: number): GameState =>
   deepFreeze({
     seed,
@@ -23,6 +27,7 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     win: null,
     conquered: [],
     endOfSlice: false,
+    activeEvent: null,
     boundaries: [],
     rng: createRng(seed).snapshot(),
     debugUsed: false,
@@ -71,7 +76,9 @@ export const serializeState = (state: GameState) => ({
   win: state.win === null ? null : { heldSince: state.win.heldSince, peakShare: state.win.peakShare },
   conquered: state.conquered.map((c) => ({ ...c })),
   endOfSlice: state.endOfSlice,
-  boundaries: state.boundaries.map((b) => ({ at: b.at, kind: b.kind })),
+  boundaries: state.boundaries
+    .filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind))
+    .map((b) => ({ at: b.at, kind: b.kind })),
   rng: state.rng,
   debugUsed: state.debugUsed,
 })

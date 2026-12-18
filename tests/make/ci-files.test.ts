@@ -32,21 +32,23 @@ describe('golden report', () => {
     expect(reports.every((r) => r.meta.phase === 1)).toBe(true)
   })
 
-  it('matches a fresh report in fields, target rows and config hash, so it is regenerated when balance changes', () => {
+  it('matches a fresh report of every seed in fields, target rows and config hash, so it is regenerated when balance changes', () => {
     const core = createCore(config)
     const goldens = parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN)
     const fresh = new Map<string, ReturnType<typeof buildReport>>()
-    for (const name of new Set(goldens.map((g) => g.meta.profile))) {
+    for (const golden of goldens) {
+      const name = golden.meta.profile
       const profile = PROFILES[name]
       if (profile === undefined) throw new Error(`golden holds profile ${name}, which the harness does not define`)
+      const seed = golden.meta.seed
       fresh.set(
-        name,
+        `${name}:${seed}`,
         buildReport({
           core,
           profile,
-          seed: 1,
+          seed,
           phase: 1,
-          result: runOne(core, profile, 1),
+          result: runOne(core, profile, seed),
           gameVersion: '0.0.0',
           nodeVersion: 'v0',
           phaseExit: false,
@@ -65,6 +67,7 @@ describe('golden report', () => {
       clicks: r.stats.clicks,
       stoppedEarly: r.stats.stoppedEarly,
       conquered: r.stats.conquered,
+      events: r.stats.events,
       lastSample: r.samples[r.samples.length - 1],
       firstPurchase: r.stages.find((s) => s.kind === 'firstPurchase')?.reachedAtSec ?? null,
       targets: r.targets.map((t) => ({ id: t.id, status: t.status, actual: t.actual })),
@@ -72,7 +75,7 @@ describe('golden report', () => {
     })
     const round = (r: unknown) => JSON.parse(JSON.stringify(r)) as ReturnType<typeof buildReport>
     for (const golden of goldens) {
-      const now = round(fresh.get(golden.meta.profile)!)
+      const now = round(fresh.get(`${golden.meta.profile}:${golden.meta.seed}`)!)
       const row = `${golden.meta.profile}:${golden.meta.seed}`
       expect(Object.keys(golden).sort(), row).toEqual(Object.keys(now).sort())
       expect(golden.reportVersion, row).toBe(now.reportVersion)
@@ -84,16 +87,18 @@ describe('golden report', () => {
       expect(golden.meta.configHash, `${row}: the config changed; ${regenerate}`).toBe(now.meta.configHash)
       expect(pacing(golden), `${row}: pacing drifted with the same config; ${regenerate}`).toEqual(pacing(now))
     }
-  })
+  }, 120_000)
 
-  it('holds identical rows for every seed of a profile, which is why only seed 1 is re-run', () => {
-    // Seeds change nothing until customers or events consume the RNG. When one does, this fails:
-    // re-run every seed in the test above instead of seed 1 only.
+  it('gives every seed of a profile its own rival events, and each seed one run of its own', () => {
+    // Seeds drive the events stream, so rows differ by seed: the pacing test above re-runs all five.
+    // A profile whose seeds all agreed would mean events no longer consume the RNG.
     const goldens = parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN)
-    const withoutSeed = (r: (typeof goldens)[number]) => ({ ...r, meta: { ...r.meta, seed: 0 } })
     for (const name of new Set(goldens.map((g) => g.meta.profile))) {
-      const rows = goldens.filter((g) => g.meta.profile === name).map(withoutSeed)
-      for (const r of rows) expect(r, `${name}: seeds now differ`).toEqual(rows[0])
+      const rows = goldens.filter((g) => g.meta.profile === name)
+      expect(rows.map((r) => r.meta.seed).sort(), name).toEqual([1, 2, 3, 4, 5])
+      for (const r of rows) expect(r.stats.events.started, `${name}:${r.meta.seed}`).toBeGreaterThan(0)
+      const sequences = new Set(rows.map((r) => JSON.stringify([r.stats.events, r.samples.at(-1)])))
+      expect(sequences.size, `${name}: seeds give different event sequences`).toBe(5)
     }
   })
 

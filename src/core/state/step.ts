@@ -22,6 +22,9 @@ export const createStep = (
   // Runs after each boundary, once income is recomputed (architecture 6.2). The core always passes
   // it; the default exists so tests of the integration alone need not.
   winCheck: WinCheck = (state) => state,
+  // Runs once at the start of every call, before the first boundary is read, with the live rng. Rival
+  // events use it to schedule their first start. It may draw and add boundaries, never move time.
+  prepare: (state: GameState, rng: Rng) => GameState = (state) => state,
 ) => {
   const cap = config.balance.MAX_BOUNDARIES_PER_STEP
 
@@ -44,10 +47,16 @@ export const createStep = (
     // The caller's bundle is the live generator; a mismatch would silently overwrite state.rng.
     if (JSON.stringify(rng.snapshot()) !== JSON.stringify(state.rng))
       throw new StateError('rng does not match state.rng')
-    let current: GameState = state
+    let current: GameState = prepare(state, rng)
     let fired = 0
     for (let next = current.boundaries[0]; next !== undefined && next.at <= end; next = current.boundaries[0]) {
       if (fired === cap) {
+        // A whole cap fired and time never left where the call began: a handler is rescheduling
+        // itself at the current time. Carrying on would burn one cap per call for ever.
+        if (current.time === state.time)
+          throw new StateError(
+            `${cap} boundaries fired at the same time (${String(state.time)}); a handler reschedules itself at the current time`,
+          )
         // Carry the unspent time; the next call resumes from the last boundary's time.
         return deepFreeze({ ...current, pending: end - current.time, rng: rng.snapshot() })
       }

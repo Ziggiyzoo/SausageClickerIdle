@@ -56,6 +56,24 @@ describe('paybackPolicy', () => {
     expect(withoutSight).not.toBe('bun-tray')
   })
 
+  it('chooses as it would without a running event: it values purchases on income before events', () => {
+    // A cut that scales items but not clicks would tip a clicking profile from Bun Tray to Grill Master.
+    const rain = {
+      id: 'rain-shower',
+      target: 'yours',
+      multiplier: 0.05,
+      counterFactor: 0.15,
+      startedAt: 0,
+      endsAt: 20,
+    } as const
+    const quiet = stateWith(core, { grillMaster: 110, cash: fromNumber(1e9), revision: 1 })
+    const busy = { ...quiet, activeEvent: rain, revision: 2 }
+    for (const profile of [PROFILES.active!, PROFILES.baseline!]) {
+      expect(createPaybackPolicy(core, profile)(quiet)?.item).toBe('bun-tray')
+      expect(createPaybackPolicy(core, profile)(busy)).toEqual(createPaybackPolicy(core, profile)(quiet))
+    }
+  })
+
   it('returns the cost of the next level of the chosen item', () => {
     const choice = createPaybackPolicy(core, PROFILES.idle!)(core.initialState(1))
     expect(choice?.item).toBe('bun-tray')

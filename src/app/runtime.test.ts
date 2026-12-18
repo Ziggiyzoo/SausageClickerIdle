@@ -304,6 +304,7 @@ describe('runtime store', () => {
         return core.step(s, dt, rng)
       },
     })
+    const before = runtime.getSnapshot().state.rng
     expect(() => frame(TICK_MS)).toThrow('step failed')
     expect(platform.frames.pending()).toBe(0)
     fail = false
@@ -311,8 +312,9 @@ describe('runtime store', () => {
     runtime.dispatch({ type: 'setAttention', on: false })
     // The failed step advanced the live generator; the next step must see it rewound to state.rng.
     expect(seen).toHaveLength(1)
-    expect(seen[0]).toEqual([expect.anything(), runtime.getSnapshot().state.rng])
+    // Rival events draw in step, so the state's words move on after a good step; compare with the words before the failure.
     const [live, saved] = seen[0] as [unknown, unknown]
+    expect(saved).toEqual(before)
     expect(live).toEqual(saved)
   })
 

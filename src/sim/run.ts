@@ -1,6 +1,6 @@
 import { encodeBig, gte, isFinite, lt, sub, toNumber } from '../core/big/index.ts'
 import { GRILL_MASTER_ID, drainOutbox, restoreRng } from '../core/index.ts'
-import type { Conquered, Core, GameState } from '../core/index.ts'
+import type { Action, Conquered, Core, GameState } from '../core/index.ts'
 import { probeFormulas } from './exercise.ts'
 import { createPaybackPolicy } from './policy.ts'
 import type { Choice } from './policy.ts'
@@ -32,6 +32,8 @@ export type RunResult = {
     formulas: Formulas
     // The locations the bot left, and the region's last from its win.
     conquered: readonly Conquered[]
+    // Rival events that started, in all and by config id. Seeds change these, nothing else in a report.
+    events: { started: number; byId: Record<string, number> }
   }
   // The run covered its whole window inside the sim-time cap.
   readonly finished: boolean
@@ -47,13 +49,19 @@ const SAMPLES_PER_DECADE = 20
 const MAX_CLICKS_PER_BATCH = 500_000
 // Backstop against a policy that stops making progress.
 const MAX_DECISIONS = 2_000_000
+// The runtime's limit on finishing carried time before an action (MAX_PENDING_PASSES in runtime.ts):
+// past it a boundary chain is a runaway handler, not work to finish. sim may not import runtime, so a
+// test in app/ asserts the two agree.
+export const MAX_PENDING_PASSES = 100
+// Closing-loop hops that may leave the clock where it was before the run is called stuck.
+const MAX_STALLED_HOPS = 100
 // The CLI's --max-sim-days default, for a caller that gives no cap.
 const DEFAULT_MAX_SIM_SECONDS = 14 * 86_400
 
-// Wait until the target is affordable in one jump; only pending boundaries (customers, events)
-// make the bot jump in short hops so their timers fire at their own times.
-export const jumpLength = (wait: number, boundariesPending: boolean, maxJump: number): number =>
-  boundariesPending ? Math.min(wait, maxJump) : wait
+// Wait until the target is affordable in one jump; only timed work (scheduled boundaries, or an open
+// game, which makes events possible) makes the bot jump in short hops so timers fire at their own times.
+export const jumpLength = (wait: number, timedWork: boolean, maxJump: number): number =>
+  timedWork ? Math.min(wait, maxJump) : wait
 
 export const findFault = (core: Core, state: GameState): string | null => {
   if (!Number.isFinite(state.time)) return `time is not finite (${String(state.time)})`
@@ -89,7 +97,8 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     profile.moveOnDelaySeconds === 'dominanceCap' ? balance.DOMINANCE_TIME_CAP : profile.moveOnDelaySeconds
   const effectiveCps = Math.min(profile.clicksPerSecond, balance.CLICK_CAP)
 
-  let state = core.initialState(seed)
+  // The game is open for the whole run: rival events only start while `attention` is true.
+  let state = core.apply(core.initialState(seed), { type: 'setAttention', on: true })
   // Where the run ends if nothing stops it: a fixed window, or the horizon once the slice has ended.
   const naturalEnd = (): number => options.endTime ?? (state.endOfSlice ? balance.INCOME_CURVE_HORIZON_S : Infinity)
   const endAt = (): number => Math.min(naturalEnd(), cap)
@@ -104,7 +113,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   let nextSample = 1
   let stoppedEarly: string | null = null
   let milestones = 0
-  let lastIncome = core.derive(state, ctx).incomePerSecond
+  let lastIncome = core.derive(state, ctx).incomeBeforeEvents
   let incomeNonDecreasing = true
   let incomeFinite = true
   let firstBought = false
@@ -113,6 +122,23 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   let wonKey: string | null = null
   let regionDone = false
   let stayed = false
+  const eventsStarted: Record<string, number> = {}
+  let eventCount = 0
+
+  // What `dispatch` does before every action: finish time the step cap carried over, so an action
+  // meets the state at the end of that time (architecture 7.1). Without it the harness would model
+  // a different clock than the runtime once a boundary chain reaches the cap.
+  const settle = () => {
+    for (let pass = 0; state.pending > 0; pass++) {
+      if (pass === MAX_PENDING_PASSES)
+        throw new Error(`pending time did not clear after ${MAX_PENDING_PASSES} steps; no action applied`)
+      state = core.step(state, 0, rng)
+    }
+  }
+  const apply = (action: Action): GameState => {
+    settle()
+    return core.apply(state, action)
+  }
 
   const sample = () => {
     const d = core.derive(state, ctx)
@@ -130,15 +156,27 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     while (nextSample <= state.time) nextSample *= 10 ** (1 / SAMPLES_PER_DECADE)
   }
 
-  // Milestone events are counted as they are emitted; income is checked after every change.
-  // The income-curve check is per location (D25): Move on resets income to 0, and that is not a
-  // decrease. It reads income before timed event effects, of which none exist yet (Story 4.5).
-  const track = () => {
+  // Counts what the outbox holds and empties it. A long wait drains per slice: every boundary copies
+  // the outbox, so two million undrained click events would make each one cost a copy of them all.
+  const drain = () => {
     const drained = drainOutbox(state)
     state = drained.state
-    for (const e of drained.events) if (e.type === 'milestone') milestones++
-    const income = core.derive(state, ctx).incomePerSecond
-    if (!isFinite(income)) incomeFinite = false
+    for (const e of drained.events) {
+      if (e.type === 'milestone') milestones++
+      if (e.type === 'eventStart') {
+        eventCount++
+        eventsStarted[e.id] = (eventsStarted[e.id] ?? 0) + 1
+      }
+    }
+  }
+  // Milestone events are counted as they are emitted; income is checked after every change.
+  // The income-curve check is per location (D25): Move on resets income to 0, and that is not a
+  // decrease. It reads income before timed event effects, so an event that cuts income is not a fall.
+  const track = () => {
+    drain()
+    const derived = core.derive(state, ctx)
+    const income = derived.incomeBeforeEvents
+    if (!isFinite(income) || !isFinite(derived.incomePerSecond)) incomeFinite = false
     else if (lt(income, lastIncome)) incomeNonDecreasing = false
     lastIncome = income
     const key = `${state.region}.${state.location}`
@@ -171,11 +209,12 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   const pressMoveOn = (force = false) => {
     const due = moveOnAt()
     if (due === null || (!force && state.time < due)) return
+    settle()
     const moved = core.applyResult(state, { type: 'moveOn' })
     if (moved.result === 'noNext') stayed = true
     else if (moved.result === 'ok') {
       state = moved.state
-      lastIncome = core.derive(state, ctx).incomePerSecond
+      lastIncome = core.derive(state, ctx).incomeBeforeEvents
       track()
     }
   }
@@ -188,14 +227,16 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     while (left > 0) {
       const part = Math.min(left, slice)
       state = core.step(state, part, rng)
+      settle()
       clickCarry += profile.clicksPerSecond * part
       const count = Math.floor(clickCarry)
       clickCarry -= count
       if (count > 0) {
-        const next = core.apply(state, { type: 'clickBatch', count, window: part })
+        const next = apply({ type: 'clickBatch', count, window: part })
         if (next === state) refusedClicks++
         state = next
       }
+      drain()
       left -= part
     }
     track()
@@ -216,7 +257,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       break
     }
     if (gte(state.cash, choice.cost)) {
-      const next = core.apply(state, { type: 'buy', item: choice.item })
+      const next = apply({ type: 'buy', item: choice.item })
       if (next === state) {
         fault = `a buy of ${choice.item} that the policy judged affordable was refused`
         break
@@ -251,7 +292,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
         fault = `the wait for ${choice.item} is not finite`
         break
       }
-      wait = jumpLength(wait, state.boundaries.length > 0, balance.HARNESS_MAX_JUMP)
+      wait = jumpLength(wait, state.attention || state.boundaries.length > 0, balance.HARNESS_MAX_JUMP)
       const due = moveOnAt()
       const dt = Math.min(wait, endAt() - state.time, due === null ? Infinity : Math.max(due - state.time, 0))
       const landsOnMoveOn = due !== null && dt === due - state.time
@@ -270,14 +311,26 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   }
   if (fault === null && state.time < endAt()) {
     // Nothing left to buy or earn: let the clock run out so every run covers the same window,
-    // in capped hops while boundaries are pending.
+    // in capped hops while timed work is pending.
+    let stalled = 0
     while (state.time < endAt()) {
       if (++decisions > maxDecisions) {
         fault = 'decision limit reached without finishing'
         break
       }
-      const dt = jumpLength(endAt() - state.time, state.boundaries.length > 0, balance.HARNESS_MAX_JUMP)
+      const dt = jumpLength(
+        endAt() - state.time,
+        state.attention || state.boundaries.length > 0,
+        balance.HARNESS_MAX_JUMP,
+      )
+      const before = state.time
       advance(state.time + dt > state.time ? dt : endAt() - state.time)
+      // Backstop: a core whose step stops moving the clock would otherwise spin to the decision limit.
+      stalled = state.time > before ? 0 : stalled + 1
+      if (stalled === MAX_STALLED_HOPS)
+        throw new Error(
+          `the clock did not advance in ${MAX_STALLED_HOPS} hops of the closing loop (time ${String(state.time)})`,
+        )
       fault = findFault(core, state)
       if (fault !== null) break
     }
@@ -313,6 +366,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       refusedClicks,
       formulas,
       conquered: state.conquered,
+      events: { started: eventCount, byId: eventsStarted },
     },
     // An early stop is a failed run (Story 3.1), so it never counts as finished.
     finished: reachedEnd && stoppedEarly === null,

@@ -314,3 +314,30 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: Outbox consumers that switch on event type (`src/core/state/types.ts`) may ignore the new `regionComplete` event. Each consumer story (UI, achievements, audio) must handle or ignore it deliberately.
   evidence: Low. No consumer reacts to it yet.
+
+## Deferred from: Story 4.5 (2026-12-18)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-5-rival-events.md`
+  summary: Closed by Story 4.5 (owner decisions OD2 and OD3(c), 2026-12-18): the harness finishes carried `pending` time before every action; `core.step` throws when a whole `MAX_BOUNDARIES_PER_STEP` fires with the clock unmoved and the harness closing loop throws after 100 hops that do not advance it; the income-curve check reads income before event effects; `MAX_DEBUG_SKIP_SECONDS` is 1e6.
+  evidence: These close the Story 1.5 reschedule entry, Story 3.1 review item 15, the Epic 2 retro note on `MAX_BOUNDARIES_PER_STEP`, the Epic 3 code review `finishPending` entry, the `track()` entries from Story 3.2 and PR 34 review item (a), and the `MAX_DEBUG_SKIP_SECONDS` note from Story 3.3. Story 3.1 item 14 (a zero-income early stop ignores pending boundaries) needs no change: an event scales income and cannot lift it from zero.
+- source_spec: same
+  summary: The harness closing loop and main waits hop in `HARNESS_MAX_JUMP` (5 s) steps whenever the game is open, so a run that can never end costs about 240,000 hops (3 s locally) for 14 days.
+  evidence: Architecture 13.2 asks for the cap while events are possible, and nothing reacts to an event yet. Story 4.6 gives `active` a reason to hop; until then the closing loop could take one long hop, but "bounds the closing loop by decisions too" relies on the capped hop. Revisit if CI time matters.
+- source_spec: same
+  summary: `clickValue` ignores the active event (only `incomePerSecond` is scaled), so Rain shower and the peas promotion do not cut click income.
+  evidence: Agent reading, owner to confirm. If clicks should be cut too, `derive` builds `clickValue` from the event-scaled income; Story 4.6's counter goal can already read `incomeBeforeEvents`.
+- source_spec: same
+  summary: Story 7.1's loader should expect saves with no event boundaries (`serializeState` filters `eventStart` and `eventEnd`) and rely on the next `step` to schedule a fresh gap once `attention` is on.
+  evidence: Nothing loads saves yet.
+- source_spec: same
+  summary: No outbox event marks the end of an event; `eventStart` carries the config `id`, but a UI or audio consumer learns of the end only by reading `state.activeEvent`.
+  evidence: Story 4.6 raises `eventCountered`; add an end event there or with Epic 10's event banner if one is needed. Outbox order is not relied on (F11 stays open).
+- source_spec: same
+  summary: The event types and the Tea Urn scaling use the empty entitlement set (`derive(state, CONTEXT)` in `core/rival/events.ts`).
+  evidence: Matches `step`, `apply` and the runtime today; it moves with the entitlement threading item (F3) when an entitlement changes event duration or impact.
+
+## Deferred from: code review of spec-4-5-rival-events (2026-12-18)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-5-rival-events.md`
+  summary: `stats.events` in `src/sim/report.ts` is required but `REPORT_VERSION` stays at 2, so a stale v2 report file would throw a `TypeError` in `toMarkdown` and `compare` would not catch it.
+  evidence: Low. Bump the version with the next golden regeneration, or make the read tolerant. No stale report file is stored outside the golden, which was regenerated.

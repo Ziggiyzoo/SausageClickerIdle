@@ -137,6 +137,18 @@ export const SIGNATURE_ITEMS = {
 } as const
 export const SIGNATURE_ITEM_IDS: readonly string[] = Object.values(SIGNATURE_ITEMS)
 
+// A rival event (GDD "Rival events"): while active it scales the player's income or the rival's.
+// `multiplier` is the full-strength effect; the Tea Urn signature moves it towards 1 at the start.
+// `counterFactor` is what countering reads, stored with the active event.
+const EventSchema = v.strictObject({
+  id,
+  name: v.string(),
+  target: v.picklist(['yours', 'rival']),
+  multiplier: positive,
+  durationSeconds: positive,
+  counterFactor: positive,
+})
+
 const TierSchema = v.strictObject({ id, every: v.pipe(num, v.integer(), v.minValue(1)) })
 
 type Step = { key: string | number; value: unknown }
@@ -159,10 +171,11 @@ export const ConfigSchema = v.pipe(
     milestoneTiers: v.pipe(v.array(TierSchema), v.minLength(1)),
     items: v.pipe(v.array(ItemSchema), v.minLength(1)),
     regions: v.pipe(v.array(RegionSchema), v.minLength(1)),
+    events: v.pipe(v.array(EventSchema), v.minLength(1)),
   }),
   v.rawCheck(({ dataset, addIssue }) => {
     if (!dataset.typed) return
-    const { milestoneTiers, items, regions } = dataset.value
+    const { milestoneTiers, items, regions, events } = dataset.value
     milestoneTiers.forEach((tier, i) => {
       const prev = milestoneTiers[i - 1]
       if (prev !== undefined && (tier.every <= prev.every || tier.every % prev.every !== 0)) {
@@ -180,6 +193,7 @@ export const ConfigSchema = v.pipe(
       ['items', items],
       ['regions', regions],
       ['milestoneTiers', milestoneTiers],
+      ['events', events],
       ...regions.map((r, i) => [`regions.${i}.locations`, r.locations] as const),
     ]
     for (const [kind, list] of lists) {
