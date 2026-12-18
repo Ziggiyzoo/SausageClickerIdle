@@ -60,13 +60,13 @@ development_status:
   3-4-harness-in-ci-and-proposed-ci-changes: done
   epic-3-retrospective: done
 
-  epic-4: in-progress
-  4-1-rival-income-and-market-share: review
-  4-2-win-a-location-and-move-on: review
-  4-3-dominance: review
-  4-4-region-1-progression-and-end-of-slice: review
-  4-5-rival-events: review
-  4-6-counter-events-by-clicking: review
+  epic-4: done
+  4-1-rival-income-and-market-share: done
+  4-2-win-a-location-and-move-on: done
+  4-3-dominance: done
+  4-4-region-1-progression-and-end-of-slice: done
+  4-5-rival-events: done
+  4-6-counter-events-by-clicking: done
   epic-4-retrospective: done
 
   epic-5: backlog
@@ -230,7 +230,7 @@ action_items:
     action: "Share one list of signature item ids between schema.ts and signature.ts,
       and handle the pageshow bfcache signal when the shell needs it"
     owner: "Owner"
-    status: open
+    status: in-progress
     ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md"
   - id: "epic-3-retro-item-16-docs-fix-set-spec-3-1-to-spec-3-4-to-don"
     epic: 3
@@ -265,7 +265,7 @@ action_items:
     action: "Epic 4 location-stage story: add a location-target scenario to the three-location
       mini-config test and consume moveOnDelaySeconds"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md"
   - id: "epic-3-retro-item-21-integration-mjs-write-compare-output-to"
     epic: 3

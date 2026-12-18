@@ -3,7 +3,7 @@ title: 'Story 4.6: Counter events by clicking'
 type: 'feature'
 created: '2026-12-18'
 baseline_commit: '9325133d5ed88beaa942ce09f0dc112bfb2b2640'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []

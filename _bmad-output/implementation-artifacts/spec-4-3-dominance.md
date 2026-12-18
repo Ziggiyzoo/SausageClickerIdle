@@ -3,7 +3,7 @@ title: 'Story 4.3: Dominance'
 type: 'feature'
 created: '2026-12-18'
 baseline_commit: 'c9726663c42a35694cbe92b15105893da74e5da0'
-status: 'review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
