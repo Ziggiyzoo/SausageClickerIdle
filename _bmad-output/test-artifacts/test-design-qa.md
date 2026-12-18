@@ -146,7 +146,7 @@ See `test-design-architecture.md` for the full register. High priority (score 6 
 
 ## Exit criteria (Phase 1, from the phase map)
 
-- Harness passes for idle, active and baseline on seeds 1 to 5; `move-on-delay` is `not-yet-available` until its producer exists. `milestone-1000-reachable` is `not-yet-available` and is tracked under R-02.
+- Harness passes for idle, active, baseline and activeHeld on seeds 1 to 5; `move-on-delay` is `not-yet-available` until its producer exists. `milestone-1000-reachable` is `not-yet-available` and is tracked under R-02.
 - All unit and end-to-end tests pass; save round-trip and migration tests pass.
 - No P0 or P1 test failing, skipped or disabled.
 - axe: zero violations on every Phase 1 tab (matches Stories 10.2, 10.3 and 10.6); keyboard-only run reaches Move on.
@@ -268,7 +268,7 @@ Priority: **P0** blocks the core and carries a score of 6 or more with no workar
 |---|---|---|
 | Every push (local) | `scripts/toolchain-check.sh`, `make lint unit` (all U, P, C tests, lint, size and bundle checks) | under 3 min |
 | Every PR (CI `test`) | `make lint unit` | under 5 min |
-| Every PR (CI `integration`) | Harness `--profile idle,active,baseline --seeds 1-5`, then Playwright (axe, keyboard run, save round trip) | under 15 min |
+| Every PR (CI `integration`) | Harness `--profile idle,active,baseline,activeHeld --seeds 1-5`, then Playwright (axe, keyboard run, save round trip) | under 15 min |
 | Nightly | `mixed` and `longAbsence` profiles, and `longRun` once later regions exist, fast-check at 10x runs, performance proxy | under 60 min |
 | Phase 1 exit | Everything above plus the owner's playthrough and iPhone SE check | manual |
 

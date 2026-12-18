@@ -99,13 +99,14 @@ Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verif
 
 ## Design Notes
 
-**Agent decisions, owner to confirm.**
-1. The record is `{ region, location, dominance, startDividendPct, dominanceBonus, peakShare, secondsHeld }` in `GameState.conquered`, appended at Move on; Story 4.4 appends the final location's through `core.dominance.conquer`. Epic 5 adds its own per-location fields (dividend upgrades) there.
+**Agent decisions.** Decisions 1, 4 and 7 are owner-confirmed (2026-12-18); the others were resolved from the documents (see the PR comment).
+1. The record is `{ region, location, dominance, startDividendPct, dominanceBonus, peakShare, secondsHeld }` in `GameState.conquered`, appended at Move on; Story 4.4 appends the final location's through `core.dominance.conquer`. Epic 5 adds its own per-location fields (dividend upgrades) there. The list is append-only and not keyed or unique (owner-confirmed 2026-12-18).
 2. `secondsHeldAfterWin` is `state.time - win.heldSince` at Move on, in simulation time, never below 0.
 3. Scores clamp a NaN input to 0 (a broken input never leaks NaN into a record).
-4. Profile `activeHeld` (`moveOnDelaySeconds: 'dominanceCap'`) is the held run; its delay follows `DOMINANCE_TIME_CAP` so a `--set` override moves both. It uses the `active` targets. CI still runs `idle,active,baseline` (workflow args are the owner's); adding `activeHeld` there is a follow-up.
+4. Profile `activeHeld` (`moveOnDelaySeconds: 'dominanceCap'`) is the held run; its delay follows `DOMINANCE_TIME_CAP` so a `--set` override moves both. It uses the `active` targets. CI runs it too: `CI_SIM.profiles` in `scripts/ci-sim-args.mjs` is `idle,active,baseline,activeHeld` (owner-confirmed 2026-12-18).
 5. `move-on-delay` stays `not-yet-available`: it compares region 1 completion with and without the wait, the region stage arrives in Story 4.4, and dividends do not pay until Epic 5, so waiting cannot yet speed a run up.
 6. `conquered` is not read by `derive`; when Epic 5 makes dividends part of income it must join the memo key.
+7. The held profile's `secondsHeld` is within about 1e-6 of `DOMINANCE_TIME_CAP`, so `timeScore` can land just under 1; it matters only if Epic 5 compares dominance with 1 exactly (owner-confirmed 2026-12-18).
 
 ## Verification
 

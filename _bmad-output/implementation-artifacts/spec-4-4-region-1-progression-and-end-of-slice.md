@@ -96,7 +96,7 @@ Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verif
 | Existing-record branch in the win check untested (Verification Gap) | low | patched | test added (it passes against the code; it pins the branch) |
 | Item in no region would read `locked`, not `unknown` (Edge Case Hunter) | false | none | config validation rejects an item in no region (`schema.ts`, "is in no region") |
 | `endOfSlice` with no record never gets one (Edge Case Hunter) | low | none | an inconsistent saved state; the loader (Story 7.1) validates saves |
-| The record's `peakShare` goes stale as the player keeps playing (Edge Case Hunter, Blind Hunter) | low | none | agent decision 1, owner to confirm; the GDD carries the assumption |
+| The record's `peakShare` goes stale as the player keeps playing (Edge Case Hunter, Blind Hunter) | low | none | agent decision 1, owner-confirmed 2026-12-18 for Phase 1; the GDD carries it |
 | Unwinnable config could end in a decision-limit fault (Edge Case Hunter) | false | none | probed with `RIVAL_REGION_BASE` 1e9: idle and active end unfinished at 14 days, 3.1k and 3.9k decisions, no fault |
 | `incomeCurve` stage time is the end time, not the horizon | false | none | the target reads presence only; the time was already the end of the run |
 | Exit run on a profile with no stall target (`longRun`) passes the stall check (Edge Case Hunter) | low | none | `longRun` has no targets by design; an exit run still fails it on the stage rule until every stage exists |
@@ -106,13 +106,14 @@ Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verif
 
 ## Design Notes
 
-**Agent decisions, owner to confirm.**
-1. The final location's record is made at the win, so `secondsHeld` is 0 and dominance comes from `peakShare` alone (the GDD's "time held so far" at that instant). Time held afterwards is not added later.
-2. `endOfSlice` and `regionComplete` apply to the last location of whatever region the state is in; only region 1 can be reached in Phase 1.
+**Agent decisions.** Decisions 1, 2 and 7 are owner-confirmed (2026-12-18); the others were resolved from the documents (see the PR comment).
+1. The final location's record is made at the win, so `secondsHeld` is 0 and dominance comes from `peakShare` alone (the GDD's "time held so far" at that instant). Time held afterwards is not added later (owner-confirmed 2026-12-18 for Phase 1; Epic 5 decides whether dividends refresh it).
+2. `endOfSlice` and `regionComplete` apply to the last location of whatever region the state is in; only region 1 can be reached in Phase 1 (owner-confirmed 2026-12-18: no change now; the Ascend or Phase 2 story keys the guard on region and location).
 3. A run ends when `endOfSlice` is true and `INCOME_CURVE_HORIZON_S` has passed, or at `--max-sim-days` (then it did not finish: `no-stall` fails). `RunOptions.endTime` still fixes a window for tests.
 4. `move-on-delay` stays `not-yet-available`: waiting cannot yet speed a run up (dividends are Epic 5), so a ratio now would pass for no reason and need a paired run per report. It is built with Epic 5.
 5. CI does not pass `--phase-exit` yet: `dividend` and `moveOn` stages do not exist.
 6. `rivalName` is a new required config field on every location; the names are the GDD table's.
+7. An exit run requires a stall ratio only on a profile that has a stall target; one with none, such as `longRun`, is not checked for it (owner-confirmed 2026-12-18).
 
 ## Verification
 

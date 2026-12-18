@@ -136,6 +136,15 @@ describe('createCore validation', () => {
     const blank = tinyConfig()
     blank.regions[0]!.locations[0]!.rivalName = ''
     expect(failure(blank).path).toBe('regions.0.locations.0.rivalName')
+    const spaces = tinyConfig()
+    spaces.regions[0]!.locations[0]!.rivalName = '  \t '
+    expect(failure(spaces).path).toBe('regions.0.locations.0.rivalName')
+  })
+
+  it('stores a padded rival branch name trimmed', () => {
+    const padded = tinyConfig()
+    padded.regions[0]!.locations[0]!.rivalName = '  Fete Rival \t'
+    expect(createCore(padded).config.regions[0]!.locations[0]!.rivalName).toBe('Fete Rival')
   })
 
   it('rejects an override that makes a number NaN or Infinity', () => {

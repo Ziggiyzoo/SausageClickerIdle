@@ -106,8 +106,8 @@ Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verif
 
 **Epic 6 note.** Moving `arrivedAt` back by `RIVAL_OFFLINE_RATE * away` gives the same rival seconds as `t += rivalDt`; the offline equivalence test in architecture B-1 should assert that.
 
-**Agent decisions, owner to confirm.**
-1. `RIVAL_LIMIT` "set per location" is `RIVAL_BASE * RIVAL_LIMIT_RATIO`, computed per location; no per-location ratio field is added.
+**Agent decisions.** Decision 1 is owner-confirmed (2026-12-18); decisions 2 to 5 were resolved from the documents (see the PR comment).
+1. `RIVAL_LIMIT` "set per location" is `RIVAL_BASE * RIVAL_LIMIT_RATIO`, computed per location; no per-location ratio field is added (owner-confirmed 2026-12-18).
 2. The rival's `t` is derived from `state.arrivedAt`, not stored as an accumulated counter.
 3. Current location is two 0-based state indexes; no location record exists until 4.2 and 4.4.
 4. `share` is exposed as `core.rival.share(state, ctx)`, not inside the memoised `derive`, because it varies with `time`.

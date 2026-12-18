@@ -555,7 +555,7 @@ The schema puts no ceiling on these (owner decision, Story 3.2): `src/data/data.
 | 2 | usage or config error (bad flag, invalid override, schema failure) |
 | 3 | harness fault (exception, non-finite value in state, determinism self-check failed) |
 
-- CI runs `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5 --md report.md --summary`. It does not pass `--phase-exit` until the `dividend` and `moveOn` stages exist (Epic 5); switching it on earlier would fail every PR. A non-zero exit fails the `integration` check.
+- CI runs `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5 --md report.md --summary` (the argument list lives in `scripts/ci-sim-args.mjs`). It does not pass `--phase-exit` until the `dividend` and `moveOn` stages exist (Epic 5); switching it on earlier would fail every PR. A non-zero exit fails the `integration` check.
 - A **determinism self-check** runs the first seed twice and fails with code 3 if the reports differ, which catches accidental `Math.random`, `Date.now` or iteration-order bugs.
 - Reports are uploaded as a CI artefact. A committed golden `tests/fixtures/reports/phase1.json` is compared **with a tolerance** for information (a `compare` summary in the job output), never as a gate, because pacing changes on purpose and `Math.pow` differs across engines.
 - Targets are also asserted inside Vitest for a small scripted scenario (a 3-location mini-config), so `make unit` catches a broken policy without running a full harness.

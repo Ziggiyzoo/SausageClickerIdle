@@ -103,7 +103,7 @@ Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verif
 | No `canMoveOn` derivation for the UI | low | none | UI is Epic 10; Story 4.4 adds `endOfSlice` |
 | Milestone tests filter the `win` event | low | none | the exactly-once win is asserted in `win.test.ts` |
 | No save round-trip for `win` | low | none | no loader until Story 7.1; old-save handling already deferred in Story 4.1 |
-| Balance rationale not in the decision log | low | none | OD1 makes each retune an owner-to-confirm item in the PR with harness numbers |
+| Balance rationale not in the decision log | low | none | OD1 makes each retune an owner-to-confirm item in the PR with harness numbers (the 4.2 retune is owner-confirmed 2026-12-18) |
 | Bot with a null policy or a NaN `moveOnDelaySeconds` while waiting out the delay | low | none | profiles are constants; the policy always has Grill Master to buy |
 | Zero-length stage divides in the stall ratio | false | none | `stallRatio` in `src/sim/targets.ts` already handles a zero previous duration |
 | `WIN_THRESHOLD` of 0 wins at share 0 | low | none | a nonsense config; the guard would be extra branches |
@@ -114,7 +114,7 @@ Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verif
 
 **Where the check runs.** Share rises only when income rises, so checking after each income change sees every peak. Today only a buy changes income; `createStep` calls the check after each boundary handler so Story 4.5's boundaries run it on the same revision, with no further wiring. Move on leaves income at 0 and needs none.
 
-**Agent decisions, owner to confirm.**
+**Agent decisions.** Decisions 9 and 10 are owner-confirmed (2026-12-18); the others were resolved from the documents (see the PR comment).
 1. Win state is one field, `win: { heldSince, peakShare } | null`; "won" is `win !== null`.
 2. `ApplyResult` gains `notWon` (not won) and `noNext` (the region's last location). Rejecting at the last location is the simplest reading of D17 that does not pre-empt Story 4.4, which adds `regionComplete`, `endOfSlice` and the conquered record there.
 3. "Click tokens cleared" (D16) is read as the click-rate bucket: emptied (0 tokens, `clickTokenAt = time`), never refilled.
@@ -123,8 +123,8 @@ Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verif
 6. Cash resets to `START_CASH` (Phase 2's Float in the Till is later).
 7. At the final location the bot gets `noNext`, stays, and keeps buying.
 8. `idle` wins one location in the 3,600 s horizon, so its `stall-ratio` is `not-yet-available`; Story 4.4 must lengthen the run for the region stage.
-9. Retuned placeholders `RIVAL_REGION_BASE`, `RIVAL_LOCATION_STEP`, `RIVAL_LIMIT_RATIO`, `RIVAL_GROWTH` (see the PR).
-10. `createStep` and `createApply` take the win check as an optional last argument (default identity), and `createCore` takes optional extra boundary handlers, so core tests need no churn and the boundary path is testable before a boundary kind ships.
+9. Retuned placeholders `RIVAL_REGION_BASE`, `RIVAL_LOCATION_STEP`, `RIVAL_LIMIT_RATIO`, `RIVAL_GROWTH` (see the PR) (owner-confirmed 2026-12-18).
+10. `createStep` and `createApply` take the win check as an optional last argument (default identity), and `createCore` takes optional extra boundary handlers, so core tests need no churn and the boundary path is testable before a boundary kind ships (owner-confirmed 2026-12-18).
 
 ## Verification
 

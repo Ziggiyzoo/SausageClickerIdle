@@ -37,7 +37,7 @@ context: []
 | Tea Urn at level 1000 | event starts | duration x0.5; multiplier `1 + (m - 1) x 0.5` (x0.5 to x0.75, x1.5 to x1.25), fixed at the start | N/A |
 | Move on | event active or scheduled | `activeEvent` null, both event kinds dropped, other kinds kept; next `step` reschedules | N/A |
 | Serialise | event active | `activeEvent` absent from the save; `rng` present | N/A |
-| Handler reschedules itself at the current time | cap boundaries fire with time unmoved | `step` throws `StateError` | harness reports a fault |
+| Handler reschedules itself at the current time | cap boundaries fire with time unmoved | `step` throws `StateError` | the harness throws and the CLI reports a harness fault (exit 3) |
 | `pending` above 0 in the harness | step stopped at the cap | the harness finishes it before `core.apply`, as `dispatch` does; more than 100 passes is a fault | N/A |
 | Closing loop makes no progress | `core.step` leaves time unmoved | the harness faults after a bounded number of iterations | N/A |
 
@@ -119,13 +119,15 @@ Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verif
 
 ## Design Notes
 
-**Agent decisions, owner to confirm.**
-1. A start that falls due while `attention` is false is dropped, not delayed; the next `step` with `attention` true draws a fresh gap. An event already running when `attention` drops runs to its end (events do not start while hidden; the runtime keeps stepping).
-2. Tea Urn impact: the multiplier moves towards 1 by `SIG_URN_EVENT`: `1 + (m - 1) x factor`. Duration and impact are fixed when the event starts, so buying the Urn mid-event changes the next event, not this one. `counterFactor` is stored on the active event unchanged.
-3. The event scales `incomePerSecond` only. `clickValue` keeps the pre-event income share, and `incomeBeforeEvents` is the figure the income-curve check and Story 4.6 can read.
+**Agent decisions.** Decisions 1, 2, 3, 7 and 8 are owner-confirmed (2026-12-18). Decisions 4 to 6 and the other readings in the PR body (first gap, Move on, Fish Friday above the ceiling, `MAX_DEBUG_SKIP_SECONDS`, payback on income before events) are still to confirm.
+1. A start that falls due while `attention` is false is dropped, not delayed; the next `step` with `attention` true draws a fresh gap. An event already running when `attention` drops runs to its end (events do not start while hidden; the runtime keeps stepping) (owner-confirmed 2026-12-18).
+2. Tea Urn impact: the multiplier moves towards 1 by `SIG_URN_EVENT`: `1 + (m - 1) x factor`. Duration and impact are fixed when the event starts, so buying the Urn mid-event changes the next event, not this one. `counterFactor` is stored on the active event unchanged (owner-confirmed 2026-12-18).
+3. The event scales `incomePerSecond` only. `clickValue` keeps the pre-event income share, and `incomeBeforeEvents` is the figure the income-curve check and Story 4.6 can read (owner-confirmed 2026-12-18).
 4. Fish Friday can lift the rival above its ceiling for 30 s (x1.5, x1.25 with the Urn); the ceiling still bounds the curve itself, and an event end can win the location.
 5. The first event's gap is drawn like any other, from the moment `attention` first turns on.
 6. `step` throws when `MAX_BOUNDARIES_PER_STEP` boundaries fire with time unmoved; the existing "carry" test passes because its first call advances time.
+7. The harness and its closing loop hop in `HARNESS_MAX_JUMP` (5 s) steps whenever the game is open, which adds about 50 % to a default run (owner-confirmed 2026-12-18).
+8. A runaway in the harness throws, and the CLI reports it as a harness fault (exit 3), instead of a `fault` string, which would need a second reporting path (owner-confirmed 2026-12-18).
 
 ## Verification
 

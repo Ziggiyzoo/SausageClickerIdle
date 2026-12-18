@@ -408,6 +408,18 @@ describe('runOne region', () => {
     // Fourteen days in 5 s hops, with events: a few seconds on a fast machine.
   }, 60_000)
 
+  it('lets an explicit endTime past 14 days stand when no cap is given', () => {
+    const endTime = 15 * 86_400
+    const r = runOne(gentle, PROFILES.idle!, 1, { policy: () => null, endTime })
+    expect(r.stats.endTime).toBe(endTime)
+  }, 60_000)
+
+  it('still caps an explicit endTime when maxSimSeconds is given', () => {
+    const r = runOne(gentle, PROFILES.idle!, 1, { policy: () => null, endTime: 5000, maxSimSeconds: 1000 })
+    expect(r.stats.endTime).toBe(1000)
+    expect(r.finished).toBe(false)
+  })
+
   it('buys whatever buy accepts: it takes every item of the region and nothing of another', () => {
     const r = runOne(core, PROFILES.active!, 1)
     const regionItems = new Set([...core.config.regions[0]!.itemIds, 'grill-master'])
@@ -481,6 +493,18 @@ describe('runOne dominance', () => {
   it('records nothing before any location is left', () => {
     const r = runOne(gentle, PROFILES.idle!, 1, { endTime: 5 })
     expect(conqueredOf(r)).toEqual([])
+  })
+
+  it('does not press Move on when the delay ends exactly at the end of the run', () => {
+    const waits = { ...PROFILES.active!, moveOnDelaySeconds: 100 }
+    const probe = runOne(gentle, waits, 1, { endTime: 4000 })
+    const won = probe.stages.find((s) => s.kind === 'location')!.reachedAtSec
+    // The last sample and the report must read the won location, not the one Move on resets.
+    const exact = runOne(gentle, waits, 1, { endTime: won + 100 })
+    expect(exact.stats.endTime).toBe(won + 100)
+    expect(exact.stats.conquered).toEqual([])
+    const after = runOne(gentle, waits, 1, { endTime: won + 101 })
+    expect(conqueredOf(after).map((c) => c.location)).toEqual([0])
   })
 })
 

@@ -53,7 +53,7 @@ Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Sourc
 - FR13: Dominance at departure sets the starting dividend % and a Shares-rate bonus using the GDD formulas. [Market share] (G1)
 - FR14: Region 1 (Village Fête) has four locations; beating the final one triggers the region-complete achievement and an end-of-slice screen. Locations per region are config. [Level Design; phase map] (G1)
 - FR15: Rival events (Fish Friday rush, Free mushy peas promotion, Rain shower) start every `EVENT_INTERVAL` on the seeded RNG, only while the game is open and attended. [Rival events] (G1)
-- FR16: Counted clicks fill an event's counter; the event ends when the counter reaches `counterFactor * incomePerSecond`. Countering pays nothing. [Rival events] (G1)
+- FR16: Counted clicks fill an event's counter; the event ends when the counter reaches `counterFactor * incomeBeforeEvents` (your income before events, read live at the click). Countering pays nothing. [Rival events] (G1)
 
 **Prestige, dividends, Shares**
 - FR17: Each conquered location pays `dividendPct * currentLocationIncome` as Cash on its own line; percentages add and never multiply. [Dividends] (G1)
@@ -132,7 +132,7 @@ From `game-architecture.md`.
 - AR10: Settings live in a separate key `sc:settings`. [9.1]
 - AR11: The debug panel is dynamically imported behind `__DEBUG__`; `scripts/check-release-bundle.mjs` fails the release build if the sentinel `__SC_DEBUG_PANEL__` appears. [10]
 - AR12: Harness is a Node CLI using type stripping (`erasableSyntaxOnly`), with `tsx` as the fallback. Event-driven virtual time, pluggable `BotPolicy`, versioned JSON and Markdown report, exit codes 0 to 3. [13]
-- AR13: Harness CI step: `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5`; non-zero exit fails `integration`. [13.6]
+- AR13: Harness CI step: `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5`; non-zero exit fails `integration`. [13.6]
 - AR14: Playwright with axe: a keyboard-only test plays a location to Move on. [12, 16]
 - AR15: `migrate` and `seed` are documented no-ops. `integration` is build, smoke test and Playwright from Story 1.1 (the Story 1.1 spec folds in PR #6) and gains the harness in Story 3.4. The exception is already in `docs/standards/testing.md`. [18]
 - AR16: `public/_headers` is drafted as a complete file under `docs/proposed-ci/` (owner decision), mirroring its target path, for the owner to copy into place. `dependabot.yml` already lists `npm`, and `ci.yaml` and `toolchain.env` already match the architecture. Agents cannot edit `.github/workflows/`. [18; `AGENTS.md`]
@@ -286,6 +286,8 @@ Collected here so a fresh session can see them. Update the status column as item
 | 12 | Not Today, Chippy needs 50 countered events (seed). At the placeholder `EVENT_INTERVAL` that is about 3.3 h of attended play, and region 1 targets 1 to 3 h, so the auto-counter cannot unlock inside Phase 1 | Owner accepted 2026-12-12: Phase 1 tests it by test setup, and it is revisited at playtest | Decided |
 | 13 | Rival soft-lock: an unbounded exponential rival could never be caught | Decided 2026-12-12 (D23): the rival's curve is bounded by a per-location ceiling, and the `location-attainable` target checks each location | Decided |
 | 14 | Dividend band feasibility: with `DIVIDEND_CAP` 0.15, one conquered location gives at most a 13% dividend share of income | Harness result decides; retune `DIVIDEND_CAP` or `DIVIDEND_STEP` if the band fails | Open, watch |
+| 15 | Epic 4 readings: one shared `RIVAL_LIMIT_RATIO`, the retuned rival placeholders, the append-only `conquered` list, no refresh of the final location's record in Phase 1, events not cutting click income, hidden-tab event handling, the Tea Urn reading, the counting rules (D26, D27, D28), CI running `activeHeld`, and the exit-run stall rule | Stories 4.1 to 4.6 | Owner confirmed each recommended answer on 2026-12-18 | Decided |
+| 16 | Placeholder `counterFactor` values (0.25, 0.30, 0.15): an `active` run counters every event it meets, so events may not bite a clicker. Epic 4 agents may not retune them (OD1) | Stories 4.5, 4.6 | Owner to decide whether larger factors, a seconds-to-counter figure in the harness report, or neither; related to whether events cut click income (confirmed: they do not) | Open |
 
 **Process notes**
 - The PRD is a thin wrapper (Option B). The GDD is the requirements document, and FRs cite the shared goals G1 to G3.
@@ -880,7 +882,7 @@ So that balance regressions fail the `integration` check.
 
 **Given** `make integration`
 **When** it runs
-**Then** it keeps the smoke test and Playwright shell tests from Story 1.1 and also runs `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5 --out reports/report.json --md reports/report.md --summary` and fails on a non-zero exit
+**Then** it keeps the smoke test and Playwright shell tests from Story 1.1 and also runs `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5 --out reports/report.json --md reports/report.md --summary` and fails on a non-zero exit *(`activeHeld` added on 2026-12-18, owner-confirmed; the argument list lives in `scripts/ci-sim-args.mjs`)*
 **And** `baseline` is `active` with no ads and `entitlements: []`
 
 **Given** `docs/proposed-ci/`
@@ -1018,7 +1020,7 @@ So that staying longer or winning bigger sets up a better dividend and Shares ra
 **When** both runs complete
 **Then** both pass and the report shows dominance for each
 
-*(Built as the `active` profile, delay 0, and the `activeHeld` profile, delay `DOMINANCE_TIME_CAP`; the report's Dominance table lists each location left. The `move-on-delay` ratio target stays `not-yet-available` until Epic 5.)*
+*(Built as the `active` profile, delay 0, and the `activeHeld` profile, delay `DOMINANCE_TIME_CAP`; the report's Dominance table lists each location left. The `move-on-delay` ratio target stays `not-yet-available` until Epic 5. CI runs `activeHeld`, owner-confirmed 2026-12-18. The conquered list is an append-only list of departure facts, not keyed or unique: Story 4.4 appends the final location at the win, and Epic 5 keeps its per-location fields in state of its own, owner-confirmed 2026-12-18.)*
 
 ### Story 4.4: Region 1 progression and end of slice ⚖
 
@@ -1048,7 +1050,7 @@ So that the slice has a start, a middle and an end.
 **Given** the final location is won
 **When** the win fires
 **Then** a `regionComplete` outbox event is raised once and `endOfSlice` becomes true
-**And** the location is recorded as conquered at that moment, with dominance computed from `peakShare` and the time held so far, so it pays dividends and Shares like any other (D17)
+**And** the location is recorded as conquered at that moment, with dominance computed from `peakShare` and the time held so far, so it pays dividends and Shares like any other (D17; owner-confirmed 2026-12-18: the record is not refreshed as the player keeps playing in Phase 1, and Epic 5 decides whether dividends refresh it)
 **And** Move on does not advance beyond region 1 in Phase 1, and the player stays in the won location with every system running (the keep-playing option)
 
 **Given** a saved state with `endOfSlice`
@@ -1096,20 +1098,20 @@ So that active play matters but being away is never punished.
 **When** time passes
 **Then** events start about every `EVENT_INTERVAL`, drawn from the `events` RNG stream
 **And** the gap from one event's end to the next start is uniform in [0.5, 1.5] x `EVENT_INTERVAL`, one event runs at a time, and the three types are equally likely *(owner decision OD4, 2026-12-18)*
-**And** with `attention` false none start: a start that falls due while hidden is dropped and a fresh gap is drawn when `attention` returns, and an event already running is not paused and ends at its time *(agent reading, owner to confirm; the GDD's offline section says events "pause while hidden", which could mean a running event pauses)*
+**And** with `attention` false none start: a start that falls due while hidden is dropped and a fresh gap is drawn when `attention` returns, and an event already running is not paused and ends at its time *(owner-confirmed 2026-12-18: a running event is not paused, so "pause while hidden" in the GDD's offline section means no new event starts)*
 
 **Given** an active event
 **When** I derive income or rival income
 **Then** the effect applies (Fish Friday on rival income, mushy peas and rain on mine) and ends at its duration boundary
 
-**Given** an event is active *(agent reading, owner to confirm)*
+**Given** an event is active *(owner-confirmed 2026-12-18)*
 **When** I derive `clickValue`
 **Then** it is computed from income before the event, so Rain shower and the peas promotion scale `incomePerSecond` only and do not cut click income
 
 **Given** the Tea Urn signature at level 1000
 **When** an event is active
 **Then** its duration and impact are halved, as derived in Story 2.5
-**And** impact moves the multiplier towards 1 by `SIG_URN_EVENT` (`1 + (m - 1) x SIG_URN_EVENT`: x0.5 becomes x0.75, x1.5 becomes x1.25), fixed when the event starts *(agent reading, owner to confirm)*
+**And** impact moves the multiplier towards 1 by `SIG_URN_EVENT` (`1 + (m - 1) x SIG_URN_EVENT`: x0.5 becomes x0.75, x1.5 becomes x1.25), fixed when the event starts *(owner-confirmed 2026-12-18)*
 
 **Given** an event starting or ending
 **When** it fires
@@ -1178,7 +1180,7 @@ So that tapping with purpose beats the chippy's tricks.
 **When** a counted click lands on an active event
 **Then** the counter gains `clickValue * counterStrength`, with `counterStrength` including `SIG_GM_COUNTER` from Story 2.5 (owner decision)
 
-**Given** the counting rules the GDD leaves open *(agent readings, owner to confirm)*
+**Given** the counting rules the GDD leaves open *(owner-confirmed 2026-12-18 for the base, the live income read, Cash and the zero goal; the batch rule and the Franchise hook were resolved from the documents)*
 **When** a counted click lands on an active event
 **Then** it still pays its normal Cash, the goal reads `counterFactor * incomeBeforeEvents` live at the click, and `counterStrength` is `COUNTER_STRENGTH_BASE` (1, placeholder) times `SIG_GM_COUNTER` times the Franchise hook
 **And** a `clickBatch` counts only the clicks at or after the event's start, so it fills the counter as the same clicks landing one at a time would
@@ -1545,7 +1547,7 @@ So that I can see how absences change pacing and how much share a long break cos
 **Given** the `mixed` and `longAbsence` profiles
 **When** they run (nightly, per `test-design-qa.md`)
 **Then** they must finish without stall, non-finite state or an offline win, and report share lost and time to region complete, with no pass range in Phase 1 (D22)
-**And** the per-PR `integration` run keeps `idle,active,baseline` only
+**And** the per-PR `integration` run keeps `idle,active,baseline,activeHeld` only
 
 ## Epic 7: Saves, settings and number formatting
 

@@ -42,7 +42,7 @@ context: []
 
 ## Open Questions
 
-None. Agent decisions are in Design Notes, owner to confirm.
+None for the build. Agent decisions are in Design Notes: the owner confirmed decisions 1, 2, 3, 6 and 8 on 2026-12-18; decisions 4, 5 and 7 were resolved from the documents or deferred. The `counterFactor` question is still open.
 
 ## Code Map
 
@@ -108,14 +108,17 @@ Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verif
 
 ## Design Notes
 
-**Agent decisions, owner to confirm.**
-1. `COUNTER_STRENGTH_BASE` is 1 (the GDD gives no base; 1 keeps `counterStrength` at its Story 2.5 values).
-2. The goal reads `incomeBeforeEvents` live, not the figure at the event's start and not the event-scaled one: a yours-event that cuts income must not make countering easier, and no extra state is needed. Buying during an event raises the goal.
-3. A counted click pays its normal Cash while countering.
+**Agent decisions.** Decisions 1, 2, 3, 6 and 8 are owner-confirmed (2026-12-18); decisions 4, 5 and 7 were resolved from the documents or deferred (see the PR comment).
+1. `COUNTER_STRENGTH_BASE` is 1 (the GDD gives no base; 1 keeps `counterStrength` at its Story 2.5 values) (owner-confirmed 2026-12-18).
+2. The goal reads `incomeBeforeEvents` live, not the figure at the event's start and not the event-scaled one: a yours-event that cuts income must not make countering easier, and no extra state is needed. Buying during an event raises the goal (owner-confirmed 2026-12-18).
+3. A counted click pays its normal Cash while countering (owner-confirmed 2026-12-18).
 4. The Franchise hook is a function `(state) => number` passed to `createCore`, default 1; Epic 5 supplies Sharper Tongs. Its changes must bump the revision, as every Franchise purchase will.
 5. The early end happens in `apply`, not at a scheduled boundary: it drops the event and its boundaries as Move on does, and the next `step` draws the gap from the same `events` stream at the same time, so it matches a natural end.
-6. An event whose goal is zero (no income yet) is countered by the first counted click: `counter >= goal` holds for any click.
+6. An event whose goal is zero (no income yet) is countered by the first counted click: `counter >= goal` holds for any click, and it raises `eventCountered` (owner-confirmed 2026-12-18; Epic 8 can ignore zero-goal counters for Not Today, Chippy if that matters).
 7. The core keeps no running total of events countered; the outbox event is the record (Epic 5's counters and Epic 8's achievements consume it).
+8. `REPORT_VERSION` stays at 2 and `countered` is required; it is bumped at the next report-shape change, not now (owner-confirmed 2026-12-18).
+
+Still open for the owner: whether the placeholder `counterFactor` values should be larger, because `active` counters every event it meets (OD1 forbids an agent retuning them).
 
 ## Verification
 

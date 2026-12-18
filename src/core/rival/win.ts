@@ -1,4 +1,5 @@
 import type { GameConfig } from '../config/index.ts'
+import { StateError } from '../state/error.ts'
 import { emit } from '../state/state.ts'
 import type { Conquered, GameState, WinCheck } from '../state/types.ts'
 import { deepFreeze } from '../state/freeze.ts'
@@ -17,7 +18,8 @@ export const createWinCheck = (
   // The region's last location is conquered at its win, because Move on never leaves it (D17).
   const isLast = (state: GameState): boolean => {
     const region = config.regions[state.region]
-    return region !== undefined && state.location === region.locations.length - 1
+    if (region === undefined) throw new StateError(`no region at index ${String(state.region)}`)
+    return state.location === region.locations.length - 1
   }
   return (state, ctx) => {
     const share = rival.share(state, ctx)

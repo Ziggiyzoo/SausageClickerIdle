@@ -81,7 +81,7 @@ export const findFault = (core: Core, state: GameState): string | null => {
 export type RunOptions = {
   readonly endTime?: number
   // Stop here if the run is not finished by then (--max-sim-days); the run counts as a stall.
-  // Without it a run is capped at 14 days, so one that can never end still stops.
+  // Without it a run is capped at 14 days, or at `endTime` when that is later, so one that can never end still stops.
   readonly maxSimSeconds?: number
   // Replaces the payback policy; tests use it to prove a broken bot fails the targets.
   readonly policy?: (state: GameState) => Choice | null
@@ -90,7 +90,7 @@ export type RunOptions = {
 
 export const runOne = (core: Core, profile: Profile, seed: number, options: RunOptions = {}): RunResult => {
   const { balance } = core.config
-  const cap = options.maxSimSeconds ?? DEFAULT_MAX_SIM_SECONDS
+  const cap = options.maxSimSeconds ?? Math.max(DEFAULT_MAX_SIM_SECONDS, options.endTime ?? 0)
   const maxDecisions = options.maxDecisions ?? MAX_DECISIONS
   const policy = options.policy ?? createPaybackPolicy(core, profile)
   const ctx = { entitlements: new Set<string>() }
@@ -307,7 +307,8 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
         break
       }
       advance(dt)
-      if (landsOnMoveOn) pressMoveOn(true)
+      // Not at the end of the run: the last sample and the report would read the reset location.
+      if (landsOnMoveOn && state.time < endAt()) pressMoveOn(true)
     }
     fault = findFault(core, state)
     if (fault !== null) break
