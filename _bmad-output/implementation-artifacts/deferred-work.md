@@ -267,3 +267,7 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: If the Move on delay ends exactly at `endTime`, the bot presses Move on in the final iteration and the last sample and end-of-run report read the reset location.
   evidence: Low and unlikely with the shipped profiles (`moveOnDelaySeconds` is 0). A guard of `state.time < endTime` on `pressMoveOn(true)` in `src/sim/run.ts` fixes it.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-3-dominance.md`
+  summary: Add the `activeHeld` profile to the CI harness arguments (`scripts/ci-sim-args.mjs`) and the golden, so the delay of `DOMINANCE_TIME_CAP` run is gated in CI.
+  evidence: CI runs `idle,active,baseline`, all with Move on delay 0; the held run is covered by a unit test on the shipped config and a manual harness run only. Which profiles CI runs is the owner's call (the golden and testing.md quote the list).

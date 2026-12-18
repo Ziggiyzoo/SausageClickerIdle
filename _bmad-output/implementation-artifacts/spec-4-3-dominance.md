@@ -3,7 +3,7 @@ title: 'Story 4.3: Dominance'
 type: 'feature'
 created: '2026-12-18'
 baseline_commit: 'c9726663c42a35694cbe92b15105893da74e5da0'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -76,6 +76,26 @@ context: []
 ## Spec Change Log
 
 ## Review Triage Log
+
+Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verification Gap), general-purpose, sonnet, high effort.
+
+| Finding | Verdict | Route | Evidence |
+|---|---|---|---|
+| The held run's pass verdict on the shipped config is checked only by a manual command (all three layers) | medium | patched | test added: both ends of the delay pass every target and hold 0 s and the cap; red-checked by reading the existing tests, which never built an `activeHeld` report on the shipped config |
+| Weights may sum to 1 within 1e-9, so dominance could pass 1 by float error | low | patched | `dominance` now clamps; test with awkward weights, seen red without the clamp |
+| `secondsHeld` is NaN when the state's clock is NaN | low | patched | now reads as 0 (as a clock behind the win does); test seen red |
+| No test for `noNext` recording nothing, for `conquer` throwing `StateError`, or for a clock behind the win | low | patched | tests added |
+| Architecture: the checkWin sentence landed in the dominance bullet; the profile list reads badly; epics note has no blank line; stale `pacing` comment | low | patched | wording and layout fixed |
+| `WIN_THRESHOLD` of 1 divides by zero in `shareScore` | low | none | a nonsense config (a win needs share 1); the NaN falls to 0 and no record is wrong; a guard adds branches (same as Story 4.2's `WIN_THRESHOLD` of 0) |
+| `reportVersion` stays 2, and `toMarkdown` throws on an older report without `stats.conquered` | low | none | the field is added, not redefined; `compare` never calls `toMarkdown`, which only runs on a fresh run; version 2 is still unreleased (Story 3.2 note) |
+| No migration for a save without `conquered` | low | none | no loader exists until Story 7.1; old-save handling is already deferred (Story 4.1) |
+| Golden fixture missing from the diff | false | none | the fixture was regenerated and committed; the review diff excluded `tests/fixtures` for size |
+| `moveOnDelaySeconds` is a union with a magic string | low | none | `run.ts` is its only reader; a second field adds surface for no caller |
+| `apply.ts` imports `rival/dominance.ts`, and the default builds its own instance | low | none | dependency-cruiser passes (the module imports only leaf state modules); the default is the same pure function as `createCore` passes |
+| Non-finite `state.time` or `peakShare` stored raw in the record | low | none | `peakShare` comes from a share that cannot be NaN (`win.ts`), time from `step`; only `secondsHeld` was patched |
+| `compare` does not read `conquered` | low | none | information only; the golden test pins dominance, and the comment now says so |
+| The won but unleft location has no dominance row; no bound on `moveOnDelay` | low | none | the table is of locations left, as stated; profiles are constants |
+| The golden and CI never run `activeHeld` | medium | deferred | which profiles CI runs (`scripts/ci-sim-args.mjs`, quoted in testing.md and the golden) is the owner's call; listed as a PR follow-up |
 
 ## Design Notes
 

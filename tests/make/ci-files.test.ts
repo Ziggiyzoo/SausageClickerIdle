@@ -58,7 +58,8 @@ describe('golden report', () => {
     // point: a deliberate change fails here until the golden is regenerated.
     const regenerate = `regenerate with: node ${ciSimArgs({ out: GOLDEN }).join(' ')}`
     // What a run produced that pacing changes move without moving the config hash (policy.ts,
-    // run.ts, a core formula). Same fields `compare` reads, so a failure here is what CI would show.
+    // run.ts, a core formula). Same fields `compare` reads, plus the conquered locations: `compare` does not show
+    // dominance, so a drift in it fails here only.
     const pacing = (r: ReturnType<typeof buildReport>) => ({
       decisions: r.stats.decisions,
       clicks: r.stats.clicks,

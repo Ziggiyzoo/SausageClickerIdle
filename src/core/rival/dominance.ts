@@ -11,14 +11,14 @@ export type DominanceScore = Omit<Conquered, 'region' | 'location' | 'peakShare'
   readonly timeScore: number
 }
 
-// GDD "Market share and the rival" -> Dominance. Validation makes the two weights sum to 1, so
-// dominance needs no clamp of its own.
+// GDD "Market share and the rival" -> Dominance. Validation lets the two weights sum to 1 within
+// 1e-9, so dominance is clamped too: Epic 5 may rely on the ranges holding exactly.
 export const createDominance = (config: GameConfig) => {
   const b = config.balance
   const score = (peakShare: number, secondsHeld: number): DominanceScore => {
     const shareScore = clamp01((peakShare - b.WIN_THRESHOLD) / (1 - b.WIN_THRESHOLD))
     const timeScore = clamp01(secondsHeld / b.DOMINANCE_TIME_CAP)
-    const dominance = b.DOMINANCE_SHARE_WEIGHT * shareScore + b.DOMINANCE_TIME_WEIGHT * timeScore
+    const dominance = clamp01(b.DOMINANCE_SHARE_WEIGHT * shareScore + b.DOMINANCE_TIME_WEIGHT * timeScore)
     return {
       shareScore,
       timeScore,
@@ -32,8 +32,9 @@ export const createDominance = (config: GameConfig) => {
   // Move on stores it on leaving; Story 4.4 stores the region's final location's with it at the win (D17).
   const conquer = (state: GameState): Conquered => {
     if (state.win === null) throw new StateError('a location that is not won cannot be conquered')
-    // Simulation time, never below 0 even if a loaded state's clock is behind the win.
-    const secondsHeld = Math.max(0, state.time - state.win.heldSince)
+    // Simulation time; a clock behind the win (a corrupt loaded state) or NaN reads as 0, never negative or NaN.
+    const held = state.time - state.win.heldSince
+    const secondsHeld = held > 0 ? held : 0
     const { dominance, startDividendPct, dominanceBonus } = score(state.win.peakShare, secondsHeld)
     return deepFreeze({
       region: state.region,

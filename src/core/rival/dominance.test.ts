@@ -4,6 +4,7 @@ import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore } from '../index.ts'
 import type { GameState } from '../index.ts'
+import { StateError } from '../state/error.ts'
 import { deepFreeze } from '../state/freeze.ts'
 import { serializeState } from '../state/state.ts'
 import { restoreRng } from '../rng/index.ts'
@@ -78,6 +79,17 @@ describe('dominance score (AC 1 to 3)', () => {
     expect(score(Number.NaN, Number.NaN)).toMatchObject({ shareScore: 0, timeScore: 0, dominance: 0 })
     expect(score(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY)).toMatchObject({ shareScore: 1, timeScore: 1 })
     expect(score(2, 0).shareScore).toBe(1)
+  })
+
+  it('keeps dominance and what it sets in range when the weights sum to 1 only within validation tolerance', () => {
+    const loose = createDominance({
+      ...config,
+      balance: { ...config.balance, DOMINANCE_SHARE_WEIGHT: 0.5 + 5e-10, DOMINANCE_TIME_WEIGHT: 0.5 },
+    })
+    const r = loose.score(1, DOMINANCE_TIME_CAP)
+    expect(r.dominance).toBe(1)
+    expect(r.startDividendPct).toBeLessThanOrEqual(DIVIDEND_MAX)
+    expect(r.dominanceBonus).toBeLessThanOrEqual(SHARES_DOMINANCE_MAX)
   })
 
   it('stays in [0, 1] and is monotone in peakShare and in the time held (property)', () => {
@@ -189,6 +201,21 @@ describe('the conquered-location record at Move on (AC 3)', () => {
   })
 
   it('does not build a record for a location that is not won', () => {
-    expect(() => core.dominance.conquer(deepFreeze({ ...core.initialState(1) }))).toThrow()
+    expect(() => core.dominance.conquer(deepFreeze({ ...core.initialState(1) }))).toThrow(StateError)
+  })
+
+  it('reads a clock behind the win, or NaN, as no time held', () => {
+    const s = won()
+    for (const time of [s.win!.heldSince - 5, Number.NaN])
+      expect(core.dominance.conquer(deepFreeze({ ...s, time })).secondsHeld).toBe(0)
+  })
+
+  it('records nothing when Move on is refused at the last location of the region (noNext)', () => {
+    const b = core.apply(won(), { type: 'moveOn' })
+    const last = deepFreeze({ ...b, win: { heldSince: b.time, peakShare: 0.99 } })
+    const r = core.applyResult(last, { type: 'moveOn' })
+    expect(r.result).toBe('noNext')
+    expect(r.state).toBe(last)
+    expect(r.state.conquered).toHaveLength(1)
   })
 })

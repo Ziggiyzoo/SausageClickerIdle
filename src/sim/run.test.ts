@@ -3,6 +3,7 @@ import { fromString } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
+import { buildReport } from './report.ts'
 import { findFault, jumpLength, runOne } from './run.ts'
 import type { Core, GameState } from '../core/index.ts'
 
@@ -369,6 +370,28 @@ describe('runOne dominance (Story 4.3)', () => {
     expect(conqueredOf(held)[0]!.peakShare).toBeGreaterThanOrEqual(conqueredOf(quick)[0]!.peakShare)
   })
 
+  it('passes every target for both ends of the delay on the shipped config, holding the cap at each win', () => {
+    for (const profile of [PROFILES.active!, PROFILES.activeHeld!]) {
+      const result = runOne(core, profile, 1)
+      const r = buildReport({
+        core,
+        profile,
+        seed: 1,
+        phase: 1,
+        result,
+        gameVersion: '0.0.0',
+        nodeVersion: process.version,
+        phaseExit: false,
+        maxSimDays: 14,
+      })
+      expect(r.verdict, profile.name).toBe('pass')
+      expect(r.failures, profile.name).toEqual([])
+      expect(r.stats.conquered.length, profile.name).toBeGreaterThanOrEqual(1)
+      const held = profile === PROFILES.activeHeld ? core.config.balance.DOMINANCE_TIME_CAP : 0
+      for (const c of r.stats.conquered) expect(c.secondsHeld, profile.name).toBeCloseTo(held, 6)
+    }
+  })
+
   it('reads the held delay from DOMINANCE_TIME_CAP, so an override moves it', () => {
     const short = createCore(applyOverrides(gentle.config, { DOMINANCE_TIME_CAP: 40 }))
     const r = runOne(short, PROFILES.activeHeld!, 1, { endTime: 3000 })
@@ -376,7 +399,7 @@ describe('runOne dominance (Story 4.3)', () => {
     for (const c of conqueredOf(r)) expect(c.secondsHeld).toBeCloseTo(40, 6)
   })
 
-  it('records nothing when no location is left', () => {
+  it('records nothing before any location is left', () => {
     const r = runOne(gentle, PROFILES.idle!, 1, { endTime: 5 })
     expect(conqueredOf(r)).toEqual([])
   })
