@@ -42,7 +42,7 @@ A product whose architecture records that it has no database may define
 - The architecture states that the product has no database, and the owner
   approves the exception in the PR that defines the targets.
 
-The golden balance report is a snapshot; regenerate it after an accepted balance change with `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5 --out tests/fixtures/reports/phase1.json`.
+The golden balance report is a snapshot; regenerate it after an accepted balance change with `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5 --out tests/fixtures/reports/phase1.json`.
 The CI arguments live in `scripts/ci-sim-args.mjs`; `scripts/integration.mjs` and the golden test use it, and a test fails if this paragraph stops matching it.
 `make unit` compares the golden with a fresh run: decisions, clicks, the conquered locations with their dominance, last-sample income, first purchase, each target's status and `actual`, and the verdict, as well as the config hash. Pacing drift with an unchanged config fails there.
 
@@ -50,7 +50,7 @@ In CI, `make integration` also prints the `compare` table against the golden to 
 
 ## What the Phase 1 integration gate asserts today
 
-The harness step of `make integration` runs the `idle`, `active` and `baseline` profiles and fails on:
+The harness step of `make integration` runs the `idle`, `active`, `baseline` and `activeHeld` profiles and fails on:
 
 - income that is not finite, or that decreases within a location (the income-curve target; the check restarts at each Move on, which resets income to 0, and reads income before timed event effects, so a rival event cutting income is not a fall);
 - a first purchase later than its bound;
@@ -58,7 +58,7 @@ The harness step of `make integration` runs the `idle`, `active` and `baseline` 
 - a run that stops early or does not finish within `--max-sim-days` (`no-stall`). A run lasts until the final location of region 1 is won and at least `INCOME_CURVE_HORIZON_S` (3,600 s); about 10,700 s for `idle` and about 4,180 s for `active` today, well inside the 14-day cap;
 - `first-location-win`, `first-region-complete`, `location-attainable` (idle only) and `stall-ratio`, which are measured and can fail: the bot wins and leaves each of the four locations, and the final win completes the region (Stories 4.2 and 4.4).
 
-Three targets are `not-yet-available`: `dividend-band` and `milestone-1000-reachable` on every profile, and `move-on-delay` on the `active` group. `dividend` needs Epic 5; `move-on-delay` compares region 1 completion with and without a wait of `DOMINANCE_TIME_CAP`, and until Epic 5 pays dividends waiting cannot finish a run sooner, so it is built with them. The `activeHeld` profile (the wait at each win, Story 4.3) already runs and reports the dominance it earns, but CI does not run it. CI does not pass `--phase-exit`: an exit run also fails on every required stage that is `not-yet-available` (`dividend`, `moveOn` today) and on a `stall-ratio` that could not be measured, so it should be switched on when Epic 5 lands. Every run plays with the game open, so rival events start (about 35 to 41 in an `idle` run, 14 to 19 in an `active` one). `idle` never clicks and counters none; `active` clicks through the real bucket and counters each one it meets (Story 4.6); the report lists events started and countered per run. A green `integration` check means the checks above held, not that pacing is right.
+Three targets are `not-yet-available`: `dividend-band` and `milestone-1000-reachable` on every profile, and `move-on-delay` on the `active` group. `dividend` needs Epic 5; `move-on-delay` compares region 1 completion with and without a wait of `DOMINANCE_TIME_CAP`, and until Epic 5 pays dividends waiting cannot finish a run sooner, so it is built with them. The `activeHeld` profile (the wait of `DOMINANCE_TIME_CAP` at each win) runs in CI and reports the dominance it earns; `longRun` does not run in CI. CI does not pass `--phase-exit`: an exit run also fails on every required stage that is `not-yet-available` (`dividend`, `moveOn` today) and on a `stall-ratio` that could not be measured, so it should be switched on when Epic 5 lands. Every run plays with the game open, so rival events start (about 35 to 41 in an `idle` run, 14 to 19 in an `active` one). `idle` never clicks and counters none; `active` clicks through the real bucket and counters each one it meets (Story 4.6); the report lists events started and countered per run. A green `integration` check means the checks above held, not that pacing is right.
 
 The `stages` unit test (`src/sim/stages.test.ts`) runs the shipped config and requires every required stage kind that has a producer to yield a finite time and every target that reads one to yield a number; the kinds without a producer are listed there, so adding one fails the test until the list changes.
 

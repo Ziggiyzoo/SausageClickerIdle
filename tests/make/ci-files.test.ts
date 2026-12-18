@@ -20,10 +20,12 @@ describe('golden report', () => {
     expect(parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN)).toBeDefined()
   })
 
-  it('covers idle, active and baseline over seeds 1 to 5, the set CI runs', () => {
+  it('covers idle, active, baseline and activeHeld over seeds 1 to 5, the set CI runs', () => {
     const reports = parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN)
     const keys = reports.map((r) => `${r.meta.profile}:${r.meta.seed}`).sort()
-    const want = ['idle', 'active', 'baseline'].flatMap((p) => [1, 2, 3, 4, 5].map((s) => `${p}:${s}`)).sort()
+    const want = ['idle', 'active', 'baseline', 'activeHeld']
+      .flatMap((p) => [1, 2, 3, 4, 5].map((s) => `${p}:${s}`))
+      .sort()
     expect(keys).toEqual(want)
   })
 

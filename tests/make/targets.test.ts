@@ -130,7 +130,7 @@ describe('make migrate seed', () => {
 
 const ALL = ['build', 'distBundle', 'smoke', 'e2e', 'sim', 'compare']
 const SIM_ARGS =
-  'src/sim/cli.ts run --phase 1 --profile idle,active,baseline --seeds 1-5 --out reports/report.json --md reports/report.md'
+  'src/sim/cli.ts run --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5 --out reports/report.json --md reports/report.md'
 const COMPARE_ARGS = 'src/sim/cli.ts compare tests/fixtures/reports/phase1.json reports/report.json'
 
 describe('make integration', () => {
@@ -140,7 +140,7 @@ describe('make integration', () => {
     expect(r.status).toBe(0)
   })
 
-  it('runs the harness over the three Phase 1 profiles and five seeds, writing reports/', () => {
+  it('runs the harness over the CI profiles and five seeds, writing reports/', () => {
     const r = integration()
     expect(r.args[0]).toBe(SIM_ARGS)
     expect(r.args[1]).toBe(COMPARE_ARGS)

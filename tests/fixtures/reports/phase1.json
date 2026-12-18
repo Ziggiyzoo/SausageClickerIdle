@@ -11278,5 +11278,3965 @@
     "reasons": [],
     "failures": [],
     "verdict": "pass"
+  },
+  {
+    "reportVersion": 2,
+    "meta": {
+      "gameVersion": "0.0.0",
+      "configHash": "4308ae6e42ec8719",
+      "node": "v26.14.0",
+      "seed": 1,
+      "profile": "activeHeld",
+      "phase": 1,
+      "maxSimDays": 14,
+      "phaseExit": false
+    },
+    "stages": [
+      {
+        "kind": "firstPurchase",
+        "id": "grill-master",
+        "reachedAtSec": 0.625,
+        "durationSec": 0.625,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.1",
+        "reachedAtSec": 376.86430127827526,
+        "durationSec": 376.86430127827526,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.2",
+        "reachedAtSec": 1513.4885247725779,
+        "durationSec": 536.6242234943027,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.3",
+        "reachedAtSec": 3136.545049754582,
+        "durationSec": 1023.0565249820042,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 5975.683304039831,
+        "durationSec": 2239.1382542852484,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 5975.683304039831,
+        "durationSec": 5975.683304039831,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "incomeCurve",
+        "id": "income-curve",
+        "reachedAtSec": 5975.683304039831,
+        "durationSec": 5975.683304039831,
+        "ratioToPrevious": null
+      }
+    ],
+    "stageStatus": [
+      {
+        "kind": "firstPurchase",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "incomeCurve",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "location",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "region",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "dividend",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "moveOn",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "milestone1000",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": false
+      }
+    ],
+    "samples": [
+      {
+        "t": 0,
+        "cash": "1e1",
+        "income": "0e0",
+        "grillMaster": 0,
+        "share": 0
+      },
+      {
+        "t": 1.9625000000000001,
+        "cash": "1.5e1",
+        "income": "0e0",
+        "grillMaster": 1,
+        "share": 0
+      },
+      {
+        "t": 2.0875000000000004,
+        "cash": "1.65e1",
+        "income": "0e0",
+        "grillMaster": 1,
+        "share": 0
+      },
+      {
+        "t": 3.1327187500000004,
+        "cash": "1.845e1",
+        "income": "0e0",
+        "grillMaster": 2,
+        "share": 0
+      },
+      {
+        "t": 3.9876760000000004,
+        "cash": "1.62765e1",
+        "income": "0e0",
+        "grillMaster": 3,
+        "share": 0
+      },
+      {
+        "t": 4.915221214583334,
+        "cash": "2.1400855e1",
+        "income": "0e0",
+        "grillMaster": 4,
+        "share": 0
+      },
+      {
+        "t": 5.604484111386905,
+        "cash": "1.923891485e1",
+        "income": "0e0",
+        "grillMaster": 5,
+        "share": 0
+      },
+      {
+        "t": 5.729484111386905,
+        "cash": "2.273891485e1",
+        "income": "0e0",
+        "grillMaster": 5,
+        "share": 0
+      },
+      {
+        "t": 6.379806498519249,
+        "cash": "2.57006388895e1",
+        "income": "0e0",
+        "grillMaster": 6,
+        "share": 0
+      },
+      {
+        "t": 7.085279791169569,
+        "cash": "2.5689683611765e1",
+        "income": "0e0",
+        "grillMaster": 7,
+        "share": 0
+      },
+      {
+        "t": 8.297405558791658,
+        "cash": "2.83301687671097e1",
+        "income": "0e0",
+        "grillMaster": 9,
+        "share": 0
+      },
+      {
+        "t": 9.243204399660083,
+        "cash": "2.56210102214639e1",
+        "income": "0e0",
+        "grillMaster": 11,
+        "share": 0
+      },
+      {
+        "t": 10.256534965436684,
+        "cash": "4.0890357102554e1",
+        "income": "0e0",
+        "grillMaster": 13,
+        "share": 0
+      },
+      {
+        "t": 11.221265454282356,
+        "cash": "3.79396698467141e1",
+        "income": "0e0",
+        "grillMaster": 15,
+        "share": 0
+      },
+      {
+        "t": 12.72600532319613,
+        "cash": "4.55145123430282e1",
+        "income": "0e0",
+        "grillMaster": 18,
+        "share": 0
+      },
+      {
+        "t": 14.248495804124493,
+        "cash": "7.01785982442402e1",
+        "income": "0e0",
+        "grillMaster": 21,
+        "share": 0
+      },
+      {
+        "t": 15.982021489905678,
+        "cash": "7.25456842593803e1",
+        "income": "0e0",
+        "grillMaster": 25,
+        "share": 0
+      },
+      {
+        "t": 18.112813454371274,
+        "cash": "1.00927060882103e2",
+        "income": "0e0",
+        "grillMaster": 29,
+        "share": 0
+      },
+      {
+        "t": 20.074529385200442,
+        "cash": "1.42553311594036e2",
+        "income": "0e0",
+        "grillMaster": 33,
+        "share": 0
+      },
+      {
+        "t": 22.471513428655502,
+        "cash": "2.17782719627951e2",
+        "income": "0e0",
+        "grillMaster": 37,
+        "share": 0
+      },
+      {
+        "t": 25.378511751098287,
+        "cash": "2.94951951137557e2",
+        "income": "0e0",
+        "grillMaster": 42,
+        "share": 0
+      },
+      {
+        "t": 28.843063631270663,
+        "cash": "3.67583429070189e2",
+        "income": "0e0",
+        "grillMaster": 47,
+        "share": 0
+      },
+      {
+        "t": 31.82317937836663,
+        "cash": "4.47373279623454e2",
+        "income": "0e0",
+        "grillMaster": 51,
+        "share": 0
+      },
+      {
+        "t": 36.10630500356198,
+        "cash": "6.33782123585977e2",
+        "income": "0e0",
+        "grillMaster": 56,
+        "share": 0
+      },
+      {
+        "t": 40.20487495674148,
+        "cash": "8.96264806383415e2",
+        "income": "0e0",
+        "grillMaster": 60,
+        "share": 0
+      },
+      {
+        "t": 45.53813838706545,
+        "cash": "1.23450462168084e3",
+        "income": "0e0",
+        "grillMaster": 65,
+        "share": 0
+      },
+      {
+        "t": 51.008218864363755,
+        "cash": "1.66019571612218e3",
+        "income": "0e0",
+        "grillMaster": 69,
+        "share": 0
+      },
+      {
+        "t": 56.36870458945133,
+        "cash": "1.92522766473317e3",
+        "income": "0e0",
+        "grillMaster": 73,
+        "share": 0
+      },
+      {
+        "t": 63.20417162855917,
+        "cash": "2.78659589460693e3",
+        "income": "0e0",
+        "grillMaster": 77,
+        "share": 0
+      },
+      {
+        "t": 70.82737283632447,
+        "cash": "3.74108518806235e3",
+        "income": "2.5e0",
+        "grillMaster": 81,
+        "share": 0.022334268021254135
+      },
+      {
+        "t": 81.46768071317115,
+        "cash": "4.8794795363602e3",
+        "income": "2.5e0",
+        "grillMaster": 86,
+        "share": 0.020805722050661068
+      },
+      {
+        "t": 89.56304136299129,
+        "cash": "6.1077534881468e3",
+        "income": "2.5e0",
+        "grillMaster": 89,
+        "share": 0.019794175317716507
+      },
+      {
+        "t": 100.09389338828181,
+        "cash": "7.87904473570455e3",
+        "income": "2.5e0",
+        "grillMaster": 93,
+        "share": 0.018637197335761725
+      },
+      {
+        "t": 113.41952359394203,
+        "cash": "1.08114261191645e4",
+        "income": "2.5e0",
+        "grillMaster": 97,
+        "share": 0.01738188205752991
+      },
+      {
+        "t": 125.9004831920778,
+        "cash": "1.59400388538045e4",
+        "income": "2.55e0",
+        "grillMaster": 102,
+        "share": 0.016697196681369424
+      },
+      {
+        "t": 142.21970235756336,
+        "cash": "2.55462843053115e4",
+        "income": "9.435e0",
+        "grillMaster": 110,
+        "share": 0.05522749347036749
+      },
+      {
+        "t": 160.42078057438965,
+        "cash": "4.11809997690383e4",
+        "income": "9.435e0",
+        "grillMaster": 117,
+        "share": 0.05157349387734163
+      },
+      {
+        "t": 180.58666888463588,
+        "cash": "6.14593685795749e4",
+        "income": "8.4245625e1",
+        "grillMaster": 123,
+        "share": 0.3112606233772807
+      },
+      {
+        "t": 201.70599307177295,
+        "cash": "8.65928696131651e4",
+        "income": "8.4245625e1",
+        "grillMaster": 128,
+        "share": 0.29702748471120627
+      },
+      {
+        "t": 226.86649569338255,
+        "cash": "1.049970969546629e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 131,
+        "share": 0.8889715454424643
+      },
+      {
+        "t": 251.73936227409794,
+        "cash": "1.32359082304851e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 136,
+        "share": 0.8826229717664069
+      },
+      {
+        "t": 282.5623723654598,
+        "cash": "4.8976233880765e4",
+        "income": "2.8357294921875e3",
+        "grillMaster": 140,
+        "share": 0.9206915941087033
+      },
+      {
+        "t": 316.7714169196395,
+        "cash": "1.80999712123953e5",
+        "income": "3.9414184570312503e3",
+        "grillMaster": 144,
+        "share": 0.9378524482096708
+      },
+      {
+        "t": 357.0897848992251,
+        "cash": "1.90244205725628e5",
+        "income": "3.9414184570312503e3",
+        "grillMaster": 149,
+        "share": 0.9337417305603837
+      },
+      {
+        "t": 399.7086905683992,
+        "cash": "4.08122777461866e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 151,
+        "share": 0.9601615551024667
+      },
+      {
+        "t": 448.5620295165096,
+        "cash": "5.08694828779588e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 156,
+        "share": 0.9577477176016679
+      },
+      {
+        "t": 502.15355311578327,
+        "cash": "1.50580660172962e5",
+        "income": "8.531465148925783e3",
+        "grillMaster": 160,
+        "share": 0.9621991999647026
+      },
+      {
+        "t": 564.3071255630251,
+        "cash": "3.56720992059945e5",
+        "income": "1.4528377532958978e4",
+        "grillMaster": 160,
+        "share": 0.9761850462316677
+      },
+      {
+        "t": 631.0253368431752,
+        "cash": "7.63272235952083e5",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 164,
+        "share": 0.9799321472783209
+      },
+      {
+        "t": 710.3837431711761,
+        "cash": "1.172586766451288e6",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 169,
+        "share": 0.9789464997685148
+      },
+      {
+        "t": 796.2932830920627,
+        "cash": "8.69259725538581e5",
+        "income": "2.33470580220223e4",
+        "grillMaster": 170,
+        "share": 0.9828052435315127
+      },
+      {
+        "t": 892.8394158586038,
+        "cash": "1.59008637851981e6",
+        "income": "2.8173132240772296e4",
+        "grillMaster": 175,
+        "share": 0.9851546475104418
+      },
+      {
+        "t": 1000.4040685811781,
+        "cash": "2.33747188827041e2",
+        "income": "0e0",
+        "grillMaster": 39,
+        "share": 0
+      },
+      {
+        "t": 1123.3552575250094,
+        "cash": "2.80651383544569e4",
+        "income": "9.435e0",
+        "grillMaster": 112,
+        "share": 0.027913959294079346
+      },
+      {
+        "t": 1259.3137910227263,
+        "cash": "4.88524217835468e4",
+        "income": "2.8357294921875e3",
+        "grillMaster": 140,
+        "share": 0.853068107721107
+      },
+      {
+        "t": 1414.6580626835876,
+        "cash": "5.12026613181166e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 155,
+        "share": 0.9198624189583495
+      },
+      {
+        "t": 1585.5285446895105,
+        "cash": "8.67258797554132e5",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 162,
+        "share": 0.9612452501392479
+      },
+      {
+        "t": 1782.690739284355,
+        "cash": "1.049735693532774e6",
+        "income": "2.8173132240772296e4",
+        "grillMaster": 170,
+        "share": 0.9717040926622483
+      },
+      {
+        "t": 1996.6462433381678,
+        "cash": "2.30734410661667e5",
+        "income": "3.3410590776801143e4",
+        "grillMaster": 180,
+        "share": 0.9742539328250784
+      },
+      {
+        "t": 2239.1390079646535,
+        "cash": "1.47774040306844e4",
+        "income": "2.55e0",
+        "grillMaster": 102,
+        "share": 0.004232146315393449
+      },
+      {
+        "t": 2513.020054030021,
+        "cash": "4.13660712516254e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 151,
+        "share": 0.8576876474733317
+      },
+      {
+        "t": 2823.17176491812,
+        "cash": "1.172188098573678e6",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 169,
+        "share": 0.9208174079561261
+      },
+      {
+        "t": 3162.8420659932945,
+        "cash": "1.060185999229757e6",
+        "income": "3.5697816576361663e4",
+        "grillMaster": 180,
+        "share": 0.9525231997402758
+      },
+      {
+        "t": 3553.0465819768724,
+        "cash": "2.68425704030204e6",
+        "income": "4.550455020368104e4",
+        "grillMaster": 191,
+        "share": 0.9599423808197683
+      },
+      {
+        "t": 3982.8400345006326,
+        "cash": "1.31625065193023e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 135,
+        "share": 0.4878052991345511
+      },
+      {
+        "t": 4470.188461542636,
+        "cash": "4.73229174821975e5",
+        "income": "2.063239127397542e4",
+        "grillMaster": 170,
+        "share": 0.8668193964788911
+      },
+      {
+        "t": 5014.200796883376,
+        "cash": "2.25432219567935e6",
+        "income": "4.550455020368104e4",
+        "grillMaster": 186,
+        "share": 0.9244205340908493
+      },
+      {
+        "t": 5625.195113786271,
+        "cash": "2.29512766431276e6",
+        "income": "4.641464120775465e4",
+        "grillMaster": 202,
+        "share": 0.922164902032278
+      },
+      {
+        "t": 5975.683304039831,
+        "cash": "2.148634430681e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568633651892707
+      }
+    ],
+    "stats": {
+      "decisions": 5483,
+      "purchases": {
+        "grill-master": 765,
+        "bun-tray": 480,
+        "condiment-station": 420,
+        "second-griddle": 330,
+        "tea-urn": 280
+      },
+      "clicks": 47805,
+      "endTime": 5975.683304039831,
+      "stoppedEarly": null,
+      "refusedClicks": 0,
+      "formulas": {
+        "items": {
+          "count": 1510,
+          "of": 1
+        },
+        "grillMaster": {
+          "count": 765,
+          "of": 1
+        },
+        "milestones": {
+          "count": 226,
+          "of": 1
+        },
+        "clickCap": {
+          "count": 1,
+          "of": 1
+        },
+        "signatureEffects": {
+          "count": 5,
+          "of": 5
+        }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9857086206290463,
+          "secondsHeld": 600,
+          "dominance": 0.8570862062904631,
+          "startDividendPct": 0.054283448251618516,
+          "dominanceBonus": 0.42854310314523153
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9805108397337392,
+          "secondsHeld": 600,
+          "dominance": 0.8051083973373923,
+          "startDividendPct": 0.052204335893495685,
+          "dominanceBonus": 0.40255419866869613
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9617711381215792,
+          "secondsHeld": 600,
+          "dominance": 0.6177113812157925,
+          "startDividendPct": 0.04470845524863169,
+          "dominanceBonus": 0.30885569060789625
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568633651892707,
+          "secondsHeld": 0,
+          "dominance": 0.0686336518927077,
+          "startDividendPct": 0.022745346075708307,
+          "dominanceBonus": 0.03431682594635385
+        }
+      ],
+      "events": {
+        "started": 22,
+        "countered": 22,
+        "byId": {
+          "free-mushy-peas": 6,
+          "rain-shower": 9,
+          "fish-friday-rush": 7
+        }
+      }
+    },
+    "targets": [
+      {
+        "id": "first-location-win",
+        "description": "Time from start to the first location won",
+        "type": "range",
+        "unit": "s",
+        "nominal": {
+          "min": 300,
+          "max": 900
+        },
+        "effective": {
+          "min": 270,
+          "max": 990
+        },
+        "status": "pass",
+        "actual": 376.86430127827526,
+        "detail": ""
+      },
+      {
+        "id": "first-region-complete",
+        "description": "Time from start to the final location of region 1 won",
+        "type": "range",
+        "unit": "s",
+        "nominal": {
+          "min": 3600,
+          "max": 10800
+        },
+        "effective": {
+          "min": 3240,
+          "max": 11880
+        },
+        "status": "pass",
+        "actual": 5975.683304039831,
+        "detail": ""
+      },
+      {
+        "id": "stall-ratio",
+        "description": "Each stage duration over the previous comparable stage",
+        "type": "ratioLimit",
+        "unit": "ratio",
+        "nominal": {
+          "max": 3
+        },
+        "effective": {
+          "max": 3.3
+        },
+        "status": "pass",
+        "actual": 2.1886750141441453,
+        "detail": ""
+      },
+      {
+        "id": "dividend-band",
+        "description": "Dividend share of income across every location of a region except its first and last (D21)",
+        "type": "band",
+        "unit": "fraction",
+        "nominal": {
+          "min": 0.1,
+          "max": 0.4
+        },
+        "effective": {
+          "min": 0.09,
+          "max": 0.44
+        },
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "no-stall",
+        "description": "The run finishes within --max-sim-days",
+        "type": "check",
+        "unit": "n/a",
+        "nominal": {},
+        "effective": {},
+        "status": "pass",
+        "actual": null,
+        "detail": ""
+      },
+      {
+        "id": "income-curve",
+        "description": "Income per second is finite and non-decreasing within each location to the horizon (it restarts at each Move on and is read before timed event effects), every Epic 2 formula is exercised, and the first purchase comes in time (placeholder bounds)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {
+          "max": 60
+        },
+        "effective": {
+          "max": 66
+        },
+        "status": "pass",
+        "actual": 0.625,
+        "detail": ""
+      },
+      {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "move-on-delay",
+        "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
+        "type": "ratioLimit",
+        "unit": "ratio",
+        "nominal": {
+          "min": 0.9
+        },
+        "effective": {
+          "min": 0.81
+        },
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      }
+    ],
+    "reasons": [],
+    "failures": [],
+    "verdict": "pass"
+  },
+  {
+    "reportVersion": 2,
+    "meta": {
+      "gameVersion": "0.0.0",
+      "configHash": "4308ae6e42ec8719",
+      "node": "v26.14.0",
+      "seed": 2,
+      "profile": "activeHeld",
+      "phase": 1,
+      "maxSimDays": 14,
+      "phaseExit": false
+    },
+    "stages": [
+      {
+        "kind": "firstPurchase",
+        "id": "grill-master",
+        "reachedAtSec": 0.625,
+        "durationSec": 0.625,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.1",
+        "reachedAtSec": 376.68885067865205,
+        "durationSec": 376.68885067865205,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.2",
+        "reachedAtSec": 1513.3607600927571,
+        "durationSec": 536.6719094141051,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.3",
+        "reachedAtSec": 3136.726725740778,
+        "durationSec": 1023.3659656480208,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 5976.683277596362,
+        "durationSec": 2239.956551855584,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 5976.683277596362,
+        "durationSec": 5976.683277596362,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "incomeCurve",
+        "id": "income-curve",
+        "reachedAtSec": 5976.683277596362,
+        "durationSec": 5976.683277596362,
+        "ratioToPrevious": null
+      }
+    ],
+    "stageStatus": [
+      {
+        "kind": "firstPurchase",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "incomeCurve",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "location",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "region",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "dividend",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "moveOn",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "milestone1000",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": false
+      }
+    ],
+    "samples": [
+      {
+        "t": 0,
+        "cash": "1e1",
+        "income": "0e0",
+        "grillMaster": 0,
+        "share": 0
+      },
+      {
+        "t": 1.9625000000000001,
+        "cash": "1.5e1",
+        "income": "0e0",
+        "grillMaster": 1,
+        "share": 0
+      },
+      {
+        "t": 2.0875000000000004,
+        "cash": "1.65e1",
+        "income": "0e0",
+        "grillMaster": 1,
+        "share": 0
+      },
+      {
+        "t": 3.1327187500000004,
+        "cash": "1.845e1",
+        "income": "0e0",
+        "grillMaster": 2,
+        "share": 0
+      },
+      {
+        "t": 3.9876760000000004,
+        "cash": "1.62765e1",
+        "income": "0e0",
+        "grillMaster": 3,
+        "share": 0
+      },
+      {
+        "t": 4.915221214583334,
+        "cash": "2.1400855e1",
+        "income": "0e0",
+        "grillMaster": 4,
+        "share": 0
+      },
+      {
+        "t": 5.604484111386905,
+        "cash": "1.923891485e1",
+        "income": "0e0",
+        "grillMaster": 5,
+        "share": 0
+      },
+      {
+        "t": 5.729484111386905,
+        "cash": "2.273891485e1",
+        "income": "0e0",
+        "grillMaster": 5,
+        "share": 0
+      },
+      {
+        "t": 6.379806498519249,
+        "cash": "2.57006388895e1",
+        "income": "0e0",
+        "grillMaster": 6,
+        "share": 0
+      },
+      {
+        "t": 7.085279791169569,
+        "cash": "2.5689683611765e1",
+        "income": "0e0",
+        "grillMaster": 7,
+        "share": 0
+      },
+      {
+        "t": 8.297405558791658,
+        "cash": "2.83301687671097e1",
+        "income": "0e0",
+        "grillMaster": 9,
+        "share": 0
+      },
+      {
+        "t": 9.243204399660083,
+        "cash": "2.56210102214639e1",
+        "income": "0e0",
+        "grillMaster": 11,
+        "share": 0
+      },
+      {
+        "t": 10.256534965436684,
+        "cash": "4.0890357102554e1",
+        "income": "0e0",
+        "grillMaster": 13,
+        "share": 0
+      },
+      {
+        "t": 11.221265454282356,
+        "cash": "3.79396698467141e1",
+        "income": "0e0",
+        "grillMaster": 15,
+        "share": 0
+      },
+      {
+        "t": 12.72600532319613,
+        "cash": "4.55145123430282e1",
+        "income": "0e0",
+        "grillMaster": 18,
+        "share": 0
+      },
+      {
+        "t": 14.248495804124493,
+        "cash": "7.01785982442402e1",
+        "income": "0e0",
+        "grillMaster": 21,
+        "share": 0
+      },
+      {
+        "t": 15.982021489905678,
+        "cash": "7.25456842593803e1",
+        "income": "0e0",
+        "grillMaster": 25,
+        "share": 0
+      },
+      {
+        "t": 18.112813454371274,
+        "cash": "1.00927060882103e2",
+        "income": "0e0",
+        "grillMaster": 29,
+        "share": 0
+      },
+      {
+        "t": 20.074529385200442,
+        "cash": "1.42553311594036e2",
+        "income": "0e0",
+        "grillMaster": 33,
+        "share": 0
+      },
+      {
+        "t": 22.471513428655502,
+        "cash": "2.17782719627951e2",
+        "income": "0e0",
+        "grillMaster": 37,
+        "share": 0
+      },
+      {
+        "t": 25.378511751098287,
+        "cash": "2.94951951137557e2",
+        "income": "0e0",
+        "grillMaster": 42,
+        "share": 0
+      },
+      {
+        "t": 28.843063631270663,
+        "cash": "3.67583429070189e2",
+        "income": "0e0",
+        "grillMaster": 47,
+        "share": 0
+      },
+      {
+        "t": 31.82317937836663,
+        "cash": "4.47373279623454e2",
+        "income": "0e0",
+        "grillMaster": 51,
+        "share": 0
+      },
+      {
+        "t": 36.10630500356198,
+        "cash": "6.33782123585977e2",
+        "income": "0e0",
+        "grillMaster": 56,
+        "share": 0
+      },
+      {
+        "t": 40.20487495674148,
+        "cash": "8.96264806383415e2",
+        "income": "0e0",
+        "grillMaster": 60,
+        "share": 0
+      },
+      {
+        "t": 45.53813838706545,
+        "cash": "1.23450462168084e3",
+        "income": "0e0",
+        "grillMaster": 65,
+        "share": 0
+      },
+      {
+        "t": 51.008218864363755,
+        "cash": "1.66019571612218e3",
+        "income": "0e0",
+        "grillMaster": 69,
+        "share": 0
+      },
+      {
+        "t": 56.36870458945133,
+        "cash": "1.92522766473317e3",
+        "income": "0e0",
+        "grillMaster": 73,
+        "share": 0
+      },
+      {
+        "t": 63.20417162855917,
+        "cash": "2.78659589460693e3",
+        "income": "0e0",
+        "grillMaster": 77,
+        "share": 0
+      },
+      {
+        "t": 70.82737283632447,
+        "cash": "3.74108518806235e3",
+        "income": "2.5e0",
+        "grillMaster": 81,
+        "share": 0.022334268021254135
+      },
+      {
+        "t": 81.46768071317115,
+        "cash": "4.8794795363602e3",
+        "income": "2.5e0",
+        "grillMaster": 86,
+        "share": 0.020805722050661068
+      },
+      {
+        "t": 89.56304136299129,
+        "cash": "6.1077534881468e3",
+        "income": "2.5e0",
+        "grillMaster": 89,
+        "share": 0.019794175317716507
+      },
+      {
+        "t": 100.09389338828181,
+        "cash": "7.87904473570455e3",
+        "income": "2.5e0",
+        "grillMaster": 93,
+        "share": 0.018637197335761725
+      },
+      {
+        "t": 113.41952359394203,
+        "cash": "1.08114261191645e4",
+        "income": "2.5e0",
+        "grillMaster": 97,
+        "share": 0.01738188205752991
+      },
+      {
+        "t": 125.9004831920778,
+        "cash": "1.59400388538045e4",
+        "income": "2.55e0",
+        "grillMaster": 102,
+        "share": 0.016697196681369424
+      },
+      {
+        "t": 142.21970235756336,
+        "cash": "2.55462843053115e4",
+        "income": "9.435e0",
+        "grillMaster": 110,
+        "share": 0.05522749347036749
+      },
+      {
+        "t": 160.42078057438965,
+        "cash": "4.11809997690383e4",
+        "income": "9.435e0",
+        "grillMaster": 117,
+        "share": 0.05157349387734163
+      },
+      {
+        "t": 180.58666888463588,
+        "cash": "6.14593685795749e4",
+        "income": "8.4245625e1",
+        "grillMaster": 123,
+        "share": 0.3112606233772807
+      },
+      {
+        "t": 201.7203035054136,
+        "cash": "8.65290781669162e4",
+        "income": "8.4245625e1",
+        "grillMaster": 128,
+        "share": 0.2970184747642608
+      },
+      {
+        "t": 226.82250039810933,
+        "cash": "1.047922560694622e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 131,
+        "share": 0.8889831399240434
+      },
+      {
+        "t": 251.71002826620483,
+        "cash": "1.32179378583442e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 136,
+        "share": 0.8826302224419948
+      },
+      {
+        "t": 282.53921354023123,
+        "cash": "4.87851178058046e4",
+        "income": "2.8357294921875e3",
+        "grillMaster": 140,
+        "share": 0.9206951349279777
+      },
+      {
+        "t": 316.65649868263887,
+        "cash": "1.8087824277084e5",
+        "income": "3.9414184570312503e3",
+        "grillMaster": 144,
+        "share": 0.9378646988665598
+      },
+      {
+        "t": 356.87523133410406,
+        "cash": "1.89730031851289e5",
+        "income": "3.9414184570312503e3",
+        "grillMaster": 149,
+        "share": 0.933762648451673
+      },
+      {
+        "t": 399.5616947644678,
+        "cash": "4.07660022843129e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 151,
+        "share": 0.960169199146848
+      },
+      {
+        "t": 448.5697398329612,
+        "cash": "5.14768424533709e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 156,
+        "share": 0.95774735585894
+      },
+      {
+        "t": 502.0055551548149,
+        "cash": "1.50022132344956e5",
+        "income": "8.531465148925783e3",
+        "grillMaster": 160,
+        "share": 0.9622044954557158
+      },
+      {
+        "t": 564.1700074549723,
+        "cash": "3.56227979704974e5",
+        "income": "1.4528377532958978e4",
+        "grillMaster": 160,
+        "share": 0.9761876649831156
+      },
+      {
+        "t": 633.8687865660264,
+        "cash": "9.83909169466391e5",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 164,
+        "share": 0.9798940258420971
+      },
+      {
+        "t": 709.7830406240505,
+        "cash": "1.172446377625708e6",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 169,
+        "share": 0.9789533814474881
+      },
+      {
+        "t": 795.620221818694,
+        "cash": "8.58005802583478e5",
+        "income": "2.33470580220223e4",
+        "grillMaster": 170,
+        "share": 0.9828103443857746
+      },
+      {
+        "t": 892.2265967648822,
+        "cash": "1.5892725883474e6",
+        "income": "2.8173132240772296e4",
+        "grillMaster": 175,
+        "share": 0.9851578354171132
+      },
+      {
+        "t": 1000.2286179815549,
+        "cash": "1.93708126327041e2",
+        "income": "0e0",
+        "grillMaster": 39,
+        "share": 0
+      },
+      {
+        "t": 1123.3060380682828,
+        "cash": "2.96586641385527e4",
+        "income": "9.435e0",
+        "grillMaster": 112,
+        "share": 0.027899968994052633
+      },
+      {
+        "t": 1259.1903660867379,
+        "cash": "4.89641966703652e4",
+        "income": "2.8357294921875e3",
+        "grillMaster": 140,
+        "share": 0.8530544483505168
+      },
+      {
+        "t": 1414.5247068346418,
+        "cash": "5.12107249937361e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 155,
+        "share": 0.9198586961925435
+      },
+      {
+        "t": 1585.3994701757829,
+        "cash": "8.6726076314595e5",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 162,
+        "share": 0.9612439953312247
+      },
+      {
+        "t": 1782.9641387207214,
+        "cash": "1.04656214273359e6",
+        "income": "2.8173132240772296e4",
+        "grillMaster": 170,
+        "share": 0.9716986916219658
+      },
+      {
+        "t": 1996.7924901215965,
+        "cash": "2.26727208658769e5",
+        "income": "3.3410590776801143e4",
+        "grillMaster": 180,
+        "share": 0.9742517935422003
+      },
+      {
+        "t": 2239.135952562385,
+        "cash": "1.59400381252952e4",
+        "income": "2.55e0",
+        "grillMaster": 102,
+        "share": 0.004229695345015725
+      },
+      {
+        "t": 2512.966650503288,
+        "cash": "4.07819999592415e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 151,
+        "share": 0.8576753038661796
+      },
+      {
+        "t": 2823.278563497807,
+        "cash": "1.173527859614208e6",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 169,
+        "share": 0.9208078926628978
+      },
+      {
+        "t": 3162.9391079526117,
+        "cash": "1.063262910826476e6",
+        "income": "3.5697816576361663e4",
+        "grillMaster": 180,
+        "share": 0.9525206782028331
+      },
+      {
+        "t": 3548.4345708542264,
+        "cash": "1.78105582441718e6",
+        "income": "4.550455020368104e4",
+        "grillMaster": 191,
+        "share": 0.9599608309962152
+      },
+      {
+        "t": 3982.9271696760497,
+        "cash": "1.31769107971706e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 135,
+        "share": 0.48786303743995174
+      },
+      {
+        "t": 4470.531643205782,
+        "cash": "4.74083433047403e5",
+        "income": "2.063239127397542e4",
+        "grillMaster": 170,
+        "share": 0.8668096349383001
+      },
+      {
+        "t": 5015.329763166262,
+        "cash": "2.24392430015185e6",
+        "income": "4.550455020368104e4",
+        "grillMaster": 186,
+        "share": 0.924410595467358
+      },
+      {
+        "t": 5626.157439089775,
+        "cash": "2.29533820565826e6",
+        "income": "4.641464120775465e4",
+        "grillMaster": 202,
+        "share": 0.9221625472543189
+      },
+      {
+        "t": 5976.683277596362,
+        "cash": "6.173446082123e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568626684122296
+      }
+    ],
+    "stats": {
+      "decisions": 5470,
+      "purchases": {
+        "grill-master": 765,
+        "bun-tray": 480,
+        "condiment-station": 420,
+        "second-griddle": 330,
+        "tea-urn": 280
+      },
+      "clicks": 47813,
+      "endTime": 5976.683277596362,
+      "stoppedEarly": null,
+      "refusedClicks": 0,
+      "formulas": {
+        "items": {
+          "count": 1510,
+          "of": 1
+        },
+        "grillMaster": {
+          "count": 765,
+          "of": 1
+        },
+        "milestones": {
+          "count": 226,
+          "of": 1
+        },
+        "clickCap": {
+          "count": 1,
+          "of": 1
+        },
+        "signatureEffects": {
+          "count": 5,
+          "of": 5
+        }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9857120825855745,
+          "secondsHeld": 600,
+          "dominance": 0.8571208258557453,
+          "startDividendPct": 0.054284833034229804,
+          "dominanceBonus": 0.42856041292787267
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9805099337174742,
+          "secondsHeld": 600,
+          "dominance": 0.8050993371747421,
+          "startDividendPct": 0.052203973486989685,
+          "dominanceBonus": 0.40254966858737107
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9617685989378618,
+          "secondsHeld": 600,
+          "dominance": 0.6176859893786185,
+          "startDividendPct": 0.04470743957514474,
+          "dominanceBonus": 0.30884299468930926
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568626684122296,
+          "secondsHeld": 0,
+          "dominance": 0.06862668412229594,
+          "startDividendPct": 0.02274506736489184,
+          "dominanceBonus": 0.03431334206114797
+        }
+      ],
+      "events": {
+        "started": 21,
+        "countered": 21,
+        "byId": {
+          "free-mushy-peas": 6,
+          "fish-friday-rush": 7,
+          "rain-shower": 8
+        }
+      }
+    },
+    "targets": [
+      {
+        "id": "first-location-win",
+        "description": "Time from start to the first location won",
+        "type": "range",
+        "unit": "s",
+        "nominal": {
+          "min": 300,
+          "max": 900
+        },
+        "effective": {
+          "min": 270,
+          "max": 990
+        },
+        "status": "pass",
+        "actual": 376.68885067865205,
+        "detail": ""
+      },
+      {
+        "id": "first-region-complete",
+        "description": "Time from start to the final location of region 1 won",
+        "type": "range",
+        "unit": "s",
+        "nominal": {
+          "min": 3600,
+          "max": 10800
+        },
+        "effective": {
+          "min": 3240,
+          "max": 11880
+        },
+        "status": "pass",
+        "actual": 5976.683277596362,
+        "detail": ""
+      },
+      {
+        "id": "stall-ratio",
+        "description": "Each stage duration over the previous comparable stage",
+        "type": "ratioLimit",
+        "unit": "ratio",
+        "nominal": {
+          "max": 3
+        },
+        "effective": {
+          "max": 3.3
+        },
+        "status": "pass",
+        "actual": 2.188812826540687,
+        "detail": ""
+      },
+      {
+        "id": "dividend-band",
+        "description": "Dividend share of income across every location of a region except its first and last (D21)",
+        "type": "band",
+        "unit": "fraction",
+        "nominal": {
+          "min": 0.1,
+          "max": 0.4
+        },
+        "effective": {
+          "min": 0.09,
+          "max": 0.44
+        },
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "no-stall",
+        "description": "The run finishes within --max-sim-days",
+        "type": "check",
+        "unit": "n/a",
+        "nominal": {},
+        "effective": {},
+        "status": "pass",
+        "actual": null,
+        "detail": ""
+      },
+      {
+        "id": "income-curve",
+        "description": "Income per second is finite and non-decreasing within each location to the horizon (it restarts at each Move on and is read before timed event effects), every Epic 2 formula is exercised, and the first purchase comes in time (placeholder bounds)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {
+          "max": 60
+        },
+        "effective": {
+          "max": 66
+        },
+        "status": "pass",
+        "actual": 0.625,
+        "detail": ""
+      },
+      {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "move-on-delay",
+        "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
+        "type": "ratioLimit",
+        "unit": "ratio",
+        "nominal": {
+          "min": 0.9
+        },
+        "effective": {
+          "min": 0.81
+        },
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      }
+    ],
+    "reasons": [],
+    "failures": [],
+    "verdict": "pass"
+  },
+  {
+    "reportVersion": 2,
+    "meta": {
+      "gameVersion": "0.0.0",
+      "configHash": "4308ae6e42ec8719",
+      "node": "v26.14.0",
+      "seed": 3,
+      "profile": "activeHeld",
+      "phase": 1,
+      "maxSimDays": 14,
+      "phaseExit": false
+    },
+    "stages": [
+      {
+        "kind": "firstPurchase",
+        "id": "grill-master",
+        "reachedAtSec": 0.625,
+        "durationSec": 0.625,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.1",
+        "reachedAtSec": 376.9115996196309,
+        "durationSec": 376.9115996196309,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.2",
+        "reachedAtSec": 1513.6426070394582,
+        "durationSec": 536.7310074198273,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.3",
+        "reachedAtSec": 3136.8125217619668,
+        "durationSec": 1023.1699147225086,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 5975.89219171846,
+        "durationSec": 2239.079669956493,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 5975.89219171846,
+        "durationSec": 5975.89219171846,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "incomeCurve",
+        "id": "income-curve",
+        "reachedAtSec": 5975.89219171846,
+        "durationSec": 5975.89219171846,
+        "ratioToPrevious": null
+      }
+    ],
+    "stageStatus": [
+      {
+        "kind": "firstPurchase",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "incomeCurve",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "location",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "region",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "dividend",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "moveOn",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "milestone1000",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": false
+      }
+    ],
+    "samples": [
+      {
+        "t": 0,
+        "cash": "1e1",
+        "income": "0e0",
+        "grillMaster": 0,
+        "share": 0
+      },
+      {
+        "t": 1.9625000000000001,
+        "cash": "1.5e1",
+        "income": "0e0",
+        "grillMaster": 1,
+        "share": 0
+      },
+      {
+        "t": 2.0875000000000004,
+        "cash": "1.65e1",
+        "income": "0e0",
+        "grillMaster": 1,
+        "share": 0
+      },
+      {
+        "t": 3.1327187500000004,
+        "cash": "1.845e1",
+        "income": "0e0",
+        "grillMaster": 2,
+        "share": 0
+      },
+      {
+        "t": 3.9876760000000004,
+        "cash": "1.62765e1",
+        "income": "0e0",
+        "grillMaster": 3,
+        "share": 0
+      },
+      {
+        "t": 4.915221214583334,
+        "cash": "2.1400855e1",
+        "income": "0e0",
+        "grillMaster": 4,
+        "share": 0
+      },
+      {
+        "t": 5.604484111386905,
+        "cash": "1.923891485e1",
+        "income": "0e0",
+        "grillMaster": 5,
+        "share": 0
+      },
+      {
+        "t": 5.729484111386905,
+        "cash": "2.273891485e1",
+        "income": "0e0",
+        "grillMaster": 5,
+        "share": 0
+      },
+      {
+        "t": 6.379806498519249,
+        "cash": "2.57006388895e1",
+        "income": "0e0",
+        "grillMaster": 6,
+        "share": 0
+      },
+      {
+        "t": 7.085279791169569,
+        "cash": "2.5689683611765e1",
+        "income": "0e0",
+        "grillMaster": 7,
+        "share": 0
+      },
+      {
+        "t": 8.297405558791658,
+        "cash": "2.83301687671097e1",
+        "income": "0e0",
+        "grillMaster": 9,
+        "share": 0
+      },
+      {
+        "t": 9.243204399660083,
+        "cash": "2.56210102214639e1",
+        "income": "0e0",
+        "grillMaster": 11,
+        "share": 0
+      },
+      {
+        "t": 10.256534965436684,
+        "cash": "4.0890357102554e1",
+        "income": "0e0",
+        "grillMaster": 13,
+        "share": 0
+      },
+      {
+        "t": 11.221265454282356,
+        "cash": "3.79396698467141e1",
+        "income": "0e0",
+        "grillMaster": 15,
+        "share": 0
+      },
+      {
+        "t": 12.72600532319613,
+        "cash": "4.55145123430282e1",
+        "income": "0e0",
+        "grillMaster": 18,
+        "share": 0
+      },
+      {
+        "t": 14.248495804124493,
+        "cash": "7.01785982442402e1",
+        "income": "0e0",
+        "grillMaster": 21,
+        "share": 0
+      },
+      {
+        "t": 15.982021489905678,
+        "cash": "7.25456842593803e1",
+        "income": "0e0",
+        "grillMaster": 25,
+        "share": 0
+      },
+      {
+        "t": 18.112813454371274,
+        "cash": "1.00927060882103e2",
+        "income": "0e0",
+        "grillMaster": 29,
+        "share": 0
+      },
+      {
+        "t": 20.074529385200442,
+        "cash": "1.42553311594036e2",
+        "income": "0e0",
+        "grillMaster": 33,
+        "share": 0
+      },
+      {
+        "t": 22.471513428655502,
+        "cash": "2.17782719627951e2",
+        "income": "0e0",
+        "grillMaster": 37,
+        "share": 0
+      },
+      {
+        "t": 25.378511751098287,
+        "cash": "2.94951951137557e2",
+        "income": "0e0",
+        "grillMaster": 42,
+        "share": 0
+      },
+      {
+        "t": 28.843063631270663,
+        "cash": "3.67583429070189e2",
+        "income": "0e0",
+        "grillMaster": 47,
+        "share": 0
+      },
+      {
+        "t": 31.82317937836663,
+        "cash": "4.47373279623454e2",
+        "income": "0e0",
+        "grillMaster": 51,
+        "share": 0
+      },
+      {
+        "t": 36.10630500356198,
+        "cash": "6.33782123585977e2",
+        "income": "0e0",
+        "grillMaster": 56,
+        "share": 0
+      },
+      {
+        "t": 40.20487495674148,
+        "cash": "8.96264806383415e2",
+        "income": "0e0",
+        "grillMaster": 60,
+        "share": 0
+      },
+      {
+        "t": 45.53813838706545,
+        "cash": "1.23450462168084e3",
+        "income": "0e0",
+        "grillMaster": 65,
+        "share": 0
+      },
+      {
+        "t": 51.008218864363755,
+        "cash": "1.66019571612218e3",
+        "income": "0e0",
+        "grillMaster": 69,
+        "share": 0
+      },
+      {
+        "t": 56.36870458945133,
+        "cash": "1.92522766473317e3",
+        "income": "0e0",
+        "grillMaster": 73,
+        "share": 0
+      },
+      {
+        "t": 63.20417162855917,
+        "cash": "2.78659589460693e3",
+        "income": "0e0",
+        "grillMaster": 77,
+        "share": 0
+      },
+      {
+        "t": 70.82737283632447,
+        "cash": "3.74108518806235e3",
+        "income": "2.5e0",
+        "grillMaster": 81,
+        "share": 0.022334268021254135
+      },
+      {
+        "t": 81.46768071317115,
+        "cash": "4.8794795363602e3",
+        "income": "2.5e0",
+        "grillMaster": 86,
+        "share": 0.020805722050661068
+      },
+      {
+        "t": 89.56304136299129,
+        "cash": "6.1077534881468e3",
+        "income": "2.5e0",
+        "grillMaster": 89,
+        "share": 0.019794175317716507
+      },
+      {
+        "t": 100.09389338828181,
+        "cash": "7.87904473570455e3",
+        "income": "2.5e0",
+        "grillMaster": 93,
+        "share": 0.018637197335761725
+      },
+      {
+        "t": 113.41952359394203,
+        "cash": "1.08114261191645e4",
+        "income": "2.5e0",
+        "grillMaster": 97,
+        "share": 0.01738188205752991
+      },
+      {
+        "t": 125.9004831920778,
+        "cash": "1.59400388538045e4",
+        "income": "2.55e0",
+        "grillMaster": 102,
+        "share": 0.016697196681369424
+      },
+      {
+        "t": 142.21970235756336,
+        "cash": "2.55462843053115e4",
+        "income": "9.435e0",
+        "grillMaster": 110,
+        "share": 0.05522749347036749
+      },
+      {
+        "t": 160.42078057438965,
+        "cash": "4.11809997690383e4",
+        "income": "9.435e0",
+        "grillMaster": 117,
+        "share": 0.05157349387734163
+      },
+      {
+        "t": 180.58666888463588,
+        "cash": "6.14593685795749e4",
+        "income": "8.4245625e1",
+        "grillMaster": 123,
+        "share": 0.3112606233772807
+      },
+      {
+        "t": 201.70599307177295,
+        "cash": "8.65928696131651e4",
+        "income": "8.4245625e1",
+        "grillMaster": 128,
+        "share": 0.29702748471120627
+      },
+      {
+        "t": 226.86649569338255,
+        "cash": "1.049970969546629e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 131,
+        "share": 0.8889715454424643
+      },
+      {
+        "t": 251.73936227409794,
+        "cash": "1.32359082304851e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 136,
+        "share": 0.8826229717664069
+      },
+      {
+        "t": 282.5623723654598,
+        "cash": "4.8976233880765e4",
+        "income": "2.8357294921875e3",
+        "grillMaster": 140,
+        "share": 0.9206915941087033
+      },
+      {
+        "t": 316.9718982827572,
+        "cash": "1.84022725324226e5",
+        "income": "3.9414184570312503e3",
+        "grillMaster": 144,
+        "share": 0.9378310837512747
+      },
+      {
+        "t": 357.02998742849775,
+        "cash": "1.88136495624714e5",
+        "income": "3.9414184570312503e3",
+        "grillMaster": 149,
+        "share": 0.9337475595160261
+      },
+      {
+        "t": 399.8227099565074,
+        "cash": "4.12239846739e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 151,
+        "share": 0.9601556275218197
+      },
+      {
+        "t": 448.82449049723385,
+        "cash": "5.10193716075639e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 156,
+        "share": 0.9577354070843642
+      },
+      {
+        "t": 502.36202651357854,
+        "cash": "1.44627106158772e5",
+        "income": "8.531465148925783e3",
+        "grillMaster": 160,
+        "share": 0.9621917433692705
+      },
+      {
+        "t": 564.5173425547833,
+        "cash": "3.57630433236364e5",
+        "income": "1.4528377532958978e4",
+        "grillMaster": 160,
+        "share": 0.9761810328220148
+      },
+      {
+        "t": 631.2726624209192,
+        "cash": "7.65017269897126e5",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 164,
+        "share": 0.9799288227115757
+      },
+      {
+        "t": 710.1403240337136,
+        "cash": "1.174291129358898e6",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 169,
+        "share": 0.9789492873826036
+      },
+      {
+        "t": 796.6167910434667,
+        "cash": "8.66430321423728e5",
+        "income": "2.33470580220223e4",
+        "grillMaster": 170,
+        "share": 0.9828027942590136
+      },
+      {
+        "t": 893.1922467888434,
+        "cash": "1.59703917927511e6",
+        "income": "2.8173132240772296e4",
+        "grillMaster": 175,
+        "share": 0.9851528138523857
+      },
+      {
+        "t": 1000.4513669225338,
+        "cash": "1.93708126327041e2",
+        "income": "0e0",
+        "grillMaster": 39,
+        "share": 0
+      },
+      {
+        "t": 1123.5281751502516,
+        "cash": "2.9658656367146e4",
+        "income": "9.435e0",
+        "grillMaster": 112,
+        "share": 0.027900036764546603
+      },
+      {
+        "t": 1259.4423473851905,
+        "cash": "4.89572681200879e4",
+        "income": "2.8357294921875e3",
+        "grillMaster": 140,
+        "share": 0.8530467741922947
+      },
+      {
+        "t": 1414.7784975018533,
+        "cash": "5.12107157933478e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 155,
+        "share": 0.9198559511516262
+      },
+      {
+        "t": 1585.585248435117,
+        "cash": "8.58670614025944e5",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 162,
+        "share": 0.9612449956454695
+      },
+      {
+        "t": 1782.9468842202377,
+        "cash": "1.047549205642929e6",
+        "income": "2.8173132240772296e4",
+        "grillMaster": 170,
+        "share": 0.9717015789876206
+      },
+      {
+        "t": 1996.470008003278,
+        "cash": "2.26241481174894e5",
+        "income": "3.3410590776801143e4",
+        "grillMaster": 180,
+        "share": 0.974255420136974
+      },
+      {
+        "t": 2239.4181957890446,
+        "cash": "1.47774042945737e4",
+        "income": "2.55e0",
+        "grillMaster": 102,
+        "share": 0.0042296875622369
+      },
+      {
+        "t": 2513.254087758281,
+        "cash": "4.13056920405281e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 151,
+        "share": 0.8576743759894323
+      },
+      {
+        "t": 2818.53392681298,
+        "cash": "7.83515230739862e5",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 169,
+        "share": 0.9210128207777422
+      },
+      {
+        "t": 3163.017176275474,
+        "cash": "1.063340017874474e6",
+        "income": "3.5697816576361663e4",
+        "grillMaster": 180,
+        "share": 0.9525229638314926
+      },
+      {
+        "t": 3549.178362001351,
+        "cash": "1.79623687737133e6",
+        "income": "4.550455020368104e4",
+        "grillMaster": 191,
+        "share": 0.959958922666213
+      },
+      {
+        "t": 3983.0069170089623,
+        "cash": "1.31702565423256e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 135,
+        "share": 0.4878667323535715
+      },
+      {
+        "t": 4470.674968998694,
+        "cash": "4.70068067496161e5",
+        "income": "2.063239127397542e4",
+        "grillMaster": 170,
+        "share": 0.8668061586045646
+      },
+      {
+        "t": 5014.840823205301,
+        "cash": "2.24137161289595e6",
+        "income": "4.550455020368104e4",
+        "grillMaster": 186,
+        "share": 0.9244166231150509
+      },
+      {
+        "t": 5625.590273667389,
+        "cash": "2.29799593267356e6",
+        "income": "4.641464120775465e4",
+        "grillMaster": 202,
+        "share": 0.9221645166177362
+      },
+      {
+        "t": 5975.89219171846,
+        "cash": "6.990687554277e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568634151173825
+      }
+    ],
+    "stats": {
+      "decisions": 5477,
+      "purchases": {
+        "grill-master": 765,
+        "bun-tray": 480,
+        "condiment-station": 420,
+        "second-griddle": 330,
+        "tea-urn": 280
+      },
+      "clicks": 47807,
+      "endTime": 5975.89219171846,
+      "stoppedEarly": null,
+      "refusedClicks": 0,
+      "formulas": {
+        "items": {
+          "count": 1510,
+          "of": 1
+        },
+        "grillMaster": {
+          "count": 765,
+          "of": 1
+        },
+        "milestones": {
+          "count": 226,
+          "of": 1
+        },
+        "clickCap": {
+          "count": 1,
+          "of": 1
+        },
+        "signatureEffects": {
+          "count": 5,
+          "of": 5
+        }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9857057903643276,
+          "secondsHeld": 600,
+          "dominance": 0.857057903643276,
+          "startDividendPct": 0.054282316145731035,
+          "dominanceBonus": 0.428528951821638
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9805123767029825,
+          "secondsHeld": 600,
+          "dominance": 0.8051237670298255,
+          "startDividendPct": 0.05220495068119302,
+          "dominanceBonus": 0.40256188351491273
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.961769963258913,
+          "secondsHeld": 600,
+          "dominance": 0.6176996325891299,
+          "startDividendPct": 0.04470798530356519,
+          "dominanceBonus": 0.3088498162945649
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568634151173825,
+          "secondsHeld": 0,
+          "dominance": 0.06863415117382526,
+          "startDividendPct": 0.02274536604695301,
+          "dominanceBonus": 0.03431707558691263
+        }
+      ],
+      "events": {
+        "started": 23,
+        "countered": 23,
+        "byId": {
+          "rain-shower": 8,
+          "free-mushy-peas": 7,
+          "fish-friday-rush": 8
+        }
+      }
+    },
+    "targets": [
+      {
+        "id": "first-location-win",
+        "description": "Time from start to the first location won",
+        "type": "range",
+        "unit": "s",
+        "nominal": {
+          "min": 300,
+          "max": 900
+        },
+        "effective": {
+          "min": 270,
+          "max": 990
+        },
+        "status": "pass",
+        "actual": 376.9115996196309,
+        "detail": ""
+      },
+      {
+        "id": "first-region-complete",
+        "description": "Time from start to the final location of region 1 won",
+        "type": "range",
+        "unit": "s",
+        "nominal": {
+          "min": 3600,
+          "max": 10800
+        },
+        "effective": {
+          "min": 3240,
+          "max": 11880
+        },
+        "status": "pass",
+        "actual": 5975.89219171846,
+        "detail": ""
+      },
+      {
+        "id": "stall-ratio",
+        "description": "Each stage duration over the previous comparable stage",
+        "type": "ratioLimit",
+        "unit": "ratio",
+        "nominal": {
+          "max": 3
+        },
+        "effective": {
+          "max": 3.3
+        },
+        "status": "pass",
+        "actual": 2.188375203119365,
+        "detail": ""
+      },
+      {
+        "id": "dividend-band",
+        "description": "Dividend share of income across every location of a region except its first and last (D21)",
+        "type": "band",
+        "unit": "fraction",
+        "nominal": {
+          "min": 0.1,
+          "max": 0.4
+        },
+        "effective": {
+          "min": 0.09,
+          "max": 0.44
+        },
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "no-stall",
+        "description": "The run finishes within --max-sim-days",
+        "type": "check",
+        "unit": "n/a",
+        "nominal": {},
+        "effective": {},
+        "status": "pass",
+        "actual": null,
+        "detail": ""
+      },
+      {
+        "id": "income-curve",
+        "description": "Income per second is finite and non-decreasing within each location to the horizon (it restarts at each Move on and is read before timed event effects), every Epic 2 formula is exercised, and the first purchase comes in time (placeholder bounds)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {
+          "max": 60
+        },
+        "effective": {
+          "max": 66
+        },
+        "status": "pass",
+        "actual": 0.625,
+        "detail": ""
+      },
+      {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "move-on-delay",
+        "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
+        "type": "ratioLimit",
+        "unit": "ratio",
+        "nominal": {
+          "min": 0.9
+        },
+        "effective": {
+          "min": 0.81
+        },
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      }
+    ],
+    "reasons": [],
+    "failures": [],
+    "verdict": "pass"
+  },
+  {
+    "reportVersion": 2,
+    "meta": {
+      "gameVersion": "0.0.0",
+      "configHash": "4308ae6e42ec8719",
+      "node": "v26.14.0",
+      "seed": 4,
+      "profile": "activeHeld",
+      "phase": 1,
+      "maxSimDays": 14,
+      "phaseExit": false
+    },
+    "stages": [
+      {
+        "kind": "firstPurchase",
+        "id": "grill-master",
+        "reachedAtSec": 0.625,
+        "durationSec": 0.625,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.1",
+        "reachedAtSec": 376.77142330252,
+        "durationSec": 376.77142330252,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.2",
+        "reachedAtSec": 1513.5131088756211,
+        "durationSec": 536.7416855731011,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.3",
+        "reachedAtSec": 3136.698798549095,
+        "durationSec": 1023.1856896734739,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 5976.229678392428,
+        "durationSec": 2239.5308798433325,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 5976.229678392428,
+        "durationSec": 5976.229678392428,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "incomeCurve",
+        "id": "income-curve",
+        "reachedAtSec": 5976.229678392428,
+        "durationSec": 5976.229678392428,
+        "ratioToPrevious": null
+      }
+    ],
+    "stageStatus": [
+      {
+        "kind": "firstPurchase",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "incomeCurve",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "location",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "region",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "dividend",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "moveOn",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "milestone1000",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": false
+      }
+    ],
+    "samples": [
+      {
+        "t": 0,
+        "cash": "1e1",
+        "income": "0e0",
+        "grillMaster": 0,
+        "share": 0
+      },
+      {
+        "t": 1.9625000000000001,
+        "cash": "1.5e1",
+        "income": "0e0",
+        "grillMaster": 1,
+        "share": 0
+      },
+      {
+        "t": 2.0875000000000004,
+        "cash": "1.65e1",
+        "income": "0e0",
+        "grillMaster": 1,
+        "share": 0
+      },
+      {
+        "t": 3.1327187500000004,
+        "cash": "1.845e1",
+        "income": "0e0",
+        "grillMaster": 2,
+        "share": 0
+      },
+      {
+        "t": 3.9876760000000004,
+        "cash": "1.62765e1",
+        "income": "0e0",
+        "grillMaster": 3,
+        "share": 0
+      },
+      {
+        "t": 4.915221214583334,
+        "cash": "2.1400855e1",
+        "income": "0e0",
+        "grillMaster": 4,
+        "share": 0
+      },
+      {
+        "t": 5.604484111386905,
+        "cash": "1.923891485e1",
+        "income": "0e0",
+        "grillMaster": 5,
+        "share": 0
+      },
+      {
+        "t": 5.729484111386905,
+        "cash": "2.273891485e1",
+        "income": "0e0",
+        "grillMaster": 5,
+        "share": 0
+      },
+      {
+        "t": 6.379806498519249,
+        "cash": "2.57006388895e1",
+        "income": "0e0",
+        "grillMaster": 6,
+        "share": 0
+      },
+      {
+        "t": 7.085279791169569,
+        "cash": "2.5689683611765e1",
+        "income": "0e0",
+        "grillMaster": 7,
+        "share": 0
+      },
+      {
+        "t": 8.297405558791658,
+        "cash": "2.83301687671097e1",
+        "income": "0e0",
+        "grillMaster": 9,
+        "share": 0
+      },
+      {
+        "t": 9.243204399660083,
+        "cash": "2.56210102214639e1",
+        "income": "0e0",
+        "grillMaster": 11,
+        "share": 0
+      },
+      {
+        "t": 10.256534965436684,
+        "cash": "4.0890357102554e1",
+        "income": "0e0",
+        "grillMaster": 13,
+        "share": 0
+      },
+      {
+        "t": 11.221265454282356,
+        "cash": "3.79396698467141e1",
+        "income": "0e0",
+        "grillMaster": 15,
+        "share": 0
+      },
+      {
+        "t": 12.72600532319613,
+        "cash": "4.55145123430282e1",
+        "income": "0e0",
+        "grillMaster": 18,
+        "share": 0
+      },
+      {
+        "t": 14.248495804124493,
+        "cash": "7.01785982442402e1",
+        "income": "0e0",
+        "grillMaster": 21,
+        "share": 0
+      },
+      {
+        "t": 15.982021489905678,
+        "cash": "7.25456842593803e1",
+        "income": "0e0",
+        "grillMaster": 25,
+        "share": 0
+      },
+      {
+        "t": 18.112813454371274,
+        "cash": "1.00927060882103e2",
+        "income": "0e0",
+        "grillMaster": 29,
+        "share": 0
+      },
+      {
+        "t": 20.074529385200442,
+        "cash": "1.42553311594036e2",
+        "income": "0e0",
+        "grillMaster": 33,
+        "share": 0
+      },
+      {
+        "t": 22.471513428655502,
+        "cash": "2.17782719627951e2",
+        "income": "0e0",
+        "grillMaster": 37,
+        "share": 0
+      },
+      {
+        "t": 25.378511751098287,
+        "cash": "2.94951951137557e2",
+        "income": "0e0",
+        "grillMaster": 42,
+        "share": 0
+      },
+      {
+        "t": 28.843063631270663,
+        "cash": "3.67583429070189e2",
+        "income": "0e0",
+        "grillMaster": 47,
+        "share": 0
+      },
+      {
+        "t": 31.82317937836663,
+        "cash": "4.47373279623454e2",
+        "income": "0e0",
+        "grillMaster": 51,
+        "share": 0
+      },
+      {
+        "t": 36.10630500356198,
+        "cash": "6.33782123585977e2",
+        "income": "0e0",
+        "grillMaster": 56,
+        "share": 0
+      },
+      {
+        "t": 40.20487495674148,
+        "cash": "8.96264806383415e2",
+        "income": "0e0",
+        "grillMaster": 60,
+        "share": 0
+      },
+      {
+        "t": 45.53813838706545,
+        "cash": "1.23450462168084e3",
+        "income": "0e0",
+        "grillMaster": 65,
+        "share": 0
+      },
+      {
+        "t": 51.008218864363755,
+        "cash": "1.66019571612218e3",
+        "income": "0e0",
+        "grillMaster": 69,
+        "share": 0
+      },
+      {
+        "t": 56.36870458945133,
+        "cash": "1.92522766473317e3",
+        "income": "0e0",
+        "grillMaster": 73,
+        "share": 0
+      },
+      {
+        "t": 63.20417162855917,
+        "cash": "2.78659589460693e3",
+        "income": "0e0",
+        "grillMaster": 77,
+        "share": 0
+      },
+      {
+        "t": 70.82737283632447,
+        "cash": "3.74108518806235e3",
+        "income": "2.5e0",
+        "grillMaster": 81,
+        "share": 0.022334268021254135
+      },
+      {
+        "t": 81.46768071317115,
+        "cash": "4.8794795363602e3",
+        "income": "2.5e0",
+        "grillMaster": 86,
+        "share": 0.020805722050661068
+      },
+      {
+        "t": 89.56304136299129,
+        "cash": "6.1077534881468e3",
+        "income": "2.5e0",
+        "grillMaster": 89,
+        "share": 0.019794175317716507
+      },
+      {
+        "t": 100.09389338828181,
+        "cash": "7.87904473570455e3",
+        "income": "2.5e0",
+        "grillMaster": 93,
+        "share": 0.018637197335761725
+      },
+      {
+        "t": 113.41952359394203,
+        "cash": "1.08114261191645e4",
+        "income": "2.5e0",
+        "grillMaster": 97,
+        "share": 0.01738188205752991
+      },
+      {
+        "t": 125.9004831920778,
+        "cash": "1.59400388538045e4",
+        "income": "2.55e0",
+        "grillMaster": 102,
+        "share": 0.016697196681369424
+      },
+      {
+        "t": 142.21970235756336,
+        "cash": "2.55462843053115e4",
+        "income": "9.435e0",
+        "grillMaster": 110,
+        "share": 0.05522749347036749
+      },
+      {
+        "t": 160.42078057438965,
+        "cash": "4.11809997690383e4",
+        "income": "9.435e0",
+        "grillMaster": 117,
+        "share": 0.05157349387734163
+      },
+      {
+        "t": 180.58666888463588,
+        "cash": "6.14593685795749e4",
+        "income": "8.4245625e1",
+        "grillMaster": 123,
+        "share": 0.3112606233772807
+      },
+      {
+        "t": 201.70599307177295,
+        "cash": "8.65928696131651e4",
+        "income": "8.4245625e1",
+        "grillMaster": 128,
+        "share": 0.29702748471120627
+      },
+      {
+        "t": 226.86649569338255,
+        "cash": "1.049970969546629e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 131,
+        "share": 0.8889715454424643
+      },
+      {
+        "t": 251.7116303793667,
+        "cash": "1.30492349875907e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 136,
+        "share": 0.8826298264233094
+      },
+      {
+        "t": 282.58537855705737,
+        "cash": "4.62971597281926e4",
+        "income": "2.8357294921875e3",
+        "grillMaster": 140,
+        "share": 0.9206880768153689
+      },
+      {
+        "t": 316.75553211032786,
+        "cash": "1.82410824958166e5",
+        "income": "3.9414184570312503e3",
+        "grillMaster": 144,
+        "share": 0.9378541413951234
+      },
+      {
+        "t": 356.8822389352411,
+        "cash": "1.86767761404771e5",
+        "income": "3.9414184570312503e3",
+        "grillMaster": 149,
+        "share": 0.9337619650892655
+      },
+      {
+        "t": 399.72029810817844,
+        "cash": "4.10932331040289e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 151,
+        "share": 0.9601609515905773
+      },
+      {
+        "t": 448.6068092821267,
+        "cash": "5.11810591868812e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 156,
+        "share": 0.957745616763813
+      },
+      {
+        "t": 502.0997599002679,
+        "cash": "1.45975740686582e5",
+        "income": "8.531465148925783e3",
+        "grillMaster": 160,
+        "share": 0.9622011245429514
+      },
+      {
+        "t": 564.3283699363468,
+        "cash": "3.59939604699345e5",
+        "income": "1.4528377532958978e4",
+        "grillMaster": 160,
+        "share": 0.9761846405613167
+      },
+      {
+        "t": 631.02714380752,
+        "cash": "7.66291111897912e5",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 164,
+        "share": 0.9799321229829417
+      },
+      {
+        "t": 710.1517756023259,
+        "cash": "1.173110853600898e6",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 169,
+        "share": 0.9789491562094906
+      },
+      {
+        "t": 796.0702141514098,
+        "cash": "8.6993421771747e5",
+        "income": "2.33470580220223e4",
+        "grillMaster": 170,
+        "share": 0.9828069333126237
+      },
+      {
+        "t": 892.5973918124334,
+        "cash": "1.59022684600432e6",
+        "income": "2.8173132240772296e4",
+        "grillMaster": 175,
+        "share": 0.9851559060588357
+      },
+      {
+        "t": 1000.3111906054229,
+        "cash": "1.93708126327041e2",
+        "income": "0e0",
+        "grillMaster": 39,
+        "share": 0
+      },
+      {
+        "t": 1123.3875843294784,
+        "cash": "2.96577948231118e4",
+        "income": "9.435e0",
+        "grillMaster": 112,
+        "share": 0.027900082675877125
+      },
+      {
+        "t": 1259.3031493625974,
+        "cash": "4.89139230449943e4",
+        "income": "2.8357294921875e3",
+        "grillMaster": 140,
+        "share": 0.8530465173778965
+      },
+      {
+        "t": 1414.6537129950261,
+        "cash": "5.1210510063429e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 155,
+        "share": 0.919854590112672
+      },
+      {
+        "t": 1585.5708562792,
+        "cash": "8.60487961041722e5",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 162,
+        "share": 0.9612415926192308
+      },
+      {
+        "t": 1782.604095457481,
+        "cash": "1.042487648162527e6",
+        "income": "2.8173132240772296e4",
+        "grillMaster": 170,
+        "share": 0.9717040176127263
+      },
+      {
+        "t": 1996.1091287525235,
+        "cash": "2.17512287486575e5",
+        "income": "3.3410590776801143e4",
+        "grillMaster": 180,
+        "share": 0.97425688927109
+      },
+      {
+        "t": 2239.2885920676968,
+        "cash": "1.47774040306844e4",
+        "income": "2.55e0",
+        "grillMaster": 102,
+        "share": 0.0042296896353405085
+      },
+      {
+        "t": 2513.247683374834,
+        "cash": "4.08438550332128e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 151,
+        "share": 0.8576539480790966
+      },
+      {
+        "t": 2823.3806697983086,
+        "cash": "1.172426941203708e6",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 169,
+        "share": 0.9208099304072477
+      },
+      {
+        "t": 3162.903420029028,
+        "cash": "1.063340347483794e6",
+        "income": "3.5697816576361663e4",
+        "grillMaster": 180,
+        "share": 0.9525227872328756
+      },
+      {
+        "t": 3553.005581481923,
+        "cash": "2.68765220771872e6",
+        "income": "4.550455020368104e4",
+        "grillMaster": 191,
+        "share": 0.9599426494681513
+      },
+      {
+        "t": 3982.891091448331,
+        "cash": "1.31709483671299e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 135,
+        "share": 0.48786801662143475
+      },
+      {
+        "t": 4470.490911270497,
+        "cash": "4.63545143155368e5",
+        "income": "2.063239127397542e4",
+        "grillMaster": 170,
+        "share": 0.8668104087448021
+      },
+      {
+        "t": 5014.395483108096,
+        "cash": "2.24979223446261e6",
+        "income": "4.550455020368104e4",
+        "grillMaster": 186,
+        "share": 0.9244201041964836
+      },
+      {
+        "t": 5625.708867051879,
+        "cash": "2.33646340223716e6",
+        "income": "4.641464120775465e4",
+        "grillMaster": 202,
+        "share": 0.9221638156438794
+      },
+      {
+        "t": 5976.229678392428,
+        "cash": "6.382843088951e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568630307277726
+      }
+    ],
+    "stats": {
+      "decisions": 5489,
+      "purchases": {
+        "grill-master": 765,
+        "bun-tray": 480,
+        "condiment-station": 420,
+        "second-griddle": 330,
+        "tea-urn": 280
+      },
+      "clicks": 47809,
+      "endTime": 5976.229678392428,
+      "stoppedEarly": null,
+      "refusedClicks": 0,
+      "formulas": {
+        "items": {
+          "count": 1510,
+          "of": 1
+        },
+        "grillMaster": {
+          "count": 765,
+          "of": 1
+        },
+        "milestones": {
+          "count": 226,
+          "of": 1
+        },
+        "clickCap": {
+          "count": 1,
+          "of": 1
+        },
+        "signatureEffects": {
+          "count": 5,
+          "of": 5
+        }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9857100292350452,
+          "secondsHeld": 600,
+          "dominance": 0.8571002923504526,
+          "startDividendPct": 0.0542840116940181,
+          "dominanceBonus": 0.4285501461752263
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9805125262402079,
+          "secondsHeld": 600,
+          "dominance": 0.8051252624020793,
+          "startDividendPct": 0.05220501049608317,
+          "dominanceBonus": 0.40256263120103963
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.961769840950343,
+          "secondsHeld": 600,
+          "dominance": 0.6176984095034305,
+          "startDividendPct": 0.04470793638013722,
+          "dominanceBonus": 0.30884920475171523
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568630307277726,
+          "secondsHeld": 0,
+          "dominance": 0.06863030727772607,
+          "startDividendPct": 0.022745212291109044,
+          "dominanceBonus": 0.03431515363886303
+        }
+      ],
+      "events": {
+        "started": 22,
+        "countered": 22,
+        "byId": {
+          "rain-shower": 10,
+          "fish-friday-rush": 8,
+          "free-mushy-peas": 4
+        }
+      }
+    },
+    "targets": [
+      {
+        "id": "first-location-win",
+        "description": "Time from start to the first location won",
+        "type": "range",
+        "unit": "s",
+        "nominal": {
+          "min": 300,
+          "max": 900
+        },
+        "effective": {
+          "min": 270,
+          "max": 990
+        },
+        "status": "pass",
+        "actual": 376.77142330252,
+        "detail": ""
+      },
+      {
+        "id": "first-region-complete",
+        "description": "Time from start to the final location of region 1 won",
+        "type": "range",
+        "unit": "s",
+        "nominal": {
+          "min": 3600,
+          "max": 10800
+        },
+        "effective": {
+          "min": 3240,
+          "max": 11880
+        },
+        "status": "pass",
+        "actual": 5976.229678392428,
+        "detail": ""
+      },
+      {
+        "id": "stall-ratio",
+        "description": "Each stage duration over the previous comparable stage",
+        "type": "ratioLimit",
+        "unit": "ratio",
+        "nominal": {
+          "max": 3
+        },
+        "effective": {
+          "max": 3.3
+        },
+        "status": "pass",
+        "actual": 2.1887824492131305,
+        "detail": ""
+      },
+      {
+        "id": "dividend-band",
+        "description": "Dividend share of income across every location of a region except its first and last (D21)",
+        "type": "band",
+        "unit": "fraction",
+        "nominal": {
+          "min": 0.1,
+          "max": 0.4
+        },
+        "effective": {
+          "min": 0.09,
+          "max": 0.44
+        },
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "no-stall",
+        "description": "The run finishes within --max-sim-days",
+        "type": "check",
+        "unit": "n/a",
+        "nominal": {},
+        "effective": {},
+        "status": "pass",
+        "actual": null,
+        "detail": ""
+      },
+      {
+        "id": "income-curve",
+        "description": "Income per second is finite and non-decreasing within each location to the horizon (it restarts at each Move on and is read before timed event effects), every Epic 2 formula is exercised, and the first purchase comes in time (placeholder bounds)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {
+          "max": 60
+        },
+        "effective": {
+          "max": 66
+        },
+        "status": "pass",
+        "actual": 0.625,
+        "detail": ""
+      },
+      {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "move-on-delay",
+        "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
+        "type": "ratioLimit",
+        "unit": "ratio",
+        "nominal": {
+          "min": 0.9
+        },
+        "effective": {
+          "min": 0.81
+        },
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      }
+    ],
+    "reasons": [],
+    "failures": [],
+    "verdict": "pass"
+  },
+  {
+    "reportVersion": 2,
+    "meta": {
+      "gameVersion": "0.0.0",
+      "configHash": "4308ae6e42ec8719",
+      "node": "v26.14.0",
+      "seed": 5,
+      "profile": "activeHeld",
+      "phase": 1,
+      "maxSimDays": 14,
+      "phaseExit": false
+    },
+    "stages": [
+      {
+        "kind": "firstPurchase",
+        "id": "grill-master",
+        "reachedAtSec": 0.625,
+        "durationSec": 0.625,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.1",
+        "reachedAtSec": 376.7442194866327,
+        "durationSec": 376.7442194866327,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.2",
+        "reachedAtSec": 1513.5547825152337,
+        "durationSec": 536.810563028601,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.3",
+        "reachedAtSec": 3137.313909481394,
+        "durationSec": 1023.7591269661607,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 5976.660932575733,
+        "durationSec": 2239.3470230943385,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 5976.660932575733,
+        "durationSec": 5976.660932575733,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "incomeCurve",
+        "id": "income-curve",
+        "reachedAtSec": 5976.660932575733,
+        "durationSec": 5976.660932575733,
+        "ratioToPrevious": null
+      }
+    ],
+    "stageStatus": [
+      {
+        "kind": "firstPurchase",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "incomeCurve",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "location",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "region",
+        "status": "reached",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "dividend",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "moveOn",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": true
+      },
+      {
+        "kind": "milestone1000",
+        "status": "not-yet-available",
+        "requiredAtPhase1Exit": false
+      }
+    ],
+    "samples": [
+      {
+        "t": 0,
+        "cash": "1e1",
+        "income": "0e0",
+        "grillMaster": 0,
+        "share": 0
+      },
+      {
+        "t": 1.9625000000000001,
+        "cash": "1.5e1",
+        "income": "0e0",
+        "grillMaster": 1,
+        "share": 0
+      },
+      {
+        "t": 2.0875000000000004,
+        "cash": "1.65e1",
+        "income": "0e0",
+        "grillMaster": 1,
+        "share": 0
+      },
+      {
+        "t": 3.1327187500000004,
+        "cash": "1.845e1",
+        "income": "0e0",
+        "grillMaster": 2,
+        "share": 0
+      },
+      {
+        "t": 3.9876760000000004,
+        "cash": "1.62765e1",
+        "income": "0e0",
+        "grillMaster": 3,
+        "share": 0
+      },
+      {
+        "t": 4.915221214583334,
+        "cash": "2.1400855e1",
+        "income": "0e0",
+        "grillMaster": 4,
+        "share": 0
+      },
+      {
+        "t": 5.604484111386905,
+        "cash": "1.923891485e1",
+        "income": "0e0",
+        "grillMaster": 5,
+        "share": 0
+      },
+      {
+        "t": 5.729484111386905,
+        "cash": "2.273891485e1",
+        "income": "0e0",
+        "grillMaster": 5,
+        "share": 0
+      },
+      {
+        "t": 6.379806498519249,
+        "cash": "2.57006388895e1",
+        "income": "0e0",
+        "grillMaster": 6,
+        "share": 0
+      },
+      {
+        "t": 7.085279791169569,
+        "cash": "2.5689683611765e1",
+        "income": "0e0",
+        "grillMaster": 7,
+        "share": 0
+      },
+      {
+        "t": 8.297405558791658,
+        "cash": "2.83301687671097e1",
+        "income": "0e0",
+        "grillMaster": 9,
+        "share": 0
+      },
+      {
+        "t": 9.243204399660083,
+        "cash": "2.56210102214639e1",
+        "income": "0e0",
+        "grillMaster": 11,
+        "share": 0
+      },
+      {
+        "t": 10.256534965436684,
+        "cash": "4.0890357102554e1",
+        "income": "0e0",
+        "grillMaster": 13,
+        "share": 0
+      },
+      {
+        "t": 11.221265454282356,
+        "cash": "3.79396698467141e1",
+        "income": "0e0",
+        "grillMaster": 15,
+        "share": 0
+      },
+      {
+        "t": 12.72600532319613,
+        "cash": "4.55145123430282e1",
+        "income": "0e0",
+        "grillMaster": 18,
+        "share": 0
+      },
+      {
+        "t": 14.248495804124493,
+        "cash": "7.01785982442402e1",
+        "income": "0e0",
+        "grillMaster": 21,
+        "share": 0
+      },
+      {
+        "t": 15.982021489905678,
+        "cash": "7.25456842593803e1",
+        "income": "0e0",
+        "grillMaster": 25,
+        "share": 0
+      },
+      {
+        "t": 18.112813454371274,
+        "cash": "1.00927060882103e2",
+        "income": "0e0",
+        "grillMaster": 29,
+        "share": 0
+      },
+      {
+        "t": 20.074529385200442,
+        "cash": "1.42553311594036e2",
+        "income": "0e0",
+        "grillMaster": 33,
+        "share": 0
+      },
+      {
+        "t": 22.471513428655502,
+        "cash": "2.17782719627951e2",
+        "income": "0e0",
+        "grillMaster": 37,
+        "share": 0
+      },
+      {
+        "t": 25.378511751098287,
+        "cash": "2.94951951137557e2",
+        "income": "0e0",
+        "grillMaster": 42,
+        "share": 0
+      },
+      {
+        "t": 28.843063631270663,
+        "cash": "3.67583429070189e2",
+        "income": "0e0",
+        "grillMaster": 47,
+        "share": 0
+      },
+      {
+        "t": 31.82317937836663,
+        "cash": "4.47373279623454e2",
+        "income": "0e0",
+        "grillMaster": 51,
+        "share": 0
+      },
+      {
+        "t": 36.10630500356198,
+        "cash": "6.33782123585977e2",
+        "income": "0e0",
+        "grillMaster": 56,
+        "share": 0
+      },
+      {
+        "t": 40.20487495674148,
+        "cash": "8.96264806383415e2",
+        "income": "0e0",
+        "grillMaster": 60,
+        "share": 0
+      },
+      {
+        "t": 45.53813838706545,
+        "cash": "1.23450462168084e3",
+        "income": "0e0",
+        "grillMaster": 65,
+        "share": 0
+      },
+      {
+        "t": 51.008218864363755,
+        "cash": "1.66019571612218e3",
+        "income": "0e0",
+        "grillMaster": 69,
+        "share": 0
+      },
+      {
+        "t": 56.36870458945133,
+        "cash": "1.92522766473317e3",
+        "income": "0e0",
+        "grillMaster": 73,
+        "share": 0
+      },
+      {
+        "t": 63.20417162855917,
+        "cash": "2.78659589460693e3",
+        "income": "0e0",
+        "grillMaster": 77,
+        "share": 0
+      },
+      {
+        "t": 70.82737283632447,
+        "cash": "3.74108518806235e3",
+        "income": "2.5e0",
+        "grillMaster": 81,
+        "share": 0.022334268021254135
+      },
+      {
+        "t": 81.46768071317115,
+        "cash": "4.8794795363602e3",
+        "income": "2.5e0",
+        "grillMaster": 86,
+        "share": 0.020805722050661068
+      },
+      {
+        "t": 89.56304136299129,
+        "cash": "6.1077534881468e3",
+        "income": "2.5e0",
+        "grillMaster": 89,
+        "share": 0.019794175317716507
+      },
+      {
+        "t": 100.09389338828181,
+        "cash": "7.87904473570455e3",
+        "income": "2.5e0",
+        "grillMaster": 93,
+        "share": 0.018637197335761725
+      },
+      {
+        "t": 113.41952359394203,
+        "cash": "1.08114261191645e4",
+        "income": "2.5e0",
+        "grillMaster": 97,
+        "share": 0.01738188205752991
+      },
+      {
+        "t": 125.9004831920778,
+        "cash": "1.59400388538045e4",
+        "income": "2.55e0",
+        "grillMaster": 102,
+        "share": 0.016697196681369424
+      },
+      {
+        "t": 142.21970235756336,
+        "cash": "2.55462843053115e4",
+        "income": "9.435e0",
+        "grillMaster": 110,
+        "share": 0.05522749347036749
+      },
+      {
+        "t": 160.42078057438965,
+        "cash": "4.11809997690383e4",
+        "income": "9.435e0",
+        "grillMaster": 117,
+        "share": 0.05157349387734163
+      },
+      {
+        "t": 180.58666888463588,
+        "cash": "6.14593685795749e4",
+        "income": "8.4245625e1",
+        "grillMaster": 123,
+        "share": 0.3112606233772807
+      },
+      {
+        "t": 201.70599307177295,
+        "cash": "8.65928696131651e4",
+        "income": "8.4245625e1",
+        "grillMaster": 128,
+        "share": 0.29702748471120627
+      },
+      {
+        "t": 226.86649569338255,
+        "cash": "1.049970969546629e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 131,
+        "share": 0.8889715454424643
+      },
+      {
+        "t": 251.73936227409794,
+        "cash": "1.32359082304851e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 136,
+        "share": 0.8826229717664069
+      },
+      {
+        "t": 282.57901383369204,
+        "cash": "4.84566466740527e4",
+        "income": "2.8357294921875e3",
+        "grillMaster": 140,
+        "share": 0.9206890498649298
+      },
+      {
+        "t": 316.79468346535685,
+        "cash": "1.84924100887795e5",
+        "income": "3.9414184570312503e3",
+        "grillMaster": 144,
+        "share": 0.9378499683020854
+      },
+      {
+        "t": 356.95354729912333,
+        "cash": "1.8951692092683e5",
+        "income": "3.9414184570312503e3",
+        "grillMaster": 149,
+        "share": 0.933755011890913
+      },
+      {
+        "t": 399.6561032612726,
+        "cash": "4.13144910458283e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 151,
+        "share": 0.960164289464222
+      },
+      {
+        "t": 448.58663843513784,
+        "cash": "5.14339025819108e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 156,
+        "share": 0.9577465630524871
+      },
+      {
+        "t": 502.0672660504938,
+        "cash": "1.49989003254703e5",
+        "income": "8.531465148925783e3",
+        "grillMaster": 160,
+        "share": 0.962202287190563
+      },
+      {
+        "t": 564.1680265843611,
+        "cash": "3.55369547885169e5",
+        "income": "1.4528377532958978e4",
+        "grillMaster": 160,
+        "share": 0.976187702820157
+      },
+      {
+        "t": 631.0824721635593,
+        "cash": "7.70635965641291e5",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 164,
+        "share": 0.9799313791134927
+      },
+      {
+        "t": 709.8998207511668,
+        "cash": "1.179079632278068e6",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 169,
+        "share": 0.9789520429533355
+      },
+      {
+        "t": 795.70048959559,
+        "cash": "8.64159141360828e5",
+        "income": "2.33470580220223e4",
+        "grillMaster": 170,
+        "share": 0.9828097357058923
+      },
+      {
+        "t": 892.339771815296,
+        "cash": "1.59656619091396e6",
+        "income": "2.8173132240772296e4",
+        "grillMaster": 175,
+        "share": 0.9851572463807315
+      },
+      {
+        "t": 1000.2839867895356,
+        "cash": "2.33747188827041e2",
+        "income": "0e0",
+        "grillMaster": 39,
+        "share": 0
+      },
+      {
+        "t": 1123.2351757333663,
+        "cash": "2.80651383544569e4",
+        "income": "9.435e0",
+        "grillMaster": 112,
+        "share": 0.027913959294079433
+      },
+      {
+        "t": 1259.0925747574477,
+        "cash": "4.47849399393584e4",
+        "income": "2.8357294921875e3",
+        "grillMaster": 140,
+        "share": 0.8530946659597728
+      },
+      {
+        "t": 1414.5251368543238,
+        "cash": "5.01921418497953e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 155,
+        "share": 0.919863554924778
+      },
+      {
+        "t": 1585.8897350010923,
+        "cash": "8.67358813635264e5",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 162,
+        "share": 0.9612322340740871
+      },
+      {
+        "t": 1782.8011819373335,
+        "cash": "1.040320782753164e6",
+        "income": "2.8173132240772296e4",
+        "grillMaster": 170,
+        "share": 0.9717013181342138
+      },
+      {
+        "t": 1996.4202766811768,
+        "cash": "2.31073277246239e5",
+        "income": "3.3410590776801143e4",
+        "grillMaster": 180,
+        "share": 0.9742546372610639
+      },
+      {
+        "t": 2239.331245546193,
+        "cash": "1.47774127336183e4",
+        "income": "2.55e0",
+        "grillMaster": 102,
+        "share": 0.0042296703918258795
+      },
+      {
+        "t": 2513.21873410918,
+        "cash": "4.09378973979473e5",
+        "income": "7.174598693847659e3",
+        "grillMaster": 151,
+        "share": 0.8576656675016795
+      },
+      {
+        "t": 2818.841460181069,
+        "cash": "7.86610592552802e5",
+        "income": "1.8195247650146478e4",
+        "grillMaster": 169,
+        "share": 0.9209966240923966
+      },
+      {
+        "t": 3163.518707946753,
+        "cash": "1.066436135247547e6",
+        "income": "3.5697816576361663e4",
+        "grillMaster": 180,
+        "share": 0.952516356052662
+      },
+      {
+        "t": 3549.519308732767,
+        "cash": "1.78102520051359e6",
+        "income": "4.550455020368104e4",
+        "grillMaster": 191,
+        "share": 0.9599571529602143
+      },
+      {
+        "t": 3983.5083047283897,
+        "cash": "1.31702565423256e5",
+        "income": "1.7145263671875e3",
+        "grillMaster": 135,
+        "share": 0.4878667323535715
+      },
+      {
+        "t": 4470.930870710011,
+        "cash": "4.73739442758489e5",
+        "income": "2.063239127397542e4",
+        "grillMaster": 170,
+        "share": 0.8668209954946807
+      },
+      {
+        "t": 5015.333244020574,
+        "cash": "2.25510891687039e6",
+        "income": "4.550455020368104e4",
+        "grillMaster": 186,
+        "share": 0.9244167172126082
+      },
+      {
+        "t": 5626.235184225944,
+        "cash": "2.29472919232146e6",
+        "income": "4.641464120775465e4",
+        "grillMaster": 202,
+        "share": 0.9221640835246161
+      },
+      {
+        "t": 5976.660932575733,
+        "cash": "6.17035390256e3",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568631873150176
+      }
+    ],
+    "stats": {
+      "decisions": 5496,
+      "purchases": {
+        "grill-master": 765,
+        "bun-tray": 480,
+        "condiment-station": 420,
+        "second-griddle": 330,
+        "tea-urn": 280
+      },
+      "clicks": 47813,
+      "endTime": 5976.660932575733,
+      "stoppedEarly": null,
+      "refusedClicks": 0,
+      "formulas": {
+        "items": {
+          "count": 1510,
+          "of": 1
+        },
+        "grillMaster": {
+          "count": 765,
+          "of": 1
+        },
+        "milestones": {
+          "count": 226,
+          "of": 1
+        },
+        "clickCap": {
+          "count": 1,
+          "of": 1
+        },
+        "signatureEffects": {
+          "count": 5,
+          "of": 5
+        }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9857115753167509,
+          "secondsHeld": 600,
+          "dominance": 0.8571157531675092,
+          "startDividendPct": 0.05428463012670036,
+          "dominanceBonus": 0.4285578765837546
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9805114373212422,
+          "secondsHeld": 599.9999999999998,
+          "dominance": 0.8051143732124224,
+          "startDividendPct": 0.052204574928496894,
+          "dominanceBonus": 0.4025571866062112
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9617605258977255,
+          "secondsHeld": 600,
+          "dominance": 0.6176052589772557,
+          "startDividendPct": 0.044704210359090224,
+          "dominanceBonus": 0.30880262948862786
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568631873150176,
+          "secondsHeld": 0,
+          "dominance": 0.06863187315017666,
+          "startDividendPct": 0.022745274926007066,
+          "dominanceBonus": 0.03431593657508833
+        }
+      ],
+      "events": {
+        "started": 24,
+        "countered": 24,
+        "byId": {
+          "free-mushy-peas": 10,
+          "rain-shower": 9,
+          "fish-friday-rush": 5
+        }
+      }
+    },
+    "targets": [
+      {
+        "id": "first-location-win",
+        "description": "Time from start to the first location won",
+        "type": "range",
+        "unit": "s",
+        "nominal": {
+          "min": 300,
+          "max": 900
+        },
+        "effective": {
+          "min": 270,
+          "max": 990
+        },
+        "status": "pass",
+        "actual": 376.7442194866327,
+        "detail": ""
+      },
+      {
+        "id": "first-region-complete",
+        "description": "Time from start to the final location of region 1 won",
+        "type": "range",
+        "unit": "s",
+        "nominal": {
+          "min": 3600,
+          "max": 10800
+        },
+        "effective": {
+          "min": 3240,
+          "max": 11880
+        },
+        "status": "pass",
+        "actual": 5976.660932575733,
+        "detail": ""
+      },
+      {
+        "id": "stall-ratio",
+        "description": "Each stage duration over the previous comparable stage",
+        "type": "ratioLimit",
+        "unit": "ratio",
+        "nominal": {
+          "max": 3
+        },
+        "effective": {
+          "max": 3.3
+        },
+        "status": "pass",
+        "actual": 2.1873768585882973,
+        "detail": ""
+      },
+      {
+        "id": "dividend-band",
+        "description": "Dividend share of income across every location of a region except its first and last (D21)",
+        "type": "band",
+        "unit": "fraction",
+        "nominal": {
+          "min": 0.1,
+          "max": 0.4
+        },
+        "effective": {
+          "min": 0.09,
+          "max": 0.44
+        },
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "no-stall",
+        "description": "The run finishes within --max-sim-days",
+        "type": "check",
+        "unit": "n/a",
+        "nominal": {},
+        "effective": {},
+        "status": "pass",
+        "actual": null,
+        "detail": ""
+      },
+      {
+        "id": "income-curve",
+        "description": "Income per second is finite and non-decreasing within each location to the horizon (it restarts at each Move on and is read before timed event effects), every Epic 2 formula is exercised, and the first purchase comes in time (placeholder bounds)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {
+          "max": 60
+        },
+        "effective": {
+          "max": 66
+        },
+        "status": "pass",
+        "actual": 0.625,
+        "detail": ""
+      },
+      {
+        "id": "milestone-1000-reachable",
+        "description": "Bun Tray reaches level 1000 in a late location of a long multi-location run (R-02)",
+        "type": "check",
+        "unit": "s",
+        "nominal": {},
+        "effective": {},
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      },
+      {
+        "id": "move-on-delay",
+        "description": "Region 1 time with a wait of DOMINANCE_TIME_CAP at each win over the time with none (waiting may finish at most 10% faster)",
+        "type": "ratioLimit",
+        "unit": "ratio",
+        "nominal": {
+          "min": 0.9
+        },
+        "effective": {
+          "min": 0.81
+        },
+        "status": "not-yet-available",
+        "actual": null,
+        "detail": "no producer for this stage yet"
+      }
+    ],
+    "reasons": [],
+    "failures": [],
+    "verdict": "pass"
   }
 ]
