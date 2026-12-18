@@ -2,7 +2,7 @@
 // on Windows and Linux and can be tested without `make` or `sh`.
 // Build gates the rest; smoke, e2e and the harness all run so one run shows every failure.
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, rmSync } from 'node:fs'
+import { appendFileSync, mkdirSync, rmSync } from 'node:fs'
 import { ciSimArgs } from './ci-sim-args.mjs'
 
 // shell on Windows because npm is npm.cmd there; arguments are fixed literals.
@@ -28,12 +28,17 @@ if (rc === 0) {
 
   // Information only, never gates: exit 1 still wrote a report worth comparing; 2 and 3 did not.
   if (simRc <= 1) {
-    const compareRc = run('node', [
-      'src/sim/cli.ts',
-      'compare',
-      'tests/fixtures/reports/phase1.json',
-      'reports/report.json',
-    ])
+    // Captured so the table can go to the job summary as well as the log; stderr stays live.
+    const compare = spawnSync(
+      'node',
+      ['src/sim/cli.ts', 'compare', 'tests/fixtures/reports/phase1.json', 'reports/report.json'],
+      { stdio: ['inherit', 'pipe', 'inherit'], encoding: 'utf8', shell: process.platform === 'win32' },
+    )
+    const compareRc = compare.status ?? 1
+    const table = compare.stdout ?? ''
+    process.stdout.write(table)
+    if (compareRc === 0 && table !== '' && process.env.GITHUB_STEP_SUMMARY)
+      appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n## Comparison with the golden report\n\n${table}\n`)
     if (compareRc !== 0) console.warn(`compare exited ${compareRc}; the golden report may be missing or invalid`)
   }
 }

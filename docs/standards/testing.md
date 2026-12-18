@@ -46,6 +46,8 @@ The golden balance report is a snapshot; regenerate it after an accepted balance
 The CI arguments live in `scripts/ci-sim-args.mjs`; `scripts/integration.mjs` and the golden test use it, and a test fails if this paragraph stops matching it.
 `make unit` compares the golden with a fresh run: decisions, clicks, last-sample income, first purchase, each target's status and `actual`, and the verdict, as well as the config hash. Pacing drift with an unchanged config fails there.
 
+In CI, `make integration` also prints the `compare` table against the golden to the log and appends it to the job summary under "Comparison with the golden report". It is information only and never gates.
+
 ## What the Phase 1 integration gate asserts today
 
 The harness step of `make integration` runs the `idle`, `active` and `baseline` profiles and fails on:
