@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toNumber } from '../big/index.ts'
+import { fromNumber, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError, createCore } from '../index.ts'
@@ -144,6 +144,36 @@ describe('an event ending early', () => {
     expect(state.revision).toBeGreaterThan(s.revision)
   })
 
+  it('raises the goal when a purchase mid-event lifts income, so more clicks are still needed', () => {
+    const core = build(rival)
+    const s = active(core)
+    const bought = core.apply(deepFreeze({ ...s, cash: fromNumber(1e30) }), { type: 'buy', item: 'bun-tray' })
+    expect(bought.activeEvent).not.toBeNull()
+    const { clicks } = tapUntilEnd(core, bought)
+    expect(clicks).toBe(Math.ceil(goal(core, bought) / perClick(core, bought)))
+    expect(clicks).toBeGreaterThan(Math.ceil(goal(core, s) / perClick(core, s)))
+  })
+
+  it('clears the counter at Move on, so the next event starts from zero', () => {
+    const base = tinyConfig()
+    const region = base.regions[0]!
+    const second = { ...region.locations[0]!, id: 'church-hall', name: 'Church Hall' }
+    const core = createCore({
+      ...base,
+      events: [rival],
+      regions: [{ ...region, locations: [...region.locations, second] }],
+    })
+    const filled = tap(core, tap(core, active(core)))
+    expect(counter(filled)).toBeGreaterThan(0)
+    const won = deepFreeze({ ...filled, win: { heldSince: filled.time, peakShare: 1 } })
+    const moved = core.apply(won, { type: 'moveOn' })
+    expect(moved.activeEvent).toBeNull()
+    const open = advance(core, moved, 0)
+    const next = advance(core, open, open.boundaries.find((b) => b.kind === 'eventStart')!.at - open.time + 0.001)
+    expect(next.activeEvent).not.toBeNull()
+    expect(counter(next)).toBe(0)
+  })
+
   it('draws the next gap on the next step, as a natural end does', () => {
     const core = build(rival)
     const { state } = tapUntilEnd(core, active(core))
@@ -172,7 +202,7 @@ describe('an event ending early', () => {
     expect(countered(again)).toHaveLength(1)
   })
 
-  it('raises the rival income back the moment a Fish Friday is countered', () => {
+  it('returns the rival income to normal the moment a Fish Friday is countered', () => {
     const core = build(rival)
     const s = active(core)
     const during = toNumber(core.rival.income(s))
@@ -180,7 +210,7 @@ describe('an event ending early', () => {
     expect(toNumber(core.rival.income(state))).toBeCloseTo(during / 1.5, 9)
   })
 
-  it('wins the location on the same revision when the end lifts share past the threshold', () => {
+  it('records the win on the click that ends the event, when the end lifts share past the threshold', () => {
     const base = tinyConfig()
     const balance = { ...base.balance, RIVAL_REGION_BASE: 20, RIVAL_LIMIT_RATIO: 1000, RIVAL_GROWTH: 0 }
     const core = createCore({ ...base, events: [rival], balance })
