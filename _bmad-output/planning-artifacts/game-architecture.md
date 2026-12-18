@@ -193,13 +193,16 @@ const core = createCore(config)             // closure over the validated config
 core.step(state, dt, rng): GameState        // seed signature, config closed over
 core.apply(state, action): GameState        // buy, click, moveOn, ascend, claim, ...
 core.applyResult(state, action): { state, result }   // same, plus why a buy changed nothing: 'ok' | 'insufficient' | 'unknown' | 'capped'
-core.derive(state, ctx): Derived            // income/s, share, costs; pure, memoised
+core.derive(state, ctx): Derived            // income/s, costs; pure, memoised
+core.rival.income(state): Big               // rival income now, closed form of state.time - state.arrivedAt
+core.rival.share(state, ctx): number        // yours / (yours + rival), 0 when both are 0; pure, not memoised
 core.settleOffline(state, away): { state, summary }   // closed form, no RNG
 ```
 
 - `apply` takes no `rng` today. An action that draws randomness adds the parameter, with the story that needs it (none does yet).
 - `GameState` is plain data (no classes, no functions, no `Date`), `Big` fields included. Transitions return new objects and share unchanged subtrees. At 10 Hz with about 20 items this costs nothing; the harness does not step at 10 Hz (§13).
 - **Grill Master and clicks.** `state.grillMaster` (level) and `state.clicks` (counted clicks) are plain numbers, separate from `owned`. Grill Master is bought with `{ type: 'buy', item: 'grill-master' }`, an id reserved in config validation and priced in `derive().itemCosts` like any item. `derive().clickValue` follows the GDD formula; `apply({ type: 'click' })` pays it. Until Story 2.3 every click counts.
+- **Rival and share (Story 4.1).** `state.region` and `state.location` (0-based indexes into the config) and `state.arrivedAt` (simulation time of arrival) place the player; they are plain data. Rival income and share vary with `state.time`, not with the revision, so they live in `core.rival` (`src/core/rival/`), outside the memoised `Derived`. `core.rival.base(region, location)`, `limit` and `growth` read `RIVAL_*` and the location's `rivalGrowthScale` from config; `RIVAL_LIMIT` is `RIVAL_BASE * RIVAL_LIMIT_RATIO` per location. Rival seconds are `max(0, time - arrivedAt)`; Epic 6 credits offline rival time by moving `arrivedAt` back, Story 4.4's Move on sets all three fields. Income is a `Big` (region steps pass a double), share a plain number in [0, 1].
 - **Derived values are never stored.** `derive` recomputes income, share and costs from state, memoised on a per-state revision counter that purchases, milestones and boost changes bump. The same function serves UI, bot and tests, so they cannot disagree.
 - **Events for the outside world** (audio hooks, toasts, achievement pop-ups) go to `state.outbox: GameEvent[]`, which is transient, excluded from saves, and drained by `runtime` via `drainOutbox(state)`. The pure signature is preserved and the hooks that Phase 5 audio needs exist from day one.
 - **All time is simulation time.** The core never reads a clock. `state.time` (seconds) advances only through `step`. Timers (customers, events, boosts, cooldowns) are stored as absolute simulation times.
@@ -321,6 +324,8 @@ The GDD targets (D14: 60 fps over 10 minutes active on a mid-range phone browser
 **Equivalence test:** `settleOffline` agrees with running `step` over the same duration with purchases disabled, rival time scaled and attention off, within a relative error of 1e-9 on cash and share. That proves the shortcut is the same game, not a different one.
 
 ### 8.2 Closed form of the rival
+
+Implemented in `src/core/rival/rival.ts` (Story 4.1) as `BASE * (1 + (RIVAL_LIMIT_RATIO - 1) * -expm1(-GROWTH * t))`, clamped to `RIVAL_LIMIT`, which is the formula below with `GROWTH = RIVAL_GROWTH * rivalGrowthScale` and `t = max(0, time - arrivedAt)`.
 
 `rivalIncome(t) = RIVAL_BASE + (RIVAL_LIMIT - RIVAL_BASE) * (1 - exp(-RIVAL_GROWTH * t))` with `t` in rival seconds, a closed form that levels off at `RIVAL_LIMIT` (D23). Scaling `t` by `RIVAL_OFFLINE_RATE` equals scaling `RIVAL_GROWTH`, so the equivalence test in B-1 still holds. Offline, `t += rivalDt` and `share = I / (I + rivalIncome(t))` is evaluated once. With income constant, `share` can only fall, which is why offline wins cannot occur (A-1). Online, the win condition is checked at each income change (§6.2).
 
@@ -501,7 +506,7 @@ Built in Story 3.2 as `reportVersion` 2: `targets` carry `nominal`, `effective`,
   "stages": [ { "kind": "firstPurchase|incomeCurve|location|region|dividend|moveOn|milestone1000", "id": "1.2",
                 "reachedAtSec": 812.4, "durationSec": 400.1, "ratioToPrevious": null, "value": 0.23 } ],
   "stageStatus": [ { "kind": "location", "status": "reached|not-yet-available", "requiredAtPhase1Exit": true } ],
-  "samples": [ { "t", "cash": "1e12", "income": "5e3", "grillMaster": 0 } ],
+  "samples": [ { "t", "cash": "1e12", "income": "5e3", "grillMaster": 0, "share": 0.42 } ],
   "stats": { "decisions", "purchases", "clicks", "endTime", "stoppedEarly", "refusedClicks",
              "formulas": { "items": { "count": 420, "of": 1 }, "signatureEffects": { "count": 5, "of": 5 } } },
   "targets": [ { "id": "first-location-win", "description", "type": "range", "unit": "s",
@@ -514,7 +519,7 @@ Built in Story 3.2 as `reportVersion` 2: `targets` carry `nominal`, `effective`,
 }
 ```
 `ratioToPrevious` is reserved and always null today; `value` is a measured quantity a stage carries besides time (dividend share, move-on ratio). `startedAt` is left out so the determinism self-check can compare whole reports. An unbounded stall ratio (a zero-length previous stage) is reported as `Number.MAX_VALUE`, because JSON would turn `Infinity` into null.
-`samples` are logarithmically spaced (a day of play stays under about 500 points). Big values are `encodeBig` strings.
+`samples` carry `share` (market share against the current location's rival, Story 4.1; an additive field, so the version stays 2). `compare` shows the end share and the Markdown report has a Market share section. `samples` are logarithmically spaced (a day of play stays under about 500 points). Big values are `encodeBig` strings.
 `failures` lists the reasons a run is `fail` that are not a target: today, a run that stopped buying early, whatever the targets say (Story 3.1 owner decision; the run also exits 1). `reasons` lists failed targets and, in an exit run, stages not yet available; the verdict is `fail` when either list is non-empty, and the Markdown `Failures` section prints both.
 
 ### 13.6 Pass/fail and CI
