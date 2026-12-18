@@ -156,7 +156,7 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 Chippy-themed events temporarily reduce your income or share. They reward active play without punishing absent players, so none run offline.
 
 - Each counted click adds `clickValue * counterStrength` to the event's counter. The event ends when the counter reaches `counterFactor * incomePerSecond`, read as your income before any event's effect and live at the click, so the effort needed scales with Grill Master value and with your income.
-- Counter strength is `COUNTER_STRENGTH_BASE` times the Grill Master level-1000 factor `SIG_GM_COUNTER`, and is upgradeable in the Franchise tree (Sharper Tongs) **[D27, owner-confirmed 2026-12-18]**. Auto-counter is a QoL unlock from an achievement (see Meta-Progression).
+- Counter strength is `COUNTER_STRENGTH_BASE` times the Grill Master level-1000 factor `SIG_GM_COUNTER`, and is upgradeable in the Franchise tree (Sharper Tongs) **[D27; the base is owner-confirmed 2026-12-18, the Franchise hook is not]**. Auto-counter is a QoL unlock from an achievement (see Meta-Progression).
 
 | Event | Effect while active | Duration | `counterFactor` (placeholder) |
 |---|---|---|---|
@@ -732,8 +732,8 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D22 | The Phase 1 income-curve check and report-only `mixed` and `longAbsence` profiles | Balance constants; `epics.md` Stories 3.2 and 6.6 |
 | D25 | The income-curve check's non-decreasing part is judged per location: it restarts at each Move on and reads income before timed event effects (owner, 2026-12-18) | Balance constants; `epics.md` Story 4.2 |
 | D26 | Rival events: the gap from one event's end to the next start is uniform in [0.5, 1.5] x `EVENT_INTERVAL` from the `events` stream (owner, 2026-12-18); a start due while hidden is dropped and a running event is not paused; the Tea Urn moves the multiplier towards 1 by `SIG_URN_EVENT` (owner-confirmed 2026-12-18) | Rival events; `epics.md` Story 4.5 |
-| D27 | Countering: `COUNTER_STRENGTH_BASE` is 1; the goal reads your income before events, live; a counted click still pays its Cash; the Franchise tree multiplies `counterStrength` through a hook (owner-confirmed 2026-12-18) | Rival events; `epics.md` Story 4.6 |
-| D28 | Epic 4 readings confirmed: one shared `RIVAL_LIMIT_RATIO`; the retuned rival placeholders (OD1); `conquered` is an append-only list, and the final location's record is not refreshed in Phase 1; an event cuts `incomePerSecond` and not click income; CI runs `activeHeld` (owner, 2026-12-18) | Market share and the rival; Rival events; Win/Loss Conditions |
+| D27 | Countering: `COUNTER_STRENGTH_BASE` is 1; the goal reads your income before events, live; a counted click still pays its Cash; an event with a zero goal is countered by the first counted click (these four owner-confirmed 2026-12-18); the batch-counting rule and the Franchise hook through which the tree multiplies `counterStrength` were resolved from the documents, not asked | Rival events; `epics.md` Story 4.6 |
+| D28 | Epic 4 readings confirmed: one shared `RIVAL_LIMIT_RATIO`; the retuned rival placeholders (OD1); `conquered` is an append-only list, and the final location's record is not refreshed in Phase 1; an event cuts `incomePerSecond` and not click income; CI runs `activeHeld`; an exit run needs a stall ratio only on a profile that has a stall target (owner, 2026-12-18) | Market share and the rival; Rival events; Win/Loss Conditions |
 
 ### Dependencies
 
