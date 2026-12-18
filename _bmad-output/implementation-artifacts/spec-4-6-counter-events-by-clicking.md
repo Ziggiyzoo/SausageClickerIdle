@@ -42,7 +42,7 @@ context: []
 
 ## Open Questions
 
-None. Agent decisions are in Design Notes; the owner confirmed them on 2026-12-18 except the open `counterFactor` question.
+None for the build. Agent decisions are in Design Notes: the owner confirmed decisions 1, 2, 3, 6 and 8 on 2026-12-18; decisions 4, 5 and 7 were resolved from the documents or deferred. The `counterFactor` question is still open.
 
 ## Code Map
 
