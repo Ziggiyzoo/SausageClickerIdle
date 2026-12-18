@@ -104,7 +104,7 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 - **Win a location:** `share >= WIN_THRESHOLD` (95%, placeholder). The rival leaves and can never win the location back. A win happens only while the game is running (owner decision 2026-12-11), never during an offline settle. **Move on** then waits for the player.
 - **Loss:** none. There is no fail state, and no soft-lock: the rival's ceiling is finite, so growing your income always wins the location (D23). Rival events only reduce share or income temporarily, and an absent player is never punished.
 - **End of content:**
-  - Phase 1: beating Village Fête's final location grants the region-complete achievement, then shows an end-of-slice screen. The location is recorded as conquered at that moment (dominance from the share and time held so far), so it pays dividends and Shares. The player stays in it with every system running, and Move on is unavailable **[ASSUMPTION D17]**. Bulk-buy unlocks at this point, so Phase 1 players only use it after the slice ends.
+  - Phase 1: beating Village Fête's final location grants the region-complete achievement, then shows an end-of-slice screen. The location is recorded as conquered at that moment (dominance from the share and time held so far; at the win itself that is no time, so the record carries the share score alone, **[ASSUMPTION: the record is not updated as the player keeps playing; owner to confirm]**), so it pays dividends and Shares. The player stays in it with every system running, and Move on is unavailable **[ASSUMPTION D17]**. Bulk-buy unlocks at this point, so Phase 1 players only use it after the slice ends.
   - Phase 2: the same at `dimensionUnlockRegion = 3`, then the first Ascend.
   - Full game: Nationwide's final boss is the chain's owner. After it, generated regions continue without end.
 
@@ -407,7 +407,7 @@ All values are placeholders and live in the balance config. Constants defined in
 | `NIGHT_SHIFT_MAX_LEVEL` / `NIGHT_SHIFT_BASE_HOURS` / `NIGHT_SHIFT_GROWTH` | 5 / 2 / 2.5 | Night Shift level `k` costs `NIGHT_SHIFT_BASE_HOURS * 3600 * NIGHT_SHIFT_GROWTH^k * incomePerSecond` Cash (D19) |
 | `NIGHT_SHIFT_RATE_STEP` / `NIGHT_SHIFT_CAP_STEP_HOURS` | 0.05 / 1 | Offline rate and cap gained per Night Shift level (D19) |
 | `SC_SPAWN_INTERVAL` / `SC_BURNT_SHARE` / `SC_POINTS` / `SC_BURNT_PENALTY` | 0.8 s / 0.2 / 1 / 2 | Sausage Catch parameters (D19) |
-| `INCOME_CURVE_HORIZON_S` / `INCOME_CURVE_FIRST_PURCHASE_S` | 3600 / 60 | Harness income-curve check used before the rival exists (D22) |
+| `INCOME_CURVE_HORIZON_S` / `INCOME_CURVE_FIRST_PURCHASE_S` | 3600 / 60 | Harness income-curve check (D22). A harness run lasts until the slice ends (region 1 complete) and at least this long, within `--max-sim-days` |
 | `HARNESS_MAX_JUMP` | 5 s | Longest bot jump while customers or rival events are possible (Story 3.1) |
 | `STALL_RATIO` | 3 | A stage may take at most this many times the previous comparable stage (Story 3.2) |
 | `MILESTONE_LOOKAHEAD` | 10 levels | How near the next milestone must be for the bot to count it in a purchase's payback (Story 3.1, placeholder) |

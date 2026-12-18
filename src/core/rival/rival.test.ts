@@ -28,9 +28,9 @@ const twoRegions = (): GameConfig => {
         name: 'One',
         itemIds: items,
         locations: [
-          { id: 'l-a', name: 'A', rivalGrowthScale: 1 },
-          { id: 'l-b', name: 'B', rivalGrowthScale: 1.5 },
-          { id: 'l-c', name: 'C', rivalGrowthScale: 1.25 },
+          { id: 'l-a', name: 'A', rivalName: 'Batterside A', rivalGrowthScale: 1 },
+          { id: 'l-b', name: 'B', rivalName: 'Batterside B', rivalGrowthScale: 1.5 },
+          { id: 'l-c', name: 'C', rivalName: 'Batterside C', rivalGrowthScale: 1.25 },
         ],
       },
       {
@@ -38,8 +38,8 @@ const twoRegions = (): GameConfig => {
         name: 'Two',
         itemIds: [],
         locations: [
-          { id: 'l-d', name: 'D', rivalGrowthScale: 1 },
-          { id: 'l-e', name: 'E', rivalGrowthScale: 1 },
+          { id: 'l-d', name: 'D', rivalName: 'Batterside D', rivalGrowthScale: 1 },
+          { id: 'l-e', name: 'E', rivalName: 'Batterside E', rivalGrowthScale: 1 },
         ],
       },
     ],

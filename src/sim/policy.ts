@@ -1,21 +1,18 @@
 import { ZERO, add, div, fromNumber, gt, isFinite, lt, mul, pow, sub } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
 import { GRILL_MASTER_ID } from '../core/index.ts'
-import type { Core, DeriveContext, GameConfig, GameState } from '../core/index.ts'
+import type { Core, DeriveContext, GameState } from '../core/index.ts'
 import type { Profile } from './profiles.ts'
 
 export type Choice = { readonly item: string; readonly cost: Big }
 
 const CTX: DeriveContext = { entitlements: new Set() }
 
-// Until Story 4.4 gates regions in the core, buy would accept any item, so the bot restricts itself
-// to what a player can reach in region 1. Story 4.4 removes this.
-export const eligibleItemIds = (config: GameConfig): string[] => [GRILL_MASTER_ID, ...config.regions[0]!.itemIds]
-
-// Lowest cost / delta-income wins. A purchase's delta is what the whole economy earns per second
-// (items plus the profile's counted clicks). Where the next small milestone is within
-// MILESTONE_LOOKAHEAD levels, the bundle of levels up to it competes too, so milestone-gated items
-// are not starved by a first level that looks poor on its own.
+// Candidates are what `buy` accepts in the state's region, so the bot has no rule of its own about
+// what is reachable. Lowest cost / delta-income wins. A purchase's delta is what the whole economy
+// earns per second (items plus the profile's counted clicks). Where the next small milestone is
+// within MILESTONE_LOOKAHEAD levels, the bundle of levels up to it competes too, so milestone-gated
+// items are not starved by a first level that looks poor on its own.
 export const createPaybackPolicy = (core: Core, profile: Profile) => {
   const { config } = core
   const { ITEM_COST_GROWTH, CLICK_CAP, MILESTONE_LOOKAHEAD } = config.balance
@@ -48,7 +45,7 @@ export const createPaybackPolicy = (core: Core, profile: Profile) => {
   return (state: GameState): Choice | null => {
     const now = rate(state)
     let best: { choice: Choice; payback: Big } | null = null
-    for (const id of eligibleItemIds(config)) {
+    for (const id of core.buyable(state)) {
       const level = levelOf(state, id)
       const targets = [level + 1]
       const milestone = (Math.floor(level / smallEvery) + 1) * smallEvery

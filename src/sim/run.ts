@@ -30,7 +30,7 @@ export type RunResult = {
     refusedClicks: number
     // How often each Epic 2 formula was exercised, for the income-curve target (R-14).
     formulas: Formulas
-    // A location the bot stays in is not here.
+    // The locations the bot left, and the region's last from its win.
     conquered: readonly Conquered[]
   }
   // The run covered its whole window inside the sim-time cap.
@@ -47,6 +47,8 @@ const SAMPLES_PER_DECADE = 20
 const MAX_CLICKS_PER_BATCH = 500_000
 // Backstop against a policy that stops making progress.
 const MAX_DECISIONS = 2_000_000
+// The CLI's --max-sim-days default, for a caller that gives no cap.
+const DEFAULT_MAX_SIM_SECONDS = 14 * 86_400
 
 // Wait until the target is affordable in one jump; only pending boundaries (customers, events)
 // make the bot jump in short hops so their timers fire at their own times.
@@ -64,11 +66,13 @@ export const findFault = (core: Core, state: GameState): string | null => {
   return null
 }
 
-// `endTime` defaults to the income-curve horizon, the one Phase 1 window that exists before the
-// rival does.
+// A run lasts until the slice ends: the final location of region 1 is won, and at least
+// INCOME_CURVE_HORIZON_S has passed so the income curve is read to its horizon. `endTime` fixes the
+// window instead (tests use it for short runs).
 export type RunOptions = {
   readonly endTime?: number
   // Stop here if the run is not finished by then (--max-sim-days); the run counts as a stall.
+  // Without it a run is capped at 14 days, so one that can never end still stops.
   readonly maxSimSeconds?: number
   // Replaces the payback policy; tests use it to prove a broken bot fails the targets.
   readonly policy?: (state: GameState) => Choice | null
@@ -77,9 +81,7 @@ export type RunOptions = {
 
 export const runOne = (core: Core, profile: Profile, seed: number, options: RunOptions = {}): RunResult => {
   const { balance } = core.config
-  const wanted = options.endTime ?? balance.INCOME_CURVE_HORIZON_S
-  const endTime = Math.min(wanted, options.maxSimSeconds ?? Infinity)
-  const finished = endTime === wanted
+  const cap = options.maxSimSeconds ?? DEFAULT_MAX_SIM_SECONDS
   const maxDecisions = options.maxDecisions ?? MAX_DECISIONS
   const policy = options.policy ?? createPaybackPolicy(core, profile)
   const ctx = { entitlements: new Set<string>() }
@@ -88,6 +90,10 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   const effectiveCps = Math.min(profile.clicksPerSecond, balance.CLICK_CAP)
 
   let state = core.initialState(seed)
+  // Where the run ends if nothing stops it: a fixed window, or the horizon once the slice has ended.
+  const naturalEnd = (): number => options.endTime ?? (state.endOfSlice ? balance.INCOME_CURVE_HORIZON_S : Infinity)
+  const endAt = (): number => Math.min(naturalEnd(), cap)
+  const startedAt = state.time
   const rng = restoreRng(state.rng)
   const stages: Stage[] = []
   const samples: Sample[] = []
@@ -102,8 +108,10 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   let incomeNonDecreasing = true
   let incomeFinite = true
   let firstBought = false
-  // The location whose win has a stage, and whether Move on was refused there for good (the region's last).
+  // The location whose win has a stage, whether the region has one, and whether Move on was refused
+  // there for good (the region's last).
   let wonKey: string | null = null
+  let regionDone = false
   let stayed = false
 
   const sample = () => {
@@ -144,10 +152,22 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
         ratioToPrevious: null,
       })
     }
+    if (state.endOfSlice && !regionDone) {
+      regionDone = true
+      const at = state.win?.heldSince ?? state.time
+      stages.push({
+        kind: 'region',
+        id: `${state.region + 1}`,
+        reachedAtSec: at,
+        durationSec: at - startedAt,
+        ratioToPrevious: null,
+      })
+    }
   }
 
   // `force`: a wait cut short to land on the due time may be a hair early through float rounding.
-  const moveOnAt = (): number | null => (state.win === null || stayed ? null : state.win.heldSince + moveOnDelay)
+  const moveOnAt = (): number | null =>
+    state.win === null || stayed || state.endOfSlice ? null : state.win.heldSince + moveOnDelay
   const pressMoveOn = (force = false) => {
     const due = moveOnAt()
     if (due === null || (!force && state.time < due)) return
@@ -184,7 +204,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
 
   sample()
   let fault: string | null = null
-  while (state.time < endTime) {
+  while (state.time < endAt()) {
     if (++decisions > maxDecisions) {
       fault = 'decision limit reached without finishing'
       break
@@ -233,12 +253,12 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       }
       wait = jumpLength(wait, state.boundaries.length > 0, balance.HARNESS_MAX_JUMP)
       const due = moveOnAt()
-      const dt = Math.min(wait, endTime - state.time, due === null ? Infinity : Math.max(due - state.time, 0))
+      const dt = Math.min(wait, endAt() - state.time, due === null ? Infinity : Math.max(due - state.time, 0))
       const landsOnMoveOn = due !== null && dt === due - state.time
       // Below the float resolution of the clock a jump cannot move time; finish the run instead.
       if (state.time + dt === state.time) {
         stoppedEarly = 'jump below clock resolution'
-        advance(endTime - state.time)
+        advance(endAt() - state.time)
         fault = findFault(core, state)
         break
       }
@@ -248,27 +268,29 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     fault = findFault(core, state)
     if (fault !== null) break
   }
-  if (fault === null && state.time < endTime) {
+  if (fault === null && state.time < endAt()) {
     // Nothing left to buy or earn: let the clock run out so every run covers the same window,
     // in capped hops while boundaries are pending.
-    while (state.time < endTime) {
+    while (state.time < endAt()) {
       if (++decisions > maxDecisions) {
         fault = 'decision limit reached without finishing'
         break
       }
-      const dt = jumpLength(endTime - state.time, state.boundaries.length > 0, balance.HARNESS_MAX_JUMP)
-      advance(state.time + dt > state.time ? dt : endTime - state.time)
+      const dt = jumpLength(endAt() - state.time, state.boundaries.length > 0, balance.HARNESS_MAX_JUMP)
+      advance(state.time + dt > state.time ? dt : endAt() - state.time)
       fault = findFault(core, state)
       if (fault !== null) break
     }
   }
   if (samples[samples.length - 1]!.t !== state.time) sample()
-  if (fault === null && finished)
+  // Reached its own end, not the cap's.
+  const reachedEnd = state.time >= naturalEnd()
+  if (fault === null && reachedEnd)
     stages.push({
       kind: 'incomeCurve',
       id: 'income-curve',
-      reachedAtSec: endTime,
-      durationSec: endTime,
+      reachedAtSec: state.time,
+      durationSec: state.time,
       ratioToPrevious: null,
     })
   const bought = Object.entries(purchases)
@@ -293,7 +315,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       conquered: state.conquered,
     },
     // An early stop is a failed run (Story 3.1), so it never counts as finished.
-    finished: finished && stoppedEarly === null,
+    finished: reachedEnd && stoppedEarly === null,
     incomeFinite,
     incomeNonDecreasing,
     fault,

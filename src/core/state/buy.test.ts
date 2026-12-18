@@ -106,3 +106,82 @@ describe('Story 2.1 acceptance: buy', () => {
     )
   })
 })
+
+describe('the region gate', () => {
+  const base = tinyConfig()
+  const two = createCore({
+    ...base,
+    items: [...base.items, { id: 'onion-fryer', name: 'Onion Fryer', baseCost: 190000, baseOutput: 750 }],
+    regions: [
+      base.regions[0]!,
+      {
+        id: 'market-town',
+        name: 'Market Town',
+        itemIds: ['onion-fryer'],
+        locations: [
+          { id: 'market-square', name: 'Market Square', rivalName: 'Batterside Market Hatch', rivalGrowthScale: 1 },
+        ],
+      },
+    ],
+  })
+  const rich = (region: number): GameState => deepFreeze({ ...two.initialState(1), region, cash: fromNumber(1e12) })
+  const inRegion = (region: number) => two.config.regions[region]!.itemIds
+  const all = ['grill-master', ...two.config.items.map((i) => i.id)]
+
+  it('refuses an item outside the current region, charges nothing and reports locked', () => {
+    const s = rich(0)
+    const out = two.applyResult(s, { type: 'buy', item: 'onion-fryer' })
+    expect(out.result).toBe('locked')
+    expect(out.state).toBe(s)
+    expect(two.apply(s, { type: 'buy', item: 'onion-fryer' })).toBe(s)
+  })
+
+  it('keeps every item of the current region, and Grill Master, buyable', () => {
+    for (const region of [0, 1]) {
+      for (const item of [...inRegion(region), 'grill-master'])
+        expect(two.applyResult(rich(region), { type: 'buy', item }).result, `${region} ${item}`).toBe('ok')
+    }
+  })
+
+  it('locks the earlier region once the player is in a later one', () => {
+    expect(two.applyResult(rich(1), { type: 'buy', item: 'bun-tray' }).result).toBe('locked')
+  })
+
+  it('still reports unknown, not locked, for an id in no region of the config', () => {
+    expect(two.applyResult(rich(0), { type: 'buy', item: 'nope' }).result).toBe('unknown')
+  })
+
+  it('lists exactly what buy accepts', () => {
+    for (const region of [0, 1]) {
+      const s = rich(region)
+      expect([...two.buyable(s)].sort()).toEqual(
+        all.filter((item) => two.applyResult(s, { type: 'buy', item }).result === 'ok').sort(),
+      )
+    }
+  })
+
+  it('never buys an item outside the current region, whatever the cash and level (property)', () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom(0, 1),
+        fc.constantFrom(...all),
+        fc.double({ min: 0, max: 1e15, noNaN: true }),
+        fc.integer({ min: 0, max: 50 }),
+        (region, item, cash, level) => {
+          const s = deepFreeze({
+            ...two.initialState(1),
+            region,
+            cash: fromNumber(cash),
+            owned: Object.fromEntries(all.filter((id) => id !== 'grill-master').map((id) => [id, level])),
+          })
+          const out = two.applyResult(s, { type: 'buy', item })
+          if (item === 'grill-master' || inRegion(region).includes(item)) expect(out.result).not.toBe('locked')
+          else {
+            expect(out.result).toBe('locked')
+            expect(out.state).toBe(s)
+          }
+        },
+      ),
+    )
+  })
+})

@@ -98,7 +98,9 @@ export const tinyConfig = (): GameConfig => ({
       id: 'village-fete',
       name: 'Village Fête',
       itemIds: ['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn'],
-      locations: [{ id: 'parish-green', name: 'Parish Green', rivalGrowthScale: 1 }],
+      locations: [
+        { id: 'parish-green', name: 'Parish Green', rivalName: 'Batterside Tombola Stall', rivalGrowthScale: 1 },
+      ],
     },
   ],
 })

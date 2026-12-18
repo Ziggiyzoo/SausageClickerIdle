@@ -96,8 +96,11 @@ describe('Story 2.4 acceptance: milestone tiers', () => {
   it('AC4: a Huge crossing raises the event but adds no multiplier yet', () => {
     const s = make(1e300, { 'bun-tray': 999 })
     const { state } = core.applyResult(s, { type: 'buy', item: 'bun-tray' })
-    // The income this buy buys also wins the location (Story 4.2); the win is not under test here.
-    expect(state.outbox.map((e) => e.type).filter((t) => t !== 'win')).toEqual(['buy', 'milestone'])
+    // The income this buy buys also wins the one-location region; the win is not under test here.
+    expect(state.outbox.map((e) => e.type).filter((t) => t !== 'win' && t !== 'regionComplete')).toEqual([
+      'buy',
+      'milestone',
+    ])
     expect(toNumber(m.multiplier(1000))).toBe(toNumber(m.multiplier(999)))
   })
 
@@ -192,11 +195,11 @@ describe('milestone tiers at non-default spacing', () => {
   it('a buy raises a milestone event at the configured levels only', () => {
     const types = (level: number) => {
       const s = deepFreeze({ ...custom.initialState(1), cash: fromNumber(1e300), owned: { 'bun-tray': level - 1 } })
-      // Huge income also wins the location (Story 4.2); only the buy and milestone events are under test.
+      // Huge income also wins the one-location region; only the buy and milestone events are under test.
       return custom
         .applyResult(s, { type: 'buy', item: 'bun-tray' })
         .state.outbox.map((e) => e.type)
-        .filter((t) => t !== 'win')
+        .filter((t) => t !== 'win' && t !== 'regionComplete')
     }
     for (const level of [5, 50, 500]) expect(types(level)).toEqual(['buy', 'milestone'])
     for (const level of [4, 6, 9, 11]) expect(types(level)).toEqual(['buy'])

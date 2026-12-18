@@ -4,7 +4,7 @@ import type { GameState } from '../core/index.ts'
 import { fromNumber } from '../core/big/index.ts'
 import { config } from '../data/index.ts'
 import { runOne } from './run.ts'
-import { createPaybackPolicy, eligibleItemIds } from './policy.ts'
+import { createPaybackPolicy } from './policy.ts'
 import { PROFILES } from './profiles.ts'
 
 const stateWith = (core: ReturnType<typeof createCore>, patch: Partial<GameState>): GameState => ({
@@ -15,8 +15,8 @@ const stateWith = (core: ReturnType<typeof createCore>, patch: Partial<GameState
 describe('paybackPolicy', () => {
   const core = createCore(config)
 
-  it('considers Grill Master and region 1 items only', () => {
-    expect(eligibleItemIds(core.config)).toEqual([
+  it('considers what buy accepts: Grill Master and the current region items', () => {
+    expect(core.buyable(core.initialState(1))).toEqual([
       'grill-master',
       'bun-tray',
       'condiment-station',
@@ -31,13 +31,13 @@ describe('paybackPolicy', () => {
     expect(createPaybackPolicy(core, PROFILES.active!)(state)?.item).toBe('grill-master')
   })
 
-  it('never chooses an item from a later region, even when it would pay back fastest', () => {
+  it('never chooses an item from a later region, even when it would pay back fastest, because buy refuses it', () => {
     // Onion Fryer (region 2, items index 4) made absurdly cheap: unrestricted it would win.
     const cheap = createCore(applyOverrides(core.config, { 'items.4.baseCost': 0.001 }))
     const state = stateWith(cheap, { cash: fromNumber(1000) })
     for (const profile of Object.values(PROFILES)) {
       const choice = createPaybackPolicy(cheap, profile)(state)
-      expect(eligibleItemIds(cheap.config)).toContain(choice?.item)
+      expect(cheap.buyable(state)).toContain(choice?.item)
       expect(choice?.item).not.toBe('onion-fryer')
     }
   })

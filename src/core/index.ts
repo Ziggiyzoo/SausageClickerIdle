@@ -38,6 +38,8 @@ export type Core = {
   readonly apply: ReturnType<typeof createApply>['apply']
   // Same as apply, plus why a buy changed nothing.
   readonly applyResult: ReturnType<typeof createApply>['applyResult']
+  // What `buy` accepts in the state's region: Grill Master, then that region's item ids.
+  readonly buyable: ReturnType<typeof createApply>['buyable']
   readonly step: ReturnType<typeof createStep>
   readonly derive: ReturnType<typeof createDerive>
   // Tier and multiplier rules, for UI and harness; derive applies them.
@@ -60,15 +62,16 @@ export const createCore = (input: unknown, extraHandlers: Readonly<Record<string
   const config = deepFreeze(validateConfig(input))
   const derive = createDerive(config)
   const rival = createRival(config, derive)
-  const winCheck = createWinCheck(config, rival)
   const dominance = createDominance(config)
-  const { apply, applyResult } = createApply(config, derive, winCheck, dominance.conquer)
+  const winCheck = createWinCheck(config, rival, dominance.conquer)
+  const { apply, applyResult, buyable } = createApply(config, derive, winCheck, dominance.conquer)
   return Object.freeze({
     config,
     configHash: configHash(config),
     initialState: (seed: number) => initialState(config, seed),
     apply,
     applyResult,
+    buyable,
     step: createStep(config, derive, { ...BOUNDARY_HANDLERS, ...extraHandlers }, winCheck),
     derive,
     milestones: createMilestones(config),

@@ -3,11 +3,11 @@ import { describe, expect, it } from 'vitest'
 import { toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
-import { createCore } from '../index.ts'
+import { createCore, drainOutbox } from '../index.ts'
 import type { Action, GameState } from '../index.ts'
 import { deepFreeze } from '../state/freeze.ts'
 import { StateError } from '../state/error.ts'
-import { schedule } from '../state/state.ts'
+import { schedule, serializeState } from '../state/state.ts'
 import type { BoundaryHandler } from '../state/step.ts'
 import { restoreRng } from '../rng/index.ts'
 import { createWinCheck } from './win.ts'
@@ -32,9 +32,9 @@ const build = (patch: Partial<GameConfig['balance']> = {}): GameConfig => {
       {
         ...base.regions[0]!,
         locations: [
-          { id: 'a', name: 'A', rivalGrowthScale: 1 },
-          { id: 'b', name: 'B', rivalGrowthScale: 1 },
-          { id: 'c', name: 'C', rivalGrowthScale: 1 },
+          { id: 'a', name: 'A', rivalName: 'Batterside A', rivalGrowthScale: 1 },
+          { id: 'b', name: 'B', rivalName: 'Batterside B', rivalGrowthScale: 1 },
+          { id: 'c', name: 'C', rivalName: 'Batterside C', rivalGrowthScale: 1 },
         ],
       },
     ],
@@ -161,6 +161,100 @@ describe('a won location (AC 2)', () => {
       }),
       { numRuns: 60 },
     )
+  })
+})
+
+// Three locations, so the third is the region's last (D17).
+describe('the final location of the region', () => {
+  const press = (s: GameState) => core.apply(s, { type: 'moveOn' })
+  const winHere = (from: GameState): GameState => {
+    let s = from
+    for (let i = 0; i < 100 && s.win === null; i++) s = buy(s)
+    expect(s.win).not.toBeNull()
+    return s
+  }
+  const arriveAtFinal = (): GameState => drainOutbox(press(winHere(press(winHere(core.initialState(1)))))).state
+  const count = (s: GameState, type: string) => s.outbox.filter((e) => e.type === type).length
+
+  it('raises no regionComplete and records nothing when a middle location is won', () => {
+    const s = winHere(core.initialState(1))
+    expect(count(s, 'win')).toBe(1)
+    expect(count(s, 'regionComplete')).toBe(0)
+    expect(s.endOfSlice).toBe(false)
+    expect(s.conquered).toEqual([])
+  })
+
+  it('raises regionComplete once, sets endOfSlice and records the location as conquered at the win', () => {
+    const before = arriveAtFinal()
+    expect(before.location).toBe(2)
+    expect(before.endOfSlice).toBe(false)
+    const s = winHere(before)
+    expect(count(s, 'win')).toBe(1)
+    expect(s.outbox.filter((e) => e.type === 'regionComplete')).toEqual([{ type: 'regionComplete', at: s.time }])
+    expect(s.endOfSlice).toBe(true)
+    expect(s.conquered).toHaveLength(before.conquered.length + 1)
+    const record = s.conquered.at(-1)!
+    expect(record).toEqual(core.dominance.conquer(s))
+    expect([record.region, record.location]).toEqual([0, 2])
+    expect(record.peakShare).toBe(s.win!.peakShare)
+    expect(record.secondsHeld).toBe(0)
+    expect(record.dominance).toBe(core.dominance.score(s.win!.peakShare, 0).dominance)
+  })
+
+  it('records and completes once, however many income changes follow', () => {
+    let s = winHere(arriveAtFinal())
+    const records = s.conquered.length
+    for (let i = 0; i < 5; i++) s = core.step(buy(s), 30, rng())
+    expect(count(s, 'regionComplete')).toBe(1)
+    expect(s.conquered).toHaveLength(records)
+    expect(s.endOfSlice).toBe(true)
+  })
+
+  it('does not raise the event or add a record again for a state that already has endOfSlice', () => {
+    const done = winHere(arriveAtFinal())
+    const loaded = deepFreeze({ ...done, win: null, outbox: [] })
+    const again = core.checkWin(loaded)
+    expect(count(again, 'regionComplete')).toBe(0)
+    expect(again.conquered).toHaveLength(done.conquered.length)
+    expect(again.endOfSlice).toBe(true)
+  })
+
+  it('completes at a boundary inside step as well', () => {
+    const raise: BoundaryHandler = (s) => deepFreeze({ ...s, owned: { ...s.owned, 'bun-tray': 100 } })
+    const withBoundary = createCore(config, { raise })
+    const start = deepFreeze({ ...arriveAtFinal(), owned: { 'bun-tray': 1 } })
+    const s0 = schedule(deepFreeze({ ...start, boundaries: [] }), { at: start.time + 3, kind: 'raise' })
+    const s1 = withBoundary.step(s0, 10, restoreRng(s0.rng))
+    expect(s1.endOfSlice).toBe(true)
+    expect(s1.outbox.filter((e) => e.type === 'regionComplete')).toEqual([
+      { type: 'regionComplete', at: start.time + 3 },
+    ])
+  })
+
+  it('keeps the player in the final location: Move on is refused and nothing changes', () => {
+    const s = winHere(arriveAtFinal())
+    const r = core.applyResult(s, { type: 'moveOn' })
+    expect(r.result).toBe('noNext')
+    expect(r.state).toBe(s)
+    expect(r.state.endOfSlice).toBe(true)
+    expect(core.step(s, 100, rng()).endOfSlice).toBe(true)
+  })
+
+  it('completes on the first win when the region has one location (the count is config)', () => {
+    const base = build()
+    const one = createCore({
+      ...base,
+      regions: [{ ...base.regions[0]!, locations: [base.regions[0]!.locations[0]!] }],
+    })
+    let s = one.initialState(1)
+    for (let i = 0; i < 100 && s.win === null; i++) s = one.apply(s, { type: 'buy', item: 'bun-tray' })
+    expect(s.endOfSlice).toBe(true)
+    expect(s.conquered).toHaveLength(1)
+  })
+
+  it('serialises endOfSlice with the run', () => {
+    expect(serializeState(winHere(arriveAtFinal())).endOfSlice).toBe(true)
+    expect(serializeState(core.initialState(1)).endOfSlice).toBe(false)
   })
 })
 

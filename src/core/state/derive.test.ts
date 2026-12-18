@@ -94,6 +94,8 @@ describe('derive memo key covers every state field derive reads', () => {
     // Plain records for Epic 5 to pay from. When dividends become part of income, derive will read
     // this and it must move into MEMO_KEY (or be folded into the revision).
     'conquered',
+    // Raised once at the region's last win; derive never reads it.
+    'endOfSlice',
   ]
 
   it('every GameState field is either in the key or documented as not an input', () => {

@@ -198,9 +198,17 @@ export const evaluate = (input: {
             : ''),
       )
   // An exit run needs no target group: a profile with none must not pass it vacuously.
-  if (input.phaseExit)
+  if (input.phaseExit) {
     for (const s of stageStatus)
       if (s.requiredAtPhase1Exit && s.status === 'not-yet-available')
         reasons.push(`stage ${s.kind} is required at the Phase 1 exit and is not-yet-available (H-1)`)
+    // A stall check that had nothing to compare would otherwise pass the exit run unseen: no stage
+    // stands behind it, so the stage rule above cannot catch it.
+    for (const r of results)
+      if (r.status === 'not-yet-available' && input.targets.find((t) => t.id === r.id)?.measure === 'stallRatio')
+        reasons.push(
+          `target ${r.id} cannot be measured: it needs two stages of one kind to compare, and the Phase 1 exit requires it`,
+        )
+  }
   return { targets: results, stageStatus, reasons, verdict: reasons.length === 0 ? 'pass' : 'fail' }
 }

@@ -33,8 +33,8 @@ const build = (): GameConfig => {
       {
         ...base.regions[0]!,
         locations: [
-          { id: 'a', name: 'A', rivalGrowthScale: 1 },
-          { id: 'b', name: 'B', rivalGrowthScale: 1 },
+          { id: 'a', name: 'A', rivalName: 'Batterside A', rivalGrowthScale: 1 },
+          { id: 'b', name: 'B', rivalName: 'Batterside B', rivalGrowthScale: 1 },
         ],
       },
     ],

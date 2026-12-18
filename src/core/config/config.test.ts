@@ -91,6 +91,15 @@ describe('createCore validation', () => {
     expect(failure(location).path).toBe('regions.0.locations.0.rivalGrowthScale')
   })
 
+  it('requires a rival branch name on every location', () => {
+    const missing = tinyConfig()
+    delete (missing.regions[0]!.locations[0] as { rivalName?: string }).rivalName
+    expect(failure(missing).path).toBe('regions.0.locations.0.rivalName')
+    const blank = tinyConfig()
+    blank.regions[0]!.locations[0]!.rivalName = ''
+    expect(failure(blank).path).toBe('regions.0.locations.0.rivalName')
+  })
+
   it('rejects an override that makes a number NaN or Infinity', () => {
     for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() => applyOverrides(tinyConfig(), { CLICK_CAP: bad })).toThrow(ConfigError)
@@ -418,7 +427,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('44979ef2291f3d1a')
+    expect(configHash(tinyConfig())).toBe('1bae3d6e6647d42e')
   })
 
   it('changes when any value changes', () => {
