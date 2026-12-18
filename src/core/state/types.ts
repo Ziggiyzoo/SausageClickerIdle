@@ -20,6 +20,20 @@ export type GameEvent =
 // Permanent until Move on, even if share falls back below the threshold (D15).
 export type Win = { readonly heldSince: number; readonly peakShare: number }
 
+// One per location the player has left (and, from Story 4.4, the region's final location at its
+// win). Plain data that Epic 5 pays dividends and Shares from: `startDividendPct` is the Cash
+// dividend's starting percentage and `dominanceBonus` the fractional bonus to the Shares rate.
+// `peakShare` and `secondsHeld` are the inputs that produced `dominance`, kept for the report.
+export type Conquered = {
+  readonly region: number
+  readonly location: number
+  readonly peakShare: number
+  readonly secondsHeld: number
+  readonly dominance: number
+  readonly startDividendPct: number
+  readonly dominanceBonus: number
+}
+
 export type WinCheck = (state: GameState, ctx: DeriveContext) => GameState
 
 // Plain data. Nothing derivable lives here (architecture 6.1): income and costs come from derive.
@@ -51,6 +65,9 @@ export type GameState = {
   // null until the location is won. The win is permanent until Move on, even if share falls back
   // below WIN_THRESHOLD (D15); Move on is offered while it is set.
   readonly win: Win | null
+  // Locations left behind, in the order they were conquered. Not read by derive yet: when Epic 5
+  // makes dividends part of income it must join derive's memo key (derive.test.ts).
+  readonly conquered: readonly Conquered[]
   // Sorted by `at`, then insertion order.
   readonly boundaries: readonly Boundary[]
   readonly rng: RngSnapshot

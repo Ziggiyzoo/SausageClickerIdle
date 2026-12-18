@@ -148,6 +148,7 @@ describe('time advances only through step', () => {
       'boundaries',
       'cash',
       'clicks',
+      'conquered',
       'debugUsed',
       'grillMaster',
       'location',

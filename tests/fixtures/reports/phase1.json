@@ -358,7 +358,18 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9504084269452074,
+          "secondsHeld": 0,
+          "dominance": 0.004084269452074848,
+          "startDividendPct": 0.020163370778082994,
+          "dominanceBonus": 0.002042134726037424
+        }
+      ]
     },
     "targets": [
       {
@@ -843,7 +854,18 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9504084269452074,
+          "secondsHeld": 0,
+          "dominance": 0.004084269452074848,
+          "startDividendPct": 0.020163370778082994,
+          "dominanceBonus": 0.002042134726037424
+        }
+      ]
     },
     "targets": [
       {
@@ -1328,7 +1350,18 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9504084269452074,
+          "secondsHeld": 0,
+          "dominance": 0.004084269452074848,
+          "startDividendPct": 0.020163370778082994,
+          "dominanceBonus": 0.002042134726037424
+        }
+      ]
     },
     "targets": [
       {
@@ -1813,7 +1846,18 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9504084269452074,
+          "secondsHeld": 0,
+          "dominance": 0.004084269452074848,
+          "startDividendPct": 0.020163370778082994,
+          "dominanceBonus": 0.002042134726037424
+        }
+      ]
     },
     "targets": [
       {
@@ -2298,7 +2342,18 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9504084269452074,
+          "secondsHeld": 0,
+          "dominance": 0.004084269452074848,
+          "startDividendPct": 0.020163370778082994,
+          "dominanceBonus": 0.002042134726037424
+        }
+      ]
     },
     "targets": [
       {
@@ -3001,7 +3056,36 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9507605486428397,
+          "secondsHeld": 0,
+          "dominance": 0.007605486428396972,
+          "startDividendPct": 0.02030421945713588,
+          "dominanceBonus": 0.003802743214198486
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9506789527421756,
+          "secondsHeld": 0,
+          "dominance": 0.006789527421756641,
+          "startDividendPct": 0.020271581096870266,
+          "dominanceBonus": 0.0033947637108783205
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9500185585213015,
+          "secondsHeld": 0,
+          "dominance": 0.000185585213015038,
+          "startDividendPct": 0.020007423408520603,
+          "dominanceBonus": 0.000092792606507519
+        }
+      ]
     },
     "targets": [
       {
@@ -3704,7 +3788,36 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9507605486428397,
+          "secondsHeld": 0,
+          "dominance": 0.007605486428396972,
+          "startDividendPct": 0.02030421945713588,
+          "dominanceBonus": 0.003802743214198486
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9506789527421756,
+          "secondsHeld": 0,
+          "dominance": 0.006789527421756641,
+          "startDividendPct": 0.020271581096870266,
+          "dominanceBonus": 0.0033947637108783205
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9500185585213015,
+          "secondsHeld": 0,
+          "dominance": 0.000185585213015038,
+          "startDividendPct": 0.020007423408520603,
+          "dominanceBonus": 0.000092792606507519
+        }
+      ]
     },
     "targets": [
       {
@@ -4407,7 +4520,36 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9507605486428397,
+          "secondsHeld": 0,
+          "dominance": 0.007605486428396972,
+          "startDividendPct": 0.02030421945713588,
+          "dominanceBonus": 0.003802743214198486
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9506789527421756,
+          "secondsHeld": 0,
+          "dominance": 0.006789527421756641,
+          "startDividendPct": 0.020271581096870266,
+          "dominanceBonus": 0.0033947637108783205
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9500185585213015,
+          "secondsHeld": 0,
+          "dominance": 0.000185585213015038,
+          "startDividendPct": 0.020007423408520603,
+          "dominanceBonus": 0.000092792606507519
+        }
+      ]
     },
     "targets": [
       {
@@ -5110,7 +5252,36 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9507605486428397,
+          "secondsHeld": 0,
+          "dominance": 0.007605486428396972,
+          "startDividendPct": 0.02030421945713588,
+          "dominanceBonus": 0.003802743214198486
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9506789527421756,
+          "secondsHeld": 0,
+          "dominance": 0.006789527421756641,
+          "startDividendPct": 0.020271581096870266,
+          "dominanceBonus": 0.0033947637108783205
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9500185585213015,
+          "secondsHeld": 0,
+          "dominance": 0.000185585213015038,
+          "startDividendPct": 0.020007423408520603,
+          "dominanceBonus": 0.000092792606507519
+        }
+      ]
     },
     "targets": [
       {
@@ -5813,7 +5984,36 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9507605486428397,
+          "secondsHeld": 0,
+          "dominance": 0.007605486428396972,
+          "startDividendPct": 0.02030421945713588,
+          "dominanceBonus": 0.003802743214198486
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9506789527421756,
+          "secondsHeld": 0,
+          "dominance": 0.006789527421756641,
+          "startDividendPct": 0.020271581096870266,
+          "dominanceBonus": 0.0033947637108783205
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9500185585213015,
+          "secondsHeld": 0,
+          "dominance": 0.000185585213015038,
+          "startDividendPct": 0.020007423408520603,
+          "dominanceBonus": 0.000092792606507519
+        }
+      ]
     },
     "targets": [
       {
@@ -6516,7 +6716,36 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9507605486428397,
+          "secondsHeld": 0,
+          "dominance": 0.007605486428396972,
+          "startDividendPct": 0.02030421945713588,
+          "dominanceBonus": 0.003802743214198486
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9506789527421756,
+          "secondsHeld": 0,
+          "dominance": 0.006789527421756641,
+          "startDividendPct": 0.020271581096870266,
+          "dominanceBonus": 0.0033947637108783205
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9500185585213015,
+          "secondsHeld": 0,
+          "dominance": 0.000185585213015038,
+          "startDividendPct": 0.020007423408520603,
+          "dominanceBonus": 0.000092792606507519
+        }
+      ]
     },
     "targets": [
       {
@@ -7219,7 +7448,36 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9507605486428397,
+          "secondsHeld": 0,
+          "dominance": 0.007605486428396972,
+          "startDividendPct": 0.02030421945713588,
+          "dominanceBonus": 0.003802743214198486
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9506789527421756,
+          "secondsHeld": 0,
+          "dominance": 0.006789527421756641,
+          "startDividendPct": 0.020271581096870266,
+          "dominanceBonus": 0.0033947637108783205
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9500185585213015,
+          "secondsHeld": 0,
+          "dominance": 0.000185585213015038,
+          "startDividendPct": 0.020007423408520603,
+          "dominanceBonus": 0.000092792606507519
+        }
+      ]
     },
     "targets": [
       {
@@ -7922,7 +8180,36 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9507605486428397,
+          "secondsHeld": 0,
+          "dominance": 0.007605486428396972,
+          "startDividendPct": 0.02030421945713588,
+          "dominanceBonus": 0.003802743214198486
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9506789527421756,
+          "secondsHeld": 0,
+          "dominance": 0.006789527421756641,
+          "startDividendPct": 0.020271581096870266,
+          "dominanceBonus": 0.0033947637108783205
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9500185585213015,
+          "secondsHeld": 0,
+          "dominance": 0.000185585213015038,
+          "startDividendPct": 0.020007423408520603,
+          "dominanceBonus": 0.000092792606507519
+        }
+      ]
     },
     "targets": [
       {
@@ -8625,7 +8912,36 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9507605486428397,
+          "secondsHeld": 0,
+          "dominance": 0.007605486428396972,
+          "startDividendPct": 0.02030421945713588,
+          "dominanceBonus": 0.003802743214198486
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9506789527421756,
+          "secondsHeld": 0,
+          "dominance": 0.006789527421756641,
+          "startDividendPct": 0.020271581096870266,
+          "dominanceBonus": 0.0033947637108783205
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9500185585213015,
+          "secondsHeld": 0,
+          "dominance": 0.000185585213015038,
+          "startDividendPct": 0.020007423408520603,
+          "dominanceBonus": 0.000092792606507519
+        }
+      ]
     },
     "targets": [
       {
@@ -9328,7 +9644,36 @@
           "count": 5,
           "of": 5
         }
-      }
+      },
+      "conquered": [
+        {
+          "region": 0,
+          "location": 0,
+          "peakShare": 0.9507605486428397,
+          "secondsHeld": 0,
+          "dominance": 0.007605486428396972,
+          "startDividendPct": 0.02030421945713588,
+          "dominanceBonus": 0.003802743214198486
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9506789527421756,
+          "secondsHeld": 0,
+          "dominance": 0.006789527421756641,
+          "startDividendPct": 0.020271581096870266,
+          "dominanceBonus": 0.0033947637108783205
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9500185585213015,
+          "secondsHeld": 0,
+          "dominance": 0.000185585213015038,
+          "startDividendPct": 0.020007423408520603,
+          "dominanceBonus": 0.000092792606507519
+        }
+      ]
     },
     "targets": [
       {

@@ -3,11 +3,12 @@ import { GRILL_MASTER_ID } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
 import { deepFreeze } from './freeze.ts'
+import { createDominance } from '../rival/dominance.ts'
 import { createMilestones } from './milestone.ts'
 import { createMoveOn } from './moveon.ts'
 import type { MoveOnResult } from './moveon.ts'
 import { bumpRevision, emit } from './state.ts'
-import type { Derived, DeriveContext, GameState, WinCheck } from './types.ts'
+import type { Conquered, Derived, DeriveContext, GameState, WinCheck } from './types.ts'
 
 // `setAttention` is how the runtime reports the lifecycle. A click counts only if the bucket has a
 // token. `clickBatch` is a train of `count` clicks evenly spaced over the `window` seconds that end
@@ -38,9 +39,10 @@ export const createApply = (
   derive: (state: GameState, ctx: DeriveContext) => Derived,
   // Runs after every action that changes income. A buy is the only one today; Move on leaves income at 0.
   winCheck: WinCheck = (state) => state,
+  conquer: (state: GameState) => Conquered = createDominance(config).conquer,
 ) => {
   const milestones = createMilestones(config)
-  const moveOn = createMoveOn(config)
+  const moveOn = createMoveOn(config, conquer)
   const known = new Set([...config.items.map((item) => item.id), GRILL_MASTER_ID])
 
   // A failed buy returns the same state object, so callers can test for "nothing happened" by identity.

@@ -1,6 +1,6 @@
 import { configHash, validateConfig } from './config/index.ts'
 import type { GameConfig } from './config/index.ts'
-import { createRival, createWinCheck } from './rival/index.ts'
+import { createDominance, createRival, createWinCheck } from './rival/index.ts'
 import { createApply } from './state/apply.ts'
 import { createDerive } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
@@ -27,7 +27,7 @@ export type { Action, ApplyResult } from './state/apply.ts'
 export { StateError } from './state/error.ts'
 export { bumpRevision, drainOutbox, emit, initialState, schedule, serializeState } from './state/state.ts'
 export type { BoundaryHandler } from './state/step.ts'
-export type { Boundary, Derived, DeriveContext, GameEvent, GameState, Win } from './state/types.ts'
+export type { Boundary, Conquered, Derived, DeriveContext, GameEvent, GameState, Win } from './state/types.ts'
 
 export type Rival = ReturnType<typeof createRival>
 
@@ -44,6 +44,8 @@ export type Core = {
   readonly milestones: ReturnType<typeof createMilestones>
   // Rival income and market share. Not part of `derive`: they change with time, not with revision.
   readonly rival: Rival
+  // Dominance at departure: `score` for the formulas, `conquer` for the record Move on stores.
+  readonly dominance: ReturnType<typeof createDominance>
   // The win check apply and step run after an income change, for a caller that changes income itself.
   readonly checkWin: (state: GameState) => GameState
 }
@@ -59,7 +61,8 @@ export const createCore = (input: unknown, extraHandlers: Readonly<Record<string
   const derive = createDerive(config)
   const rival = createRival(config, derive)
   const winCheck = createWinCheck(config, rival)
-  const { apply, applyResult } = createApply(config, derive, winCheck)
+  const dominance = createDominance(config)
+  const { apply, applyResult } = createApply(config, derive, winCheck, dominance.conquer)
   return Object.freeze({
     config,
     configHash: configHash(config),
@@ -70,6 +73,7 @@ export const createCore = (input: unknown, extraHandlers: Readonly<Record<string
     derive,
     milestones: createMilestones(config),
     rival,
+    dominance,
     checkWin: (state: GameState) => winCheck(state, { entitlements: new Set() }),
   })
 }

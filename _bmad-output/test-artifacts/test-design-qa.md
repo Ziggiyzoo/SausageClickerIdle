@@ -80,7 +80,7 @@ Before the rival exists (Epic 3), the harness has no stage to time. These checks
 
 ### Move on is encouraged (owner, 2026-12-12)
 
-Staying in a location should make progress hard, and dominance is only a small reward. The harness runs `active` with `moveOnDelaySeconds` of 0 and of `DOMINANCE_TIME_CAP` at every location.
+Staying in a location should make progress hard, and dominance is only a small reward. The harness runs `active` with `moveOnDelaySeconds` of 0 and `activeHeld` with `DOMINANCE_TIME_CAP` at every location (Story 4.3 built both runs and the dominance each reports; the `move-on-delay` ratio itself needs the region stage of Story 4.4).
 
 | Target ID | What is measured | Nominal | Effective (tolerance 10%) | Type |
 |---|---|---|---|---|

@@ -57,6 +57,28 @@ describe('report', () => {
     expect(md).toContain('| active | 2 | 0.5000 | 0.8000 |')
   })
 
+  it('prints each conquered location with its dominance, and says so when there is none', () => {
+    const base = report()
+    const record = {
+      region: 0,
+      location: 1,
+      peakShare: 0.97,
+      secondsHeld: 600,
+      dominance: 0.75,
+      startDividendPct: 0.05,
+      dominanceBonus: 0.375,
+    }
+    const md = toMarkdown([{ ...base, stats: { ...base.stats, conquered: [record] } }])
+    expect(md).toContain('## Dominance')
+    expect(md).toMatch(
+      /\| Profile \| Seed \| Location \| Peak share \| Held \(s\) \| Dominance \| Start dividend \| Shares bonus \|/,
+    )
+    expect(md).toContain('| active | 2 | 1.2 | 0.9700 | 600 | 0.7500 | 0.0500 | 0.3750 |')
+    expect(toMarkdown([{ ...base, stats: { ...base.stats, conquered: [] } }])).toContain(
+      '| active | 2 | none | - | - | - | - | - |',
+    )
+  })
+
   it('prints n/a for both share cells when there are no samples', () => {
     const md = toMarkdown([{ ...report(), samples: [] }])
     expect(md).toContain('| active | 2 | n/a | n/a |')

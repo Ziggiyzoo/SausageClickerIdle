@@ -130,7 +130,7 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
   - `startDividendPct = DIVIDEND_MIN + dominance * (DIVIDEND_MAX - DIVIDEND_MIN)`
   - `dominanceBonus = dominance * SHARES_DOMINANCE_MAX` (adds to the shares rate)
 
-  Pays: sets the starting dividend % (Cash line) and a bonus to Shares per second.
+  Pays: sets the starting dividend % (Cash line) and a bonus to Shares per second. Both are stored with the conquered-location record when the player leaves (Story 4.3); `secondsHeldAfterWin` is simulation time from the win to Move on.
 - **After a win** **[ASSUMPTION D15]**: the win is permanent, and "the rival leaves" means it can never reopen the location. The rival's income keeps following its curve and share keeps being derived, so share can fall back below `WIN_THRESHOLD` without undoing the win. `peakShare` is the highest share seen from the win until Move on, and the time held runs from the win. This keeps both dominance terms meaningful: buying more raises `peakShare`, and waiting costs share.
 
 | Constant | Value (placeholder) | Meaning |

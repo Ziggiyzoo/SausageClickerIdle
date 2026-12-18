@@ -63,6 +63,7 @@ describe('golden report', () => {
       decisions: r.stats.decisions,
       clicks: r.stats.clicks,
       stoppedEarly: r.stats.stoppedEarly,
+      conquered: r.stats.conquered,
       lastSample: r.samples[r.samples.length - 1],
       firstPurchase: r.stages.find((s) => s.kind === 'firstPurchase')?.reachedAtSec ?? null,
       targets: r.targets.map((t) => ({ id: t.id, status: t.status, actual: t.actual })),

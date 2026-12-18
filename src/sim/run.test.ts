@@ -340,3 +340,44 @@ describe('runOne locations (Story 4.2)', () => {
     expect(locationsOf(r)).toHaveLength(2)
   })
 })
+
+describe('runOne dominance (Story 4.3)', () => {
+  const conqueredOf = (r: ReturnType<typeof runOne>) => r.stats.conquered
+  const cap = gentle.config.balance.DOMINANCE_TIME_CAP
+
+  it('records a conquered location for each one left, with no dominance when the bot leaves at the win', () => {
+    const r = runOne(gentle, PROFILES.active!, 1, { endTime: 1500 })
+    const left = locationsOf(r).length - 1
+    expect(left).toBeGreaterThanOrEqual(1)
+    expect(conqueredOf(r)).toHaveLength(left)
+    expect(conqueredOf(r).map((c) => c.location)).toEqual([0, 1, 2].slice(0, left))
+    for (const c of conqueredOf(r)) {
+      expect(c.secondsHeld).toBe(0)
+      expect(c.dominance).toBeGreaterThanOrEqual(0)
+      expect(c.startDividendPct).toBeGreaterThanOrEqual(gentle.config.balance.DIVIDEND_MIN)
+    }
+  })
+
+  it('has the held profile wait DOMINANCE_TIME_CAP at each win, and score more dominance for it', () => {
+    const quick = runOne(gentle, PROFILES.active!, 1, { endTime: 4000 })
+    const held = runOne(gentle, PROFILES.activeHeld!, 1, { endTime: 4000 })
+    expect(held.fault).toBeNull()
+    expect(conqueredOf(held).length).toBeGreaterThanOrEqual(1)
+    for (const c of conqueredOf(held)) expect(c.secondsHeld).toBeCloseTo(cap, 6)
+    expect(conqueredOf(held)[0]!.dominance).toBeGreaterThan(conqueredOf(quick)[0]!.dominance)
+    // Holding keeps the bot buying, so it can only raise the peak.
+    expect(conqueredOf(held)[0]!.peakShare).toBeGreaterThanOrEqual(conqueredOf(quick)[0]!.peakShare)
+  })
+
+  it('reads the held delay from DOMINANCE_TIME_CAP, so an override moves it', () => {
+    const short = createCore(applyOverrides(gentle.config, { DOMINANCE_TIME_CAP: 40 }))
+    const r = runOne(short, PROFILES.activeHeld!, 1, { endTime: 3000 })
+    expect(conqueredOf(r).length).toBeGreaterThanOrEqual(1)
+    for (const c of conqueredOf(r)) expect(c.secondsHeld).toBeCloseTo(40, 6)
+  })
+
+  it('records nothing when no location is left', () => {
+    const r = runOne(gentle, PROFILES.idle!, 1, { endTime: 5 })
+    expect(conqueredOf(r)).toEqual([])
+  })
+})
