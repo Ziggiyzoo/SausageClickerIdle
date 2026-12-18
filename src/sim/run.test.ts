@@ -522,7 +522,7 @@ describe('runOne with rival events', () => {
     expect(r.fault).toBeNull()
   })
 
-  it('finishes carried time before every apply, as dispatch does', () => {
+  it('meets every apply with no carried time, as dispatch does (the step loop and the per-action settle both guard it)', () => {
     // One boundary per step call and events every fraction of a second leave pending time after nearly every step.
     const crowded = eventful({
       MAX_BOUNDARIES_PER_STEP: 1,
@@ -555,7 +555,7 @@ describe('runOne with rival events', () => {
     expect(appliedWhileCarried).toBe(0)
   })
 
-  it('also finishes carried time before Move on', () => {
+  it('meets Move on with no carried time too (the per-action settle is defence in depth; advance already clears it)', () => {
     const crowded = createCore(
       applyOverrides(gentle.config, {
         MAX_BOUNDARIES_PER_STEP: 1,
