@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 
 // The e2e build is a debug build (vite --mode e2e, __DEBUG__ true), so the panel is present.
 // The production build's absence is checked by scripts/check-release-bundle.mjs in `make lint`.
-type Probe = { time: number; debugUsed: boolean; grillMaster: number }
+type Probe = { time: number; debugUsed: boolean; grillMaster: number; cash: number }
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
 const POLL = { timeout: 15_000 }
@@ -50,12 +50,18 @@ test('a refused action says what is wrong and changes nothing', async ({ page })
 test('granting Cash says what was granted, echoing the typed amount trimmed', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  const before = await probe(page)
   await page.getByLabel('Amount').fill('  5e3 ')
   await page.getByRole('button', { name: 'Grant' }).click()
   await expect(page.getByRole('status')).toContainText('Granted')
   // textContent, because toHaveText collapses the whitespace this checks.
   expect(await page.getByRole('status').evaluate((el) => el.textContent)).toBe('Granted 5e3 Cash.')
-  expect((await probe(page)).debugUsed).toBe(true)
+  const after = await probe(page)
+  expect(after.debugUsed).toBe(true)
+  // The status text alone would pass a handler that granted nothing. The slack covers income
+  // earned between the two reads.
+  expect(after.cash).toBeGreaterThanOrEqual(before.cash + 5000)
+  expect(after.cash).toBeLessThan(before.cash + 5000 + 1000)
 })
 
 test('an empty seconds field is refused, not run as zero', async ({ page }) => {

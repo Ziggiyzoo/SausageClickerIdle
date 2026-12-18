@@ -224,34 +224,8 @@ Recorded 2026-12-16, from the owner.
   summary: Smaller gaps. The determinism check is weak until the bot draws from the RNG; the policy rebuilds the next-level cost instead of using `derive`; `meta.node` is the full version string; the `--max-sim-days` unknown-flag message; no `toMarkdown([])` test; `report.test.ts` hard-codes the column count 11.
   evidence: Low risk; pick up in Story 3.2.
 
-## Epic 3 retro (2026-12-17)
+## Epic 3 code review
 
-Minor items (retro F20 and others) not fixed in the small-fixes PR. Source: `_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md`.
-
-- source_spec: epic-3-retro F20
-  summary: Output write failures exit 2, not 3.
-  evidence: `src/sim/cli.ts:160-167`
-- source_spec: epic-3-retro F20
-  summary: `compare` validates fewer fields than it reads.
-  evidence: `src/sim/compare.ts:78-85`
-- source_spec: epic-3-retro F20
-  summary: The clock-resolution stop advances in one uncapped jump.
-  evidence: `src/sim/run.ts:196-201`
-- source_spec: epic-3-retro F20
-  summary: `setLevel` up to 1e6 is not checked for finite derived income.
-  evidence: `src/runtime/runtime.ts:255-268`
-- source_spec: epic-3-retro F20
-  summary: A failed panel mount can stack a second strip on reload.
-  evidence: `src/app/main.ts`, `src/debug/index.ts` (no line cited in the retro)
-- source_spec: epic-3-retro F20
-  summary: `compare` diffs few metrics.
-  evidence: `src/sim/compare.ts:98-107`
-- source_spec: epic-3-retro F20
-  summary: Two `vite build` runs at a 120 s timeout sit in `make unit`.
-  evidence: `tests/make/release-bundle.test.ts` (no line cited in the retro)
-- source_spec: epic-3-retro F17
-  summary: The `catch { continue }` in the signature probes turns an invalid override into "not exercised" without saying why. Only the shared id list was fixed.
-  evidence: `src/sim/exercise.ts:43-47` (line numbers before the shared-list edit)
-- source_spec: epic-3-retro F17 / Epic 2 action item 15
-  summary: The bfcache `pageshow` half of Epic 2 item 15 is untouched.
-  evidence: not cited in the retro
+- source_spec: `_bmad-output/implementation-artifacts/spec-debug-grant-e2e-check.md`
+  summary: `src/sim/run.ts:160` calls `core.apply(buy)` without the runtime's `finishPending` step (`src/runtime/runtime.ts:185`, called before `core.apply` in `dispatch`, line 198), so once `state.pending > 0` the harness models a different clock than the runtime.
+  evidence: Only boundaries (customers, events) can leave `state.pending > 0` and none exist until Epic 4. The Epic 4 story that introduces boundaries must add a criterion for it, next to the F8/F9 criteria in `_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md` (PR #37).

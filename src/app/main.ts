@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import { h, render } from 'preact'
 import { GRILL_MASTER_ID, createCore } from '../core/index.ts'
+import { toNumber } from '../core/big/index.ts'
 import { config } from '../data/index.ts'
 import { createWebPlatform } from '../platform/index.ts'
 import { createRuntime } from '../runtime/index.ts'
@@ -34,6 +35,7 @@ if (import.meta.env.MODE === 'e2e') {
         attention: state.attention,
         debugUsed: state.debugUsed,
         grillMaster: state.grillMaster,
+        cash: toNumber(state.cash),
       }
     },
   })
