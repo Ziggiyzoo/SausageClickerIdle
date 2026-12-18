@@ -122,6 +122,22 @@ describe('runOne', () => {
   })
 })
 
+describe('runOne market share', () => {
+  it('samples share in [0, 1], from 0 with no income', () => {
+    for (const name of ['idle', 'active'] as const) {
+      const r = runOne(core, PROFILES[name]!, 1, { endTime: 600 })
+      expect(r.samples[0]!.share, name).toBe(0)
+      for (const s of r.samples) expect(s.share >= 0 && s.share <= 1, `${name} ${s.t}`).toBe(true)
+      expect(r.samples[r.samples.length - 1]!.share, name).toBeGreaterThan(0)
+    }
+  })
+
+  it('faults when share turns non-finite', () => {
+    const broken: Core = { ...core, rival: { ...core.rival, share: () => Number.NaN } }
+    expect(runOne(broken, PROFILES.active!, 1, { endTime: 60 }).fault).toMatch(/share is not finite/)
+  })
+})
+
 describe('runOne non-finite state', () => {
   it('faults when the click value turns non-finite, instead of stopping early', () => {
     const r = runOne(withDerive(core, { clickValue: fromString('NaN') }), PROFILES.active!, 1, { endTime: 60 })

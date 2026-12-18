@@ -229,3 +229,20 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-debug-grant-e2e-check.md`
   summary: `src/sim/run.ts:160` calls `core.apply(buy)` without the runtime's `finishPending` step (`src/runtime/runtime.ts:185`, called before `core.apply` in `dispatch`, line 198), so once `state.pending > 0` the harness models a different clock than the runtime.
   evidence: Only boundaries (customers, events) can leave `state.pending > 0` and none exist until Epic 4. The Epic 4 story that introduces boundaries must add a criterion for it, next to the F8/F9 criteria in `_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md` (PR #37).
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-1-rival-income-and-market-share.md`
+  summary: Story 7.1's save reader must default `region`, `location` and `arrivedAt` (0, 0, 0 or the loaded time) for saves that lack them.
+  evidence: `serializeState` now writes the three fields; no loader or save version exists yet, so an older save would restore them as undefined and `core.rival.income` would throw.
+  Also validate on load: range-check `region` and `location` against `config.regions` and check `arrivedAt` is finite (ASVS 2.2.1), or the first `core.rival.share` call throws.
+
+## Deferred from: code review of spec-4-1-rival-income-and-market-share (2026-12-18)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-1-rival-income-and-market-share.md`
+  summary: `locationAt` in `src/core/rival/rival.ts` throws for any region at or beyond `config.regions.length`, while architecture section 6.1 treats generated regions as pure functions of the index and the `base` comment cites 14^1000.
+  evidence: Story 4.1 needs only the configured regions. The story that generates regions must extend `locationAt`, or its comment must say it throws by design.
+- source_spec: same
+  summary: `tests/fixtures/reports/phase1.json` stores raw `share` doubles that depend on `Math.expm1` and `Math.pow`, so a Node upgrade through the `maintain` skill could break the golden without a behaviour change.
+  evidence: The spec accepted this and the golden is pinned to the CI Node build. If an upgrade breaks it, round `share` in the sample or compare it with a tolerance in the golden check (a test change, not a target change).
+- source_spec: same
+  summary: The spec cites `/tmp/4-1/red.txt` as red-run evidence (lines 5 and 84), and that file will not outlast the session.
+  evidence: The PR body lists the failing test names instead; the spec lines can be reworded when the spec is next edited.

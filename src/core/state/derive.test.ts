@@ -85,6 +85,10 @@ describe('derive memo key covers every state field derive reads', () => {
     'attention',
     'debugUsed',
     'outbox',
+    // Rival income varies with time, so it lives in core.rival, never in the memoised Derived.
+    'region',
+    'location',
+    'arrivedAt',
   ]
 
   it('every GameState field is either in the key or documented as not an input', () => {

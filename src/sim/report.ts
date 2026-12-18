@@ -168,6 +168,26 @@ export const toMarkdown = (reports: readonly Report[]): string => {
         ...['items', 'grillMaster', 'clickCap', 'milestones', 'signatureEffects'].map((n) => count(r, n)),
       ]),
     )
+  lines.push(
+    '',
+    '## Market share',
+    '',
+    'Share of the current location against its rival; the full series is in the JSON report.',
+    '',
+    row(['Profile', 'Seed', 'End share', 'Peak share']),
+    row(['---', '---', '---', '---']),
+  )
+  const shares = (r: Report) => r.samples.map((s) => s.share)
+  const fixed = (n: number | undefined) => (typeof n === 'number' && Number.isFinite(n) ? n.toFixed(4) : 'n/a')
+  for (const r of reports)
+    lines.push(
+      row([
+        r.meta.profile,
+        r.meta.seed,
+        fixed(shares(r).at(-1)),
+        fixed(shares(r).length > 0 ? Math.max(...shares(r)) : undefined),
+      ]),
+    )
   const failing = reports.filter((r) => r.failures.length > 0 || r.reasons.length > 0)
   if (failing.length > 0) {
     lines.push('', '## Failures', '')
