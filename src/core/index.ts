@@ -44,6 +44,8 @@ export type Core = {
   readonly milestones: ReturnType<typeof createMilestones>
   // Rival income and market share. Not part of `derive`: they change with time, not with revision.
   readonly rival: Rival
+  // The win check apply and step run after an income change, for a caller that changes income itself.
+  readonly checkWin: (state: GameState) => GameState
 }
 
 // No boundary kinds exist yet; the stories that add customers, events and boosts register theirs.
@@ -68,6 +70,7 @@ export const createCore = (input: unknown, extraHandlers: Readonly<Record<string
     derive,
     milestones: createMilestones(config),
     rival,
+    checkWin: (state: GameState) => winCheck(state, { entitlements: new Set() }),
   })
 }
 

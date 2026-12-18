@@ -8,7 +8,7 @@ import { createSnapshotStore } from './store.ts'
 import type { Store } from './store.ts'
 
 export type RuntimeDeps = {
-  readonly core: Pick<Core, 'config' | 'derive' | 'step' | 'apply' | 'initialState'>
+  readonly core: Pick<Core, 'config' | 'derive' | 'step' | 'apply' | 'initialState' | 'checkWin'>
   readonly platform: Platform
   readonly seed: number
   // Receives errors thrown by store and onEvents listeners. It must not throw. Listener errors are
@@ -259,10 +259,10 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
         throw new RangeError(`setLevel needs a whole number from 0 to ${MAX_DEBUG_LEVEL}`)
       debugChange(() =>
         guarded(() => {
-          if (id === GRILL_MASTER_ID) return marked({ ...state, grillMaster: level })
+          if (id === GRILL_MASTER_ID) return core.checkWin(marked({ ...state, grillMaster: level }))
           // 0 removes the entry so the state matches one that never owned the item.
           const owned = Object.fromEntries(Object.entries(state.owned).filter(([key]) => key !== id))
-          return marked({ ...state, owned: level === 0 ? owned : { ...owned, [id]: level } })
+          return core.checkWin(marked({ ...state, owned: level === 0 ? owned : { ...owned, [id]: level } }))
         }),
       )
     },
