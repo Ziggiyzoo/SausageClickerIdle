@@ -302,6 +302,20 @@ describe('a click batch against an event', () => {
     expect(counter(out)).toBeCloseTo(11 * perClick(core, s), 6)
   })
 
+  it('counts a click made exactly at the event start', () => {
+    const core = build(rival)
+    const s0 = active(core)
+    const s = deepFreeze({ ...s0, time: s0.activeEvent!.startedAt })
+    expect(counter(tap(core, s))).toBeCloseTo(perClick(core, s), 9)
+  })
+
+  it('does not count a click made just before the event start', () => {
+    const core = build(rival)
+    const s0 = active(core)
+    const s = deepFreeze({ ...s0, time: s0.activeEvent!.startedAt - 1e-6 })
+    expect(counter(tap(core, s))).toBe(0)
+  })
+
   it('does not count a batch when the cap blocked every click', () => {
     const core = build(rival)
     const s = deepFreeze({ ...active(core), clickTokens: 0, clickTokenAt: active(core).time })

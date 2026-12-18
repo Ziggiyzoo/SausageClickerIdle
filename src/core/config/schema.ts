@@ -9,6 +9,9 @@ const positive = v.pipe(num, v.minValue(Number.MIN_VALUE))
 const unitInterval = v.pipe(num, v.minValue(Number.MIN_VALUE), v.maxValue(1))
 const count = v.pipe(num, v.integer(), v.minValue(1))
 const prob = v.pipe(num, v.minValue(0), v.maxValue(1))
+// (0, 1) exclusive. 0 would win a location on the first share, and 1 divides by zero in dominance
+// ((peakShare - 1) / (1 - 1)), which scores a perfect win as no dominance.
+const openUnit = v.pipe(num, v.gtValue(0), v.ltValue(1))
 // Grill Master is bought through the item purchase action under this id, so no item may take it.
 export const GRILL_MASTER_ID = 'grill-master'
 const id = v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/))
@@ -56,7 +59,7 @@ const BALANCE_SPEC = {
   DIM_REFERENCE: positive,
   DIM_EXPONENT: positive,
   // Rival and winning
-  WIN_THRESHOLD: prob,
+  WIN_THRESHOLD: openUnit,
   DOMINANCE_TIME_CAP: positive,
   DOMINANCE_SHARE_WEIGHT: prob,
   DOMINANCE_TIME_WEIGHT: prob,

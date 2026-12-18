@@ -214,6 +214,10 @@ describe('range classes', () => {
     ['MILESTONE_LOOKAHEAD', 2.5],
     ['STALL_RATIO', 1],
     ['STALL_RATIO', 0.5],
+    // 0 wins at the first share; 1 makes dominance divide by zero (0 / 0 = NaN, scored as no dominance).
+    ['WIN_THRESHOLD', 0],
+    ['WIN_THRESHOLD', 1],
+    ['WIN_THRESHOLD', 1.5],
   ] as const)('rejects %s = %s', (key, value) => {
     expect(bad(key, value)).toBe(`balance.${key}`)
   })
