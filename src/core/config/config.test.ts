@@ -141,6 +141,12 @@ describe('createCore validation', () => {
     expect(failure(spaces).path).toBe('regions.0.locations.0.rivalName')
   })
 
+  it('stores a padded rival branch name trimmed', () => {
+    const padded = tinyConfig()
+    padded.regions[0]!.locations[0]!.rivalName = '  Fete Rival \t'
+    expect(createCore(padded).config.regions[0]!.locations[0]!.rivalName).toBe('Fete Rival')
+  })
+
   it('rejects an override that makes a number NaN or Infinity', () => {
     for (const bad of [Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() => applyOverrides(tinyConfig(), { CLICK_CAP: bad })).toThrow(ConfigError)
