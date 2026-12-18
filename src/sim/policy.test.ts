@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyOverrides, createCore } from '../core/index.ts'
 import type { GameState } from '../core/index.ts'
-import { fromNumber } from '../core/big/index.ts'
+import { ZERO, fromNumber } from '../core/big/index.ts'
 import { config } from '../data/index.ts'
 import { runOne } from './run.ts'
 import { createPaybackPolicy } from './policy.ts'
@@ -63,6 +63,7 @@ describe('paybackPolicy', () => {
       target: 'yours',
       multiplier: 0.05,
       counterFactor: 0.15,
+      counter: ZERO,
       startedAt: 0,
       endsAt: 20,
     } as const
