@@ -23,6 +23,21 @@ describe('derive', () => {
     expect(toNumber(costs['condiment-station']!)).toBeCloseTo(120, 9)
   })
 
+  it('scales income, not click value or income before events, by a "yours" event, and ignores a "rival" one', () => {
+    const derive = createDerive(config)
+    const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })
+    const event = { id: 'e', target: 'yours' as const, multiplier: 0.5, counterFactor: 0.1, startedAt: 0, endsAt: 9 }
+    const quiet = derive(base, ctx)
+    expect(toNumber(quiet.incomeBeforeEvents)).toBe(toNumber(quiet.incomePerSecond))
+    // Same revision, other event: the memo must not serve the stale entry.
+    const hit = derive(deepFreeze({ ...base, activeEvent: event }), ctx)
+    expect(toNumber(hit.incomePerSecond)).toBeCloseTo(toNumber(quiet.incomePerSecond) * 0.5, 12)
+    expect(toNumber(hit.incomeBeforeEvents)).toBeCloseTo(toNumber(quiet.incomePerSecond), 12)
+    expect(toNumber(hit.clickValue)).toBeCloseTo(toNumber(quiet.clickValue), 12)
+    const rival = derive(deepFreeze({ ...base, activeEvent: { ...event, target: 'rival' as const } }), ctx)
+    expect(toNumber(rival.incomePerSecond)).toBeCloseTo(toNumber(quiet.incomePerSecond), 12)
+  })
+
   it('returns the memoised object on an unchanged revision', () => {
     const derive = createDerive(config)
     const s = initialState(config, 1)
@@ -70,7 +85,7 @@ describe('derive', () => {
 // when derive reads a state field that is not in the key, or when a new GameState field has not
 // been classified here.
 describe('derive memo key covers every state field derive reads', () => {
-  const MEMO_KEY = ['revision', 'owned', 'grillMaster']
+  const MEMO_KEY = ['revision', 'owned', 'grillMaster', 'activeEvent']
   // Not read by derive: changing any of these must not change what derive returns.
   const NOT_AN_INPUT = [
     'seed',

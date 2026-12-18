@@ -1095,7 +1095,8 @@ So that active play matters but being away is never punished.
 **Given** `attention` is true
 **When** time passes
 **Then** events start about every `EVENT_INTERVAL`, drawn from the `events` RNG stream
-**And** with `attention` false none start
+**And** the gap from one event's end to the next start is uniform in [0.5, 1.5] x `EVENT_INTERVAL`, one event runs at a time, and the three types are equally likely *(owner decision OD4, 2026-12-18)*
+**And** with `attention` false none start: a start that falls due while hidden is dropped and a fresh gap is drawn when `attention` returns, and an event already running ends at its time *(agent reading, owner to confirm)*
 
 **Given** an active event
 **When** I derive income or rival income
@@ -1104,6 +1105,7 @@ So that active play matters but being away is never punished.
 **Given** the Tea Urn signature at level 1000
 **When** an event is active
 **Then** its duration and impact are halved, as derived in Story 2.5
+**And** impact moves the multiplier towards 1 by `SIG_URN_EVENT` (`1 + (m - 1) x SIG_URN_EVENT`: x0.5 becomes x0.75, x1.5 becomes x1.25), fixed when the event starts *(agent reading, owner to confirm)*
 
 **Given** an event starting or ending
 **When** it fires
@@ -1116,6 +1118,26 @@ So that active play matters but being away is never punished.
 **Given** the harness `idle` profile
 **When** it runs
 **Then** events are not countered and the run passes its targets with them active
+
+**Given** Move on *(D16)*
+**When** an event is active or a start is scheduled
+**Then** the active event and the event boundaries are cleared, and boundaries of other kinds are kept
+
+**Given** the income-curve check *(owner decision OD2, 2026-12-18)*
+**When** an event cuts income
+**Then** the non-decreasing check reads income before timed event effects and does not fail, while a genuine fall within a location still does
+
+**Given** a harness run with `state.pending` above 0 *(added by the owner on 2026-12-18, from the Epic 3 code review deferrals)*
+**When** it applies an action
+**Then** the harness has run the runtime's `finishPending` step first (as `dispatch` does in `src/runtime/runtime.ts`), so it models the same clock as the runtime
+
+**Given** a boundary handler that reschedules itself at the current time *(added by the owner on 2026-12-18, from the Story 1.5 and Story 3.1 review deferrals and the Epic 2 retro note on `MAX_BOUNDARIES_PER_STEP`)*
+**When** the step loop runs
+**Then** it stops the runaway with a backstop rather than relying on `MAX_BOUNDARIES_PER_STEP` alone, in `core.step` and in the harness's closing loop
+
+**Given** seeds 1 to 5 *(the tripwire built in Story 4.4, replaced deliberately here)*
+**When** the harness runs
+**Then** seeds give different event sequences, and the same seed twice gives an identical report
 
 ### Story 4.6: Counter events by clicking ⚖
 

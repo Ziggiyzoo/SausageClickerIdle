@@ -6,7 +6,7 @@ import { fromNumber, toNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
-import { MAX_DEBUG_LEVEL, MAX_DEBUG_SKIP_SECONDS, createRuntime } from '../runtime/index.ts'
+import { MAX_DEBUG_LEVEL, MAX_DEBUG_SKIP_SECONDS, MAX_PENDING_PASSES, createRuntime } from '../runtime/index.ts'
 
 const core = createCore(tinyConfig())
 
@@ -191,6 +191,15 @@ describe('runtime debug hooks', () => {
     expect(reportError).not.toHaveBeenCalled()
     expect(runtime.getSnapshot().state.pending).toBe(0)
     expect(() => hooksOf(runtime).skip(1)).not.toThrow()
+  })
+
+  it('keeps the skip bound inside what the pending-pass limit can finish with events recurring', () => {
+    // Worst case: the shortest gap (0.5 x EVENT_INTERVAL) and the shortest event, two boundaries per cycle.
+    const { EVENT_INTERVAL, MAX_BOUNDARIES_PER_STEP } = core.config.balance
+    const shortest = Math.min(...core.config.events.map((e) => e.durationSeconds)) * core.config.balance.SIG_URN_EVENT
+    const cycle = 0.5 * EVENT_INTERVAL + shortest
+    const boundaries = (2 * MAX_DEBUG_SKIP_SECONDS) / cycle
+    expect(boundaries).toBeLessThan(MAX_PENDING_PASSES * MAX_BOUNDARIES_PER_STEP)
   })
 
   it('skip refuses a mode other than full or offline', () => {

@@ -69,7 +69,7 @@ describe('sim cli exit codes', () => {
 
   it('exits 1 when a run fails a target, and still writes the reports', () => {
     const out = join(dir(), 'fail.json')
-    const r = main(['run', '--profile', 'idle', '--seeds', '1', '--out', out, ...SHORT], {
+    const r = main(['run', '--profile', 'idle', '--seeds', '1', '--out', out, '--max-sim-days', '1', ...SHORT], {
       runner: (core, profile, seed, options) => runOne(core, profile, seed, { ...options, policy: () => null }),
     })
     expect(r.code).toBe(1)
@@ -163,6 +163,9 @@ describe('sim cli faults and early stops', () => {
     ...[0, 1, 2, 3].flatMap((i) => ['--set', `items.${i}.baseCost=1e300`]),
     '--set',
     'INCOME_CURVE_HORIZON_S=100',
+    // A stopped run waits out its window in capped hops while events are possible; a day keeps that quick.
+    '--max-sim-days',
+    '1',
   ]
 
   it('fails every run that stopped early: exit 1, reason in stdout, stderr and the JSON report; with no first purchase the income-curve target also fails it', () => {

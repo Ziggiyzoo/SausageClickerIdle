@@ -18,7 +18,13 @@ export const createDerive = (config: GameConfig) => {
   const bigGlobal = fromNumber(config.balance.MILESTONE_BIG_GLOBAL)
   const cache = new WeakMap<
     ReadonlySet<string>,
-    { revision: number; owned: GameState['owned']; grillMaster: number; result: Derived }
+    {
+      revision: number
+      owned: GameState['owned']
+      grillMaster: number
+      activeEvent: GameState['activeEvent']
+      result: Derived
+    }
   >()
 
   return (state: GameState, ctx: DeriveContext): Derived => {
@@ -27,7 +33,8 @@ export const createDerive = (config: GameConfig) => {
       hit !== undefined &&
       hit.revision === state.revision &&
       hit.owned === state.owned &&
-      hit.grillMaster === state.grillMaster
+      hit.grillMaster === state.grillMaster &&
+      hit.activeEvent === state.activeEvent
     )
       return hit.result
     let income: Big = ZERO
@@ -50,9 +57,15 @@ export const createDerive = (config: GameConfig) => {
       milestones.multiplier(state.grillMaster),
     )
     const clickValue = add(flat, mul(income, fromNumber(config.balance.CLICK_INCOME_SHARE * sig.clickShareMultiplier)))
-    // Timed effects join in a later epic; until then the cap is unscaled.
+    // A rival event on your income scales the income only: the click's flat part and its income share
+    // above are fixed from the income before the event, and the rival's own events act in core.rival.
+    const event = state.activeEvent
+    const incomePerSecond =
+      event !== null && event.target === 'yours' ? mul(income, fromNumber(event.multiplier)) : income
+    // Timed effects on the click cap join in a later epic; until then the cap is unscaled.
     const result = deepFreeze({
-      incomePerSecond: income,
+      incomePerSecond,
+      incomeBeforeEvents: income,
       clickValue,
       clickCapMultiplier: 1,
       customerIntervalMultiplier: sig.customerIntervalMultiplier,
@@ -65,6 +78,7 @@ export const createDerive = (config: GameConfig) => {
       revision: state.revision,
       owned: state.owned,
       grillMaster: state.grillMaster,
+      activeEvent: state.activeEvent,
       result,
     })
     return result

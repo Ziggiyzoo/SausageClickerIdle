@@ -93,6 +93,32 @@ export const tinyConfig = (): GameConfig => ({
     { id: 'second-griddle', name: 'Second Griddle', baseCost: 1400, baseOutput: 12 },
     { id: 'tea-urn', name: 'Tea Urn', baseCost: 16000, baseOutput: 95 },
   ],
+  events: [
+    {
+      id: 'fish-friday-rush',
+      name: 'Fish Friday rush',
+      target: 'rival',
+      multiplier: 1.5,
+      durationSeconds: 30,
+      counterFactor: 0.25,
+    },
+    {
+      id: 'free-mushy-peas',
+      name: 'Free mushy peas promotion',
+      target: 'yours',
+      multiplier: 0.7,
+      durationSeconds: 40,
+      counterFactor: 0.3,
+    },
+    {
+      id: 'rain-shower',
+      name: 'Rain shower',
+      target: 'yours',
+      multiplier: 0.5,
+      durationSeconds: 20,
+      counterFactor: 0.15,
+    },
+  ],
   regions: [
     {
       id: 'village-fete',

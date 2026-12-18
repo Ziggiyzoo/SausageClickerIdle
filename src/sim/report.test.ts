@@ -57,6 +57,21 @@ describe('report', () => {
     expect(md).toContain('| active | 2 | 0.5000 | 0.8000 |')
   })
 
+  it('prints how many rival events started, in total and by type', () => {
+    const base = report()
+    const r = {
+      ...base,
+      stats: { ...base.stats, events: { started: 5, byId: { 'rain-shower': 3, 'fish-friday-rush': 2 } } },
+    }
+    const md = toMarkdown([r])
+    expect(md).toContain('## Rival events')
+    expect(md).toMatch(/\| Profile \| Seed \| Started \|/)
+    expect(md).toContain('| active | 2 | 5 | fish-friday-rush 2, rain-shower 3 |')
+    expect(toMarkdown([{ ...r, stats: { ...r.stats, events: { started: 0, byId: {} } } }])).toContain(
+      '| active | 2 | 0 | none |',
+    )
+  })
+
   it('prints each conquered location with its dominance, and says so when there is none', () => {
     const base = report()
     const record = {

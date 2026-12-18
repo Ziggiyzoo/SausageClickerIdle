@@ -128,6 +128,16 @@ describe('shipped data', () => {
     expect(config.balance.START_CASH).toBeGreaterThanOrEqual(0)
   })
 
+  it('ships the three rival events at the GDD "Rival events" values', () => {
+    expect(config.events.map((e) => [e.id, e.target, e.multiplier, e.durationSeconds, e.counterFactor])).toEqual([
+      ['fish-friday-rush', 'rival', 1.5, 30, 0.25],
+      ['free-mushy-peas', 'yours', 0.7, 40, 0.3],
+      ['rain-shower', 'yours', 0.5, 20, 0.15],
+    ])
+    expect(config.events.map((e) => e.name)).toEqual(['Fish Friday rush', 'Free mushy peas promotion', 'Rain shower'])
+    expect(config.balance.EVENT_INTERVAL).toBe(240)
+  })
+
   it('has region 1 to 3 items and 12 locations', () => {
     expect(config.items).toHaveLength(8)
     expect(config.regions.flatMap((r) => r.locations)).toHaveLength(12)

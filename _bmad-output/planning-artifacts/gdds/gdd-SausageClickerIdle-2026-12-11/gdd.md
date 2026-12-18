@@ -164,7 +164,10 @@ Chippy-themed events temporarily reduce your income or share. They reward active
 | Free mushy peas promotion | Your income x0.7 | 40 s | 0.30 |
 | Rain shower | Your income x0.5 (everyone wants hot chips) | 20 s | 0.15 |
 
-- Events start every `EVENT_INTERVAL` (240 s, placeholder), randomised by seeded RNG, only while the game is open.
+- Events start about every `EVENT_INTERVAL` (240 s, placeholder), only while the game is open. The gap from one event's end to the next start is uniform in [0.5, 1.5] x `EVENT_INTERVAL`, drawn from the seeded `events` stream (owner decision OD4, 2026-12-18), so the mean gap is `EVENT_INTERVAL`. One event runs at a time and the three are equally likely. The first gap is drawn when the game is first open.
+- A start that falls due while the game is hidden is dropped, and a fresh gap is drawn when it is visible again; an event already running is not paused and ends at its time **[ASSUMPTION D26]**. Move on clears the running event and the scheduled start (D16).
+- An event scales your income (`incomePerSecond`; the click value is unchanged) or the rival's income for its duration. Fish Friday can lift the rival above its ceiling while it runs; the ceiling bounds the curve, not the event, and the end of an event can win the location.
+- The Tea Urn at level 1000 halves duration and impact. Impact is read as moving the multiplier towards 1 by `SIG_URN_EVENT`: `1 + (m - 1) x SIG_URN_EVENT`, so x0.5 becomes x0.75, x0.7 becomes x0.85 and x1.5 becomes x1.25. Both are fixed when the event starts **[ASSUMPTION D26]**.
 - Countering pays nothing and ends the event early. Counted clicks use the capped rate (see Grill Master).
 
 *Traceability: seed §2.2 rival events, §3.3.*
@@ -385,7 +388,7 @@ All values are placeholders and live in the balance config. Constants defined in
 | `DIVIDEND_STEP` / `DIVIDEND_CAP` | 0.01 / 0.15 | Per upgrade and maximum dividend % (the cap is an addition: the seed sets none) |
 | `SHARES_BASE` / `SHARES_TIER_GROWTH` | 0.01 / 3 | Shares per second formula |
 | `DIM_SCALE` / `DIM_REFERENCE` / `DIM_EXPONENT` | 10 / 1000 / 0.5 | Dimension currency formula |
-| `EVENT_INTERVAL` | 240 s | Mean gap between rival events |
+| `EVENT_INTERVAL` | 240 s | Mean gap from the end of one rival event to the start of the next (uniform in 0.5 to 1.5 x this, D26) |
 | `CUSTOMER_INTERVAL` / customer stay | 180 s / 15 s | Customer timing |
 | `MINIGAME_COOLDOWN` / `MINIGAME_REWARD_CAP` | 180 s / 0.8 | Mini-game route limits |
 | `OFFLINE_RATE` / `OFFLINE_CAP_HOURS` | 0.5 / 8 | Base offline gains |
@@ -727,6 +730,7 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D24 | A thin PRD (`prd.md`) points at the GDD, with four headline metrics (owner chose Option B) | `prd.md`; Success Metrics |
 | D22 | The Phase 1 income-curve check and report-only `mixed` and `longAbsence` profiles | Balance constants; `epics.md` Stories 3.2 and 6.6 |
 | D25 | The income-curve check's non-decreasing part is judged per location: it restarts at each Move on and reads income before timed event effects (owner, 2026-12-18) | Balance constants; `epics.md` Story 4.2 |
+| D26 | Rival events: the gap from one event's end to the next start is uniform in [0.5, 1.5] x `EVENT_INTERVAL` from the `events` stream (owner, 2026-12-18); a start due while hidden is dropped; the Tea Urn moves the multiplier towards 1 by `SIG_URN_EVENT` (agent, owner to confirm) | Rival events; `epics.md` Story 4.5 |
 
 ### Dependencies
 

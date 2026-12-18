@@ -130,6 +130,39 @@ describe('step', () => {
     expect(s.pending).toBeGreaterThan(0)
   })
 
+  it('throws when a handler reschedules itself at the current time and the cap passes with time unmoved', () => {
+    const loop: BoundaryHandler = (s) => schedule(s, { at: s.time, kind: 'loop' })
+    const step = createStep(config, derive, { loop })
+    const rng = createRng(1)
+    const first = step(schedule(initialState(config, 1), { at: 1, kind: 'loop' }), 5, rng)
+    expect(first.pending).toBeGreaterThan(0)
+    expect(() => step(first, 0, rng)).toThrow(StateError)
+    expect(() => step(first, 0, rng)).toThrow(/same time|current time/)
+  })
+
+  it('does not mistake many boundaries at distinct times for a runaway', () => {
+    const step = createStep(config, derive, { m: marker })
+    let s = initialState(config, 1)
+    for (let i = 1; i <= cap * 3; i++) s = schedule(s, { at: i / 10, kind: 'm' })
+    const rng = createRng(1)
+    for (let i = 0; i < 10 && (i === 0 || s.pending > 0); i++) s = step(s, 1000, rng)
+    expect(s.outbox.length).toBe(cap * 3)
+  })
+
+  it('runs the prepare hook on the state and the rng before the first boundary is read', () => {
+    const seen: number[] = []
+    const prepare = (s: GameState, rng: ReturnType<typeof createRng>): GameState => {
+      seen.push(rng.stream('events').int(1000))
+      return schedule(s, { at: s.time + 1, kind: 'm' })
+    }
+    const step = createStep(config, derive, { m: marker }, (s) => s, prepare)
+    const rng = createRng(1)
+    const s = step(initialState(config, 1), 5, rng)
+    expect(seen).toHaveLength(1)
+    expect(s.outbox.map((e) => (e.type === 'toast' ? e.at : -1))).toEqual([1])
+    expect(s.rng).toEqual(rng.snapshot())
+  })
+
   it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])('rejects dt %s', (dt) => {
     const step = createStep(config, derive, {})
     expect(() => step(initialState(config, 1), dt, createRng(1))).toThrow(StateError)

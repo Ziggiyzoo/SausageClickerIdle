@@ -11,10 +11,11 @@ export type Boundary = { readonly at: number; readonly kind: string }
 // region's last location; the end-of-slice screen and the achievement read it.
 export type GameEvent =
   | {
-      readonly type:
-        'click' | 'buy' | 'milestone' | 'win' | 'customerArrived' | 'eventStart' | 'achievement' | 'regionComplete'
+      readonly type: 'click' | 'buy' | 'milestone' | 'win' | 'customerArrived' | 'achievement' | 'regionComplete'
       readonly at: number
     }
+  // `id` is the event's config id, so the UI and audio can tell the three apart.
+  | { readonly type: 'eventStart'; readonly at: number; readonly id: string }
   | { readonly type: 'toast'; readonly at: number; readonly message: string }
   // Raised by Move on for Epic 7's autosave. A hook, not audio; it carries no payload.
   | { readonly type: 'beforeMoveOn'; readonly at: number }
@@ -34,6 +35,18 @@ export type Conquered = {
   readonly dominance: number
   readonly startDividendPct: number
   readonly dominanceBonus: number
+}
+
+// The rival event in progress. `multiplier` is the effect as it applies (the Tea Urn already
+// applied) and `endsAt` the end already scaled, both fixed when the event starts. `counterFactor`
+// is kept for Story 4.6. Never saved: no event runs offline, and a load starts with none.
+export type ActiveEvent = {
+  readonly id: string
+  readonly target: 'yours' | 'rival'
+  readonly multiplier: number
+  readonly counterFactor: number
+  readonly startedAt: number
+  readonly endsAt: number
 }
 
 export type WinCheck = (state: GameState, ctx: DeriveContext) => GameState
@@ -74,6 +87,9 @@ export type GameState = {
   // win. Not read by derive yet: when Epic 5 makes dividends part of income it must join derive's
   // memo key (derive.test.ts).
   readonly conquered: readonly Conquered[]
+  // null when no rival event is running. Read by derive (your income) and core.rival (the rival's),
+  // so it is part of derive's memo key. Not saved.
+  readonly activeEvent: ActiveEvent | null
   // Sorted by `at`, then insertion order.
   readonly boundaries: readonly Boundary[]
   readonly rng: RngSnapshot
@@ -91,6 +107,9 @@ export type DeriveContext = { readonly entitlements: ReadonlySet<string> }
 export type Derived = {
   readonly incomePerSecond: Big
   readonly clickValue: Big
+  // Income without the active rival event's effect: what the harness's income-curve check reads, and
+  // what a counter's goal can scale from, so an event cutting income is not a fall.
+  readonly incomeBeforeEvents: Big
   // Scales the bucket's refill rate; effects that raise the cap (later epics) change it.
   readonly clickCapMultiplier: number
   // Signature effects (Story 2.5): neutral 1 until level 1000. Customers (Epic 9), rival events

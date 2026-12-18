@@ -319,11 +319,12 @@ describe('Move on (AC 3)', () => {
     expect(r.state.clickTokenAt).toBe(idle.time)
   })
 
-  it('keeps pending time and scheduled boundaries (D16), and throws on a region outside the config', () => {
+  it('keeps pending time and the boundaries of other kinds but drops the event kinds (D16), and throws on a region outside the config', () => {
     let s = schedule(ofBuys(10), { at: 500, kind: 'later' })
+    s = schedule(schedule(s, { at: 20, kind: 'eventStart' }), { at: 30, kind: 'eventEnd' })
     s = deepFreeze({ ...s, pending: 0.25 })
     const kept = press(s).state
-    expect(kept.boundaries).toEqual(s.boundaries)
+    expect(kept.boundaries).toEqual([{ at: 500, kind: 'later' }])
     expect(kept.pending).toBe(0.25)
     expect(() => press(deepFreeze({ ...s, region: 9 }))).toThrow(StateError)
   })

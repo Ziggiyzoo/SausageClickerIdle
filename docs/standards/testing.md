@@ -52,13 +52,13 @@ In CI, `make integration` also prints the `compare` table against the golden to 
 
 The harness step of `make integration` runs the `idle`, `active` and `baseline` profiles and fails on:
 
-- income that is not finite, or that decreases within a location (the income-curve target; the check restarts at each Move on, which resets income to 0, and reads income before timed event effects, of which none exist yet);
+- income that is not finite, or that decreases within a location (the income-curve target; the check restarts at each Move on, which resets income to 0, and reads income before timed event effects, so a rival event cutting income is not a fall);
 - a first purchase later than its bound;
 - a Phase 1 formula group that the run did not exercise (items, Grill Master, milestones, click cap, signature effects);
-- a run that stops early or does not finish within `--max-sim-days` (`no-stall`). A run lasts until the final location of region 1 is won and at least `INCOME_CURVE_HORIZON_S` (3,600 s); about 10,400 s for `idle` and 4,200 s for `active` today, well inside the 14-day cap;
+- a run that stops early or does not finish within `--max-sim-days` (`no-stall`). A run lasts until the final location of region 1 is won and at least `INCOME_CURVE_HORIZON_S` (3,600 s); about 10,700 s for `idle` and 4,200 to 4,400 s for `active` today, well inside the 14-day cap;
 - `first-location-win`, `first-region-complete`, `location-attainable` (idle only) and `stall-ratio`, which are measured and can fail: the bot wins and leaves each of the four locations, and the final win completes the region (Stories 4.2 and 4.4).
 
-Three targets are `not-yet-available`: `dividend-band` and `milestone-1000-reachable` on every profile, and `move-on-delay` on the `active` group. `dividend` needs Epic 5; `move-on-delay` compares region 1 completion with and without a wait of `DOMINANCE_TIME_CAP`, and until Epic 5 pays dividends waiting cannot finish a run sooner, so it is built with them. The `activeHeld` profile (the wait at each win, Story 4.3) already runs and reports the dominance it earns, but CI does not run it. CI does not pass `--phase-exit`: an exit run also fails on every required stage that is `not-yet-available` (`dividend`, `moveOn` today) and on a `stall-ratio` that could not be measured, so it should be switched on when Epic 5 lands. A green `integration` check means the checks above held, not that pacing is right.
+Three targets are `not-yet-available`: `dividend-band` and `milestone-1000-reachable` on every profile, and `move-on-delay` on the `active` group. `dividend` needs Epic 5; `move-on-delay` compares region 1 completion with and without a wait of `DOMINANCE_TIME_CAP`, and until Epic 5 pays dividends waiting cannot finish a run sooner, so it is built with them. The `activeHeld` profile (the wait at each win, Story 4.3) already runs and reports the dominance it earns, but CI does not run it. CI does not pass `--phase-exit`: an exit run also fails on every required stage that is `not-yet-available` (`dividend`, `moveOn` today) and on a `stall-ratio` that could not be measured, so it should be switched on when Epic 5 lands. Every run plays with the game open, so rival events start (about 40 in an `idle` run, about 15 in an `active` one) and nobody counters them yet (Story 4.6); the report lists them per run. A green `integration` check means the checks above held, not that pacing is right.
 
 The `stages` unit test (`src/sim/stages.test.ts`) runs the shipped config and requires every required stage kind that has a producer to yield a finite time and every target that reads one to yield a number; the kinds without a producer are listed there, so adding one fails the test until the list changes.
 
@@ -66,7 +66,7 @@ The `scenario` unit test (`src/sim/scenario.test.ts`) runs a three-location mini
 
 `baseline` is `active` with no ads and no entitlements. Neither exists yet, so its report equals `active` row for row. When ads or entitlements land, the two should diverge, and a test should then pin the difference as deliberate.
 
-Seeds change nothing until customers or events consume the RNG, so seeds 1 to 5 give identical reports today (five runs for one result). The golden test asserts this, and re-runs seed 1 only. How many seeds CI runs is the owner's decision.
+Seeds drive the `events` stream, so seeds 1 to 5 give different reports (they differ in the rival events that start, and so in the exact times and income), and each seed is deterministic: the same seed twice is identical, which the CLI's self-check and a `run.test.ts` test assert. The golden test re-runs all five seeds of each profile, and a second test asserts that a profile's seeds do not all agree (the tripwire of Story 4.4, replaced deliberately in Story 4.5). How many seeds CI runs is the owner's decision.
 
 ## Databases in CI
 
