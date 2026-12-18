@@ -11,8 +11,8 @@ export type MoveOnResult = 'ok' | 'notWon' | 'noNext'
 // and Grill Master reset, as do the in-flight effects of the old location; counters, achievements,
 // the mini-game cooldown and the welcome-back record stay.
 // Trap: `boundaries` keeps every kind but the rival event's, which are dropped with the event
-// itself (the next step schedules a fresh gap). The stories that add customer and boost
-// boundaries (9.1, 9.3) must drop their own kinds here, and the mini-game cooldown must not be among them.
+// itself (the next step schedules a fresh gap). Later customer and boost boundary kinds must drop
+// their own here, and the mini-game cooldown must not be among them.
 export const createMoveOn = (config: GameConfig, conquer: (state: GameState) => Conquered) => {
   const { START_CASH } = config.balance
   return (state: GameState): { state: GameState; result: MoveOnResult } => {

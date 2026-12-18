@@ -192,7 +192,7 @@ export const toMarkdown = (reports: readonly Report[]): string => {
     '',
     '## Rival events',
     '',
-    'Events that started in each run, in all and by type. Idle never counters them, and seeds change only these.',
+    'Events that started in each run, in all and by type. Nobody counters them yet, and seeds change when they start, which changes the whole run.',
     '',
     row(['Profile', 'Seed', 'Started', 'By type']),
     row(['---', '---', '---', '---']),

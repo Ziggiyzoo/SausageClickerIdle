@@ -66,7 +66,7 @@ The `scenario` unit test (`src/sim/scenario.test.ts`) runs a three-location mini
 
 `baseline` is `active` with no ads and no entitlements. Neither exists yet, so its report equals `active` row for row. When ads or entitlements land, the two should diverge, and a test should then pin the difference as deliberate.
 
-Seeds drive the `events` stream, so seeds 1 to 5 give different reports (they differ in the rival events that start, and so in the exact times and income), and each seed is deterministic: the same seed twice is identical, which the CLI's self-check and a `run.test.ts` test assert. The golden test re-runs all five seeds of each profile, and a second test asserts that a profile's seeds do not all agree (the tripwire of Story 4.4, replaced deliberately in Story 4.5). How many seeds CI runs is the owner's decision.
+Seeds drive the `events` stream, so seeds 1 to 5 give different reports (they differ in the rival events that start, and so in the exact times and income), and each seed is deterministic: the same seed twice is identical, which the CLI's self-check and a `run.test.ts` test assert. The golden test re-runs all five seeds of each profile, and a second test asserts that a profile's five seeds give five distinct sequences. How many seeds CI runs is the owner's decision.
 
 ## Databases in CI
 
