@@ -293,3 +293,24 @@ Recorded 2026-12-16, from the owner.
   summary: `activeHeld` and `longRun` still do not run in CI (`CI_SIM.profiles` is `idle,active,baseline`).
   evidence: Which profiles CI runs is the owner's call; the region run now costs about 0.3 s a profile and seed, so adding them is cheap.
 
+
+## Deferred from: code review of spec-4-4-region-1-progression-and-end-of-slice (2026-12-18)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-4-region-1-progression-and-end-of-slice.md`
+  summary: A caller who passes `RunOptions.endTime` over 14 days with no `maxSimSeconds` is truncated by the default 14-day cap (`src/sim/run.ts:81`); the run reports unfinished. Default the cap to `max(14 days, endTime)` or add a test.
+  evidence: Low. No caller does this today.
+- source_spec: same
+  summary: `src/core/rival/win.ts:25-27` guards on the global `state.endOfSlice`, so a later region reached by an Ascend or in Phase 2 could never win a location. The Phase 2 story must key the guard on region and location, and decide whether `endOfSlice` clears when a later region is entered.
+  evidence: Low. Unreachable in Phase 1 (only region 1 is reachable).
+- source_spec: same
+  summary: `isLast` in `src/core/rival/win.ts:13-16` treats an out-of-range region as "not last", while `buy` and Move on throw `StateError`; a corrupt state would silently never complete its region. Throw the same `StateError`, with a test, or accept it.
+  evidence: Low. Only a corrupt state reaches it.
+- source_spec: same
+  summary: `rivalName` (`src/core/config/schema.ts:117`) accepts whitespace-only and duplicate values. Add `v.trim()` before `minLength(1)` and a test.
+  evidence: Low. The shipped config is checked by `rival-data.test.ts`.
+- source_spec: same
+  summary: An exit run on a profile with no `stallRatio` target, such as `longRun`, never checks the stall ratio (`src/sim/targets.ts:204-211`). Once `dividend` and `moveOn` exist it would pass an exit run unmeasured; either require a stall target on every profile in an exit run or record that it is by design (owner to confirm).
+  evidence: Low. `--phase-exit` is not enabled yet.
+- source_spec: same
+  summary: Outbox consumers that switch on event type (`src/core/state/types.ts`) may ignore the new `regionComplete` event. Each consumer story (UI, achievements, audio) must handle or ignore it deliberately.
+  evidence: Low. No consumer reacts to it yet.

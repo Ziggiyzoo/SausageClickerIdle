@@ -1018,7 +1018,7 @@ So that staying longer or winning bigger sets up a better dividend and Shares ra
 **When** both runs complete
 **Then** both pass and the report shows dominance for each
 
-*(Built as the `active` profile, delay 0, and the `activeHeld` profile, delay `DOMINANCE_TIME_CAP`; the report's Dominance table lists each location left. The `move-on-delay` ratio target stays `not-yet-available` until Story 4.4's region stage.)*
+*(Built as the `active` profile, delay 0, and the `activeHeld` profile, delay `DOMINANCE_TIME_CAP`; the report's Dominance table lists each location left. The `move-on-delay` ratio target stays `not-yet-available` until Epic 5.)*
 
 ### Story 4.4: Region 1 progression and end of slice ⚖
 

@@ -215,7 +215,7 @@ describe('not-yet-available stages and the Phase 1 exit (H-1)', () => {
     expect(r.reasons).toEqual([])
     expect(r.verdict).toBe('pass')
   })
-  // Owner decision 2026-12-18 (PR 34 review): a missing stall ratio must not slip through an exit run.
+  // A missing stall ratio must not slip through an exit run.
   it('fails an exit run when the stall ratio cannot be measured, though every required stage exists', () => {
     const value = (kind: string) => (kind === 'dividend' ? 0.2 : kind === 'moveOn' ? 1 : undefined)
     const at = (kind: string) => (kind === 'firstPurchase' ? 0 : kind === 'region' ? 5000 : 600)

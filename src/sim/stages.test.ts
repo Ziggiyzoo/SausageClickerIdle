@@ -6,9 +6,8 @@ import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
 import { runOne } from './run.ts'
 
-// Owner decision 2026-12-18 (PR 34 review deferral): the shape a producer must emit is pinned by a
-// run, not only by hand-made facts. A stage that exists but carries no number, or a target that
-// reads it and gets none, fails here before it can turn into a silent pass.
+// A stage with no number, or a target that reads none, must fail here, not pass silently: the shape
+// a producer must emit is pinned by a run, not only by hand-made facts.
 const core = createCore(config)
 
 // Kinds with no producer yet. dividend arrives with Epic 5; moveOn is a paired run that only means

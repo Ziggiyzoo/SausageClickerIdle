@@ -5,7 +5,7 @@ created: '2026-12-18'
 baseline_commit: '7d00d64fd90040a9205183c9b6940b5be1285ba1'
 status: 'in-review'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -74,7 +74,7 @@ context: []
 
 ## Implementation Notes
 
-- Red run before the code: `win.test.ts > the final location of the region` (8: middle win, final win, once-only, endOfSlice kept, boundary, Move on refused, one-location region, serialisation); `buy.test.ts > the region gate` (4: locked, earlier region locked, `buyable` list, property); `state.test.ts > serialises exactly the saved fields`; `derive.test.ts > every GameState field is either in the key or documented as not an input`; `config.test.ts > requires a rival branch name on every location`; `rival-data.test.ts` (both rival-name tests); `policy.test.ts` (the `buyable` list and the later-region test); `run.test.ts > runOne region` (6) and the final-location record; `targets.test.ts > fails an exit run when the stall ratio cannot be measured`; `stages.test.ts` (region stage, numeric measurements); the golden test failed against the old golden once the run reached the region.
+- Red run before the code: `win.test.ts > the final location of the region` (9: middle win, final win, once-only, endOfSlice kept, endOfSlice with no win does not re-win, boundary, Move on refused, one-location region, serialisation); `buy.test.ts > the region gate` (4: locked, earlier region locked, `buyable` list, property); `state.test.ts > serialises exactly the saved fields`; `derive.test.ts > every GameState field is either in the key or documented as not an input`; `config.test.ts > requires a rival branch name on every location`; `rival-data.test.ts` (both rival-name tests); `policy.test.ts` (the `buyable` list and the later-region test); `run.test.ts > runOne region` (6) and the final-location record; `targets.test.ts > fails an exit run when the stall ratio cannot be measured`; `stages.test.ts` (region stage, numeric measurements); the golden test failed against the old golden once the run reached the region.
 - Existing tests changed: `milestone.test.ts` (the one-location tiny config now also raises `regionComplete`), `config.test.ts` (pinned config hash; the config gained `rivalName`), `cli.test.ts` (the exit-run failures name only `dividend` and `moveOn`; three tests use a fixed 300 s window or one seed because a default run is now a whole region), `scenario.test.ts` (the mini-config pins its rival, with a location step of 3 so its region completes inside the region bounds; failure scenarios fix a window), `targets.test.ts` (the two exit-pass fixtures add a second location stage), `run.test.ts` (dominance tests count the locations left, not the last).
 - Results, shipped placeholders, no rival value retuned: `idle` region complete 10,410.5 s, `active` 4,174.6 s, `activeHeld` 5,974.6 s; stall ratio 1.43 (idle), 2.19 (active); longest idle location 3,727.9 s against `LOCATION_MAX_SECONDS` 5,400. All five profiles pass on seeds 1 to 5. The harness takes about 8 s for the 25 runs.
 - CI fix 1: `cli.test.ts > exits 0 when the run completes and every target passes` timed out at the 5 s default on the hosted runner (6.2 s there against 2.3 s locally) because a default run is now a whole region. Not flaky: it fails every time at that speed. It and the baseline/longRun test now use the fixed 300 s window; the shipped-horizon test (60 s timeout) and the direct `node` test still run whole regions.
