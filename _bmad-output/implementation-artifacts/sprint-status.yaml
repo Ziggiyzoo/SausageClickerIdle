@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-18-2026 14:55
+last_updated: 12-18-2026 16:15
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -67,7 +67,7 @@ development_status:
   4-4-region-1-progression-and-end-of-slice: review
   4-5-rival-events: review
   4-6-counter-events-by-clicking: review
-  epic-4-retrospective: optional
+  epic-4-retrospective: done
 
   epic-5: backlog
   5-1-conquered-locations-pay-dividends: backlog
@@ -296,3 +296,64 @@ action_items:
     owner: "Agent"
     status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md"
+  - id: "epic-4-retro-item-25-reconcile-epic-4-statuses-spec-4-3-to-sp"
+    epic: 4
+    action: "Reconcile Epic 4 statuses: spec-4-3 to spec-4-6, the six story keys and
+      epic-4 to done in sprint-status.yaml (owner decision; needed for an accepted
+      verdict)"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
+  - id: "epic-4-retro-item-26-make-the-story-close-out-step-set-spec-s"
+    epic: 4
+    action: "Make the story close-out step set spec status and the sprint-status story
+      key in the merging PR (third epic running)"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
+  - id: "epic-4-retro-item-27-retune-counterfactor-in-src-data-events"
+    epic: 4
+    action: "Retune counterFactor in src/data/events.ts, add seconds-to-counter to
+      the report, regenerate the golden, and update D28, spec-4-6 and deferred-work.md
+      with the owner answer"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
+  - id: "epic-4-retro-item-28-route-each-deferred-work-md-entry-to-the"
+    epic: 4
+    action: "Route each deferred-work.md entry to the story that must act on it and
+      retire resolved entries; add win check on load to Story 7.1 and the winCheck
+      property test to Epic 5"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
+  - id: "epic-4-retro-item-29-epic-5-inputs-dominance-near-zero-at-mov"
+    epic: 4
+    action: "Epic 5 inputs: dominance near zero at Move on delay 0, what activeHeld
+      is measured against, one entitlement context (Epic 2 item 13), Conquered refresh
+      for the final location"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
+  - id: "epic-4-retro-item-30-split-src-sim-run-ts-runone-into-modules"
+    epic: 4
+    action: "Split src/sim/run.ts runOne into modules before Epic 5 adds dividend
+      and moveOn stages; no behaviour change"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
+  - id: "epic-4-retro-item-31-small-fixes-in-one-fix-branch-win_thresh"
+    epic: 4
+    action: "Small fixes in one fix branch: WIN_THRESHOLD bound, equality tests for
+      share >= WIN_THRESHOLD and click time >= startedAt, report Peak share column,
+      EVENT_BOUNDARY_KINDS equals handler names test"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
+  - id: "epic-4-retro-item-32-epic-6-and-epic-9-stories-add-a-same-ins"
+    epic: 4
+    action: "Epic 6 and Epic 9 stories: add a same-instant boundary burst test over
+      MAX_BOUNDARIES_PER_STEP for the step guard"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
