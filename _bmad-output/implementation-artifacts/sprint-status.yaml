@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-18-2026 14:00
+last_updated: 12-18-2026 14:55
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -237,28 +237,28 @@ action_items:
     action: "Docs fix: set spec-3-1 to spec-3-4 to done, correct the __DEBUG__ comment
       in src/env.d.ts, reword the debugUsed panel text"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md"
   - id: "epic-3-retro-item-17-strengthen-the-golden-report-test-so-it"
     epic: 3
     action: "Strengthen the golden report test so it fails on pacing drift (decisions,
       clicks, income, first purchase, target status and actual), seen failing first"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md"
   - id: "epic-3-retro-item-18-document-in-testing-md-what-the-phase-1"
     epic: 3
     action: "Document in testing.md what the Phase 1 gate asserts today; track --phase-exit
       and the baseline divergence test with Epics 4 and 5"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md"
   - id: "epic-3-retro-item-19-state-that-seeds-change-nothing-until-th"
     epic: 3
     action: "State that seeds change nothing until the RNG is consumed, and decide
       whether CI runs one seed until then"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md"
   - id: "epic-3-retro-item-20-epic-4-location-stage-story-add-a-locati"
     epic: 3
@@ -272,7 +272,7 @@ action_items:
     action: "integration.mjs: write compare output to GITHUB_STEP_SUMMARY when set
       and remove reports/report.md with report.json"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md"
   - id: "epic-3-retro-item-22-run-check-release-bundle-on-dist-after-t"
     epic: 3
@@ -287,12 +287,12 @@ action_items:
     action: "Record the minor deferrals in deferred-work.md: shared CI argument list,
       no-stall reason on early stop, and the F20 list"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md"
   - id: "epic-3-retro-item-24-share-one-signature-item-id-list-across"
     epic: 3
     action: "Share one signature item id list across schema.ts, signature.ts and src/sim/exercise.ts
       (merges into epic-2 item 15)"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md"
