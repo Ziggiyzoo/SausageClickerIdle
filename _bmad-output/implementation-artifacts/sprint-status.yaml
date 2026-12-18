@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-18-2026 09:00
+last_updated: 12-18-2026 12:00
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -62,7 +62,7 @@ development_status:
 
   epic-4: in-progress
   4-1-rival-income-and-market-share: review
-  4-2-win-a-location-and-move-on: backlog
+  4-2-win-a-location-and-move-on: review
   4-3-dominance: backlog
   4-4-region-1-progression-and-end-of-slice: backlog
   4-5-rival-events: backlog

@@ -7,18 +7,21 @@ import { runOne } from './run.ts'
 import type { RunOptions } from './run.ts'
 
 // A three-location mini-config (P0-36): `make unit` asserts the targets here, so a broken bot is
-// caught without the full harness. Locations carry no mechanics yet, so for now the scenario
-// exercises the income-curve and no-stall targets; location targets join as their stages land.
-const mini = createCore({
-  ...config,
-  balance: { ...config.balance, INCOME_CURVE_HORIZON_S: 600 },
-  regions: config.regions.map((r, i) => (i === 0 ? { ...r, locations: r.locations.slice(0, 3) } : r)),
-})
+// caught without the full harness. The scenario exercises the income-curve and no-stall targets
+// and, since Story 4.2, the location targets (first-location-win, location-attainable, stall-ratio).
+const HORIZON_S = 2400
+const miniOf = (overrides: Partial<typeof config.balance> = {}) =>
+  createCore({
+    ...config,
+    balance: { ...config.balance, INCOME_CURVE_HORIZON_S: HORIZON_S, ...overrides },
+    regions: config.regions.map((r, i) => (i === 0 ? { ...r, locations: r.locations.slice(0, 3) } : r)),
+  })
+const mini = miniOf()
 
-const verdictFor = (profile: 'idle' | 'active', options: RunOptions = {}) => {
-  const result = runOne(mini, PROFILES[profile]!, 1, options)
+const verdictFor = (profile: 'idle' | 'active', options: RunOptions = {}, core = mini) => {
+  const result = runOne(core, PROFILES[profile]!, 1, options)
   return buildReport({
-    core: mini,
+    core,
     profile: PROFILES[profile]!,
     seed: 1,
     phase: 1,
@@ -59,5 +62,44 @@ describe('three-location mini-config', () => {
     const r = verdictFor('idle', { policy: once })
     expect(r.verdict).toBe('fail')
     expect(r.reasons.join()).toMatch(/milestones/)
+  })
+})
+
+// OD3(a), Epic 3 retro item 5 (finding F8): location targets asserted on a small run.
+describe('three-location mini-config: location targets', () => {
+  const status = (r: ReturnType<typeof verdictFor>, id: string) => r.targets.find((t) => t.id === id)!
+
+  it('wins the first location in the active bounds and keeps the stall ratio', () => {
+    const r = verdictFor('active')
+    expect(status(r, 'first-location-win').status).toBe('pass')
+    expect(status(r, 'stall-ratio').status).toBe('pass')
+    expect(r.stageStatus.find((s) => s.kind === 'location')!.status).toBe('reached')
+  })
+
+  it('wins the first location in the idle bounds and within LOCATION_MAX_SECONDS of arriving', () => {
+    const r = verdictFor('idle')
+    expect(status(r, 'first-location-win').status).toBe('pass')
+    expect(status(r, 'location-attainable').status).toBe('pass')
+  })
+
+  it('fails when the rival is beaten at once, so the first win is too early', () => {
+    const r = verdictFor('active', {}, miniOf({ RIVAL_REGION_BASE: 0.001 }))
+    expect(status(r, 'first-location-win').status).toBe('fail')
+    expect(r.verdict).toBe('fail')
+  })
+
+  it('fails the stall rule when each location is far harder than the one before', () => {
+    const r = verdictFor('active', {}, miniOf({ RIVAL_LOCATION_STEP: 8, INCOME_CURVE_HORIZON_S: 8000 }))
+    expect(status(r, 'stall-ratio').status).toBe('fail')
+  })
+
+  it('fails location-attainable when a location takes longer than LOCATION_MAX_SECONDS', () => {
+    const r = verdictFor('idle', {}, miniOf({ LOCATION_MAX_SECONDS: 100 }))
+    expect(status(r, 'location-attainable').status).toBe('fail')
+  })
+
+  it('leaves the location targets not-yet-available when no location is ever won', () => {
+    const r = verdictFor('active', {}, miniOf({ RIVAL_REGION_BASE: 1e9 }))
+    expect(status(r, 'first-location-win').status).toBe('not-yet-available')
   })
 })

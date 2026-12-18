@@ -1,0 +1,38 @@
+import { fromNumber } from '../big/index.ts'
+import type { GameConfig } from '../config/index.ts'
+import { deepFreeze } from './freeze.ts'
+import { bumpRevision, emit } from './state.ts'
+import type { GameState } from './types.ts'
+
+export type MoveOnResult = 'ok' | 'notWon' | 'noNext'
+
+// What Move on clears and keeps is decision D16 (GDD "Prestige and Reset Mechanics"): Cash, items
+// and Grill Master reset, as do the in-flight effects of the old location; counters, achievements,
+// the mini-game cooldown and the welcome-back record stay.
+// Trap: `boundaries` is left alone because no boundary kind exists yet. The stories that add
+// customer, event and boost boundaries (4.5, 9.1, 9.3) must drop their own kinds here, and the
+// mini-game cooldown must not be among them.
+export const createMoveOn = (config: GameConfig) => {
+  const { START_CASH } = config.balance
+  return (state: GameState): { state: GameState; result: MoveOnResult } => {
+    if (state.win === null) return { state, result: 'notWon' }
+    // Moving between regions is Phase 2; Phase 1 stays in the final location of region 1 (D17, Story 4.4).
+    const region = config.regions[state.region]
+    if (region === undefined || state.location + 1 >= region.locations.length) return { state, result: 'noNext' }
+    const left = emit(state, { type: 'beforeMoveOn', at: state.time })
+    const arrived = deepFreeze({
+      ...left,
+      cash: fromNumber(START_CASH),
+      owned: {},
+      grillMaster: 0,
+      // Cleared (D16), not refilled: a refill would grant a free burst at every Move on and break the
+      // cap's bound of CLICK_CAP * t + CLICK_BURST clicks. The bucket refills from this moment.
+      clickTokens: 0,
+      clickTokenAt: state.time,
+      location: state.location + 1,
+      arrivedAt: state.time,
+      win: null,
+    })
+    return { state: bumpRevision(arrived), result: 'ok' }
+  }
+}

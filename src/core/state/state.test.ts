@@ -36,6 +36,16 @@ describe('initialState', () => {
     expect([saved.region, saved.location, saved.arrivedAt]).toEqual([1, 2, 40])
   })
 
+  it('starts with no win and saves the win record', () => {
+    const s = initialState(config, 7)
+    expect(s.win).toBeNull()
+    expect(serializeState(s).win).toBeNull()
+    expect(serializeState({ ...s, win: { heldSince: 12, peakShare: 0.97 } }).win).toEqual({
+      heldSince: 12,
+      peakShare: 0.97,
+    })
+  })
+
   it('is deep-frozen, Big fields included', () => {
     const s = initialState(config, 7)
     expect(Object.isFrozen(s)).toBe(true)
@@ -58,8 +68,8 @@ describe('initialState', () => {
 describe('GameEvent', () => {
   it('names the six audio hooks beside the other events', () => {
     const hooks = ['click', 'buy', 'milestone', 'win', 'customerArrived', 'eventStart'] satisfies GameEvent['type'][]
-    const others = ['achievement', 'toast'] satisfies GameEvent['type'][]
-    expect(hooks.length + others.length).toBe(8)
+    const others = ['achievement', 'toast', 'beforeMoveOn'] satisfies GameEvent['type'][]
+    expect(hooks.length + others.length).toBe(9)
   })
 })
 
@@ -147,6 +157,7 @@ describe('time advances only through step', () => {
       'rng',
       'seed',
       'time',
+      'win',
     ])
     expect(out.boundaries).toEqual([{ at: 3, kind: 'k' }])
     expect(out.owned).toEqual({ 'bun-tray': 2 })

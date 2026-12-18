@@ -3,7 +3,7 @@ import type { GameConfig } from '../config/index.ts'
 import type { Rng } from '../rng/index.ts'
 import { StateError } from './error.ts'
 import { deepFreeze } from './freeze.ts'
-import type { Boundary, Derived, DeriveContext, GameState } from './types.ts'
+import type { Boundary, Derived, DeriveContext, GameState, WinCheck } from './types.ts'
 
 // Receives the state with `time` set to the boundary's time and the boundary already removed.
 // It must not change `time` or `pending`, and must leave `boundaries` sorted by `at`, finite, and
@@ -19,6 +19,9 @@ export const createStep = (
   config: GameConfig,
   derive: (state: GameState, ctx: DeriveContext) => Derived,
   handlers: Readonly<Record<string, BoundaryHandler>>,
+  // Runs after each boundary, once income is recomputed (architecture 6.2). The core always passes
+  // it; the default exists so tests of the integration alone need not.
+  winCheck: WinCheck = (state) => state,
 ) => {
   const cap = config.balance.MAX_BOUNDARIES_PER_STEP
 
@@ -61,7 +64,7 @@ export const createStep = (
         throw new StateError(`handler for "${next.kind}" returned a boundary earlier than the one it handled`)
       if (result.boundaries.some((b, i) => i > 0 && b.at < (result.boundaries[i - 1] as Boundary).at))
         throw new StateError(`handler for "${next.kind}" left boundaries out of order`)
-      current = { ...result, revision: Math.max(result.revision, due.revision + 1) }
+      current = winCheck(deepFreeze({ ...result, revision: Math.max(result.revision, due.revision + 1) }), STEP_CONTEXT)
       fired++
     }
     return deepFreeze({ ...advanceTo(current, end), pending: 0, rng: rng.snapshot() })

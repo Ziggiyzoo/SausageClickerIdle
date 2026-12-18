@@ -1,6 +1,6 @@
 import { configHash, validateConfig } from './config/index.ts'
 import type { GameConfig } from './config/index.ts'
-import { createRival } from './rival/index.ts'
+import { createRival, createWinCheck } from './rival/index.ts'
 import { createApply } from './state/apply.ts'
 import { createDerive } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
@@ -27,7 +27,7 @@ export type { Action, ApplyResult } from './state/apply.ts'
 export { StateError } from './state/error.ts'
 export { bumpRevision, drainOutbox, emit, initialState, schedule, serializeState } from './state/state.ts'
 export type { BoundaryHandler } from './state/step.ts'
-export type { Boundary, Derived, DeriveContext, GameEvent, GameState } from './state/types.ts'
+export type { Boundary, Derived, DeriveContext, GameEvent, GameState, Win } from './state/types.ts'
 
 export type Rival = ReturnType<typeof createRival>
 
@@ -50,21 +50,24 @@ export type Core = {
 const BOUNDARY_HANDLERS: Readonly<Record<string, BoundaryHandler>> = {}
 
 // Validates once; an invalid config is a boot failure, never a silent default (architecture 6.5).
+// `extraHandlers` lets a test register a boundary kind before a story ships one.
 // Later stories add settleOffline to this object.
-export const createCore = (input: unknown): Core => {
+export const createCore = (input: unknown, extraHandlers: Readonly<Record<string, BoundaryHandler>> = {}): Core => {
   const config = deepFreeze(validateConfig(input))
   const derive = createDerive(config)
-  const { apply, applyResult } = createApply(config, derive)
+  const rival = createRival(config, derive)
+  const winCheck = createWinCheck(config, rival)
+  const { apply, applyResult } = createApply(config, derive, winCheck)
   return Object.freeze({
     config,
     configHash: configHash(config),
     initialState: (seed: number) => initialState(config, seed),
     apply,
     applyResult,
-    step: createStep(config, derive, BOUNDARY_HANDLERS),
+    step: createStep(config, derive, { ...BOUNDARY_HANDLERS, ...extraHandlers }, winCheck),
     derive,
     milestones: createMilestones(config),
-    rival: createRival(config, derive),
+    rival,
   })
 }
 

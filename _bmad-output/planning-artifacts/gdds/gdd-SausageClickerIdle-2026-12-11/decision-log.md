@@ -66,6 +66,7 @@ The owner asked the agent to fix every finding from the Phase 1 readiness check 
 | D20 | Digit and `B` shortcuts work only while the play area has focus and can be switched off. | WCAG 2.1.4 (Level A) forbids always-on single-character shortcuts without one of these. |
 | D21 | The dividend band covers every location except the first and last. | "Middle third" of four locations is not a whole number. |
 | D22 | Epic 3's income-curve check passes on finite, non-decreasing income and a first purchase within a set time. `mixed` and `longAbsence` run nightly and report without a pass range. | No target existed for either, so those stories could not close. Bounds are placeholders for the owner. |
+| D25 | The income-curve check's non-decreasing part is judged per location: it restarts at each Move on and reads income before timed event effects (owner decision, 2026-12-18, Epic 4). | Move on resets income to 0, which is not a decline in play, and timed effects expiring would otherwise read as one. |
 
 **Retired:** `gdds/gdd-SausageClickerIdle-2026-12-11/epics.md`. It duplicated `planning-artifacts/epics.md`, which is final and holds the stories. Its Phase 2 epic list moved into that file.
 

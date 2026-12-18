@@ -4,8 +4,10 @@ import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
 import { deepFreeze } from './freeze.ts'
 import { createMilestones } from './milestone.ts'
+import { createMoveOn } from './moveon.ts'
+import type { MoveOnResult } from './moveon.ts'
 import { bumpRevision, emit } from './state.ts'
-import type { Derived, DeriveContext, GameState } from './types.ts'
+import type { Derived, DeriveContext, GameState, WinCheck } from './types.ts'
 
 // `setAttention` is how the runtime reports the lifecycle. A click counts only if the bucket has a
 // token. `clickBatch` is a train of `count` clicks evenly spaced over the `window` seconds that end
@@ -15,9 +17,11 @@ export type Action =
   | { readonly type: 'buy'; readonly item: string }
   | { readonly type: 'click' }
   | { readonly type: 'clickBatch'; readonly count: number; readonly window: number }
+  | { readonly type: 'moveOn' }
 
-// Why an action changed nothing. Only actions that can fail in play report one.
-export type ApplyResult = 'ok' | 'insufficient' | 'unknown' | 'capped'
+// Why an action changed nothing. Only actions that can fail in play report one. `notWon` and
+// `noNext` are Move on's: the location is not won yet, or it is the region's last (D17).
+export type ApplyResult = 'ok' | 'insufficient' | 'unknown' | 'capped' | MoveOnResult
 
 const NO_ENTITLEMENTS: DeriveContext = { entitlements: new Set() }
 
@@ -29,8 +33,14 @@ const TOKEN_EPSILON = 1e-9
 
 // The runtime has already stepped the core to now (architecture 7.1). Actions that draw from an
 // rng stream add the parameter with the story that needs it.
-export const createApply = (config: GameConfig, derive: (state: GameState, ctx: DeriveContext) => Derived) => {
+export const createApply = (
+  config: GameConfig,
+  derive: (state: GameState, ctx: DeriveContext) => Derived,
+  // Runs after every action that changes income. A buy is the only one today; Move on leaves income at 0.
+  winCheck: WinCheck = (state) => state,
+) => {
   const milestones = createMilestones(config)
+  const moveOn = createMoveOn(config)
   const known = new Set([...config.items.map((item) => item.id), GRILL_MASTER_ID])
 
   // A failed buy returns the same state object, so callers can test for "nothing happened" by identity.
@@ -51,7 +61,7 @@ export const createApply = (config: GameConfig, derive: (state: GameState, ctx: 
     const reached = item === GRILL_MASTER_ID ? state.grillMaster + 1 : level + 1
     for (let i = milestones.crossed(reached - 1, reached); i > 0; i--)
       next = emit(next, { type: 'milestone', at: state.time })
-    return { state: next, result: 'ok' }
+    return { state: winCheck(next, NO_ENTITLEMENTS), result: 'ok' }
   }
 
   // Counts `count` clicks at times from `first` in steps of `gap`, each needing a token. Returns the
@@ -121,6 +131,8 @@ export const createApply = (config: GameConfig, derive: (state: GameState, ctx: 
         return click(state)
       case 'clickBatch':
         return clickBatch(state, action.count, action.window)
+      case 'moveOn':
+        return moveOn(state)
       default:
         throw new StateError(`unknown action "${String((action as { type?: unknown }).type)}"`)
     }

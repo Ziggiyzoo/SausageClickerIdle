@@ -52,12 +52,14 @@ In CI, `make integration` also prints the `compare` table against the golden to 
 
 The harness step of `make integration` runs the `idle`, `active` and `baseline` profiles and fails on:
 
-- income that is not finite, or that decreases (the income-curve target);
+- income that is not finite, or that decreases within a location (the income-curve target; the check restarts at each Move on, which resets income to 0, and reads income before timed event effects, of which none exist yet);
 - a first purchase later than its bound;
 - a Phase 1 formula group that the run did not exercise (items, Grill Master, milestones, click cap, signature effects);
 - a run that stops early or does not finish within `--max-sim-days` (`no-stall`; with a 3,600 s horizon under the 14-day cap, only an early stop can fail it today).
 
-It does not validate balance as a whole. Six of the eight Phase 1 targets are `not-yet-available` (`first-location-win`, `first-region-complete`, `stall-ratio`, `dividend-band`, `location-attainable`, `milestone-1000-reachable`) and `move-on-delay` is `n/a`, because no location or region stage exists yet. CI does not pass `--phase-exit`, so those never fail it. They start to count when Epics 4 and 5 add the stages, and `--phase-exit` should be switched on then. A green `integration` check means the checks above held, not that pacing is right.
+It does not validate balance as a whole. Since Story 4.2 the bot wins and leaves locations, so `first-location-win`, `location-attainable` (idle only) and `stall-ratio` are measured and can fail. The run still ends at `INCOME_CURVE_HORIZON_S` (3,600 s), so `idle` wins one location in it and its `stall-ratio` stays `not-yet-available` (a ratio needs two stages); `active` wins three. Four targets are `not-yet-available` (`first-region-complete`, `dividend-band`, `milestone-1000-reachable`, and `move-on-delay` for `active`), because no region, dividend or move-on stage exists yet (Stories 4.4 and 5.x). CI does not pass `--phase-exit`, so those never fail it; they start to count when those stories land, and `--phase-exit` should be switched on then. A green `integration` check means the checks above held, not that pacing is right.
+
+The `scenario` unit test (`src/sim/scenario.test.ts`) runs a three-location mini-config under `make unit`, so a broken location stage fails there too: it asserts the location targets pass for the payback bot and fail for a rival that is beaten at once, a location that is too hard, and one that exceeds `LOCATION_MAX_SECONDS`.
 
 `baseline` is `active` with no ads and no entitlements. Neither exists yet, so its report equals `active` row for row. When ads or entitlements land, the two should diverge, and a test should then pin the difference as deliberate.
 

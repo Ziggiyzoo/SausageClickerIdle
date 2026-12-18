@@ -206,8 +206,9 @@ describe('runOne refused clicks', () => {
 describe('runOne facts for the targets (Story 3.2)', () => {
   it('records the income-curve stage at the end and counts the Epic 2 formulas it plays', () => {
     const r = runOne(core, PROFILES.active!, 1, { endTime: 600 })
-    expect(r.stages.map((s) => s.kind)).toEqual(['firstPurchase', 'incomeCurve'])
-    expect(r.stages[1]!.reachedAtSec).toBe(600)
+    // The shipped rival may be beaten inside 600 s; location stages are asserted below.
+    expect(r.stages.map((s) => s.kind).filter((k) => k !== 'location')).toEqual(['firstPurchase', 'incomeCurve'])
+    expect(r.stages.at(-1)!.reachedAtSec).toBe(600)
     expect(r.finished).toBe(true)
     expect(r.incomeFinite).toBe(true)
     expect(r.incomeNonDecreasing).toBe(true)
@@ -258,5 +259,83 @@ describe('runOne facts for the targets (Story 3.2)', () => {
     const slow = farBoundary(createCore(applyOverrides(core.config, { HARNESS_MAX_JUMP: 1e-6, START_CASH: 0 })), 0)
     const r = runOne(slow, PROFILES.idle!, 1, { endTime: 50, maxDecisions: 200, policy: () => null })
     expect(r.fault).toMatch(/decision limit/)
+  })
+})
+
+// A gentle rival so several locations fall inside a short run, whatever the shipped placeholders are.
+const gentle = createCore(
+  applyOverrides(core.config, {
+    RIVAL_REGION_BASE: 2,
+    RIVAL_LOCATION_STEP: 2,
+    RIVAL_LIMIT_RATIO: 5,
+    RIVAL_GROWTH: 0.001,
+  }),
+)
+const locationsOf = (r: ReturnType<typeof runOne>) => r.stages.filter((s) => s.kind === 'location')
+
+describe('runOne locations (Story 4.2)', () => {
+  it('records a location stage at each win, with the time since arriving', () => {
+    const r = runOne(gentle, PROFILES.active!, 1, { endTime: 1500 })
+    const stages = locationsOf(r)
+    expect(r.fault).toBeNull()
+    expect(stages.length).toBeGreaterThanOrEqual(2)
+    expect(stages.map((s) => s.id)).toEqual(['1.1', '1.2', '1.3', '1.4'].slice(0, stages.length))
+    expect(stages[0]!.durationSec).toBe(stages[0]!.reachedAtSec)
+    expect(stages[0]!.reachedAtSec).toBeGreaterThan(0)
+    for (const s of stages) expect(s.ratioToPrevious).toBeNull()
+  })
+
+  it('presses Move on at the win when the profile has no delay, so the next arrival is the win time', () => {
+    const [a, b] = locationsOf(runOne(gentle, PROFILES.active!, 1, { endTime: 1500 }))
+    expect(b!.reachedAtSec - b!.durationSec).toBeCloseTo(a!.reachedAtSec, 6)
+  })
+
+  it('waits moveOnDelaySeconds after the win before it moves on', () => {
+    const slow = { ...PROFILES.active!, name: 'slow', moveOnDelaySeconds: 100 }
+    const [a, b] = locationsOf(runOne(gentle, slow, 1, { endTime: 1500 }))
+    expect(b!.reachedAtSec - b!.durationSec).toBeCloseTo(a!.reachedAtSec + 100, 6)
+  })
+
+  it('starts the next location from nothing: share falls to the new rival and income restarts', () => {
+    const r = runOne(gentle, PROFILES.active!, 1, { endTime: 1500 })
+    const [a] = locationsOf(r)
+    const before = r.samples.filter((s) => s.t <= a!.reachedAtSec).at(-1)!
+    const after = r.samples.find((s) => s.t > a!.reachedAtSec)!
+    expect(before.share).toBeGreaterThan(0.5)
+    expect(after.share).toBeLessThan(before.share)
+  })
+
+  it('keeps counting clicks across Move on (a counter, not location state)', () => {
+    const r = runOne(gentle, PROFILES.active!, 1, { endTime: 1500 })
+    expect(locationsOf(r).length).toBeGreaterThanOrEqual(2)
+    expect(r.stats.clicks).toBeGreaterThan(8 * 1000)
+  })
+
+  it('judges the income curve per location: the drop at Move on is not a decrease (OD2)', () => {
+    const r = runOne(gentle, PROFILES.idle!, 1, { endTime: 4000 })
+    expect(locationsOf(r).length).toBeGreaterThanOrEqual(2)
+    expect(r.incomeNonDecreasing).toBe(true)
+  })
+
+  it('still notices income that falls within a location', () => {
+    const falling: Core = {
+      ...gentle,
+      derive: (state, ctx) => {
+        const d = gentle.derive(state, ctx)
+        return state.time > 50 ? { ...d, incomePerSecond: fromString('1e-30') } : d
+      },
+    }
+    expect(runOne(falling, PROFILES.idle!, 1, { endTime: 200 }).incomeNonDecreasing).toBe(false)
+  })
+
+  it('stays in the final location of the region and finishes the run', () => {
+    const two = createCore({
+      ...gentle.config,
+      regions: gentle.config.regions.map((r, i) => (i === 0 ? { ...r, locations: r.locations.slice(0, 2) } : r)),
+    })
+    const r = runOne(two, PROFILES.active!, 1, { endTime: 1500 })
+    expect(r.fault).toBeNull()
+    expect(r.finished).toBe(true)
+    expect(locationsOf(r)).toHaveLength(2)
   })
 })
