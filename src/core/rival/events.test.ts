@@ -37,7 +37,7 @@ const coreWith = (events: GameConfig['events'], balance: Partial<GameConfig['bal
   const base = tinyConfig()
   return createCore({ ...base, events, balance: { ...base.balance, ...balance } })
 }
-const shipped = createCore(tinyConfig())
+const tiny = createCore(tinyConfig())
 const { EVENT_INTERVAL } = tinyConfig().balance
 const ctx = { entitlements: new Set<string>() }
 
@@ -62,7 +62,7 @@ const started = (core: Core, owned: Record<string, number> = {}): GameState => {
 
 describe('scheduling', () => {
   it('schedules nothing while attention is false', () => {
-    const s = advance(shipped, shipped.initialState(1), 5000)
+    const s = advance(tiny, tiny.initialState(1), 5000)
     expect(s.boundaries).toEqual([])
     expect(s.activeEvent).toBeNull()
     expect(eventsOf(s)).toEqual([])
@@ -70,7 +70,7 @@ describe('scheduling', () => {
 
   it('schedules the first start one gap after attention is on, within 0.5 to 1.5 x EVENT_INTERVAL', () => {
     for (let seed = 1; seed <= 20; seed++) {
-      const s = advance(shipped, open(shipped, seed), 0)
+      const s = advance(tiny, open(tiny, seed), 0)
       const at = dueAt(s, 'eventStart')
       expect(at, `seed ${seed}`).toBeGreaterThanOrEqual(0.5 * EVENT_INTERVAL)
       expect(at, `seed ${seed}`).toBeLessThanOrEqual(1.5 * EVENT_INTERVAL)
@@ -122,33 +122,33 @@ describe('scheduling', () => {
   })
 
   it('ignores an eventEnd that fires with no event running, so a stray one starts no second chain', () => {
-    const s0 = advance(shipped, open(shipped), 0)
+    const s0 = advance(tiny, open(tiny), 0)
     const stray = deepFreeze({ ...s0, boundaries: [{ at: s0.time + 1, kind: 'eventEnd' }, ...s0.boundaries] })
-    const s = advance(shipped, stray, 2)
+    const s = advance(tiny, stray, 2)
     expect(s.boundaries.filter((b) => b.kind === 'eventStart')).toHaveLength(1)
   })
 
   it('starts nothing while attention is false and draws a fresh gap when it returns', () => {
-    const s0 = advance(shipped, open(shipped), 0)
+    const s0 = advance(tiny, open(tiny), 0)
     const due = dueAt(s0, 'eventStart')!
-    let s = advance(shipped, s0, 1)
-    s = shipped.apply(s, { type: 'setAttention', on: false })
-    s = advance(shipped, s, due + 1 - s.time)
+    let s = advance(tiny, s0, 1)
+    s = tiny.apply(s, { type: 'setAttention', on: false })
+    s = advance(tiny, s, due + 1 - s.time)
     expect(s.activeEvent).toBeNull()
     expect(eventsOf(s)).toEqual([])
     expect(s.boundaries).toEqual([])
-    s = advance(shipped, shipped.apply(s, { type: 'setAttention', on: true }), 0)
+    s = advance(tiny, tiny.apply(s, { type: 'setAttention', on: true }), 0)
     const gap = dueAt(s, 'eventStart')! - s.time
     expect(gap).toBeGreaterThanOrEqual(0.5 * EVENT_INTERVAL)
     expect(gap).toBeLessThanOrEqual(1.5 * EVENT_INTERVAL)
   })
 
   it('keeps a scheduled start when attention returns before it is due', () => {
-    const s0 = advance(shipped, open(shipped), 0)
+    const s0 = advance(tiny, open(tiny), 0)
     const due = dueAt(s0, 'eventStart')!
-    let s = shipped.apply(advance(shipped, s0, 1), { type: 'setAttention', on: false })
-    s = shipped.apply(advance(shipped, s, 1), { type: 'setAttention', on: true })
-    s = advance(shipped, s, due - s.time + 0.5)
+    let s = tiny.apply(advance(tiny, s0, 1), { type: 'setAttention', on: false })
+    s = tiny.apply(advance(tiny, s, 1), { type: 'setAttention', on: true })
+    s = advance(tiny, s, due - s.time + 0.5)
     expect(eventsOf(s).map((e) => e.at)).toEqual([due])
   })
 
@@ -167,16 +167,16 @@ describe('scheduling', () => {
   })
 
   it('is deterministic per seed, and seeds differ', () => {
-    const run = (seed: number) => eventsOf(advance(shipped, open(shipped, seed), 20_000)).map((e) => [e.at, e.id])
+    const run = (seed: number) => eventsOf(advance(tiny, open(tiny, seed), 20_000)).map((e) => [e.at, e.id])
     expect(run(3)).toEqual(run(3))
     const runs = [1, 2, 3, 4, 5].map((seed) => JSON.stringify(run(seed)))
     expect(new Set(runs).size).toBe(5)
   })
 
   it('fires at the same times however the time is stepped', () => {
-    const whole = eventsOf(advance(shipped, open(shipped), 3000)).map((e) => [e.at, e.id])
-    let s = open(shipped)
-    for (let i = 0; i < 30_000; i++) s = shipped.step(s, 0.1, restoreRng(s.rng))
+    const whole = eventsOf(advance(tiny, open(tiny), 3000)).map((e) => [e.at, e.id])
+    let s = open(tiny)
+    for (let i = 0; i < 30_000; i++) s = tiny.step(s, 0.1, restoreRng(s.rng))
     const parts = eventsOf(s).map((e) => [e.at, e.id])
     expect(whole.length).toBeGreaterThan(5)
     expect(parts.length).toBe(whole.length)
@@ -216,6 +216,16 @@ describe('an event starting', () => {
     expect(toNumber(busy.incomePerSecond)).toBeCloseTo(toNumber(quiet.incomePerSecond) * 0.7, 9)
     expect(toNumber(busy.incomeBeforeEvents)).toBeCloseTo(toNumber(quiet.incomePerSecond), 9)
     expect(toNumber(busy.clickValue)).toBeCloseTo(toNumber(quiet.clickValue), 9)
+  })
+
+  it('earns cash at the cut rate while a "yours" event runs', () => {
+    const core = coreWith([peas])
+    const s0 = advance(core, deepFreeze({ ...open(core), owned: { 'bun-tray': 30 } }), 0)
+    const quiet = toNumber(core.derive(s0, ctx).incomePerSecond)
+    const s = started(core, { 'bun-tray': 30 })
+    const after = advance(core, s, 10)
+    expect(after.activeEvent).not.toBeNull()
+    expect(toNumber(after.cash) - toNumber(s.cash)).toBeCloseTo(quiet * 0.7 * 10, 6)
   })
 
   it('raises the rival income for a "rival" event and leaves yours alone', () => {
@@ -391,7 +401,7 @@ describe('Move on and the active event', () => {
   })
 })
 
-describe('serialisation', () => {
+describe('serialization', () => {
   it('leaves out the active event and its boundaries, and keeps the stream words', () => {
     const core = coreWith([fish])
     const s = started(core)
