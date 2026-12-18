@@ -62,7 +62,7 @@ inputDocuments:
 |---|---|---|
 | H-1 (approved) | `not-yet-available` stages report as non-failing (Story 3.2). This is correct while epics land, but at Phase 1 exit it lets a missing stage pass silently. | Add a `requiredAtPhase1Exit` flag per stage. The Phase 1 exit run fails if any required stage is `not-yet-available`. |
 | H-2 (approved) | Only `schemaVersion` 1 will exist at Phase 1 exit, so "migration from every prior version" has nothing real to migrate. | Add a test-only synthetic chain (v0 to v1 to v2 fixtures under `tests/fixtures/saves/synthetic/`) that exercises the chain machinery, the forced backup and the failure path. Real fixtures replace it as versions ship. |
-| H-3 (approved) | Resolved by Story 3.4: `integration` runs the Phase 1 harness (idle, active, baseline, seeds 1-5). | The PR template's integration-coverage line was an AC of Story 1.1 and stays. |
+| H-3 (approved) | Resolved by Story 3.4: `integration` runs the Phase 1 harness (idle, active, baseline, activeHeld, seeds 1-5). | The PR template's integration-coverage line was an AC of Story 1.1 and stays. |
 | H-4 | A permanently failing target would fail `integration` and block every merge (exit code 1). | `milestone-1000-reachable` is `not-yet-available` in Phase 1 and not required at exit, so it cannot block merges. It goes live when the harness can produce it (R-02). |
 
 ### Info only
