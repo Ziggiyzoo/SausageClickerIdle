@@ -5,6 +5,8 @@ import { EVENT_BOUNDARY_KINDS, bumpRevision, emit, schedule } from '../state/sta
 import type { BoundaryHandler } from '../state/step.ts'
 import type { ActiveEvent, Derived, DeriveContext, GameState } from '../state/types.ts'
 
+// Entitlements do not change event duration or impact yet. When one does, the start must derive with
+// the live set (as step's own context, apply's and the runtime's all do today), or it is ignored here.
 const CONTEXT: DeriveContext = { entitlements: new Set() }
 
 // Rival events (GDD "Rival events"). Everything is a boundary: a start draws the type from the
@@ -40,11 +42,14 @@ export const createEvents = (config: GameConfig, derive: (state: GameState, ctx:
     return emit(started, { type: 'eventStart', at: state.time, id: def.id })
   }
 
+  // An end with no event running is stray; scheduling from it would start a second chain of events.
   const eventEnd: BoundaryHandler = (state, _boundary, rng) =>
-    schedule(bumpRevision(deepFreeze({ ...state, activeEvent: null })), {
-      at: state.time + gap(rng),
-      kind: 'eventStart',
-    })
+    state.activeEvent === null
+      ? state
+      : schedule(bumpRevision(deepFreeze({ ...state, activeEvent: null })), {
+          at: state.time + gap(rng),
+          kind: 'eventStart',
+        })
 
   // Runs at the start of every step: while the game is open and no event is running or scheduled,
   // draw the first gap. This is how events begin, and how they resume after a hidden start was

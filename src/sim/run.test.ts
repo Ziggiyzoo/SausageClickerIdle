@@ -154,7 +154,8 @@ describe('runOne non-finite state', () => {
       ...core,
       derive: (state, ctx) => {
         const d = core.derive(state, ctx)
-        return state.owned['bun-tray'] === 1 ? { ...d, incomePerSecond: fromString('NaN') } : d
+        const nan = fromString('NaN')
+        return state.owned['bun-tray'] === 1 ? { ...d, incomePerSecond: nan, incomeBeforeEvents: nan } : d
       },
     }
     expect(() => runOne(poisoned, PROFILES.idle!, 1, { endTime: 600 })).toThrow(/gain/)
@@ -491,7 +492,7 @@ describe('runOne with rival events', () => {
   it('gives each seed its own events, and the same seed the same run', () => {
     const run = (seed: number) => JSON.stringify(runOne(core, PROFILES.idle!, seed, { endTime: 3000 }).stats.events)
     expect(run(2)).toBe(run(2))
-    expect(new Set([1, 2, 3, 4, 5].map(run)).size).toBeGreaterThan(1)
+    expect(new Set([1, 2, 3, 4, 5].map(run)).size).toBe(5)
   })
 
   it('reads income before timed effects: an event cutting income is not a decrease (D25)', () => {
@@ -546,6 +547,34 @@ describe('runOne with rival events', () => {
     expect(r.fault).toBeNull()
     expect(carried).toBeGreaterThan(0)
     expect(appliedWhileCarried).toBe(0)
+  })
+
+  it('also finishes carried time before Move on', () => {
+    const crowded = createCore(
+      applyOverrides(gentle.config, {
+        MAX_BOUNDARIES_PER_STEP: 1,
+        EVENT_INTERVAL: 0.2,
+        'events.0.durationSeconds': 0.01,
+        'events.1.durationSeconds': 0.01,
+        'events.2.durationSeconds': 0.01,
+      }),
+    )
+    let moves = 0
+    let movedWhileCarried = 0
+    const spying: Core = {
+      ...crowded,
+      applyResult: (state, action) => {
+        if (action.type === 'moveOn') {
+          moves++
+          if (state.pending > 0) movedWhileCarried++
+        }
+        return crowded.applyResult(state, action)
+      },
+    }
+    const r = runOne(spying, PROFILES.active!, 1, { endTime: 900 })
+    expect(r.fault).toBeNull()
+    expect(moves).toBeGreaterThan(0)
+    expect(movedWhileCarried).toBe(0)
   })
 
   it('throws when carried time does not clear, rather than looping', () => {

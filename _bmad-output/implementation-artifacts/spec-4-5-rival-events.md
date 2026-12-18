@@ -53,7 +53,7 @@ context: []
 - `src/core/config/schema.ts`, `fixture.ts`, `src/data/events.ts` (new), `src/data/index.ts` -- `events` config list: `id`, `name`, `target`, `multiplier`, `durationSeconds`, `counterFactor`.
 - `src/sim/run.ts` -- `attention` true at start; `finishPending` before each `core.apply`; jump cap while attention is on; income-curve reads `incomeBeforeEvents`; closing-loop progress backstop; `stats.events`. `src/sim/report.ts` -- events table.
 - `src/runtime/runtime.ts` -- `MAX_DEBUG_SKIP_SECONDS` lowered so a full skip fits `MAX_PENDING_PASSES` with recurring boundaries.
-- Tests: `src/core/rival/events.test.ts` (new), `step.test.ts`, `derive.test.ts`, `rival.test.ts`, `win.test.ts` (Move on keeps boundaries today), `state.test.ts`, `config.test.ts`, `src/sim/run.test.ts`, `report.test.ts`, `cli.test.ts`, `scenario.test.ts`, `src/app/debug.test.ts`, `tests/make/ci-files.test.ts` (seeds tripwire), `src/data/data.test.ts`.
+- Tests: `src/core/rival/events.test.ts` (new), `src/core/state/step.test.ts`, `derive.test.ts`, `src/core/rival/win.test.ts` (Move on keeps boundaries today), `src/core/config/config.test.ts`, `src/sim/run.test.ts`, `report.test.ts`, `cli.test.ts`, `src/app/debug.test.ts`, `src/app/runtime.test.ts`, `tests/make/ci-files.test.ts` (seeds tripwire), `src/data/data.test.ts`.
 - Docs: `epics.md` (4.5 text, OD3(c) criteria dated 2026-12-18), `game-architecture.md` §6.1, 6.2, 8, 13.2, GDD "Rival events", `docs/standards/testing.md`, `sprint-status.yaml`, `deferred-work.md`. Golden regenerated.
 
 ## Tasks & Acceptance
@@ -84,11 +84,37 @@ context: []
 - Existing tests changed deliberately: `ci-files.test.ts` (the identical-seeds tripwire replaced by one that pins different event sequences per seed; the golden test now re-runs all five seeds of each profile, with a longer timeout), `run.test.ts` (the two "income that falls" tests patch `incomeBeforeEvents` as well, since a genuine fall is in income before events; the long-wait test lifts `HARNESS_MAX_JUMP` to reach one long wait; the 14-day cap test has a 60 s timeout), `cli.test.ts` (tests that stop a run early wait out a day, not 14, in capped hops), `runtime.test.ts` (the restored-rng test compares with the words before the failed step, since a good step now draws), `config.test.ts` (the pinned config hash), `win.test.ts` (Move on drops the event boundaries).
 - `step.test.ts > bounds a handler that keeps rescheduling itself at the same time` is unchanged and passes: its first call advances time, so only the second call throws.
 - Harness `drain()` per click slice: every boundary copies the outbox, so a 2.5e5 s wait with 2 million undrained click events made each event boundary cost a copy of them all (17 s against 0.4 s).
-- Results, no rival value retuned (OD1 not needed): all five profiles pass on seeds 1 to 5. First location win: idle 1,727 to 1,764 s (1,695 before), active 377.4 to 378.7 s (376.6). Region complete: idle 10,665 to 10,775 s (10,410), active 4,187 to 4,379 s (4,175), activeHeld 5,992 to 6,020 s (5,975). Stall ratio idle 1.42 to 1.45, active 2.18 to 2.19. Longest idle location 3,814 to 3,864 s against `LOCATION_MAX_SECONDS` 5,400 (3,728 before). Events started per run: idle 35 to 41, active 13 to 16, activeHeld 19 to 22.
+- The payback policy reads `incomeBeforeEvents` (review patch), so a purchase is not chosen differently while a timed effect scales items but not clicks.
+- Results, no rival value retuned (OD1 not needed): all five profiles pass on seeds 1 to 5. First location win: idle 1,727 to 1,764 s (1,695 before), active 377.0 to 378.1 s (376.6). Region complete: idle 10,665 to 10,775 s (10,410), active 4,186 to 4,236 s (4,175), activeHeld 5,990 to 6,019 s (5,975). Stall ratio idle 1.42 to 1.45, active 2.18 to 2.19. Longest idle location 3,814 to 3,864 s against `LOCATION_MAX_SECONDS` 5,400 (3,728 before). Events started per run: idle 35 to 41, active 13 to 16, activeHeld 19 to 22.
 
 ## Spec Change Log
 
 ## Review Triage Log
+
+Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verification Gap), general-purpose, sonnet, high effort; the Agent tool accepted the settings.
+
+| Finding | Verdict | Route | Evidence |
+|---|---|---|---|
+| "Runs one event at a time" test only asserts a tautology (Blind Hunter) | low | patched | rewritten to assert each start is after the previous event's end; a stray `eventEnd` test added |
+| `eventEnd` with no event running starts a second chain (Blind Hunter) | low | patched | the handler returns the state when `activeEvent` is null; test added |
+| Runtime comment says one boundary per 130 s; 130 s is a two-boundary cycle (Blind Hunter, Edge Case Hunter) | low | patched | comment reworded |
+| The skip-bound test reads only the tiny config (Blind Hunter, Edge Case Hunter) | low | patched | it also runs against the shipped config |
+| `pressMoveOn` finishing carried time is unpinned (Verification Gap) | low | patched | a Move on test with the step cap at 1 added; the `settle` there is a guard, as every step is already settled in `advance`, so no mutation of it fails |
+| The payback policy and wait read event-scaled income but unscaled clicks (Verification Gap) | medium | patched | the policy reads `incomeBeforeEvents`; the wait still reads real cash flow; harness numbers rerun, golden regenerated |
+| Seeds assertions allow four identical seeds (Blind Hunter) | low | patched | both tests now require five distinct results |
+| `derive` context in `events.ts` ignores entitlements (Blind Hunter) | low | patched | comment records the trap |
+| Deferred-work bullet not in the file's shape; no `eventEnd` outbox event for consumers (Blind Hunter) | low | patched | reshaped; the consumer note added |
+| Spec Code Map lists tests that did not change (Blind Hunter) | low | patched | corrected |
+| Throws, not a `fault`, for a runaway in the harness (Blind Hunter, Edge Case Hunter) | low | none | the CLI turns any throw into exit 3 "harness fault", as for the existing non-finite income throw; a `fault` string would need a second reporting path |
+| `MAX_PENDING_PASSES` is declared again in `sim/run.ts` (Blind Hunter, Edge Case Hunter) | low | none | `sim` does not import `runtime`; the comment names the source; the value is a backstop, not a model of a tunable |
+| Backstop misses a handler that advances time by an epsilon each hop (Blind Hunter, Edge Case Hunter) | false | none | a handler that advances time makes progress; only the same-instant loop is unbounded work |
+| A valid burst of more than `MAX_BOUNDARIES_PER_STEP` boundaries at one instant throws (Edge Case Hunter) | low | none | nothing schedules a burst at one instant; the cap exists because such a burst is a runaway |
+| `MAX_DEBUG_SKIP_SECONDS` 1e6 refuses a hidden skip of more than 11.6 days (Blind Hunter, Edge Case Hunter) | low | none | a dev hook; the bound is stated in the runtime comment and the deferred notes |
+| Config validation is thin: `counterFactor` unbounded, empty `name`, multiplier against target, `durationSeconds` against `EVENT_INTERVAL` (Blind Hunter, Edge Case Hunter) | low | none | placeholders owned by the harness; each check adds a branch for a value a developer would see at once |
+| `eventEnd` while hidden schedules a start that is then dropped (Edge Case Hunter) | low | none | harmless and matches the matrix row; a dead boundary blocks nothing |
+| `settle` in `apply` could move time after the buy was planned (Edge Case Hunter) | false | none | `advance` settles after every step, so the state is already settled when the buy path runs |
+| No harness profile exercises the hidden path; golden test cost and timeout (Blind Hunter) | low | none | unit tests cover the hidden path; the golden test takes about 6 s locally |
+| Spec status and sprint status disagree (Blind Hunter) | low | patched | `sprint-status.yaml` set to `review` |
 
 ## Design Notes
 

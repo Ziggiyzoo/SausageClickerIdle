@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
-import { createCore, drainOutbox, serializeState } from '../index.ts'
+import { createCore, serializeState } from '../index.ts'
 import type { Core, GameEvent, GameState } from '../index.ts'
 import { restoreRng } from '../rng/index.ts'
 import { deepFreeze } from '../state/freeze.ts'
@@ -110,18 +110,22 @@ describe('scheduling', () => {
     }
   })
 
-  it('runs one event at a time', () => {
+  it('runs one event at a time: each start comes after the previous event has ended', () => {
     const core = coreWith([fish, peas, rain])
-    let s = open(core)
-    let active = 0
-    for (let i = 0; i < 20_000; i++) {
-      s = advance(core, s, 5)
-      const drained = drainOutbox(s)
-      s = drained.state
-      for (const e of drained.events) if (e.type === 'eventStart') active++
-      expect(s.activeEvent === null ? 0 : 1).toBeLessThanOrEqual(1)
-    }
-    expect(active).toBeGreaterThan(100)
+    const s = advance(core, open(core), 100_000)
+    const defs = new Map([fish, peas, rain].map((d) => [d.id, d.durationSeconds]))
+    const starts = eventsOf(s)
+    expect(starts.length).toBeGreaterThan(100)
+    starts.forEach((e, i) => {
+      if (i > 0) expect(e.at).toBeGreaterThan(starts[i - 1]!.at + defs.get(starts[i - 1]!.id)!)
+    })
+  })
+
+  it('ignores an eventEnd that fires with no event running, so a stray one starts no second chain', () => {
+    const s0 = advance(shipped, open(shipped), 0)
+    const stray = deepFreeze({ ...s0, boundaries: [{ at: s0.time + 1, kind: 'eventEnd' }, ...s0.boundaries] })
+    const s = advance(shipped, stray, 2)
+    expect(s.boundaries.filter((b) => b.kind === 'eventStart')).toHaveLength(1)
   })
 
   it('starts nothing while attention is false and draws a fresh gap when it returns', () => {

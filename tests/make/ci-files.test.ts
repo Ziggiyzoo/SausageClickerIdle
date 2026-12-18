@@ -98,7 +98,7 @@ describe('golden report', () => {
       expect(rows.map((r) => r.meta.seed).sort(), name).toEqual([1, 2, 3, 4, 5])
       for (const r of rows) expect(r.stats.events.started, `${name}:${r.meta.seed}`).toBeGreaterThan(0)
       const sequences = new Set(rows.map((r) => JSON.stringify([r.stats.events, r.samples.at(-1)])))
-      expect(sequences.size, `${name}: seeds give different event sequences`).toBeGreaterThan(1)
+      expect(sequences.size, `${name}: seeds give different event sequences`).toBe(5)
     }
   })
 

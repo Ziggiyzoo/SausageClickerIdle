@@ -32,9 +32,10 @@ export type DebugHooks = {
 
 export const DEBUG_HOOKS_MARKER = '__SC_DEBUG_HOOKS__'
 // Dev-only bounds: past these a hook would only make state non-finite or spin for no reason.
-// Rival events recur, so a skip runs about one boundary per 130 s at the fastest (half an
-// EVENT_INTERVAL plus the shortest event, halved by the Tea Urn); 1e6 s is 15,000 boundaries,
-// well inside MAX_PENDING_PASSES passes of MAX_BOUNDARIES_PER_STEP. Raise it only with that sum.
+// Rival events recur: at the fastest a start and an end every 130 s (half an EVENT_INTERVAL plus the
+// shortest event, halved by the Tea Urn), so 1e6 s is about 15,000 boundaries, well inside
+// MAX_PENDING_PASSES passes of MAX_BOUNDARIES_PER_STEP. Raise it only with that sum. A skip above
+// it is refused even while hidden, when no event would run.
 export const MAX_DEBUG_SKIP_SECONDS = 1e6
 export const MAX_DEBUG_LEVEL = 1e6
 
