@@ -261,22 +261,27 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: `src/core/rival/win.test.ts` asserts that `boundaries` survive Move on, which will fail correctly once Stories 4.5, 9.1 and 9.3 clear their own kinds.
   evidence: Low. Those stories should change that test to use a stand-in kind that is kept, or update it with their own Move on tests; the trap is noted in `src/core/state/moveon.ts`.
+  resolved: already done by the Story 4.5 change and verified here: the test keeps a stand-in kind (`later`) and drops the event kinds (agent/fix/epic-4-owner-answers, 2026-12-18)
 - source_spec: same
   summary: `miniOf()` in `src/sim/scenario.test.ts` runs on shipped balance, so a later OD1 rival retune can turn `make unit` red without a code fault.
   evidence: Low. Pinning the rival values, as `run.test.ts` does with `gentle`, is an owner decision (the criterion may intend to track shipped values); see the PR comment.
+  resolved: the owner confirmed on 2026-12-18 that the rival values are pinned (location target bounds still read from the shipped targets); `miniOf` already pins `RIVAL_REGION_BASE`, `RIVAL_LOCATION_STEP`, `RIVAL_LIMIT_RATIO` and `RIVAL_GROWTH`, verified here (agent/fix/epic-4-owner-answers, 2026-12-18)
 - source_spec: same
   summary: If the Move on delay ends exactly at `endTime`, the bot presses Move on in the final iteration and the last sample and end-of-run report read the reset location.
   evidence: Low and unlikely: `activeHeld` delays Move on by `DOMINANCE_TIME_CAP`, but landing exactly on `endTime` is negligible. A guard of `state.time < endTime` on `pressMoveOn(true)` in `src/sim/run.ts` fixes it.
+  resolved: `pressMoveOn(true)` in `src/sim/run.ts` now waits for `state.time < endAt()`, with a test that ends a run exactly at the delay (agent/fix/epic-4-owner-answers, 2026-12-18)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3-dominance.md`
   summary: Add the `activeHeld` profile to the CI harness arguments (`scripts/ci-sim-args.mjs`) and the golden, so the delay of `DOMINANCE_TIME_CAP` run is gated in CI.
   evidence: CI runs `idle,active,baseline`, all with Move on delay 0; the held run is covered by a unit test on the shipped config and a manual harness run only. Which profiles CI runs is the owner's call (the golden and testing.md quote the list).
+  resolved: owner confirmed 2026-12-18. `CI_SIM.profiles` is `idle,active,baseline,activeHeld`; the golden, `docs/standards/testing.md`, the architecture CI line and the two tests that pin them changed with it (agent/fix/epic-4-owner-answers, 2026-12-18)
 
 ## Deferred from: code review of spec-4-3-dominance (2026-12-18)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3-dominance.md`
   summary: `conquer` and `moveon.ts` do not guard against a duplicate record for the same region and location, or an out-of-range region and location.
   evidence: Low. Nothing today can produce a duplicate: Move on leaves a location once, and the final location never Moves on. The story that appends the final location's record at the win (D17) should state which path owns that record.
+  resolved: owner decision 2026-12-18 (Story 4.3 question 1): `conquered` stays an append-only list of departure facts, not keyed or unique; Story 4.4 appends the final location at the win (`win.ts` already skips a record that exists) and Epic 5 keeps its per-location fields in state of its own. The out-of-range region and location guard is not added (agent/fix/epic-4-owner-answers, 2026-12-18)
 
 ## Deferred from: Story 4.4 (2026-12-18)
 
@@ -289,9 +294,11 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: The final location's conquered record is made at the win and not refreshed while the player keeps playing, so its dominance is the share score alone.
   evidence: Agent decision, owner to confirm (GDD win/loss assumption). If the owner wants the record to grow with time held, Epic 5 or the end-of-slice story must update it, and `activeHeld` could then measure it.
+  resolved: owner confirmed for Phase 1 on 2026-12-18; Epic 5 decides whether the record is refreshed when dividends first read it (agent/fix/epic-4-owner-answers, 2026-12-18)
 - source_spec: same
   summary: `activeHeld` and `longRun` still do not run in CI (`CI_SIM.profiles` is `idle,active,baseline`).
   evidence: Which profiles CI runs is the owner's call; the region run now costs about 0.3 s a profile and seed, so adding them is cheap.
+  resolved: `activeHeld` runs in CI since this change; `longRun` has no targets of its own and stays out (agent/fix/epic-4-owner-answers, 2026-12-18)
 
 
 ## Deferred from: code review of spec-4-4-region-1-progression-and-end-of-slice (2026-12-18)
@@ -299,18 +306,23 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-4-region-1-progression-and-end-of-slice.md`
   summary: A caller who passes `RunOptions.endTime` over 14 days with no `maxSimSeconds` is truncated by the default 14-day cap (`src/sim/run.ts:81`); the run reports unfinished. Default the cap to `max(14 days, endTime)` or add a test.
   evidence: Low. No caller does this today.
+  resolved: the default cap is `max(14 days, endTime)` and an explicit `maxSimSeconds` still wins, with tests (agent/fix/epic-4-owner-answers, 2026-12-18)
 - source_spec: same
   summary: `src/core/rival/win.ts:25-27` guards on the global `state.endOfSlice`, so a later region reached by an Ascend or in Phase 2 could never win a location. The Phase 2 story must key the guard on region and location, and decide whether `endOfSlice` clears when a later region is entered.
   evidence: Low. Unreachable in Phase 1 (only region 1 is reachable).
+  resolved: owner confirmed on 2026-12-18 that nothing changes now; the Phase 2 or Ascend story keys the guard on region and location and decides whether `endOfSlice` clears (agent/fix/epic-4-owner-answers, 2026-12-18)
 - source_spec: same
   summary: `isLast` in `src/core/rival/win.ts:13-16` treats an out-of-range region as "not last", while `buy` and Move on throw `StateError`; a corrupt state would silently never complete its region. Throw the same `StateError`, with a test, or accept it.
   evidence: Low. Only a corrupt state reaches it.
+  resolved: `isLast` throws `StateError` for a region the config lacks, with a test that stubs the rival, because the real one throws first (agent/fix/epic-4-owner-answers, 2026-12-18)
 - source_spec: same
   summary: `rivalName` (`src/core/config/schema.ts:117`) accepts whitespace-only and duplicate values. Add `v.trim()` before `minLength(1)` and a test.
   evidence: Low. The shipped config is checked by `rival-data.test.ts`.
+  resolved: whitespace-only names fail validation (`v.trim()` before `minLength(1)`), with a test. Duplicate names are not checked: no document says a rival name must be unique (agent/fix/epic-4-owner-answers, 2026-12-18)
 - source_spec: same
   summary: An exit run on a profile with no `stallRatio` target, such as `longRun`, never checks the stall ratio (`src/sim/targets.ts:204-211`). Once `dividend` and `moveOn` exist it would pass an exit run unmeasured; either require a stall target on every profile in an exit run or record that it is by design (owner to confirm).
   evidence: Low. `--phase-exit` is not enabled yet.
+  resolved: owner confirmed 2026-12-18: require a stall ratio only on profiles that have a stall target; as built, no code change (agent/fix/epic-4-owner-answers, 2026-12-18)
 - source_spec: same
   summary: Outbox consumers that switch on event type (`src/core/state/types.ts`) may ignore the new `regionComplete` event. Each consumer story (UI, achievements, audio) must handle or ignore it deliberately.
   evidence: Low. No consumer reacts to it yet.
@@ -323,9 +335,11 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: The harness closing loop and main waits hop in `HARNESS_MAX_JUMP` (5 s) steps whenever the game is open, so a run that can never end costs about 240,000 hops (3 s locally) for 14 days.
   evidence: Architecture 13.2 asks for the cap while events are possible, and nothing reacts to an event yet. Story 4.6 gives `active` a reason to hop; until then the closing loop could take one long hop, but "bounds the closing loop by decisions too" relies on the capped hop. Revisit if CI time matters.
+  resolved: owner accepted the 5 s hop cap on 2026-12-18 (agent/fix/epic-4-owner-answers, 2026-12-18)
 - source_spec: same
   summary: `clickValue` ignores the active event (only `incomePerSecond` is scaled), so Rain shower and the peas promotion do not cut click income.
   evidence: Agent reading, owner to confirm. If clicks should be cut too, `derive` builds `clickValue` from the event-scaled income; Story 4.6's counter goal can already read `incomeBeforeEvents`.
+  resolved: owner confirmed as built on 2026-12-18; clicks are not cut by an event (agent/fix/epic-4-owner-answers, 2026-12-18)
 - source_spec: same
   summary: Story 7.1's loader should expect saves with no event boundaries (`serializeState` filters `eventStart` and `eventEnd`) and rely on the next `step` to schedule a fresh gap once `attention` is on.
   evidence: Nothing loads saves yet.
@@ -341,6 +355,7 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-5-rival-events.md`
   summary: `stats.events` in `src/sim/report.ts` is required but `REPORT_VERSION` stays at 2, so a stale v2 report file would throw a `TypeError` in `toMarkdown` and `compare` would not catch it.
   evidence: Low. Bump the version with the next golden regeneration, or make the read tolerant. No stale report file is stored outside the golden, which was regenerated.
+  note: owner decision 2026-12-18 (Story 4.6 question 5): bump `REPORT_VERSION` at the next report-shape change, not now. This change adds no report field, so it stays 2 (agent/fix/epic-4-owner-answers, 2026-12-18)
 
 ## Deferred from: code review of spec-4-6-counter-events-by-clicking (2026-12-18)
 
@@ -350,6 +365,13 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: `stats.events.countered` is required in `src/sim/report.ts` while `REPORT_VERSION` stays at 2, as for `started` (see the Story 4.5 entry above).
   evidence: Low. No stale report file exists outside the golden, which was regenerated; bump the version with the next report-shape change.
+  note: owner decision 2026-12-18: bump `REPORT_VERSION` at the next report-shape change, not now (agent/fix/epic-4-owner-answers, 2026-12-18)
 - source_spec: same
   summary: The harness cannot say how quickly or how readily a player counters an event: the report holds a count, not clicks or seconds to counter.
   evidence: Every event an `active` run meets is countered on the seeds run, so the placeholder `counterFactor` values may make events toothless for a clicker. Owner to judge with the figures in the PR; a seconds-to-counter column is a harness addition for a later story.
+
+## From the Epic 3 retrospective, F20 (recorded 2026-12-18)
+
+- source_spec: `_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md` (F20, action item 8)
+  summary: Smaller Epic 3 points, deferred and not individually re-checked: output write failures exit 2, not 3 (`src/sim/cli.ts`); `compare` validates fewer fields than it reads (`src/sim/compare.ts`); the clock-resolution stop advances in one uncapped jump (`src/sim/run.ts`); `setLevel` up to 1e6 is not checked for finite derived income; a failed panel mount can stack a second strip on reload (`src/app/main.ts`, `src/debug/index.ts`); `compare` diffs few metrics; two `vite build` runs at a 120 s timeout sit in `make unit`.
+  evidence: None reproduced; all are dev-only or need malformed inputs. The retro said to re-check them in the Epic 4 story that changes the run loop. Epic 4 changed the run loop (Stories 4.2 to 4.6) and did not touch them.
