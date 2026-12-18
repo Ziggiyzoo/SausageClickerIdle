@@ -151,6 +151,13 @@ describe('the region gate', () => {
     expect(two.applyResult(rich(0), { type: 'buy', item: 'nope' }).result).toBe('unknown')
   })
 
+  it('throws on a region outside the config rather than calling every item locked, but still says unknown first', () => {
+    const corrupt = deepFreeze({ ...two.initialState(1), region: 9, cash: fromNumber(1e12) })
+    expect(() => two.applyResult(corrupt, { type: 'buy', item: 'bun-tray' })).toThrow('Invalid state operation')
+    expect(() => two.buyable(corrupt)).toThrow('Invalid state operation')
+    expect(two.applyResult(corrupt, { type: 'buy', item: 'nope' }).result).toBe('unknown')
+  })
+
   it('lists exactly what buy accepts', () => {
     for (const region of [0, 1]) {
       const s = rich(region)

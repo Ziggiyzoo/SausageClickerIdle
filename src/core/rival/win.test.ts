@@ -210,13 +210,23 @@ describe('the final location of the region', () => {
     expect(s.endOfSlice).toBe(true)
   })
 
-  it('does not raise the event or add a record again for a state that already has endOfSlice', () => {
+  it('raises nothing and records nothing again for a state that already has endOfSlice', () => {
     const done = winHere(arriveAtFinal())
     const loaded = deepFreeze({ ...done, win: null, outbox: [] })
     const again = core.checkWin(loaded)
-    expect(count(again, 'regionComplete')).toBe(0)
-    expect(again.conquered).toHaveLength(done.conquered.length)
+    expect(again).toBe(loaded)
+    expect(again.outbox).toEqual([])
     expect(again.endOfSlice).toBe(true)
+    expect(again.conquered).toHaveLength(done.conquered.length)
+  })
+
+  it('does not add a second record when one already exists for the final location', () => {
+    const before = arriveAtFinal()
+    const existing = core.dominance.conquer(deepFreeze({ ...before, win: { heldSince: before.time, peakShare: 0.96 } }))
+    const s = winHere(deepFreeze({ ...before, conquered: [...before.conquered, existing] }))
+    expect(s.conquered).toEqual([...before.conquered, existing])
+    expect(count(s, 'regionComplete')).toBe(1)
+    expect(s.endOfSlice).toBe(true)
   })
 
   it('completes at a boundary inside step as well', () => {

@@ -71,12 +71,16 @@ describe.each(['idle', 'active'] as const)('every required stage kind on the shi
     expect(Number.isFinite(income.actual), 'income-curve').toBe(true)
   })
 
-  it('leaves only the targets with no producer unmeasured', () => {
-    const unmeasured = report.targets.filter((t) => t.status === 'not-yet-available').map((t) => t.id)
-    expect(unmeasured.sort()).toEqual(
-      ['dividend-band', 'milestone-1000-reachable', 'move-on-delay']
-        .filter((id) => report.targets.some((t) => t.id === id))
+  it('leaves exactly the targets with no producer unmeasured', () => {
+    const expected =
+      name === 'idle'
+        ? ['dividend-band', 'milestone-1000-reachable']
+        : ['dividend-band', 'milestone-1000-reachable', 'move-on-delay']
+    expect(
+      report.targets
+        .filter((t) => t.status === 'not-yet-available')
+        .map((t) => t.id)
         .sort(),
-    )
+    ).toEqual(expected)
   })
 })

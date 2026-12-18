@@ -83,6 +83,26 @@ context: []
 
 ## Review Triage Log
 
+Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verification Gap), general-purpose, sonnet, high effort.
+
+| Finding | Verdict | Route | Evidence |
+|---|---|---|---|
+| A state with `endOfSlice` and no `win` re-won and raised `win` again (Blind Hunter, Edge Case Hunter) | low | patched | the matrix says no second event; the check now returns the state unchanged; the test asserts identity and an empty outbox, seen red against the old code |
+| New epic criteria sit before the `**And**` of the harness criterion (Blind Hunter, Verification Gap) | low | patched | block moved after it |
+| `testing.md` says two targets, lists three | low | patched | reworded |
+| `stages.test.ts` filtered its expected list by what exists, so a deleted target passed (Blind Hunter) | low | patched | the expected unmeasured targets are explicit per profile |
+| Corrupt region in `buy` untested (Verification Gap) | low | patched | test added: throws, and `unknown` still comes first |
+| Existing-record branch in the win check untested (Verification Gap) | low | patched | test added (it passes against the code; it pins the branch) |
+| Item in no region would read `locked`, not `unknown` (Edge Case Hunter) | false | none | config validation rejects an item in no region (`schema.ts`, "is in no region") |
+| `endOfSlice` with no record never gets one (Edge Case Hunter) | low | none | an inconsistent saved state; the loader (Story 7.1) validates saves |
+| The record's `peakShare` goes stale as the player keeps playing (Edge Case Hunter, Blind Hunter) | low | none | agent decision 1, owner to confirm; the GDD carries the assumption |
+| Unwinnable config could end in a decision-limit fault (Edge Case Hunter) | false | none | probed with `RIVAL_REGION_BASE` 1e9: idle and active end unfinished at 14 days, 3.1k and 3.9k decisions, no fault |
+| `incomeCurve` stage time is the end time, not the horizon | false | none | the target reads presence only; the time was already the end of the run |
+| Exit run on a profile with no stall target (`longRun`) passes the stall check (Edge Case Hunter) | low | none | `longRun` has no targets by design; an exit run still fails it on the stage rule until every stage exists |
+| `createWinCheck` default `conquer`; duplicated 14-day cap; `rivalName` accepts whitespace; policy has no guard for a corrupt region; debug `setLevel` ignores the gate | low | none | no named caller diverges; the cap constant and the CLI default are both 14 days with a comment; a fix adds branches |
+| `endOfSlice` has no save version or default for older saves (Blind Hunter) | low | deferred | no loader exists until Story 7.1; listed in `deferred-work.md` |
+| Artefact state mismatch (spec status, sprint status, triage log empty, golden not in the diff) (Blind Hunter) | false | none | the diff excluded `tests/fixtures` and the artefacts were not yet updated when it was cut; all updated before the PR |
+
 ## Design Notes
 
 **Agent decisions, owner to confirm.**
