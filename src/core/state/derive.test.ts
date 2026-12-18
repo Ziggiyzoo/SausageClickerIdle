@@ -89,6 +89,8 @@ describe('derive memo key covers every state field derive reads', () => {
     'region',
     'location',
     'arrivedAt',
+    // The win record is written by the win check from share; derive never reads it.
+    'win',
   ]
 
   it('every GameState field is either in the key or documented as not an input', () => {

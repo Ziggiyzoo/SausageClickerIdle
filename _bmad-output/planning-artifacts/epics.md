@@ -821,7 +821,7 @@ So that a balance change fails loudly and I can see what moved.
 **Given** the income-curve stage and its target (D22)
 **When** the harness runs the `idle` and `active` profiles to `INCOME_CURVE_HORIZON_S`
 **Then** it exercises every Epic 2 formula (items, Grill Master, click cap, milestones, signature effects), the report counts each, and the profiles pass
-**And** the target passes when income per second is finite and non-decreasing across the run and the first purchase happens within `INCOME_CURVE_FIRST_PURCHASE_S` (bounds are placeholders for the owner)
+**And** the target passes when income per second is finite and non-decreasing across the run and the first purchase happens within `INCOME_CURVE_FIRST_PURCHASE_S` (bounds are placeholders for the owner). From Story 4.2 the non-decreasing check is per location: it restarts at each Move on and reads income before timed event effects (owner decision, 2026-12-18)
 
 **Given** the `location-attainable` target (D23)
 **When** the harness runs the `idle` profile
@@ -982,6 +982,11 @@ So that I always have a clear goal and progress at my own pace.
 **Given** the win check
 **When** `settleOffline` is later built in Epic 6
 **Then** it must not run the win check (recorded here as a constraint; tested in Epic 6)
+
+**Given** the three-location mini-config unit test (`src/sim/scenario.test.ts`)
+**When** `make unit` runs
+**Then** it asserts the location targets (`first-location-win`, `location-attainable`, `stall-ratio`) on a small run, so a broken location stage fails `make unit` and not only the full harness
+*(Added by the owner on 2026-12-18; Epic 3 retro item 5, finding F8.)*
 
 ### Story 4.3: Dominance ⚖
 

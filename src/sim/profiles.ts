@@ -3,7 +3,7 @@
 export type Profile = {
   readonly name: string
   readonly clicksPerSecond: number
-  // Seconds the bot waits at a win before moving on. Nothing reads it until the location stories (Epic 4) land.
+  // Seconds.
   readonly moveOnDelaySeconds: number
 }
 

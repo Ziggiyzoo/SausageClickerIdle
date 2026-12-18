@@ -14,6 +14,13 @@ export type GameEvent =
       readonly at: number
     }
   | { readonly type: 'toast'; readonly at: number; readonly message: string }
+  // Raised by Move on for Epic 7's autosave. A hook, not audio; it carries no payload.
+  | { readonly type: 'beforeMoveOn'; readonly at: number }
+
+// Permanent until Move on, even if share falls back below the threshold (D15).
+export type Win = { readonly heldSince: number; readonly peakShare: number }
+
+export type WinCheck = (state: GameState, ctx: DeriveContext) => GameState
 
 // Plain data. Nothing derivable lives here (architecture 6.1): income and costs come from derive.
 export type GameState = {
@@ -41,6 +48,9 @@ export type GameState = {
   readonly region: number
   readonly location: number
   readonly arrivedAt: number
+  // null until the location is won. The win is permanent until Move on, even if share falls back
+  // below WIN_THRESHOLD (D15); Move on is offered while it is set.
+  readonly win: Win | null
   // Sorted by `at`, then insertion order.
   readonly boundaries: readonly Boundary[]
   readonly rng: RngSnapshot

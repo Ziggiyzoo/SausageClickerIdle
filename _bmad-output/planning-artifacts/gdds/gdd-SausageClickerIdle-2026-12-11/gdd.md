@@ -142,11 +142,11 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 | `DIVIDEND_MIN` | 0.02 | Starting dividend % at zero dominance |
 | `DIVIDEND_MAX` | 0.06 | Starting dividend % at full dominance |
 | `SHARES_DOMINANCE_MAX` | 0.5 | Largest fractional bonus to shares per second (0.5 = +50%) |
-| `RIVAL_REGION_BASE` | 5 | Rival income at region 1, location 1, t = 0 |
+| `RIVAL_REGION_BASE` | 50 | Rival income at region 1, location 1, t = 0 |
 | `RIVAL_REGION_STEP` | 14 | Rival base growth per region |
-| `RIVAL_LOCATION_STEP` | 2.5 | Rival base growth per location within a region |
-| `RIVAL_GROWTH` | 0.0004 per s | Rate at which the rival approaches its ceiling (about 42 min per e-fold; varies by location in config) |
-| `RIVAL_LIMIT_RATIO` | 30 | Ceiling over base for each location (per location in config) |
+| `RIVAL_LOCATION_STEP` | 2 | Rival base growth per location within a region |
+| `RIVAL_GROWTH` | 0.002 per s | Rate at which the rival approaches its ceiling (about 8 min per e-fold; varies by location in config) |
+| `RIVAL_LIMIT_RATIO` | 10 | Ceiling over base; one ratio, the ceiling is computed per location |
 | `LOCATION_MAX_SECONDS` | 5400 | Longest the idle profile may take to win one location (D23) |
 
 *Traceability: seed §2.2, §10, §12.5.*
@@ -322,7 +322,7 @@ Two trees with no overlap.
 | Dimension | Complete `dimensionUnlockRegion`, then **Ascend** (player's choice) **[ASSUMPTION D4]** | World map, dividends, Shares, Franchise tree, Cash, items | Dimension currency, permanent tree, achievements, real-money purchases | Dimension currency; choice of next twist |
 
 - `dimensionUnlockRegion` is config: 8 in the full game, 3 in the Phase 2 build.
-- **Move on and in-flight state** **[ASSUMPTION D16]**: Move on clears the active rival event, the active customer, timed boosts and click tokens. It keeps counters, achievements, the mini-game cooldown and an unclaimed welcome-back record (the record is dropped on reload, as saved).
+- **Move on and in-flight state** **[ASSUMPTION D16]**: Move on clears the active rival event, the active customer, timed boosts and click tokens (the click-rate bucket is emptied, so Move on never grants a free burst; Story 4.2). It keeps counters, achievements, the mini-game cooldown and an unclaimed welcome-back record (the record is dropped on reload, as saved).
 - **Dimension currency:** `dimCurrency = floor(DIM_SCALE * (sharesEarnedThisDimension / DIM_REFERENCE)^DIM_EXPONENT)` with `DIM_SCALE = 10`, `DIM_REFERENCE = 1000`, `DIM_EXPONENT = 0.5` (placeholder). It is based on progress within the dimension: total Shares earned over the run. **[ASSUMPTION D9]**
 - **Twists:** at each Ascend the player picks the next dimension from 2 to 3 offered twists. Each is a set of multipliers on existing numbers and adds no mechanic, so the harness can model it.
 
@@ -393,7 +393,7 @@ All values are placeholders and live in the balance config. Constants defined in
 | `ACHIEVEMENT_BONUS` | 0.01 | Per achievement, additive |
 | `FAMILY_BASE` / `FAMILY_STEP` | 1e6 / 1000 | Cash family thresholds; other families in config |
 | `GENERATED_BASE` | 1.15 | Multiplier per generated region |
-| `RIVAL_GROWTH` | 0.0004 per s, scaled per location in config by a factor of 1.0 to 1.5 | Rival approach rate |
+| `RIVAL_GROWTH` | 0.002 per s, scaled per location in config by a factor of 1.0 to 1.5 | Rival approach rate |
 | `SIG_GM_COUNTER` | 2 | Grill Master signature: counter strength multiplier (owner decision 2026-12-12, placeholder) |
 | `SIG_GRIDDLE_SHARE` | 2 | Second Griddle signature: multiplier on `CLICK_INCOME_SHARE` |
 | `SIG_CONDIMENT_INTERVAL` | 0.5 | Condiment Station signature: customer interval multiplier |
@@ -726,6 +726,7 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D23 | The rival curve is bounded by a per-location ceiling instead of growing without limit; each location must be winnable by the idle profile within `LOCATION_MAX_SECONDS` | Market share and the rival |
 | D24 | A thin PRD (`prd.md`) points at the GDD, with four headline metrics (owner chose Option B) | `prd.md`; Success Metrics |
 | D22 | The Phase 1 income-curve check and report-only `mixed` and `longAbsence` profiles | Balance constants; `epics.md` Stories 3.2 and 6.6 |
+| D25 | The income-curve check's non-decreasing part is judged per location: it restarts at each Move on and reads income before timed event effects (owner, 2026-12-18) | Balance constants; `epics.md` Story 4.2 |
 
 ### Dependencies
 

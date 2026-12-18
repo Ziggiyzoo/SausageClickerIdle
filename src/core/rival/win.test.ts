@@ -1,0 +1,260 @@
+import fc from 'fast-check'
+import { describe, expect, it } from 'vitest'
+import { toNumber } from '../big/index.ts'
+import { tinyConfig } from '../config/fixture.ts'
+import type { GameConfig } from '../config/index.ts'
+import { createCore } from '../index.ts'
+import type { Action, GameState } from '../index.ts'
+import { deepFreeze } from '../state/freeze.ts'
+import { StateError } from '../state/error.ts'
+import { schedule } from '../state/state.ts'
+import type { BoundaryHandler } from '../state/step.ts'
+import { restoreRng } from '../rng/index.ts'
+import { createWinCheck } from './win.ts'
+
+// Three locations. A tiny rival (RIVAL_REGION_BASE 0.1, ratio 100, slow growth) is overtaken by
+// one Bun Tray, then outgrows the player as time passes, so every phase of the win rules is reachable.
+const build = (patch: Partial<GameConfig['balance']> = {}): GameConfig => {
+  const base = tinyConfig()
+  return {
+    ...base,
+    balance: {
+      ...base.balance,
+      START_CASH: 1000,
+      RIVAL_REGION_BASE: 0.1,
+      RIVAL_LOCATION_STEP: 2,
+      RIVAL_LIMIT_RATIO: 100,
+      RIVAL_GROWTH: 0.01,
+      WIN_THRESHOLD: 0.95,
+      ...patch,
+    },
+    regions: [
+      {
+        ...base.regions[0]!,
+        locations: [
+          { id: 'a', name: 'A', rivalGrowthScale: 1 },
+          { id: 'b', name: 'B', rivalGrowthScale: 1 },
+          { id: 'c', name: 'C', rivalGrowthScale: 1 },
+        ],
+      },
+    ],
+  }
+}
+
+const config = build()
+const core = createCore(config)
+const ctx = { entitlements: new Set<string>() }
+const rng = () => restoreRng(core.initialState(1).rng)
+const buy = (s: GameState, item = 'bun-tray'): GameState => core.apply(s, { type: 'buy', item })
+const wins = (s: GameState) => s.outbox.filter((e) => e.type === 'win')
+const ofBuys = (n: number): GameState => {
+  let s = core.initialState(1)
+  for (let i = 0; i < n; i++) s = buy(s)
+  return s
+}
+
+describe('the win check runs after an income change (AC 1)', () => {
+  it('marks nothing won while share is below WIN_THRESHOLD', () => {
+    const s = ofBuys(9)
+    expect(core.rival.share(s, ctx)).toBeLessThan(config.balance.WIN_THRESHOLD)
+    expect(s.win).toBeNull()
+    expect(wins(s)).toHaveLength(0)
+  })
+
+  it('marks the location won on the purchase that reaches the threshold, recording peakShare and heldSince', () => {
+    const before = ofBuys(9)
+    const s = core.apply(deepFreeze({ ...before, time: 7, arrivedAt: 7 }), { type: 'buy', item: 'bun-tray' })
+    const share = core.rival.share(s, ctx)
+    expect(share).toBeGreaterThanOrEqual(config.balance.WIN_THRESHOLD)
+    expect(s.win).toEqual({ heldSince: 7, peakShare: share })
+    expect(wins(s)).toEqual([{ type: 'win', at: 7 }])
+  })
+
+  it('does not run on a timer: stepping a state that already qualifies marks nothing', () => {
+    const qualifying = deepFreeze({ ...ofBuys(10), win: null })
+    expect(core.rival.share(qualifying, ctx)).toBeGreaterThanOrEqual(config.balance.WIN_THRESHOLD)
+    const stepped = core.step(qualifying, 1, rng())
+    expect(stepped.win).toBeNull()
+  })
+
+  it('runs at a boundary inside step, at the boundary time, once', () => {
+    const raise: BoundaryHandler = (s) => deepFreeze({ ...s, owned: { ...s.owned, 'bun-tray': 100 } })
+    const withBoundary = createCore(config, { raise })
+    const s0 = schedule(deepFreeze({ ...withBoundary.initialState(1), owned: { 'bun-tray': 1 } }), {
+      at: 3,
+      kind: 'raise',
+    })
+    const s1 = withBoundary.step(s0, 10, restoreRng(s0.rng))
+    expect(s1.win?.heldSince).toBe(3)
+    expect(wins(s1)).toEqual([{ type: 'win', at: 3 }])
+  })
+
+  it('does not raise the win again on later income changes', () => {
+    let s = ofBuys(10)
+    expect(wins(s)).toHaveLength(1)
+    s = buy(s)
+    s = buy(s)
+    expect(wins(s)).toHaveLength(1)
+  })
+
+  it('does not mark a win when both incomes are 0', () => {
+    const none = createCore(build({ RIVAL_REGION_BASE: 0 }))
+    const check = createWinCheck(none.config, none.rival)
+    expect(check(none.initialState(1), ctx).win).toBeNull()
+  })
+})
+
+describe('a won location (AC 2)', () => {
+  const won = (): GameState => {
+    const s = ofBuys(10)
+    expect(s.win).not.toBeNull()
+    return s
+  }
+
+  it('stays won while the rival grows and share falls below the threshold (D15)', () => {
+    const s = core.step(won(), 5000, rng())
+    expect(core.rival.share(s, ctx)).toBeLessThan(config.balance.WIN_THRESHOLD)
+    expect(s.win).toEqual(won().win)
+  })
+
+  it('raises peakShare with a later purchase and keeps heldSince', () => {
+    const w = won()
+    const later = buy(w)
+    expect(later.win!.heldSince).toBe(w.win!.heldSince)
+    expect(later.win!.peakShare).toBeGreaterThan(w.win!.peakShare)
+  })
+
+  it('never lowers peakShare when share has fallen and an income change follows', () => {
+    const w = won()
+    const aged = core.step(w, 5000, rng())
+    const next = buy(aged)
+    expect(core.rival.share(next, ctx)).toBeLessThan(w.win!.peakShare)
+    expect(next.win!.peakShare).toBe(w.win!.peakShare)
+  })
+
+  it('offers Move on but advances nothing until it is pressed', () => {
+    const s = core.step(won(), 60, rng())
+    expect([s.region, s.location]).toEqual([0, 0])
+  })
+
+  it('never lowers peakShare, keeps it at most 1 and keeps heldSince fixed, whatever the play (property)', () => {
+    const actions = fc.array(
+      fc.oneof(
+        fc.constant<'buy'>('buy'),
+        fc.double({ min: 0, max: 400, noNaN: true }).map((dt) => ({ dt })),
+      ),
+      { maxLength: 40 },
+    )
+    fc.assert(
+      fc.property(actions, (list) => {
+        let s = won()
+        const { heldSince, peakShare } = s.win!
+        const r = rng()
+        let peak = peakShare
+        for (const a of list) {
+          s = a === 'buy' ? buy(s) : core.step(s, a.dt, r)
+          expect(s.win!.heldSince).toBe(heldSince)
+          expect(s.win!.peakShare).toBeGreaterThanOrEqual(peak)
+          expect(s.win!.peakShare).toBeLessThanOrEqual(1)
+          peak = s.win!.peakShare
+        }
+      }),
+      { numRuns: 60 },
+    )
+  })
+})
+
+describe('Move on (AC 3)', () => {
+  const press = (s: GameState) => core.applyResult(s, { type: 'moveOn' })
+
+  it('is rejected on a location not yet won, changing nothing', () => {
+    const s = ofBuys(3)
+    const r = press(s)
+    expect(r.result).toBe('notWon')
+    expect(r.state).toBe(s)
+    expect(core.apply(s, { type: 'moveOn' })).toBe(s)
+  })
+
+  it('loads the next location with the rival timer reset to t = 0', () => {
+    const s = core.step(ofBuys(10), 100, rng())
+    const r = press(s)
+    expect(r.result).toBe('ok')
+    expect([r.state.region, r.state.location]).toEqual([0, 1])
+    expect(r.state.arrivedAt).toBe(s.time)
+    expect(toNumber(core.rival.income(r.state))).toBeCloseTo(toNumber(core.rival.base(0, 1)), 12)
+    expect(r.state.win).toBeNull()
+  })
+
+  it('resets Cash, items and Grill Master', () => {
+    let s = core.step(ofBuys(10), 100, rng())
+    s = buy(s, 'grill-master')
+    const r = press(s)
+    expect(toNumber(r.state.cash)).toBe(config.balance.START_CASH)
+    expect(r.state.owned).toEqual({})
+    expect(r.state.grillMaster).toBe(0)
+    expect(toNumber(core.derive(r.state, ctx).incomePerSecond)).toBe(0)
+    expect(r.state.revision).toBeGreaterThan(s.revision)
+  })
+
+  it('clears the click bucket and keeps the counters, seed, rng stream words and debug flag (D16)', () => {
+    let s = ofBuys(10)
+    s = core.step(s, 3, rng())
+    s = core.apply(s, { type: 'clickBatch', count: 2, window: 1 })
+    s = deepFreeze({ ...s, debugUsed: true })
+    expect(s.clicks).toBeGreaterThan(0)
+    const idle = core.step(s, 1, rng())
+    expect(core.applyResult(idle, { type: 'click' }).result).toBe('ok')
+    const r = press(idle)
+    expect(core.applyResult(r.state, { type: 'click' }).result).toBe('capped')
+    expect(core.applyResult(core.step(r.state, 1, rng()), { type: 'click' }).result).toBe('ok')
+    expect(r.state.clicks).toBe(idle.clicks)
+    expect(r.state.seed).toBe(s.seed)
+    expect(r.state.rng).toBe(idle.rng)
+    expect(r.state.debugUsed).toBe(true)
+    expect(r.state.time).toBe(idle.time)
+    expect(r.state.clickTokenAt).toBe(idle.time)
+  })
+
+  it('keeps pending time and scheduled boundaries (D16), and throws on a region outside the config', () => {
+    let s = schedule(ofBuys(10), { at: 500, kind: 'later' })
+    s = deepFreeze({ ...s, pending: 0.25 })
+    const kept = press(s).state
+    expect(kept.boundaries).toEqual(s.boundaries)
+    expect(kept.pending).toBe(0.25)
+    expect(() => press(deepFreeze({ ...s, region: 9 }))).toThrow(StateError)
+  })
+
+  it('raises a beforeMoveOn event', () => {
+    const r = press(ofBuys(10))
+    expect(r.state.outbox.filter((e) => e.type === 'beforeMoveOn')).toHaveLength(1)
+  })
+
+  it('does not advance beyond the final location of the region (D17), changing nothing', () => {
+    let s = ofBuys(10)
+    s = press(s).state
+    s = deepFreeze({ ...s, win: { heldSince: s.time, peakShare: 0.99 } })
+    s = press(s).state
+    expect(s.location).toBe(2)
+    s = deepFreeze({ ...s, win: { heldSince: s.time, peakShare: 0.99 } })
+    const r = press(s)
+    expect(r.result).toBe('noNext')
+    expect(r.state).toBe(s)
+  })
+
+  it('can win the next location after moving on', () => {
+    let s = press(ofBuys(10)).state
+    expect(s.win).toBeNull()
+    for (let i = 0; i < 40 && s.win === null; i++) s = buy(s)
+    // Location B's rival starts at twice A's, so it takes more Bun Trays, but it can be won.
+    expect(s.win).not.toBeNull()
+    expect(s.location).toBe(1)
+  })
+
+  it('is deterministic: the same actions give the same state', () => {
+    const run = () => {
+      const a: Action[] = [{ type: 'moveOn' }, { type: 'buy', item: 'bun-tray' }]
+      return JSON.stringify(a.reduce((s, x) => core.apply(s, x), ofBuys(10)))
+    }
+    expect(run()).toBe(run())
+  })
+})

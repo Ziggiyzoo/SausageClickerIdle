@@ -110,6 +110,14 @@ describe('runtime debug hooks', () => {
     expect(snap.state.debugUsed).toBe(true)
   })
 
+  it('setLevel marks a win when the new level carries share over WIN_THRESHOLD', () => {
+    const { runtime } = setup()
+    expect(runtime.getSnapshot().state.win).toBeNull()
+    hooksOf(runtime).setLevel('grill-master', MAX_DEBUG_LEVEL)
+    hooksOf(runtime).setLevel('bun-tray', MAX_DEBUG_LEVEL)
+    expect(runtime.getSnapshot().state.win).not.toBeNull()
+  })
+
   it('setLevel refuses an unknown id and a level that is not a whole number of at least 0', () => {
     const { runtime } = setup()
     const hooks = hooksOf(runtime)

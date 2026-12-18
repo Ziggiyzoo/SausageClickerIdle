@@ -114,7 +114,7 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
   {
     id: 'income-curve',
     description:
-      'Income per second is finite and non-decreasing to the horizon, every Epic 2 formula is exercised, and the first purchase comes in time (placeholder bounds)',
+      'Income per second is finite and non-decreasing within each location to the horizon (it restarts at each Move on and is read before timed event effects), every Epic 2 formula is exercised, and the first purchase comes in time (placeholder bounds)',
     unit: 's',
     type: 'check',
     measure: 'incomeCurve',

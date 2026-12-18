@@ -97,6 +97,10 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   let lastIncome = core.derive(state, ctx).incomePerSecond
   let incomeNonDecreasing = true
   let incomeFinite = true
+  let firstBought = false
+  // The location whose win has a stage, and whether Move on was refused there for good (the region's last).
+  let wonKey: string | null = null
+  let stayed = false
 
   const sample = () => {
     const d = core.derive(state, ctx)
@@ -115,6 +119,8 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   }
 
   // Milestone events are counted as they are emitted; income is checked after every change.
+  // The income-curve check is per location (D25): Move on resets income to 0, and that is not a
+  // decrease. It reads income before timed event effects, of which none exist yet (Story 4.5).
   const track = () => {
     const drained = drainOutbox(state)
     state = drained.state
@@ -123,6 +129,32 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     if (!isFinite(income)) incomeFinite = false
     else if (lt(income, lastIncome)) incomeNonDecreasing = false
     lastIncome = income
+    const key = `${state.region}.${state.location}`
+    if (state.win !== null && wonKey !== key) {
+      wonKey = key
+      stages.push({
+        kind: 'location',
+        id: `${state.region + 1}.${state.location + 1}`,
+        reachedAtSec: state.win.heldSince,
+        durationSec: state.win.heldSince - state.arrivedAt,
+        ratioToPrevious: null,
+      })
+    }
+  }
+
+  // `force`: a wait cut short to land on the due time may be a hair early through float rounding.
+  const moveOnAt = (): number | null =>
+    state.win === null || stayed ? null : state.win.heldSince + profile.moveOnDelaySeconds
+  const pressMoveOn = (force = false) => {
+    const due = moveOnAt()
+    if (due === null || (!force && state.time < due)) return
+    const moved = core.applyResult(state, { type: 'moveOn' })
+    if (moved.result === 'noNext') stayed = true
+    else if (moved.result === 'ok') {
+      state = moved.state
+      lastIncome = core.derive(state, ctx).incomePerSecond
+      track()
+    }
   }
 
   // Step exactly dt, then dispatch the clicks the profile makes in that window through the real
@@ -154,6 +186,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       fault = 'decision limit reached without finishing'
       break
     }
+    pressMoveOn()
     const choice = policy(state)
     if (choice === null) {
       stoppedEarly = 'no eligible purchase'
@@ -166,9 +199,9 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
         break
       }
       state = next
-      track()
       purchases[choice.item] = (purchases[choice.item] ?? 0) + 1
-      if (stages.length === 0)
+      if (!firstBought) {
+        firstBought = true
         stages.push({
           kind: 'firstPurchase',
           id: choice.item,
@@ -176,6 +209,8 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
           durationSec: state.time,
           ratioToPrevious: null,
         })
+      }
+      track()
     } else {
       const d = core.derive(state, ctx)
       const perSecond = toNumber(d.incomePerSecond) + toNumber(d.clickValue) * effectiveCps
@@ -194,7 +229,9 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
         break
       }
       wait = jumpLength(wait, state.boundaries.length > 0, balance.HARNESS_MAX_JUMP)
-      const dt = Math.min(wait, endTime - state.time)
+      const due = moveOnAt()
+      const dt = Math.min(wait, endTime - state.time, due === null ? Infinity : Math.max(due - state.time, 0))
+      const landsOnMoveOn = due !== null && dt === due - state.time
       // Below the float resolution of the clock a jump cannot move time; finish the run instead.
       if (state.time + dt === state.time) {
         stoppedEarly = 'jump below clock resolution'
@@ -203,6 +240,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
         break
       }
       advance(dt)
+      if (landsOnMoveOn) pressMoveOn(true)
     }
     fault = findFault(core, state)
     if (fault !== null) break
