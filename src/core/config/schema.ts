@@ -139,7 +139,7 @@ export const SIGNATURE_ITEM_IDS: readonly string[] = Object.values(SIGNATURE_ITE
 
 // A rival event (GDD "Rival events"): while active it scales the player's income or the rival's.
 // `multiplier` is the full-strength effect; the Tea Urn signature moves it towards 1 at the start.
-// `counterFactor` is what Story 4.6 reads, stored with the active event.
+// `counterFactor` is what countering reads, stored with the active event.
 const EventSchema = v.strictObject({
   id,
   name: v.string(),

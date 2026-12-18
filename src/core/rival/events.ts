@@ -10,7 +10,7 @@ const CONTEXT: DeriveContext = { entitlements: new Set() }
 // Rival events (GDD "Rival events"). Everything is a boundary: a start draws the type from the
 // `events` stream and schedules its end, an end schedules the next start one gap later. The gap
 // runs from the end of one event to the start of the next, uniform in [0.5, 1.5] x EVENT_INTERVAL
-// (owner decision OD4), so the mean is EVENT_INTERVAL and one event runs at a time.
+// (D26), so the mean is EVENT_INTERVAL and one event runs at a time.
 export const createEvents = (config: GameConfig, derive: (state: GameState, ctx: DeriveContext) => Derived) => {
   const { EVENT_INTERVAL } = config.balance
   const defs = config.events

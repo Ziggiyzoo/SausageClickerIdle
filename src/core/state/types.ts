@@ -39,7 +39,7 @@ export type Conquered = {
 
 // The rival event in progress. `multiplier` is the effect as it applies (the Tea Urn already
 // applied) and `endsAt` the end already scaled, both fixed when the event starts. `counterFactor`
-// is kept for Story 4.6. Never saved: no event runs offline, and a load starts with none.
+// is kept for countering. Never saved: no event runs offline, and a load starts with none.
 export type ActiveEvent = {
   readonly id: string
   readonly target: 'yours' | 'rival'
