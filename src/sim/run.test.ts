@@ -495,6 +495,16 @@ describe('runOne with rival events', () => {
     expect(Object.keys(r.stats.events.byId).every((id) => core.config.events.some((e) => e.id === id))).toBe(true)
   })
 
+  it('counters events through the real click bucket when the profile clicks, and never when it does not', () => {
+    const idle = runOne(core, PROFILES.idle!, 1, { endTime: 3000 })
+    expect(idle.stats.events.countered).toBe(0)
+    const active = runOne(core, PROFILES.active!, 1, { endTime: 3000 })
+    expect(startedOf(active)).toBeGreaterThan(3)
+    expect(active.stats.events.countered).toBeGreaterThan(0)
+    expect(active.stats.events.countered).toBeLessThanOrEqual(startedOf(active))
+    expect(active.fault).toBeNull()
+  })
+
   it('gives each seed its own events, and the same seed the same run', () => {
     const run = (seed: number) => JSON.stringify(runOne(core, PROFILES.idle!, seed, { endTime: 3000 }).stats.events)
     expect(run(2)).toBe(run(2))

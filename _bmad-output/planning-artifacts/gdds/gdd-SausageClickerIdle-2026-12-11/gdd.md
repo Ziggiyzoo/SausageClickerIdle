@@ -155,8 +155,8 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 
 Chippy-themed events temporarily reduce your income or share. They reward active play without punishing absent players, so none run offline.
 
-- Each counted click adds `clickValue * counterStrength` to the event's counter. The event ends when the counter reaches `counterFactor * incomePerSecond`, so the effort needed scales with Grill Master value and with your income.
-- Counter strength is upgradeable in the Franchise tree (Sharper Tongs). Auto-counter is a QoL unlock from an achievement (see Meta-Progression).
+- Each counted click adds `clickValue * counterStrength` to the event's counter. The event ends when the counter reaches `counterFactor * incomePerSecond`, read as your income before any event's effect and live at the click, so the effort needed scales with Grill Master value and with your income.
+- Counter strength is `COUNTER_STRENGTH_BASE` times the Grill Master level-1000 factor `SIG_GM_COUNTER`, and is upgradeable in the Franchise tree (Sharper Tongs) **[ASSUMPTION D27]**. Auto-counter is a QoL unlock from an achievement (see Meta-Progression).
 
 | Event | Effect while active | Duration | `counterFactor` (placeholder) |
 |---|---|---|---|
@@ -168,7 +168,7 @@ Chippy-themed events temporarily reduce your income or share. They reward active
 - A start that falls due while the game is hidden is dropped, and a fresh gap is drawn when it is visible again; an event already running is not paused and ends at its time **[ASSUMPTION D26]**. Move on clears the running event and the scheduled start (D16).
 - An event scales your income (`incomePerSecond`; the click value is unchanged) or the rival's income for its duration. Fish Friday can lift the rival above its ceiling while it runs; the ceiling bounds the curve, not the event, and the end of an event can win the location.
 - The Tea Urn at level 1000 halves duration and impact. Impact is read as moving the multiplier towards 1 by `SIG_URN_EVENT`: `1 + (m - 1) x SIG_URN_EVENT`, so x0.5 becomes x0.75, x0.7 becomes x0.85 and x1.5 becomes x1.25. Both are fixed when the event starts **[ASSUMPTION D26]**.
-- Countering pays nothing and ends the event early. Counted clicks use the capped rate (see Grill Master).
+- Countering pays nothing and ends the event early; a counted click still pays its normal Cash. Counted clicks use the capped rate (see Grill Master), and a click the cap blocks adds nothing.
 
 *Traceability: seed §2.2 rival events, §3.3.*
 
@@ -397,6 +397,7 @@ All values are placeholders and live in the balance config. Constants defined in
 | `FAMILY_BASE` / `FAMILY_STEP` | 1e6 / 1000 | Cash family thresholds; other families in config |
 | `GENERATED_BASE` | 1.15 | Multiplier per generated region |
 | `RIVAL_GROWTH` | 0.002 per s, scaled per location in config by a factor of 1.0 to 1.5 | Rival approach rate |
+| `COUNTER_STRENGTH_BASE` | 1 | Base counter strength per counted click, before the Grill Master signature and the Franchise tree (placeholder, D27) |
 | `SIG_GM_COUNTER` | 2 | Grill Master signature: counter strength multiplier (owner decision 2026-12-12, placeholder) |
 | `SIG_GRIDDLE_SHARE` | 2 | Second Griddle signature: multiplier on `CLICK_INCOME_SHARE` |
 | `SIG_CONDIMENT_INTERVAL` | 0.5 | Condiment Station signature: customer interval multiplier |
@@ -731,6 +732,7 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D22 | The Phase 1 income-curve check and report-only `mixed` and `longAbsence` profiles | Balance constants; `epics.md` Stories 3.2 and 6.6 |
 | D25 | The income-curve check's non-decreasing part is judged per location: it restarts at each Move on and reads income before timed event effects (owner, 2026-12-18) | Balance constants; `epics.md` Story 4.2 |
 | D26 | Rival events: the gap from one event's end to the next start is uniform in [0.5, 1.5] x `EVENT_INTERVAL` from the `events` stream (owner, 2026-12-18); a start due while hidden is dropped; the Tea Urn moves the multiplier towards 1 by `SIG_URN_EVENT` (agent, owner to confirm) | Rival events; `epics.md` Story 4.5 |
+| D27 | Countering: `COUNTER_STRENGTH_BASE` is 1; the goal reads your income before events, live; a counted click still pays its Cash; the Franchise tree multiplies `counterStrength` through a hook (agent, owner to confirm) | Rival events; `epics.md` Story 4.6 |
 
 ### Dependencies
 

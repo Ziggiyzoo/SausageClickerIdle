@@ -189,6 +189,10 @@ describe('range classes', () => {
     ['BACKGROUND_MAX_GAP_SECONDS', 0],
     ['CLICK_CAP', 0],
     ['CLICK_BURST', 0.5],
+    ['COUNTER_STRENGTH_BASE', 0],
+    ['COUNTER_STRENGTH_BASE', -1],
+    ['SIG_GM_COUNTER', 0],
+    ['SIG_GM_COUNTER', -1],
     ['ITEM_COST_GROWTH', 0],
     ['START_CASH', -1],
     ['DIVIDEND_CAP', 1.1],
@@ -465,7 +469,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('f19d70ecd671d988')
+    expect(configHash(tinyConfig())).toBe('b5c2902d3c56fe55')
   })
 
   it('changes when any value changes', () => {

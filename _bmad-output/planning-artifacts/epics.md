@@ -1156,7 +1156,7 @@ So that tapping with purpose beats the chippy's tricks.
 **Given** an active event
 **When** a counted click lands
 **Then** `clickValue * counterStrength` is added to its counter
-**And** the event ends early when the counter reaches `counterFactor * incomePerSecond`
+**And** the event ends early when the counter reaches `counterFactor * incomeBeforeEvents` (your income before events, read live at the click)
 
 **Given** clicks blocked by the cap
 **When** they land
@@ -1177,6 +1177,11 @@ So that tapping with purpose beats the chippy's tricks.
 **Given** Grill Master at level 1000
 **When** a counted click lands on an active event
 **Then** the counter gains `clickValue * counterStrength`, with `counterStrength` including `SIG_GM_COUNTER` from Story 2.5 (owner decision)
+
+**Given** the counting rules the GDD leaves open *(agent readings, owner to confirm)*
+**When** a counted click lands on an active event
+**Then** it still pays its normal Cash, the goal reads `counterFactor * incomeBeforeEvents` live at the click, and `counterStrength` is `COUNTER_STRENGTH_BASE` (1, placeholder) times `SIG_GM_COUNTER` times the Franchise hook
+**And** a `clickBatch` counts only the clicks at or after the event's start, so it fills the counter as the same clicks landing one at a time would
 
 ## Epic 5: Location prestige, dividends, Shares and Franchise tree
 

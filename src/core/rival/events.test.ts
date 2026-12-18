@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { toNumber } from '../big/index.ts'
+import { ZERO, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore, serializeState } from '../index.ts'
@@ -200,6 +200,7 @@ describe('an event starting', () => {
       target: 'rival',
       multiplier: 1.5,
       counterFactor: 0.25,
+      counter: ZERO,
       startedAt: at,
       endsAt: at + 30,
     })
@@ -326,6 +327,7 @@ describe('an event ending', () => {
       target: 'yours' as const,
       multiplier: 0.5,
       counterFactor: 0.15,
+      counter: ZERO,
       startedAt: endAt - 20,
       endsAt: endAt,
     }

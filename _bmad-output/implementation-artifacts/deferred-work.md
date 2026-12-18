@@ -341,3 +341,15 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-5-rival-events.md`
   summary: `stats.events` in `src/sim/report.ts` is required but `REPORT_VERSION` stays at 2, so a stale v2 report file would throw a `TypeError` in `toMarkdown` and `compare` would not catch it.
   evidence: Low. Bump the version with the next golden regeneration, or make the read tolerant. No stale report file is stored outside the golden, which was regenerated.
+
+## Deferred from: code review of spec-4-6-counter-events-by-clicking (2026-12-18)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-6-counter-events-by-clicking.md`
+  summary: The core keeps no running total of events countered; `eventCountered` is raised in the outbox only, which is drained.
+  evidence: Epic 5's counters, Epic 7's save payload (`counters`) and Epic 8's Not Today, Chippy and Fry Day Feeling achievements need a persisted count, so the story that first reads it adds a `GameState` field and its save entry.
+- source_spec: same
+  summary: `stats.events.countered` is required in `src/sim/report.ts` while `REPORT_VERSION` stays at 2, as for `started` (see the Story 4.5 entry above).
+  evidence: Low. No stale report file exists outside the golden, which was regenerated; bump the version with the next report-shape change.
+- source_spec: same
+  summary: The harness cannot say how quickly or how readily a player counters an event: the report holds a count, not clicks or seconds to counter.
+  evidence: Every event an `active` run meets is countered on the seeds run, so the placeholder `counterFactor` values may make events toothless for a clicker. Owner to judge with the figures in the PR; a seconds-to-counter column is a harness addition for a later story.

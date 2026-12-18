@@ -32,8 +32,9 @@ export type RunResult = {
     formulas: Formulas
     // The locations the bot left, and the region's last from its win.
     conquered: readonly Conquered[]
-    // Rival events that started, in all and by config id. Seeds change these, nothing else in a report.
-    events: { started: number; byId: Record<string, number> }
+    // Rival events that started, in all and by config id, and how many clicks ended early. Seeds change these,
+    // nothing else in a report.
+    events: { started: number; countered: number; byId: Record<string, number> }
   }
   // The run covered its whole window inside the sim-time cap.
   readonly finished: boolean
@@ -124,6 +125,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   let stayed = false
   const eventsStarted: Record<string, number> = {}
   let eventCount = 0
+  let counteredCount = 0
 
   // What `dispatch` does before every action: finish time the step cap carried over, so an action
   // meets the state at the end of that time (architecture 7.1). Without it the harness would model
@@ -163,6 +165,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     state = drained.state
     for (const e of drained.events) {
       if (e.type === 'milestone') milestones++
+      if (e.type === 'eventCountered') counteredCount++
       if (e.type === 'eventStart') {
         eventCount++
         eventsStarted[e.id] = (eventsStarted[e.id] ?? 0) + 1
@@ -366,7 +369,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       refusedClicks,
       formulas,
       conquered: state.conquered,
-      events: { started: eventCount, byId: eventsStarted },
+      events: { started: eventCount, countered: counteredCount, byId: eventsStarted },
     },
     // An early stop is a failed run (Story 3.1), so it never counts as finished.
     finished: reachedEnd && stoppedEarly === null,

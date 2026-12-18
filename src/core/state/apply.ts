@@ -7,7 +7,7 @@ import { createDominance } from '../rival/dominance.ts'
 import { createMilestones } from './milestone.ts'
 import { createMoveOn } from './moveon.ts'
 import type { MoveOnResult } from './moveon.ts'
-import { bumpRevision, emit } from './state.ts'
+import { EVENT_BOUNDARY_KINDS, bumpRevision, emit } from './state.ts'
 import type { Conquered, Derived, DeriveContext, GameState, WinCheck } from './types.ts'
 
 // `setAttention` is how the runtime reports the lifecycle. A click counts only if the bucket has a
@@ -114,7 +114,34 @@ export const createApply = (
     })
     // One update for all events: emitting per click would copy and freeze the outbox each time.
     const events = times.map((t) => ({ type: 'click' as const, at: t }))
-    return { state: deepFreeze({ ...base, outbox: [...base.outbox, ...events] }), result: 'ok' }
+    const clicked = deepFreeze({ ...base, outbox: [...base.outbox, ...events] })
+    return { state: counterEvent(clicked, derived, times), result: 'ok' }
+  }
+
+  // The counted clicks fill the active event's counter. Only clicks at or after its start count (a
+  // batch window can reach back past it), and once the counter holds the goal the event ends at
+  // once, however many clicks follow: they still paid their Cash, and add to nothing.
+  // The goal reads live income before events, so an event that cuts your income does not make it easier.
+  // Ending drops the event's boundaries as Move on does and the next `step` draws the next gap, at
+  // this same time, from the same stream a natural end draws it from.
+  const counterEvent = (state: GameState, derived: Derived, times: readonly number[]): GameState => {
+    const event = state.activeEvent
+    if (event === null) return state
+    const landed = times.filter((t) => t >= event.startedAt).length
+    if (landed === 0) return state
+    const perClick = mul(derived.clickValue, fromNumber(derived.counterStrength))
+    const counter = add(event.counter, mul(perClick, fromNumber(landed)))
+    if (!gte(counter, mul(derived.incomeBeforeEvents, fromNumber(event.counterFactor))))
+      return deepFreeze({ ...state, activeEvent: { ...event, counter } })
+    const ended = deepFreeze({
+      ...state,
+      activeEvent: null,
+      boundaries: state.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)),
+    })
+    return winCheck(
+      emit(bumpRevision(ended), { type: 'eventCountered', at: state.time, id: event.id }),
+      NO_ENTITLEMENTS,
+    )
   }
 
   const click = (state: GameState) => clickTrain(state, 1, state.time, 0)

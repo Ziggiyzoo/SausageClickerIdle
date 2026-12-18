@@ -3,6 +3,7 @@ import type { GameConfig } from './config/index.ts'
 import { createDominance, createEvents, createRival, createWinCheck } from './rival/index.ts'
 import { createApply } from './state/apply.ts'
 import { createDerive } from './state/derive.ts'
+import type { DeriveHooks } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
 import { createMilestones } from './state/milestone.ts'
 import { initialState } from './state/state.ts'
@@ -34,6 +35,7 @@ export {
   schedule,
   serializeState,
 } from './state/state.ts'
+export type { DeriveHooks } from './state/derive.ts'
 export type { BoundaryHandler } from './state/step.ts'
 export type {
   ActiveEvent,
@@ -71,10 +73,15 @@ export type Core = {
 
 // Validates once; an invalid config is a boot failure, never a silent default (architecture 6.5).
 // `extraHandlers` lets a test register a boundary kind before a story ships one.
+// `hooks` is where the Franchise tree (Epic 5) folds its levels into derived values.
 // Later stories add settleOffline to this object.
-export const createCore = (input: unknown, extraHandlers: Readonly<Record<string, BoundaryHandler>> = {}): Core => {
+export const createCore = (
+  input: unknown,
+  extraHandlers: Readonly<Record<string, BoundaryHandler>> = {},
+  hooks: DeriveHooks = {},
+): Core => {
   const config = deepFreeze(validateConfig(input))
-  const derive = createDerive(config)
+  const derive = createDerive(config, hooks)
   const rival = createRival(config, derive)
   const dominance = createDominance(config)
   const winCheck = createWinCheck(config, rival, dominance.conquer)
