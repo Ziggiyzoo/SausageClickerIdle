@@ -329,14 +329,16 @@ describe('core.rival', () => {
     expect(toNumber(core.rival.limit(0, 0))).toBe(toNumber(rival.limit(0, 0)))
   })
 
-  it('leaves the rng untouched when a state is stepped, as share never takes one', () => {
+  it('draws nothing from the rng while the game is hidden, and the check can see a draw', () => {
     const core = createCore(config)
     const s = withIncome({ time: 0 })
-    const before = JSON.stringify(s.rng)
-    core.rival.share(s, ctx)
-    const next = core.step(s, 60, restore(core))
-    core.rival.share(next, ctx)
-    expect(JSON.stringify(s.rng)).toBe(before)
-    expect(JSON.stringify(next.rng)).toBe(before)
+    const hidden = restore(core)
+    const before = JSON.stringify(hidden.snapshot())
+    core.rival.share(core.step(s, 60, hidden), ctx)
+    expect(JSON.stringify(hidden.snapshot())).toBe(before)
+    // Control: with the game open the same step draws the first event gap, so a draw changes the snapshot.
+    const open = restore(core)
+    core.step({ ...s, attention: true }, 60, open)
+    expect(JSON.stringify(open.snapshot())).not.toBe(before)
   })
 })

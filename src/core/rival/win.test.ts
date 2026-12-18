@@ -266,6 +266,14 @@ describe('the final location of the region', () => {
     expect(serializeState(winHere(arriveAtFinal())).endOfSlice).toBe(true)
     expect(serializeState(core.initialState(1)).endOfSlice).toBe(false)
   })
+
+  it('throws a StateError for a region the config lacks, as buy and Move on do, instead of treating it as not last', () => {
+    // A stand-in rival that has already won: the real one throws first, so only this reaches the region lookup.
+    const check = createWinCheck(config, { share: () => 1 })
+    const corrupt = { ...core.initialState(1), region: 5 }
+    expect(() => check(corrupt, ctx)).toThrow(StateError)
+    expect(() => check(corrupt, ctx)).toThrow(/no region at index 5/)
+  })
 })
 
 describe('Move on (AC 3)', () => {

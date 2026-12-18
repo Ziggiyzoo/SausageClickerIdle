@@ -116,7 +116,7 @@ const LocationSchema = v.strictObject({
   id,
   name: v.string(),
   // The rival's branch at this location (GDD "Locations and rival names").
-  rivalName: v.pipe(v.string(), v.minLength(1)),
+  rivalName: v.pipe(v.string(), v.trim(), v.minLength(1)),
   // Scales RIVAL_GROWTH per location: 1.0 to 1.5 in the GDD.
   rivalGrowthScale: v.pipe(num, v.minValue(Number.MIN_VALUE)),
 })
