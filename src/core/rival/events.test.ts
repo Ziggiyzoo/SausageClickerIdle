@@ -3,6 +3,8 @@ import { ZERO, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore, serializeState } from '../index.ts'
+import { EVENT_BOUNDARY_KINDS } from '../state/state.ts'
+import { createEvents } from './index.ts'
 import type { Core, GameEvent, GameState } from '../index.ts'
 import { restoreRng } from '../rng/index.ts'
 import { deepFreeze } from '../state/freeze.ts'
@@ -59,6 +61,15 @@ const started = (core: Core, owned: Record<string, number> = {}): GameState => {
   const at = dueAt(s0, 'eventStart')!
   return advance(core, s0, at - s0.time + 0.001)
 }
+
+describe('the event boundary kinds', () => {
+  // Move on, countering and serializeState drop boundaries by this list, so a handler it misses
+  // would survive all three.
+  it('are exactly the kinds the event handlers are registered under', () => {
+    const { handlers } = createEvents(tinyConfig(), tiny.derive)
+    expect(Object.keys(handlers).sort()).toEqual([...EVENT_BOUNDARY_KINDS].sort())
+  })
+})
 
 describe('scheduling', () => {
   it('schedules nothing while attention is false', () => {

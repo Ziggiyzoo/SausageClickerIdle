@@ -47,13 +47,15 @@ describe('report', () => {
     expect(md).toMatch(/verdict.*pass/i)
   })
 
-  it('prints share over time: a Market share section with the end and peak share', () => {
+  it('prints share over time: a Market share section with the end share and the highest sampled share', () => {
     const base = report()
     const shares = [0, 0.8, 0.5]
     const r = { ...base, samples: shares.map((share, i) => ({ ...base.samples[i]!, share })) }
     const md = toMarkdown([r])
     expect(md).toContain('## Market share')
-    expect(md).toMatch(/\| Profile \| Seed \| End share \| Peak share \|/)
+    // Sampled, not the per-location peak (that is the Dominance table's), so the heading says so.
+    expect(md).toMatch(/\| Profile \| Seed \| End share \| Highest sampled share \|/)
+    expect(md).not.toMatch(/\| End share \| Peak share \|/)
     expect(md).toContain('| active | 2 | 0.5000 | 0.8000 |')
   })
 

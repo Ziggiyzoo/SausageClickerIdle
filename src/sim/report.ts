@@ -172,9 +172,9 @@ export const toMarkdown = (reports: readonly Report[]): string => {
     '',
     '## Market share',
     '',
-    'Share of the current location against its rival; the full series is in the JSON report.',
+    "Share of the current location against its rival; the full series is in the JSON report. The highest sampled share is the largest of the log-spaced samples, so it can sit below the true peak; each location's exact peak is in the Dominance table.",
     '',
-    row(['Profile', 'Seed', 'End share', 'Peak share']),
+    row(['Profile', 'Seed', 'End share', 'Highest sampled share']),
     row(['---', '---', '---', '---']),
   )
   const shares = (r: Report) => r.samples.map((s) => s.share)
