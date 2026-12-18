@@ -339,19 +339,83 @@ describe('runOne locations (Story 4.2)', () => {
     expect(r.fault).toBeNull()
     expect(r.finished).toBe(true)
     expect(locationsOf(r)).toHaveLength(2)
+    expect(r.stages.filter((s) => s.kind === 'region')).toHaveLength(1)
+  })
+})
+
+describe('runOne region', () => {
+  const regionOf = (r: ReturnType<typeof runOne>) => r.stages.filter((s) => s.kind === 'region')
+  const shortHorizon = createCore(applyOverrides(gentle.config, { INCOME_CURVE_HORIZON_S: 100 }))
+
+  it('runs until the region is complete when no window is given, and records one region stage', () => {
+    const r = runOne(shortHorizon, PROFILES.active!, 1)
+    const [region] = regionOf(r)
+    expect(r.fault).toBeNull()
+    expect(r.finished).toBe(true)
+    expect(regionOf(r)).toHaveLength(1)
+    expect(locationsOf(r)).toHaveLength(4)
+    expect(region!.id).toBe('1')
+    expect(region!.reachedAtSec).toBe(locationsOf(r).at(-1)!.reachedAtSec)
+    expect(region!.durationSec).toBe(region!.reachedAtSec)
+    expect(region!.reachedAtSec).toBeGreaterThan(100)
+    expect(r.stats.endTime).toBeCloseTo(region!.reachedAtSec, 6)
+  })
+
+  it('records the final location as conquered at the win, and never moves on from it', () => {
+    const r = runOne(shortHorizon, PROFILES.active!, 1)
+    expect(r.stats.conquered.map((c) => c.location)).toEqual([0, 1, 2, 3])
+    expect(r.stats.conquered.at(-1)!.secondsHeld).toBe(0)
+  })
+
+  it('runs on to the income-curve horizon when the region completes sooner', () => {
+    const r = runOne(gentle, PROFILES.active!, 1)
+    expect(regionOf(r)[0]!.reachedAtSec).toBeLessThan(gentle.config.balance.INCOME_CURVE_HORIZON_S)
+    expect(r.stats.endTime).toBe(gentle.config.balance.INCOME_CURVE_HORIZON_S)
+    expect(r.finished).toBe(true)
+    expect(r.stages.some((s) => s.kind === 'incomeCurve')).toBe(true)
+  })
+
+  it('does not finish, and has no region stage, when the cap comes first', () => {
+    const r = runOne(shortHorizon, PROFILES.active!, 1, { maxSimSeconds: 300 })
+    expect(r.finished).toBe(false)
+    expect(r.stats.endTime).toBeLessThanOrEqual(300)
+    expect(regionOf(r)).toEqual([])
+  })
+
+  it('does not finish when the region is complete but the cap ends the run before the horizon', () => {
+    const r = runOne(gentle, PROFILES.active!, 1, { maxSimSeconds: 1000 })
+    expect(regionOf(r)).toHaveLength(1)
+    expect(r.finished).toBe(false)
+  })
+
+  it('has a cap of its own, so a run that can never complete cannot run for ever', () => {
+    const r = runOne(gentle, PROFILES.idle!, 1, { policy: () => null })
+    expect(r.finished).toBe(false)
+    expect(r.stats.stoppedEarly).not.toBeNull()
+    expect(r.stats.endTime).toBe(14 * 86_400)
+  })
+
+  it('buys whatever buy accepts: it takes every item of the region and nothing of another', () => {
+    const r = runOne(core, PROFILES.active!, 1)
+    const regionItems = new Set([...core.config.regions[0]!.itemIds, 'grill-master'])
+    expect(Object.keys(r.stats.purchases).length).toBeGreaterThan(1)
+    for (const id of Object.keys(r.stats.purchases)) expect(regionItems.has(id), id).toBe(true)
   })
 })
 
 describe('runOne dominance', () => {
-  const conqueredOf = (r: ReturnType<typeof runOne>) => r.stats.conquered
+  // The locations the bot left; the region's last is conquered at its win and never left.
+  const last = gentle.config.regions[0]!.locations.length - 1
+  const conqueredOf = (r: ReturnType<typeof runOne>) => r.stats.conquered.filter((c) => c.location < last)
   const cap = gentle.config.balance.DOMINANCE_TIME_CAP
 
-  it('records a conquered location for each one left, with no dominance when the bot leaves at the win', () => {
-    const r = runOne(gentle, PROFILES.active!, 1, { endTime: 1500 })
-    const left = locationsOf(r).length - 1
-    expect(left).toBeGreaterThanOrEqual(1)
-    expect(conqueredOf(r)).toHaveLength(left)
-    expect(conqueredOf(r).map((c) => c.location)).toEqual([0, 1, 2].slice(0, left))
+  it('records a conquered location for each one left, with no hold when the bot leaves at the win', () => {
+    const r = runOne(gentle, PROFILES.active!, 1, { endTime: 500 })
+    // Leaving at the win, so each location won is left; the run ends before the region does.
+    expect(r.stages.some((s) => s.kind === 'region')).toBe(false)
+    expect(locationsOf(r).length).toBeGreaterThanOrEqual(2)
+    expect(conqueredOf(r)).toHaveLength(locationsOf(r).length)
+    expect(conqueredOf(r).map((c) => c.location)).toEqual([0, 1, 2].slice(0, locationsOf(r).length))
     for (const c of conqueredOf(r)) {
       expect(c.secondsHeld).toBe(0)
       expect(c.dominance).toBeGreaterThanOrEqual(0)
@@ -388,7 +452,9 @@ describe('runOne dominance', () => {
       expect(r.failures, profile.name).toEqual([])
       expect(r.stats.conquered.length, profile.name).toBeGreaterThanOrEqual(1)
       const held = profile === PROFILES.activeHeld ? core.config.balance.DOMINANCE_TIME_CAP : 0
-      for (const c of r.stats.conquered) expect(c.secondsHeld, profile.name).toBeCloseTo(held, 6)
+      const left = r.stats.conquered.filter((c) => c.location < core.config.regions[0]!.locations.length - 1)
+      expect(left.length, profile.name).toBe(3)
+      for (const c of left) expect(c.secondsHeld, profile.name).toBeCloseTo(held, 6)
     }
   })
 

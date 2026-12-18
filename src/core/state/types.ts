@@ -7,10 +7,12 @@ export type Boundary = { readonly at: number; readonly kind: string }
 
 // The first six are the Phase 5 audio hooks, each raised by the story that owns it (click 2.2,
 // buy 2.1, milestone 2.4, win 4.2, customerArrived 9.1, eventStart 4.5). Payloads are added by
-// that story, so audio needs no core change.
+// that story, so audio needs no core change. `regionComplete` is raised once, at the win of a
+// region's last location; the end-of-slice screen and the achievement read it.
 export type GameEvent =
   | {
-      readonly type: 'click' | 'buy' | 'milestone' | 'win' | 'customerArrived' | 'eventStart' | 'achievement'
+      readonly type:
+        'click' | 'buy' | 'milestone' | 'win' | 'customerArrived' | 'eventStart' | 'achievement' | 'regionComplete'
       readonly at: number
     }
   | { readonly type: 'toast'; readonly at: number; readonly message: string }
@@ -20,10 +22,10 @@ export type GameEvent =
 // Permanent until Move on, even if share falls back below the threshold (D15).
 export type Win = { readonly heldSince: number; readonly peakShare: number }
 
-// One per location the player has left (and the region's final location at its
-// win). Plain data that Epic 5 pays dividends and Shares from: `startDividendPct` is the Cash
-// dividend's starting percentage and `dominanceBonus` the fractional bonus to the Shares rate.
-// `peakShare` and `secondsHeld` are the inputs that produced `dominance`, kept for the report.
+// One per location the player has left, and one for a region's final location from its win.
+// Plain data that Epic 5 pays dividends and Shares from: `startDividendPct` is the Cash dividend's
+// starting percentage and `dominanceBonus` the fractional bonus to the Shares rate. `peakShare` and
+// `secondsHeld` are the inputs that produced `dominance`, kept for the report.
 export type Conquered = {
   readonly region: number
   readonly location: number
@@ -58,15 +60,19 @@ export type GameState = {
   readonly clickTokenAt: number
   // The location being played, as 0-based indexes into config.regions and its locations, and the
   // simulation time of arrival. The rival's curve runs from `arrivedAt` (core.rival); Move on
-  // (Story 4.4) sets all three, and Epic 6 moves `arrivedAt` back to credit the rival's offline time.
+  // sets `location` and `arrivedAt`, and Epic 6 moves `arrivedAt` back to credit the rival's offline time.
   readonly region: number
   readonly location: number
   readonly arrivedAt: number
   // null until the location is won. The win is permanent until Move on, even if share falls back
   // below WIN_THRESHOLD (D15); Move on is offered while it is set.
   readonly win: Win | null
-  // Locations left behind, in the order they were conquered. Not read by derive yet: when Epic 5
-  // makes dividends part of income it must join derive's memo key (derive.test.ts).
+  // True from the win of a region's last location, for good: the slice has ended and the player
+  // stays in that location (D17). Saved, so a loaded state keeps it and never raises the event again.
+  readonly endOfSlice: boolean
+  // Locations left behind in the order they were conquered, then a region's last location from its
+  // win. Not read by derive yet: when Epic 5 makes dividends part of income it must join derive's
+  // memo key (derive.test.ts).
   readonly conquered: readonly Conquered[]
   // Sorted by `at`, then insertion order.
   readonly boundaries: readonly Boundary[]

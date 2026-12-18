@@ -17,7 +17,7 @@ export const createMoveOn = (config: GameConfig, conquer: (state: GameState) => 
   const { START_CASH } = config.balance
   return (state: GameState): { state: GameState; result: MoveOnResult } => {
     if (state.win === null) return { state, result: 'notWon' }
-    // Moving between regions is Phase 2; Phase 1 stays in the final location of region 1 (D17, Story 4.4).
+    // `noNext` is the confirmed D17 reading: Phase 1 stays in the final location of region 1, and moving between regions is Phase 2.
     const region = config.regions[state.region]
     // A region outside the config is a corrupt state, not the end of a region (ASVS 2.2.1).
     if (region === undefined) throw new StateError(`no region at index ${String(state.region)}`)

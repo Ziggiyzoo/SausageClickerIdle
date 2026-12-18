@@ -20,9 +20,10 @@ export type Action =
   | { readonly type: 'clickBatch'; readonly count: number; readonly window: number }
   | { readonly type: 'moveOn' }
 
-// Why an action changed nothing. Only actions that can fail in play report one. `notWon` and
-// `noNext` are Move on's: the location is not won yet, or it is the region's last (D17).
-export type ApplyResult = 'ok' | 'insufficient' | 'unknown' | 'capped' | MoveOnResult
+// Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy
+// of an item outside the current region's `itemIds`. `notWon` and `noNext` are Move on's: the
+// location is not won yet, or it is the region's last (D17).
+export type ApplyResult = 'ok' | 'insufficient' | 'unknown' | 'locked' | 'capped' | MoveOnResult
 
 const NO_ENTITLEMENTS: DeriveContext = { entitlements: new Set() }
 
@@ -45,10 +46,21 @@ export const createApply = (
   const moveOn = createMoveOn(config, conquer)
   const known = new Set([...config.items.map((item) => item.id), GRILL_MASTER_ID])
 
+  // Grill Master first, then the items of the region the player is in: the one list `buy` accepts
+  // and the harness bot chooses from.
+  const shops = config.regions.map((region) => Object.freeze([GRILL_MASTER_ID, ...region.itemIds]))
+  const buyable = (state: GameState): readonly string[] => {
+    const shop = shops[state.region]
+    // A region outside the config is a corrupt state, not an empty shop (ASVS 2.2.1).
+    if (shop === undefined) throw new StateError(`no region at index ${String(state.region)}`)
+    return shop
+  }
+
   // A failed buy returns the same state object, so callers can test for "nothing happened" by identity.
   const buy = (state: GameState, item: unknown): { state: GameState; result: ApplyResult } => {
     // Payloads are untrusted (ASVS 2.2.1): a Set lookup on a string cannot reach the prototype.
     if (typeof item !== 'string' || !known.has(item)) return { state, result: 'unknown' }
+    if (!buyable(state).includes(item)) return { state, result: 'locked' }
     const cost = derive(state, NO_ENTITLEMENTS).itemCosts[item]!
     if (!gte(state.cash, cost)) return { state, result: 'insufficient' }
     const paid = { ...state, cash: sub(state.cash, cost) }
@@ -140,5 +152,9 @@ export const createApply = (
     }
   }
 
-  return { applyResult, apply: (state: GameState, action: Action): GameState => applyResult(state, action).state }
+  return {
+    applyResult,
+    apply: (state: GameState, action: Action): GameState => applyResult(state, action).state,
+    buyable,
+  }
 }

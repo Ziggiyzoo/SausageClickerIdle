@@ -10,10 +10,20 @@ import type { RunOptions } from './run.ts'
 // caught without the full harness. The scenario exercises the income-curve and no-stall targets
 // and, since Story 4.2, the location targets (first-location-win, location-attainable, stall-ratio).
 const HORIZON_S = 2400
+// The rival is pinned here, so a retune of the shipped placeholders does not move the scenario. A
+// location step of 3 puts the three-location region's completion inside the region targets.
 const miniOf = (overrides: Partial<typeof config.balance> = {}) =>
   createCore({
     ...config,
-    balance: { ...config.balance, INCOME_CURVE_HORIZON_S: HORIZON_S, ...overrides },
+    balance: {
+      ...config.balance,
+      INCOME_CURVE_HORIZON_S: HORIZON_S,
+      RIVAL_REGION_BASE: 50,
+      RIVAL_LOCATION_STEP: 3,
+      RIVAL_LIMIT_RATIO: 10,
+      RIVAL_GROWTH: 0.002,
+      ...overrides,
+    },
     regions: config.regions.map((r, i) => (i === 0 ? { ...r, locations: r.locations.slice(0, 3) } : r)),
   })
 const mini = miniOf()
@@ -46,7 +56,7 @@ describe('three-location mini-config', () => {
   })
 
   it.each(['idle', 'active'] as const)('fails a bot that never buys (%s)', (profile) => {
-    const r = verdictFor(profile, { policy: () => null })
+    const r = verdictFor(profile, { policy: () => null, endTime: HORIZON_S })
     expect(r.verdict).toBe('fail')
     expect(r.targets.find((t) => t.id === 'income-curve')!.status).toBe('fail')
   })
@@ -59,7 +69,7 @@ describe('three-location mini-config', () => {
       const id = mini.config.regions[0]!.itemIds[0]!
       return { item: id, cost: mini.derive(state, { entitlements: new Set() }).itemCosts[id]! }
     }
-    const r = verdictFor('idle', { policy: once })
+    const r = verdictFor('idle', { policy: once, endTime: HORIZON_S })
     expect(r.verdict).toBe('fail')
     expect(r.reasons.join()).toMatch(/milestones/)
   })
@@ -99,7 +109,31 @@ describe('three-location mini-config: location targets', () => {
   })
 
   it('leaves the location targets not-yet-available when no location is ever won', () => {
-    const r = verdictFor('active', {}, miniOf({ RIVAL_REGION_BASE: 1e9 }))
+    const r = verdictFor('active', { endTime: HORIZON_S }, miniOf({ RIVAL_REGION_BASE: 1e9 }))
     expect(status(r, 'first-location-win').status).toBe('not-yet-available')
+  })
+})
+
+describe('three-location mini-config: region targets', () => {
+  const status = (r: ReturnType<typeof verdictFor>, id: string) => r.targets.find((t) => t.id === id)!
+
+  it.each(['idle', 'active'] as const)('completes the region in the %s bounds with the stall rule kept', (profile) => {
+    const r = verdictFor(profile)
+    expect(r.stageStatus.find((s) => s.kind === 'region')!.status).toBe('reached')
+    expect(status(r, 'first-region-complete').status).toBe('pass')
+    expect(status(r, 'stall-ratio').status).toBe('pass')
+    expect(r.stats.conquered.map((c) => c.location)).toEqual([0, 1, 2])
+  })
+
+  it('fails first-region-complete when the region is over too soon', () => {
+    const r = verdictFor('active', {}, miniOf({ RIVAL_LOCATION_STEP: 2 }))
+    expect(status(r, 'first-region-complete').status).toBe('fail')
+    expect(r.verdict).toBe('fail')
+  })
+
+  it('fails the run when the region is not complete inside the cap', () => {
+    const r = verdictFor('active', { maxSimSeconds: 2000 })
+    expect(r.targets.find((t) => t.id === 'no-stall')!.status).toBe('fail')
+    expect(r.verdict).toBe('fail')
   })
 })

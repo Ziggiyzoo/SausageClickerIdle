@@ -3,7 +3,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 1,
       "profile": "idle",
@@ -27,10 +27,38 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.2",
+        "reachedAtSec": 3746.8215576221987,
+        "durationSec": 2051.36468456878,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.3",
+        "reachedAtSec": 6682.627823757668,
+        "durationSec": 2935.8062661354693,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 3727.9012509435706,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 10410.529074701239,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 10410.529074701239,
         "ratioToPrevious": null
       }
     ],
@@ -52,7 +80,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -318,28 +346,91 @@
         "share": 0.9304401437947315
       },
       {
-        "t": 3600,
-        "cash": "3.07905914911394e3",
-        "income": "1.37796401977539e4",
+        "t": 3984.682589627763,
+        "cash": "3.15881521096497e1",
+        "income": "4.25e0",
         "grillMaster": 0,
-        "share": 0.9335996549661906
+        "share": 0.004798654768326017
+      },
+      {
+        "t": 4512.872289664299,
+        "cash": "1.60000000000001e4",
+        "income": "2.57421875e2",
+        "grillMaster": 0,
+        "share": 0.13777104455968703
+      },
+      {
+        "t": 5018.646617637421,
+        "cash": "5.40789164117193e4",
+        "income": "3.017626953125e3",
+        "grillMaster": 0,
+        "share": 0.6188500158666244
+      },
+      {
+        "t": 5627.95979564581,
+        "cash": "2.93509676075446e5",
+        "income": "1.331577301025391e4",
+        "grillMaster": 0,
+        "share": 0.8717958618381028
+      },
+      {
+        "t": 6310.73762192912,
+        "cash": "2.56258876308406e5",
+        "income": "3.287454548478124e4",
+        "grillMaster": 0,
+        "share": 0.9429401574633856
+      },
+      {
+        "t": 7081.486899452188,
+        "cash": "5.42743264012295e1",
+        "income": "2.65625e1",
+        "grillMaster": 0,
+        "share": 0.011043399361976522
+      },
+      {
+        "t": 7954.452883022687,
+        "cash": "5.40789164117193e4",
+        "income": "3.017626953125e3",
+        "grillMaster": 0,
+        "share": 0.4480686551170863
+      },
+      {
+        "t": 8932.497819717737,
+        "cash": "6.17794414706318e5",
+        "income": "2.1410695910453845e4",
+        "grillMaster": 0,
+        "share": 0.8439145042851784
+      },
+      {
+        "t": 10019.057615619828,
+        "cash": "2.73707745055696e6",
+        "income": "4.949304057285188e4",
+        "grillMaster": 0,
+        "share": 0.92530267727943
+      },
+      {
+        "t": 10410.529074701239,
+        "cash": "6.405983e-2",
+        "income": "8.44117708224804e4",
+        "grillMaster": 0,
+        "share": 0.9547796295589919
       }
     ],
     "stats": {
-      "decisions": 1185,
+      "decisions": 3288,
       "purchases": {
-        "bun-tray": 150,
-        "condiment-station": 130,
-        "second-griddle": 110,
-        "tea-urn": 83
+        "bun-tray": 430,
+        "condiment-station": 360,
+        "second-griddle": 290,
+        "tea-urn": 238
       },
       "clicks": 0,
-      "endTime": 3600,
+      "endTime": 10410.529074701239,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 473,
+          "count": 1318,
           "of": 1
         },
         "grillMaster": {
@@ -347,7 +438,7 @@
           "of": 1
         },
         "milestones": {
-          "count": 46,
+          "count": 131,
           "of": 1
         },
         "clickCap": {
@@ -368,6 +459,33 @@
           "dominance": 0.004084269452074848,
           "startDividendPct": 0.020163370778082994,
           "dominanceBonus": 0.002042134726037424
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9500191768719509,
+          "secondsHeld": 0,
+          "dominance": 0.00019176871950965497,
+          "startDividendPct": 0.020007670748780387,
+          "dominanceBonus": 0.00009588435975482748
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9571970493351133,
+          "secondsHeld": 0,
+          "dominance": 0.0719704933511333,
+          "startDividendPct": 0.022878819734045333,
+          "dominanceBonus": 0.03598524667556665
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9547796295589919,
+          "secondsHeld": 0,
+          "dominance": 0.047796295589919116,
+          "startDividendPct": 0.021911851823596763,
+          "dominanceBonus": 0.023898147794959558
         }
       ]
     },
@@ -402,9 +520,9 @@
           "min": 3240,
           "max": 23760
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 10410.529074701239,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -417,9 +535,9 @@
         "effective": {
           "max": 3.3
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 1.4311479027692284,
+        "detail": ""
       },
       {
         "id": "dividend-band",
@@ -476,7 +594,7 @@
           "max": 5940
         },
         "status": "pass",
-        "actual": 1695.456873053419,
+        "actual": 3727.9012509435706,
         "detail": ""
       },
       {
@@ -499,7 +617,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 2,
       "profile": "idle",
@@ -523,10 +641,38 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.2",
+        "reachedAtSec": 3746.8215576221987,
+        "durationSec": 2051.36468456878,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.3",
+        "reachedAtSec": 6682.627823757668,
+        "durationSec": 2935.8062661354693,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 3727.9012509435706,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 10410.529074701239,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 10410.529074701239,
         "ratioToPrevious": null
       }
     ],
@@ -548,7 +694,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -814,28 +960,91 @@
         "share": 0.9304401437947315
       },
       {
-        "t": 3600,
-        "cash": "3.07905914911394e3",
-        "income": "1.37796401977539e4",
+        "t": 3984.682589627763,
+        "cash": "3.15881521096497e1",
+        "income": "4.25e0",
         "grillMaster": 0,
-        "share": 0.9335996549661906
+        "share": 0.004798654768326017
+      },
+      {
+        "t": 4512.872289664299,
+        "cash": "1.60000000000001e4",
+        "income": "2.57421875e2",
+        "grillMaster": 0,
+        "share": 0.13777104455968703
+      },
+      {
+        "t": 5018.646617637421,
+        "cash": "5.40789164117193e4",
+        "income": "3.017626953125e3",
+        "grillMaster": 0,
+        "share": 0.6188500158666244
+      },
+      {
+        "t": 5627.95979564581,
+        "cash": "2.93509676075446e5",
+        "income": "1.331577301025391e4",
+        "grillMaster": 0,
+        "share": 0.8717958618381028
+      },
+      {
+        "t": 6310.73762192912,
+        "cash": "2.56258876308406e5",
+        "income": "3.287454548478124e4",
+        "grillMaster": 0,
+        "share": 0.9429401574633856
+      },
+      {
+        "t": 7081.486899452188,
+        "cash": "5.42743264012295e1",
+        "income": "2.65625e1",
+        "grillMaster": 0,
+        "share": 0.011043399361976522
+      },
+      {
+        "t": 7954.452883022687,
+        "cash": "5.40789164117193e4",
+        "income": "3.017626953125e3",
+        "grillMaster": 0,
+        "share": 0.4480686551170863
+      },
+      {
+        "t": 8932.497819717737,
+        "cash": "6.17794414706318e5",
+        "income": "2.1410695910453845e4",
+        "grillMaster": 0,
+        "share": 0.8439145042851784
+      },
+      {
+        "t": 10019.057615619828,
+        "cash": "2.73707745055696e6",
+        "income": "4.949304057285188e4",
+        "grillMaster": 0,
+        "share": 0.92530267727943
+      },
+      {
+        "t": 10410.529074701239,
+        "cash": "6.405983e-2",
+        "income": "8.44117708224804e4",
+        "grillMaster": 0,
+        "share": 0.9547796295589919
       }
     ],
     "stats": {
-      "decisions": 1185,
+      "decisions": 3288,
       "purchases": {
-        "bun-tray": 150,
-        "condiment-station": 130,
-        "second-griddle": 110,
-        "tea-urn": 83
+        "bun-tray": 430,
+        "condiment-station": 360,
+        "second-griddle": 290,
+        "tea-urn": 238
       },
       "clicks": 0,
-      "endTime": 3600,
+      "endTime": 10410.529074701239,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 473,
+          "count": 1318,
           "of": 1
         },
         "grillMaster": {
@@ -843,7 +1052,7 @@
           "of": 1
         },
         "milestones": {
-          "count": 46,
+          "count": 131,
           "of": 1
         },
         "clickCap": {
@@ -864,6 +1073,33 @@
           "dominance": 0.004084269452074848,
           "startDividendPct": 0.020163370778082994,
           "dominanceBonus": 0.002042134726037424
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9500191768719509,
+          "secondsHeld": 0,
+          "dominance": 0.00019176871950965497,
+          "startDividendPct": 0.020007670748780387,
+          "dominanceBonus": 0.00009588435975482748
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9571970493351133,
+          "secondsHeld": 0,
+          "dominance": 0.0719704933511333,
+          "startDividendPct": 0.022878819734045333,
+          "dominanceBonus": 0.03598524667556665
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9547796295589919,
+          "secondsHeld": 0,
+          "dominance": 0.047796295589919116,
+          "startDividendPct": 0.021911851823596763,
+          "dominanceBonus": 0.023898147794959558
         }
       ]
     },
@@ -898,9 +1134,9 @@
           "min": 3240,
           "max": 23760
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 10410.529074701239,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -913,9 +1149,9 @@
         "effective": {
           "max": 3.3
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 1.4311479027692284,
+        "detail": ""
       },
       {
         "id": "dividend-band",
@@ -972,7 +1208,7 @@
           "max": 5940
         },
         "status": "pass",
-        "actual": 1695.456873053419,
+        "actual": 3727.9012509435706,
         "detail": ""
       },
       {
@@ -995,7 +1231,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 3,
       "profile": "idle",
@@ -1019,10 +1255,38 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.2",
+        "reachedAtSec": 3746.8215576221987,
+        "durationSec": 2051.36468456878,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.3",
+        "reachedAtSec": 6682.627823757668,
+        "durationSec": 2935.8062661354693,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 3727.9012509435706,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 10410.529074701239,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 10410.529074701239,
         "ratioToPrevious": null
       }
     ],
@@ -1044,7 +1308,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -1310,28 +1574,91 @@
         "share": 0.9304401437947315
       },
       {
-        "t": 3600,
-        "cash": "3.07905914911394e3",
-        "income": "1.37796401977539e4",
+        "t": 3984.682589627763,
+        "cash": "3.15881521096497e1",
+        "income": "4.25e0",
         "grillMaster": 0,
-        "share": 0.9335996549661906
+        "share": 0.004798654768326017
+      },
+      {
+        "t": 4512.872289664299,
+        "cash": "1.60000000000001e4",
+        "income": "2.57421875e2",
+        "grillMaster": 0,
+        "share": 0.13777104455968703
+      },
+      {
+        "t": 5018.646617637421,
+        "cash": "5.40789164117193e4",
+        "income": "3.017626953125e3",
+        "grillMaster": 0,
+        "share": 0.6188500158666244
+      },
+      {
+        "t": 5627.95979564581,
+        "cash": "2.93509676075446e5",
+        "income": "1.331577301025391e4",
+        "grillMaster": 0,
+        "share": 0.8717958618381028
+      },
+      {
+        "t": 6310.73762192912,
+        "cash": "2.56258876308406e5",
+        "income": "3.287454548478124e4",
+        "grillMaster": 0,
+        "share": 0.9429401574633856
+      },
+      {
+        "t": 7081.486899452188,
+        "cash": "5.42743264012295e1",
+        "income": "2.65625e1",
+        "grillMaster": 0,
+        "share": 0.011043399361976522
+      },
+      {
+        "t": 7954.452883022687,
+        "cash": "5.40789164117193e4",
+        "income": "3.017626953125e3",
+        "grillMaster": 0,
+        "share": 0.4480686551170863
+      },
+      {
+        "t": 8932.497819717737,
+        "cash": "6.17794414706318e5",
+        "income": "2.1410695910453845e4",
+        "grillMaster": 0,
+        "share": 0.8439145042851784
+      },
+      {
+        "t": 10019.057615619828,
+        "cash": "2.73707745055696e6",
+        "income": "4.949304057285188e4",
+        "grillMaster": 0,
+        "share": 0.92530267727943
+      },
+      {
+        "t": 10410.529074701239,
+        "cash": "6.405983e-2",
+        "income": "8.44117708224804e4",
+        "grillMaster": 0,
+        "share": 0.9547796295589919
       }
     ],
     "stats": {
-      "decisions": 1185,
+      "decisions": 3288,
       "purchases": {
-        "bun-tray": 150,
-        "condiment-station": 130,
-        "second-griddle": 110,
-        "tea-urn": 83
+        "bun-tray": 430,
+        "condiment-station": 360,
+        "second-griddle": 290,
+        "tea-urn": 238
       },
       "clicks": 0,
-      "endTime": 3600,
+      "endTime": 10410.529074701239,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 473,
+          "count": 1318,
           "of": 1
         },
         "grillMaster": {
@@ -1339,7 +1666,7 @@
           "of": 1
         },
         "milestones": {
-          "count": 46,
+          "count": 131,
           "of": 1
         },
         "clickCap": {
@@ -1360,6 +1687,33 @@
           "dominance": 0.004084269452074848,
           "startDividendPct": 0.020163370778082994,
           "dominanceBonus": 0.002042134726037424
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9500191768719509,
+          "secondsHeld": 0,
+          "dominance": 0.00019176871950965497,
+          "startDividendPct": 0.020007670748780387,
+          "dominanceBonus": 0.00009588435975482748
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9571970493351133,
+          "secondsHeld": 0,
+          "dominance": 0.0719704933511333,
+          "startDividendPct": 0.022878819734045333,
+          "dominanceBonus": 0.03598524667556665
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9547796295589919,
+          "secondsHeld": 0,
+          "dominance": 0.047796295589919116,
+          "startDividendPct": 0.021911851823596763,
+          "dominanceBonus": 0.023898147794959558
         }
       ]
     },
@@ -1394,9 +1748,9 @@
           "min": 3240,
           "max": 23760
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 10410.529074701239,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -1409,9 +1763,9 @@
         "effective": {
           "max": 3.3
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 1.4311479027692284,
+        "detail": ""
       },
       {
         "id": "dividend-band",
@@ -1468,7 +1822,7 @@
           "max": 5940
         },
         "status": "pass",
-        "actual": 1695.456873053419,
+        "actual": 3727.9012509435706,
         "detail": ""
       },
       {
@@ -1491,7 +1845,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 4,
       "profile": "idle",
@@ -1515,10 +1869,38 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.2",
+        "reachedAtSec": 3746.8215576221987,
+        "durationSec": 2051.36468456878,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.3",
+        "reachedAtSec": 6682.627823757668,
+        "durationSec": 2935.8062661354693,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 3727.9012509435706,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 10410.529074701239,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 10410.529074701239,
         "ratioToPrevious": null
       }
     ],
@@ -1540,7 +1922,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -1806,28 +2188,91 @@
         "share": 0.9304401437947315
       },
       {
-        "t": 3600,
-        "cash": "3.07905914911394e3",
-        "income": "1.37796401977539e4",
+        "t": 3984.682589627763,
+        "cash": "3.15881521096497e1",
+        "income": "4.25e0",
         "grillMaster": 0,
-        "share": 0.9335996549661906
+        "share": 0.004798654768326017
+      },
+      {
+        "t": 4512.872289664299,
+        "cash": "1.60000000000001e4",
+        "income": "2.57421875e2",
+        "grillMaster": 0,
+        "share": 0.13777104455968703
+      },
+      {
+        "t": 5018.646617637421,
+        "cash": "5.40789164117193e4",
+        "income": "3.017626953125e3",
+        "grillMaster": 0,
+        "share": 0.6188500158666244
+      },
+      {
+        "t": 5627.95979564581,
+        "cash": "2.93509676075446e5",
+        "income": "1.331577301025391e4",
+        "grillMaster": 0,
+        "share": 0.8717958618381028
+      },
+      {
+        "t": 6310.73762192912,
+        "cash": "2.56258876308406e5",
+        "income": "3.287454548478124e4",
+        "grillMaster": 0,
+        "share": 0.9429401574633856
+      },
+      {
+        "t": 7081.486899452188,
+        "cash": "5.42743264012295e1",
+        "income": "2.65625e1",
+        "grillMaster": 0,
+        "share": 0.011043399361976522
+      },
+      {
+        "t": 7954.452883022687,
+        "cash": "5.40789164117193e4",
+        "income": "3.017626953125e3",
+        "grillMaster": 0,
+        "share": 0.4480686551170863
+      },
+      {
+        "t": 8932.497819717737,
+        "cash": "6.17794414706318e5",
+        "income": "2.1410695910453845e4",
+        "grillMaster": 0,
+        "share": 0.8439145042851784
+      },
+      {
+        "t": 10019.057615619828,
+        "cash": "2.73707745055696e6",
+        "income": "4.949304057285188e4",
+        "grillMaster": 0,
+        "share": 0.92530267727943
+      },
+      {
+        "t": 10410.529074701239,
+        "cash": "6.405983e-2",
+        "income": "8.44117708224804e4",
+        "grillMaster": 0,
+        "share": 0.9547796295589919
       }
     ],
     "stats": {
-      "decisions": 1185,
+      "decisions": 3288,
       "purchases": {
-        "bun-tray": 150,
-        "condiment-station": 130,
-        "second-griddle": 110,
-        "tea-urn": 83
+        "bun-tray": 430,
+        "condiment-station": 360,
+        "second-griddle": 290,
+        "tea-urn": 238
       },
       "clicks": 0,
-      "endTime": 3600,
+      "endTime": 10410.529074701239,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 473,
+          "count": 1318,
           "of": 1
         },
         "grillMaster": {
@@ -1835,7 +2280,7 @@
           "of": 1
         },
         "milestones": {
-          "count": 46,
+          "count": 131,
           "of": 1
         },
         "clickCap": {
@@ -1856,6 +2301,33 @@
           "dominance": 0.004084269452074848,
           "startDividendPct": 0.020163370778082994,
           "dominanceBonus": 0.002042134726037424
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9500191768719509,
+          "secondsHeld": 0,
+          "dominance": 0.00019176871950965497,
+          "startDividendPct": 0.020007670748780387,
+          "dominanceBonus": 0.00009588435975482748
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9571970493351133,
+          "secondsHeld": 0,
+          "dominance": 0.0719704933511333,
+          "startDividendPct": 0.022878819734045333,
+          "dominanceBonus": 0.03598524667556665
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9547796295589919,
+          "secondsHeld": 0,
+          "dominance": 0.047796295589919116,
+          "startDividendPct": 0.021911851823596763,
+          "dominanceBonus": 0.023898147794959558
         }
       ]
     },
@@ -1890,9 +2362,9 @@
           "min": 3240,
           "max": 23760
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 10410.529074701239,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -1905,9 +2377,9 @@
         "effective": {
           "max": 3.3
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 1.4311479027692284,
+        "detail": ""
       },
       {
         "id": "dividend-band",
@@ -1964,7 +2436,7 @@
           "max": 5940
         },
         "status": "pass",
-        "actual": 1695.456873053419,
+        "actual": 3727.9012509435706,
         "detail": ""
       },
       {
@@ -1987,7 +2459,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 5,
       "profile": "idle",
@@ -2011,10 +2483,38 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.2",
+        "reachedAtSec": 3746.8215576221987,
+        "durationSec": 2051.36468456878,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.3",
+        "reachedAtSec": 6682.627823757668,
+        "durationSec": 2935.8062661354693,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 3727.9012509435706,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 10410.529074701239,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 10410.529074701239,
+        "durationSec": 10410.529074701239,
         "ratioToPrevious": null
       }
     ],
@@ -2036,7 +2536,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -2302,28 +2802,91 @@
         "share": 0.9304401437947315
       },
       {
-        "t": 3600,
-        "cash": "3.07905914911394e3",
-        "income": "1.37796401977539e4",
+        "t": 3984.682589627763,
+        "cash": "3.15881521096497e1",
+        "income": "4.25e0",
         "grillMaster": 0,
-        "share": 0.9335996549661906
+        "share": 0.004798654768326017
+      },
+      {
+        "t": 4512.872289664299,
+        "cash": "1.60000000000001e4",
+        "income": "2.57421875e2",
+        "grillMaster": 0,
+        "share": 0.13777104455968703
+      },
+      {
+        "t": 5018.646617637421,
+        "cash": "5.40789164117193e4",
+        "income": "3.017626953125e3",
+        "grillMaster": 0,
+        "share": 0.6188500158666244
+      },
+      {
+        "t": 5627.95979564581,
+        "cash": "2.93509676075446e5",
+        "income": "1.331577301025391e4",
+        "grillMaster": 0,
+        "share": 0.8717958618381028
+      },
+      {
+        "t": 6310.73762192912,
+        "cash": "2.56258876308406e5",
+        "income": "3.287454548478124e4",
+        "grillMaster": 0,
+        "share": 0.9429401574633856
+      },
+      {
+        "t": 7081.486899452188,
+        "cash": "5.42743264012295e1",
+        "income": "2.65625e1",
+        "grillMaster": 0,
+        "share": 0.011043399361976522
+      },
+      {
+        "t": 7954.452883022687,
+        "cash": "5.40789164117193e4",
+        "income": "3.017626953125e3",
+        "grillMaster": 0,
+        "share": 0.4480686551170863
+      },
+      {
+        "t": 8932.497819717737,
+        "cash": "6.17794414706318e5",
+        "income": "2.1410695910453845e4",
+        "grillMaster": 0,
+        "share": 0.8439145042851784
+      },
+      {
+        "t": 10019.057615619828,
+        "cash": "2.73707745055696e6",
+        "income": "4.949304057285188e4",
+        "grillMaster": 0,
+        "share": 0.92530267727943
+      },
+      {
+        "t": 10410.529074701239,
+        "cash": "6.405983e-2",
+        "income": "8.44117708224804e4",
+        "grillMaster": 0,
+        "share": 0.9547796295589919
       }
     ],
     "stats": {
-      "decisions": 1185,
+      "decisions": 3288,
       "purchases": {
-        "bun-tray": 150,
-        "condiment-station": 130,
-        "second-griddle": 110,
-        "tea-urn": 83
+        "bun-tray": 430,
+        "condiment-station": 360,
+        "second-griddle": 290,
+        "tea-urn": 238
       },
       "clicks": 0,
-      "endTime": 3600,
+      "endTime": 10410.529074701239,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 473,
+          "count": 1318,
           "of": 1
         },
         "grillMaster": {
@@ -2331,7 +2894,7 @@
           "of": 1
         },
         "milestones": {
-          "count": 46,
+          "count": 131,
           "of": 1
         },
         "clickCap": {
@@ -2352,6 +2915,33 @@
           "dominance": 0.004084269452074848,
           "startDividendPct": 0.020163370778082994,
           "dominanceBonus": 0.002042134726037424
+        },
+        {
+          "region": 0,
+          "location": 1,
+          "peakShare": 0.9500191768719509,
+          "secondsHeld": 0,
+          "dominance": 0.00019176871950965497,
+          "startDividendPct": 0.020007670748780387,
+          "dominanceBonus": 0.00009588435975482748
+        },
+        {
+          "region": 0,
+          "location": 2,
+          "peakShare": 0.9571970493351133,
+          "secondsHeld": 0,
+          "dominance": 0.0719704933511333,
+          "startDividendPct": 0.022878819734045333,
+          "dominanceBonus": 0.03598524667556665
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9547796295589919,
+          "secondsHeld": 0,
+          "dominance": 0.047796295589919116,
+          "startDividendPct": 0.021911851823596763,
+          "dominanceBonus": 0.023898147794959558
         }
       ]
     },
@@ -2386,9 +2976,9 @@
           "min": 3240,
           "max": 23760
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 10410.529074701239,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -2401,9 +2991,9 @@
         "effective": {
           "max": 3.3
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 1.4311479027692284,
+        "detail": ""
       },
       {
         "id": "dividend-band",
@@ -2460,7 +3050,7 @@
           "max": 5940
         },
         "status": "pass",
-        "actual": 1695.456873053419,
+        "actual": 3727.9012509435706,
         "detail": ""
       },
       {
@@ -2483,7 +3073,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 1,
       "profile": "active",
@@ -2521,10 +3111,24 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 2238.2690756282764,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
         "ratioToPrevious": null
       }
     ],
@@ -2546,7 +3150,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -3015,37 +3619,44 @@
         "share": 0.9218174378614088
       },
       {
-        "t": 3600,
-        "cash": "7.63653825164807e6",
-        "income": "4.550455020368104e4",
-        "grillMaster": 196,
-        "share": 0.9216047710861107
+        "t": 4018.974065597109,
+        "cash": "1.81035887066375e7",
+        "income": "4.641464120775465e4",
+        "grillMaster": 207,
+        "share": 0.9216798480588857
+      },
+      {
+        "t": 4174.6393970586705,
+        "cash": "6.970296115923e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568641065424329
       }
     ],
     "stats": {
-      "decisions": 3830,
+      "decisions": 3977,
       "purchases": {
-        "grill-master": 686,
-        "bun-tray": 380,
-        "condiment-station": 340,
-        "second-griddle": 258,
-        "tea-urn": 199
+        "grill-master": 700,
+        "bun-tray": 390,
+        "condiment-station": 350,
+        "second-griddle": 278,
+        "tea-urn": 209
       },
-      "clicks": 28799,
-      "endTime": 3600,
+      "clicks": 33397,
+      "endTime": 4174.6393970586705,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 1177,
+          "count": 1227,
           "of": 1
         },
         "grillMaster": {
-          "count": 686,
+          "count": 700,
           "of": 1
         },
         "milestones": {
-          "count": 184,
+          "count": 191,
           "of": 1
         },
         "clickCap": {
@@ -3084,6 +3695,15 @@
           "dominance": 0.000185585213015038,
           "startDividendPct": 0.020007423408520603,
           "dominanceBonus": 0.000092792606507519
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568641065424329,
+          "secondsHeld": 0,
+          "dominance": 0.06864106542432963,
+          "startDividendPct": 0.022745642616973184,
+          "dominanceBonus": 0.034320532712164814
         }
       ]
     },
@@ -3118,9 +3738,9 @@
           "min": 3240,
           "max": 11880
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 4174.6393970586705,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -3134,7 +3754,7 @@
           "max": 3.3
         },
         "status": "pass",
-        "actual": 1.9059645914393382,
+        "actual": 2.1879428067110505,
         "detail": ""
       },
       {
@@ -3215,7 +3835,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 2,
       "profile": "active",
@@ -3253,10 +3873,24 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 2238.2690756282764,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
         "ratioToPrevious": null
       }
     ],
@@ -3278,7 +3912,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -3747,37 +4381,44 @@
         "share": 0.9218174378614088
       },
       {
-        "t": 3600,
-        "cash": "7.63653825164807e6",
-        "income": "4.550455020368104e4",
-        "grillMaster": 196,
-        "share": 0.9216047710861107
+        "t": 4018.974065597109,
+        "cash": "1.81035887066375e7",
+        "income": "4.641464120775465e4",
+        "grillMaster": 207,
+        "share": 0.9216798480588857
+      },
+      {
+        "t": 4174.6393970586705,
+        "cash": "6.970296115923e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568641065424329
       }
     ],
     "stats": {
-      "decisions": 3830,
+      "decisions": 3977,
       "purchases": {
-        "grill-master": 686,
-        "bun-tray": 380,
-        "condiment-station": 340,
-        "second-griddle": 258,
-        "tea-urn": 199
+        "grill-master": 700,
+        "bun-tray": 390,
+        "condiment-station": 350,
+        "second-griddle": 278,
+        "tea-urn": 209
       },
-      "clicks": 28799,
-      "endTime": 3600,
+      "clicks": 33397,
+      "endTime": 4174.6393970586705,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 1177,
+          "count": 1227,
           "of": 1
         },
         "grillMaster": {
-          "count": 686,
+          "count": 700,
           "of": 1
         },
         "milestones": {
-          "count": 184,
+          "count": 191,
           "of": 1
         },
         "clickCap": {
@@ -3816,6 +4457,15 @@
           "dominance": 0.000185585213015038,
           "startDividendPct": 0.020007423408520603,
           "dominanceBonus": 0.000092792606507519
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568641065424329,
+          "secondsHeld": 0,
+          "dominance": 0.06864106542432963,
+          "startDividendPct": 0.022745642616973184,
+          "dominanceBonus": 0.034320532712164814
         }
       ]
     },
@@ -3850,9 +4500,9 @@
           "min": 3240,
           "max": 11880
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 4174.6393970586705,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -3866,7 +4516,7 @@
           "max": 3.3
         },
         "status": "pass",
-        "actual": 1.9059645914393382,
+        "actual": 2.1879428067110505,
         "detail": ""
       },
       {
@@ -3947,7 +4597,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 3,
       "profile": "active",
@@ -3985,10 +4635,24 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 2238.2690756282764,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
         "ratioToPrevious": null
       }
     ],
@@ -4010,7 +4674,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -4479,37 +5143,44 @@
         "share": 0.9218174378614088
       },
       {
-        "t": 3600,
-        "cash": "7.63653825164807e6",
-        "income": "4.550455020368104e4",
-        "grillMaster": 196,
-        "share": 0.9216047710861107
+        "t": 4018.974065597109,
+        "cash": "1.81035887066375e7",
+        "income": "4.641464120775465e4",
+        "grillMaster": 207,
+        "share": 0.9216798480588857
+      },
+      {
+        "t": 4174.6393970586705,
+        "cash": "6.970296115923e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568641065424329
       }
     ],
     "stats": {
-      "decisions": 3830,
+      "decisions": 3977,
       "purchases": {
-        "grill-master": 686,
-        "bun-tray": 380,
-        "condiment-station": 340,
-        "second-griddle": 258,
-        "tea-urn": 199
+        "grill-master": 700,
+        "bun-tray": 390,
+        "condiment-station": 350,
+        "second-griddle": 278,
+        "tea-urn": 209
       },
-      "clicks": 28799,
-      "endTime": 3600,
+      "clicks": 33397,
+      "endTime": 4174.6393970586705,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 1177,
+          "count": 1227,
           "of": 1
         },
         "grillMaster": {
-          "count": 686,
+          "count": 700,
           "of": 1
         },
         "milestones": {
-          "count": 184,
+          "count": 191,
           "of": 1
         },
         "clickCap": {
@@ -4548,6 +5219,15 @@
           "dominance": 0.000185585213015038,
           "startDividendPct": 0.020007423408520603,
           "dominanceBonus": 0.000092792606507519
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568641065424329,
+          "secondsHeld": 0,
+          "dominance": 0.06864106542432963,
+          "startDividendPct": 0.022745642616973184,
+          "dominanceBonus": 0.034320532712164814
         }
       ]
     },
@@ -4582,9 +5262,9 @@
           "min": 3240,
           "max": 11880
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 4174.6393970586705,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -4598,7 +5278,7 @@
           "max": 3.3
         },
         "status": "pass",
-        "actual": 1.9059645914393382,
+        "actual": 2.1879428067110505,
         "detail": ""
       },
       {
@@ -4679,7 +5359,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 4,
       "profile": "active",
@@ -4717,10 +5397,24 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 2238.2690756282764,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
         "ratioToPrevious": null
       }
     ],
@@ -4742,7 +5436,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -5211,37 +5905,44 @@
         "share": 0.9218174378614088
       },
       {
-        "t": 3600,
-        "cash": "7.63653825164807e6",
-        "income": "4.550455020368104e4",
-        "grillMaster": 196,
-        "share": 0.9216047710861107
+        "t": 4018.974065597109,
+        "cash": "1.81035887066375e7",
+        "income": "4.641464120775465e4",
+        "grillMaster": 207,
+        "share": 0.9216798480588857
+      },
+      {
+        "t": 4174.6393970586705,
+        "cash": "6.970296115923e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568641065424329
       }
     ],
     "stats": {
-      "decisions": 3830,
+      "decisions": 3977,
       "purchases": {
-        "grill-master": 686,
-        "bun-tray": 380,
-        "condiment-station": 340,
-        "second-griddle": 258,
-        "tea-urn": 199
+        "grill-master": 700,
+        "bun-tray": 390,
+        "condiment-station": 350,
+        "second-griddle": 278,
+        "tea-urn": 209
       },
-      "clicks": 28799,
-      "endTime": 3600,
+      "clicks": 33397,
+      "endTime": 4174.6393970586705,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 1177,
+          "count": 1227,
           "of": 1
         },
         "grillMaster": {
-          "count": 686,
+          "count": 700,
           "of": 1
         },
         "milestones": {
-          "count": 184,
+          "count": 191,
           "of": 1
         },
         "clickCap": {
@@ -5280,6 +5981,15 @@
           "dominance": 0.000185585213015038,
           "startDividendPct": 0.020007423408520603,
           "dominanceBonus": 0.000092792606507519
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568641065424329,
+          "secondsHeld": 0,
+          "dominance": 0.06864106542432963,
+          "startDividendPct": 0.022745642616973184,
+          "dominanceBonus": 0.034320532712164814
         }
       ]
     },
@@ -5314,9 +6024,9 @@
           "min": 3240,
           "max": 11880
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 4174.6393970586705,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -5330,7 +6040,7 @@
           "max": 3.3
         },
         "status": "pass",
-        "actual": 1.9059645914393382,
+        "actual": 2.1879428067110505,
         "detail": ""
       },
       {
@@ -5411,7 +6121,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 5,
       "profile": "active",
@@ -5449,10 +6159,24 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 2238.2690756282764,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
         "ratioToPrevious": null
       }
     ],
@@ -5474,7 +6198,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -5943,37 +6667,44 @@
         "share": 0.9218174378614088
       },
       {
-        "t": 3600,
-        "cash": "7.63653825164807e6",
-        "income": "4.550455020368104e4",
-        "grillMaster": 196,
-        "share": 0.9216047710861107
+        "t": 4018.974065597109,
+        "cash": "1.81035887066375e7",
+        "income": "4.641464120775465e4",
+        "grillMaster": 207,
+        "share": 0.9216798480588857
+      },
+      {
+        "t": 4174.6393970586705,
+        "cash": "6.970296115923e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568641065424329
       }
     ],
     "stats": {
-      "decisions": 3830,
+      "decisions": 3977,
       "purchases": {
-        "grill-master": 686,
-        "bun-tray": 380,
-        "condiment-station": 340,
-        "second-griddle": 258,
-        "tea-urn": 199
+        "grill-master": 700,
+        "bun-tray": 390,
+        "condiment-station": 350,
+        "second-griddle": 278,
+        "tea-urn": 209
       },
-      "clicks": 28799,
-      "endTime": 3600,
+      "clicks": 33397,
+      "endTime": 4174.6393970586705,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 1177,
+          "count": 1227,
           "of": 1
         },
         "grillMaster": {
-          "count": 686,
+          "count": 700,
           "of": 1
         },
         "milestones": {
-          "count": 184,
+          "count": 191,
           "of": 1
         },
         "clickCap": {
@@ -6012,6 +6743,15 @@
           "dominance": 0.000185585213015038,
           "startDividendPct": 0.020007423408520603,
           "dominanceBonus": 0.000092792606507519
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568641065424329,
+          "secondsHeld": 0,
+          "dominance": 0.06864106542432963,
+          "startDividendPct": 0.022745642616973184,
+          "dominanceBonus": 0.034320532712164814
         }
       ]
     },
@@ -6046,9 +6786,9 @@
           "min": 3240,
           "max": 11880
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 4174.6393970586705,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -6062,7 +6802,7 @@
           "max": 3.3
         },
         "status": "pass",
-        "actual": 1.9059645914393382,
+        "actual": 2.1879428067110505,
         "detail": ""
       },
       {
@@ -6143,7 +6883,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 1,
       "profile": "baseline",
@@ -6181,10 +6921,24 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 2238.2690756282764,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
         "ratioToPrevious": null
       }
     ],
@@ -6206,7 +6960,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -6675,37 +7429,44 @@
         "share": 0.9218174378614088
       },
       {
-        "t": 3600,
-        "cash": "7.63653825164807e6",
-        "income": "4.550455020368104e4",
-        "grillMaster": 196,
-        "share": 0.9216047710861107
+        "t": 4018.974065597109,
+        "cash": "1.81035887066375e7",
+        "income": "4.641464120775465e4",
+        "grillMaster": 207,
+        "share": 0.9216798480588857
+      },
+      {
+        "t": 4174.6393970586705,
+        "cash": "6.970296115923e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568641065424329
       }
     ],
     "stats": {
-      "decisions": 3830,
+      "decisions": 3977,
       "purchases": {
-        "grill-master": 686,
-        "bun-tray": 380,
-        "condiment-station": 340,
-        "second-griddle": 258,
-        "tea-urn": 199
+        "grill-master": 700,
+        "bun-tray": 390,
+        "condiment-station": 350,
+        "second-griddle": 278,
+        "tea-urn": 209
       },
-      "clicks": 28799,
-      "endTime": 3600,
+      "clicks": 33397,
+      "endTime": 4174.6393970586705,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 1177,
+          "count": 1227,
           "of": 1
         },
         "grillMaster": {
-          "count": 686,
+          "count": 700,
           "of": 1
         },
         "milestones": {
-          "count": 184,
+          "count": 191,
           "of": 1
         },
         "clickCap": {
@@ -6744,6 +7505,15 @@
           "dominance": 0.000185585213015038,
           "startDividendPct": 0.020007423408520603,
           "dominanceBonus": 0.000092792606507519
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568641065424329,
+          "secondsHeld": 0,
+          "dominance": 0.06864106542432963,
+          "startDividendPct": 0.022745642616973184,
+          "dominanceBonus": 0.034320532712164814
         }
       ]
     },
@@ -6778,9 +7548,9 @@
           "min": 3240,
           "max": 11880
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 4174.6393970586705,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -6794,7 +7564,7 @@
           "max": 3.3
         },
         "status": "pass",
-        "actual": 1.9059645914393382,
+        "actual": 2.1879428067110505,
         "detail": ""
       },
       {
@@ -6875,7 +7645,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 2,
       "profile": "baseline",
@@ -6913,10 +7683,24 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 2238.2690756282764,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
         "ratioToPrevious": null
       }
     ],
@@ -6938,7 +7722,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -7407,37 +8191,44 @@
         "share": 0.9218174378614088
       },
       {
-        "t": 3600,
-        "cash": "7.63653825164807e6",
-        "income": "4.550455020368104e4",
-        "grillMaster": 196,
-        "share": 0.9216047710861107
+        "t": 4018.974065597109,
+        "cash": "1.81035887066375e7",
+        "income": "4.641464120775465e4",
+        "grillMaster": 207,
+        "share": 0.9216798480588857
+      },
+      {
+        "t": 4174.6393970586705,
+        "cash": "6.970296115923e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568641065424329
       }
     ],
     "stats": {
-      "decisions": 3830,
+      "decisions": 3977,
       "purchases": {
-        "grill-master": 686,
-        "bun-tray": 380,
-        "condiment-station": 340,
-        "second-griddle": 258,
-        "tea-urn": 199
+        "grill-master": 700,
+        "bun-tray": 390,
+        "condiment-station": 350,
+        "second-griddle": 278,
+        "tea-urn": 209
       },
-      "clicks": 28799,
-      "endTime": 3600,
+      "clicks": 33397,
+      "endTime": 4174.6393970586705,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 1177,
+          "count": 1227,
           "of": 1
         },
         "grillMaster": {
-          "count": 686,
+          "count": 700,
           "of": 1
         },
         "milestones": {
-          "count": 184,
+          "count": 191,
           "of": 1
         },
         "clickCap": {
@@ -7476,6 +8267,15 @@
           "dominance": 0.000185585213015038,
           "startDividendPct": 0.020007423408520603,
           "dominanceBonus": 0.000092792606507519
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568641065424329,
+          "secondsHeld": 0,
+          "dominance": 0.06864106542432963,
+          "startDividendPct": 0.022745642616973184,
+          "dominanceBonus": 0.034320532712164814
         }
       ]
     },
@@ -7510,9 +8310,9 @@
           "min": 3240,
           "max": 11880
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 4174.6393970586705,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -7526,7 +8326,7 @@
           "max": 3.3
         },
         "status": "pass",
-        "actual": 1.9059645914393382,
+        "actual": 2.1879428067110505,
         "detail": ""
       },
       {
@@ -7607,7 +8407,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 3,
       "profile": "baseline",
@@ -7645,10 +8445,24 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 2238.2690756282764,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
         "ratioToPrevious": null
       }
     ],
@@ -7670,7 +8484,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -8139,37 +8953,44 @@
         "share": 0.9218174378614088
       },
       {
-        "t": 3600,
-        "cash": "7.63653825164807e6",
-        "income": "4.550455020368104e4",
-        "grillMaster": 196,
-        "share": 0.9216047710861107
+        "t": 4018.974065597109,
+        "cash": "1.81035887066375e7",
+        "income": "4.641464120775465e4",
+        "grillMaster": 207,
+        "share": 0.9216798480588857
+      },
+      {
+        "t": 4174.6393970586705,
+        "cash": "6.970296115923e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568641065424329
       }
     ],
     "stats": {
-      "decisions": 3830,
+      "decisions": 3977,
       "purchases": {
-        "grill-master": 686,
-        "bun-tray": 380,
-        "condiment-station": 340,
-        "second-griddle": 258,
-        "tea-urn": 199
+        "grill-master": 700,
+        "bun-tray": 390,
+        "condiment-station": 350,
+        "second-griddle": 278,
+        "tea-urn": 209
       },
-      "clicks": 28799,
-      "endTime": 3600,
+      "clicks": 33397,
+      "endTime": 4174.6393970586705,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 1177,
+          "count": 1227,
           "of": 1
         },
         "grillMaster": {
-          "count": 686,
+          "count": 700,
           "of": 1
         },
         "milestones": {
-          "count": 184,
+          "count": 191,
           "of": 1
         },
         "clickCap": {
@@ -8208,6 +9029,15 @@
           "dominance": 0.000185585213015038,
           "startDividendPct": 0.020007423408520603,
           "dominanceBonus": 0.000092792606507519
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568641065424329,
+          "secondsHeld": 0,
+          "dominance": 0.06864106542432963,
+          "startDividendPct": 0.022745642616973184,
+          "dominanceBonus": 0.034320532712164814
         }
       ]
     },
@@ -8242,9 +9072,9 @@
           "min": 3240,
           "max": 11880
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 4174.6393970586705,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -8258,7 +9088,7 @@
           "max": 3.3
         },
         "status": "pass",
-        "actual": 1.9059645914393382,
+        "actual": 2.1879428067110505,
         "detail": ""
       },
       {
@@ -8339,7 +9169,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 4,
       "profile": "baseline",
@@ -8377,10 +9207,24 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 2238.2690756282764,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
         "ratioToPrevious": null
       }
     ],
@@ -8402,7 +9246,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -8871,37 +9715,44 @@
         "share": 0.9218174378614088
       },
       {
-        "t": 3600,
-        "cash": "7.63653825164807e6",
-        "income": "4.550455020368104e4",
-        "grillMaster": 196,
-        "share": 0.9216047710861107
+        "t": 4018.974065597109,
+        "cash": "1.81035887066375e7",
+        "income": "4.641464120775465e4",
+        "grillMaster": 207,
+        "share": 0.9216798480588857
+      },
+      {
+        "t": 4174.6393970586705,
+        "cash": "6.970296115923e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568641065424329
       }
     ],
     "stats": {
-      "decisions": 3830,
+      "decisions": 3977,
       "purchases": {
-        "grill-master": 686,
-        "bun-tray": 380,
-        "condiment-station": 340,
-        "second-griddle": 258,
-        "tea-urn": 199
+        "grill-master": 700,
+        "bun-tray": 390,
+        "condiment-station": 350,
+        "second-griddle": 278,
+        "tea-urn": 209
       },
-      "clicks": 28799,
-      "endTime": 3600,
+      "clicks": 33397,
+      "endTime": 4174.6393970586705,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 1177,
+          "count": 1227,
           "of": 1
         },
         "grillMaster": {
-          "count": 686,
+          "count": 700,
           "of": 1
         },
         "milestones": {
-          "count": 184,
+          "count": 191,
           "of": 1
         },
         "clickCap": {
@@ -8940,6 +9791,15 @@
           "dominance": 0.000185585213015038,
           "startDividendPct": 0.020007423408520603,
           "dominanceBonus": 0.000092792606507519
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568641065424329,
+          "secondsHeld": 0,
+          "dominance": 0.06864106542432963,
+          "startDividendPct": 0.022745642616973184,
+          "dominanceBonus": 0.034320532712164814
         }
       ]
     },
@@ -8974,9 +9834,9 @@
           "min": 3240,
           "max": 11880
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 4174.6393970586705,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -8990,7 +9850,7 @@
           "max": 3.3
         },
         "status": "pass",
-        "actual": 1.9059645914393382,
+        "actual": 2.1879428067110505,
         "detail": ""
       },
       {
@@ -9071,7 +9931,7 @@
     "reportVersion": 2,
     "meta": {
       "gameVersion": "0.0.0",
-      "configHash": "d0b2a51a243a04de",
+      "configHash": "a6adca9709092f80",
       "node": "v26.14.0",
       "seed": 5,
       "profile": "baseline",
@@ -9109,10 +9969,24 @@
         "ratioToPrevious": null
       },
       {
+        "kind": "location",
+        "id": "1.4",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 2238.2690756282764,
+        "ratioToPrevious": null
+      },
+      {
+        "kind": "region",
+        "id": "1",
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
+        "ratioToPrevious": null
+      },
+      {
         "kind": "incomeCurve",
         "id": "income-curve",
-        "reachedAtSec": 3600,
-        "durationSec": 3600,
+        "reachedAtSec": 4174.6393970586705,
+        "durationSec": 4174.6393970586705,
         "ratioToPrevious": null
       }
     ],
@@ -9134,7 +10008,7 @@
       },
       {
         "kind": "region",
-        "status": "not-yet-available",
+        "status": "reached",
         "requiredAtPhase1Exit": true
       },
       {
@@ -9603,37 +10477,44 @@
         "share": 0.9218174378614088
       },
       {
-        "t": 3600,
-        "cash": "7.63653825164807e6",
-        "income": "4.550455020368104e4",
-        "grillMaster": 196,
-        "share": 0.9216047710861107
+        "t": 4018.974065597109,
+        "cash": "1.81035887066375e7",
+        "income": "4.641464120775465e4",
+        "grillMaster": 207,
+        "share": 0.9216798480588857
+      },
+      {
+        "t": 4174.6393970586705,
+        "cash": "6.970296115923e4",
+        "income": "8.782200636370858e4",
+        "grillMaster": 210,
+        "share": 0.9568641065424329
       }
     ],
     "stats": {
-      "decisions": 3830,
+      "decisions": 3977,
       "purchases": {
-        "grill-master": 686,
-        "bun-tray": 380,
-        "condiment-station": 340,
-        "second-griddle": 258,
-        "tea-urn": 199
+        "grill-master": 700,
+        "bun-tray": 390,
+        "condiment-station": 350,
+        "second-griddle": 278,
+        "tea-urn": 209
       },
-      "clicks": 28799,
-      "endTime": 3600,
+      "clicks": 33397,
+      "endTime": 4174.6393970586705,
       "stoppedEarly": null,
       "refusedClicks": 0,
       "formulas": {
         "items": {
-          "count": 1177,
+          "count": 1227,
           "of": 1
         },
         "grillMaster": {
-          "count": 686,
+          "count": 700,
           "of": 1
         },
         "milestones": {
-          "count": 184,
+          "count": 191,
           "of": 1
         },
         "clickCap": {
@@ -9672,6 +10553,15 @@
           "dominance": 0.000185585213015038,
           "startDividendPct": 0.020007423408520603,
           "dominanceBonus": 0.000092792606507519
+        },
+        {
+          "region": 0,
+          "location": 3,
+          "peakShare": 0.9568641065424329,
+          "secondsHeld": 0,
+          "dominance": 0.06864106542432963,
+          "startDividendPct": 0.022745642616973184,
+          "dominanceBonus": 0.034320532712164814
         }
       ]
     },
@@ -9706,9 +10596,9 @@
           "min": 3240,
           "max": 11880
         },
-        "status": "not-yet-available",
-        "actual": null,
-        "detail": "no producer for this stage yet"
+        "status": "pass",
+        "actual": 4174.6393970586705,
+        "detail": ""
       },
       {
         "id": "stall-ratio",
@@ -9722,7 +10612,7 @@
           "max": 3.3
         },
         "status": "pass",
-        "actual": 1.9059645914393382,
+        "actual": 2.1879428067110505,
         "detail": ""
       },
       {

@@ -1018,7 +1018,7 @@ So that staying longer or winning bigger sets up a better dividend and Shares ra
 **When** both runs complete
 **Then** both pass and the report shows dominance for each
 
-*(Built as the `active` profile, delay 0, and the `activeHeld` profile, delay `DOMINANCE_TIME_CAP`; the report's Dominance table lists each location left. The `move-on-delay` ratio target stays `not-yet-available` until Story 4.4's region stage.)*
+*(Built as the `active` profile, delay 0, and the `activeHeld` profile, delay `DOMINANCE_TIME_CAP`; the report's Dominance table lists each location left. The `move-on-delay` ratio target stays `not-yet-available` until Epic 5.)*
 
 ### Story 4.4: Region 1 progression and end of slice ⚖
 
@@ -1059,6 +1059,16 @@ So that the slice has a start, a middle and an end.
 **When** the `active` and `idle` profiles run
 **Then** location-win and region-complete stages are produced and the stall rule passes
 **And** the first location win and first region complete targets in `data/targets/phase1.ts` pass
+
+**Given** a harness run on the shipped config *(added by the owner on 2026-12-18, from the PR 34 review deferrals)*
+**When** it finishes
+**Then** each required stage kind that has a producer yields a numeric measurement, and the kinds without a producer are listed in the test, so a new producer forces the list to change
+
+**Given** an exit run (`--phase-exit`) *(added by the owner on 2026-12-18, from the PR 34 review deferrals)*
+**When** the stall ratio cannot be measured (fewer than two comparable stages)
+**Then** the run fails, naming the stall ratio
+
+*(Built: the run lasts until `endOfSlice` and at least `INCOME_CURVE_HORIZON_S`, within `--max-sim-days`, and records a `region` stage. `first-region-complete` and idle's `stall-ratio` are measured. `move-on-delay` stays `not-yet-available` until Epic 5, because waiting cannot finish a run sooner before dividends pay; CI does not pass `--phase-exit` until the `dividend` and `moveOn` stages exist.)*
 
 **Given** the end-of-slice screen
 **When** this story is done

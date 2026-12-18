@@ -190,7 +190,7 @@ describe('not-yet-available stages and the Phase 1 exit (H-1)', () => {
       .map((d) =>
         stage(d.kind, at(d.kind), at(d.kind), d.kind === 'dividend' ? 0.2 : d.kind === 'moveOn' ? 1 : undefined),
       )
-    const exit = run('active', facts({ stages: all }), true)
+    const exit = run('active', facts({ stages: [...all, stage('location', 1200, 600)] }), true)
     expect(result(exit, 'milestone-1000-reachable').status).toBe('not-yet-available')
     expect(exit.verdict).toBe('pass')
   })
@@ -211,9 +211,26 @@ describe('not-yet-available stages and the Phase 1 exit (H-1)', () => {
     const all = stageDefs
       .filter((d) => d.requiredAtPhase1Exit)
       .map((d) => stage(d.kind, at(d.kind), at(d.kind), value(d.kind)))
-    const r = run('active', facts({ stages: all }), true)
+    const r = run('active', facts({ stages: [...all, stage('location', 1200, 600)] }), true)
     expect(r.reasons).toEqual([])
     expect(r.verdict).toBe('pass')
+  })
+  // A missing stall ratio must not slip through an exit run.
+  it('fails an exit run when the stall ratio cannot be measured, though every required stage exists', () => {
+    const value = (kind: string) => (kind === 'dividend' ? 0.2 : kind === 'moveOn' ? 1 : undefined)
+    const at = (kind: string) => (kind === 'firstPurchase' ? 0 : kind === 'region' ? 5000 : 600)
+    const all = stageDefs
+      .filter((d) => d.requiredAtPhase1Exit)
+      .map((d) => stage(d.kind, at(d.kind), at(d.kind), value(d.kind)))
+    for (const profile of ['idle', 'active']) {
+      const exit = run(profile, facts({ stages: all }), true)
+      expect(exit.verdict, profile).toBe('fail')
+      expect(exit.reasons.join('\n'), profile).toMatch(/stall-ratio.*cannot be measured/)
+      // Outside an exit run it is still just not-yet-available.
+      const normal = run(profile, facts({ stages: all }))
+      expect(result(normal, 'stall-ratio').status, profile).toBe('not-yet-available')
+      expect(normal.reasons, profile).toEqual([])
+    }
   })
 })
 

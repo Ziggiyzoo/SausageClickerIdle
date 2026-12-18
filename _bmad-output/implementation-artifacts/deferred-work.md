@@ -277,3 +277,40 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-3-dominance.md`
   summary: `conquer` and `moveon.ts` do not guard against a duplicate record for the same region and location, or an out-of-range region and location.
   evidence: Low. Nothing today can produce a duplicate: Move on leaves a location once, and the final location never Moves on. The story that appends the final location's record at the win (D17) should state which path owns that record.
+
+## Deferred from: Story 4.4 (2026-12-18)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-4-region-1-progression-and-end-of-slice.md`
+  summary: Story 7.1's save reader must default `endOfSlice` to false for a save that lacks it, and check that a save with `endOfSlice` has `win` set and a conquered record for the final location.
+  evidence: `serializeState` now writes `endOfSlice`; no loader or save version exists. The win check leaves a state with `endOfSlice` and no `win` alone (no event, no record), so an inconsistent save is not repaired by play.
+- source_spec: same
+  summary: Build the `move-on-delay` measurement with Epic 5: pair an `active` run with an `activeHeld` run for the region time ratio and emit the `moveOn` stage with its `value`; then switch `--phase-exit` on in `scripts/ci-sim-args.mjs` once `dividend` and `moveOn` exist (CI workflow args are the owner's).
+  evidence: The region stage now exists, but until dividends pay, waiting cannot finish a run sooner, so the ratio would pass for no reason. An exit run fails on `dividend` and `moveOn` today.
+- source_spec: same
+  summary: The final location's conquered record is made at the win and not refreshed while the player keeps playing, so its dominance is the share score alone.
+  evidence: Agent decision, owner to confirm (GDD win/loss assumption). If the owner wants the record to grow with time held, Epic 5 or the end-of-slice story must update it, and `activeHeld` could then measure it.
+- source_spec: same
+  summary: `activeHeld` and `longRun` still do not run in CI (`CI_SIM.profiles` is `idle,active,baseline`).
+  evidence: Which profiles CI runs is the owner's call; the region run now costs about 0.3 s a profile and seed, so adding them is cheap.
+
+
+## Deferred from: code review of spec-4-4-region-1-progression-and-end-of-slice (2026-12-18)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-4-region-1-progression-and-end-of-slice.md`
+  summary: A caller who passes `RunOptions.endTime` over 14 days with no `maxSimSeconds` is truncated by the default 14-day cap (`src/sim/run.ts:81`); the run reports unfinished. Default the cap to `max(14 days, endTime)` or add a test.
+  evidence: Low. No caller does this today.
+- source_spec: same
+  summary: `src/core/rival/win.ts:25-27` guards on the global `state.endOfSlice`, so a later region reached by an Ascend or in Phase 2 could never win a location. The Phase 2 story must key the guard on region and location, and decide whether `endOfSlice` clears when a later region is entered.
+  evidence: Low. Unreachable in Phase 1 (only region 1 is reachable).
+- source_spec: same
+  summary: `isLast` in `src/core/rival/win.ts:13-16` treats an out-of-range region as "not last", while `buy` and Move on throw `StateError`; a corrupt state would silently never complete its region. Throw the same `StateError`, with a test, or accept it.
+  evidence: Low. Only a corrupt state reaches it.
+- source_spec: same
+  summary: `rivalName` (`src/core/config/schema.ts:117`) accepts whitespace-only and duplicate values. Add `v.trim()` before `minLength(1)` and a test.
+  evidence: Low. The shipped config is checked by `rival-data.test.ts`.
+- source_spec: same
+  summary: An exit run on a profile with no `stallRatio` target, such as `longRun`, never checks the stall ratio (`src/sim/targets.ts:204-211`). Once `dividend` and `moveOn` exist it would pass an exit run unmeasured; either require a stall target on every profile in an exit run or record that it is by design (owner to confirm).
+  evidence: Low. `--phase-exit` is not enabled yet.
+- source_spec: same
+  summary: Outbox consumers that switch on event type (`src/core/state/types.ts`) may ignore the new `regionComplete` event. Each consumer story (UI, achievements, audio) must handle or ignore it deliberately.
+  evidence: Low. No consumer reacts to it yet.

@@ -5,11 +5,16 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fromString } from '../core/big/index.ts'
 import { main } from './cli.ts'
+import type { CliDeps } from './cli.ts'
 import type { Report } from './report.ts'
 import { runOne } from './run.ts'
 
 // A short horizon keeps CLI tests quick; it is a config override, as a user would pass it.
 const SHORT = ['--set', 'INCOME_CURVE_HORIZON_S=300']
+// A fixed window for tests that need the CLI's plumbing and not a whole region (about 0.3 s a run).
+const WINDOW: CliDeps = {
+  runner: (core, profile, seed, options) => runOne(core, profile, seed, { ...options, endTime: 300 }),
+}
 const dir = () => mkdtempSync(join(tmpdir(), 'sim-test-'))
 
 describe('sim cli exit codes', () => {
@@ -36,7 +41,9 @@ describe('sim cli exit codes', () => {
   it('rejects --out and --md naming one file, an unwritable output and a __proto__ key', () => {
     const d = dir()
     expect(main(['run', '--out', join(d, 'x'), '--md', join(d, 'x'), ...SHORT]).code).toBe(2)
-    expect(main(['run', '--out', join(d, 'no', 'such', 'dir.json'), ...SHORT]).code).toBe(2)
+    expect(
+      main(['run', '--profile', 'idle', '--seeds', '1', '--out', join(d, 'no', 'such', 'dir.json'), ...SHORT]).code,
+    ).toBe(2)
     const file = join(d, 'p.json')
     writeFileSync(file, '{"__proto__": {"CLICK_CAP": 1}}')
     expect(main(['run', '--config', file, ...SHORT]).code).toBe(2)
@@ -46,14 +53,14 @@ describe('sim cli exit codes', () => {
     const calls: string[] = []
     const recording: typeof runOne = (core, profile, seed, options) => {
       calls.push(`${profile.name}:${seed}`)
-      return runOne(core, profile, seed, options)
+      return runOne(core, profile, seed, { ...options, endTime: 300 })
     }
     main(['run', '--profile', 'idle,idle,active', '--seeds', '1-3,2', ...SHORT], { runner: recording })
     expect(calls).toEqual(['idle:1', 'idle:1', 'idle:2', 'idle:3', 'active:1', 'active:1', 'active:2', 'active:3'])
   })
 
   it('exits 0 when the run completes and every target passes', () => {
-    const r = main(['run', '--profile', 'idle,active', '--seeds', '1-2', ...SHORT])
+    const r = main(['run', '--profile', 'idle,active', '--seeds', '1-2', ...SHORT], WINDOW)
     expect(r.code).toBe(0)
     expect(r.stdout).toContain('Overall verdict: pass')
     expect(r.stdout).not.toContain('## Failures')
@@ -104,15 +111,18 @@ describe('sim cli exit codes', () => {
     expect(r.code).toBe(1)
     expect(r.stdout).toMatch(/not-yet-available/)
     const failures = r.stdout.split('## Failures')[1] ?? ''
-    for (const kind of ['location', 'region', 'dividend', 'moveOn'])
+    for (const kind of ['dividend', 'moveOn'])
       expect(failures).toContain(`stage ${kind} is required at the Phase 1 exit`)
+    // The location and region stages have producers now, and idle has four locations to compare.
+    for (const kind of ['location', 'region']) expect(failures).not.toContain(`stage ${kind} is required`)
+    expect(failures).not.toContain('stall-ratio')
     expect(failures).not.toContain('milestone1000')
     expect(failures).not.toContain('milestone-1000-reachable')
     expect(r.stdout).toMatch(/milestone-1000-reachable \| not-yet-available/)
   })
 
   it('runs the baseline and longRun profiles', () => {
-    const r = main(['run', '--profile', 'baseline,longRun', '--seeds', '1', ...SHORT])
+    const r = main(['run', '--profile', 'baseline,longRun', '--seeds', '1', ...SHORT], WINDOW)
     expect(r.code).toBe(0)
     expect(r.stdout).toContain('baseline')
     expect(r.stdout).toContain('longRun')
@@ -368,7 +378,7 @@ describe('sim cli output', () => {
     writeFileSync(file, JSON.stringify({ START_CASH: 500 }))
     const hashOf = (extra: string[]) => {
       const out = join(dir(), 'r.json')
-      expect(main(['run', '--profile', 'idle', '--seeds', '1', '--out', out, ...extra]).code).toBe(0)
+      expect(main(['run', '--profile', 'idle', '--seeds', '1', '--out', out, ...extra], WINDOW).code).toBe(0)
       return (JSON.parse(readFileSync(out, 'utf8')) as Report[])[0]!.meta.configHash
     }
     const base = hashOf(SHORT)

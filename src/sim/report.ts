@@ -192,7 +192,7 @@ export const toMarkdown = (reports: readonly Report[]): string => {
     '',
     '## Dominance',
     '',
-    'Each location the bot left: the peak share and the seconds held after the win, and what they earn.',
+    'Each location conquered: the peak share and the seconds held after the win, and what they earn. The last location of the region is conquered at its win and held 0 s.',
     '',
     row(['Profile', 'Seed', 'Location', 'Peak share', 'Held (s)', 'Dominance', 'Start dividend', 'Shares bonus']),
     row(['---', '---', '---', '---', '---', '---', '---', '---']),
