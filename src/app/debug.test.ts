@@ -7,6 +7,7 @@ import { createCore } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { config as shippedConfig } from '../data/index.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
+import { MAX_PENDING_PASSES as SIM_MAX_PENDING_PASSES } from '../sim/run.ts'
 import { MAX_DEBUG_LEVEL, MAX_DEBUG_SKIP_SECONDS, MAX_PENDING_PASSES, createRuntime } from '../runtime/index.ts'
 
 const core = createCore(tinyConfig())
@@ -204,6 +205,10 @@ describe('runtime debug hooks', () => {
     const cycle = 0.5 * EVENT_INTERVAL + shortest
     const boundaries = (2 * MAX_DEBUG_SKIP_SECONDS) / cycle
     expect(boundaries).toBeLessThan(MAX_PENDING_PASSES * MAX_BOUNDARIES_PER_STEP)
+  })
+
+  it("keeps the harness limit on finishing carried time equal to the runtime's", () => {
+    expect(SIM_MAX_PENDING_PASSES).toBe(MAX_PENDING_PASSES)
   })
 
   it('skip refuses a mode other than full or offline', () => {

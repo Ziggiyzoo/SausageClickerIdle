@@ -50,8 +50,9 @@ const MAX_CLICKS_PER_BATCH = 500_000
 // Backstop against a policy that stops making progress.
 const MAX_DECISIONS = 2_000_000
 // The runtime's limit on finishing carried time before an action (MAX_PENDING_PASSES in runtime.ts):
-// past it a boundary chain is a runaway handler, not work to finish.
-const MAX_PENDING_PASSES = 100
+// past it a boundary chain is a runaway handler, not work to finish. sim may not import runtime, so a
+// test in app/ asserts the two agree.
+export const MAX_PENDING_PASSES = 100
 // Closing-loop hops that may leave the clock where it was before the run is called stuck.
 const MAX_STALLED_HOPS = 100
 // The CLI's --max-sim-days default, for a caller that gives no cap.
@@ -155,9 +156,6 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     while (nextSample <= state.time) nextSample *= 10 ** (1 / SAMPLES_PER_DECADE)
   }
 
-  // Milestone events are counted as they are emitted; income is checked after every change.
-  // The income-curve check is per location (D25): Move on resets income to 0, and that is not a
-  // decrease. It reads income before timed event effects, so an event that cuts income is not a fall.
   // Counts what the outbox holds and empties it. A long wait drains per slice: every boundary copies
   // the outbox, so two million undrained click events would make each one cost a copy of them all.
   const drain = () => {
@@ -171,6 +169,9 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       }
     }
   }
+  // Milestone events are counted as they are emitted; income is checked after every change.
+  // The income-curve check is per location (D25): Move on resets income to 0, and that is not a
+  // decrease. It reads income before timed event effects, so an event that cuts income is not a fall.
   const track = () => {
     drain()
     const derived = core.derive(state, ctx)
