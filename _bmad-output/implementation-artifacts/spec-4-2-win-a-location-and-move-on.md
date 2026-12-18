@@ -3,7 +3,7 @@ title: 'Story 4.2: Win a location and Move on'
 type: 'feature'
 created: '2026-12-18'
 baseline_commit: '037467d40abb208ab1107c3be20bf9444e96e6bb'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -87,6 +87,28 @@ context: []
 ## Spec Change Log
 
 ## Review Triage Log
+
+Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verification Gap), general-purpose, sonnet, high effort.
+
+| Finding | Verdict | Route | Evidence |
+|---|---|---|---|
+| `beforeMoveOn` is raised on the post-move state, so an autosave on it cannot see the won state | medium (unverified) | deferred | The AC says only that the event is raised; Epic 7 can save the pre-apply state it already holds. deferred-work.md |
+| The win check runs with an empty entitlement set (apply, step) | low | deferred | No entitlement changes income yet; matches how `apply` derives costs. deferred-work.md |
+| `moveOn` returns `noNext` for a region outside the config | low | patched | Now throws `StateError`; test added |
+| D16 keeps (`boundaries`, `pending`) untested | low | patched | test added |
+| Test titles overstate (property test, "income restarts", unexplained 8000) | low | patched | renamed and commented |
+| Docs: `move-on-delay` reason; D25 row out of order; "OD2/OD3(a)" labels in code | low | patched | wording, row order and D25 references fixed |
+| `createCore` extra handlers can shadow a shipped kind | low | none | no shipped kind exists; a guard is added complexity for a test seam |
+| `winCheck` defaults to identity in `createApply` and `createStep` | low | none | `createCore` is the only production caller and a mutation check (win test red) covers its wiring |
+| No `canMoveOn` derivation for the UI | low | none | UI is Epic 10; Story 4.4 adds `endOfSlice` |
+| Milestone tests filter the `win` event | low | none | the exactly-once win is asserted in `win.test.ts` |
+| No save round-trip for `win` | low | none | no loader until Story 7.1; old-save handling already deferred in Story 4.1 |
+| Balance rationale not in the decision log | low | none | OD1 makes each retune an owner-to-confirm item in the PR with harness numbers |
+| Bot with a null policy or a NaN `moveOnDelaySeconds` while waiting out the delay | low | none | profiles are constants; the policy always has Grill Master to buy |
+| Zero-length stage divides in the stall ratio | false | none | `stallRatio` in `src/sim/targets.ts` already handles a zero previous duration |
+| `WIN_THRESHOLD` of 0 wins at share 0 | low | none | a nonsense config; the guard would be extra branches |
+| `stayed` is never cleared | low | none | the bot only stays at the region's last location; region moves are Phase 2 |
+| `moveOn` runs no win check | false | none | income is 0 after the reset, so share is 0 and no win can follow; Design Notes say so |
 
 ## Design Notes
 

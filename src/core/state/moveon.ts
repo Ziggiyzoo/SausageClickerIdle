@@ -1,5 +1,6 @@
 import { fromNumber } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
+import { StateError } from './error.ts'
 import { deepFreeze } from './freeze.ts'
 import { bumpRevision, emit } from './state.ts'
 import type { GameState } from './types.ts'
@@ -18,7 +19,9 @@ export const createMoveOn = (config: GameConfig) => {
     if (state.win === null) return { state, result: 'notWon' }
     // Moving between regions is Phase 2; Phase 1 stays in the final location of region 1 (D17, Story 4.4).
     const region = config.regions[state.region]
-    if (region === undefined || state.location + 1 >= region.locations.length) return { state, result: 'noNext' }
+    // A region outside the config is a corrupt state, not the end of a region (ASVS 2.2.1).
+    if (region === undefined) throw new StateError(`no region at index ${String(state.region)}`)
+    if (state.location + 1 >= region.locations.length) return { state, result: 'noNext' }
     const left = emit(state, { type: 'beforeMoveOn', at: state.time })
     const arrived = deepFreeze({
       ...left,

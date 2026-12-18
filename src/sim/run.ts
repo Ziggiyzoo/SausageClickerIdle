@@ -119,7 +119,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   }
 
   // Milestone events are counted as they are emitted; income is checked after every change.
-  // The income-curve check is per location (OD2): Move on resets income to 0, and that is not a
+  // The income-curve check is per location (D25): Move on resets income to 0, and that is not a
   // decrease. It reads income before timed event effects, of which none exist yet (Story 4.5).
   const track = () => {
     const drained = drainOutbox(state)

@@ -296,7 +296,7 @@ describe('runOne locations (Story 4.2)', () => {
     expect(b!.reachedAtSec - b!.durationSec).toBeCloseTo(a!.reachedAtSec + 100, 6)
   })
 
-  it('starts the next location from nothing: share falls to the new rival and income restarts', () => {
+  it('starts the next location against a fresh rival: share falls once the bot moves on', () => {
     const r = runOne(gentle, PROFILES.active!, 1, { endTime: 1500 })
     const [a] = locationsOf(r)
     const before = r.samples.filter((s) => s.t <= a!.reachedAtSec).at(-1)!
@@ -308,10 +308,11 @@ describe('runOne locations (Story 4.2)', () => {
   it('keeps counting clicks across Move on (a counter, not location state)', () => {
     const r = runOne(gentle, PROFILES.active!, 1, { endTime: 1500 })
     expect(locationsOf(r).length).toBeGreaterThanOrEqual(2)
+    // 8 per second over a 1,500 s run, so a counter that reset at Move on would fall far short.
     expect(r.stats.clicks).toBeGreaterThan(8 * 1000)
   })
 
-  it('judges the income curve per location: the drop at Move on is not a decrease (OD2)', () => {
+  it('judges the income curve per location: the drop at Move on is not a decrease (D25)', () => {
     const r = runOne(gentle, PROFILES.idle!, 1, { endTime: 4000 })
     expect(locationsOf(r).length).toBeGreaterThanOrEqual(2)
     expect(r.incomeNonDecreasing).toBe(true)

@@ -725,8 +725,8 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D21 | Dividend-band window is every location except the first and last | Balance harness |
 | D23 | The rival curve is bounded by a per-location ceiling instead of growing without limit; each location must be winnable by the idle profile within `LOCATION_MAX_SECONDS` | Market share and the rival |
 | D24 | A thin PRD (`prd.md`) points at the GDD, with four headline metrics (owner chose Option B) | `prd.md`; Success Metrics |
-| D25 | The income-curve check's non-decreasing part is judged per location: it restarts at each Move on and reads income before timed event effects (owner, 2026-12-18) | Balance constants; `epics.md` Story 4.2 |
 | D22 | The Phase 1 income-curve check and report-only `mixed` and `longAbsence` profiles | Balance constants; `epics.md` Stories 3.2 and 6.6 |
+| D25 | The income-curve check's non-decreasing part is judged per location: it restarts at each Move on and reads income before timed event effects (owner, 2026-12-18) | Balance constants; `epics.md` Story 4.2 |
 
 ### Dependencies
 

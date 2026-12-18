@@ -65,7 +65,7 @@ describe('three-location mini-config', () => {
   })
 })
 
-// OD3(a), Epic 3 retro item 5 (finding F8): location targets asserted on a small run.
+// Epic 3 retro item 5 (finding F8), added to Story 4.2 by the owner: location targets asserted on a small run.
 describe('three-location mini-config: location targets', () => {
   const status = (r: ReturnType<typeof verdictFor>, id: string) => r.targets.find((t) => t.id === id)!
 

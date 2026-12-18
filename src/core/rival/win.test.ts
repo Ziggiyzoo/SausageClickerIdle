@@ -6,6 +6,7 @@ import type { GameConfig } from '../config/index.ts'
 import { createCore } from '../index.ts'
 import type { Action, GameState } from '../index.ts'
 import { deepFreeze } from '../state/freeze.ts'
+import { StateError } from '../state/error.ts'
 import { schedule } from '../state/state.ts'
 import type { BoundaryHandler } from '../state/step.ts'
 import { restoreRng } from '../rng/index.ts'
@@ -134,7 +135,7 @@ describe('a won location (AC 2)', () => {
     expect([s.region, s.location]).toEqual([0, 0])
   })
 
-  it('keeps peakShare at or above the threshold and heldSince fixed, whatever the play (property)', () => {
+  it('never lowers peakShare, keeps it at most 1 and keeps heldSince fixed, whatever the play (property)', () => {
     const actions = fc.array(
       fc.oneof(
         fc.constant<'buy'>('buy'),
@@ -210,6 +211,15 @@ describe('Move on (AC 3)', () => {
     expect(r.state.debugUsed).toBe(true)
     expect(r.state.time).toBe(idle.time)
     expect(r.state.clickTokenAt).toBe(idle.time)
+  })
+
+  it('keeps pending time and scheduled boundaries (D16), and throws on a region outside the config', () => {
+    let s = schedule(ofBuys(10), { at: 500, kind: 'later' })
+    s = deepFreeze({ ...s, pending: 0.25 })
+    const kept = press(s).state
+    expect(kept.boundaries).toEqual(s.boundaries)
+    expect(kept.pending).toBe(0.25)
+    expect(() => press(deepFreeze({ ...s, region: 9 }))).toThrow(StateError)
   })
 
   it('raises a beforeMoveOn event', () => {

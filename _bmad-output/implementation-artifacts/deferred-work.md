@@ -246,3 +246,15 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: The spec cites `/tmp/4-1/red.txt` as red-run evidence (lines 5 and 84), and that file will not outlast the session.
   evidence: The PR body lists the failing test names instead; the spec lines can be reworded when the spec is next edited.
+
+## Deferred from: code review of spec-4-2-win-a-location-and-move-on (2026-12-18)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-4-2-win-a-location-and-move-on.md`
+  summary: `beforeMoveOn` is emitted on the state Move on returns, so a consumer draining the outbox sees the post-move state, not the won one an autosave "before Move on" would want to keep.
+  evidence: Unverified, medium if real. Epic 7 can save the state it passed to `apply` when it sees the event; settle it in Story 7.x (autosave) or change the event to carry what it needs.
+- source_spec: same
+  summary: The win check runs with an empty entitlement set in `apply` and `step`, so a future entitlement that changes income could make the recorded win differ from the share the UI derives with the real set.
+  evidence: No entitlement changes income today. When one does, pass the real context into `apply` and `step` (as `derive` already takes it) and add a test.
+- source_spec: same
+  summary: Move on does not clear `boundaries`, because none exist; Stories 4.5, 9.1 and 9.3 must drop their own boundary kinds at Move on, never the mini-game cooldown.
+  evidence: Recorded in `src/core/state/moveon.ts` and architecture 6.1; each of those stories needs a Move on test for its kind.
