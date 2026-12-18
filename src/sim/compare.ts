@@ -79,6 +79,11 @@ const endIncome = (r: Report): number | null => {
   }
 }
 
+const endShare = (r: Report): number | null => {
+  const last = r.samples[r.samples.length - 1] as { share?: unknown } | undefined
+  return typeof last?.share === 'number' && Number.isFinite(last.share) ? last.share : null
+}
+
 // Metrics are numbers (with a change) or labels (shown as old -> new when they differ).
 const metrics = (a: Report, b: Report): string[] => {
   const lines: string[] = []
@@ -98,6 +103,7 @@ const metrics = (a: Report, b: Report): string[] => {
   const first = (r: Report) => r.stages.find((s) => s.kind === 'firstPurchase')?.reachedAtSec ?? null
   numeric('first purchase (s)', first(a), first(b))
   numeric('end income (/s)', endIncome(a), endIncome(b))
+  numeric('end share', endShare(a), endShare(b))
   numeric('decisions', a.stats.decisions, b.stats.decisions)
   numeric('clicks', a.stats.clicks, b.stats.clicks)
   // Why a run fails is in the reports; the count shows when it changed without a verdict change.

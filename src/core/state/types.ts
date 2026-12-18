@@ -35,6 +35,12 @@ export type GameState = {
   // state restarts with a full bucket (Story 7.1 sets `clickTokenAt` to the loaded time).
   readonly clickTokens: number
   readonly clickTokenAt: number
+  // The location being played, as 0-based indexes into config.regions and its locations, and the
+  // simulation time of arrival. The rival's curve runs from `arrivedAt` (core.rival); Move on
+  // (Story 4.4) sets all three, and Epic 6 moves `arrivedAt` back to credit the rival's offline time.
+  readonly region: number
+  readonly location: number
+  readonly arrivedAt: number
   // Sorted by `at`, then insertion order.
   readonly boundaries: readonly Boundary[]
   readonly rng: RngSnapshot

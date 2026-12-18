@@ -47,6 +47,16 @@ describe('report', () => {
     expect(md).toMatch(/verdict.*pass/i)
   })
 
+  it('prints share over time: a Market share section with the end and peak share', () => {
+    const md = toMarkdown([report()])
+    expect(md).toContain('## Market share')
+    expect(md).toMatch(/\| Profile \| Seed \| End share \| Peak share \|/)
+    const shares = report().samples.map((s) => s.share)
+    const end = shares[shares.length - 1]!.toFixed(4)
+    const peak = Math.max(...shares).toFixed(4)
+    expect(md).toContain(`| active | 2 | ${end} | ${peak} |`)
+  })
+
   it('escapes pipes and newlines in table cells', () => {
     const r = { ...report(), meta: { ...report().meta, profile: 'a|b\nc' } }
     const line = toMarkdown([r])

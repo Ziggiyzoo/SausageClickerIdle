@@ -42,6 +42,30 @@ describe('compareReports', () => {
     expect(text).toMatch(/income-curve/)
   })
 
+  it('shows the end share and its change', () => {
+    const a = make('active', 1)
+    const last = a.samples.length - 1
+    const b: Report = { ...a, samples: a.samples.map((s, i) => (i === last ? { ...s, share: 0.5 } : s)) }
+    const before = a.samples[last]!.share
+    const change = Number((0.5 - before).toPrecision(6))
+    expect(compareReports([a], [b])).toContain(
+      `| active | 1 | end share | ${Number(before.toPrecision(6))} | 0.5 | ${change > 0 ? '+' : ''}${change} |`,
+    )
+  })
+
+  it('compares a report from before share existed: end share is n/a on that side', () => {
+    const a = make('active', 1)
+    const old: Report = {
+      ...a,
+      samples: a.samples.map(
+        (s) => ({ t: s.t, cash: s.cash, income: s.income, grillMaster: s.grillMaster }) as (typeof a.samples)[number],
+      ),
+    }
+    const text = compareReports([old], [a])
+    expect(text).toMatch(/\| active \| 1 \| end share \| n\/a \| [0-9.]+ \| n\/a \|/)
+    expect(() => compareReports([a], [old])).not.toThrow()
+  })
+
   it('shows target status changes and a verdict change', () => {
     const a = make('idle', 1)
     const b: Report = {

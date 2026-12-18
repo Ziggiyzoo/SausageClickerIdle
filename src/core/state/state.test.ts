@@ -29,6 +29,13 @@ describe('initialState', () => {
     expect(s.pending).toBe(0)
   })
 
+  it('starts in the first location of the first region, arrived at time zero', () => {
+    const s = initialState(config, 7)
+    expect([s.region, s.location, s.arrivedAt]).toEqual([0, 0, 0])
+    const saved = serializeState({ ...s, region: 1, location: 2, arrivedAt: 40 })
+    expect([saved.region, saved.location, saved.arrivedAt]).toEqual([1, 2, 40])
+  })
+
   it('is deep-frozen, Big fields included', () => {
     const s = initialState(config, 7)
     expect(Object.isFrozen(s)).toBe(true)
@@ -127,13 +134,16 @@ describe('time advances only through step', () => {
     s = schedule({ ...s, owned: { 'bun-tray': 2 }, revision: 7 }, { at: 3, kind: 'k' })
     const out = serializeState(s)
     expect(Object.keys(out).sort()).toEqual([
+      'arrivedAt',
       'boundaries',
       'cash',
       'clicks',
       'debugUsed',
       'grillMaster',
+      'location',
       'owned',
       'pending',
+      'region',
       'rng',
       'seed',
       'time',

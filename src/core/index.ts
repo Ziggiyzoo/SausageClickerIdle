@@ -1,5 +1,6 @@
 import { configHash, validateConfig } from './config/index.ts'
 import type { GameConfig } from './config/index.ts'
+import { createRival } from './rival/index.ts'
 import { createApply } from './state/apply.ts'
 import { createDerive } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
@@ -28,6 +29,8 @@ export { bumpRevision, drainOutbox, emit, initialState, schedule, serializeState
 export type { BoundaryHandler } from './state/step.ts'
 export type { Boundary, Derived, DeriveContext, GameEvent, GameState } from './state/types.ts'
 
+export type Rival = ReturnType<typeof createRival>
+
 export type Core = {
   readonly config: GameConfig
   readonly configHash: string
@@ -39,6 +42,8 @@ export type Core = {
   readonly derive: ReturnType<typeof createDerive>
   // Tier and multiplier rules, for UI and harness; derive applies them.
   readonly milestones: ReturnType<typeof createMilestones>
+  // Rival income and market share. Not part of `derive`: they change with time, not with revision.
+  readonly rival: Rival
 }
 
 // No boundary kinds exist yet; the stories that add customers, events and boosts register theirs.
@@ -59,6 +64,7 @@ export const createCore = (input: unknown): Core => {
     step: createStep(config, derive, BOUNDARY_HANDLERS),
     derive,
     milestones: createMilestones(config),
+    rival: createRival(config, derive),
   })
 }
 
