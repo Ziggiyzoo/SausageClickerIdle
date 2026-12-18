@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { fromString, gt } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
@@ -6,6 +6,9 @@ import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
 import { findFault, jumpLength, runOne } from './run.ts'
 import type { Core, GameState } from '../core/index.ts'
+
+// A harness run is a whole region of 5 s hops while events are possible: about a second here, several times that on a hosted runner.
+vi.setConfig({ testTimeout: 30_000 })
 
 const core = createCore(config)
 
@@ -117,7 +120,10 @@ describe('runOne', () => {
   })
 
   it('takes log-spaced samples that stay few for long runs', () => {
-    const r = runOne(core, PROFILES.idle!, 1, { endTime: 86400 })
+    // Events make the bot hop in HARNESS_MAX_JUMP steps; lifting the jump keeps this a test of the sampling.
+    const r = runOne(createCore(applyOverrides(core.config, { HARNESS_MAX_JUMP: 1e9 })), PROFILES.idle!, 1, {
+      endTime: 86400,
+    })
     const times = r.samples.map((s) => s.t)
     expect(times).toEqual([...times].sort((x, y) => x - y))
     expect(times.length).toBeLessThan(500)
