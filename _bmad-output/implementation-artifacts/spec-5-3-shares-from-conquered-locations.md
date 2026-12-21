@@ -65,7 +65,7 @@ context: []
 ## Implementation Notes
 
 - Red runs before the code: `shares.test.ts` (14 of 15 failed: rate per record and region tier, the sum, nothing before a conquest, the final location's record pays Shares but no dividend, a bad bonus refused, Shares feed no income, start at zero, accrual, a spent total kept apart, accrual across a rate-changing boundary, the step-size property, the save as `Big`, the JSON round trip beyond double range, Move on keeps both), `state.test.ts` (saved fields), `derive.test.ts` (memo key classification), `report.test.ts` (version 5, the Shares section, Shares on samples), `run.test.ts` (Shares samples, the finiteness fault), `recorder.test.ts` (the sample reads `shares` from state and the rate from derive). Tests that moved with the version: `targets.test.ts` (`innocent` literal), `cli.test.ts`, `compare.test.ts`; `rival.test.ts`' market-share key guard now ignores the Shares currency's names.
-- Decisions (agent, owner to confirm): (1) `regionTier` is the 1-based region number, so the exponent is the record's 0-based `region` (GDD Level Types: region 1 is tier 1); (2) the final location's record pays Shares (GDD End of content: it "pays dividends and Shares"; OD2 removes only the dividend); (3) `Derived.shares` lines and `sharesPerSecond`, state fields `shares` and `sharesEarned`, are new names; (4) a record's `dominanceBonus` that is NaN, infinite or negative makes `derive` throw (as a bad dividend percentage does), with no upper bound check (the loader's job, Story 7.1); (5) report version 5; (6) no new target, as Shares feed no income yet; (7) a non-finite Shares figure is a harness fault.
+- Decisions (agent, owner to confirm): (1) `regionTier` is the 1-based region number, so the exponent is the record's 0-based `region` (GDD Level Types: region 1 is tier 1); (2) the final location's record pays Shares (resolved by GDD End of content: it "pays dividends and Shares"; OD2 removes only the dividend); (3) `Derived.shares` lines and `sharesPerSecond`, state fields `shares` and `sharesEarned`, are new names; (4) a record's `dominanceBonus` that is NaN, infinite or negative makes `derive` throw (as a bad dividend percentage does), with no upper bound check (the loader's job, Story 7.1); (5) report version 5; (6) no new target, as Shares feed no income yet; (7) a non-finite Shares figure is a harness fault.
 - Harness, seeds 1 to 5, four CI profiles: every target row, measured value and verdict is identical before and after (Shares feed nothing), so no OD1 retune was needed. End Shares about 161 to 164 (idle), 86 to 88 (active) and a higher figure for `activeHeld`, whose dominance bonus is larger.
 
 ## Spec Change Log
@@ -93,6 +93,20 @@ Three independent subagents (Blind Hunter, Edge Case Hunter, Verification Gap), 
 | Region NaN, negative or huge; rate overflow (EC) | low | defer | Added to the Story 7.1 loader entry. |
 | State lacking the new fields reaches `advanceTo` (EC) | false | none | TypeScript requires the fields; only a loader could build such a state (Story 7.1). |
 | `rival.test.ts` edited though core/rival is not to change (EC) | false | none | The Code Map rule is about source; the guard still rejects any rival or market-share key. |
+
+### Resolve round (PR review)
+
+| Finding or query | Route | Evidence |
+|---|---|---|
+| Events do not scale Shares, unpinned (medium) | patch | Test for `yours` and `rival` events added; the mutant that scales the rate fails it. Comments mark `ShareLine` and `Derived.shares` "before events". |
+| "Keeps both across Move on" seeded a duplicate record (low) | patch | Seeds `conquered: []`. |
+| Deferred-work wording on the cost of flipping the final-record reading (low) | patch | Corrected: the golden's end rates change. |
+| 5.4 entry overloaded (low) | patch | Trimmed; Epic 8 reading split out. |
+| `rival.test.ts` guard too loose (low) | patch | Per-object allow list; a mutant adding `sharesPerSecond` to state fails it. |
+| Restating comments, architecture sentence about 5.4 (low) | patch | Cut or reworded. |
+| Duplicate records, bonus bound, `compare` and Markdown wording (low) | defer | Entries owned by story 7.1 and 5.4. |
+| Query 1: does the final record pay Shares? | resolved | GDD End of content: "so it pays dividends and Shares"; OD2 removes only the dividend. Confirms the build. |
+| Query 2: does `compare` track Shares? | defer | Not in 5.3's criteria; entry owned by story 5.4. |
 
 ## Design Notes
 
