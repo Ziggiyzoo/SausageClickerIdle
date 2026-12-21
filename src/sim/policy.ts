@@ -54,7 +54,7 @@ export const createPaybackPolicy = (core: Core, profile: Profile) => {
     const now = rate(state)
     let best: { choice: Choice; payback: Big } | null = null
     for (const line of core.derive(state, CTX).dividends) {
-      if (line.maxed) continue
+      if (line.maxed || !gt(line.upgradeCost, ZERO)) continue
       const key = dividendKey(line.region, line.location)
       const raised = {
         ...state,

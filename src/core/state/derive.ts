@@ -89,6 +89,10 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     // its win and not refreshed (OD2).
     let dividendIncome: Big = ZERO
     const dividends: Omit<DividendLine, 'upgradeCost'>[] = []
+    // Every stored level is checked, including the played place's and any key with no record.
+    for (const level of Object.values(state.dividendLevels))
+      if (!Number.isInteger(level) || level < 0)
+        throw new StateError(`a dividend level must be a whole number from 0 up, got ${String(level)}`)
     for (const c of state.conquered) {
       const pct = c.startDividendPct
       // Checked before the skip, so a corrupt record is caught while it is still the current location's.
@@ -97,8 +101,6 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       if (c.region === state.region && c.location === state.location) continue
       const key = dividendKey(c.region, c.location)
       const level = Object.hasOwn(state.dividendLevels, key) ? state.dividendLevels[key]! : 0
-      if (!Number.isInteger(level) || level < 0)
-        throw new StateError(`a dividend level must be a whole number from 0 up, got ${String(level)}`)
       const raised = Math.min(DIVIDEND_CAP, pct + level * DIVIDEND_STEP)
       // Config validation keeps DIVIDEND_MAX at or under the cap, but a stored percentage is only checked
       // to be 0 to 1: the cap stops upgrades and never cuts what a record holds.

@@ -1,4 +1,4 @@
-import { add, fromNumber, gte, mul, sub } from '../big/index.ts'
+import { ZERO, add, fromNumber, gt, gte, mul, sub } from '../big/index.ts'
 import { GRILL_MASTER_ID } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
@@ -25,7 +25,7 @@ export type Action =
 // of an item outside the current region's `itemIds`. `notWon` and `noNext` are Move on's: the
 // location is not won yet, or it is the region's last (D17). A dividend upgrade is `unknown` for a place
 // outside the config or a payload that is not two integers, `notConquered` for a place that pays no
-// dividend (not conquered, or the one being played), and `maxed` at DIVIDEND_CAP.
+// dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while income is 0 (an unpriced upgrade).
 export type ApplyResult =
   'ok' | 'insufficient' | 'unknown' | 'locked' | 'capped' | 'notConquered' | 'maxed' | MoveOnResult
 
@@ -101,7 +101,8 @@ export const createApply = (
     const line = derive(state, NO_ENTITLEMENTS).dividends.find((l) => l.region === region && l.location === location)
     if (line === undefined) return { state, result: 'notConquered' }
     if (line.maxed) return { state, result: 'maxed' }
-    if (!gte(state.cash, line.upgradeCost)) return { state, result: 'insufficient' }
+    // With no income to price from (arrival at a new location) the cost is 0: refuse rather than give it away.
+    if (!gt(line.upgradeCost, ZERO) || !gte(state.cash, line.upgradeCost)) return { state, result: 'insufficient' }
     const key = dividendKey(region, location)
     const bought = deepFreeze({
       ...state,

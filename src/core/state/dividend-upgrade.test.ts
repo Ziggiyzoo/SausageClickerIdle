@@ -208,6 +208,25 @@ describe('review patches (Story 5.2)', () => {
     }
   })
 
+  it('rejects a purchase while income is zero, because every upgrade would cost nothing', () => {
+    const s = playing(core, { owned: {} })
+    expect(toNumber(core.derive(s, ctx).incomeBeforeEvents)).toBe(0)
+    expect(toNumber(line(s, 0).upgradeCost)).toBe(0)
+    const r = buy(s)
+    expect(r.result).toBe('insufficient')
+    expect(r.state).toBe(s)
+  })
+
+  it('refuses a corrupt level on the played place, or on a key with no record', () => {
+    const played = playing(core, {
+      conquered: [record(0, 0.02), record(1, 0.05), record(2, 0.04)],
+      dividendLevels: { '0.2': -1 },
+    })
+    expect(() => core.derive(played, ctx)).toThrow(StateError)
+    const orphan = playing(core, { dividendLevels: { '9.9': 1.5 } })
+    expect(() => core.derive(orphan, ctx)).toThrow(StateError)
+  })
+
   it('treats a zero step as maxed, so Cash is never spent on an upgrade that adds nothing', () => {
     const flat = createCore(build({ DIVIDEND_STEP: 0 }))
     const s = playing(flat)
