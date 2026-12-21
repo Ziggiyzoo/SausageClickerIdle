@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { fromNumber } from '../big/index.ts'
+import { ZERO, fromNumber, gte, isFinite } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore } from '../index.ts'
@@ -12,7 +12,8 @@ import { restoreRng } from '../rng/index.ts'
 // action that can change income (item and dividend and Franchise buys, clicks, Move on) and of time, with a
 // random rival, Cash and Shares, and checks the win rules after each: a recorded win never precedes the
 // share reaching WIN_THRESHOLD, it never un-sets while the player stays, and running the check again
-// after an action changes nothing.
+// after an action changes nothing. The currencies hold too (Epic 5 retro F14): Cash and Shares are finite and
+// never negative, Shares earned never falls, and the Shares held never exceed what was earned.
 
 const ctx = { entitlements: new Set<string>() }
 const THRESHOLD = 0.9
@@ -136,6 +137,17 @@ describe('winCheck over random play (property, OD4(a))', () => {
             if (moved) expect(state.win).toBeNull()
             // Running the check again changes nothing.
             expect(core.checkWin(state)).toBe(state)
+            // Purchases spend `shares`, never `sharesEarned`, and nothing takes more than is held.
+            for (const [name, value] of [
+              ['cash', state.cash],
+              ['shares', state.shares],
+              ['sharesEarned', state.sharesEarned],
+            ] as const) {
+              expect(isFinite(value), `${name} is finite`).toBe(true)
+              expect(gte(value, ZERO), `${name} is not negative`).toBe(true)
+            }
+            expect(gte(state.sharesEarned, before.sharesEarned), 'sharesEarned never decreases').toBe(true)
+            expect(gte(state.sharesEarned, state.shares), 'sharesEarned is at least shares').toBe(true)
           }
         },
       ),
