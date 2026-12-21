@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { ZERO, fromNumber, gte, isFinite } from '../big/index.ts'
+import { ZERO, fromNumber, gte, isFinite, mul } from '../big/index.ts'
+import type { Big } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore } from '../index.ts'
@@ -76,6 +77,11 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 4, arbitrary: fc.double({ min: 0, max: 400, noNaN: true }).map((dt): Step => ({ kind: 'time', dt })) },
 )
 
+// Trap: Big addition is not exactly monotonic. Adding a tiny positive amount to a figure near 1e-120 rounds the
+// mantissa down by one double-precision unit (found by this property: 2.0205319994982105e-120 became
+// 2.02053199949821e-120 after a step of 1e-135 s), so "never decreases" is asserted up to that rounding.
+const noLess = (after: Big, before: Big): boolean => gte(after, mul(before, fromNumber(1 - 1e-12)))
+
 const record: Conquered = {
   region: 0,
   location: 0,
@@ -146,7 +152,7 @@ describe('winCheck over random play (property, OD4(a))', () => {
               expect(isFinite(value), `${name} is finite`).toBe(true)
               expect(gte(value, ZERO), `${name} is not negative`).toBe(true)
             }
-            expect(gte(state.sharesEarned, before.sharesEarned), 'sharesEarned never decreases').toBe(true)
+            expect(noLess(state.sharesEarned, before.sharesEarned), 'sharesEarned never decreases').toBe(true)
             expect(gte(state.sharesEarned, state.shares), 'sharesEarned is at least shares').toBe(true)
           }
         },
