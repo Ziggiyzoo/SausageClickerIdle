@@ -104,7 +104,7 @@ describe('runOne', () => {
 
   it('spends only on region 1 items and Grill Master', () => {
     const r = runOne(core, PROFILES.active!, 1, { endTime: 3600 })
-    const allowed = new Set(['grill-master', 'bun-tray', 'condiment-station', 'second-griddle', 'tea-urn'])
+    const allowed = new Set(['grill-master', 'bun-tray', 'condiment-station', 'second-griddle', 'tea-urn', 'dividend'])
     for (const id of Object.keys(r.stats.purchases)) expect(allowed.has(id)).toBe(true)
   })
 
@@ -444,7 +444,7 @@ describe('runOne region', () => {
 
   it('buys whatever buy accepts: it takes every item of the region and nothing of another', () => {
     const r = runOne(core, PROFILES.active!, 1)
-    const regionItems = new Set([...core.config.regions[0]!.itemIds, 'grill-master'])
+    const regionItems = new Set([...core.config.regions[0]!.itemIds, 'grill-master', 'dividend'])
     expect(Object.keys(r.stats.purchases).length).toBeGreaterThan(1)
     for (const id of Object.keys(r.stats.purchases)) expect(regionItems.has(id), id).toBe(true)
   })
@@ -502,6 +502,23 @@ describe('runOne dominance', () => {
       const left = r.stats.conquered.filter((c) => c.location < core.config.regions[0]!.locations.length - 1)
       expect(left.length, profile.name).toBe(3)
       for (const c of left) expect(c.secondsHeld, profile.name).toBeCloseTo(held, 6)
+    }
+  })
+
+  // Story 5.2: the dividend stage is the dividend share over locations 2 and 3 of region 1 (D21).
+  it('records one dividend stage per region with a share inside 0 to 1, from the second location to the last', () => {
+    for (const profile of [PROFILES.idle!, PROFILES.active!, PROFILES.activeHeld!]) {
+      const r = runOne(core, profile, 1)
+      const stages = r.stages.filter((s) => s.kind === 'dividend')
+      expect(stages, profile.name).toHaveLength(1)
+      const [stage] = stages
+      const wins = r.stages.filter((s) => s.kind === 'location')
+      expect(stage!.value!, profile.name).toBeGreaterThan(0)
+      expect(stage!.value!, profile.name).toBeLessThan(1)
+      // From arrival at location 2 (the first win's Move on) to the Move on after location 3's win.
+      expect(stage!.reachedAtSec, profile.name).toBeGreaterThanOrEqual(wins[2]!.reachedAtSec)
+      expect(stage!.reachedAtSec - stage!.durationSec, profile.name).toBeGreaterThanOrEqual(wins[0]!.reachedAtSec)
+      expect(stage!.reachedAtSec, profile.name).toBeLessThan(wins[3]!.reachedAtSec)
     }
   })
 

@@ -199,9 +199,12 @@ export const evaluate = (input: {
       )
   // An exit run needs no target group: a profile with none must not pass it vacuously.
   if (input.phaseExit) {
-    for (const s of stageStatus)
+    for (const s of stageStatus) {
+      const groups = stageDefs.find((d) => d.kind === s.kind)?.groups
+      if (groups !== undefined && (group === null || !groups.includes(group))) continue
       if (s.requiredAtPhase1Exit && s.status === 'not-yet-available')
         reasons.push(`stage ${s.kind} is required at the Phase 1 exit and is not-yet-available (H-1)`)
+    }
     // A stall check that had nothing to compare would otherwise pass the exit run unseen: no stage
     // stands behind it, so the stage rule above cannot catch it.
     for (const r of results)

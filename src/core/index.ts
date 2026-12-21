@@ -29,6 +29,7 @@ export { StateError } from './state/error.ts'
 export {
   EVENT_BOUNDARY_KINDS,
   bumpRevision,
+  dividendKey,
   drainOutbox,
   emit,
   initialState,

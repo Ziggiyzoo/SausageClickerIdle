@@ -187,6 +187,7 @@ Recorded 2026-12-16, from the owner.
   summary: Producers for the location, region, dividend and move-on stages, and a real three-location scenario.
   evidence: Their targets are `not-yet-available` and fail only a `--phase-exit` run; Epics 4 and 5 add the producers. Epic 2 retro item 14: income-curve passes now; Bun and Second Griddle compounding (click value x2.68 at level 1000) is for the owner to judge.
   owner: story 5.2
+  resolved: closed by Story 5.2 (2026-12-21): the location and region stages came with Epic 4, the `dividend` producer (D21 window) and the paired `moveOn` stage with Story 5.2, and `scenario.test.ts` runs a three-location mini-config. The Epic 2 retro item 14 judgement is its own entry below.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: `track()` in `sim/run.ts` flags any fall in income, which a timed effect expiring would trigger falsely; and `exercise.ts` assumes the four signature ids and the `huge` tier.
   evidence: Review (edge-case hunter). No timed effects exist yet; the schema already requires the ids. Revisit with the first timed effect (Epic 4 events).
@@ -199,6 +200,7 @@ Recorded 2026-12-16, from the owner.
   summary: The `move-on-delay` run (a second run with `moveOnDelaySeconds` 0 against a wait of `DOMINANCE_TIME_CAP` at each win) is not built.
   evidence: Needs locations to wait at, so it moves to Epics 4 and 5 with the other producers. The target is `not-yet-available` and fails an exit run until then. Deliberate deferral, owner decision on PR 34.
   owner: story 5.2
+  resolved: closed by Story 5.2 (owner decision OD3, 2026-12-21): `activeHeld` is paired with an `active` run of the same seed (`sim/pair.ts`, `cli.ts`) and the `moveOn` stage carries the ratio; about 1.2 on seeds 1 to 5.
 
 ## Deferred from: Story 3.3 (2026-12-16)
 
@@ -220,7 +222,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: Add a `--phase-exit` run to CI once Epics 4 and 5 supply the producers, and decide the `HARNESS_MAX_JUMP` floor and `--max-sim-days` cap.
   evidence: The CI run takes about 2 s at the default horizon, so no wall-clock cap was needed. `--phase-exit` fails today by design (not-yet-available stages).
-  owner: epic 5
+  owner: owner decision
+  evidence (Story 5.2): Story 5.2 supplied the producers; an exit run on the shipped config passes for the four CI profiles (a test runs it). The owner decided on 2026-12-21 (OD4(d)) to keep `--phase-exit` off in CI; switching it on is a change to the workflow arguments, which are the owner's, so the entry is owned by the owner decision (Story 10.8's acceptance criteria do not mention it). The `HARNESS_MAX_JUMP` floor and `--max-sim-days` cap are unchanged (see the Story 3.2 entry).
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: Regenerate `tests/fixtures/reports/phase1.json` whenever the owner accepts a balance change; `compare` only informs.
   evidence: Owner decision: the golden never gates.
@@ -356,7 +359,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: Build the `move-on-delay` measurement with Epic 5: pair an `active` run with an `activeHeld` run for the region time ratio and emit the `moveOn` stage with its `value`; then switch `--phase-exit` on in `scripts/ci-sim-args.mjs` once `dividend` and `moveOn` exist (CI workflow args are the owner's).
   evidence: The region stage now exists, but until dividends pay, waiting cannot finish a run sooner, so the ratio would pass for no reason. An exit run fails on `dividend` and `moveOn` today.
-  owner: story 5.2
+  owner: owner decision
+  resolved: the measurement is closed by Story 5.2 (owner decision OD3). What remains is the second half, switching `--phase-exit` on in `scripts/ci-sim-args.mjs`, which the owner decided on 2026-12-21 (OD4(d)) to keep off until `milestone-1000-reachable` has a producer; owned by the owner decision (CI workflow args are the owner's; Story 10.8's criteria do not mention them).
 - source_spec: same
   summary: The final location's conquered record is made at the win and not refreshed while the player keeps playing, so its dominance is the share score alone.
   evidence: Agent decision, owner to confirm (GDD win/loss assumption). If the owner wants the record to grow with time held, Epic 5 or the end-of-slice story must update it, and `activeHeld` could then measure it.
@@ -511,6 +515,7 @@ Recorded 2026-12-16, from the owner.
   summary: Pin the `dividendShare` sample formula with a unit test on a stubbed `derive`.
   evidence: Review (verification gap). Range, zero-before-conquest and held-versus-quick checks exist, but swapping the denominator would still pass. The PR adds `src/sim/recorder.test.ts` for the `yours`-event case, so the formula is pinned against the event; the stubbed-derive unit test is the part left.
   owner: story 5.2
+  resolved: closed by Story 5.2: `recorder.test.ts` pins the formula on a stubbed `derive` (income before events as the denominator, 0 with no income).
 - source_spec: same
   summary: The save loader must validate every `conquered` record's `startDividendPct` (a number from 0 to 1) and its place, and that region/location pairs are unique (two records for one place would pay twice), so a corrupt save fails at load rather than in `derive`.
   evidence: `derive` throws a `StateError` on a bad percentage as a backstop; a throw in the render path is the wrong place to find a corrupt save.
@@ -519,3 +524,43 @@ Recorded 2026-12-16, from the owner.
   summary: The end dividend share of income after Story 5.1 is idle 0.057 and active 0.058 (activeHeld 0.133), below the GDD's 10 to 40% mid-game band.
   evidence: The `dividend-band` target is not measured yet, so no 5.1 target fails; Story 5.2 builds the target and the dividend upgrades. Recorded so 5.2 sees the starting point before it measures. Any retune is limited to the OD1 constants and is owner-to-confirm.
   owner: story 5.2
+  resolved: closed by Story 5.2 with the OD1 retune of `DIVIDEND_UPGRADE_SECONDS` (120 to 3), `DIVIDEND_UPGRADE_GROWTH` (1.6 to 2) and `DIVIDEND_STEP` (0.01 to 0.02): the band over locations 2 and 3 is 0.103 to 0.108 (idle) and 0.101 to 0.105 (active, baseline) on seeds 1 to 5. The retune is owner-to-confirm (next entry).
+
+## Deferred from: Story 5.2 (2026-12-21)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-2-dividend-upgrades.md`
+  summary: Confirm or replace the OD1 retune: `DIVIDEND_UPGRADE_SECONDS` 120 to 3, `DIVIDEND_UPGRADE_GROWTH` 1.6 to 2, `DIVIDEND_STEP` 0.01 to 0.02 (CAP stays 0.15).
+  evidence: At the GDD values the payback bot never bought an upgrade (payback 120 / 0.01 = 12,000 s), so the band was 0.034 to 0.040 on every profile. The retune puts it at 0.101 to 0.108 and moves region 1 from 10,341 s to 9,283 s (idle seed 1) and from 4,168 s to 3,855 s (active); `first-region-complete` stays inside its bounds. A player pays 3 s of income for +2 points, so upgrades are cheap in play; a dearer price needs a steeper growth or a smaller bot appetite. The band is narrow in the price: at 2 s the active region time drops to about 2,970 s, under the 3,240 s effective floor, because a 12th upgrade in the final location speeds it up; at 6 s the share falls to 0.088. An alternative with more margin, owner's call: `DIVIDEND_CAP` 0.10, `DIVIDEND_STEP` 0.03, `DIVIDEND_UPGRADE_GROWTH` 2.5, `DIVIDEND_UPGRADE_SECONDS` 5 gives 0.111 to 0.119 and region 3,842 s (active).
+  owner: owner decision
+- source_spec: same
+  summary: The save loader must validate `dividendLevels`: every key `region.location` names a place in the config, every value is a non-negative integer, and no level exists for a place with no conquered record.
+  evidence: `derive` reads a level as a number for the price and percentage; a corrupt level (NaN, negative, huge) would give a NaN price or a percentage below its start. `derive` now throws for a level that is not a whole number from 0 up (any stored key, including the played place's and a key with no record), so the loader's job is the key set, the unknown places and an upper bound: a huge whole level such as 1e300 passes, overflows the price and gives a silent `insufficient`.
+  owner: story 7.1
+- source_spec: same
+  summary: A dividend purchase at the final location's record (made at the win, never refreshed, OD2) is refused as `notConquered`, since the record pays nothing to the location the player is in.
+  evidence: Reading of OD2 and the epic's "unconquered location" rule; if the owner wants the upgrade bought in advance (it would pay nothing until a later region), the check in `apply.ts` changes.
+  owner: owner decision
+- source_spec: same
+  summary: `activeHeld` is no longer checked by the income-curve target (finite and non-decreasing income) because its group `held` carries only `move-on-delay`, `stall-ratio` and `no-stall` (OD3).
+  evidence: A non-finite income still stops any run as a harness fault (`findFault`), so only the non-decreasing check is not applied to held runs; `active`, whose run is the same but for the wait, is still checked. Within OD3 (activeHeld is judged only on move-on-delay and the stall rule).
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
+  summary: Epic 2 retro item 14: Bun and Second Griddle compounding (click value x2.68 at level 1000) is for the owner to judge.
+  evidence: Split out of the closed Story 3.2 producers entry so it is not stranded in a resolved entry; income-curve passes.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-2-dividend-upgrades.md`
+  summary: Unpinned details from the Story 5.2 review: `CAP_EPSILON` in `derive`, and the `revision + 1` bump in the payback policy's raised-state fork (a mutant survives).
+  evidence: No shipped value reaches the epsilon; the bump only stops a stale memo, and the policy's choices are the same without it on the shipped config.
+  owner: unassigned
+- source_spec: same
+  summary: A dividend purchase emits the generic `buy` event, so audio and achievement consumers cannot tell it from an item buy.
+  evidence: Raised by the Story 5.2 review; no consumer exists before Epics 8 and 9.
+  owner: epic 8
+- source_spec: same
+  summary: The payback policy runs a full `derive` for each unmaxed dividend line on every decision.
+  evidence: `make unit` takes about 53 s here (1,203 tests) after Story 5.2; the harness is no slower on CI. Re-measure if a run gets slow.
+  owner: unassigned
+- source_spec: same
+  summary: The `HarnessFault` for a profile paired with an unknown profile has no test, and a partner run used only for pairing is not rerun for determinism.
+  evidence: The profile table is static, so the guard cannot be reached from the CLI; the second gap is noted in a comment in `cli.ts`.
+  owner: unassigned

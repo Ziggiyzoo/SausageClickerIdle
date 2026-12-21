@@ -98,6 +98,85 @@ describe('paybackPolicy', () => {
     expect(active(paying)?.item).toBe('bun-tray')
   })
 
+  // Story 5.2: an upgrade competes with the items on payback in seconds of income, the cost over what it adds.
+  describe('dividend upgrades', () => {
+    const record = (location: number, pct: number) => ({
+      region: 0,
+      location,
+      peakShare: 0.96,
+      secondsHeld: 0,
+      dominance: 0,
+      startDividendPct: pct,
+      dominanceBonus: 0,
+    })
+    const playing = (c: ReturnType<typeof createCore>, conquered = [record(0, 0.03)]) =>
+      stateWith(c, { cash: fromNumber(1e15), owned: { 'bun-tray': 30 }, location: 1, conquered, revision: 1 })
+
+    it('chooses the upgrade when it pays back faster than any item, at the line cost', () => {
+      const cheap = createCore(applyOverrides(core.config, { DIVIDEND_UPGRADE_SECONDS: 0.0001 }))
+      const state = playing(cheap)
+      for (const profile of [PROFILES.idle!, PROFILES.active!]) {
+        const choice = createPaybackPolicy(cheap, profile)(state)
+        expect(choice?.dividend).toEqual({ region: 0, location: 0 })
+        expect(choice?.cost).toEqual(cheap.derive(state, { entitlements: new Set() }).dividends[0]!.upgradeCost)
+      }
+    })
+
+    it('prefers an item when the upgrade is dear, and never offers an upgrade for the current location', () => {
+      const dear = createCore(applyOverrides(core.config, { DIVIDEND_UPGRADE_SECONDS: 1e9 }))
+      expect(createPaybackPolicy(dear, PROFILES.idle!)(playing(dear))?.dividend).toBeUndefined()
+      const cheap = createCore(applyOverrides(core.config, { DIVIDEND_UPGRADE_SECONDS: 0.0001 }))
+      const own = playing(cheap, [record(1, 0.03)])
+      expect(createPaybackPolicy(cheap, PROFILES.idle!)(own)?.dividend).toBeUndefined()
+    })
+
+    describe('with two places to upgrade', () => {
+      const cheap = createCore(applyOverrides(core.config, { DIVIDEND_UPGRADE_SECONDS: 0.0001 }))
+      const two = (first: ReturnType<typeof record>, second: ReturnType<typeof record>, levels = {}) =>
+        stateWith(cheap, {
+          cash: fromNumber(1e15),
+          owned: { 'bun-tray': 30 },
+          location: 2,
+          conquered: [first, second],
+          dividendLevels: levels,
+          revision: 1,
+        })
+      const pick = (state: ReturnType<typeof two>) => createPaybackPolicy(cheap, PROFILES.idle!)(state)?.dividend
+
+      it('picks the place with the lower payback: the cheaper one at equal gain', () => {
+        expect(pick(two(record(0, 0.03), record(1, 0.03), { '0.0': 3 }))).toEqual({ region: 0, location: 1 })
+      })
+
+      it('picks the place whose step adds more when the prices are equal (the other is clamped by the cap)', () => {
+        expect(pick(two(record(0, 0.14), record(1, 0.03)))).toEqual({ region: 0, location: 1 })
+      })
+
+      it('leaves a maxed place out whatever its price, and takes the other', () => {
+        expect(pick(two(record(0, 0.15), record(1, 0.03), { '1.1': 0 }))).toEqual({ region: 0, location: 1 })
+        expect(pick(two(record(0, 0.03), record(1, 0.15)))).toEqual({ region: 0, location: 0 })
+      })
+    })
+
+    it('skips an upgrade at the cap', () => {
+      const capped = createCore(
+        applyOverrides(core.config, {
+          DIVIDEND_UPGRADE_SECONDS: 0.0001,
+          DIVIDEND_CAP: 0.03,
+          DIVIDEND_MAX: 0.03,
+          DIVIDEND_MIN: 0.03,
+        }),
+      )
+      expect(createPaybackPolicy(capped, PROFILES.idle!)(playing(capped))?.dividend).toBeUndefined()
+    })
+
+    it('buys upgrades in a run, and the core accepts what the policy picks', () => {
+      const cheap = createCore(applyOverrides(core.config, { DIVIDEND_UPGRADE_SECONDS: 0.5 }))
+      const r = runOne(cheap, PROFILES.active!, 1)
+      expect(r.fault).toBeNull()
+      expect(r.stats.purchases.dividend ?? 0).toBeGreaterThan(0)
+    })
+  })
+
   it('returns the cost of the next level of the chosen item', () => {
     const choice = createPaybackPolicy(core, PROFILES.idle!)(core.initialState(1))
     expect(choice?.item).toBe('bun-tray')

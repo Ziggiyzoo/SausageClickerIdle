@@ -6,6 +6,8 @@ export type Profile = {
   // Seconds after a win, or `dominanceCap` for DOMINANCE_TIME_CAP read from the config, so the
   // held run follows the constant when `--set` overrides it.
   readonly moveOnDelaySeconds: number | 'dominanceCap'
+  // The profile whose run, on the same seed, this one is compared with for the move-on ratio (Story 5.2).
+  readonly pairedWith?: string
 }
 
 export const PROFILES: Readonly<Record<string, Profile>> = {
@@ -13,7 +15,7 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
   active: { name: 'active', clicksPerSecond: 8, moveOnDelaySeconds: 0 },
   // `active` that waits the full dominance time cap at each win: the other end of the delay test
   // (architecture 13.4). Its Move on is late, so the run reaches fewer locations in the same horizon.
-  activeHeld: { name: 'activeHeld', clicksPerSecond: 8, moveOnDelaySeconds: 'dominanceCap' },
+  activeHeld: { name: 'activeHeld', clicksPerSecond: 8, moveOnDelaySeconds: 'dominanceCap', pairedWith: 'active' },
   // The non-paying, ad-free profile: `active` with no ads and no entitlements, so today identical
   // to it. It exists so CI can name it (NFR9); it uses the active targets.
   baseline: { name: 'baseline', clicksPerSecond: 8, moveOnDelaySeconds: 0 },

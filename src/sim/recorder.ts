@@ -1,4 +1,4 @@
-import { ZERO, div, encodeBig, gt, isFinite, lt, toNumber } from '../core/big/index.ts'
+import { ZERO, add, div, encodeBig, fromNumber, gt, isFinite, lt, mul, toNumber } from '../core/big/index.ts'
 import { GRILL_MASTER_ID, drainOutbox } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import { probeFormulas } from './exercise.ts'
@@ -26,6 +26,10 @@ export type CounterSeconds = {
   readonly byId: Record<string, { readonly count: number; readonly mean: number; readonly max: number }>
 }
 
+// How the bot's dividend upgrades are counted in `purchases` (one key, not per place), apart from items so
+// the items formula is not credited for them.
+export const DIVIDEND_PURCHASE = 'dividend'
+
 // Samples sit at powers of 10^(1/SAMPLES_PER_DECADE) seconds, so a 14-day run stays near 100 points.
 const SAMPLES_PER_DECADE = 20
 
@@ -50,6 +54,19 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
   // The location whose win has a stage, and whether the region has one.
   let wonKey: string | null = null
   let regionDone = false
+  // The dividend window (D21): the money earned in every location of a region except its first and last,
+  // as dividend income and total income summed over time. Income before events changes only through an
+  // action (each ends in `track`) or Move on, so the figures at the last `track` held until now.
+  let lastTime = startedAt
+  let lastRegion = live.state.region
+  let lastLocation = live.state.location
+  const initial = core.derive(live.state, ctx)
+  let lastDividend = initial.dividendIncome
+  let lastTotal = initial.incomeBeforeEvents
+  let windowDividend = ZERO
+  let windowTotal = ZERO
+  let windowStart: number | null = null
+  const dividendDone = new Set<number>()
 
   const sample = () => {
     const state = live.state
@@ -92,6 +109,41 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
       }
     }
   }
+  const trackDividendWindow = (state: GameState, derived: ReturnType<Core['derive']>) => {
+    const locations = core.config.regions[lastRegion]?.locations.length ?? 0
+    const first = 1
+    const last = locations - 2
+    if (lastLocation >= first && lastLocation <= last && !dividendDone.has(lastRegion)) {
+      const dt = fromNumber(state.time - lastTime)
+      windowDividend = add(windowDividend, mul(lastDividend, dt))
+      windowTotal = add(windowTotal, mul(lastTotal, dt))
+    }
+    if (state.region === lastRegion && state.location === first && lastLocation < first && windowStart === null)
+      windowStart = state.arrivedAt
+    // A region of fewer than three locations has no window.
+    if (last >= first && lastLocation === last && (state.region !== lastRegion || state.location > last)) {
+      if (!dividendDone.has(lastRegion) && windowStart !== null) {
+        dividendDone.add(lastRegion)
+        const closing = { dividend: windowDividend, total: windowTotal, start: windowStart }
+        windowDividend = ZERO
+        windowTotal = ZERO
+        windowStart = null
+        stages.push({
+          kind: 'dividend',
+          id: `${lastRegion + 1}`,
+          reachedAtSec: state.time,
+          durationSec: state.time - closing.start,
+          ratioToPrevious: null,
+          value: gt(closing.total, ZERO) ? toNumber(div(closing.dividend, closing.total)) : 0,
+        })
+      }
+    }
+    lastTime = state.time
+    lastRegion = state.region
+    lastLocation = state.location
+    lastDividend = derived.dividendIncome
+    lastTotal = derived.incomeBeforeEvents
+  }
   // Milestone events are counted as they are emitted; income is checked after every change.
   // The income-curve check is per location (D25): Move on resets income to 0, and that is not a
   // decrease. It reads income before timed event effects, so an event that cuts income is not a fall.
@@ -99,6 +151,7 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
     drain()
     const state = live.state
     const derived = core.derive(state, ctx)
+    trackDividendWindow(state, derived)
     const income = derived.incomeBeforeEvents
     if (!isFinite(income) || !isFinite(derived.incomePerSecond)) incomeFinite = false
     else if (lt(income, lastIncome)) incomeNonDecreasing = false
@@ -175,7 +228,12 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
   const formulas = (): Formulas => {
     const bought = Object.entries(purchases)
     return {
-      items: { count: bought.filter(([id]) => id !== GRILL_MASTER_ID).reduce((n, [, c]) => n + c, 0), of: 1 },
+      items: {
+        count: bought
+          .filter(([id]) => id !== GRILL_MASTER_ID && id !== DIVIDEND_PURCHASE)
+          .reduce((n, [, c]) => n + c, 0),
+        of: 1,
+      },
       grillMaster: { count: purchases[GRILL_MASTER_ID] ?? 0, of: 1 },
       milestones: { count: milestones, of: 1 },
       ...probeFormulas(core),

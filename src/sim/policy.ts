@@ -1,10 +1,14 @@
 import { ZERO, add, div, fromNumber, gt, isFinite, lt, mul, pow, sub } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
-import { GRILL_MASTER_ID } from '../core/index.ts'
+import { GRILL_MASTER_ID, dividendKey } from '../core/index.ts'
 import type { Core, DeriveContext, GameState } from '../core/index.ts'
 import type { Profile } from './profiles.ts'
 
-export type Choice = { readonly item: string; readonly cost: Big }
+export type Choice = {
+  readonly item: string
+  readonly cost: Big
+  readonly dividend?: { readonly region: number; readonly location: number }
+}
 
 const CTX: DeriveContext = { entitlements: new Set() }
 
@@ -47,6 +51,28 @@ export const createPaybackPolicy = (core: Core, profile: Profile) => {
   return (state: GameState): Choice | null => {
     const now = rate(state)
     let best: { choice: Choice; payback: Big } | null = null
+    for (const line of core.derive(state, CTX).dividends) {
+      if (line.maxed) continue
+      const key = dividendKey(line.region, line.location)
+      const raised = {
+        ...state,
+        dividendLevels: { ...state.dividendLevels, [key]: line.level + 1 },
+        revision: state.revision + 1,
+      }
+      const gain = sub(rate(raised), now)
+      if (!isFinite(gain)) throw new Error(`the income gain from the dividend at ${key} is not finite`)
+      if (!gt(gain, ZERO)) continue
+      const payback = div(line.upgradeCost, gain)
+      if (best === null || lt(payback, best.payback))
+        best = {
+          choice: {
+            item: `dividend:${line.region + 1}.${line.location + 1}`,
+            cost: line.upgradeCost,
+            dividend: { region: line.region, location: line.location },
+          },
+          payback,
+        }
+    }
     for (const id of core.buyable(state)) {
       const level = levelOf(state, id)
       const targets = [level + 1]

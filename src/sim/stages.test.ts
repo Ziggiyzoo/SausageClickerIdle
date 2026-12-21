@@ -10,10 +10,10 @@ import { runOne } from './run.ts'
 // a producer must emit is pinned by a run, not only by hand-made facts.
 const core = createCore(config)
 
-// Kinds with no producer yet. dividend arrives with Epic 5; moveOn is a paired run that only means
-// something once dividends make waiting pay. When one gains a producer this test fails: take the
-// kind out of this list, and the run is then held to the same numeric rule as the others.
-const NO_PRODUCER = ['dividend', 'moveOn']
+// Kinds a single run does not produce. moveOn is the paired held run's (Story 5.2): `cli.test.ts` and
+// `pair.test.ts` pin it. When a single run gains it this test fails: take the kind out of this list, and
+// the run is then held to the same numeric rule as the others.
+const NO_PRODUCER = ['moveOn']
 
 describe.each(['idle', 'active'] as const)('every required stage kind on the shipped config (%s)', (name) => {
   const profile = PROFILES[name]!
@@ -60,7 +60,7 @@ describe.each(['idle', 'active'] as const)('every required stage kind on the shi
   it('gives every target that reads a produced stage a finite measurement, and the stall ratio too', () => {
     const readers = report.targets.filter((t) => t.status !== 'not-yet-available' && t.type !== 'check')
     expect(readers.map((t) => t.id)).toEqual(
-      expect.arrayContaining(['first-location-win', 'first-region-complete', 'stall-ratio']),
+      expect.arrayContaining(['first-location-win', 'first-region-complete', 'stall-ratio', 'dividend-band']),
     )
     for (const t of readers) {
       expect(typeof t.actual, t.id).toBe('number')
@@ -70,11 +70,17 @@ describe.each(['idle', 'active'] as const)('every required stage kind on the shi
     expect(Number.isFinite(income.actual), 'income-curve').toBe(true)
   })
 
+  it('passes the dividend band, the stall rule and the whole verdict (Story 5.2)', () => {
+    const band = report.targets.find((t) => t.id === 'dividend-band')!
+    expect(band.status).toBe('pass')
+    expect(band.actual).toBeGreaterThanOrEqual(0.1)
+    expect(band.actual).toBeLessThanOrEqual(0.4)
+    expect(report.reasons).toEqual([])
+    expect(report.verdict).toBe('pass')
+  })
+
   it('leaves exactly the targets with no producer unmeasured', () => {
-    const expected =
-      name === 'idle'
-        ? ['dividend-band', 'milestone-1000-reachable']
-        : ['dividend-band', 'milestone-1000-reachable', 'move-on-delay']
+    const expected = ['milestone-1000-reachable']
     expect(
       report.targets
         .filter((t) => t.status === 'not-yet-available')

@@ -7,11 +7,13 @@ import type { Overrides } from '../core/config/index.ts'
 import { config as shipped } from '../data/index.ts'
 import { UsageError, parseCompareArgs, parseRunArgs } from './args.ts'
 import { compareReports, parseReports } from './compare.ts'
+import { withMoveOn } from './pair.ts'
 import { findProfile } from './profiles.ts'
 import type { Profile } from './profiles.ts'
 import { buildReport, toMarkdown } from './report.ts'
 import type { Report } from './report.ts'
 import { runOne } from './run.ts'
+import type { RunResult } from './run.ts'
 
 // A fault in the harness or the economy it drives, as opposed to a bad invocation; exit code 3.
 class HarnessFault extends Error {}
@@ -116,9 +118,31 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
   const version = gameVersion()
   const reports: Report[] = []
   const failureLines: string[] = []
-  const makeReport = (profile: Profile, seed: number): Report => {
+  const runChecked = (profile: Profile, seed: number): RunResult => {
     const result = runner(core, profile, seed, { maxSimSeconds: args.maxSimDays * SECONDS_PER_DAY })
     if (result.fault !== null) throw new HarnessFault(`${profile.name} seed ${seed}: ${result.fault}`)
+    return result
+  }
+  // The determinism rerun does not replace it, so a partner run used only for pairing is not rerun.
+  const finished = new Map<string, RunResult>()
+  const partnerOf = (profile: Profile, seed: number): RunResult | null => {
+    if (profile.pairedWith === undefined) return null
+    const partner = findProfile(profile.pairedWith)
+    if (partner === undefined)
+      throw new HarnessFault(`profile ${profile.name} is paired with unknown ${profile.pairedWith}`)
+    const key = `${partner.name}:${seed}`
+    let run = finished.get(key)
+    if (run === undefined) {
+      run = runChecked(partner, seed)
+      finished.set(key, run)
+    }
+    return run
+  }
+  const makeReport = (profile: Profile, seed: number): Report => {
+    let result = runChecked(profile, seed)
+    if (!finished.has(`${profile.name}:${seed}`)) finished.set(`${profile.name}:${seed}`, result)
+    const partner = partnerOf(profile, seed)
+    result = withMoveOn(result, partner)
     const report = buildReport({
       core,
       profile,

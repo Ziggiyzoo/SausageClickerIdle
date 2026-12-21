@@ -1254,6 +1254,16 @@ So that dividends stay worth buying at any scale.
 **Then** dividends are 10 to 40% of total income across every location of a region except its first and last (D21) (values in `data/targets/phase1.ts`) and the run passes
 **And** the stall rule and the Epic 4 targets still pass
 
+**Given** the `move-on-delay` target *(added by the owner on 2026-12-21, OD3)*
+**When** the harness runs the `activeHeld` profile
+**Then** it pairs that run with an `active` run on the same seed, emits the `moveOn` stage with `value` set to the held region 1 time over the `active` region 1 time, and the target is measured
+**And** the `dividend` stage producer measures the dividend share across every location of a region except its first and last (D21)
+**And** `activeHeld` is judged only on the move-on-delay ratio and the stall rule, no longer on the timing targets (a deliberate owner decision, not a weakening of any target), documented in `docs/standards/testing.md`
+
+**Given** CI *(added by the owner on 2026-12-21, OD4(d))*
+**When** it runs the harness
+**Then** `--phase-exit` stays off (owner decision OD4(d)); the entry is owned by the owner decision in `deferred-work.md`
+
 ### Story 5.3: Shares from conquered locations ⚖
 
 As a player,
