@@ -57,6 +57,9 @@ conversation, before implementation starts. Do not invent requirements; ask.
   as one in the PR and does not count as the independent review.
 - When blocked or waiting on a decision, say so in a comment that `@`s the
   owner. Do not leave work silently stalled.
+- Each story PR sets its spec `status` and its `sprint-status.yaml` key to `done` as
+  its last commit before it is marked ready, so the merge leaves no stale status.
+  Retros only check it.
 - Stay inside the story's scope. Anything else becomes a follow-up noted in
   the PR, never folded in.
 - When code changes behaviour, update the PRD, architecture or story file in

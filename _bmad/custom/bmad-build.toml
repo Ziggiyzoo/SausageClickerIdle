@@ -5,6 +5,7 @@ persistent_facts = [
   "file:{project-root}/docs/standards/testing.md",
   "file:{project-root}/docs/standards/security.md",
   "file:{project-root}/docs/standards/failure-paths.md",
+  "Each story PR sets its spec `status` and its `sprint-status.yaml` key to `done` as its last commit before it is marked ready, so the merge leaves no stale status; retros only check it.",
 ]
 # Owner prefers serial work over subagents; BMAD's review layers still run independently.
 implementation_handoff = """
