@@ -3,7 +3,7 @@ title: 'Story 5.1: Conquered locations pay dividends'
 type: 'feature'
 created: '2026-12-21'
 baseline_commit: '952ebcc5ce62f0759e994216da097fe4833c3727'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
