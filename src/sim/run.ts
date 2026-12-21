@@ -36,8 +36,8 @@ export type RunResult = {
       countered: number
       byId: Record<string, number>
       // Seconds from an event's start to the click that countered it, for the countered ones only; null
-      // when none was. The click is read at the end of the harness hop it landed in, so each figure
-      // is late by at most the hop (HARNESS_MAX_JUMP).
+      // when none was. A batch is dated at the end of its step and steps are at most EVENT_SLICE_SECONDS
+      // while a clicking profile can meet an event, so each figure is late by at most that.
       counterSeconds: CounterSeconds
     }
   }

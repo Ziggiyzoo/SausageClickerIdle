@@ -366,9 +366,11 @@ Recorded 2026-12-16, from the owner.
   summary: `stats.events.countered` is required in `src/sim/report.ts` while `REPORT_VERSION` stays at 2, as for `started` (see the Story 4.5 entry above).
   evidence: Low. No stale report file exists outside the golden, which was regenerated; bump the version with the next report-shape change.
   note: owner decision 2026-12-18: bump `REPORT_VERSION` at the next report-shape change, not now (agent/fix/epic-4-owner-answers, 2026-12-18)
+  resolved: bumped to 3 by the Epic 4 post-epic fixes, with `stats.events.counterSeconds` (2026-12-18).
 - source_spec: same
   summary: The harness cannot say how quickly or how readily a player counters an event: the report holds a count, not clicks or seconds to counter.
   evidence: Every event an `active` run meets is countered on the seeds run, so the placeholder `counterFactor` values may make events toothless for a clicker. Owner to judge with the figures in the PR; a seconds-to-counter column is a harness addition for a later story.
+  resolved: Epic 4 post-epic fixes (2026-12-18). The report holds `stats.events.counterSeconds` (version 3) and `counterFactor` is retuned to 80, 220 and 55 so `active` takes at least half of each event's duration to counter it (decision-log D28; owner to confirm).
 
 ## From the Epic 3 retrospective, F20 (recorded 2026-12-18)
 

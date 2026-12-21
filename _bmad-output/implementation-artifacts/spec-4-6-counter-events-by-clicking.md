@@ -118,7 +118,7 @@ Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verif
 7. The core keeps no running total of events countered; the outbox event is the record (Epic 5's counters and Epic 8's achievements consume it).
 8. `REPORT_VERSION` stays at 2 and `countered` is required; it is bumped at the next report-shape change, not now (owner-confirmed 2026-12-18).
 
-Still open for the owner: whether the placeholder `counterFactor` values should be larger, because `active` counters every event it meets (OD1 forbids an agent retuning them).
+Resolved 2026-12-18 (post-epic fixes, `agent/post-epic-4`): the owner answered that the values should be larger so a clicking player is affected, and the batch-counting rule above is confirmed. `counterFactor` is now 80 (fish-friday-rush), 220 (free-mushy-peas) and 55 (rain-shower); the report gained `stats.events.counterSeconds` (report version 3) to measure it. See decision-log D28 for the before and after figures. The owner confirms the numbers in the PR.
 
 ## Verification
 

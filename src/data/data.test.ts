@@ -131,9 +131,9 @@ describe('shipped data', () => {
 
   it('ships the three rival events at the GDD "Rival events" values', () => {
     expect(config.events.map((e) => [e.id, e.target, e.multiplier, e.durationSeconds, e.counterFactor])).toEqual([
-      ['fish-friday-rush', 'rival', 1.5, 30, 0.25],
-      ['free-mushy-peas', 'yours', 0.7, 40, 0.3],
-      ['rain-shower', 'yours', 0.5, 20, 0.15],
+      ['fish-friday-rush', 'rival', 1.5, 30, 80],
+      ['free-mushy-peas', 'yours', 0.7, 40, 220],
+      ['rain-shower', 'yours', 0.5, 20, 55],
     ])
     expect(config.events.map((e) => e.name)).toEqual(['Fish Friday rush', 'Free mushy peas promotion', 'Rain shower'])
     expect(config.balance.EVENT_INTERVAL).toBe(240)

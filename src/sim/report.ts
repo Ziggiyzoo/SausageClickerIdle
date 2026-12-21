@@ -194,7 +194,7 @@ export const toMarkdown = (reports: readonly Report[]): string => {
     '',
     '## Rival events',
     '',
-    "Events that started in each run, how many of them clicks countered (ended early), the seconds from an event's start to the countering click (countered events only; late by at most one harness hop), and the events by type. Seeds change when events start, which changes the whole run.",
+    "Events that started in each run, how many of them clicks countered (ended early), the seconds from an event's start to the countering click (countered events only; late by at most 0.25 s), and the events by type. Seeds change when events start, which changes the whole run.",
     '',
     row([
       'Profile',
