@@ -110,7 +110,7 @@ describe('derive', () => {
 // when derive reads a state field that is not in the key, or when a new GameState field has not
 // been classified here.
 describe('derive memo key covers every state field derive reads', () => {
-  const MEMO_KEY = ['revision', 'owned', 'grillMaster', 'activeEvent']
+  const MEMO_KEY = ['revision', 'owned', 'grillMaster', 'activeEvent', 'conquered', 'region', 'location']
   // Not read by derive: changing any of these must not change what derive returns.
   const NOT_AN_INPUT = [
     'seed',
@@ -126,17 +126,38 @@ describe('derive memo key covers every state field derive reads', () => {
     'debugUsed',
     'outbox',
     // Rival income varies with time, so it lives in core.rival, never in the memoised Derived.
-    'region',
-    'location',
     'arrivedAt',
     // The win record is written by the win check from share; derive never reads it.
     'win',
-    // Plain records for Epic 5 to pay from. When dividends become part of income, derive will read
-    // this and it must move into MEMO_KEY (or be folded into the revision).
-    'conquered',
     // Raised once at the region's last win; derive never reads it.
     'endOfSlice',
   ]
+
+  // Story 5.1: dividends read the list and the player's place. The win check appends the final
+  // location's record without bumping the revision, so the key holds the list by identity.
+  it('serves a fresh result when only the conquered list differs on an unchanged revision', () => {
+    const derive = createDerive(config)
+    const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 }, location: 1 })
+    const record = {
+      region: 0,
+      location: 0,
+      peakShare: 0.96,
+      secondsHeld: 0,
+      dominance: 0,
+      startDividendPct: 0.05,
+      dominanceBonus: 0,
+    }
+    const quiet = derive(base, ctx)
+    const paid = derive(deepFreeze({ ...base, conquered: [record] }), ctx)
+    expect(toNumber(paid.incomePerSecond)).toBeCloseTo(toNumber(quiet.incomePerSecond) * 1.05, 12)
+    // The same list object and revision, a different place: the key must hold `location` and `region`
+    // themselves, for the record is now the current location's own and pays nothing.
+    const list = [record]
+    const here = deepFreeze({ ...base, conquered: list })
+    expect(toNumber(derive(here, ctx).dividendIncome)).toBeGreaterThan(0)
+    expect(toNumber(derive(deepFreeze({ ...here, location: 0 }), ctx).dividendIncome)).toBe(0)
+    expect(toNumber(derive(deepFreeze({ ...here, location: 0, region: 1 }), ctx).dividendIncome)).toBeGreaterThan(0)
+  })
 
   it('every GameState field is either in the key or documented as not an input', () => {
     const fields = Object.keys(initialState(config, 1)).sort()

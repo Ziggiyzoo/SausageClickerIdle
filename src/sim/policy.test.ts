@@ -75,6 +75,29 @@ describe('paybackPolicy', () => {
     }
   })
 
+  it('values an item at what it adds to income with dividends: a conquered location tips a clicker to the item', () => {
+    // Dividends are paid on item income, so they raise an item's gain and leave the click's gain alone.
+    const bare = stateWith(core, { cash: fromNumber(1e9), grillMaster: 60, location: 1, revision: 1 })
+    const paying = {
+      ...bare,
+      revision: 2,
+      conquered: [
+        {
+          region: 0,
+          location: 0,
+          peakShare: 0.96,
+          secondsHeld: 0,
+          dominance: 1,
+          startDividendPct: 1,
+          dominanceBonus: 0,
+        },
+      ],
+    }
+    const active = createPaybackPolicy(core, PROFILES.active!)
+    expect(active(bare)?.item).toBe('grill-master')
+    expect(active(paying)?.item).toBe('bun-tray')
+  })
+
   it('returns the cost of the next level of the chosen item', () => {
     const choice = createPaybackPolicy(core, PROFILES.idle!)(core.initialState(1))
     expect(choice?.item).toBe('bun-tray')
