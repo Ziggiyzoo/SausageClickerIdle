@@ -60,6 +60,10 @@ conversation, before implementation starts. Do not invent requirements; ask.
 - Each story PR sets its spec `status` and its `sprint-status.yaml` key to `done` as
   its last commit before it is marked ready, so the merge leaves no stale status.
   Retros only check it.
+- Every open entry in `_bmad-output/implementation-artifacts/deferred-work.md` carries an
+  `owner:` line naming the story, epic or phase that must read it (`owner: story 7.1`,
+  `owner: epic 5`, `owner: owner decision`, or `owner: unassigned`). New entries add one,
+  and a story build reads the entries owned by its story before it starts.
 - Stay inside the story's scope. Anything else becomes a follow-up noted in
   the PR, never folded in.
 - When code changes behaviour, update the PRD, architecture or story file in
