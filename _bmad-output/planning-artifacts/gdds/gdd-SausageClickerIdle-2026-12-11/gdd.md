@@ -212,7 +212,7 @@ Signature effects are multipliers or rate changes on existing numbers, so the ha
 - Each conquered location pays `dividendPct(location) * currentLocationIncome` as Cash. It appears as its own line (for example "Seaside: £X/s").
 - Percentages across locations **add together and never multiply**.
 - Upgrade cost: `dividendUpgradeCost(location, k) = DIVIDEND_UPGRADE_SECONDS * currentIncomePerSecond * DIVIDEND_UPGRADE_GROWTH^k`, where `k` is the upgrades already bought there. Each upgrade adds `DIVIDEND_STEP` to that location's %, up to `DIVIDEND_CAP`. Costs are priced in seconds of current income, so they stay relevant at any scale.
-- Constants (placeholder): `DIVIDEND_UPGRADE_SECONDS = 120`, `DIVIDEND_UPGRADE_GROWTH = 1.6`, `DIVIDEND_STEP = 0.01`, `DIVIDEND_CAP = 0.15`.
+- Constants (placeholder): `DIVIDEND_UPGRADE_SECONDS = 3`, `DIVIDEND_UPGRADE_GROWTH = 2`, `DIVIDEND_STEP = 0.02`, `DIVIDEND_CAP = 0.15`. Story 5.2 retuned the first three from 120, 1.6 and 0.01 so that the dividend band holds (owner decision OD1, owner to confirm). `currentIncomePerSecond` is the player's total income before events, so a rival event does not reprice an upgrade.
 - Dividends survive location moves and are wiped by dimension prestige.
 
 *Traceability: seed §3.5, §12.5.*
@@ -387,8 +387,8 @@ All values are placeholders and live in the balance config. Constants defined in
 | `ITEM_COST_GROWTH` | 1.07 | Item cost growth per level |
 | `MILESTONE_SMALL` / `MILESTONE_BIG` / `MILESTONE_BIG_GLOBAL` | 1.25 / 3 / 1.02 | Milestone multipliers |
 | `SIG_BUN_GLOBAL` | 1.5 | Bun Tray signature, all income |
-| `DIVIDEND_UPGRADE_SECONDS` / `DIVIDEND_UPGRADE_GROWTH` | 120 / 1.6 | Dividend upgrade price |
-| `DIVIDEND_STEP` / `DIVIDEND_CAP` | 0.01 / 0.15 | Per upgrade and maximum dividend % (the cap is an addition: the seed sets none) |
+| `DIVIDEND_UPGRADE_SECONDS` / `DIVIDEND_UPGRADE_GROWTH` | 3 / 2 | Dividend upgrade price (Story 5.2 retune from 120 / 1.6, owner to confirm; the harness bot never bought at 120) |
+| `DIVIDEND_STEP` / `DIVIDEND_CAP` | 0.02 / 0.15 | Per upgrade and maximum dividend % (the cap is an addition: the seed sets none) |
 | `SHARES_BASE` / `SHARES_TIER_GROWTH` | 0.01 / 3 | Shares per second formula |
 | `DIM_SCALE` / `DIM_REFERENCE` / `DIM_EXPONENT` | 10 / 1000 / 0.5 | Dimension currency formula |
 | `EVENT_INTERVAL` | 120 s (was 240, owner decision 2026-12-21, D29) | Mean gap from the end of one rival event to the start of the next (uniform in 0.5 to 1.5 x this, D26) |
