@@ -2,7 +2,7 @@
 title: 'Epic 5 post-epic fixes'
 type: 'chore'
 created: '2026-12-21'
-status: 'in-review'
+status: 'done'
 baseline_commit: '181a81eb3ff2884999ad0d0906ba46f9a3ed5d68'
 route: 'dispatch'
 review_loop_iteration: 0
