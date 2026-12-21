@@ -65,6 +65,11 @@ export type GameState = {
   // Bumped by anything that changes what derive returns; derive memoises on it.
   readonly revision: number
   readonly cash: Big
+  // Shares held, and every Share ever earned. Both grow in step from the conquered locations' rate; the
+  // Franchise (Story 5.4) spends from `shares` only, so `sharesEarned` is what achievements and the
+  // dimension currency read.
+  readonly shares: Big
+  readonly sharesEarned: Big
   readonly owned: Readonly<Record<string, number>>
   // Grill Master level and counted clicks: plain counts, kept apart from `owned` so item income
   // and the location reset treat them separately.
@@ -124,6 +129,14 @@ export type DividendLine = {
   readonly upgradeCost: Big
 }
 
+// One conquered location's Shares per second, before events. Unlike a dividend line it includes the player's own
+// location's record (the final one's, made at its win), since Shares feed nothing back into income.
+export type ShareLine = {
+  readonly region: number
+  readonly location: number
+  readonly perSecond: Big
+}
+
 export type Derived = {
   readonly incomePerSecond: Big
   readonly clickValue: Big
@@ -136,6 +149,9 @@ export type Derived = {
   // Before events, so a `yours` event does not scale it.
   readonly dividends: readonly DividendLine[]
   readonly dividendIncome: Big
+  // Before events, so no rival event scales them.
+  readonly shares: readonly ShareLine[]
+  readonly sharesPerSecond: Big
   // Scales the bucket's refill rate; effects that raise the cap (later epics) change it.
   readonly clickCapMultiplier: number
   // Signature effects (Story 2.5): neutral 1 until level 1000. Customers (Epic 9), rival events

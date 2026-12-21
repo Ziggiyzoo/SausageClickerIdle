@@ -67,6 +67,8 @@ export const findFault = (core: Core, state: GameState): string | null => {
   const d = core.derive(state, { entitlements: new Set() })
   if (!isFinite(d.incomePerSecond)) return 'income is not finite'
   if (!isFinite(d.clickValue)) return 'click value is not finite'
+  if (!isFinite(state.shares) || !isFinite(state.sharesEarned) || !isFinite(d.sharesPerSecond))
+    return 'shares are not finite'
   if (!Number.isFinite(core.rival.share(state, { entitlements: new Set() }))) return 'share is not finite'
   if (!Number.isFinite(state.clicks)) return `clicks is not finite (${String(state.clicks)})`
   return null

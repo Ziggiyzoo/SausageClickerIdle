@@ -442,7 +442,7 @@ describe('sim cli output', () => {
     expect(r.code).toBe(0)
     const reports = JSON.parse(readFileSync(out, 'utf8')) as Report[]
     expect(reports.map((x) => x.meta.profile)).toEqual(['idle', 'active'])
-    expect(reports[0]!.reportVersion).toBe(4)
+    expect(reports[0]!.reportVersion).toBe(5)
     expect(readFileSync(md, 'utf8')).toContain('# Balance harness report')
     const appended = readFileSync(summary, 'utf8')
     expect(appended.startsWith('existing\n')).toBe(true)

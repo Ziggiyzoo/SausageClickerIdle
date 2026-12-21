@@ -203,9 +203,13 @@ describe('rival income (AC 2)', () => {
   })
 
   it('is not stored: state has no rival field and derive does not carry one', () => {
+    // `shares` is the Shares currency (Story 5.3), not the market share this guards.
+    const marketShare = (allowed: readonly string[]) => (k: string) => /rival|share/i.test(k) && !allowed.includes(k)
     const keys = Object.keys(initialState(config, 1))
-    expect(keys.filter((k) => /rival|share/i.test(k))).toEqual([])
-    expect(Object.keys(derive(initialState(config, 1), ctx)).filter((k) => /rival|share/i.test(k))).toEqual([])
+    expect(keys.filter(marketShare(['shares', 'sharesEarned']))).toEqual([])
+    expect(
+      Object.keys(derive(initialState(config, 1), ctx)).filter(marketShare(['shares', 'sharesPerSecond'])),
+    ).toEqual([])
   })
 })
 

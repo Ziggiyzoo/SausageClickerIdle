@@ -17,6 +17,8 @@ export type Sample = {
   // while a `yours` event runs. The share divides by income before events, so it is not scaled by one.
   readonly dividendIncome: string
   readonly dividendShare: number
+  readonly shares: string
+  readonly sharesPerSecond: string
 }
 
 // How long countered events lasted before their click countered them, over the run and by event type.
@@ -79,6 +81,8 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
       share: core.rival.share(state, ctx),
       dividendIncome: encodeBig(d.dividendIncome),
       dividendShare: gt(d.incomeBeforeEvents, ZERO) ? toNumber(div(d.dividendIncome, d.incomeBeforeEvents)) : 0,
+      shares: encodeBig(state.shares),
+      sharesPerSecond: encodeBig(d.sharesPerSecond),
     })
   }
   const sampleDue = () => {

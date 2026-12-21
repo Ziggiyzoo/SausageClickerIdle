@@ -1,4 +1,4 @@
-import { encodeBig, fromNumber } from '../big/index.ts'
+import { ZERO, encodeBig, fromNumber } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createRng } from '../rng/index.ts'
 import { StateError } from './error.ts'
@@ -16,6 +16,8 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     pending: 0,
     revision: 0,
     cash: fromNumber(config.balance.START_CASH),
+    shares: ZERO,
+    sharesEarned: ZERO,
     owned: {},
     grillMaster: 0,
     clicks: 0,
@@ -70,6 +72,8 @@ export const serializeState = (state: GameState) => ({
   time: state.time,
   pending: state.pending,
   cash: encodeBig(state.cash),
+  shares: encodeBig(state.shares),
+  sharesEarned: encodeBig(state.sharesEarned),
   owned: { ...state.owned },
   grillMaster: state.grillMaster,
   clicks: state.clicks,

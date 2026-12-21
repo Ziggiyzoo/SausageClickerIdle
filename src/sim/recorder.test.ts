@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ZERO, fromNumber, toNumber } from '../core/big/index.ts'
+import { ZERO, decodeBig, fromNumber, toNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import type { GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
@@ -51,6 +51,18 @@ describe('recorder dividend share', () => {
     expect(expected).toBeGreaterThan(0)
     expect(take(busy).dividendShare).toBeCloseTo(expected, 12)
     expect(take(busy).dividendShare).toBeCloseTo(take(quiet).dividendShare, 12)
+  })
+})
+
+describe('recorder Shares (Story 5.3)', () => {
+  it('samples the Shares held from the state and the rate from derive, both encoded', () => {
+    const state = playing({ shares: fromNumber(12.5), sharesEarned: fromNumber(40) })
+    const rec = createRecorder(core, { state }, ctx, 0)
+    rec.sample()
+    const sample = rec.samples[0]!
+    expect(toNumber(decodeBig(sample.shares))).toBe(12.5)
+    expect(toNumber(decodeBig(sample.sharesPerSecond))).toBe(toNumber(core.derive(state, ctx).sharesPerSecond))
+    expect(toNumber(decodeBig(sample.sharesPerSecond))).toBeGreaterThan(0)
   })
 })
 

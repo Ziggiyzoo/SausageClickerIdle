@@ -564,3 +564,30 @@ Recorded 2026-12-16, from the owner.
   summary: The `HarnessFault` for a profile paired with an unknown profile has no test, and a partner run used only for pairing is not rerun for determinism.
   evidence: The profile table is static, so the guard cannot be reached from the CLI; the second gap is noted in a comment in `cli.ts`.
   owner: unassigned
+
+## Deferred from: Story 5.3 (2026-12-21)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-3-shares-from-conquered-locations.md`
+  summary: Confirm the two readings behind the Shares rate: `regionTier` is the 1-based region number (region 1 is tier 1), and the final location's record, made at its win, pays Shares though it pays no dividend (OD2).
+  evidence: The epic leaves `regionTier` undefined and the GDD's Level Types table names region 1's tier as Cart; the GDD's End of content says the final record "pays dividends and Shares" while OD2 removes only the dividend. Phase 1 effect is nil (a run ends at the win; the harness is unchanged), so the owner can change `regionTier` only by re-balancing. If the final location should not pay Shares, `derive` skips its line as it does the dividend: held Shares in the golden would not change, but the last sample's `sharesPerSecond` in every golden report would (idle seed 1 from 0.0402 to 0.0302) and so would the Markdown end-rate column, so the golden is regenerated in that PR. The GDD (End of content) says the final record "pays dividends and Shares", which is the reading built.
+  owner: owner decision
+- source_spec: same
+  summary: The save loader must validate `shares` and `sharesEarned` (decodable `Big`, finite, not negative, `sharesEarned` at least `shares`) and every record's `dominanceBonus` (finite, 0 up to `SHARES_DOMINANCE_MAX`).
+  evidence: `derive` throws a `StateError` for a bonus that is not a finite number from 0 up as a backstop, but it has no upper bound; a hand-edited huge bonus pays a huge rate. Held Shares are not read by `derive`, so a corrupt figure would first show in the UI.
+  owner: story 7.1
+- source_spec: same
+  summary: Story 5.4 spends from `shares` only and must leave `sharesEarned` alone. Its Franchise purchase must also update the report Markdown's Shares section, whose "(they feed no income yet)" wording goes stale, and may extend `compare` (`src/sim/compare.ts`), which reads only end income and end share, so a Shares change between two reports is invisible.
+  evidence: The two fields exist since Story 5.3 and nothing spends or reads them yet. Whether `compare` tracks Shares is not in 5.3's criteria (review question 2).
+  owner: story 5.4
+- source_spec: same
+  summary: Epic 8's total-Shares-earned achievement family and the dimension currency (`sharesEarnedThisDimension`) must read `sharesEarned`, never `shares`.
+  evidence: `shares` falls when 5.4 spends; `sharesEarned` is the monotonic total.
+  owner: epic 8
+- source_spec: same
+  summary: Epic 6's `settleOffline` is a closed-form path separate from `step`; it must credit Shares (and `sharesEarned`) from `Derived.sharesPerSecond` as it credits Cash, or offline play earns Cash and no Shares.
+  evidence: Raised by the Story 5.3 review. Nothing in `core` stops it; the architecture (offline settle, step 2) already says Shares accrue from the conquered locations' yield.
+  owner: story 6.1
+- source_spec: same
+  summary: A stored record's `region` that is not a whole number from 0 up, or a bonus huge enough to overflow the rate, is not refused by `derive`.
+  evidence: Raised by the Story 5.3 review. Only the loader sees a corrupt save; covered by the loader entry above (add the region check, a finite-rate check, an upper bound of `SHARES_DOMINANCE_MAX` on the bonus, and a refusal of duplicate (region, location) records, which `derive` would pay twice, there).
+  owner: story 7.1

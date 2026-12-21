@@ -159,6 +159,8 @@ describe('time advances only through step', () => {
       'region',
       'rng',
       'seed',
+      'shares',
+      'sharesEarned',
       'time',
       'win',
     ])

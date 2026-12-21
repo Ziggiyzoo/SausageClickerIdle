@@ -47,6 +47,7 @@ export type {
   DividendLine,
   GameEvent,
   GameState,
+  ShareLine,
   Win,
 } from './state/types.ts'
 
