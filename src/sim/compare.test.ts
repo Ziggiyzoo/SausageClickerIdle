@@ -67,6 +67,21 @@ describe('compareReports', () => {
     expect(text).toContain('| active | 1 | Franchise levels bought | 0 | 3 | +3 |')
   })
 
+  // Epic 5 retro F4b: the total alone showed +0 for a Handbook level swapped for a Float level.
+  it('shows the Franchise level of each upgrade, so a swap between two shows', () => {
+    const a = make('active', 1)
+    const withLevels = (franchise: Record<string, number>): Report => ({ ...a, stats: { ...a.stats, franchise } })
+    const text = compareReports([withLevels({ 'franchise-handbook': 1 })], [withLevels({ 'float-in-the-till': 1 })])
+    expect(text).toContain('| active | 1 | Franchise levels bought | 1 | 1 | 0 |')
+    expect(text).toContain('| active | 1 | Franchise level of franchise-handbook | 1 | 0 | -1 |')
+    expect(text).toContain('| active | 1 | Franchise level of float-in-the-till | 0 | 1 | +1 |')
+  })
+
+  it('lists no per-upgrade Franchise row when neither report bought one', () => {
+    const a = make('active', 1)
+    expect(compareReports([{ ...a, stats: { ...a.stats, franchise: {} } }], [a])).not.toContain('Franchise level of')
+  })
+
   it('compares a report from before share existed: end share is n/a on that side', () => {
     const a = make('active', 1)
     const old: Report = {

@@ -97,13 +97,18 @@ const endShares = (r: Report, field: 'shares' | 'sharesEarned'): number | null =
   }
 }
 
-const franchiseLevels = (r: Report): number | null => {
+// Levels by upgrade id; null for a report from before the field existed.
+const franchiseById = (r: Report): Record<string, number> | null => {
   const levels = (r.stats as { franchise?: unknown }).franchise
   if (levels === null || typeof levels !== 'object') return null
-  return Object.values(levels as Record<string, unknown>).reduce<number>(
-    (a, n) => a + (typeof n === 'number' ? n : 0),
-    0,
+  return Object.fromEntries(
+    Object.entries(levels as Record<string, unknown>).filter((e): e is [string, number] => typeof e[1] === 'number'),
   )
+}
+
+const franchiseLevels = (r: Report): number | null => {
+  const levels = franchiseById(r)
+  return levels === null ? null : Object.values(levels).reduce((a, n) => a + n, 0)
 }
 
 // Metrics are numbers (with a change) or labels (shown as old -> new when they differ).
@@ -129,6 +134,13 @@ const metrics = (a: Report, b: Report): string[] => {
   numeric('end Shares held', endShares(a, 'shares'), endShares(b, 'shares'))
   numeric('end Shares earned', endShares(a, 'sharesEarned'), endShares(b, 'sharesEarned'))
   numeric('Franchise levels bought', franchiseLevels(a), franchiseLevels(b))
+  // The total alone hides one upgrade traded for another.
+  const byIdA = franchiseById(a)
+  const byIdB = franchiseById(b)
+  const levelOf = (by: Record<string, number> | null, id: string): number | null =>
+    by === null ? null : Object.hasOwn(by, id) ? by[id]! : 0
+  for (const id of [...new Set([...Object.keys(byIdA ?? {}), ...Object.keys(byIdB ?? {})])].sort())
+    numeric(`Franchise level of ${id}`, levelOf(byIdA, id), levelOf(byIdB, id))
   numeric('decisions', a.stats.decisions, b.stats.decisions)
   numeric('clicks', a.stats.clicks, b.stats.clicks)
   // Why a run fails is in the reports; the count shows when it changed without a verdict change.
