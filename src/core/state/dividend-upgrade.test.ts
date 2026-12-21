@@ -218,6 +218,13 @@ describe('review patches (Story 5.2)', () => {
     }
   })
 
+  // The shipped ratio 0.15 / 0.02 is 7.5: the purchase that reaches the cap is level 8, so a floor would refuse it.
+  it('accepts the level that reaches the cap when the cap is not a whole number of steps', () => {
+    const odd = createCore(build({ DIVIDEND_STEP: 0.02, DIVIDEND_CAP: 0.15 }))
+    expect(() => odd.derive(playing(odd, { dividendLevels: { '0.0': 8 } }), ctx)).not.toThrow()
+    expect(() => odd.derive(playing(odd, { dividendLevels: { '0.0': 9 } }), ctx)).toThrow(StateError)
+  })
+
   it('allows only level 0 when a zero step could never raise a percentage', () => {
     const flat = createCore(build({ DIVIDEND_STEP: 0 }))
     expect(() => flat.derive(playing(flat, { dividendLevels: { '0.0': 0 } }), ctx)).not.toThrow()

@@ -369,7 +369,7 @@ action_items:
       the owner-to-confirm comments in franchise.ts and balance.ts, and the deferred-work.md
       owner-decision entries; re-own the two phase 5 entries"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
   - id: "epic-5-retro-item-35-one-fix-branch-franchise-costgrowth-mini"
     epic: 5
@@ -378,7 +378,7 @@ action_items:
       purchase keys, stale report.ts exception in targets.test.ts, currency invariants
       in the win property test"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
   - id: "epic-5-retro-item-36-decide-the-float-in-the-till-design-boun"
     epic: 5
@@ -400,7 +400,7 @@ action_items:
     action: "Split the dividend and Shares lines out of derive before Epic 8 (refactor,
       golden unchanged)"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
   - id: "epic-5-retro-item-39-route-epic-5-consumer-entries-to-their-s"
     epic: 5

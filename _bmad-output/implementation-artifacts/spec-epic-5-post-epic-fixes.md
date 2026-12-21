@@ -2,7 +2,7 @@
 title: 'Epic 5 post-epic fixes'
 type: 'chore'
 created: '2026-12-21'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '181a81eb3ff2884999ad0d0906ba46f9a3ed5d68'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -70,9 +70,34 @@ context: []
 
 ## Implementation Notes
 
+- Commits (one per item, tests first and seen failing unless noted): H1 `2a2c5a3`; F1 `8857afb`; F2a, F2b, F2d `223d47a`; F2c `0d7f8a4`; F2e `6c5a38d`; F2f `111bf2f` and `203ed98`; F3 and F4a `8907319`; F4b `2420566` and `db10365`; F4c `1064845`; deferred-work `00bf1e2`, `d1e37a8`, `5c33438`; F5 `1bbf535`. Review patches follow in a later commit.
+- H2: `CLAUDE.md` has no project-context block and Epic 5 changed no UI framework, big-number library or script name (`git diff 952ebcc b4ab802 -- package.json` is empty), so nothing was edited. H3: there is no `make e2e` (use `npm run test:e2e`; it also runs in `make integration`) and no harness make target (`npm run sim -- --phase 1 ...`; `make migrate seed integration` runs it in CI).
+- F3 guard is gated on the run having completed region 1 (a stage `produced` of `region`): short fixed-window runs in tests and a run that stopped early never owed the dividend or moveOn stage.
+- F4a (unknown-profile fault) and the exact-ratio config test pass before their change, because they pin guards that already held; each was mutation-checked instead (removing the guard fails the test).
+- F5 split derive's loop: the dividend pass now runs before the Shares pass, so a state with two different corrupt records can throw the dividend error where it used to throw the earlier record's bonus error. Both are `StateError`; no existing test pins the order.
+- `sharesEarned` can fall by one double-precision unit in a tiny step (Big rounding): found by the F2f invariant, which allows a relative 1e-12 (deferred entry, owner epic 8).
+- Report shape unchanged: `REPORT_VERSION` stays 6 and the golden is byte-identical (the harness JSON before and after this PR is identical).
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+Reviewers ran as three `general-purpose` subagents, model `sonnet`, effort `high`, none died (Blind Hunter, Edge Case Hunter, Verification Gap with 12 mutants in a throwaway worktree: 9 killed, 3 survived).
+
+| Finding | Verdict | Route | Evidence |
+|---|---|---|---|
+| Stored dividend level bound refuses a save made under another cap or step (BH, EC) | medium | defer | Real, but no save exists before Story 7.1; the loader owns migration. Noted on the 7.1 entry. |
+| `ceil` vs `floor` in the level bound is not pinned (VG) | medium | patch | Added a 0.02 / 0.15 test; a `floor` mutant now fails. |
+| `sharesEarned >= shares` is exact while Big rounding is not monotonic (EC) | low | patch | Now uses the same tolerance. |
+| Counterexample not pinned (BH) | low | patch | Added as a fast-check example. |
+| `findFault` dominance factor untested (VG) | low | patch | Test where only the factor overflows; mutant killed. |
+| Dividend stage needs a region of 3 or more locations; comment says "always" (EC) | low | patch | Comment states it. Shipped region 1 has 4. |
+| New config rules not in the architecture (BH) | low | patch | One sentence added to the Franchise entry in `game-architecture.md`. |
+| `sprint-status` items 34, 35, 38 left open (BH, EC) | low | patch | Set done in this PR; item 37 stays open (owner picks the `--phase-exit` date). |
+| Partner stopped early aborts although it finished region 1 (EC) | false | none | The fix list asks for exactly this refusal; the run is not finished. |
+| Partner-not-listed path untested (BH) | false | none | `--profile activeHeld` alone is that path; the test asserts exit 3. |
+| Per-id compare rows unordered; sort not asserted (VG) | low | none | Cosmetic, deltas correct. |
+| Tolerance 1e-12 wider than the rounding; Shares check only in the harness; unknown-profile test edits the table; no owner on resolved entries; derive error order (BH, EC) | low | none | Accepted: a whole-cost regression still fails (mutant); the harness check is the retro's ask; the table edit is restored in `finally`; resolved entries follow precedent; error order recorded above. |
 
 ## Verification
 

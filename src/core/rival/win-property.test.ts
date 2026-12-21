@@ -153,11 +153,27 @@ describe('winCheck over random play (property, OD4(a))', () => {
               expect(gte(value, ZERO), `${name} is not negative`).toBe(true)
             }
             expect(noLess(state.sharesEarned, before.sharesEarned), 'sharesEarned never decreases').toBe(true)
-            expect(gte(state.sharesEarned, state.shares), 'sharesEarned is at least shares').toBe(true)
+            expect(noLess(state.sharesEarned, state.shares), 'sharesEarned is at least shares').toBe(true)
           }
         },
       ),
-      { numRuns: 300 },
+      {
+        numRuns: 300,
+        // The case that found the Big rounding trap above, pinned so it runs every time.
+        examples: [
+          [
+            1,
+            0,
+            10,
+            2.0205319994982103e-120,
+            0,
+            [
+              { kind: 'time', dt: 1e-135 },
+              { kind: 'time', dt: 0 },
+            ],
+          ],
+        ],
+      },
     )
   })
 

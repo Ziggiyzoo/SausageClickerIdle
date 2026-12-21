@@ -545,6 +545,7 @@ Recorded 2026-12-16, from the owner.
   evidence: `derive` reads a level as a number for the price and percentage; a corrupt level (NaN, negative, huge) would give a NaN price or a percentage below its start. `derive` now throws for a level that is not a whole number from 0 up (any stored key, including the played place's and a key with no record), so the loader's job is the key set, the unknown places and an upper bound: a huge whole level such as 1e300 passes, overflows the price and gives a silent `insufficient`.
   owner: story 7.1
   note: agent/post-epic-5: `derive` now also refuses a level above `ceil(DIVIDEND_CAP / DIVIDEND_STEP)` (0 for a zero step), so the upper bound named here is covered; the loader still owns the key set and the unknown places.
+  note: agent/post-epic-5 review: the `derive` bound comes from the current `DIVIDEND_CAP` and `DIVIDEND_STEP`, so a save made under a different cap or step (for example the Story 5.2 retune, step 0.01 to 0.02) can hold a level above it and make `derive` throw. The loader must migrate or clamp such levels before `derive` runs.
 - source_spec: same
   summary: A dividend purchase at the final location's record (made at the win, never refreshed, OD2) is refused as `notConquered`, since the record pays nothing to the location the player is in.
   evidence: Reading of OD2 and the epic's "unconquered location" rule; if the owner wants the upgrade bought in advance (it would pay nothing until a later region), the check in `apply.ts` changes.

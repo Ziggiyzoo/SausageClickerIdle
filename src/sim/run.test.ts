@@ -231,6 +231,9 @@ describe('runOne market share', () => {
     const huge = createCore(applyOverrides(core.config, { SHARES_TIER_GROWTH: 1e200 }))
     expect(core.config.regions.length).toBeGreaterThan(2)
     expect(findFault(huge, huge.initialState(1))).toMatch(/Shares rate is not finite at region 3/)
+    // Finite at the base (0.01 x 1e150^2 = 1e298) and over double range only with the dominance factor.
+    const bonus = createCore(applyOverrides(core.config, { SHARES_TIER_GROWTH: 1e150, SHARES_DOMINANCE_MAX: 1e20 }))
+    expect(findFault(bonus, bonus.initialState(1))).toMatch(/Shares rate is not finite at region 3/)
     const fine = createCore(applyOverrides(core.config, { SHARES_TIER_GROWTH: 1e100 }))
     expect(findFault(fine, fine.initialState(1))).toBeNull()
   })
