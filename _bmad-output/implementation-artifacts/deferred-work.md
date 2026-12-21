@@ -132,7 +132,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
   summary: `click` and `buy` still derive with an empty `NO_ENTITLEMENTS` set, and `step` and the runtime use constant empty contexts.
   evidence: No story-2.4 criterion or derived value depends on entitlements. Thread the runtime's entitlements through `apply` and `step` with the first story whose derived value reads them (Epic 5 or 9).
-  owner: unassigned
+  owner: story 6.5
+  note: the entitlements part is owned by Story 6.5, owner decision 2026-12-21.
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
   summary: Grill Master Big milestones count towards the global `MILESTONE_BIG_GLOBAL` factor and the factor does not multiply the flat click part.
   evidence: The epic says each Big milestone multiplies "all income"; Grill Master has the same milestone rules but earns no income itself.
@@ -152,7 +153,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md` (F3)
   summary: Entitlements are still not threaded through `apply`, `step` and the runtime; three separate empty contexts remain (`NO_ENTITLEMENTS` in `apply.ts`, `STEP_CONTEXT` in `step.ts`, `DERIVE_CONTEXT` in `runtime.ts`).
   evidence: No story reads entitlements yet, so nothing can disagree. Deferred unchanged. With the first story whose derived value reads them (Epic 5 or 9), pass one context through all three and add a test that `apply` and `derive` agree on cost. The memo-key guard in `derive.test.ts` (F15) already fails if `derive` reads a new state field without a key change; entitlements are keyed by Set identity.
-  owner: unassigned
+  owner: story 6.5
+  note: the entitlements part is owned by Story 6.5, owner decision 2026-12-21; the F11 (outbox order) part stays with the first story that consumes events in order.
 - Done (Epic 1 retro item 6): `tests/e2e/runtime.spec.ts` reads a probe that exists only in the `e2e` Vite mode build; `scripts/smoke.mjs` fails if the probe is in `dist/`. Hidden-tab time is not asserted: a hidden runtime still wakes once a second, so the test checks `attention` instead. The `pageshow` bfcache signal from the Story 1.6 follow-ups remains open.
 - source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 7)
   summary: Gates are not checked on Windows in CI.
@@ -315,7 +317,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: The win check runs with an empty entitlement set in `apply` and `step`, so a future entitlement that changes income could make the recorded win differ from the share the UI derives with the real set.
   evidence: No entitlement changes income today. When one does, pass the real context into `apply` and `step` (as `derive` already takes it) and add a test.
-  owner: unassigned
+  owner: story 6.5
+  note: the entitlements part is owned by Story 6.5, owner decision 2026-12-21.
 - source_spec: same
   summary: Move on does not clear `boundaries`, because none exist; Stories 4.5, 9.1 and 9.3 must drop their own boundary kinds at Move on, never the mini-game cooldown.
   evidence: Recorded in `src/core/state/moveon.ts` and architecture 6.1; each of those stories needs a Move on test for its kind.
@@ -431,7 +434,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-6-counter-events-by-clicking.md`
   summary: The core keeps no running total of events countered; `eventCountered` is raised in the outbox only, which is drained.
   evidence: Epic 5's counters, Epic 7's save payload (`counters`) and Epic 8's Not Today, Chippy and Fry Day Feeling achievements need a persisted count, so the story that first reads it adds a `GameState` field and its save entry.
-  owner: epic 5
+  owner: story 7.1
+  note: re-owned from epic 5, owner decision 2026-12-21: Story 7.1 adds the persisted events-countered count with the save payload (`counters`).
 - source_spec: same
   summary: `stats.events.countered` is required in `src/sim/report.ts` while `REPORT_VERSION` stays at 2, as for `started` (see the Story 4.5 entry above).
   evidence: Low. No stale report file exists outside the golden, which was regenerated; bump the version with the next report-shape change.
