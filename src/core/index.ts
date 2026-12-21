@@ -3,6 +3,7 @@ import type { GameConfig } from './config/index.ts'
 import { createDominance, createEvents, createRival, createWinCheck } from './rival/index.ts'
 import { createApply } from './state/apply.ts'
 import { createDerive } from './state/derive.ts'
+import { createFranchise } from './state/franchise.ts'
 import type { DeriveHooks } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
 import { createMilestones } from './state/milestone.ts'
@@ -13,6 +14,7 @@ import type { GameState } from './state/types.ts'
 
 export {
   ConfigError,
+  FRANCHISE_IDS,
   GRILL_MASTER_ID,
   SIGNATURE_ITEM_IDS,
   SIGNATURE_ITEMS,
@@ -24,6 +26,7 @@ export {
 export type { BalanceConfig, GameConfig } from './config/index.ts'
 
 export { MAX_BATCH } from './state/apply.ts'
+export { SECONDS_PER_MINUTE } from './state/franchise.ts'
 export type { Action, ApplyResult } from './state/apply.ts'
 export { StateError } from './state/error.ts'
 export {
@@ -45,6 +48,7 @@ export type {
   Derived,
   DeriveContext,
   DividendLine,
+  FranchiseLine,
   GameEvent,
   GameState,
   ShareLine,
@@ -76,7 +80,7 @@ export type Core = {
 
 // Validates once; an invalid config is a boot failure, never a silent default (architecture 6.5).
 // `extraHandlers` lets a test register a boundary kind before a story ships one.
-// `hooks` is where the Franchise tree (Epic 5) folds its levels into derived values.
+// `hooks` lets a caller fold more into derived values; the Franchise tree's own are built in.
 // Later stories add settleOffline to this object.
 export const createCore = (
   input: unknown,
@@ -84,7 +88,12 @@ export const createCore = (
   hooks: DeriveHooks = {},
 ): Core => {
   const config = deepFreeze(validateConfig(input))
-  const derive = createDerive(config, hooks)
+  // Sharper Tongs rides the counterStrength hook (Story 4.6); a caller's own hook multiplies on top of it.
+  const franchise = createFranchise(config)
+  const derive = createDerive(config, {
+    ...hooks,
+    counterStrength: (state) => franchise.counterStrength(state) * (hooks.counterStrength?.(state) ?? 1),
+  })
   const rival = createRival(config, derive)
   const dominance = createDominance(config)
   const winCheck = createWinCheck(config, rival, dominance.conquer)

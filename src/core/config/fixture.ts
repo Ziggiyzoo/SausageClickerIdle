@@ -120,6 +120,12 @@ export const tinyConfig = (): GameConfig => ({
       counterFactor: 0.15,
     },
   ],
+  franchise: [
+    { id: 'sharper-tongs', name: 'Sharper Tongs', maxLevel: 10, baseCost: 10, costGrowth: 2.2, effect: 0.2 },
+    { id: 'open-late', name: 'Open Late', maxLevel: 10, baseCost: 15, costGrowth: 2.4, effect: 0.95 },
+    { id: 'float-in-the-till', name: 'Float in the Till', maxLevel: 10, baseCost: 20, costGrowth: 2, effect: 1 },
+    { id: 'franchise-handbook', name: 'Franchise Handbook', maxLevel: 20, baseCost: 50, costGrowth: 2.8, effect: 1.1 },
+  ],
   regions: [
     {
       id: 'village-fete',

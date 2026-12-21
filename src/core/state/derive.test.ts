@@ -117,6 +117,7 @@ describe('derive memo key covers every state field derive reads', () => {
     'activeEvent',
     'conquered',
     'dividendLevels',
+    'franchiseLevels',
     'region',
     'location',
   ]
@@ -126,7 +127,7 @@ describe('derive memo key covers every state field derive reads', () => {
     'time',
     'pending',
     'cash',
-    // Shares accrue in step and feed nothing (Story 5.3); Franchise spending is 5.4's.
+    // Shares accrue in step and feed nothing (Story 5.3); a Franchise purchase spends them and bumps the revision.
     'shares',
     'sharesEarned',
     'clicks',

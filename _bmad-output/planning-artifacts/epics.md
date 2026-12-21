@@ -1325,6 +1325,7 @@ So that my conquests make the business stronger.
 **Given** Float in the Till
 **When** I Move on
 **Then** starting Cash is the configured number of minutes of previous income per level
+**And** previous income is the total income per second (dividend lines included, before rival events) of the location being left, measured at the Move on (owner decision 2026-12-21, OD5)
 
 **Given** Sharper Tongs
 **When** I derive `counterStrength`
@@ -1333,6 +1334,11 @@ So that my conquests make the business stronger.
 **Given** Open Late
 **When** I derive the customer interval
 **Then** its per-level factor is applied (consumed in Epic 9)
+**And** `derive` returns it as a customer-interval factor read from config, with a test; nothing consumes it until Epic 9 (owner decision 2026-12-21, OD5)
+
+**Given** random sequences of actions (buys, clicks, dividend buys, Franchise buys, steps) with random income, rival and cash
+**When** the win check runs after each
+**Then** the recorded win never precedes the share reaching `WIN_THRESHOLD` and never un-sets once recorded (a property test; Epic 4 retro F12, owner decision 2026-12-21, OD4(a))
 
 **Given** the harness policy
 **When** it chooses

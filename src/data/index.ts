@@ -1,6 +1,7 @@
 import type { GameConfig } from '../core/config/index.ts'
 import { balance } from './balance.ts'
 import { events } from './events.ts'
+import { franchise } from './franchise.ts'
 import { items } from './items.ts'
 import { regions } from './regions.ts'
 
@@ -11,4 +12,4 @@ const milestoneTiers = [
   { id: 'huge', every: 1000 },
 ] satisfies GameConfig['milestoneTiers']
 
-export const config = { balance, milestoneTiers, items, regions, events } satisfies GameConfig
+export const config = { balance, milestoneTiers, items, regions, events, franchise } satisfies GameConfig
