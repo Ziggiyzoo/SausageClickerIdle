@@ -99,9 +99,7 @@ export type GameState = {
   // list (owner decision, Story 4.3): Move on keeps it, derive reads it (part of derive's memo key), and a
   // purchase bumps the revision. A place with no entry has level 0. Saved with the run.
   readonly dividendLevels: Readonly<Record<string, number>>
-  // Franchise upgrade levels by id (Story 5.4), bought with `shares`. Move on keeps them; only dimension
-  // prestige (not in Phase 1) wipes them. Derive reads it (part of derive's memo key), a purchase bumps the
-  // revision, and an id with no entry has level 0. Saved with the run.
+  // By id, bought with `shares`. Move on keeps them; only dimension prestige (not in Phase 1) wipes them.
   readonly franchiseLevels: Readonly<Record<string, number>>
   // null when no rival event is running. Read by derive (your income) and core.rival (the rival's),
   // so it is part of derive's memo key. Not saved.
@@ -141,7 +139,6 @@ export type ShareLine = {
   readonly perSecond: Big
 }
 
-// One Franchise upgrade: its level, and what the next level costs in Shares (`baseCost x costGrowth^level`).
 export type FranchiseLine = {
   readonly id: string
   readonly level: number

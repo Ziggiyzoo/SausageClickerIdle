@@ -43,14 +43,13 @@ export const createFranchise = (config: GameConfig) => {
     has: (id: string): boolean => entries.has(id),
     levels,
     lines,
-    // Sharper Tongs: +effect per level on the counter strength. Reads state directly, not derive.
+    // Reads state directly, not derive.
     counterStrength: (state: GameState): number =>
       1 + effect(FRANCHISE_IDS.tongs) * (levels(state).get(FRANCHISE_IDS.tongs) ?? 0),
     handbook: (held: ReadonlyMap<string, number>): number =>
       effect(FRANCHISE_IDS.handbook) ** (held.get(FRANCHISE_IDS.handbook) ?? 0),
     openLate: (held: ReadonlyMap<string, number>): number =>
       effect(FRANCHISE_IDS.openLate) ** (held.get(FRANCHISE_IDS.openLate) ?? 0),
-    // Float in the Till: seconds of previous income handed over at Move on.
     floatSeconds: (state: GameState): number =>
       SECONDS_PER_MINUTE * effect(FRANCHISE_IDS.float) * (levels(state).get(FRANCHISE_IDS.float) ?? 0),
   }

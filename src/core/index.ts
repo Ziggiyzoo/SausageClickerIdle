@@ -88,7 +88,7 @@ export const createCore = (
   hooks: DeriveHooks = {},
 ): Core => {
   const config = deepFreeze(validateConfig(input))
-  // Sharper Tongs rides the counterStrength hook (Story 4.6); a caller's own hook multiplies on top of it.
+  // A caller's counterStrength hook multiplies on top of Sharper Tongs.
   const franchise = createFranchise(config)
   const derive = createDerive(config, {
     ...hooks,

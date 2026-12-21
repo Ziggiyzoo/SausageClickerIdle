@@ -50,13 +50,8 @@ export const createPaybackPolicy = (core: Core, profile: Profile) => {
       ? mul(fromNumber(baseCost(id)), fromNumber(to - from))
       : mul(fromNumber(baseCost(id)), div(sub(pow(growth, to), pow(growth, from)), fromNumber(ITEM_COST_GROWTH - 1)))
 
-  // Franchise upgrades cost Shares, which nothing else spends, so one never waits for Cash and is chosen first
-  // when affordable. Its payback is its cost in Shares over the income it adds per second:
-  // - Franchise Handbook: what one more level adds to `rate`.
-  // - Float in the Till: one level's gift (a minute of income, times its config) spread over LOCATION_MAX_SECONDS,
-  //   and nothing in a region's last location, where there is no Move on to hand it over at.
-  // - Sharper Tongs and Open Late add no income and the bot values them at nothing, so it never buys them.
-  // The lowest payback among the affordable ones wins.
+  // Never waits on Cash: Shares buy nothing else. Float is worth nothing in a region's last location (no
+  // Move on to hand it over at), and Tongs and Open Late are valued at 0, so the bot never buys them.
   const franchiseChoice = (state: GameState, now: Big): Choice | null => {
     const derived = core.derive(state, CTX)
     const moveOnAhead = state.location + 1 < config.regions[state.region]!.locations.length

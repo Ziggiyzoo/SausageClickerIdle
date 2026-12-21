@@ -28,7 +28,6 @@ export type Action =
 // location is not won yet, or it is the region's last (D17). A dividend upgrade is `unknown` for a place
 // outside the config or a payload that is not two integers, `notConquered` for a place that pays no
 // dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while income is 0 (an unpriced upgrade).
-// A Franchise purchase is `unknown` for an id outside the four, `maxed` at its level limit and `insufficient` for Shares short of its cost.
 export type ApplyResult =
   'ok' | 'insufficient' | 'unknown' | 'locked' | 'capped' | 'notConquered' | 'maxed' | MoveOnResult
 
@@ -118,8 +117,7 @@ export const createApply = (
     return { state: winCheck(next, NO_ENTITLEMENTS), result: 'ok' }
   }
 
-  // Spends `shares`, never `sharesEarned`. The cost comes from derive's line, as a dividend's does. Handbook
-  // raises income, so the win check runs; a failed purchase returns the same state object.
+  // Spends `shares`, never `sharesEarned`. The Handbook raises income, so the win check runs.
   const buyFranchise = (state: GameState, id: unknown): { state: GameState; result: ApplyResult } => {
     // Untrusted payload (ASVS 2.2.1): only a string that names one of the four reaches the lookup.
     if (typeof id !== 'string' || !franchise.has(id)) return { state, result: 'unknown' }

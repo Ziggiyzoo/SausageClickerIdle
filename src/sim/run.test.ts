@@ -579,7 +579,8 @@ describe('runOne dominance', () => {
       expect(stage!.reachedAtSec, profile.name).toBeGreaterThanOrEqual(wins[2]!.reachedAtSec)
       expect(stage!.reachedAtSec - stage!.durationSec, profile.name).toBeGreaterThanOrEqual(wins[0]!.reachedAtSec)
       // Equal only when the last location is won on arrival (Float in the Till): the Move on and the win share an instant.
-      if (wins[3]!.durationSec === 0) expect(stage!.reachedAtSec, profile.name).toBeLessThanOrEqual(wins[3]!.reachedAtSec)
+      if (wins[3]!.durationSec === 0)
+        expect(stage!.reachedAtSec, profile.name).toBeLessThanOrEqual(wins[3]!.reachedAtSec)
       else expect(stage!.reachedAtSec, profile.name).toBeLessThan(wins[3]!.reachedAtSec)
     }
   })

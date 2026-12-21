@@ -29,7 +29,6 @@ export type RunResult = {
     formulas: Formulas
     // The locations the bot left, and the region's last from its win.
     conquered: readonly Conquered[]
-    // Franchise levels held at the end, by upgrade id (only those bought).
     franchise: Readonly<Record<string, number>>
     // Rival events that started, in all and by config id, and how many clicks ended early. Seeds change these,
     // nothing else in a report.

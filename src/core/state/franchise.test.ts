@@ -52,7 +52,6 @@ const record = (location: number): Conquered => ({
   dominanceBonus: 0,
 })
 
-// Held Shares and Franchise levels on top of a player with ten Bun Trays.
 const having = (
   shares: number,
   levels: Record<string, number> = {},
