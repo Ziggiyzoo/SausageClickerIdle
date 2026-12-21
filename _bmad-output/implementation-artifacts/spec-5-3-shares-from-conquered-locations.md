@@ -3,7 +3,7 @@ title: 'Story 5.3: Shares from conquered locations'
 type: 'feature'
 created: '2026-12-21'
 baseline_commit: 'e90d33bedd87bd94b54976f032d85f09791663bc'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
