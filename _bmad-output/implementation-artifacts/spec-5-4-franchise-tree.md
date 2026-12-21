@@ -85,7 +85,7 @@ Three independent subagents (Blind Hunter, Edge Case Hunter, Verification Gap) r
 | Finding | Verdict | Route | Evidence |
 |---|---|---|---|
 | `decisionLoop`'s Franchise exemption from the Cash wait untested (VG) | medium | patch | Mutant passed every test. A run test with Shares and no Cash added; the mutant now fails it. |
-| Dividend-stage test relaxed from `<` to `<=` (BH, EC) | medium | patch | Strict again unless the run holds Float in the Till; the deferred entry asks the owner to confirm. |
+| Dividend-stage test relaxed from `<` to `<=` (BH, EC) | medium | patch | Resolve round: equality is allowed only when the last location stage has `durationSec` 0, strict otherwise (a tightening); the deferred entry still asks the owner to confirm. |
 | Effect, limit or cost overflow at the level limit (BH, EC) | low | patch | Real: `1e30 ** 20` reached derive as Infinity. A schema check and tests added. |
 | Effect boundary values unpinned (VG) | low | patch | Tests accept 1, 1, 0 and 0. |
 | Wrong signature named in the `customerIntervalMultiplier` comment (BH) | low | patch | It is Condiment Station's; comment fixed. |
@@ -99,6 +99,10 @@ Three independent subagents (Blind Hunter, Edge Case Hunter, Verification Gap) r
 | Policy reads a missing region; report without `stats.franchise`; Float derives with empty entitlements (EC) | low | none | A corrupt state throws in `derive` first; version 6 always has the field; entitlement threading is story 6.5's (OD4(c)). |
 | Policy claim: Franchise ranked only against itself, Tongs and Open Late never bought (EC) | low | none | Documented in the architecture and a deferred entry. |
 | `typeof id` guard and report `filter` equivalent mutants (VG) | false | none | Equivalent to the code around them. |
+
+## Resolve Round
+
+Review patches 1 to 9 applied test-first (exact-cost purchase test, tightened dividend-stage check, explicit zero Cash, per-kind overflow bound in the schema, comments trimmed, report-version comment, deferred-work owners and the golden effect, the OD5 wording in `epics.md`); findings 10 to 15 are deferred-work entries. Owner-to-confirm questions are in the PR comment. Float cost check: base cost 80 or more (growth 2 to 4) leaves `idle` without the instant win and every target passing, but then no profile buys Float in region 1.
 
 ## Design Notes
 
