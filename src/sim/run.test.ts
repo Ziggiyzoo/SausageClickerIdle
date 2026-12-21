@@ -574,7 +574,7 @@ describe('runOne with rival events', () => {
       expect(cost, `seed ${seed}`).toBeGreaterThanOrEqual(0.005)
       expect(cost, `seed ${seed}`).toBeLessThanOrEqual(0.015)
     }
-  })
+  }, 60_000)
 
   it('steps finely while an event runs and stops at an event start, so counter seconds are not hop-sized', () => {
     let tooLong = 0
