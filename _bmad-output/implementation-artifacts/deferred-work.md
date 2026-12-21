@@ -584,6 +584,10 @@ Recorded 2026-12-16, from the owner.
   summary: A partner run used only for pairing (for example `active` when only `activeHeld` is asked for) is not rerun for determinism.
   evidence: Split from the Story 5.2 entry on the unknown-profile fault; the first run of each listed profile and seed is rerun, and a partner not in the list is not. Noted in a comment in `cli.ts`.
   owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-epic-5-post-epic-fixes.md`
+  summary: `Big` addition is not exactly monotonic: adding a tiny positive amount to a figure near 1e-120 can round it down by one double-precision unit, so `sharesEarned` can fall by about 1e-15 relative in a step. Epic 8's Shares-earned counters and any "never decreases" rule must tolerate that.
+  evidence: Found by the new currency invariants in `win-property.test.ts` (seed -620221180: 2.0205319994982105e-120 became 2.02053199949821e-120 after a step of 1e-135 s); the test now allows a relative 1e-12. It failed once in a `make unit` run and passed on rerun before the cause was found, so TEA test review should look at the property tests' random seeds (fast-check seeds are not fixed).
+  owner: epic 8
 
 ## Deferred from: Story 5.3 (2026-12-21)
 
