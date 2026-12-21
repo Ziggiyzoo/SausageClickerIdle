@@ -16,7 +16,7 @@ import type { StageStatus, TargetResult } from './targets.ts'
 // at the next report-shape change (2026-12-18).
 // 5: each sample carries `shares` and `sharesPerSecond` (Story 5.3), and the Markdown gains a Shares section.
 // 6: each sample carries `sharesEarned` and `stats.franchise` holds the Franchise levels bought (Story 5.4); the Shares
-// section's columns change, and `sharesPerSecond` and `shares` now fall when the bot spends.
+// section's columns change, and `shares` now falls when the bot spends.
 export const REPORT_VERSION = 6
 
 export type Report = {

@@ -297,7 +297,12 @@ export const ConfigSchema = v.pipe(
       const range = effectRange[entry.id]
       if (range !== undefined && !range[0](entry.effect)) addIssue({ message: range[1], path: at('effect') })
       // At the level limit nothing may overflow: a huge effect or limit would reach derive as Infinity or 0.
-      const top = entry.effect ** entry.maxLevel * entry.maxLevel * entry.effect
+      // Tongs and Float add `effect` per level, so their total is linear; Open Late and the Handbook compound it.
+      // Float's total is then scaled to seconds (x60) and by income.
+      const additive = entry.id === FRANCHISE_IDS.tongs || entry.id === FRANCHISE_IDS.float
+      const top = additive
+        ? entry.effect * entry.maxLevel * (entry.id === FRANCHISE_IDS.float ? 60 : 1)
+        : entry.effect ** entry.maxLevel
       if (!Number.isFinite(top) || !Number.isFinite(entry.baseCost * entry.costGrowth ** entry.maxLevel))
         addIssue({ message: 'is too large at maxLevel: the effect or the cost would overflow', path: at('effect') })
       if (entry.id === FRANCHISE_IDS.openLate && entry.effect ** entry.maxLevel === 0)

@@ -149,6 +149,14 @@ describe('the four upgrades come from config (Story 5.4, AC 1)', () => {
     expect(() => createCore(edit('open-late', { costGrowth: 1e30, maxLevel: 20 }))).toThrow(ConfigError)
   })
 
+  it('accepts a large effect on the additive upgrades, whose total is linear in the level', () => {
+    const edit = (id: string, patch: object) =>
+      withFranchise((l) => l.map((f) => (f.id === id ? { ...f, ...patch } : f)))
+    // 1e40 ** 10 overflows, 1e40 x 10 does not.
+    expect(() => createCore(edit('sharper-tongs', { effect: 1e40, maxLevel: 10 }))).not.toThrow()
+    expect(() => createCore(edit('float-in-the-till', { effect: 1e40, maxLevel: 10 }))).not.toThrow()
+  })
+
   it('starts every level at 0', () => {
     expect(core.initialState(1).franchiseLevels).toEqual({})
   })
