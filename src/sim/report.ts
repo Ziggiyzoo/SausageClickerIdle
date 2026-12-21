@@ -1,5 +1,6 @@
 import { targetsFor } from '../data/targets/phase1.ts'
 import type { Bounds } from '../data/targets/phase1.ts'
+import { decodeBig, toNumber } from '../core/big/index.ts'
 import type { Core } from '../core/index.ts'
 import type { Profile } from './profiles.ts'
 import type { RunResult, Sample, Stage } from './run.ts'
@@ -13,7 +14,8 @@ import type { StageStatus, TargetResult } from './targets.ts'
 // that countered it), so the counterFactor retune is measured; the Rival events table gains columns.
 // 4: each sample carries `dividendIncome` and `dividendShare` (Story 5.1), as the owner asked for a bump
 // at the next report-shape change (2026-12-18).
-export const REPORT_VERSION = 4
+// 5: each sample carries `shares` and `sharesPerSecond` (Story 5.3), and the Markdown gains a Shares section.
+export const REPORT_VERSION = 5
 
 export type Report = {
   readonly reportVersion: typeof REPORT_VERSION
@@ -192,6 +194,21 @@ export const toMarkdown = (reports: readonly Report[]): string => {
         fixed(shares(r).length > 0 ? Math.max(...shares(r)) : undefined),
       ]),
     )
+  lines.push(
+    '',
+    '## Shares',
+    '',
+    'Shares held and their rate at the end of each run, from the conquered locations (they feed no income yet); the full series is in the JSON report.',
+    '',
+    row(['Profile', 'Seed', 'End Shares', 'End Shares per second']),
+    row(['---', '---', '---', '---']),
+  )
+  const figure = (encoded: string | undefined) =>
+    encoded === undefined ? 'n/a' : Number(toNumber(decodeBig(encoded)).toPrecision(6))
+  for (const r of reports) {
+    const end = r.samples.at(-1)
+    lines.push(row([r.meta.profile, r.meta.seed, figure(end?.shares), figure(end?.sharesPerSecond)]))
+  }
   lines.push(
     '',
     '## Rival events',

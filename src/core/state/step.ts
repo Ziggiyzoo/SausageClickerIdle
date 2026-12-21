@@ -31,8 +31,18 @@ export const createStep = (
   const advanceTo = (state: GameState, time: number): GameState => {
     const span = time - state.time
     if (span <= 0) return state
-    const earned = mul(derive(state, STEP_CONTEXT).incomePerSecond, fromNumber(span))
-    return { ...state, time, cash: add(state.cash, earned) }
+    const d = derive(state, STEP_CONTEXT)
+    const seconds = fromNumber(span)
+    // Shares ride the same segments as Cash: their rate changes only where a record is added or a
+    // purchase bumps the revision, which are boundaries and actions, so each segment is exact.
+    const gained = mul(d.sharesPerSecond, seconds)
+    return {
+      ...state,
+      time,
+      cash: add(state.cash, mul(d.incomePerSecond, seconds)),
+      shares: add(state.shares, gained),
+      sharesEarned: add(state.sharesEarned, gained),
+    }
   }
 
   // If this throws, the caller's rng bundle may have advanced past state.rng (a handler drew

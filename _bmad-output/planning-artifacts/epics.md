@@ -1290,6 +1290,15 @@ So that I can invest in the Franchise tree.
 **When** it runs
 **Then** Shares over time is in the report and the run passes
 
+**Given** `regionTier` *(Story 5.3 reading, owner to confirm)*
+**When** I derive a record's rate
+**Then** `regionTier` is the 1-based region number, so region 1 has tier 1 and the exponent is the record's 0-based `region`
+**And** the final location's record, made at its win, pays Shares (not a dividend, OD2), since the GDD says it "pays dividends and Shares" and Shares feed nothing back into income
+
+**Given** the harness *(Story 5.3)*
+**When** it writes a report
+**Then** each sample carries `shares` and `sharesPerSecond`, the report is version 5, and a non-finite Shares figure is a harness fault
+
 ### Story 5.4: Franchise tree ⚖
 
 As a player,

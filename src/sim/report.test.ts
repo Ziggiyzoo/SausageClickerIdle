@@ -22,7 +22,7 @@ const report = () =>
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()
-    expect(r.reportVersion).toBe(4)
+    expect(r.reportVersion).toBe(5)
     expect(r.meta).toEqual({
       gameVersion: '0.0.0',
       configHash: core.configHash,
@@ -45,6 +45,26 @@ describe('report', () => {
     expect(md).toContain('active')
     expect(md).toContain(core.configHash)
     expect(md).toMatch(/verdict.*pass/i)
+  })
+
+  it('prints Shares over time: a Shares section with the end Shares and the end rate', () => {
+    const base = report()
+    const last = base.samples[base.samples.length - 1]!
+    const r = {
+      ...base,
+      samples: [...base.samples.slice(0, -1), { ...last, shares: '1.2345678e3', sharesPerSecond: '5e-2' }],
+    }
+    const md = toMarkdown([r])
+    expect(md).toContain('## Shares')
+    expect(md).toMatch(/\| Profile \| Seed \| End Shares \| End Shares per second \|/)
+    expect(md).toContain('| active | 2 | 1234.57 | 0.05 |')
+  })
+
+  it('carries Shares on every sample, as encoded Big strings', () => {
+    for (const s of report().samples) {
+      expect(typeof s.shares).toBe('string')
+      expect(typeof s.sharesPerSecond).toBe('string')
+    }
   })
 
   it('prints share over time: a Market share section with the end share and the highest sampled share', () => {

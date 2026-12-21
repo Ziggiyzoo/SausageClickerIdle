@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fromString, gt } from '../core/big/index.ts'
+import { decodeBig, fromString, gt, toNumber } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
@@ -162,6 +162,28 @@ describe('runOne market share', () => {
     const held = runOne(core, PROFILES.activeHeld!, 1, { endTime: 4000 })
     const end = (r: typeof quick) => r.samples[r.samples.length - 1]!.dividendShare
     expect(end(held)).toBeGreaterThan(end(quick))
+  })
+
+  it('samples Shares over time: none until a location is conquered, then growing at the summed rate', () => {
+    const r = runOne(core, PROFILES.active!, 1, { endTime: 4000 })
+    const num = (x: string) => Number(x)
+    expect(r.samples[0]!.shares).toBe('0e0')
+    expect(r.samples[0]!.sharesPerSecond).toBe('0e0')
+    const first = r.stages.find((s) => s.kind === 'location')!
+    for (const s of r.samples.filter((x) => x.t < first.reachedAtSec)) expect(num(s.shares), `t=${s.t}`).toBe(0)
+    const shares = r.samples.map((s) => toNumber(decodeBig(s.shares)))
+    for (let i = 1; i < shares.length; i++) expect(shares[i]!).toBeGreaterThanOrEqual(shares[i - 1]!)
+    const last = r.samples[r.samples.length - 1]!
+    expect(shares[shares.length - 1]!).toBeGreaterThan(0)
+    // Held at the end is what the rate paid since each conquest: no more than the end rate over the whole run.
+    expect(shares[shares.length - 1]!).toBeLessThanOrEqual(toNumber(decodeBig(last.sharesPerSecond)) * last.t)
+  })
+
+  it('faults when Shares turn non-finite', () => {
+    const state = core.initialState(1)
+    expect(findFault(core, state)).toBeNull()
+    expect(findFault(core, { ...state, shares: fromString('NaN') })).toMatch(/shares/)
+    expect(findFault(withDerive(core, { sharesPerSecond: fromString('NaN') }), state)).toMatch(/shares/)
   })
 
   it('faults when share turns non-finite', () => {

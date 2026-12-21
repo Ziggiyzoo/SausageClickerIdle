@@ -7,7 +7,7 @@ import { deepFreeze } from './freeze.ts'
 import { createMilestones } from './milestone.ts'
 import { createSignatures } from './signature.ts'
 import { dividendKey } from './state.ts'
-import type { Derived, DeriveContext, DividendLine, GameState } from './types.ts'
+import type { Derived, DeriveContext, DividendLine, GameState, ShareLine } from './types.ts'
 
 // Float slack: start + k x step lands a hair under the cap after the last whole step.
 const CAP_EPSILON = 1e-12
@@ -28,6 +28,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
   const bigGlobal = fromNumber(config.balance.MILESTONE_BIG_GLOBAL)
   const { DIVIDEND_CAP, DIVIDEND_STEP, DIVIDEND_UPGRADE_SECONDS } = config.balance
   const upgradeGrowth = fromNumber(config.balance.DIVIDEND_UPGRADE_GROWTH)
+  const { SHARES_BASE, SHARES_TIER_GROWTH } = config.balance
   const cache = new WeakMap<
     ReadonlySet<string>,
     {
@@ -89,6 +90,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     // its win and not refreshed (OD2).
     let dividendIncome: Big = ZERO
     const dividends: Omit<DividendLine, 'upgradeCost'>[] = []
+    let sharesPerSecond: Big = ZERO
+    const shareLines: ShareLine[] = []
     // Every stored level is checked, including the played place's and any key with no record.
     for (const level of Object.values(state.dividendLevels))
       if (!Number.isInteger(level) || level < 0)
@@ -98,6 +101,14 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       // Checked before the skip, so a corrupt record is caught while it is still the current location's.
       if (!Number.isFinite(pct) || pct < 0 || pct > 1)
         throw new StateError(`a dividend percentage must be a number from 0 to 1, got ${String(pct)}`)
+      // Shares first: the played place's record pays them, though not a dividend (below).
+      const bonus = c.dominanceBonus
+      if (!Number.isFinite(bonus) || bonus < 0)
+        throw new StateError(`a dominance bonus must be a finite number from 0 up, got ${String(bonus)}`)
+      // regionTier is the 1-based region number (region 1, the Cart, is tier 1), so the exponent is the 0-based index.
+      const perSecond = fromNumber(SHARES_BASE * SHARES_TIER_GROWTH ** c.region * (1 + bonus))
+      shareLines.push({ region: c.region, location: c.location, perSecond })
+      sharesPerSecond = add(sharesPerSecond, perSecond)
       if (c.region === state.region && c.location === state.location) continue
       const key = dividendKey(c.region, c.location)
       const level = Object.hasOwn(state.dividendLevels, key) ? state.dividendLevels[key]! : 0
@@ -142,6 +153,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       locationIncomeBeforeEvents: locationIncome,
       dividends: lines,
       dividendIncome,
+      shares: shareLines,
+      sharesPerSecond,
       clickValue,
       clickCapMultiplier: 1,
       customerIntervalMultiplier: sig.customerIntervalMultiplier,

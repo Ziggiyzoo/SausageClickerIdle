@@ -126,6 +126,9 @@ describe('derive memo key covers every state field derive reads', () => {
     'time',
     'pending',
     'cash',
+    // Shares accrue in step and feed nothing (Story 5.3); Franchise spending is 5.4's.
+    'shares',
+    'sharesEarned',
     'clicks',
     'clickTokens',
     'clickTokenAt',
