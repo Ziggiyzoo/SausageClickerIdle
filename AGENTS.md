@@ -57,6 +57,15 @@ conversation, before implementation starts. Do not invent requirements; ask.
   as one in the PR and does not count as the independent review.
 - When blocked or waiting on a decision, say so in a comment that `@`s the
   owner. Do not leave work silently stalled.
+- Each story PR sets its spec `status` and its `sprint-status.yaml` key to `done` in
+  a status commit made after the build's own `review` sync and before the PR is marked
+  ready, so the merge leaves no stale status. CI must pass on that commit, and the
+  owner approves after it (the one approval the new-push rule asks for). Retros only
+  check it. This is the one place the rule is stated.
+- Every open entry in `_bmad-output/implementation-artifacts/deferred-work.md` carries an
+  `owner:` line naming the story, epic or phase that must read it (`owner: story 7.1`,
+  `owner: epic 5`, `owner: owner decision`, or `owner: unassigned`). New entries add one,
+  and a story build reads the entries owned by its story before it starts.
 - Stay inside the story's scope. Anything else becomes a follow-up noted in
   the PR, never folded in.
 - When code changes behaviour, update the PRD, architecture or story file in

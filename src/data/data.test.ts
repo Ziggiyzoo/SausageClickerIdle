@@ -136,7 +136,7 @@ describe('shipped data', () => {
       ['rain-shower', 'yours', 0.5, 20, 58],
     ])
     expect(config.events.map((e) => e.name)).toEqual(['Fish Friday rush', 'Free mushy peas promotion', 'Rain shower'])
-    expect(config.balance.EVENT_INTERVAL).toBe(240)
+    expect(config.balance.EVENT_INTERVAL).toBe(120)
   })
 
   it('has region 1 to 3 items and 12 locations', () => {

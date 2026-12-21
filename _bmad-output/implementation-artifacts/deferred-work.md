@@ -8,16 +8,20 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-2-big-number-facade-and-codec.md`
   summary: Prove in a production Vite build that `break_infinity.js` default import is the class, not the namespace.
   evidence: `core/big/library.ts` casts the default import for typing only. Nothing in `src/app` imports core yet, so `npm run build` cannot exercise it; Story 1.7 (runtime) is the first story that bundles core. Add a smoke assertion there.
+  owner: unassigned
 - Decided in the Epic 1 cleanup: NaN is rejected at the input boundaries, not in the `Big` facade. Config validation rejects NaN and Infinity for every number (`v.finite()`, tested for balance, items, locations and overrides) and `decodeBig` never returns NaN. Still to do at the remaining boundaries: `owned` counts when saves load (Story 7.1) and action payloads (Epic 2).
+  resolved: the decision is recorded; the `owned` count check at save load is the Story 7.1 entries below, and action payloads were Epic 2's (agent/fix/epic-4-decisions, 2026-12-21).
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-2-big-number-facade-and-codec.md`
   summary: Contract round-trip for break_eternity.js is epsilon-only and positive-only.
   evidence: break_eternity's `fromMantissaExponent` perturbs the mantissa by an ulp, so exactness cannot be asserted for it. Zero and negatives are covered for the facade in `codec.test.ts` only.
+  owner: unassigned
 
 ## Deferred from: code review of spec-1-3-config-schema-data-modules-and-validation (2026-12-14)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-3-config-schema-data-modules-and-validation.md`
   summary: Add upper bounds to config values.
   evidence: Every range is open-ended above, so a huge cost or rate validates. Pick limits once the harness shows real ranges (Epic 3).
+  owner: unassigned
 - Closed by design in the Epic 1 cleanup: `core/config/fixture.ts` is deliberately not kept equal to `data/balance.ts`, so retuning does not break core tests. Its keys are type-checked and its validity is tested; the fixture comment says so.
 
 ## Deferred from: code review of spec-1-4-seeded-rng-with-named-streams (2026-12-14)
@@ -25,77 +29,99 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-4-seeded-rng-with-named-streams.md`
   summary: Decide how a save from before a new RNG stream was added restores it.
   evidence: `restoreRng` requires exactly the five known streams and throws on a missing or extra one, and the snapshot carries no version. Story 7.1 (save envelope) and 7.3 (migrations) own the policy, for example deriving a missing stream from the seed. Unverified until a stream is added.
+  owner: story 7.1
 
 ## Deferred from: code review of spec-1-5-game-state-and-exact-stepping (2026-12-14)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-5-game-state-and-exact-stepping.md`
   summary: Decide how a handler that reschedules itself at the current time is stopped, and whether `schedule` rejects past times or unregistered kinds.
   evidence: Only `MAX_BOUNDARIES_PER_STEP` bounds it, so a live loop would burn one cap per frame with `pending` never clearing. No real handler exists yet; settle it with the first story that adds a kind (Epic 4 or 9).
+  resolved: Story 4.5 closed it; `core.step` throws when a whole `MAX_BOUNDARIES_PER_STEP` fires with the clock unmoved (agent/fix/epic-4-decisions, 2026-12-21).
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-5-game-state-and-exact-stepping.md`
   summary: Bound or drain the outbox in long runs.
   evidence: `emit` appends without a cap and copies the array; a long offline or harness run with no drain grows it. Story 1.7 (runtime) owns draining; the harness must drain too (Epic 3).
+  resolved: the runtime drains the outbox (Story 1.7) and the harness recorder drains per slice (`src/sim/recorder.ts`) (agent/fix/epic-4-decisions, 2026-12-21).
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-5-game-state-and-exact-stepping.md`
   summary: Write the reader for `serializeState` and validate `owned` counts and ids.
   evidence: `derive` trusts `owned` (negative, fractional or unknown ids give wrong income). Story 7.1 owns the envelope and validation of untrusted saves (ASVS V2.2.1).
+  owner: story 7.1
 
 ## Deferred from: code review of spec-1-6-platform-ports-and-adapters (2026-12-14)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-6-platform-ports-and-adapters.md`
   summary: Add a controllable fake `AdProvider` to `platform/memory`.
   evidence: The memory platform has no `ads`, so a test cannot reach the available, rewarded, dismissed or failed paths. Add it with the first story that consumes ads (Epic 6 or 9).
+  owner: epic 6 or epic 9
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-6-platform-ports-and-adapters.md`
   summary: Test the default browser-global wiring of the web adapters.
   evidence: Every web test injects its dependencies, so a wrong default (wall clock as monotonic, unbound `requestAnimationFrame`) would pass `make unit`. Story 1.7 is the first caller; add a `globalThis`-stub test or a Playwright check there.
+  resolved: the default web wiring is exercised by the shell test in a real browser (Story 1.7, recorded under "From Story 1.7") (agent/fix/epic-4-decisions, 2026-12-21).
 
 ## From Story 1.6 second review
 
 - Done in the Epic 1 cleanup: `cancel` releases the fallback frame timer; `createWebPlatform({ storage })` writes through the injected store. Widen overrides (clock, frames, lifecycle) only when a story needs them.
 - Memory storage hooks to fail `read` and `remove`, with the first load-failure test (1.7 or Epic 7).
+  owner: epic 7
 - Decide whether frame time and `Clock.monotonicNow` share an origin in the fake platform (1.7).
+  resolved: frame time is ignored in favour of `Clock.monotonicNow` (Story 1.7, recorded under "From Story 1.7") (agent/fix/epic-4-decisions, 2026-12-21).
 - bfcache restore signal (`pageshow`) and `persist` retry after denial, if the shell needs them. `pageshow` is still open after the Epic 2 retro fixes.
+  owner: epic 7
 
 ## From Story 1.7
 
 - Resolved here: the outbox is drained by the runtime (`onEvents`); the Vite-bundle check of `core/big` runs through the Playwright shell test; frame time is ignored in favour of `Clock.monotonicNow`; the default web wiring is exercised by the shell test in a real browser.
 - Still open from 1.6: memory storage failure hooks for `read` and `remove` (Epic 7); `pageshow` bfcache signal.
+  resolved: duplicate of the two Story 1.6 second-review bullets above, which carry the owners (agent/fix/epic-4-decisions, 2026-12-21).
 - The `Lifecycle` port cannot report current visibility, so `start()` assumes visible. Add a query if the shell can start in a background tab (Epic 6.2).
+  owner: story 6.2
 - `Action` has one member. Click and buy (Epic 2) widen it, and `apply` then needs the `rng` parameter back if they draw.
+  resolved: `Action` now has click, clickBatch, buy, moveOn and setAttention members (`src/core/state/apply.ts:16`) (agent/fix/epic-4-decisions, 2026-12-21).
 
 ## Deferred from: code review of spec-1-7-runtime-loop-and-store (2026-12-15)
 
 - Done: the owner confirmed the reworded Story 1.7 AC on 2026-12-15.
 - A step that fails mid-tick-loop leaves earlier ticks unpublished and halts the loop; decide how a fatal error reaches the UI (Story 10.1). Events queued by those earlier ticks are never delivered.
+  owner: story 10.1
 - Done in the Epic 1 cleanup: `stop()` publishes pending throttled state (not after a failure).
 - Events emitted while no `onEvents` listener exists are discarded; settle with Story 7.2, the first story to subscribe to `onEvents` (proposed note in `epics.md`; Epic 2 raises events but adds no consumer).
+  owner: story 7.2
 - Done in the Epic 1 cleanup: subscriber and `onEvents` listener errors go to the `reportError` dependency, so `dispatch` no longer throws for an applied action.
 - Done in the Epic 1 cleanup: tests for hide/show from inside a subscriber during a wake, `start()` after `stop()` (drops the gap, assumes visible) and `dispatch` on a stopped runtime (steps to now, applies, schedules nothing); `main.ts` stops the runtime on hot reload.
 - `main.ts`: blank page on boot failure (Story 10.1, per the Epic 1 retro).
+  owner: story 10.1
 - `main.ts` passes `console.error` as `reportError`, so subscriber and listener failures are effectively silent in production until Story 10.1 routes them to the UI.
+  owner: story 10.1
 - Homes in `epics.md`: fatal-error routing, boot failure and silent `reportError` are proposed notes at the end of Story 10.1 (before 10.2); events with no listener is a proposed note at the end of Story 7.2 (before 7.3). Both wait for the owner to confirm. Still without a home: `owned` count validation (Story 7.1) and action payload validation (Epic 2).
+  owner: story 7.1
 
 ## Deferred from: code review of spec-2-1-buy-items-and-earn-cash (2026-12-16)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-1-buy-items-and-earn-cash.md`
   summary: Events raised with no `onEvents` listener are still discarded and the core outbox is only drained by the runtime.
   evidence: Story 2.1 raises `buy` events but the first event consumer is Story 7.2 (`beforeMoveOn` autosave trigger; proposed note in `epics.md`), ahead of audio (Phase 5); decide there whether to buffer.
+  owner: story 7.2
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-1-buy-items-and-earn-cash.md`
   summary: `core.applyResult` has no production caller; the runtime's `dispatch` returns void, so the UI cannot yet see `insufficient` or `unknown`.
   evidence: Epic 10 UI should use `applyResult` or derive affordability from `derive`.
+  owner: epic 10
 
 ## Deferred from: code review of spec-2-2-grill-master-click-item (2026-12-16)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-2-grill-master-click-item.md`
   summary: The `buy` event carries no item id, so audio or UI cannot tell what was bought.
   evidence: `GameEvent` payloads are added by the consuming story (Phase 5 audio); add the id then.
+  owner: phase 5
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-2-grill-master-click-item.md`
   summary: Validate `grillMaster` and `clicks` when saves load.
   evidence: A negative, fractional or NaN level gives a NaN cost; Story 7.1 owns untrusted save validation.
+  owner: story 7.1
 
 ## Deferred from: Story 2.3 (2026-12-16)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-3-core-enforced-click-cap.md`
   summary: Story 7.1 must reset `clickTokenAt` to the loaded `time` and start a full bucket when loading a save.
   evidence: The bucket is not saved; a stale `clickTokenAt` of 0 would only over-fill to `CLICK_BURST`, but should be explicit.
+  owner: story 7.1
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-3-core-enforced-click-cap.md`
   summary: The `clickBatch` window direction (ends at `state.time`) and the 1,000,000 count bound.
   evidence: The epic does not say which side of `state.time` the window lies on.
@@ -106,6 +132,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
   summary: `click` and `buy` still derive with an empty `NO_ENTITLEMENTS` set, and `step` and the runtime use constant empty contexts.
   evidence: No story-2.4 criterion or derived value depends on entitlements. Thread the runtime's entitlements through `apply` and `step` with the first story whose derived value reads them (Epic 5 or 9).
+  owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
   summary: Grill Master Big milestones count towards the global `MILESTONE_BIG_GLOBAL` factor and the factor does not multiply the flat click part.
   evidence: The epic says each Big milestone multiplies "all income"; Grill Master has the same milestone rules but earns no income itself.
@@ -113,6 +140,7 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
   summary: `milestone` events carry no level or tier.
   evidence: Payloads are added by the consuming story (Phase 5 audio).
+  owner: phase 5
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-5-signature-effects-at-level-1000.md`
   summary: Validate that the signature item ids (bun-tray, condiment-station, second-griddle, tea-urn) exist in config, and decide whether SIG_* values need bounds.
@@ -124,13 +152,16 @@
 - source_spec: `_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md` (F3)
   summary: Entitlements are still not threaded through `apply`, `step` and the runtime; three separate empty contexts remain (`NO_ENTITLEMENTS` in `apply.ts`, `STEP_CONTEXT` in `step.ts`, `DERIVE_CONTEXT` in `runtime.ts`).
   evidence: No story reads entitlements yet, so nothing can disagree. Deferred unchanged. With the first story whose derived value reads them (Epic 5 or 9), pass one context through all three and add a test that `apply` and `derive` agree on cost. The memo-key guard in `derive.test.ts` (F15) already fails if `derive` reads a new state field without a key change; entitlements are keyed by Set identity.
+  owner: unassigned
 - Done (Epic 1 retro item 6): `tests/e2e/runtime.spec.ts` reads a probe that exists only in the `e2e` Vite mode build; `scripts/smoke.mjs` fails if the probe is in `dist/`. Hidden-tab time is not asserted: a hidden runtime still wakes once a second, so the test checks `attention` instead. The `pageshow` bfcache signal from the Story 1.6 follow-ups remains open.
 - source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 7)
   summary: Gates are not checked on Windows in CI.
   evidence: Needs a `windows-latest` job in `.github/workflows/ci.yaml`, which agents may not edit. Proposed in the Epic 2 retro fixes PR for the owner.
+  owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 9, remaining)
   summary: A handler that reschedules itself at the current time is still bounded only by `MAX_BOUNDARIES_PER_STEP`.
   evidence: Handler invariants (Epic 1 retro item 9, F15) are now checked in `step`: time, `pending`, boundary order, finite boundary times and no returned boundary earlier than the one handled; tested with fake handlers. Numbering follows the retro document; `sprint-status.yaml` calls this action `epic-1-retro-item-8-...`. `BACKGROUND_MAX_GAP_SECONDS` is homed in Story 6.2's criteria in `epics.md`, so no code waits on it here. The self-rescheduling handler waits for the first boundary kind (Epic 4); see the Story 1.5 entry.
+  resolved: Story 4.5 added the first boundary kind and the unmoved-clock guard in `core.step` (agent/fix/epic-4-decisions, 2026-12-21).
 - Done (Epic 1 retro item 5): the Story 1.7 open items (fatal-error routing, blank page on boot failure, silent `console.error`, events discarded with no listener) are noted in `epics.md` under Stories 10.1 and 7.2 as proposed carries, for the owner to confirm. Still open in their stories: `owned` count validation (Story 7.1), action payload validation (Epic 2).
 
 ## Owner decisions, Epic 2 retro
@@ -143,121 +174,152 @@ Recorded 2026-12-16, from the owner.
   - Story 2.4: Grill Master's Big milestones count towards the global income factor; the global factor does not multiply the flat click part; a level-1000 buy emits a `milestone` event with no extra multiplier; click and buy keep the empty-entitlements context for now.
   - Story 2.5: signature effects apply once at level 1000 or more; the threshold is read from the `huge` tier's `every`; `counterStrength` is a multiplier starting at 1 and Epic 4 supplies the base; "doubled" and "halved" are config multipliers; Bun Tray's bonus reaches the click income share but not the flat click part (Bun and Second Griddle compound; watch it in Epic 3).
 - F11 (outbox not sorted by time) and F3 (threading entitlements through `apply`, `step` and the runtime) are deliberately deferred. Decide F11 at the first story that consumes events in order, and F3 at the first story that reads entitlements.
+  owner: unassigned
 
 ## Deferred from: Story 3.2 (2026-12-16)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: A floor for `HARNESS_MAX_JUMP`, or a wall-clock budget for a run, and a floor for `ITEM_COST_GROWTH` near 1 (bundle-cost precision).
   evidence: A tiny `HARNESS_MAX_JUMP` or a huge horizon now ends in a decision-limit fault (exit 3) rather than hanging, but the limit is in decisions, not seconds. Decide the floors with Story 3.4 when CI sets a time budget.
+  owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: Producers for the location, region, dividend and move-on stages, and a real three-location scenario.
   evidence: Their targets are `not-yet-available` and fail only a `--phase-exit` run; Epics 4 and 5 add the producers. Epic 2 retro item 14: income-curve passes now; Bun and Second Griddle compounding (click value x2.68 at level 1000) is for the owner to judge.
+  owner: epic 5
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: `track()` in `sim/run.ts` flags any fall in income, which a timed effect expiring would trigger falsely; and `exercise.ts` assumes the four signature ids and the `huge` tier.
   evidence: Review (edge-case hunter). No timed effects exist yet; the schema already requires the ids. Revisit with the first timed effect (Epic 4 events).
+  resolved: closed by Story 4.5; the income-curve check reads income before event effects (agent/fix/epic-4-decisions, 2026-12-21).
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: Review of PR 34, deferred. (a) The non-decreasing income check has no epsilon and no allowance for a timed effect expiring. (b) A run that stopped early still gets an `incomeCurve` stage: moot, since any early stop now fails the run (Story 3.1 owner decision), so the stage cannot turn a stopped run into a pass. (c) `no-stall` is close to vacuous at the default `--max-sim-days`. (d) `ratioToPrevious` is always null: populate it or drop it. (e) A profile with no target group (`longRun`) passes silently outside an exit run.
   evidence: (a) revisits with the first timed effect (Epic 4 events), (b) is closed; (c) when Story 3.4 sets a CI cap; (d) when the location stories give stages a comparable predecessor; (e) intended until later regions give `longRun` targets, and an exit run already fails it.
+  owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: The `move-on-delay` run (a second run with `moveOnDelaySeconds` 0 against a wait of `DOMINANCE_TIME_CAP` at each win) is not built.
   evidence: Needs locations to wait at, so it moves to Epics 4 and 5 with the other producers. The target is `not-yet-available` and fails an exit run until then. Deliberate deferral, owner decision on PR 34.
+  owner: epic 5
 
 ## Deferred from: Story 3.3 (2026-12-16)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Wire `debugUsed` through the save loader and diagnostics, enable offline skip and reset `highWater`.
   evidence: Stories 6.x and 7.x provide `settleOffline`, `highWater`, the loader and diagnostics; the panel shows those controls disabled until then. An older save without `debugUsed` must load as false (Story 7.1).
+  owner: story 7.1
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Run axe-core through Playwright on the panel and the app.
   evidence: The accessibility standard names axe-core in CI but it is not a dependency; adding one needs the owner's approval.
+  owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: `skip` bumps `revision` twice (marking, then the step).
   evidence: Harmless; revision only needs to change.
+  owner: unassigned
 
 ## Deferred from: Story 3.4 (2026-12-16)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: Add a `--phase-exit` run to CI once Epics 4 and 5 supply the producers, and decide the `HARNESS_MAX_JUMP` floor and `--max-sim-days` cap.
   evidence: The CI run takes about 2 s at the default horizon, so no wall-clock cap was needed. `--phase-exit` fails today by design (not-yet-available stages).
+  owner: epic 5
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: Regenerate `tests/fixtures/reports/phase1.json` whenever the owner accepts a balance change; `compare` only informs.
   evidence: Owner decision: the golden never gates.
+  owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: Serve `dist/` with the `_headers` CSP in Playwright and smoke, and fail on `securitypolicyviolation`.
   evidence: Do it in the story that adopts the file (review item 4).
+  owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: `_headers` extras: Permissions-Policy, upgrade-insecure-requests, HSTS preload, CSP reporting, tighter Referrer-Policy regex.
   evidence: Owner decision: all stay deferred until the host is chosen (review item 5).
+  owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: Write the compare output to `GITHUB_STEP_SUMMARY`.
   evidence: Review item 8; information only.
+  owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: Structural test that the `baseline` profile equals `active` minus ads and entitlements.
   evidence: Review item 10.
+  owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: `integration`'s final line loses the 1/2/3 distinction between failing steps.
   evidence: Consider a closing stderr line naming the failing steps. Review of the PR 36 fix round.
+  owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: The proposed `_headers` CSP is only regex-checked.
   evidence: A runtime check, an `includeSubDomains` assertion and a check that the headers are indented under `/*` stay deferred with the host decision. Review of the PR 36 fix round.
+  owner: owner decision
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Review of PR 35, deferred. (a) `check-release-bundle.mjs` registers signal handlers that cannot run during `spawnSync`; use async spawn so an interrupted run cleans its temp folder. (b) On Windows a temp path with spaces is unquoted in `--outDir` under `shell: true`. (c) `mountDebugPanel` returns early on hot reload and keeps the old runtime. (d) Manual accessibility pass: status re-announcement, 44 px radio targets vertical only, radio `checked` without `onChange`, contrast. (e) Tests: parser edge cases (`1e999`, `1e-3`, `5.`, `+5`), the grantCash "too large" path, the no-argument script path. (f) `debugUsed` is lost on reload until Story 7.1 (owner accepted).
   evidence: (a) and (b) matter only for an interrupted run or a Windows path with spaces; the handler comment now says so. (c) is dev-only. (d) needs a human with a screen reader; axe-core remains the open owner question. (e) low risk, covered indirectly. Also: `MAX_DEBUG_SKIP_SECONDS` must be re-checked against `MAX_PENDING_PASSES` when Epic 4 adds recurring boundaries.
+  owner: owner decision
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: Review of PR 34, deferred by owner decision. (a) An exit run can pass with `stall-ratio` unmeasurable (fewer than two comparable stages). (b) No test pins the stage shape a future producer must emit.
   evidence: (a) Epic 4 should fail an exit run when the stall ratio could not be measured. (b) Epic 4 adds a run-level test that each required stage kind yields a numeric measurement. No code now.
+  owner: unassigned
 
 ## Story 3.1 review fixes (PR 33)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-1-harness-cli-over-the-real-core.md` (review item 14)
   summary: A zero-income early stop ignores pending boundaries.
   evidence: Revisit when producers (customers, rival events) land.
+  resolved: Story 4.5 closed it as needing no change, because an event scales income and cannot lift it from zero (agent/fix/epic-4-decisions, 2026-12-21).
 - source_spec: same (item 15)
   summary: The closing loop has no backstop if `core.step` stops advancing time.
   evidence: Add a guard when a handler can reschedule at the current time (Epic 4).
+  resolved: Story 4.5 closed it; the harness closing loop throws after `MAX_PENDING_PASSES` (100) hops that do not clear pending time (`src/sim/driver.ts:17`) (agent/fix/epic-4-decisions, 2026-12-21).
 - source_spec: same (item 16)
   summary: The active-profile wait floor `1/clicksPerSecond` can delay a purchase by up to one click interval.
   evidence: Documented in architecture 13.2; no code change.
+  owner: unassigned
 - source_spec: same (item 17)
   summary: Smaller gaps. The determinism check is weak until the bot draws from the RNG; the policy rebuilds the next-level cost instead of using `derive`; `meta.node` is the full version string; the `--max-sim-days` unknown-flag message; no `toMarkdown([])` test; `report.test.ts` hard-codes the column count 11.
   evidence: Low risk; pick up in Story 3.2.
+  owner: unassigned
 
 ## Epic 3 code review
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-debug-grant-e2e-check.md`
   summary: `src/sim/run.ts:160` calls `core.apply(buy)` without the runtime's `finishPending` step (`src/runtime/runtime.ts:185`, called before `core.apply` in `dispatch`, line 198), so once `state.pending > 0` the harness models a different clock than the runtime.
   evidence: Only boundaries (customers, events) can leave `state.pending > 0` and none exist until Epic 4. The Epic 4 story that introduces boundaries must add a criterion for it, next to the F8/F9 criteria in `_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md` (PR #37).
+  resolved: Story 4.5 closed it; the harness finishes carried `pending` time before every action (`src/sim/driver.ts:34`) (agent/fix/epic-4-decisions, 2026-12-21).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-rival-income-and-market-share.md`
   summary: Story 7.1's save reader must default `region`, `location` and `arrivedAt` (0, 0, 0 or the loaded time) for saves that lack them.
   evidence: `serializeState` now writes the three fields; no loader or save version exists yet, so an older save would restore them as undefined and `core.rival.income` would throw.
   Also validate on load: range-check `region` and `location` against `config.regions` and check `arrivedAt` is finite (ASVS 2.2.1), or the first `core.rival.share` call throws.
+  owner: story 7.1
 
 ## Deferred from: code review of spec-4-1-rival-income-and-market-share (2026-12-18)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-rival-income-and-market-share.md`
   summary: `locationAt` in `src/core/rival/rival.ts` throws for any region at or beyond `config.regions.length`, while architecture section 6.1 treats generated regions as pure functions of the index and the `base` comment cites 14^1000.
   evidence: Story 4.1 needs only the configured regions. The story that generates regions must extend `locationAt`, or its comment must say it throws by design.
+  owner: phase 2
 - source_spec: same
   summary: `tests/fixtures/reports/phase1.json` stores raw `share` doubles that depend on `Math.expm1` and `Math.pow`, so a Node upgrade through the `maintain` skill could break the golden without a behaviour change.
   evidence: The spec accepted this and the golden is pinned to the CI Node build. If an upgrade breaks it, round `share` in the sample or compare it with a tolerance in the golden check (a test change, not a target change).
+  owner: unassigned
 - source_spec: same
   summary: The spec cites `/tmp/4-1/red.txt` as red-run evidence (lines 5 and 84), and that file will not outlast the session.
   evidence: The PR body lists the failing test names instead; the spec lines can be reworded when the spec is next edited.
+  owner: unassigned
 
 ## Deferred from: code review of spec-4-2-win-a-location-and-move-on (2026-12-18)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-2-win-a-location-and-move-on.md`
   summary: `beforeMoveOn` is emitted on the state Move on returns, so a consumer draining the outbox sees the post-move state, not the won one an autosave "before Move on" would want to keep.
   evidence: Unverified, medium if real. Epic 7 can save the state it passed to `apply` when it sees the event; settle it in Story 7.x (autosave) or change the event to carry what it needs.
+  owner: story 7.2
 - source_spec: same
   summary: The win check runs with an empty entitlement set in `apply` and `step`, so a future entitlement that changes income could make the recorded win differ from the share the UI derives with the real set.
   evidence: No entitlement changes income today. When one does, pass the real context into `apply` and `step` (as `derive` already takes it) and add a test.
+  owner: unassigned
 - source_spec: same
   summary: Move on does not clear `boundaries`, because none exist; Stories 4.5, 9.1 and 9.3 must drop their own boundary kinds at Move on, never the mini-game cooldown.
   evidence: Recorded in `src/core/state/moveon.ts` and architecture 6.1; each of those stories needs a Move on test for its kind.
+  owner: story 9.1 and story 9.3
 - source_spec: same
   summary: `src/core/rival/win.test.ts` asserts that `boundaries` survive Move on, which will fail correctly once Stories 4.5, 9.1 and 9.3 clear their own kinds.
   evidence: Low. Those stories should change that test to use a stand-in kind that is kept, or update it with their own Move on tests; the trap is noted in `src/core/state/moveon.ts`.
@@ -288,9 +350,11 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-4-region-1-progression-and-end-of-slice.md`
   summary: Story 7.1's save reader must default `endOfSlice` to false for a save that lacks it, and check that a save with `endOfSlice` has `win` set and a conquered record for the final location.
   evidence: `serializeState` now writes `endOfSlice`; no loader or save version exists. The win check leaves a state with `endOfSlice` and no `win` alone (no event, no record), so an inconsistent save is not repaired by play.
+  owner: story 7.1
 - source_spec: same
   summary: Build the `move-on-delay` measurement with Epic 5: pair an `active` run with an `activeHeld` run for the region time ratio and emit the `moveOn` stage with its `value`; then switch `--phase-exit` on in `scripts/ci-sim-args.mjs` once `dividend` and `moveOn` exist (CI workflow args are the owner's).
   evidence: The region stage now exists, but until dividends pay, waiting cannot finish a run sooner, so the ratio would pass for no reason. An exit run fails on `dividend` and `moveOn` today.
+  owner: epic 5
 - source_spec: same
   summary: The final location's conquered record is made at the win and not refreshed while the player keeps playing, so its dominance is the share score alone.
   evidence: Agent decision, owner to confirm (GDD win/loss assumption). If the owner wants the record to grow with time held, Epic 5 or the end-of-slice story must update it, and `activeHeld` could then measure it.
@@ -326,6 +390,7 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: Outbox consumers that switch on event type (`src/core/state/types.ts`) may ignore the new `regionComplete` event. Each consumer story (UI, achievements, audio) must handle or ignore it deliberately.
   evidence: Low. No consumer reacts to it yet.
+  owner: unassigned
 
 ## Deferred from: Story 4.5 (2026-12-18)
 
@@ -343,12 +408,15 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: Story 7.1's loader should expect saves with no event boundaries (`serializeState` filters `eventStart` and `eventEnd`) and rely on the next `step` to schedule a fresh gap once `attention` is on.
   evidence: Nothing loads saves yet.
+  owner: story 7.1
 - source_spec: same
   summary: No outbox event marks the end of an event; `eventStart` carries the config `id`, but a UI or audio consumer learns of the end only by reading `state.activeEvent`.
   evidence: Story 4.6 raises `eventCountered`; add an end event there or with Epic 10's event banner if one is needed. Outbox order is not relied on (F11 stays open).
+  owner: story 10.2
 - source_spec: same
   summary: The event types and the Tea Urn scaling use the empty entitlement set (`derive(state, CONTEXT)` in `core/rival/events.ts`).
   evidence: Matches `step`, `apply` and the runtime today; it moves with the entitlement threading item (F3) when an entitlement changes event duration or impact.
+  owner: unassigned
 
 ## Deferred from: code review of spec-4-5-rival-events (2026-12-18)
 
@@ -363,6 +431,7 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-6-counter-events-by-clicking.md`
   summary: The core keeps no running total of events countered; `eventCountered` is raised in the outbox only, which is drained.
   evidence: Epic 5's counters, Epic 7's save payload (`counters`) and Epic 8's Not Today, Chippy and Fry Day Feeling achievements need a persisted count, so the story that first reads it adds a `GameState` field and its save entry.
+  owner: epic 5
 - source_spec: same
   summary: `stats.events.countered` is required in `src/sim/report.ts` while `REPORT_VERSION` stays at 2, as for `started` (see the Story 4.5 entry above).
   evidence: Low. No stale report file exists outside the golden, which was regenerated; bump the version with the next report-shape change.
@@ -371,34 +440,64 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: The harness cannot say how quickly or how readily a player counters an event: the report holds a count, not clicks or seconds to counter.
   evidence: Every event an `active` run meets is countered on the seeds run, so the placeholder `counterFactor` values may make events toothless for a clicker. Owner to judge with the figures in the PR; a seconds-to-counter column is a harness addition for a later story.
-  resolved: Epic 4 post-epic fixes (2026-12-18). The report holds `stats.events.counterSeconds` (version 3) and `counterFactor` is retuned to 80, 220 and 55 so `active` takes at least half of each event's duration to counter it (decision-log D28; owner to confirm).
+  resolved: Epic 4 post-epic fixes (2026-12-18). The report holds `stats.events.counterSeconds` (version 3) and `counterFactor` is retuned to 170, 220 and 58 so `active` takes at least half of each event's duration to counter it (decision-log D28; owner to confirm).
 
 ## From the Epic 3 retrospective, F20 (recorded 2026-12-18)
 
 - source_spec: `_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md` (F20, action item 8)
   summary: Smaller Epic 3 points, deferred and not individually re-checked: output write failures exit 2, not 3 (`src/sim/cli.ts`); `compare` validates fewer fields than it reads (`src/sim/compare.ts`); the clock-resolution stop advances in one uncapped jump (`src/sim/run.ts`); `setLevel` up to 1e6 is not checked for finite derived income; a failed panel mount can stack a second strip on reload (`src/app/main.ts`, `src/debug/index.ts`); `compare` diffs few metrics; two `vite build` runs at a 120 s timeout sit in `make unit`.
   evidence: None reproduced; all are dev-only or need malformed inputs. The retro said to re-check them in the Epic 4 story that changes the run loop. Epic 4 changed the run loop (Stories 4.2 to 4.6), but nobody re-checked these points as the retro asked. One of them has moved: `src/sim/compare.ts` gained an `endShare` metric in commit bd1957e (Story 4.1), so "`compare` diffs few metrics" is partly out of date. The rest are unchecked.
+  owner: unassigned
 
 ## Deferred from: code review of the Epic 4 post-epic fixes (2026-12-21)
 
 - source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md` (items 27, 30 and 31, branch `agent/post-epic-4`)
   summary: `eventLimit` in `src/sim/driver.ts` returns `Infinity` when no `eventStart` boundary exists or one is already due, so the "late by at most 0.25 s" bound for seconds to counter rests on `HARNESS_MAX_JUMP` being short; a longer jump could break it silently.
   evidence: Low. Not reproduced; the current jump keeps the bound. Cap the hop at `EVENT_SLICE_SECONDS` whenever an event is active, or assert the bound in a test, when the driver next changes.
+  owner: unassigned
 - source_spec: same
   summary: After a counter-click win in `advance` (`src/sim/driver.ts`), Move on is pressed between slices, so the rest of that hop runs in the new location with no purchase decision.
   evidence: Low. Small effect on pacing, not pinned by a test; the golden fixes today's behaviour.
+  owner: unassigned
 - source_spec: same
   summary: The version exemption in `src/sim/targets.test.ts` (~line 82) is per file, so any literal 3 in `report.ts` passes the guard.
   evidence: Low. Narrow it to the `REPORT_VERSION` line or derive it from the constant; it recurs at version 4.
+  owner: unassigned
 - source_spec: same
   summary: `EVENT_SLICE_SECONDS` (`src/sim/driver.ts:14`) is checked only against itself and the golden.
   evidence: Low. Add `expect(EVENT_SLICE_SECONDS).toBe(0.25)`.
+  owner: unassigned
 - source_spec: same
   summary: `Object.keys(counterTimes).sort()` in `src/sim/recorder.ts`: the key order is not pinned by a test.
   evidence: Cosmetic.
+  owner: unassigned
 - source_spec: same
   summary: `parseReports` in `src/sim/report.ts` does not validate `stats.events.counterSeconds`, and `compare` (`src/sim/compare.ts`) does not diff counter figures.
   evidence: Low. A malformed v3 file would throw in `toMarkdown`; a counter-time regression shows only through the golden test.
+  owner: unassigned
 - source_spec: same
   summary: `docs/standards/testing.md` holds run snapshots ("47 of 72", "14 to 16") that go stale at each retune.
   evidence: Low. Keep the rule in the standard and leave the figures in decision-log D28.
+  owner: unassigned
+
+## Deferred from: Epic 4 decisions fix (2026-12-21)
+
+- source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md` (action items 2 and 4)
+  summary: Fish Friday rush costs the `active` player nothing measurable. Its rival boost only matters when a purchase that would cross `WIN_THRESHOLD` falls inside the 30 s event, so region 1 time is identical to three decimals for a multiplier of 1.5, 2.5, 5, 20 and 100 on seeds 1 to 5, in `active` and in `idle`.
+  evidence: Measured in the Epic 4 decisions fix. Not redesigned there (owner, 2026-12-21). It also skews the cost of events by seed: a seed that draws more Fish Friday events costs less. Rethink the event (for example a direct share or income effect) before later balance work.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md` (action item 2)
+  summary: Record of the owner decision of 2026-12-21: events cost the `active` player 0.5 to 1.5% of region 1 time. `EVENT_INTERVAL` 120 with the multipliers unchanged meets the band (cost 0.90, 1.45, 0.82, 0.98, 0.87% for seeds 1 to 5, against 0.20 to 0.68% at 240) and every harness target, but it fails the earlier seconds-to-counter criterion test in `src/sim/run.test.ts`: mean seconds to counter fall to 13.19 (fish, needed 15.5), 17.28 (peas, needed 20.5) and 8.99 (rain, needed 10.5) over seeds 1 to 5. The criterion, the counterFactors, the interval and the band could not all hold, so the owner chose which gives.
+  evidence: Raising or lowering `counterFactor` did not recover the criterion (nine settings tried at interval 120, no mean reached half the duration plus 0.5 s; seed 2's cost left the band for several), and intervals 140, 160, 180 and 200 gave seed costs outside the band. The mean is read over countered events only, so it is not monotonic in the factor. The owner retired the criterion and kept the interval 120 change.
+  resolved: owner decision 2026-12-21 (decision-log D29): the cost band replaces the seconds-to-counter test, which is retired deliberately and not weakened; `EVENT_INTERVAL` is 120 with the multipliers and counter factors unchanged (agent/fix/epic-4-decisions, 2026-12-21).
+
+## Routed from the Epic 4 retro, item 28 (2026-12-21)
+
+- source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md` (item 28, finding F14)
+  summary: Story 7.1's loader must run the win check on load: a save written at or past a location's win threshold, or restored with a changed rival, should record the win (or not) as `step` would, not leave `won` stale.
+  evidence: No loader exists yet. The win check runs in `apply` and `step` only (`src/core/state/apply.ts`, `step.ts`).
+  owner: story 7.1
+- source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md` (item 28)
+  summary: Add a property test for `winCheck`: for random income, rival and cash sequences the recorded win never precedes the share reaching `WIN_THRESHOLD` and never un-sets once recorded.
+  evidence: Unit tests pin examples only. Epic 5 changes win and departure handling, so the property test belongs with it.
+  owner: epic 5

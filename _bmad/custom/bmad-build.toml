@@ -5,6 +5,8 @@ persistent_facts = [
   "file:{project-root}/docs/standards/testing.md",
   "file:{project-root}/docs/standards/security.md",
   "file:{project-root}/docs/standards/failure-paths.md",
+  "Closing a story: set its spec `status` and `sprint-status.yaml` key to `done` as the rule in AGENTS.md (How to develop) says; do not restate it here.",
+  "Every open entry in `_bmad-output/implementation-artifacts/deferred-work.md` carries an `owner:` line (`story N.N`, `epic N`, `owner decision` or `unassigned`). Add one to each defer entry you write, even where the skill's defer format omits it, and read the entries owned by your story before you start.",
 ]
 # Owner prefers serial work over subagents; BMAD's review layers still run independently.
 implementation_handoff = """

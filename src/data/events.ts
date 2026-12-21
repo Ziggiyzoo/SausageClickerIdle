@@ -3,10 +3,11 @@ import type { GameConfig } from '../core/config/index.ts'
 // GDD "Rival events". Multipliers and durations are placeholders for the harness to retune;
 // EVENT_INTERVAL is in balance.ts.
 // A counter needs `counterFactor` x income of clicking. A click is worth mostly its flat part, not
-// the 1% income share, so the first values (0.15 to 0.3) were beaten in under 0.1 s. These make the
-// `active` profile take at least half of each event's duration to counter it (agent-proposed after the owner's
-// 2026-12-18 "larger" decision, owner to confirm; asserted with a 0.5 s margin in sim/run.test.ts).
-// The harness numbers are in decision-log D28.
+// the 1% income share, so the first values (0.15 to 0.3) were beaten in under 0.1 s; the 2026-12-18 values
+// are larger (owner's "larger" decision). The cost of events to the `active` profile is pinned by
+// sim/run.test.ts at 0.5 to 1.5% of region 1 time (owner decision 2026-12-21, decision-log D29); with
+// EVENT_INTERVAL 120 the multipliers and counterFactors below stay as they are.
+// The harness numbers are in decision-log D28 and D29.
 export const events = [
   {
     id: 'fish-friday-rush',
