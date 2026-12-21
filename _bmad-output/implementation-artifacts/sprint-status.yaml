@@ -309,7 +309,7 @@ action_items:
     action: "Make the story close-out step set spec status and the sprint-status story
       key in the merging PR (third epic running)"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
   - id: "epic-4-retro-item-27-retune-counterfactor-in-src-data-events"
     epic: 4
@@ -325,7 +325,7 @@ action_items:
       retire resolved entries; add win check on load to Story 7.1 and the winCheck
       property test to Epic 5"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
   - id: "epic-4-retro-item-29-epic-5-inputs-dominance-near-zero-at-mov"
     epic: 4
