@@ -116,9 +116,9 @@ Layers ran as three independent subagents (Blind Hunter, Edge Case Hunter, Verif
 5. The early end happens in `apply`, not at a scheduled boundary: it drops the event and its boundaries as Move on does, and the next `step` draws the gap from the same `events` stream at the same time, so it matches a natural end.
 6. An event whose goal is zero (no income yet) is countered by the first counted click: `counter >= goal` holds for any click, and it raises `eventCountered` (owner-confirmed 2026-12-18; Epic 8 can ignore zero-goal counters for Not Today, Chippy if that matters).
 7. The core keeps no running total of events countered; the outbox event is the record (Epic 5's counters and Epic 8's achievements consume it).
-8. `REPORT_VERSION` stays at 2 and `countered` is required; it is bumped at the next report-shape change, not now (owner-confirmed 2026-12-18).
+8. `REPORT_VERSION` stayed at 2 and `countered` was required, to be bumped at the next report-shape change (owner-confirmed 2026-12-18). Resolved: the post-epic fixes added `stats.events.counterSeconds` and bumped it to 3.
 
-Resolved 2026-12-18 (post-epic fixes, `agent/post-epic-4`): the owner answered that the values should be larger so a clicking player is affected, and the batch-counting rule above is confirmed. `counterFactor` is now 80 (fish-friday-rush), 220 (free-mushy-peas) and 55 (rain-shower); the report gained `stats.events.counterSeconds` (report version 3) to measure it. See decision-log D28 for the before and after figures. The owner confirms the numbers in the PR.
+Resolved 2026-12-18 (post-epic fixes, `agent/post-epic-4`): the owner answered that the values should be larger so a clicking player is affected, and the batch-counting rule above is confirmed. `counterFactor` is now 170 (fish-friday-rush), 220 (free-mushy-peas) and 58 (rain-shower), agent-proposed; the report gained `stats.events.counterSeconds` (report version 3) to measure it. See decision-log D28 for the before and after figures. The owner confirms the numbers in the PR.
 
 ## Verification
 

@@ -158,13 +158,13 @@ Chippy-themed events temporarily reduce your income or share. They reward active
 - Each counted click adds `clickValue * counterStrength` to the event's counter. The event ends when the counter reaches `counterFactor * incomePerSecond`, read as your income before any event's effect and live at the click, so the effort needed scales with Grill Master value and with your income.
 - Counter strength is `COUNTER_STRENGTH_BASE` times the Grill Master level-1000 factor `SIG_GM_COUNTER`, and is upgradeable in the Franchise tree (Sharper Tongs) **[D27; the base is owner-confirmed 2026-12-18, the Franchise hook is not]**. Auto-counter is a QoL unlock from an achievement (see Meta-Progression).
 
-| Event | Effect while active | Duration | `counterFactor` (retuned 2026-12-18, owner to confirm; was 0.25, 0.30, 0.15) |
+| Event | Effect while active | Duration | `counterFactor` (retuned 2026-12-18, agent-proposed, owner to confirm; was 0.25, 0.30, 0.15) |
 |---|---|---|---|
-| Fish Friday rush | Rival income x1.5 | 30 s | 80 |
+| Fish Friday rush | Rival income x1.5 | 30 s | 170 |
 | Free mushy peas promotion | Your income x0.7 | 40 s | 220 |
-| Rain shower | Your income x0.5 (everyone wants hot chips) | 20 s | 55 |
+| Rain shower | Your income x0.5 (everyone wants hot chips) | 20 s | 58 |
 
-The factors are large because a click is worth mostly its flat part (`CLICK_FLAT` and the Grill Master level), not the 1% income share, so a factor under 1 was beaten in a fraction of a second. At these values the `active` profile (8 clicks a second) takes at least half of each event's duration to counter it, on average over seeds 1 to 5 (owner decision 2026-12-18, asserted in `src/sim/run.test.ts`; figures in D28).
+The factors are large because a click is worth mostly its flat part (`CLICK_FLAT` and the Grill Master level), not the 1% income share, so a factor under 1 was beaten in a fraction of a second. At these values the `active` profile (8 clicks a second) takes at least half of each event's duration to counter it, on average over seeds 1 to 5, by at least 0.5 s (the owner asked on 2026-12-18 for values a clicking player feels; the values are agent-proposed, owner to confirm; asserted in `src/sim/run.test.ts`; figures in D28).
 
 - Events start about every `EVENT_INTERVAL` (240 s, placeholder), only while the game is open. The gap from one event's end to the next start is uniform in [0.5, 1.5] x `EVENT_INTERVAL`, drawn from the seeded `events` stream (owner decision OD4, 2026-12-18), so the mean gap is `EVENT_INTERVAL`. One event runs at a time and the three are equally likely. The first gap is drawn when the game is first open.
 - A start that falls due while the game is hidden is dropped, and a fresh gap is drawn when it is visible again; an event already running is not paused and ends at its time **[D26, owner-confirmed 2026-12-18]**. Move on clears the running event and the scheduled start (D16).

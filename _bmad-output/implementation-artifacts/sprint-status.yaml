@@ -302,7 +302,7 @@ action_items:
       epic-4 to done in sprint-status.yaml (owner decision; needed for an accepted
       verdict)"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
   - id: "epic-4-retro-item-26-make-the-story-close-out-step-set-spec-s"
     epic: 4
@@ -317,7 +317,7 @@ action_items:
       the report, regenerate the golden, and update D28, spec-4-6 and deferred-work.md
       with the owner answer"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
   - id: "epic-4-retro-item-28-route-each-deferred-work-md-entry-to-the"
     epic: 4
@@ -340,7 +340,7 @@ action_items:
     action: "Split src/sim/run.ts runOne into modules before Epic 5 adds dividend
       and moveOn stages; no behaviour change"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
   - id: "epic-4-retro-item-31-small-fixes-in-one-fix-branch-win_thresh"
     epic: 4
@@ -348,7 +348,7 @@ action_items:
       share >= WIN_THRESHOLD and click time >= startedAt, report Peak share column,
       EVENT_BOUNDARY_KINDS equals handler names test"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
   - id: "epic-4-retro-item-32-epic-6-and-epic-9-stories-add-a-same-ins"
     epic: 4
