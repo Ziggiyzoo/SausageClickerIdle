@@ -1262,7 +1262,7 @@ So that dividends stay worth buying at any scale.
 
 **Given** CI *(added by the owner on 2026-12-21, OD4(d))*
 **When** it runs the harness
-**Then** `--phase-exit` stays off, because `milestone-1000-reachable` needs later regions; the entry is re-owned in `deferred-work.md`
+**Then** `--phase-exit` stays off (owner decision OD4(d)); the entry is owned by the owner decision in `deferred-work.md`
 
 ### Story 5.3: Shares from conquered locations ⚖
 
