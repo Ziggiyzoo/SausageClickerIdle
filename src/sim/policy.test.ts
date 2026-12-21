@@ -205,6 +205,11 @@ describe('paybackPolicy', () => {
       expect(pick(holding(float - 1))?.franchise).toBeUndefined()
     })
 
+    it('buys at exactly the line cost, not only above it', () => {
+      expect(pick(holding(float))?.franchise).toBe('float-in-the-till')
+      expect(pick(holding(handbook))?.franchise).toBe('franchise-handbook')
+    })
+
     it('buys Franchise Handbook at the line cost when it is affordable, whatever the Cash', () => {
       const state = holding(handbook + 1, { cash: ZERO })
       for (const profile of [PROFILES.idle!, PROFILES.active!]) {
