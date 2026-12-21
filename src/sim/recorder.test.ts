@@ -127,6 +127,48 @@ describe('recorder dividend stage (Story 5.2, D21)', () => {
     expect(stages[0]).toMatchObject({ id: '1', reachedAtSec: 300, durationSec: 200 })
   })
 
+  it('starts each region from nothing: a second region does not inherit the sums of the first', () => {
+    // Region 2 of the shipped config has its own locations; the window is read per region.
+    const regionTwo = (
+      time: number,
+      location: number,
+      trays: number,
+      conquered: GameState['conquered'],
+    ): GameState => ({
+      ...at(time, location, trays, conquered),
+      region: 1,
+    })
+    const live = { state: at(0, 0, 3, []) }
+    const rec = createRecorder(core, live, ctx, 0)
+    const feed = (s: GameState) => {
+      live.state = s
+      rec.track()
+    }
+    for (const s of [
+      at(100, 1, 20, [conqueredFirst]),
+      at(200, 1, 20, [conqueredFirst]),
+      at(300, 2, 40, [conqueredFirst, second]),
+      at(400, 2, 40, [conqueredFirst, second]),
+      at(400, 3, 5, []),
+    ])
+      feed(s)
+    const first = rec.stages.find((s) => s.kind === 'dividend')!
+    for (const s of [
+      regionTwo(500, 0, 3, []),
+      regionTwo(600, 1, 20, [conqueredFirst]),
+      regionTwo(700, 1, 20, [conqueredFirst]),
+      regionTwo(700, 2, 30, [conqueredFirst, second]),
+      regionTwo(800, 2, 30, [conqueredFirst, second]),
+      regionTwo(800, 3, 5, []),
+    ])
+      feed(s)
+    const stages = rec.stages.filter((s) => s.kind === 'dividend')
+    expect(stages.length).toBe(2)
+    expect(stages[1]!.id).toBe('2')
+    expect(stages[1]!.durationSec).toBe(200)
+    expect(stages[1]!.value).not.toBe(first.value)
+  })
+
   it('weights by income, so a rich late stretch counts for more than a poor early one', () => {
     const early = at(100, 1, 2, [conqueredFirst])
     const late = at(200, 2, 60, [conqueredFirst, second])

@@ -97,7 +97,7 @@ export const createApply = (
     )
       return { state, result: 'unknown' }
     const place = config.regions[region]?.locations[location]
-    if (region < 0 || location < 0 || place === undefined) return { state, result: 'unknown' }
+    if (place === undefined) return { state, result: 'unknown' }
     const line = derive(state, NO_ENTITLEMENTS).dividends.find((l) => l.region === region && l.location === location)
     if (line === undefined) return { state, result: 'notConquered' }
     if (line.maxed) return { state, result: 'maxed' }

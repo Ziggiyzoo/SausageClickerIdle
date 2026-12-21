@@ -127,13 +127,17 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
     if (last >= first && lastLocation === last && (state.region !== lastRegion || state.location > last)) {
       if (!dividendDone.has(lastRegion) && windowStart !== null) {
         dividendDone.add(lastRegion)
+        const closing = { dividend: windowDividend, total: windowTotal, start: windowStart }
+        windowDividend = ZERO
+        windowTotal = ZERO
+        windowStart = null
         stages.push({
           kind: 'dividend',
           id: `${lastRegion + 1}`,
           reachedAtSec: state.time,
-          durationSec: state.time - windowStart,
+          durationSec: state.time - closing.start,
           ratioToPrevious: null,
-          value: gt(windowTotal, ZERO) ? toNumber(div(windowDividend, windowTotal)) : 0,
+          value: gt(closing.total, ZERO) ? toNumber(div(closing.dividend, closing.total)) : 0,
         })
       }
     }

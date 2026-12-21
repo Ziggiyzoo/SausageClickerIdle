@@ -5,6 +5,7 @@ import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore } from '../index.ts'
 import type { Conquered, GameState } from '../index.ts'
+import { StateError } from './error.ts'
 import { deepFreeze } from './freeze.ts'
 import { serializeState } from './state.ts'
 
@@ -196,6 +197,31 @@ describe('buying a dividend upgrade (Story 5.2, AC 2)', () => {
 
   it('is saved with the run', () => {
     expect(serializeState(buy(playing(core)).state).dividendLevels).toEqual({ '0.0': 1 })
+  })
+})
+
+describe('review patches (Story 5.2)', () => {
+  it('refuses a level that is not a whole number from 0 up, as it does a bad percentage (ASVS 2.2.1)', () => {
+    for (const bad of [Number.NaN, -1, 1.5, Number.POSITIVE_INFINITY]) {
+      const s = playing(core, { dividendLevels: { '0.0': bad } })
+      expect(() => core.derive(s, ctx), String(bad)).toThrow(StateError)
+    }
+  })
+
+  it('treats a zero step as maxed, so Cash is never spent on an upgrade that adds nothing', () => {
+    const flat = createCore(build({ DIVIDEND_STEP: 0 }))
+    const s = playing(flat)
+    expect(line(s, 0, flat).maxed).toBe(true)
+    const r = flat.applyResult(s, { type: 'buyDividend', region: 0, location: 0 })
+    expect(r.result).toBe('maxed')
+    expect(r.state).toBe(s)
+  })
+
+  it('prices every place on the total, so buying at one place reprices the others (owner to confirm)', () => {
+    const s = playing(core)
+    const before = toNumber(line(s, 1).upgradeCost)
+    const after = toNumber(line(buy(s, 0).state, 1).upgradeCost)
+    expect(after).toBeGreaterThan(before)
   })
 })
 

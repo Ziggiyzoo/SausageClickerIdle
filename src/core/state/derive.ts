@@ -97,6 +97,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       if (c.region === state.region && c.location === state.location) continue
       const key = dividendKey(c.region, c.location)
       const level = Object.hasOwn(state.dividendLevels, key) ? state.dividendLevels[key]! : 0
+      if (!Number.isInteger(level) || level < 0)
+        throw new StateError(`a dividend level must be a whole number from 0 up, got ${String(level)}`)
       const raised = Math.min(DIVIDEND_CAP, pct + level * DIVIDEND_STEP)
       // Config validation keeps DIVIDEND_MAX at or under the cap, but a stored percentage is only checked
       // to be 0 to 1: the cap stops upgrades and never cuts what a record holds.
@@ -108,7 +110,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
         pct: paid,
         income: line,
         level,
-        maxed: paid >= DIVIDEND_CAP - CAP_EPSILON,
+        // A zero step could never reach the cap, and buying it would spend Cash on nothing.
+        maxed: paid >= DIVIDEND_CAP - CAP_EPSILON || DIVIDEND_STEP <= 0,
       })
       dividendIncome = add(dividendIncome, line)
     }
