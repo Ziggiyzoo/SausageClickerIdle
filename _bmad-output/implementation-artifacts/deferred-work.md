@@ -505,3 +505,14 @@ Recorded 2026-12-16, from the owner.
   summary: Add a property test for `winCheck`: for random income, rival and cash sequences the recorded win never precedes the share reaching `WIN_THRESHOLD` and never un-sets once recorded.
   evidence: Unit tests pin examples only. Epic 5 changes win and departure handling, so the property test belongs with it.
   owner: epic 5
+
+## Deferred from: Story 5.1 (2026-12-21)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-1-conquered-locations-pay-dividends.md`
+  summary: Pin the `dividendShare` sample formula with a unit test on a stubbed `derive`.
+  evidence: Review (verification gap). Range, zero-before-conquest and held-versus-quick checks exist, but swapping the denominator would still pass.
+  owner: story 5.2
+- source_spec: same
+  summary: The save loader must validate every `conquered` record's `startDividendPct` (a number from 0 to 1) and its place, so a corrupt save fails at load rather than in `derive`.
+  evidence: `derive` throws a `StateError` on a bad percentage as a backstop; a throw in the render path is the wrong place to find a corrupt save.
+  owner: story 7.1

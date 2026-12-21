@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-18-2026 16:15
+last_updated: 12-21-2026 09:00
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -69,8 +69,8 @@ development_status:
   4-6-counter-events-by-clicking: done
   epic-4-retrospective: done
 
-  epic-5: backlog
-  5-1-conquered-locations-pay-dividends: backlog
+  epic-5: in-progress
+  5-1-conquered-locations-pay-dividends: review
   5-2-dividend-upgrades: backlog
   5-3-shares-from-conquered-locations: backlog
   5-4-franchise-tree: backlog
