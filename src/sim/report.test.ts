@@ -95,6 +95,22 @@ describe('report', () => {
     )
   })
 
+  it('prints seconds to counter to four significant figures', () => {
+    const base = report()
+    const events = {
+      started: 1,
+      countered: 1,
+      byId: { 'rain-shower': 1 },
+      counterSeconds: {
+        mean: 15.15234,
+        max: 15.15234,
+        byId: { 'rain-shower': { count: 1, mean: 15.15234, max: 15.15234 } },
+      },
+    }
+    const md = toMarkdown([{ ...base, stats: { ...base.stats, events } }])
+    expect(md).toContain('| active | 2 | 1 | 1 | 15.15 | 15.15 | rain-shower 1 | rain-shower 15.15 |')
+  })
+
   it('prints each conquered location with its dominance, and says so when there is none', () => {
     const base = report()
     const record = {

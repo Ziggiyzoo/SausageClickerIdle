@@ -557,7 +557,9 @@ describe('runOne with rival events', () => {
     expect(counterSeconds.mean).toBeCloseTo(total / events.countered, 9)
   })
 
-  it('makes a clicking player take at least half of each event type to counter it (owner decision, 2026-12-18)', () => {
+  // 0.5 s is twice EVENT_SLICE_SECONDS: pacing drift of one slice cannot flip this without a real regression.
+  const COUNTER_MARGIN_SECONDS = 0.5
+  it('makes a clicking player take at least half of each event type, plus a margin, to counter it (2026-12-18)', () => {
     const seconds: Record<string, { count: number; sum: number }> = {}
     for (const seed of [1, 2, 3, 4, 5]) {
       const { byId } = runOne(core, PROFILES.active!, seed).stats.events.counterSeconds
@@ -570,7 +572,7 @@ describe('runOne with rival events', () => {
     for (const def of core.config.events) {
       const t = seconds[def.id]!
       expect(t, def.id).toBeDefined()
-      expect(t.sum / t.count, def.id).toBeGreaterThanOrEqual(def.durationSeconds / 2)
+      expect(t.sum / t.count, def.id).toBeGreaterThanOrEqual(def.durationSeconds / 2 + COUNTER_MARGIN_SECONDS)
     }
   })
 
