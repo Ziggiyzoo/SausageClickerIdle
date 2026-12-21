@@ -69,7 +69,7 @@ development_status:
   4-6-counter-events-by-clicking: done
   epic-4-retrospective: done
 
-  epic-5: in-progress
+  epic-5: done
   5-1-conquered-locations-pay-dividends: done
   5-2-dividend-upgrades: done
   5-3-shares-from-conquered-locations: done
@@ -333,7 +333,7 @@ action_items:
       is measured against, one entitlement context (Epic 2 item 13), Conquered refresh
       for the final location"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
   - id: "epic-4-retro-item-30-split-src-sim-run-ts-runone-into-modules"
     epic: 4
@@ -361,7 +361,7 @@ action_items:
     epic: 5
     action: "Close epic-5 in sprint-status.yaml once the retro is merged"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
   - id: "epic-5-retro-item-34-write-the-owner-post-merge-answers-back"
     epic: 5
