@@ -4,6 +4,7 @@ import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
+import { EVENT_SLICE_SECONDS } from './driver.ts'
 import { findFault, jumpLength, runOne } from './run.ts'
 import type { Core, GameState } from '../core/index.ts'
 
@@ -483,6 +484,11 @@ describe('runOne dominance', () => {
     }
   })
 
+  it('records a location stage for every location, even when a counter click wins it and Move on follows between steps (retro F15)', () => {
+    const r = runOne(core, PROFILES.active!, 1)
+    expect(r.stages.filter((s) => s.kind === 'location').map((s) => s.id)).toEqual(['1.1', '1.2', '1.3', '1.4'])
+  })
+
   it('reads the held delay from DOMINANCE_TIME_CAP, so an override moves it', () => {
     const short = createCore(applyOverrides(gentle.config, { DOMINANCE_TIME_CAP: 40 }))
     const r = runOne(short, PROFILES.activeHeld!, 1, { endTime: 3000 })
@@ -527,6 +533,84 @@ describe('runOne with rival events', () => {
     expect(active.stats.events.countered).toBeGreaterThan(0)
     expect(active.stats.events.countered).toBeLessThanOrEqual(startedOf(active))
     expect(active.fault).toBeNull()
+  })
+
+  it('measures seconds from an event start to its counter, per type, for the events clicks ended', () => {
+    const idle = runOne(core, PROFILES.idle!, 1, { endTime: 3000 }).stats.events.counterSeconds
+    expect(idle).toEqual({ mean: null, max: null, byId: {} })
+
+    const { events } = runOne(core, PROFILES.active!, 1, { endTime: 3000 }).stats
+    const { counterSeconds } = events
+    const typed = Object.entries(counterSeconds.byId)
+    expect(typed.length).toBeGreaterThan(0)
+    expect(typed.reduce((n, [, t]) => n + t.count, 0)).toBe(events.countered)
+    for (const [id, t] of typed) {
+      const def = core.config.events.find((e) => e.id === id)!
+      expect(t.count).toBeGreaterThan(0)
+      expect(t.mean).toBeGreaterThan(0)
+      expect(t.mean).toBeLessThanOrEqual(t.max)
+      // A counter ends the event early, so it cannot take longer than the event lasts.
+      expect(t.max).toBeLessThanOrEqual(def.durationSeconds)
+    }
+    expect(counterSeconds.max).toBe(Math.max(...typed.map(([, t]) => t.max)))
+    const total = typed.reduce((n, [, t]) => n + t.mean * t.count, 0)
+    expect(counterSeconds.mean).toBeCloseTo(total / events.countered, 9)
+  })
+
+  // 0.5 s is twice EVENT_SLICE_SECONDS: pacing drift of one slice cannot flip this without a real regression.
+  const COUNTER_MARGIN_SECONDS = 0.5
+  it('makes a clicking player take at least half of each event type, plus a margin, to counter it (2026-12-18)', () => {
+    const seconds: Record<string, { count: number; sum: number }> = {}
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const { byId } = runOne(core, PROFILES.active!, seed).stats.events.counterSeconds
+      for (const [id, t] of Object.entries(byId)) {
+        const sum = (seconds[id] ??= { count: 0, sum: 0 })
+        sum.count += t.count
+        sum.sum += t.mean * t.count
+      }
+    }
+    for (const def of core.config.events) {
+      const t = seconds[def.id]!
+      expect(t, def.id).toBeDefined()
+      expect(t.sum / t.count, def.id).toBeGreaterThanOrEqual(def.durationSeconds / 2 + COUNTER_MARGIN_SECONDS)
+    }
+  })
+
+  it('steps finely while an event runs and stops at an event start, so counter seconds are not hop-sized', () => {
+    let tooLong = 0
+    let crossing = 0
+    let fine = 0
+    const watching: Core = {
+      ...core,
+      step: (state, dt, rng) => {
+        if (dt > 0 && state.activeEvent !== null) {
+          fine++
+          if (dt > EVENT_SLICE_SECONDS + 1e-9) tooLong++
+        }
+        const start = state.boundaries.find((b) => b.kind === 'eventStart')
+        if (dt > 0 && start !== undefined && start.at > state.time + 1e-9 && state.time + dt > start.at + 1e-9)
+          crossing++
+        return core.step(state, dt, rng)
+      },
+    }
+    const r = runOne(watching, PROFILES.active!, 1, { endTime: 3000 })
+    expect(r.stats.events.countered).toBeGreaterThan(0)
+    expect(fine).toBeGreaterThan(0)
+    expect(tooLong).toBe(0)
+    expect(crossing).toBe(0)
+  })
+
+  it('does not slice for a profile that never clicks: there is nothing to count', () => {
+    let longest = 0
+    const watching: Core = {
+      ...core,
+      step: (state, dt, rng) => {
+        if (state.activeEvent !== null) longest = Math.max(longest, dt)
+        return core.step(state, dt, rng)
+      },
+    }
+    runOne(watching, PROFILES.idle!, 1, { endTime: 1500 })
+    expect(longest).toBeGreaterThan(EVENT_SLICE_SECONDS)
   })
 
   it('gives each seed its own events, and the same seed the same run', () => {

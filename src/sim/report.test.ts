@@ -22,7 +22,7 @@ const report = () =>
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()
-    expect(r.reportVersion).toBe(2)
+    expect(r.reportVersion).toBe(3)
     expect(r.meta).toEqual({
       gameVersion: '0.0.0',
       configHash: core.configHash,
@@ -47,33 +47,68 @@ describe('report', () => {
     expect(md).toMatch(/verdict.*pass/i)
   })
 
-  it('prints share over time: a Market share section with the end and peak share', () => {
+  it('prints share over time: a Market share section with the end share and the highest sampled share', () => {
     const base = report()
     const shares = [0, 0.8, 0.5]
     const r = { ...base, samples: shares.map((share, i) => ({ ...base.samples[i]!, share })) }
     const md = toMarkdown([r])
     expect(md).toContain('## Market share')
-    expect(md).toMatch(/\| Profile \| Seed \| End share \| Peak share \|/)
+    // Sampled, not the per-location peak (that is the Dominance table's), so the heading says so.
+    expect(md).toMatch(/\| Profile \| Seed \| End share \| Highest sampled share \|/)
+    expect(md).not.toMatch(/\| End share \| Peak share \|/)
     expect(md).toContain('| active | 2 | 0.5000 | 0.8000 |')
   })
 
-  it('prints how many rival events started and how many were countered, and by type', () => {
+  it('prints how many rival events started and were countered, how long a counter took, and by type', () => {
     const base = report()
     const r = {
       ...base,
       stats: {
         ...base.stats,
-        events: { started: 5, countered: 4, byId: { 'rain-shower': 3, 'fish-friday-rush': 2 } },
+        events: {
+          started: 5,
+          countered: 4,
+          byId: { 'rain-shower': 3, 'fish-friday-rush': 2 },
+          counterSeconds: {
+            mean: 12.5,
+            max: 21.25,
+            byId: {
+              'fish-friday-rush': { count: 1, mean: 21.25, max: 21.25 },
+              'rain-shower': { count: 3, mean: 9.5, max: 11 },
+            },
+          },
+        },
       },
     }
     const md = toMarkdown([r])
     expect(md).toContain('## Rival events')
-    expect(md).toMatch(/\| Profile \| Seed \| Started \| Countered \|/)
-    expect(md).toContain('| active | 2 | 5 | 4 | fish-friday-rush 2, rain-shower 3 |')
-    expect(md).not.toContain('Nobody counters')
-    expect(toMarkdown([{ ...r, stats: { ...r.stats, events: { started: 0, countered: 0, byId: {} } } }])).toContain(
-      '| active | 2 | 0 | 0 | none |',
+    expect(md).toMatch(
+      /\| Profile \| Seed \| Started \| Countered \| Mean s to counter \| Max s to counter \| By type \| Mean s to counter by type \|/,
     )
+    expect(md).toContain(
+      '| active | 2 | 5 | 4 | 12.5 | 21.25 | fish-friday-rush 2, rain-shower 3 | fish-friday-rush 21.25, rain-shower 9.5 |',
+    )
+    expect(md).not.toContain('Nobody counters')
+    const none = { started: 0, countered: 0, byId: {}, counterSeconds: { mean: null, max: null, byId: {} } }
+    expect(toMarkdown([{ ...r, stats: { ...r.stats, events: none } }])).toContain(
+      '| active | 2 | 0 | 0 | n/a | n/a | none | none |',
+    )
+  })
+
+  it('prints seconds to counter to four significant figures', () => {
+    const base = report()
+    const events = {
+      started: 1,
+      countered: 1,
+      byId: { 'rain-shower': 1 },
+      counterSeconds: {
+        mean: 15.15234,
+        max: 15.15234,
+        byId: { 'rain-shower': { count: 1, mean: 15.15234, max: 15.15234 } },
+      },
+    }
+    const md = toMarkdown([{ ...base, stats: { ...base.stats, events } }])
+    expect(md).toContain('| active | 2 | 1 | 1 | 15.15 | 15.15 | rain-shower 1 | rain-shower 15.15 |')
   })
 
   it('prints each conquered location with its dominance, and says so when there is none', () => {

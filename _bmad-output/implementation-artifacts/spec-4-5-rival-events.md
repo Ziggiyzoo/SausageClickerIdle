@@ -3,7 +3,7 @@ title: 'Story 4.5: Rival events'
 type: 'feature'
 created: '2026-12-18'
 baseline_commit: 'a8e0578f68ba3737b28ce80f9f48b3b1fbc9d281'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []

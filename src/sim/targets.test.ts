@@ -77,9 +77,9 @@ describe('phase 1 targets as data', () => {
       for (const group of Object.values(t.profiles))
         for (const bound of [group, widen(group, TOLERANCE)])
           for (const v of [bound.min, bound.max]) if (v !== undefined) values.add(v)
-    // Known innocent uses of a shared value: exit code 3 (harness fault) and the 3x overshoot the
-    // click-cap probe asks for. Anything else with these values is a copied target.
-    const innocent: Record<string, number[]> = { 'cli.ts': [3], 'exercise.ts': [3] }
+    // Known innocent uses of a shared value: exit code 3 (harness fault), the 3x overshoot the
+    // click-cap probe asks for, and REPORT_VERSION 3. Anything else with these values is a copied target.
+    const innocent: Record<string, number[]> = { 'cli.ts': [3], 'exercise.ts': [3], 'report.ts': [3] }
     for (const file of readdirSync(new URL('.', import.meta.url))) {
       if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue
       // The parser skips comments and strings, so a `//` inside a string cannot hide a literal.

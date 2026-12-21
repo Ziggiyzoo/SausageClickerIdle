@@ -507,11 +507,11 @@ Profiles: `idle` (0 clicks/s, no events), `active` (8 clicks/s), `baseline` (the
 
 ### 13.5 Report (versioned)
 
-Built in Story 3.2 as `reportVersion` 2: `targets` carry `nominal`, `effective`, `actual`, `status` (`pass`, `fail`, `not-yet-available`) and a detail; `stageStatus` lists every stage in `data/targets/phase1.ts` as `reached` or `not-yet-available`; `reasons` explains a fail; `stats.formulas` counts how often each Epic 2 formula was exercised. `compare` refuses to mix versions and does not compare `meta.node`.
+Built in Story 3.2 as `reportVersion` 2 and bumped to 3 by the Epic 4 post-epic fixes (`stats.events.counterSeconds`, below): `targets` carry `nominal`, `effective`, `actual`, `status` (`pass`, `fail`, `not-yet-available`) and a detail; `stageStatus` lists every stage in `data/targets/phase1.ts` as `reached` or `not-yet-available`; `reasons` explains a fail; `stats.formulas` counts how often each Epic 2 formula was exercised. `compare` refuses to mix versions and does not compare `meta.node`.
 
 ```jsonc
 {
-  "reportVersion": 2,
+  "reportVersion": 3,
   "meta": { "gameVersion", "configHash", "node", "seed", "profile", "phase", "maxSimDays": 14, "phaseExit": false },
   "stages": [ { "kind": "firstPurchase|incomeCurve|location|region|dividend|moveOn|milestone1000", "id": "1.2",
                 "reachedAtSec": 812.4, "durationSec": 400.1, "ratioToPrevious": null, "value": 0.23 } ],
@@ -519,6 +519,9 @@ Built in Story 3.2 as `reportVersion` 2: `targets` carry `nominal`, `effective`,
   "samples": [ { "t", "cash": "1e12", "income": "5e3", "grillMaster": 0, "share": 0.42 } ],
   "stats": { "decisions", "purchases", "clicks", "endTime", "stoppedEarly", "refusedClicks",
              "formulas": { "items": { "count": 420, "of": 1 }, "signatureEffects": { "count": 5, "of": 5 } },
+             "events": { "started": 18, "countered": 18, "byId": { "rain-shower": 6 },
+                         "counterSeconds": { "mean": 14.2, "max": 31.5,
+                                             "byId": { "rain-shower": { "count": 6, "mean": 11.8, "max": 15.5 } } } },
              "conquered": [ { "region": 0, "location": 0, "peakShare": 0.97, "secondsHeld": 600, "dominance": 0.8,
                               "startDividendPct": 0.052, "dominanceBonus": 0.4 } ] },
   "targets": [ { "id": "first-location-win", "description", "type": "range", "unit": "s",
@@ -531,7 +534,8 @@ Built in Story 3.2 as `reportVersion` 2: `targets` carry `nominal`, `effective`,
 }
 ```
 `ratioToPrevious` is reserved and always null today; `value` is a measured quantity a stage carries besides time (dividend share, move-on ratio). `startedAt` is left out so the determinism self-check can compare whole reports. An unbounded stall ratio (a zero-length previous stage) is reported as `Number.MAX_VALUE`, because JSON would turn `Infinity` into null.
-`samples` carry `share` (market share against the current location's rival, Story 4.1; an additive field, so the version stays 2). `compare` shows the end share and the Markdown report has a Market share section. `samples` are logarithmically spaced (a day of play stays under about 500 points). Big values are `encodeBig` strings.
+`stats.events.counterSeconds` (version 3) is the seconds from an event's start to the click that countered it, as `mean`, `max` and the same per event type with a `count`, over the events that clicks countered; `null` and `{}` when none was. It is how a `counterFactor` retune is measured: a clicking player should lose a real part of each event, not a blink. While a clicking profile can meet an event the harness steps at most `EVENT_SLICE_SECONDS` (0.25 s, `sim/driver.ts`) at a time and ends a step where an event starts, and a batch is dated at the end of its step, so each figure is late by at most 0.25 s (hops of up to `HARNESS_MAX_JUMP` read 1 to 2.5 s long, which is why the slicing exists). A win that a counter's click makes between steps is followed by Move on at once, and its location stage is recorded first. The Markdown "Rival events" table prints the mean and max and the mean by type. Events that expire uncountered are `started - countered` and are not in these figures.
+`samples` carry `share` (market share against the current location's rival, Story 4.1; an additive field when it was added; the version was later bumped to 3 for `stats.events.counterSeconds`). `compare` shows the end share and the Markdown report has a Market share section. `samples` are logarithmically spaced (a day of play stays under about 500 points). Big values are `encodeBig` strings.
 `failures` lists the reasons a run is `fail` that are not a target: today, a run that stopped buying early, whatever the targets say (Story 3.1 owner decision; the run also exits 1). `reasons` lists failed targets and, in an exit run, stages not yet available; the verdict is `fail` when either list is non-empty, and the Markdown `Failures` section prints both.
 
 ### 13.6 Pass/fail and CI

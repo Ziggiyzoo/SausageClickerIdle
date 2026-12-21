@@ -229,6 +229,14 @@ describe('parseReports', () => {
     expect(() => parseReports(v1, 'old.json')).toThrow(/report version 1 .*cannot be compared/)
   })
 
+  it('refuses a version 2 file, from before the seconds-to-counter figure, with the version message', () => {
+    const v2 = JSON.stringify([{ ...make('idle', 1), reportVersion: 2 }])
+    expect(() => parseReports(v2, 'before.json')).toThrow(/before\.json: report version 2 .*writes 3/)
+    expect(() => compareReports([make('idle', 1)], [{ ...make('idle', 1), reportVersion: 2 as never }])).toThrow(
+      /report version 2 .*writes 3/,
+    )
+  })
+
   it('refuses targets without a string id or status, and meta or stage fields that would print undefined', () => {
     const a = make('idle', 1) as unknown as { meta: object; stages: object[]; targets: object[]; samples: unknown[] }
     const bad: Record<string, unknown>[] = [

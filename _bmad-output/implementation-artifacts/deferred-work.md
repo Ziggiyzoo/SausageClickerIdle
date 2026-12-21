@@ -356,6 +356,7 @@ Recorded 2026-12-16, from the owner.
   summary: `stats.events` in `src/sim/report.ts` is required but `REPORT_VERSION` stays at 2, so a stale v2 report file would throw a `TypeError` in `toMarkdown` and `compare` would not catch it.
   evidence: Low. Bump the version with the next golden regeneration, or make the read tolerant. No stale report file is stored outside the golden, which was regenerated.
   note: owner decision 2026-12-18 (Story 4.6 question 5): bump `REPORT_VERSION` at the next report-shape change, not now. This change adds no report field, so it stays 2 (agent/fix/epic-4-owner-answers, 2026-12-18)
+  resolved: the report gained `stats.events.counterSeconds` and `REPORT_VERSION` is now 3 (agent/post-epic-4, 2026-12-21)
 
 ## Deferred from: code review of spec-4-6-counter-events-by-clicking (2026-12-18)
 
@@ -366,12 +367,38 @@ Recorded 2026-12-16, from the owner.
   summary: `stats.events.countered` is required in `src/sim/report.ts` while `REPORT_VERSION` stays at 2, as for `started` (see the Story 4.5 entry above).
   evidence: Low. No stale report file exists outside the golden, which was regenerated; bump the version with the next report-shape change.
   note: owner decision 2026-12-18: bump `REPORT_VERSION` at the next report-shape change, not now (agent/fix/epic-4-owner-answers, 2026-12-18)
+  resolved: bumped to 3 by the Epic 4 post-epic fixes, with `stats.events.counterSeconds` (2026-12-18).
 - source_spec: same
   summary: The harness cannot say how quickly or how readily a player counters an event: the report holds a count, not clicks or seconds to counter.
   evidence: Every event an `active` run meets is countered on the seeds run, so the placeholder `counterFactor` values may make events toothless for a clicker. Owner to judge with the figures in the PR; a seconds-to-counter column is a harness addition for a later story.
+  resolved: Epic 4 post-epic fixes (2026-12-18). The report holds `stats.events.counterSeconds` (version 3) and `counterFactor` is retuned to 80, 220 and 55 so `active` takes at least half of each event's duration to counter it (decision-log D28; owner to confirm).
 
 ## From the Epic 3 retrospective, F20 (recorded 2026-12-18)
 
 - source_spec: `_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md` (F20, action item 8)
   summary: Smaller Epic 3 points, deferred and not individually re-checked: output write failures exit 2, not 3 (`src/sim/cli.ts`); `compare` validates fewer fields than it reads (`src/sim/compare.ts`); the clock-resolution stop advances in one uncapped jump (`src/sim/run.ts`); `setLevel` up to 1e6 is not checked for finite derived income; a failed panel mount can stack a second strip on reload (`src/app/main.ts`, `src/debug/index.ts`); `compare` diffs few metrics; two `vite build` runs at a 120 s timeout sit in `make unit`.
   evidence: None reproduced; all are dev-only or need malformed inputs. The retro said to re-check them in the Epic 4 story that changes the run loop. Epic 4 changed the run loop (Stories 4.2 to 4.6), but nobody re-checked these points as the retro asked. One of them has moved: `src/sim/compare.ts` gained an `endShare` metric in commit bd1957e (Story 4.1), so "`compare` diffs few metrics" is partly out of date. The rest are unchecked.
+
+## Deferred from: code review of the Epic 4 post-epic fixes (2026-12-21)
+
+- source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md` (items 27, 30 and 31, branch `agent/post-epic-4`)
+  summary: `eventLimit` in `src/sim/driver.ts` returns `Infinity` when no `eventStart` boundary exists or one is already due, so the "late by at most 0.25 s" bound for seconds to counter rests on `HARNESS_MAX_JUMP` being short; a longer jump could break it silently.
+  evidence: Low. Not reproduced; the current jump keeps the bound. Cap the hop at `EVENT_SLICE_SECONDS` whenever an event is active, or assert the bound in a test, when the driver next changes.
+- source_spec: same
+  summary: After a counter-click win in `advance` (`src/sim/driver.ts`), Move on is pressed between slices, so the rest of that hop runs in the new location with no purchase decision.
+  evidence: Low. Small effect on pacing, not pinned by a test; the golden fixes today's behaviour.
+- source_spec: same
+  summary: The version exemption in `src/sim/targets.test.ts` (~line 82) is per file, so any literal 3 in `report.ts` passes the guard.
+  evidence: Low. Narrow it to the `REPORT_VERSION` line or derive it from the constant; it recurs at version 4.
+- source_spec: same
+  summary: `EVENT_SLICE_SECONDS` (`src/sim/driver.ts:14`) is checked only against itself and the golden.
+  evidence: Low. Add `expect(EVENT_SLICE_SECONDS).toBe(0.25)`.
+- source_spec: same
+  summary: `Object.keys(counterTimes).sort()` in `src/sim/recorder.ts`: the key order is not pinned by a test.
+  evidence: Cosmetic.
+- source_spec: same
+  summary: `parseReports` in `src/sim/report.ts` does not validate `stats.events.counterSeconds`, and `compare` (`src/sim/compare.ts`) does not diff counter figures.
+  evidence: Low. A malformed v3 file would throw in `toMarkdown`; a counter-time regression shows only through the golden test.
+- source_spec: same
+  summary: `docs/standards/testing.md` holds run snapshots ("47 of 72", "14 to 16") that go stale at each retune.
+  evidence: Low. Keep the rule in the standard and leave the figures in decision-log D28.

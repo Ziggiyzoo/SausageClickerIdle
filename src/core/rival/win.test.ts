@@ -104,6 +104,20 @@ describe('the win check runs after an income change (AC 1)', () => {
   })
 })
 
+describe('the threshold itself', () => {
+  it('wins on a share exactly at WIN_THRESHOLD', () => {
+    const { WIN_THRESHOLD } = config.balance
+    const check = createWinCheck(config, { share: () => WIN_THRESHOLD })
+    expect(check(core.initialState(1), ctx).win).not.toBeNull()
+  })
+
+  it('does not win on the largest share below WIN_THRESHOLD', () => {
+    const { WIN_THRESHOLD } = config.balance
+    const check = createWinCheck(config, { share: () => WIN_THRESHOLD - Number.EPSILON })
+    expect(check(core.initialState(1), ctx).win).toBeNull()
+  })
+})
+
 describe('a won location (AC 2)', () => {
   const won = (): GameState => {
     const s = ofBuys(10)

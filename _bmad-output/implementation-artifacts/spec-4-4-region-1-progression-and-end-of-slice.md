@@ -3,7 +3,7 @@ title: 'Story 4.4: Region 1 progression and end of slice'
 type: 'feature'
 created: '2026-12-18'
 baseline_commit: '7d00d64fd90040a9205183c9b6940b5be1285ba1'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 1
 context: []

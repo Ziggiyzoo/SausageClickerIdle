@@ -9,7 +9,9 @@ import type { StageStatus, TargetResult } from './targets.ts'
 // Bump when a field changes meaning; `compare` refuses to mix versions.
 // 2: targets carry nominal and effective bounds; stageStatus, reasons and stats.formulas added;
 // meta carries maxSimDays and phaseExit. Version 2 is not yet released, so it absorbs these.
-export const REPORT_VERSION = 2
+// 3: stats.events.counterSeconds (mean, max and per-type seconds from an event's start to the click
+// that countered it), so the counterFactor retune is measured; the Rival events table gains columns.
+export const REPORT_VERSION = 3
 
 export type Report = {
   readonly reportVersion: typeof REPORT_VERSION
@@ -172,9 +174,9 @@ export const toMarkdown = (reports: readonly Report[]): string => {
     '',
     '## Market share',
     '',
-    'Share of the current location against its rival; the full series is in the JSON report.',
+    "Share of the current location against its rival; the full series is in the JSON report. The highest sampled share is the largest of the log-spaced samples, so it can sit below the true peak; each location's exact peak is in the Dominance table.",
     '',
-    row(['Profile', 'Seed', 'End share', 'Peak share']),
+    row(['Profile', 'Seed', 'End share', 'Highest sampled share']),
     row(['---', '---', '---', '---']),
   )
   const shares = (r: Report) => r.samples.map((s) => s.share)
@@ -192,17 +194,37 @@ export const toMarkdown = (reports: readonly Report[]): string => {
     '',
     '## Rival events',
     '',
-    'Events that started in each run, how many of them clicks countered (ended early), and the ones that started by type. Seeds change when events start, which changes the whole run.',
+    "Events that started in each run, how many of them clicks countered (ended early), the seconds from an event's start to the countering click (countered events only; late by at most 0.25 s), and the events by type. Seeds change when events start, which changes the whole run.",
     '',
-    row(['Profile', 'Seed', 'Started', 'Countered', 'By type']),
-    row(['---', '---', '---', '---', '---']),
+    row([
+      'Profile',
+      'Seed',
+      'Started',
+      'Countered',
+      'Mean s to counter',
+      'Max s to counter',
+      'By type',
+      'Mean s to counter by type',
+    ]),
+    row(['---', '---', '---', '---', '---', '---', '---', '---']),
   )
   for (const r of reports) {
-    const { started, countered, byId } = r.stats.events
-    const types = Object.entries(byId)
-      .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([id, n]) => `${id} ${n}`)
-    lines.push(row([r.meta.profile, r.meta.seed, started, countered, types.length === 0 ? 'none' : types.join(', ')]))
+    const { started, countered, byId, counterSeconds } = r.stats.events
+    const byName = <T>(entries: Record<string, T>) => Object.entries(entries).sort(([a], [b]) => (a < b ? -1 : 1))
+    const list = (items: readonly string[]) => (items.length === 0 ? 'none' : items.join(', '))
+    const seconds = (n: number | null) => (n === null ? 'n/a' : Number(n.toPrecision(4)))
+    lines.push(
+      row([
+        r.meta.profile,
+        r.meta.seed,
+        started,
+        countered,
+        seconds(counterSeconds.mean),
+        seconds(counterSeconds.max),
+        list(byName(byId).map(([id, n]) => `${id} ${n}`)),
+        list(byName(counterSeconds.byId).map(([id, t]) => `${id} ${seconds(t.mean)}`)),
+      ]),
+    )
   }
   lines.push(
     '',
