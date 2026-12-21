@@ -166,6 +166,51 @@ describe('tolerance and reporting', () => {
   })
 })
 
+// Epic 5 retro F12, action item 5: with --phase-exit off in CI (owner decision OD4(d)) a producer that stopped
+// producing would leave its target not-yet-available and the verdict green.
+describe('a stage that has a producer is not allowed to vanish from a normal run', () => {
+  // A run that completed region 1, which is when the stages below are owed.
+  const done = facts({ stages: [...facts().stages, stage('region', 5000)] })
+  const reasons = (profile: string, f = done) => run(profile, f).reasons.join('\n')
+
+  it('guards exactly the dividend and move-on stages, which Story 5.2 gave producers', () => {
+    expect(stageDefs.filter((d) => d.failsIfAbsent).map((d) => d.kind)).toEqual(['dividend', 'moveOn'])
+  })
+
+  it.each(['idle', 'active', 'baseline'])('fails %s when the dividend stage is absent', (profile) => {
+    const r = run(profile, done)
+    expect(r.verdict).toBe('fail')
+    expect(reasons(profile)).toMatch(/dividend-band.*dividend/)
+    expect(result(r, 'dividend-band').status).toBe('not-yet-available')
+  })
+
+  it('fails the held profile when the move-on stage is absent, and only for its own target', () => {
+    expect(run('activeHeld', done).verdict).toBe('fail')
+    expect(reasons('activeHeld')).toMatch(/move-on-delay.*moveOn/)
+    // The held group has no dividend-band target, so it is not asked for a dividend stage.
+    expect(reasons('activeHeld')).not.toMatch(/dividend/)
+    for (const profile of ['idle', 'active', 'baseline']) expect(reasons(profile)).not.toMatch(/move-on-delay/)
+  })
+
+  it('passes once the stages are there, and never fails for a stage with no producer', () => {
+    const plus = (...extra: Stage[]) => facts({ stages: [...done.stages, ...extra] })
+    expect(reasons('idle', plus(stage('dividend', 600, 600, 0.2)))).toBe('')
+    expect(reasons('activeHeld', plus(stage('moveOn', 5000, 5000, 1.2)))).toBe('')
+    // milestone-1000-reachable stays a row that never fails.
+    expect(result(run('idle', done), 'milestone-1000-reachable').status).toBe('not-yet-available')
+    expect(reasons('idle', plus(stage('dividend', 600, 600, 0.2)))).not.toMatch(/milestone/)
+  })
+
+  it('does not ask a run that never completed region 1, which had no reason to make them', () => {
+    for (const profile of ['idle', 'active', 'baseline', 'activeHeld']) expect(reasons(profile, facts())).toBe('')
+  })
+
+  it('does not repeat itself in an exit run, which already asks for the stage', () => {
+    const exit = run('idle', done, true).reasons.filter((r) => /dividend/.test(r))
+    expect(exit).toEqual(['stage dividend is required at the Phase 1 exit and is not-yet-available (H-1)'])
+  })
+})
+
 describe('not-yet-available stages and the Phase 1 exit (H-1)', () => {
   it('reports targets without a producer as not-yet-available and does not fail them', () => {
     const r = run('active', facts())

@@ -197,6 +197,15 @@ export const evaluate = (input: {
             ? ` (actual ${Number(r.actual.toPrecision(6))} ${r.unit}, effective ${describe(r.effective)})`
             : ''),
       )
+  // Only the targets this profile carries are asked, so the held profile is not asked for a dividend stage.
+  // A run that never completed region 1 (a short window, or one that stopped) had no reason to make the stage:
+  // no-stall and the region targets speak for it. An exit run reports the same absence through its stage rule below.
+  if (!input.phaseExit && produced.has('region'))
+    for (const r of results) {
+      const stage = input.targets.find((t) => t.id === r.id)?.stage
+      if (r.status === 'not-yet-available' && stageDefs.some((d) => d.kind === stage && d.failsIfAbsent))
+        reasons.push(`target ${r.id} cannot be measured: the ${stage} stage has a producer and this run made none`)
+    }
   // An exit run needs no target group: a profile with none must not pass it vacuously.
   if (input.phaseExit) {
     for (const s of stageStatus) {

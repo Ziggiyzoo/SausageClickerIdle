@@ -136,6 +136,12 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
       run = runChecked(partner, seed)
       finished.set(key, run)
     }
+    // A partner that gave up early did not play the region it is the evidence for. When it is also in the
+    // profile list its own report fails; one run only for pairing would otherwise go unseen.
+    if (run.stats.stoppedEarly !== null)
+      throw new HarnessFault(
+        `${partner.name} seed ${seed} stopped early: ${run.stats.stoppedEarly}, so ${profile.name} cannot be paired with it`,
+      )
     return run
   }
   const makeReport = (profile: Profile, seed: number): Report => {

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ZERO, decodeBig, fromNumber, fromString, gt, toNumber } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
+import { withMoveOn } from './pair.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
 import { EVENT_SLICE_SECONDS } from './driver.ts'
@@ -552,8 +553,10 @@ describe('runOne dominance', () => {
   })
 
   it('passes every target for both ends of the delay on the shipped config, holding the cap at each win', () => {
+    const quick = runOne(core, PROFILES.active!, 1)
     for (const profile of [PROFILES.active!, PROFILES.activeHeld!]) {
-      const result = runOne(core, profile, 1)
+      // The held run is judged on its move-on ratio, so it brings its pair, as the CLI gives it.
+      const result = profile.pairedWith === undefined ? quick : withMoveOn(runOne(core, profile, 1), quick)
       const r = buildReport({
         core,
         profile,
@@ -567,6 +570,7 @@ describe('runOne dominance', () => {
       })
       expect(r.verdict, profile.name).toBe('pass')
       expect(r.failures, profile.name).toEqual([])
+      if (profile.pairedWith !== undefined) expect(r.targets.find((t) => t.id === 'move-on-delay')!.status).toBe('pass')
       expect(r.stats.conquered.length, profile.name).toBeGreaterThanOrEqual(1)
       const held = profile === PROFILES.activeHeld ? core.config.balance.DOMINANCE_TIME_CAP : 0
       const left = r.stats.conquered.filter((c) => c.location < core.config.regions[0]!.locations.length - 1)
