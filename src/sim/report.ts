@@ -11,7 +11,9 @@ import type { StageStatus, TargetResult } from './targets.ts'
 // meta carries maxSimDays and phaseExit. Version 2 is not yet released, so it absorbs these.
 // 3: stats.events.counterSeconds (mean, max and per-type seconds from an event's start to the click
 // that countered it), so the counterFactor retune is measured; the Rival events table gains columns.
-export const REPORT_VERSION = 3
+// 4: each sample carries `dividendIncome` and `dividendShare` (Story 5.1), as the owner asked for a bump
+// at the next report-shape change (2026-12-18).
+export const REPORT_VERSION = 4
 
 export type Report = {
   readonly reportVersion: typeof REPORT_VERSION

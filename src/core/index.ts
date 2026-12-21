@@ -43,6 +43,7 @@ export type {
   Conquered,
   Derived,
   DeriveContext,
+  DividendLine,
   GameEvent,
   GameState,
   Win,

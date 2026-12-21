@@ -143,6 +143,28 @@ describe('runOne market share', () => {
     }
   })
 
+  // Story 5.1: the dividend share of income is reported on every sample.
+  it('samples the dividend share: zero until a location is conquered, then positive and below 1', () => {
+    const r = runOne(core, PROFILES.active!, 1, { endTime: 4000 })
+    const left = r.stats.conquered.filter((c) => c.location < core.config.regions[0]!.locations.length - 1)
+    expect(left.length).toBeGreaterThanOrEqual(1)
+    for (const s of r.samples) expect(s.dividendShare >= 0 && s.dividendShare < 1, `t=${s.t}`).toBe(true)
+    expect(r.samples[0]!.dividendShare).toBe(0)
+    const first = r.stages.find((s) => s.kind === 'location')!
+    const before = r.samples.filter((s) => s.t < first.reachedAtSec)
+    expect(before.every((s) => s.dividendShare === 0)).toBe(true)
+    expect(r.samples[r.samples.length - 1]!.dividendShare).toBeGreaterThan(0)
+    // Encoded like income, so the report stays JSON-clean.
+    expect(typeof r.samples[r.samples.length - 1]!.dividendIncome).toBe('string')
+  })
+
+  it('has a held run pay more of its income as dividends than a run that leaves at the win', () => {
+    const quick = runOne(core, PROFILES.active!, 1, { endTime: 4000 })
+    const held = runOne(core, PROFILES.activeHeld!, 1, { endTime: 4000 })
+    const end = (r: typeof quick) => r.samples[r.samples.length - 1]!.dividendShare
+    expect(end(held)).toBeGreaterThan(end(quick))
+  })
+
   it('faults when share turns non-finite', () => {
     const broken: Core = { ...core, rival: { ...core.rival, share: () => Number.NaN } }
     expect(runOne(broken, PROFILES.active!, 1, { endTime: 60 }).fault).toMatch(/share is not finite/)

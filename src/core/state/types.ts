@@ -88,8 +88,7 @@ export type GameState = {
   // stays in that location (D17). Saved, so a loaded state keeps it and never raises the event again.
   readonly endOfSlice: boolean
   // Locations left behind in the order they were conquered, then a region's last location from its
-  // win. Not read by derive yet: when Epic 5 makes dividends part of income it must join derive's
-  // memo key (derive.test.ts).
+  // win. Derive pays a dividend line from each (Story 5.1), so it is part of derive's memo key.
   readonly conquered: readonly Conquered[]
   // null when no rival event is running. Read by derive (your income) and core.rival (the rival's),
   // so it is part of derive's memo key. Not saved.
@@ -108,12 +107,27 @@ export type GameState = {
 
 export type DeriveContext = { readonly entitlements: ReadonlySet<string> }
 
+// One conquered location's Cash dividend: `pct` of the current location's income, before events.
+export type DividendLine = {
+  readonly region: number
+  readonly location: number
+  readonly pct: number
+  readonly income: Big
+}
+
 export type Derived = {
+  // Total income: the current location's plus every dividend line, after the active rival event.
   readonly incomePerSecond: Big
   readonly clickValue: Big
-  // Income without the active rival event's effect: what the harness's income-curve check reads, and
-  // what a counter's goal can scale from, so an event cutting income is not a fall.
+  // Total income without the active rival event's effect: what the harness's income-curve check reads,
+  // so an event cutting income is not a fall.
   readonly incomeBeforeEvents: Big
+  // The income of the location being played, before events and without any dividend line: the base
+  // dividends are paid on (so they never feed themselves), and what a counter's goal scales from.
+  readonly locationIncomeBeforeEvents: Big
+  // Before events. The conquered location the player is in pays nothing to itself.
+  readonly dividends: readonly DividendLine[]
+  readonly dividendIncome: Big
   // Scales the bucket's refill rate; effects that raise the cap (later epics) change it.
   readonly clickCapMultiplier: number
   // Signature effects (Story 2.5): neutral 1 until level 1000. Customers (Epic 9), rival events

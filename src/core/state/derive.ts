@@ -6,7 +6,7 @@ import { StateError } from './error.ts'
 import { deepFreeze } from './freeze.ts'
 import { createMilestones } from './milestone.ts'
 import { createSignatures } from './signature.ts'
-import type { Derived, DeriveContext, GameState } from './types.ts'
+import type { Derived, DeriveContext, DividendLine, GameState } from './types.ts'
 
 // Values other systems fold into derived figures. `counterStrength` is the Franchise tree's hook
 // (Sharper Tongs): a multiplier for the state, neutral 1 until a story supplies one. It is
@@ -31,6 +31,11 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       // What derive reads of the active event. Its counter changes with every click and must not evict the memo.
       eventTarget: 'yours' | 'rival' | null
       eventMultiplier: number
+      // Dividends read the list and the player's place. The win check appends the final location's
+      // record without a revision bump of its own, so the list is keyed by identity.
+      conquered: GameState['conquered']
+      region: number
+      location: number
       result: Derived
     }
   >()
@@ -46,7 +51,10 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       hit.owned === state.owned &&
       hit.grillMaster === state.grillMaster &&
       hit.eventTarget === eventTarget &&
-      hit.eventMultiplier === eventMultiplier
+      hit.eventMultiplier === eventMultiplier &&
+      hit.conquered === state.conquered &&
+      hit.region === state.region &&
+      hit.location === state.location
     )
       return hit.result
     let income: Big = ZERO
@@ -69,17 +77,39 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       milestones.multiplier(state.grillMaster),
     )
     const clickValue = add(flat, mul(income, fromNumber(config.balance.CLICK_INCOME_SHARE * sig.clickShareMultiplier)))
-    // A rival event on your income scales the income only: the click's flat part and its income share
+    // Dividends: each conquered location pays its percentage of this location's income, never of
+    // another dividend, and the percentages add. The location the player is in pays nothing to itself
+    // (the final location's record is made at its win, OD2).
+    let dividendIncome: Big = ZERO
+    const dividends: DividendLine[] = []
+    for (const c of state.conquered) {
+      const pct = c.startDividendPct
+      // Checked before the skip, so a corrupt record is caught while it is still the current location's.
+      if (!Number.isFinite(pct) || pct < 0 || pct > 1)
+        throw new StateError(`a dividend percentage must be a number from 0 to 1, got ${String(pct)}`)
+      if (c.region === state.region && c.location === state.location) continue
+      const line = mul(income, fromNumber(pct))
+      dividends.push({ region: c.region, location: c.location, pct, income: line })
+      dividendIncome = add(dividendIncome, line)
+    }
+    const locationIncome = income
+    const totalBeforeEvents = add(locationIncome, dividendIncome)
+    // A rival event on your income scales the total: the click's flat part and its income share
     // above are fixed from the income before the event, and the rival's own events act in core.rival.
     const incomePerSecond =
-      event !== null && event.target === 'yours' ? mul(income, fromNumber(event.multiplier)) : income
+      event !== null && event.target === 'yours'
+        ? mul(totalBeforeEvents, fromNumber(event.multiplier))
+        : totalBeforeEvents
     const franchise = hooks.counterStrength === undefined ? 1 : hooks.counterStrength(state)
     if (!Number.isFinite(franchise) || franchise <= 0)
       throw new StateError(`the counterStrength hook must return a positive finite number, got ${String(franchise)}`)
     // Timed effects on the click cap join in a later epic; until then the cap is unscaled.
     const result = deepFreeze({
       incomePerSecond,
-      incomeBeforeEvents: income,
+      incomeBeforeEvents: totalBeforeEvents,
+      locationIncomeBeforeEvents: locationIncome,
+      dividends,
+      dividendIncome,
       clickValue,
       clickCapMultiplier: 1,
       customerIntervalMultiplier: sig.customerIntervalMultiplier,
@@ -94,6 +124,9 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       grillMaster: state.grillMaster,
       eventTarget,
       eventMultiplier,
+      conquered: state.conquered,
+      region: state.region,
+      location: state.location,
       result,
     })
     return result

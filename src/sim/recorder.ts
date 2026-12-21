@@ -1,4 +1,4 @@
-import { encodeBig, isFinite, lt } from '../core/big/index.ts'
+import { ZERO, div, encodeBig, isFinite, lt, toNumber, gt } from '../core/big/index.ts'
 import { GRILL_MASTER_ID, drainOutbox } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import { probeFormulas } from './exercise.ts'
@@ -13,6 +13,10 @@ export type Sample = {
   readonly income: string
   readonly grillMaster: number
   readonly share: number
+  // Cash per second from conquered locations and its part of total income, both before rival events
+  // (so unlike `income` an event does not scale them); the share is 0 with no dividend or no income.
+  readonly dividendIncome: string
+  readonly dividendShare: number
 }
 
 // How long countered events lasted before their click countered them, over the run and by event type.
@@ -56,6 +60,9 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
       income: encodeBig(d.incomePerSecond),
       grillMaster: state.grillMaster,
       share: core.rival.share(state, ctx),
+      dividendIncome: encodeBig(d.dividendIncome),
+      // Both sides are before events, so a rival event does not move the ratio.
+      dividendShare: gt(d.incomeBeforeEvents, ZERO) ? toNumber(div(d.dividendIncome, d.incomeBeforeEvents)) : 0,
     })
   }
   const sampleDue = () => {

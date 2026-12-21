@@ -121,7 +121,8 @@ export const createApply = (
   // The counted clicks fill the active event's counter. Only clicks at or after its start count (a
   // batch window can reach back past it), and once the counter holds the goal the event ends at
   // once, however many clicks follow: they still paid their Cash, and add to nothing.
-  // The goal reads live income before events, so an event that cuts your income does not make it easier.
+  // The goal reads this location's live income before events, so an event that cuts your income does not make it easier,
+  // and dividends (which click value does not include) do not make it harder.
   // Ending drops the event's boundaries as Move on does and the next `step` draws the next gap, at
   // this same time, from the same stream a natural end draws it from.
   const counterEvent = (state: GameState, derived: Derived, times: readonly number[]): GameState => {
@@ -131,7 +132,7 @@ export const createApply = (
     if (landed === 0) return state
     const perClick = mul(derived.clickValue, fromNumber(derived.counterStrength))
     const counter = add(event.counter, mul(perClick, fromNumber(landed)))
-    if (!gte(counter, mul(derived.incomeBeforeEvents, fromNumber(event.counterFactor))))
+    if (!gte(counter, mul(derived.locationIncomeBeforeEvents, fromNumber(event.counterFactor))))
       return deepFreeze({ ...state, activeEvent: { ...event, counter } })
     const ended = deepFreeze({
       ...state,
