@@ -131,6 +131,24 @@ describe('the four upgrades come from config (Story 5.4, AC 1)', () => {
     expect(() => createCore(bad('float-in-the-till', -1))).toThrow(ConfigError)
   })
 
+  it('accepts each effect on its boundary, so a neutral value can switch an upgrade off', () => {
+    const neutral = (id: string, effect: number) =>
+      withFranchise((l) => l.map((f) => (f.id === id ? { ...f, effect } : f)))
+    expect(() => createCore(neutral('open-late', 1))).not.toThrow()
+    expect(() => createCore(neutral('franchise-handbook', 1))).not.toThrow()
+    expect(() => createCore(neutral('sharper-tongs', 0))).not.toThrow()
+    expect(() => createCore(neutral('float-in-the-till', 0))).not.toThrow()
+  })
+
+  it('refuses an effect, limit or cost that would overflow or vanish at the level limit', () => {
+    const edit = (id: string, patch: object) =>
+      withFranchise((l) => l.map((f) => (f.id === id ? { ...f, ...patch } : f)))
+    expect(() => createCore(edit('franchise-handbook', { effect: 1e30, maxLevel: 20 }))).toThrow(ConfigError)
+    expect(() => createCore(edit('sharper-tongs', { effect: 1e308, maxLevel: 10 }))).toThrow(ConfigError)
+    expect(() => createCore(edit('open-late', { effect: 1e-30, maxLevel: 20 }))).toThrow(ConfigError)
+    expect(() => createCore(edit('open-late', { costGrowth: 1e30, maxLevel: 20 }))).toThrow(ConfigError)
+  })
+
   it('starts every level at 0', () => {
     expect(core.initialState(1).franchiseLevels).toEqual({})
   })

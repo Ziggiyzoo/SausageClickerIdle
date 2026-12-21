@@ -143,7 +143,7 @@ describe('winCheck over random play (property, OD4(a))', () => {
     )
   })
 
-  it('does reach wins, losses of share and Move on in the sequences it plays', () => {
+  it('can reach a win and a Move on from the start it builds', () => {
     // Guards against a property that passes because nothing ever happens: a rival small enough, over
     // enough buys and time, must win, and a rich player must be able to move on.
     const core = createCore(build(0.05, 0.001, 1e6))

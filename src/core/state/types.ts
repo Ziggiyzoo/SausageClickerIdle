@@ -170,8 +170,8 @@ export type Derived = {
   // Scales the bucket's refill rate; effects that raise the cap (later epics) change it.
   readonly clickCapMultiplier: number
   // Signature effects (Story 2.5): neutral 1 until level 1000. Customers (Epic 9), rival events
-  // and counters (Epic 4) apply them to their own base values.
-  // Bun Tray's signature and Open Late's levels; nothing reads it until the customers of Epic 9.
+  // and counters (Epic 4) apply them to their own base values. The customer interval is also scaled by
+  // Open Late's levels (Story 5.4); nothing reads it until the customers of Epic 9.
   readonly customerIntervalMultiplier: number
   readonly eventDurationMultiplier: number
   readonly eventImpactMultiplier: number

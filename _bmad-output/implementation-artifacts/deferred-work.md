@@ -619,7 +619,7 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: The `active` profile's event-cost test (0.5 to 1.5% of region 1 time, D29) is sensitive to when the bot's first Franchise purchase lands: at Handbook 76 or lower, runs with and without events buy at different moments and the cost reads -7%. A cost near that edge must re-run it. A bot that saves for the best-payback upgrade, instead of buying the cheapest affordable, would not have the edge.
   evidence: Sweep of Handbook 55 to 120 in the Story 5.4 build; the shipped 100 sits on a plateau from 90 up.
-  owner: unassigned
+  owner: epic 5
 - source_spec: same
   summary: `run.test.ts` "records one dividend stage per region" now accepts the window closing at the final location's win instant (`<=` where it was `<`), because Float in the Till can win that location on arrival.
   evidence: The idle bot's Move on into location 4 and that location's win share one simulation time, so the dividend stage's end equals the win time. Owner to confirm that this is not a weakening.

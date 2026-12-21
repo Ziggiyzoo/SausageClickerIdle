@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { decodeBig, fromString, gt, toNumber } from '../core/big/index.ts'
+import { decodeBig, fromNumber, fromString, gt, toNumber } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
@@ -178,6 +178,23 @@ describe('runOne market share', () => {
     const last = r.samples[r.samples.length - 1]!
     expect(earned[earned.length - 1]!).toBeGreaterThan(0)
     expect(earned[earned.length - 1]!).toBeLessThanOrEqual(toNumber(decodeBig(last.sharesPerSecond)) * last.t)
+  })
+
+  it('buys a Franchise upgrade at once when Shares cover it and Cash does not: it never waits on Cash', () => {
+    // 1e6 Shares and 10 Cash: a Shares price of 100 would take a Cash wait if the bot compared it with Cash,
+    // and with no income it would stop at "unaffordable and income is zero" instead.
+    const rich: Core = {
+      ...core,
+      initialState: (seed) => ({ ...core.initialState(seed), shares: fromNumber(1e6), sharesEarned: fromNumber(1e6) }),
+    }
+    let asked = 0
+    const policy = () =>
+      asked++ === 0 ? { item: 'franchise-handbook', cost: fromNumber(100), franchise: 'franchise-handbook' } : null
+    const r = runOne(rich, PROFILES.idle!, 1, { endTime: 5, policy })
+    expect(r.fault).toBeNull()
+    expect(r.stats.franchise).toEqual({ 'franchise-handbook': 1 })
+    expect(r.stats.purchases.franchise).toBe(1)
+    expect(r.stats.stoppedEarly).toBe('no eligible purchase')
   })
 
   it('records the Franchise levels the bot bought, spends Shares for them and credits no item formula', () => {
@@ -556,8 +573,10 @@ describe('runOne dominance', () => {
       // From arrival at location 2 (the first win's Move on) to the Move on after location 3's win.
       expect(stage!.reachedAtSec, profile.name).toBeGreaterThanOrEqual(wins[2]!.reachedAtSec)
       expect(stage!.reachedAtSec - stage!.durationSec, profile.name).toBeGreaterThanOrEqual(wins[0]!.reachedAtSec)
-      // Equal when Float in the Till wins the last location on arrival: the Move on and the win share an instant.
-      expect(stage!.reachedAtSec, profile.name).toBeLessThanOrEqual(wins[3]!.reachedAtSec)
+      // Equal only when Float in the Till wins the last location on arrival: the Move on and the win share an instant.
+      if (r.stats.franchise['float-in-the-till'] === undefined)
+        expect(stage!.reachedAtSec, profile.name).toBeLessThan(wins[3]!.reachedAtSec)
+      else expect(stage!.reachedAtSec, profile.name).toBeLessThanOrEqual(wins[3]!.reachedAtSec)
     }
   })
 

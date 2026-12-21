@@ -288,16 +288,20 @@ export const ConfigSchema = v.pipe(
       [FRANCHISE_IDS.handbook]: [(x) => x >= 1, 'must be at least 1 (an income multiplier per level)'],
     }
     franchise.forEach((entry, i) => {
-      const range = effectRange[entry.id]
-      if (range === undefined || range[0](entry.effect)) return
-      addIssue({
-        message: range[1],
-        path: pathOf([
+      const at = (key: 'effect' | 'costGrowth') =>
+        pathOf([
           { key: 'franchise', value: franchise },
           { key: i, value: entry },
-          { key: 'effect', value: entry.effect },
-        ]),
-      })
+          { key, value: entry[key] },
+        ])
+      const range = effectRange[entry.id]
+      if (range !== undefined && !range[0](entry.effect)) addIssue({ message: range[1], path: at('effect') })
+      // At the level limit nothing may overflow: a huge effect or limit would reach derive as Infinity or 0.
+      const top = entry.effect ** entry.maxLevel * entry.maxLevel * entry.effect
+      if (!Number.isFinite(top) || !Number.isFinite(entry.baseCost * entry.costGrowth ** entry.maxLevel))
+        addIssue({ message: 'is too large at maxLevel: the effect or the cost would overflow', path: at('effect') })
+      if (entry.id === FRANCHISE_IDS.openLate && entry.effect ** entry.maxLevel === 0)
+        addIssue({ message: 'is too small at maxLevel: the interval factor would reach 0', path: at('effect') })
     })
     const known = new Set(items.map((item) => item.id))
     const listed = new Set(regions.flatMap((r) => r.itemIds))

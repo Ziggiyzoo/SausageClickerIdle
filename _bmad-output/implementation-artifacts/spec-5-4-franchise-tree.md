@@ -3,7 +3,7 @@ title: 'Story 5.4: Franchise tree'
 type: 'feature'
 created: '2026-12-21'
 baseline_commit: '944b7b9c16062664b8c85426172700be76a0bacb'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -53,11 +53,11 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Tests first, each seen red: `franchise.test.ts` (config, buy, rejection, Handbook, Tongs, Open Late, Float, Move on, save, revision, win check), `winCheck` property test, config tests, policy, run, recorder, report, compare
-- [ ] `src/core/*` -- config, state, derive, apply, Move on
-- [ ] `src/sim/*` -- policy, stats, report, compare
-- [ ] Regenerate `tests/fixtures/reports/phase1.json`
-- [ ] Docs: epics.md (done), epic-5-context, architecture, testing standard, deferred-work.md, sprint-status.yaml
+- [x] Tests first, each seen red: `franchise.test.ts` (config, buy, rejection, Handbook, Tongs, Open Late, Float, Move on, save, revision, win check), `winCheck` property test, config tests, policy, run, recorder, report, compare
+- [x] `src/core/*` -- config, state, derive, apply, Move on
+- [x] `src/sim/*` -- policy, stats, report, compare
+- [x] Regenerate `tests/fixtures/reports/phase1.json`
+- [x] Docs: epics.md (done), epic-5-context, architecture, testing standard, deferred-work.md, sprint-status.yaml
 
 **Acceptance Criteria:**
 - Given the four upgrades, when the config loads, then each has its level limit, base cost and cost growth from config, and a bad value is refused.
@@ -71,9 +71,34 @@ context: []
 
 ## Implementation Notes
 
+- Red runs before the code: `franchise.test.ts` (32 of 39 failed: the four entries and their bad values, level 0, the cost and level of each purchase, every rejection, Handbook on income and dividends and the share, the win check after a purchase, the Tongs hook, Open Late, Float's gift, save, the level check, the memo), `policy.test.ts` (Handbook and Float choices, ranking, maxed upgrades, a run that buys), `run.test.ts` (`stats.franchise`, the Shares samples now read from `sharesEarned`), `report.test.ts` (version 6, the Shares columns, none), `compare.test.ts` (end Shares and levels), `recorder.test.ts` (`sharesEarned`). Moved with the new fields: `derive.test.ts` (memo key), `state.test.ts` (saved keys), `config.test.ts` (hash pin), `ci-files.test.ts` (eight fixed compare metrics per report). `win-property.test.ts` (OD4(a)) passed at first; it was proven by mutants (the Franchise buy not running the win check, a lower threshold, a win that un-sets) and by an inconsistent start it caught in itself.
+- Decisions (agent, owner to confirm): (1) `franchise` is a top-level config list with `maxLevel`, `baseCost`, `costGrowth`, `effect`, the effect's meaning fixed by id and range-checked; (2) levels are `state.franchiseLevels` and `Derived.franchise` lines carry the cost; (3) Handbook multiplies the location's item income, so dividend lines and the click's income share scale, the click's flat part does not, and share and the rival see the total; (4) Float: `START_CASH` plus `effect x 60 x level x incomeBeforeEvents` of the location left (dividends in, events out); (5) Open Late scales `customerIntervalMultiplier`; (6) Tongs is `1 + effect x level` through the `counterStrength` hook, which `createCore` now supplies and multiplies by a caller's hook; (7) the bot buys the lowest-payback affordable upgrade before any Cash purchase, values Float at one level's gift over `LOCATION_MAX_SECONDS` (nothing in a region's last location) and never buys Tongs or Open Late; (8) report version 6; (9) the dividend-stage test closes at or before the final win (equal only when Float is held).
+- Harness retune (OD1, owner to confirm): Float in the Till 20 to 40 and Handbook 50 to 100 Shares. At the GDD costs idle failed stall-ratio and dividend-band (Float won location 3 on arrival; end Shares then 15.7 to 16.9); at Handbook 50 to 60 active completed region 1 in 2,921 s (below 3,240). From Handbook 90 up and Float 30 to 60 the result is the same and passes. Numbers in the PR.
+- Review agent settings: the three review subagents were general-purpose, model sonnet, effort high; none died.
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+Three independent subagents (Blind Hunter, Edge Case Hunter, Verification Gap) ran on a diff of everything but the golden JSON, the sprint file and this spec. The Verification Gap reviewer mutated in a git worktree (about 21 mutants, removed afterwards).
+
+| Finding | Verdict | Route | Evidence |
+|---|---|---|---|
+| `decisionLoop`'s Franchise exemption from the Cash wait untested (VG) | medium | patch | Mutant passed every test. A run test with Shares and no Cash added; the mutant now fails it. |
+| Dividend-stage test relaxed from `<` to `<=` (BH, EC) | medium | patch | Strict again unless the run holds Float in the Till; the deferred entry asks the owner to confirm. |
+| Effect, limit or cost overflow at the level limit (BH, EC) | low | patch | Real: `1e30 ** 20` reached derive as Infinity. A schema check and tests added. |
+| Effect boundary values unpinned (VG) | low | patch | Tests accept 1, 1, 0 and 0. |
+| Wrong signature named in the `customerIntervalMultiplier` comment (BH) | low | patch | It is Condiment Station's; comment fixed. |
+| Handbook's effect on the counter goal unrecorded (BH) | low | patch | Architecture sentence added; a click's value scales with it too. |
+| Testing-standard wording; second property test's title; blank line splitting the architecture list; `owner: unassigned` on the event-cost entry (BH) | low | patch | Reworded, retitled, joined, assigned to epic 5. |
+| Golden not regenerated (BH) | false | none | It is regenerated in the second commit (excluded from the review diff by design). |
+| Franchise keys cannot be swept with `--set` (BH) | false | none | `applyOverrides` takes dotted paths (`franchise.3.baseCost`); the sweep used it. |
+| Retune hides a design problem (BH) | low | none | Recorded as an owner-decision entry with numbers. |
+| Purchase times not in the report; `compare` sums levels; policy ranking tests; `buy` event has no id; `createFranchise` built four times (BH) | low | none | Each is more complexity than its harm; the event payload belongs to the audio story. |
+| `costGrowth` below 1 allowed (EC) | low | none | Same rule as the dividend growth; a config choice. |
+| Policy reads a missing region; report without `stats.franchise`; Float derives with empty entitlements (EC) | low | none | A corrupt state throws in `derive` first; version 6 always has the field; entitlement threading is story 6.5's (OD4(c)). |
+| Policy claim: Franchise ranked only against itself, Tongs and Open Late never bought (EC) | low | none | Documented in the architecture and a deferred entry. |
+| `typeof id` guard and report `filter` equivalent mutants (VG) | false | none | Equivalent to the code around them. |
 
 ## Design Notes
 
