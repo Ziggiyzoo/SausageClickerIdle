@@ -3,7 +3,7 @@ title: 'Story 5.2: Dividend upgrades'
 type: 'feature'
 created: '2026-12-21'
 baseline_commit: '5ccfa958f0236ab777499e4d3ce47a56c600fecf'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
