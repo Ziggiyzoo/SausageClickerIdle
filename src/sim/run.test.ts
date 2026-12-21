@@ -143,7 +143,6 @@ describe('runOne market share', () => {
     }
   })
 
-  // Story 5.1: the dividend share of income is reported on every sample.
   it('samples the dividend share: zero until a location is conquered, then positive and below 1', () => {
     const r = runOne(core, PROFILES.active!, 1, { endTime: 4000 })
     const left = r.stats.conquered.filter((c) => c.location < core.config.regions[0]!.locations.length - 1)

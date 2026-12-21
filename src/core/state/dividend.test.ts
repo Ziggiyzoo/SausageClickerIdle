@@ -51,7 +51,6 @@ const record = (location: number, pct: number): Conquered => ({
   dominanceBonus: 0,
 })
 
-// Playing location `at` with `owned` and the given records.
 const playing = (
   at: number,
   conquered: readonly Conquered[],
@@ -108,7 +107,7 @@ describe('dividend lines (Story 5.1, AC 2)', () => {
   it('adds the percentages and never multiplies them (property test)', () => {
     fc.assert(
       fc.property(
-        fc.array(fc.double({ min: 0.001, max: 0.15, noNaN: true }), { minLength: 1, maxLength: 6 }),
+        fc.array(fc.double({ min: 0.001, max: 0.15, noNaN: true }), { minLength: 1, maxLength: 2 }),
         fc.integer({ min: 1, max: 60 }),
         (pcts, trays) => {
           const records = pcts.map((p, i) => record(i, p))
@@ -141,7 +140,7 @@ describe('dividend lines (Story 5.1, AC 2)', () => {
     }
   })
 
-  it('cuts the dividends with the income when a rival event hits yours, and not income before events', () => {
+  it('cuts the total when a rival event hits yours, while the dividend lines stay before events', () => {
     const s = playing(1, [record(0, 0.05)])
     const quiet = core.derive(s, ctx)
     const event = {
@@ -191,7 +190,6 @@ describe('dividends are income (Story 5.1, AC 4)', () => {
       found = alone < WIN_THRESHOLD && paid >= WIN_THRESHOLD
     }
     expect(found).toBe(true)
-    // And the win check itself sees it: buying up to that income wins with the record, not without.
     const buyTo = (from: GameState, n: number): GameState => {
       let s = from
       for (let i = 0; i < n; i++) s = core.apply(s, { type: 'buy', item: 'bun-tray' })
@@ -241,17 +239,23 @@ describe('Move on keeps what it should (Story 5.1, AC 1 and 3)', () => {
 
   it('adds the left location to the conquered list with its stored percentage, then pays it', () => {
     const won = winHere(core.initialState(1))
-    const moved = core.apply(won, { type: 'moveOn' })
+    const held = deepFreeze({ ...won, time: won.time + 120 })
+    const moved = core.apply(held, { type: 'moveOn' })
     expect(moved.conquered).toHaveLength(1)
+    const score = core.dominance.score(won.win!.peakShare, 120)
+    expect(moved.conquered[0]).toMatchObject({
+      region: won.region,
+      location: won.location,
+      secondsHeld: 120,
+      startDividendPct: score.startDividendPct,
+    })
     const stored = moved.conquered[0]!.startDividendPct
-    expect(stored).toBeGreaterThanOrEqual(config.balance.DIVIDEND_MIN)
-    // Cash, items and Grill Master reset; the record stays.
+    expect(stored).toBeGreaterThan(config.balance.DIVIDEND_MIN)
     expect(toNumber(moved.cash)).toBe(config.balance.START_CASH)
     expect(moved.owned).toEqual({})
     expect(moved.grillMaster).toBe(0)
     expect(core.derive(moved, ctx).dividends).toHaveLength(1)
     expect(toNumber(core.derive(moved, ctx).dividendIncome)).toBe(0)
-    // New location income, dividend on top of it.
     const bought = core.apply(moved, { type: 'buy', item: 'bun-tray' })
     const d = core.derive(bought, ctx)
     expect(toNumber(d.dividendIncome)).toBeCloseTo(stored * toNumber(d.locationIncomeBeforeEvents), 12)

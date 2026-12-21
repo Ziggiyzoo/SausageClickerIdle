@@ -107,7 +107,7 @@ export type GameState = {
 
 export type DeriveContext = { readonly entitlements: ReadonlySet<string> }
 
-// One conquered location's Cash dividend: `pct` of the current location's income, before events.
+// Before events, so a `yours` event does not scale it.
 export type DividendLine = {
   readonly region: number
   readonly location: number
@@ -116,7 +116,6 @@ export type DividendLine = {
 }
 
 export type Derived = {
-  // Total income: the current location's plus every dividend line, after the active rival event.
   readonly incomePerSecond: Big
   readonly clickValue: Big
   // Total income without the active rival event's effect: what the harness's income-curve check reads,
@@ -125,7 +124,7 @@ export type Derived = {
   // The income of the location being played, before events and without any dividend line: the base
   // dividends are paid on (so they never feed themselves), and what a counter's goal scales from.
   readonly locationIncomeBeforeEvents: Big
-  // Before events. The conquered location the player is in pays nothing to itself.
+  // Before events, so a `yours` event does not scale it.
   readonly dividends: readonly DividendLine[]
   readonly dividendIncome: Big
   // Scales the bucket's refill rate; effects that raise the cap (later epics) change it.

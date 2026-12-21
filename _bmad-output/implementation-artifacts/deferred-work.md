@@ -131,7 +131,7 @@
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
   summary: `click` and `buy` still derive with an empty `NO_ENTITLEMENTS` set, and `step` and the runtime use constant empty contexts.
-  evidence: No story-2.4 criterion or derived value depends on entitlements. Thread the runtime's entitlements through `apply` and `step` with the first story whose derived value reads them (Epic 5 or 9).
+  evidence: No story-2.4 criterion or derived value depends on entitlements. Thread the runtime's entitlements through `apply` and `step` with the first story whose derived value reads them (Story 6.5).
   owner: story 6.5
   note: the entitlements part is owned by Story 6.5, owner decision 2026-12-21.
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
@@ -152,9 +152,8 @@
 
 - source_spec: `_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md` (F3)
   summary: Entitlements are still not threaded through `apply`, `step` and the runtime; three separate empty contexts remain (`NO_ENTITLEMENTS` in `apply.ts`, `STEP_CONTEXT` in `step.ts`, `DERIVE_CONTEXT` in `runtime.ts`).
-  evidence: No story reads entitlements yet, so nothing can disagree. Deferred unchanged. With the first story whose derived value reads them (Epic 5 or 9), pass one context through all three and add a test that `apply` and `derive` agree on cost. The memo-key guard in `derive.test.ts` (F15) already fails if `derive` reads a new state field without a key change; entitlements are keyed by Set identity.
+  evidence: No story reads entitlements yet, so nothing can disagree. Deferred unchanged. With the first story whose derived value reads them (Story 6.5), pass one context through all three and add a test that `apply` and `derive` agree on cost. The memo-key guard in `derive.test.ts` (F15) already fails if `derive` reads a new state field without a key change; entitlements are keyed by Set identity. Owned by Story 6.5, owner decision 2026-12-21.
   owner: story 6.5
-  note: the entitlements part is owned by Story 6.5, owner decision 2026-12-21; the F11 (outbox order) part stays with the first story that consumes events in order.
 - Done (Epic 1 retro item 6): `tests/e2e/runtime.spec.ts` reads a probe that exists only in the `e2e` Vite mode build; `scripts/smoke.mjs` fails if the probe is in `dist/`. Hidden-tab time is not asserted: a hidden runtime still wakes once a second, so the test checks `attention` instead. The `pageshow` bfcache signal from the Story 1.6 follow-ups remains open.
 - source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 7)
   summary: Gates are not checked on Windows in CI.
@@ -175,7 +174,7 @@ Recorded 2026-12-16, from the owner.
   - Story 2.3: the `clickBatch` window ends at `state.time`; the batch count is capped at 1,000,000.
   - Story 2.4: Grill Master's Big milestones count towards the global income factor; the global factor does not multiply the flat click part; a level-1000 buy emits a `milestone` event with no extra multiplier; click and buy keep the empty-entitlements context for now.
   - Story 2.5: signature effects apply once at level 1000 or more; the threshold is read from the `huge` tier's `every`; `counterStrength` is a multiplier starting at 1 and Epic 4 supplies the base; "doubled" and "halved" are config multipliers; Bun Tray's bonus reaches the click income share but not the flat click part (Bun and Second Griddle compound; watch it in Epic 3).
-- F11 (outbox not sorted by time) and F3 (threading entitlements through `apply`, `step` and the runtime) are deliberately deferred. Decide F11 at the first story that consumes events in order, and F3 at the first story that reads entitlements.
+- F11 (outbox not sorted by time) and F3 (threading entitlements through `apply`, `step` and the runtime) are deliberately deferred. Decide F11 at the first story that consumes events in order, and F3 in Story 6.5 (owner decision 2026-12-21).
   owner: unassigned
 
 ## Deferred from: Story 3.2 (2026-12-16)
@@ -187,7 +186,7 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: Producers for the location, region, dividend and move-on stages, and a real three-location scenario.
   evidence: Their targets are `not-yet-available` and fail only a `--phase-exit` run; Epics 4 and 5 add the producers. Epic 2 retro item 14: income-curve passes now; Bun and Second Griddle compounding (click value x2.68 at level 1000) is for the owner to judge.
-  owner: epic 5
+  owner: story 5.2
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: `track()` in `sim/run.ts` flags any fall in income, which a timed effect expiring would trigger falsely; and `exercise.ts` assumes the four signature ids and the `huge` tier.
   evidence: Review (edge-case hunter). No timed effects exist yet; the schema already requires the ids. Revisit with the first timed effect (Epic 4 events).
@@ -199,7 +198,7 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: The `move-on-delay` run (a second run with `moveOnDelaySeconds` 0 against a wait of `DOMINANCE_TIME_CAP` at each win) is not built.
   evidence: Needs locations to wait at, so it moves to Epics 4 and 5 with the other producers. The target is `not-yet-available` and fails an exit run until then. Deliberate deferral, owner decision on PR 34.
-  owner: epic 5
+  owner: story 5.2
 
 ## Deferred from: Story 3.3 (2026-12-16)
 
@@ -357,7 +356,7 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: Build the `move-on-delay` measurement with Epic 5: pair an `active` run with an `activeHeld` run for the region time ratio and emit the `moveOn` stage with its `value`; then switch `--phase-exit` on in `scripts/ci-sim-args.mjs` once `dividend` and `moveOn` exist (CI workflow args are the owner's).
   evidence: The region stage now exists, but until dividends pay, waiting cannot finish a run sooner, so the ratio would pass for no reason. An exit run fails on `dividend` and `moveOn` today.
-  owner: epic 5
+  owner: story 5.2
 - source_spec: same
   summary: The final location's conquered record is made at the win and not refreshed while the player keeps playing, so its dominance is the share score alone.
   evidence: Agent decision, owner to confirm (GDD win/loss assumption). If the owner wants the record to grow with time held, Epic 5 or the end-of-slice story must update it, and `activeHeld` could then measure it.
@@ -419,7 +418,7 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: The event types and the Tea Urn scaling use the empty entitlement set (`derive(state, CONTEXT)` in `core/rival/events.ts`).
   evidence: Matches `step`, `apply` and the runtime today; it moves with the entitlement threading item (F3) when an entitlement changes event duration or impact.
-  owner: unassigned
+  owner: story 6.5
 
 ## Deferred from: code review of spec-4-5-rival-events (2026-12-18)
 
@@ -504,15 +503,19 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md` (item 28)
   summary: Add a property test for `winCheck`: for random income, rival and cash sequences the recorded win never precedes the share reaching `WIN_THRESHOLD` and never un-sets once recorded.
   evidence: Unit tests pin examples only. Epic 5 changes win and departure handling, so the property test belongs with it.
-  owner: epic 5
+  owner: story 5.4
 
 ## Deferred from: Story 5.1 (2026-12-21)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-1-conquered-locations-pay-dividends.md`
   summary: Pin the `dividendShare` sample formula with a unit test on a stubbed `derive`.
-  evidence: Review (verification gap). Range, zero-before-conquest and held-versus-quick checks exist, but swapping the denominator would still pass.
+  evidence: Review (verification gap). Range, zero-before-conquest and held-versus-quick checks exist, but swapping the denominator would still pass. The PR adds `src/sim/recorder.test.ts` for the `yours`-event case, so the formula is pinned against the event; the stubbed-derive unit test is the part left.
   owner: story 5.2
 - source_spec: same
-  summary: The save loader must validate every `conquered` record's `startDividendPct` (a number from 0 to 1) and its place, so a corrupt save fails at load rather than in `derive`.
+  summary: The save loader must validate every `conquered` record's `startDividendPct` (a number from 0 to 1) and its place, and that region/location pairs are unique (two records for one place would pay twice), so a corrupt save fails at load rather than in `derive`.
   evidence: `derive` throws a `StateError` on a bad percentage as a backstop; a throw in the render path is the wrong place to find a corrupt save.
   owner: story 7.1
+- source_spec: same
+  summary: The end dividend share of income after Story 5.1 is idle 0.057 and active 0.058 (activeHeld 0.133), below the GDD's 10 to 40% mid-game band.
+  evidence: The `dividend-band` target is not measured yet, so no 5.1 target fails; Story 5.2 builds the target and the dividend upgrades. Recorded so 5.2 sees the starting point before it measures. Any retune is limited to the OD1 constants and is owner-to-confirm.
+  owner: story 5.2

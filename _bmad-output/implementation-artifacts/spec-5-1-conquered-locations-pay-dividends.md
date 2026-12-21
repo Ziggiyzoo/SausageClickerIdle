@@ -82,7 +82,7 @@ Three independent subagents ran (Blind Hunter, Edge Case Hunter, Verification Ga
 | Memo test does not isolate `location`/`region` (BH, VG) | medium | patch | Real: the first `derive.ts` key also lacked the `location` term at one point; test now reuses one list and revision and varies `location` then `region`, and failed before the key was fixed. |
 | No cross-region test (BH) | low | patch | Added `pays a record from another region even at the same location index`. |
 | "A dividend can win" test only `<=` (BH, EC, VG) | medium | patch | Now asserts the record wins at fewer buys than none and that an income exists where only the total reaches the threshold. |
-| Property-test comment wrong; float flake risk (BH, EC) | low | patch | Comment fixed; tolerances are relative to Big doubles over at most 60 trays and have not flaked. |
+| Property-test comment wrong; float flake risk (BH, EC) | low | patch | Comment fixed; the `toBeCloseTo(..., 6)` tolerances are absolute, over Big doubles for at most 60 trays, and have not flaked. |
 | Bad current-location record not validated (BH, EC, VG) | medium | patch | Validation moved before the skip; test covers it. |
 | `targets.test.ts` exemption table still `[3]` for `report.ts` (BH, EC) | low | patch | Now `[4]`. |
 | Docs still say counter goal reads `incomeBeforeEvents` (BH) | medium | patch | Architecture Story 4.6 paragraph updated; epics.md left (planning text states the intent, not the field). |

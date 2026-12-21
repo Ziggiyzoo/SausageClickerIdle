@@ -31,8 +31,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       // What derive reads of the active event. Its counter changes with every click and must not evict the memo.
       eventTarget: 'yours' | 'rival' | null
       eventMultiplier: number
-      // Dividends read the list and the player's place. The win check appends the final location's
-      // record without a revision bump of its own, so the list is keyed by identity.
+      // Keyed because Move on replaces the list, and a fork from one revision can carry a different
+      // one. `region` and `location` are keyed because the skip of the current location's record depends on them.
       conquered: GameState['conquered']
       region: number
       location: number
@@ -77,9 +77,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       milestones.multiplier(state.grillMaster),
     )
     const clickValue = add(flat, mul(income, fromNumber(config.balance.CLICK_INCOME_SHARE * sig.clickShareMultiplier)))
-    // Dividends: each conquered location pays its percentage of this location's income, never of
-    // another dividend, and the percentages add. The location the player is in pays nothing to itself
-    // (the final location's record is made at its win, OD2).
+    // The location the player is in pays nothing to itself: the final location's record is made at
+    // its win and not refreshed (OD2).
     let dividendIncome: Big = ZERO
     const dividends: DividendLine[] = []
     for (const c of state.conquered) {
