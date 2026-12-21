@@ -81,8 +81,9 @@ describe('phase 1 targets as data', () => {
         for (const bound of [group, widen(group, TOLERANCE)])
           for (const v of [bound.min, bound.max]) if (v !== undefined) values.add(v)
     // Known innocent uses of a shared value: exit code 3 (harness fault), the 3x overshoot the
-    // click-cap probe asks for, and REPORT_VERSION 5. Anything else with these values is a copied target.
-    const innocent: Record<string, number[]> = { 'cli.ts': [3], 'exercise.ts': [3], 'report.ts': [5] }
+    // click-cap probe asks for. Anything else with these values is a copied target.
+    const innocent: Record<string, number[]> = { 'cli.ts': [3], 'exercise.ts': [3] }
+    const used = new Set<string>()
     for (const file of readdirSync(new URL('.', import.meta.url))) {
       if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue
       // The parser skips comments and strings, so a `//` inside a string cannot hide a literal.
@@ -97,8 +98,14 @@ describe('phase 1 targets as data', () => {
         ts.forEachChild(node, walk)
       }
       walk(source)
-      for (const n of found) expect(values.has(n) && !innocent[file]?.includes(n), `${file} holds ${n}`).toBe(false)
+      for (const n of found) {
+        if (innocent[file]?.includes(n)) used.add(`${file}:${n}`)
+        else expect(values.has(n), `${file} holds ${n}`).toBe(false)
+      }
     }
+    // An exemption nothing uses is stale and would hide a copied target later (Epic 5 retro F13).
+    const listed = Object.entries(innocent).flatMap(([file, ns]) => ns.map((n) => `${file}:${n}`))
+    expect([...used].sort()).toEqual(listed.sort())
   })
 })
 
