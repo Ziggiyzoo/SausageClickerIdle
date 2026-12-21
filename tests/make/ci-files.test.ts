@@ -132,8 +132,9 @@ describe('golden report', () => {
       .slice(2)
       .map((l) => l.split('|').map((c) => c.trim()))
     // Eight fixed metrics (first purchase, end income, end share, end Shares held and earned, Franchise levels,
-    // decisions, clicks) plus one row per target.
-    expect(rows).toHaveLength(goldens.reduce((n, g) => n + 8 + g.targets.length, 0))
+    // decisions, clicks), one row per Franchise upgrade the run bought, and one row per target.
+    const bought = (g: (typeof goldens)[number]) => Object.keys(g.stats.franchise).length
+    expect(rows).toHaveLength(goldens.reduce((n, g) => n + 8 + bought(g) + g.targets.length, 0))
     expect(rows.filter((c) => c[6] !== '0' && c[6] !== 'n/a')).toEqual([])
   })
 })
