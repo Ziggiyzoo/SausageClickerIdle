@@ -2,7 +2,7 @@ import type { GameConfig } from '../core/config/index.ts'
 
 // GDD "Upgrade Trees", Franchise tree. Placeholders for the harness to retune (owner decision OD1 allows
 // the base costs and growths only); the level limits and effects are the GDD's.
-// Story 5.4 retune (OD1, owner to confirm): Float in the Till 20 -> 40 and Franchise Handbook 50 -> 100
+// Story 5.4 retune (OD1, owner-confirmed 2026-12-21): Float in the Till 20 -> 40 and Franchise Handbook 50 -> 100
 // Shares (GDD 20 and 50). At 20 the idle bot bought Float before its second Move on, and a minute of
 // previous income won location 3 on arrival (stall-ratio and dividend-band failed); at 50 or 60 the
 // Handbook reached the active bot before region 1's last location and cut region time to 2,921 s (target

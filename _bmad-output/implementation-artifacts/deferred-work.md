@@ -110,7 +110,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-2-grill-master-click-item.md`
   summary: The `buy` event carries no item id, so audio or UI cannot tell what was bought.
   evidence: `GameEvent` payloads are added by the consuming story (Phase 5 audio); add the id then.
-  owner: phase 5
+  owner: owner decision
+  re-owned: owner decision 2026-12-21 (agent/post-epic-5): Phase 5 (art direction and audio) has no epic or story yet, so the owner names the story that adds the payload when that phase is planned.
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-2-grill-master-click-item.md`
   summary: Validate `grillMaster` and `clicks` when saves load.
   evidence: A negative, fractional or NaN level gives a NaN cost; Story 7.1 owns untrusted save validation.
@@ -141,7 +142,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
   summary: `milestone` events carry no level or tier.
   evidence: Payloads are added by the consuming story (Phase 5 audio).
-  owner: phase 5
+  owner: owner decision
+  re-owned: owner decision 2026-12-21 (agent/post-epic-5): as the entry above, Phase 5 audio has no epic or story yet.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-5-signature-effects-at-level-1000.md`
   summary: Validate that the signature item ids (bun-tray, condiment-station, second-griddle, tea-urn) exist in config, and decide whether SIG_* values need bounds.
@@ -526,6 +528,10 @@ Recorded 2026-12-16, from the owner.
   evidence: The `dividend-band` target is not measured yet, so no 5.1 target fails; Story 5.2 builds the target and the dividend upgrades. Recorded so 5.2 sees the starting point before it measures. Any retune is limited to the OD1 constants and is owner-to-confirm.
   owner: story 5.2
   resolved: closed by Story 5.2 with the OD1 retune of `DIVIDEND_UPGRADE_SECONDS` (120 to 3), `DIVIDEND_UPGRADE_GROWTH` (1.6 to 2) and `DIVIDEND_STEP` (0.01 to 0.02): the band over locations 2 and 3 is 0.103 to 0.108 (idle) and 0.101 to 0.105 (active, baseline) on seeds 1 to 5. The retune is owner-to-confirm (next entry).
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-1-conquered-locations-pay-dividends.md`
+  summary: Story 5.1 reads `clickValue` and the counter goal from the location income, not the total (dividends excluded), and makes a stored dividend percentage outside 0 to 1 throw in `derive`.
+  evidence: Owner-to-confirm assumptions (2) and (6) in the Story 5.1 spec; no deferred entry carried them.
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): both kept as built.
 
 ## Deferred from: Story 5.2 (2026-12-21)
 
@@ -533,6 +539,7 @@ Recorded 2026-12-16, from the owner.
   summary: Confirm or replace the OD1 retune: `DIVIDEND_UPGRADE_SECONDS` 120 to 3, `DIVIDEND_UPGRADE_GROWTH` 1.6 to 2, `DIVIDEND_STEP` 0.01 to 0.02 (CAP stays 0.15).
   evidence: At the GDD values the payback bot never bought an upgrade (payback 120 / 0.01 = 12,000 s), so the band was 0.034 to 0.040 on every profile. The retune puts it at 0.101 to 0.108 and moves region 1 from 10,341 s to 9,283 s (idle seed 1) and from 4,168 s to 3,855 s (active); `first-region-complete` stays inside its bounds. A player pays 3 s of income for +2 points, so upgrades are cheap in play; a dearer price needs a steeper growth or a smaller bot appetite. The band is narrow in the price: at 2 s the active region time drops to about 2,970 s, under the 3,240 s effective floor, because a 12th upgrade in the final location speeds it up; at 6 s the share falls to 0.088. An alternative with more margin, owner's call: `DIVIDEND_CAP` 0.10, `DIVIDEND_STEP` 0.03, `DIVIDEND_UPGRADE_GROWTH` 2.5, `DIVIDEND_UPGRADE_SECONDS` 5 gives 0.111 to 0.119 and region 3,842 s (active).
   owner: owner decision
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): the retune is confirmed as built (`DIVIDEND_UPGRADE_SECONDS` 3, `DIVIDEND_UPGRADE_GROWTH` 2, `DIVIDEND_STEP` 0.02, `DIVIDEND_CAP` 0.15). The GDD constants, the comments in `balance.ts` and `testing.md` now say so. The wider-margin alternative is not taken.
 - source_spec: same
   summary: The save loader must validate `dividendLevels`: every key `region.location` names a place in the config, every value is a non-negative integer, and no level exists for a place with no conquered record.
   evidence: `derive` reads a level as a number for the price and percentage; a corrupt level (NaN, negative, huge) would give a NaN price or a percentage below its start. `derive` now throws for a level that is not a whole number from 0 up (any stored key, including the played place's and a key with no record), so the loader's job is the key set, the unknown places and an upper bound: a huge whole level such as 1e300 passes, overflows the price and gives a silent `insufficient`.
@@ -541,10 +548,12 @@ Recorded 2026-12-16, from the owner.
   summary: A dividend purchase at the final location's record (made at the win, never refreshed, OD2) is refused as `notConquered`, since the record pays nothing to the location the player is in.
   evidence: Reading of OD2 and the epic's "unconquered location" rule; if the owner wants the upgrade bought in advance (it would pay nothing until a later region), the check in `apply.ts` changes.
   owner: owner decision
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): refused as `notConquered`, kept as built (OD2).
 - source_spec: same
   summary: `activeHeld` is no longer checked by the income-curve target (finite and non-decreasing income) because its group `held` carries only `move-on-delay`, `stall-ratio` and `no-stall` (OD3).
   evidence: A non-finite income still stops any run as a harness fault (`findFault`), so only the non-decreasing check is not applied to held runs; `active`, whose run is the same but for the wait, is still checked. Within OD3 (activeHeld is judged only on move-on-delay and the stall rule).
   owner: owner decision
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): kept as built (OD3). `income-curve` is not re-added to `activeHeld`; it is judged on `move-on-delay` and the stall rule only.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: Epic 2 retro item 14: Bun and Second Griddle compounding (click value x2.68 at level 1000) is for the owner to judge.
   evidence: Split out of the closed Story 3.2 producers entry so it is not stranded in a resolved entry; income-curve passes.
@@ -565,6 +574,10 @@ Recorded 2026-12-16, from the owner.
   summary: The `HarnessFault` for a profile paired with an unknown profile has no test, and a partner run used only for pairing is not rerun for determinism.
   evidence: The profile table is static, so the guard cannot be reached from the CLI; the second gap is noted in a comment in `cli.ts`.
   owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-5-2-dividend-upgrades.md`
+  summary: `scenario.test.ts` filters `dividend-band` out of the mini-config's "passes every available target" reasons and pins the band as `fail` for the three-location run, whose dividend window is one location.
+  evidence: Disclosed in the Story 5.2 PR as an owner-to-confirm item (spec triage, line 93); the shipped band is asserted in `stages.test.ts`, `run.test.ts` and the golden.
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): the mini-config band failure is tolerated, not a weakening.
 
 ## Deferred from: Story 5.3 (2026-12-21)
 
@@ -572,6 +585,7 @@ Recorded 2026-12-16, from the owner.
   summary: Confirm the two readings behind the Shares rate: `regionTier` is the 1-based region number (region 1 is tier 1), and the final location's record, made at its win, pays Shares though it pays no dividend (OD2).
   evidence: The epic leaves `regionTier` undefined and the GDD's Level Types table names region 1's tier as Cart; the GDD's End of content says the final record "pays dividends and Shares" while OD2 removes only the dividend. Phase 1 effect is nil (a run ends at the win; the harness is unchanged), so the owner can change `regionTier` only by re-balancing. If the final location should not pay Shares, `derive` skips its line as it does the dividend: held Shares in the golden would not change, but the last sample's `sharesPerSecond` in every golden report would (idle seed 1 from 0.0402 to 0.0302) and so would the Markdown end-rate column, so the golden is regenerated in that PR. The GDD (End of content) says the final record "pays dividends and Shares", which is the reading built.
   owner: owner decision
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): both readings kept as built. `regionTier` is the 1-based region number, and the final location's record pays Shares though it pays no dividend.
 - source_spec: same
   summary: The save loader must validate `shares` and `sharesEarned` (decodable `Big`, finite, not negative, `sharesEarned` at least `shares`) and every record's `dominanceBonus` (finite, 0 up to `SHARES_DOMINANCE_MAX`).
   evidence: `derive` throws a `StateError` for a bonus that is not a finite number from 0 up as a backstop, but it has no upper bound; a hand-edited huge bonus pays a huge rate. Held Shares are not read by `derive`, so a corrupt figure would first show in the UI.
@@ -600,10 +614,12 @@ Recorded 2026-12-16, from the owner.
   summary: Confirm the Franchise base-cost retune (OD1): Float in the Till 20 to 40 and Franchise Handbook 50 to 100 Shares, growths and the other two costs unchanged.
   evidence: At the GDD costs the idle bot bought Float before its second Move on and won location 3 on arrival (stall-ratio and dividend-band failed on every seed); at Handbook 50 or 60 the active bot bought it before region 1's last location and finished region 1 in 2,921 s (target min 3,240 with tolerance). Handbook 90 to 120 and Float 30 to 60 give the same, passing result; the active profile's Franchise purchases then land after its region ends, so `active` and `baseline` match their pre-Franchise numbers. Golden effect (seed 1): `idle` region 1 falls from 9,283 s to 6,214 s (-33%) with the last location at 0 s; `activeHeld` from 4,654 s to 4,220 s. Before and after numbers are in the PR.
   owner: owner decision
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): Float in the Till 40 and Franchise Handbook 100 Shares are confirmed. The GDD Franchise table, `src/data/franchise.ts` and `testing.md` now say so.
 - source_spec: same
   summary: At the GDD's "1 minute of previous income per level", one level of Float in the Till lets a player win the next location on arrival (the idle bot's location 4 took 0 s after its Move on). The effect, the rival's step between locations, or Float's cost may need a design decision.
   evidence: The harness shows it for `idle` and `activeHeld` at Float 40 (location 1.3 and 1.4 share one win time); the golden effect is `idle` seed 1 region 1 from 9,283 s to 6,214 s (-33%) with the last location at 0 s, and `activeHeld` from 4,654 s to 4,220 s. The shipped targets still pass because the last stage is the shortest, but a Float bought earlier fails the stall rule, which is why the cost was raised.
-  owner: owner decision
+  owner: epic 9
+  re-owned: owner decision 2026-12-21 (agent/post-epic-5): the Float in the Till design stays open and is not changed in this PR. The owner will decide before Epic 9 whether to bound the gift or reshape it (Epic 5 retro, F9 and action item 4).
 - source_spec: same
   summary: The bot never buys Sharper Tongs, so its harness effect (countering time saved) is untested end to end. Value Tongs by the countering time it saves.
   evidence: The policy's payback is cost in Shares over income gained per second, and Tongs adds none. Tongs is tested in core (strength, cost, limit). It concerns countering, so it belongs to the Epic 4 harness work.
@@ -632,6 +648,7 @@ Recorded 2026-12-16, from the owner.
   summary: `run.test.ts` "records one dividend stage per region" now accepts the window closing at the final location's win instant (`<=` where it was `<`), because Float in the Till can win that location on arrival.
   evidence: The idle bot's Move on into location 4 and that location's win share one simulation time, so the dividend stage's end equals the win time. Owner to confirm that this is not a weakening.
   owner: owner decision
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): accepted as a tightening, not a weakening (equality only when the last location stage has duration 0).
 - source_spec: same
   summary: `win-property.test.ts` (around line 593) asserts, for a win recorded in a time step, only `peakShare >= THRESHOLD`, a figure set by the code under test. The independent share check covers actions only.
   evidence: Raised by the Story 5.4 review.
@@ -652,6 +669,7 @@ Recorded 2026-12-16, from the owner.
   summary: Once the owner confirms the retune, update `docs/standards/testing.md` (around line 68, its pending-retune text is story-specific) and the GDD upgrade table (around line 291, still 20 and 50).
   evidence: Raised by the Story 5.4 review.
   owner: owner decision
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): the GDD upgrade table and `testing.md` now carry the confirmed 40 and 100 and the dividend constants.
 - source_spec: same
   summary: The win-check test in `franchise.test.ts` (around line 308) sweeps the rival's size with `base *= 1.002` over up to about 2,300 `createCore` calls. Build the rival size directly.
   evidence: Raised by the Story 5.4 review; slow, not wrong.
