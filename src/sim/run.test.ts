@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { decodeBig, fromNumber, fromString, gt, toNumber } from '../core/big/index.ts'
+import { ZERO, decodeBig, fromNumber, fromString, gt, toNumber } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
@@ -181,11 +181,16 @@ describe('runOne market share', () => {
   })
 
   it('buys a Franchise upgrade at once when Shares cover it and Cash does not: it never waits on Cash', () => {
-    // 1e6 Shares and 10 Cash: a Shares price of 100 would take a Cash wait if the bot compared it with Cash,
+    // 1e6 Shares and no Cash: a Shares price of 100 would take a Cash wait if the bot compared it with Cash,
     // and with no income it would stop at "unaffordable and income is zero" instead.
     const rich: Core = {
       ...core,
-      initialState: (seed) => ({ ...core.initialState(seed), shares: fromNumber(1e6), sharesEarned: fromNumber(1e6) }),
+      initialState: (seed) => ({
+        ...core.initialState(seed),
+        cash: ZERO,
+        shares: fromNumber(1e6),
+        sharesEarned: fromNumber(1e6),
+      }),
     }
     let asked = 0
     const policy = () =>
@@ -573,10 +578,9 @@ describe('runOne dominance', () => {
       // From arrival at location 2 (the first win's Move on) to the Move on after location 3's win.
       expect(stage!.reachedAtSec, profile.name).toBeGreaterThanOrEqual(wins[2]!.reachedAtSec)
       expect(stage!.reachedAtSec - stage!.durationSec, profile.name).toBeGreaterThanOrEqual(wins[0]!.reachedAtSec)
-      // Equal only when Float in the Till wins the last location on arrival: the Move on and the win share an instant.
-      if (r.stats.franchise['float-in-the-till'] === undefined)
-        expect(stage!.reachedAtSec, profile.name).toBeLessThan(wins[3]!.reachedAtSec)
-      else expect(stage!.reachedAtSec, profile.name).toBeLessThanOrEqual(wins[3]!.reachedAtSec)
+      // Equal only when the last location is won on arrival (Float in the Till): the Move on and the win share an instant.
+      if (wins[3]!.durationSec === 0) expect(stage!.reachedAtSec, profile.name).toBeLessThanOrEqual(wins[3]!.reachedAtSec)
+      else expect(stage!.reachedAtSec, profile.name).toBeLessThan(wins[3]!.reachedAtSec)
     }
   })
 
