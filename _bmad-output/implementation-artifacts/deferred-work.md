@@ -575,7 +575,7 @@ Recorded 2026-12-16, from the owner.
   summary: The `HarnessFault` for a profile paired with an unknown profile has no test, and a partner run used only for pairing is not rerun for determinism.
   evidence: The profile table is static, so the guard cannot be reached from the CLI; the second gap is noted in a comment in `cli.ts`.
   owner: unassigned
-  resolved: owner decision 2026-12-21 (agent/post-epic-5): the unknown-profile fault is tested in `cli.test.ts` (it adds a profile to the table for the test). The second gap, the partner run not being rerun for determinism, is the entry below; a partner that stopped early is now a harness fault.
+  resolved: closed by agent/post-epic-5 (Epic 5 retro, owner-approved fix list 2026-12-21): the unknown-profile fault is tested in `cli.test.ts` (it adds a profile to the table for the test). The second gap, the partner run not being rerun for determinism, is the entry below; a partner that stopped early is now a harness fault.
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-2-dividend-upgrades.md`
   summary: `scenario.test.ts` filters `dividend-band` out of the mini-config's "passes every available target" reasons and pins the band as `fail` for the three-location run, whose dividend window is one location.
   evidence: Disclosed in the Story 5.2 PR as an owner-to-confirm item (spec triage, line 93); the shipped band is asserted in `stages.test.ts`, `run.test.ts` and the golden.
@@ -667,12 +667,12 @@ Recorded 2026-12-16, from the owner.
   summary: The config schema accepts a Franchise `costGrowth` below 1 (a falling price), and `at('costGrowth')` in `schema.ts` (around line 291) is unused. Add a minimum of 1 or remove the path.
   evidence: Raised by the Story 5.4 review; retune validation is the owner's call.
   owner: owner decision
-  resolved: owner decision 2026-12-21 (agent/post-epic-5): `costGrowth` has a minimum of 1 and a cost that overflows at the level limit is reported on the `costGrowth` path (`schema.ts`; tests in `config.test.ts`).
+  resolved: closed by agent/post-epic-5 (Epic 5 retro, owner-approved fix list 2026-12-21): `costGrowth` has a minimum of 1 and a cost that overflows at the level limit is reported on the `costGrowth` path (`schema.ts`; tests in `config.test.ts`).
 - source_spec: same
   summary: `compare` (`src/sim/compare.ts` around line 101) sums Franchise levels across ids, so swapping a Handbook level for a Float level shows +0. Per-id levels would catch it.
   evidence: Raised by the Story 5.4 review.
   owner: unassigned
-  resolved: owner decision 2026-12-21 (agent/post-epic-5): `compare` adds a `Franchise level of <id>` row per upgrade beside the total (`compare.test.ts`).
+  resolved: closed by agent/post-epic-5 (Epic 5 retro, owner-approved fix list 2026-12-21): `compare` adds a `Franchise level of <id>` row per upgrade beside the total (`compare.test.ts`).
 - source_spec: same
   summary: Once the owner confirms the retune, update `docs/standards/testing.md` (around line 68, its pending-retune text is story-specific) and the GDD upgrade table (around line 291, still 20 and 50).
   evidence: Raised by the Story 5.4 review.
@@ -682,4 +682,4 @@ Recorded 2026-12-16, from the owner.
   summary: The win-check test in `franchise.test.ts` (around line 308) sweeps the rival's size with `base *= 1.002` over up to about 2,300 `createCore` calls. Build the rival size directly.
   evidence: Raised by the Story 5.4 review; slow, not wrong.
   owner: unassigned
-  resolved: owner decision 2026-12-21 (agent/post-epic-5): the test places the rival from one probe core, since its income is linear in `RIVAL_REGION_BASE`.
+  resolved: closed by agent/post-epic-5 (Epic 5 retro, owner-approved fix list 2026-12-21): the test places the rival from one probe core, since its income is linear in `RIVAL_REGION_BASE`.
