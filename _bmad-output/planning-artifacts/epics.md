@@ -1325,7 +1325,7 @@ So that my conquests make the business stronger.
 **Given** Float in the Till
 **When** I Move on
 **Then** starting Cash is the configured number of minutes of previous income per level
-**And** previous income is the total income per second (dividend lines included, before rival events) of the location being left, measured at the Move on (owner decision 2026-12-21, OD5)
+**And** previous income is the total income per second of the location being left, measured at the Move on (owner decision 2026-12-21, OD5); dividend lines included and before rival events is the build's reading (owner to confirm)
 
 **Given** Sharper Tongs
 **When** I derive `counterStrength`

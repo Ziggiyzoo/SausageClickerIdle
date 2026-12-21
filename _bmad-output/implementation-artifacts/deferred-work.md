@@ -598,29 +598,61 @@ Recorded 2026-12-16, from the owner.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-4-franchise-tree.md`
   summary: Confirm the Franchise base-cost retune (OD1): Float in the Till 20 to 40 and Franchise Handbook 50 to 100 Shares, growths and the other two costs unchanged.
-  evidence: At the GDD costs the idle bot bought Float before its second Move on and won location 3 on arrival (stall-ratio and dividend-band failed on every seed); at Handbook 50 or 60 the active bot bought it before region 1's last location and finished region 1 in 2,921 s (target min 3,240 with tolerance). Handbook 90 to 120 and Float 30 to 60 give the same, passing result; the active profile's Franchise purchases then land after its region ends, so `active` and `baseline` match their pre-Franchise numbers. Before and after numbers are in the PR.
+  evidence: At the GDD costs the idle bot bought Float before its second Move on and won location 3 on arrival (stall-ratio and dividend-band failed on every seed); at Handbook 50 or 60 the active bot bought it before region 1's last location and finished region 1 in 2,921 s (target min 3,240 with tolerance). Handbook 90 to 120 and Float 30 to 60 give the same, passing result; the active profile's Franchise purchases then land after its region ends, so `active` and `baseline` match their pre-Franchise numbers. Golden effect (seed 1): `idle` region 1 falls from 9,283 s to 6,214 s (-33%) with the last location at 0 s; `activeHeld` from 4,654 s to 4,220 s. Before and after numbers are in the PR.
   owner: owner decision
 - source_spec: same
   summary: At the GDD's "1 minute of previous income per level", one level of Float in the Till lets a player win the next location on arrival (the idle bot's location 4 took 0 s after its Move on). The effect, the rival's step between locations, or Float's cost may need a design decision.
-  evidence: The harness shows it for `idle` and `activeHeld` at Float 40 (location 1.3 and 1.4 share one win time). The shipped targets still pass because the last stage is the shortest, but a Float bought earlier fails the stall rule, which is why the cost was raised.
+  evidence: The harness shows it for `idle` and `activeHeld` at Float 40 (location 1.3 and 1.4 share one win time); the golden effect is `idle` seed 1 region 1 from 9,283 s to 6,214 s (-33%) with the last location at 0 s, and `activeHeld` from 4,654 s to 4,220 s. The shipped targets still pass because the last stage is the shortest, but a Float bought earlier fails the stall rule, which is why the cost was raised.
   owner: owner decision
 - source_spec: same
-  summary: The bot never buys Sharper Tongs or Open Late: they add no income it can value (Tongs speeds countering, Open Late is consumed in Epic 9), so their harness effect is untested end to end. Value Tongs by the countering time it saves, and Open Late by customer income, when Epic 9 lands.
-  evidence: The policy's payback is cost in Shares over income gained per second. Both upgrades are tested in core (strength, factor, cost, limit).
+  summary: The bot never buys Sharper Tongs, so its harness effect (countering time saved) is untested end to end. Value Tongs by the countering time it saves.
+  evidence: The policy's payback is cost in Shares over income gained per second, and Tongs adds none. Tongs is tested in core (strength, cost, limit). It concerns countering, so it belongs to the Epic 4 harness work.
+  owner: owner decision
+- source_spec: same
+  summary: The bot never buys Open Late, so its harness effect is untested end to end. Value Open Late by customer income when customers land.
+  evidence: Open Late is consumed only in Epic 9; it is tested in core (factor, cost, limit).
   owner: epic 9
 - source_spec: same
   summary: The save loader must validate `franchiseLevels` (an object of the four ids with whole levels from 0 to each `maxLevel`) and reject Shares spent beyond `sharesEarned`.
   evidence: `derive` throws a `StateError` for an unknown id or an out-of-range level as a backstop, but only the loader sees a corrupt save.
   owner: story 7.1
 - source_spec: same
-  summary: Dimension prestige (Phase 2) wipes `franchiseLevels` with `shares`; Move on keeps them. Epic 8's Shares-earned counters read `sharesEarned`, which a purchase leaves alone.
+  summary: Dimension prestige (Phase 2) wipes `franchiseLevels` with `shares`; Move on keeps them.
   evidence: GDD Prestige and Reset Mechanics; no prestige action exists in Phase 1.
+  owner: P2-E2 (dimension prestige)
+- source_spec: same
+  summary: Epic 8's Shares-earned counters must read `sharesEarned`, which a Franchise purchase leaves alone.
+  evidence: `shares` falls when a purchase spends it; `sharesEarned` is the monotonic total.
   owner: epic 8
 - source_spec: same
   summary: The `active` profile's event-cost test (0.5 to 1.5% of region 1 time, D29) is sensitive to when the bot's first Franchise purchase lands: at Handbook 76 or lower, runs with and without events buy at different moments and the cost reads -7%. A cost near that edge must re-run it. A bot that saves for the best-payback upgrade, instead of buying the cheapest affordable, would not have the edge.
   evidence: Sweep of Handbook 55 to 120 in the Story 5.4 build; the shipped 100 sits on a plateau from 90 up.
-  owner: epic 5
+  owner: owner decision
 - source_spec: same
   summary: `run.test.ts` "records one dividend stage per region" now accepts the window closing at the final location's win instant (`<=` where it was `<`), because Float in the Till can win that location on arrival.
   evidence: The idle bot's Move on into location 4 and that location's win share one simulation time, so the dividend stage's end equals the win time. Owner to confirm that this is not a weakening.
   owner: owner decision
+- source_spec: same
+  summary: `win-property.test.ts` (around line 593) asserts, for a win recorded in a time step, only `peakShare >= THRESHOLD`, a figure set by the code under test. The independent share check covers actions only.
+  evidence: Raised by the Story 5.4 review.
+  owner: story 7.1
+- source_spec: same
+  summary: Float in the Till derives with an empty entitlement set at Move on (`src/core/state/moveon.ts` around line 34), so an entitlement that raises income is not in the previous income.
+  evidence: Raised by the Story 5.4 review; no entitlement affects income in Phase 1.
+  owner: story 6.5
+- source_spec: same
+  summary: The config schema accepts a Franchise `costGrowth` below 1 (a falling price), and `at('costGrowth')` in `schema.ts` (around line 291) is unused. Add a minimum of 1 or remove the path.
+  evidence: Raised by the Story 5.4 review; retune validation is the owner's call.
+  owner: owner decision
+- source_spec: same
+  summary: `compare` (`src/sim/compare.ts` around line 101) sums Franchise levels across ids, so swapping a Handbook level for a Float level shows +0. Per-id levels would catch it.
+  evidence: Raised by the Story 5.4 review.
+  owner: unassigned
+- source_spec: same
+  summary: Once the owner confirms the retune, update `docs/standards/testing.md` (around line 68, its pending-retune text is story-specific) and the GDD upgrade table (around line 291, still 20 and 50).
+  evidence: Raised by the Story 5.4 review.
+  owner: owner decision
+- source_spec: same
+  summary: The win-check test in `franchise.test.ts` (around line 308) sweeps the rival's size with `base *= 1.002` over up to about 2,300 `createCore` calls. Build the rival size directly.
+  evidence: Raised by the Story 5.4 review; slow, not wrong.
+  owner: unassigned
