@@ -3,6 +3,7 @@ import type { Big } from '../big/index.ts'
 import { GRILL_MASTER_ID } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
+import { createFranchise } from './franchise.ts'
 import { deepFreeze } from './freeze.ts'
 import { createMilestones } from './milestone.ts'
 import { createSignatures } from './signature.ts'
@@ -12,9 +13,9 @@ import type { Derived, DeriveContext, DividendLine, GameState, ShareLine } from 
 // Float slack: start + k x step lands a hair under the cap after the last whole step.
 const CAP_EPSILON = 1e-12
 
-// Values other systems fold into derived figures. `counterStrength` is the Franchise tree's hook
-// (Sharper Tongs): a multiplier for the state, neutral 1 until a story supplies one. It is
-// memoised with the rest, so whatever it reads must bump the revision (a Franchise purchase does).
+// Values other systems fold into derived figures. `counterStrength` is a multiplier for the state,
+// neutral 1; `createCore` supplies Sharper Tongs through it (Story 4.6's hook). It is memoised with
+// the rest, so whatever it reads must bump the revision (a Franchise purchase does).
 export type DeriveHooks = { readonly counterStrength?: (state: GameState) => number }
 
 // Memoised on the revision counter, as the architecture says. The owned map's identity is part
@@ -25,6 +26,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
   const growth = fromNumber(config.balance.ITEM_COST_GROWTH)
   const milestones = createMilestones(config)
   const signatures = createSignatures(config)
+  const franchise = createFranchise(config)
   const bigGlobal = fromNumber(config.balance.MILESTONE_BIG_GLOBAL)
   const { DIVIDEND_CAP, DIVIDEND_STEP, DIVIDEND_UPGRADE_SECONDS } = config.balance
   const upgradeGrowth = fromNumber(config.balance.DIVIDEND_UPGRADE_GROWTH)
@@ -42,6 +44,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       // one. `region` and `location` are keyed because the skip of the current location's record depends on them.
       conquered: GameState['conquered']
       dividendLevels: GameState['dividendLevels']
+      franchiseLevels: GameState['franchiseLevels']
       region: number
       location: number
       result: Derived
@@ -62,10 +65,13 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       hit.eventMultiplier === eventMultiplier &&
       hit.conquered === state.conquered &&
       hit.dividendLevels === state.dividendLevels &&
+      hit.franchiseLevels === state.franchiseLevels &&
       hit.region === state.region &&
       hit.location === state.location
     )
       return hit.result
+    // Checked on every miss: a corrupt level must not reach the multipliers below.
+    const held = franchise.levels(state)
     let income: Big = ZERO
     let bigReached = milestones.bigCount(state.grillMaster)
     const itemCosts: Record<string, Big> = {}
@@ -80,7 +86,12 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     // Each Big milestone, on any item or Grill Master, lifts all income, and so does Bun Tray's
     // signature. The click share below inherits both; the flat click part carries only Grill Master's own multiplier.
     const sig = signatures(state.owned, state.grillMaster)
-    income = mul(mul(income, pow(bigGlobal, bigReached)), sig.incomeMultiplier)
+    // Franchise Handbook is global: it scales the location's item income, so a dividend line (a percentage of
+    // it) and the click's income share scale with it, and the click's flat part does not.
+    income = mul(
+      mul(mul(income, pow(bigGlobal, bigReached)), sig.incomeMultiplier),
+      fromNumber(franchise.handbook(held)),
+    )
     const flat = mul(
       fromNumber(config.balance.CLICK_FLAT * (1 + config.balance.CLICK_FLAT_PER_LEVEL * state.grillMaster)),
       milestones.multiplier(state.grillMaster),
@@ -143,9 +154,9 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       event !== null && event.target === 'yours'
         ? mul(totalBeforeEvents, fromNumber(event.multiplier))
         : totalBeforeEvents
-    const franchise = hooks.counterStrength === undefined ? 1 : hooks.counterStrength(state)
-    if (!Number.isFinite(franchise) || franchise <= 0)
-      throw new StateError(`the counterStrength hook must return a positive finite number, got ${String(franchise)}`)
+    const hook = hooks.counterStrength === undefined ? 1 : hooks.counterStrength(state)
+    if (!Number.isFinite(hook) || hook <= 0)
+      throw new StateError(`the counterStrength hook must return a positive finite number, got ${String(hook)}`)
     // Timed effects on the click cap join in a later epic; until then the cap is unscaled.
     const result = deepFreeze({
       incomePerSecond,
@@ -155,12 +166,13 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       dividendIncome,
       shares: shareLines,
       sharesPerSecond,
+      franchise: franchise.lines(held),
       clickValue,
       clickCapMultiplier: 1,
-      customerIntervalMultiplier: sig.customerIntervalMultiplier,
+      customerIntervalMultiplier: sig.customerIntervalMultiplier * franchise.openLate(held),
       eventDurationMultiplier: sig.eventDurationMultiplier,
       eventImpactMultiplier: sig.eventImpactMultiplier,
-      counterStrength: config.balance.COUNTER_STRENGTH_BASE * sig.counterStrength * franchise,
+      counterStrength: config.balance.COUNTER_STRENGTH_BASE * sig.counterStrength * hook,
       itemCosts,
     })
     cache.set(ctx.entitlements, {
@@ -171,6 +183,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       eventMultiplier,
       conquered: state.conquered,
       dividendLevels: state.dividendLevels,
+      franchiseLevels: state.franchiseLevels,
       region: state.region,
       location: state.location,
       result,

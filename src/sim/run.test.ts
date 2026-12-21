@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { decodeBig, fromString, gt, toNumber } from '../core/big/index.ts'
+import { ZERO, decodeBig, fromNumber, fromString, gt, toNumber } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
@@ -171,11 +171,49 @@ describe('runOne market share', () => {
     expect(r.samples[0]!.sharesPerSecond).toBe('0e0')
     const first = r.stages.find((s) => s.kind === 'location')!
     for (const s of r.samples.filter((x) => x.t < first.reachedAtSec)) expect(num(s.shares), `t=${s.t}`).toBe(0)
-    const shares = r.samples.map((s) => toNumber(decodeBig(s.shares)))
-    for (let i = 1; i < shares.length; i++) expect(shares[i]!).toBeGreaterThanOrEqual(shares[i - 1]!)
+    // Held Shares fall when the bot spends them (Story 5.4), so the climb is read from the total earned.
+    const earned = r.samples.map((s) => toNumber(decodeBig(s.sharesEarned)))
+    for (let i = 1; i < earned.length; i++) expect(earned[i]!).toBeGreaterThanOrEqual(earned[i - 1]!)
+    r.samples.forEach((s, i) => expect(toNumber(decodeBig(s.shares))).toBeLessThanOrEqual(earned[i]! + 1e-9))
     const last = r.samples[r.samples.length - 1]!
-    expect(shares[shares.length - 1]!).toBeGreaterThan(0)
-    expect(shares[shares.length - 1]!).toBeLessThanOrEqual(toNumber(decodeBig(last.sharesPerSecond)) * last.t)
+    expect(earned[earned.length - 1]!).toBeGreaterThan(0)
+    expect(earned[earned.length - 1]!).toBeLessThanOrEqual(toNumber(decodeBig(last.sharesPerSecond)) * last.t)
+  })
+
+  it('buys a Franchise upgrade at once when Shares cover it and Cash does not: it never waits on Cash', () => {
+    // 1e6 Shares and no Cash: a Shares price of 100 would take a Cash wait if the bot compared it with Cash,
+    // and with no income it would stop at "unaffordable and income is zero" instead.
+    const rich: Core = {
+      ...core,
+      initialState: (seed) => ({
+        ...core.initialState(seed),
+        cash: ZERO,
+        shares: fromNumber(1e6),
+        sharesEarned: fromNumber(1e6),
+      }),
+    }
+    let asked = 0
+    const policy = () =>
+      asked++ === 0 ? { item: 'franchise-handbook', cost: fromNumber(100), franchise: 'franchise-handbook' } : null
+    const r = runOne(rich, PROFILES.idle!, 1, { endTime: 5, policy })
+    expect(r.fault).toBeNull()
+    expect(r.stats.franchise).toEqual({ 'franchise-handbook': 1 })
+    expect(r.stats.purchases.franchise).toBe(1)
+    expect(r.stats.stoppedEarly).toBe('no eligible purchase')
+  })
+
+  it('records the Franchise levels the bot bought, spends Shares for them and credits no item formula', () => {
+    const r = runOne(core, PROFILES.idle!, 1)
+    const levels = Object.values(r.stats.franchise).reduce((a, b) => a + b, 0)
+    expect(levels).toBeGreaterThan(0)
+    expect(r.stats.purchases.franchise).toBe(levels)
+    const last = r.samples[r.samples.length - 1]!
+    expect(toNumber(decodeBig(last.sharesEarned))).toBeGreaterThan(toNumber(decodeBig(last.shares)))
+    expect(r.stats.formulas.items.count).toBe(
+      Object.entries(r.stats.purchases)
+        .filter(([id]) => id !== 'grill-master' && id !== 'dividend' && id !== 'franchise')
+        .reduce((n, [, c]) => n + c, 0),
+    )
   })
 
   it('faults when Shares turn non-finite', () => {
@@ -540,7 +578,10 @@ describe('runOne dominance', () => {
       // From arrival at location 2 (the first win's Move on) to the Move on after location 3's win.
       expect(stage!.reachedAtSec, profile.name).toBeGreaterThanOrEqual(wins[2]!.reachedAtSec)
       expect(stage!.reachedAtSec - stage!.durationSec, profile.name).toBeGreaterThanOrEqual(wins[0]!.reachedAtSec)
-      expect(stage!.reachedAtSec, profile.name).toBeLessThan(wins[3]!.reachedAtSec)
+      // Equal only when the last location is won on arrival (Float in the Till): the Move on and the win share an instant.
+      if (wins[3]!.durationSec === 0)
+        expect(stage!.reachedAtSec, profile.name).toBeLessThanOrEqual(wins[3]!.reachedAtSec)
+      else expect(stage!.reachedAtSec, profile.name).toBeLessThan(wins[3]!.reachedAtSec)
     }
   })
 

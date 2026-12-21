@@ -3,7 +3,7 @@ import { restoreRng } from '../core/index.ts'
 import type { Conquered, Core, GameState } from '../core/index.ts'
 import { createDriver } from './driver.ts'
 import type { Driver } from './driver.ts'
-import { DIVIDEND_PURCHASE, createRecorder } from './recorder.ts'
+import { DIVIDEND_PURCHASE, FRANCHISE_PURCHASE, createRecorder } from './recorder.ts'
 import type { CounterSeconds, Ctx, Live, Recorder, Sample } from './recorder.ts'
 import { createPaybackPolicy } from './policy.ts'
 import type { Choice } from './policy.ts'
@@ -29,6 +29,7 @@ export type RunResult = {
     formulas: Formulas
     // The locations the bot left, and the region's last from its win.
     conquered: readonly Conquered[]
+    franchise: Readonly<Record<string, number>>
     // Rival events that started, in all and by config id, and how many clicks ended early. Seeds change these,
     // nothing else in a report.
     events: {
@@ -105,16 +106,24 @@ type Parts = {
 // The policy's pick is affordable: buy it. Returns false when the run must stop.
 const buy = ({ live, recorder, driver, outcome }: Parts, choice: Choice): boolean => {
   const next = driver.apply(
-    choice.dividend === undefined
-      ? { type: 'buy', item: choice.item }
-      : { type: 'buyDividend', region: choice.dividend.region, location: choice.dividend.location },
+    choice.franchise !== undefined
+      ? { type: 'buyFranchise', id: choice.franchise }
+      : choice.dividend === undefined
+        ? { type: 'buy', item: choice.item }
+        : { type: 'buyDividend', region: choice.dividend.region, location: choice.dividend.location },
   )
   if (next === live.state) {
     outcome.fault = `a buy of ${choice.item} that the policy judged affordable was refused`
     return false
   }
   live.state = next
-  recorder.notePurchase(choice.dividend === undefined ? choice.item : DIVIDEND_PURCHASE)
+  recorder.notePurchase(
+    choice.franchise !== undefined
+      ? FRANCHISE_PURCHASE
+      : choice.dividend === undefined
+        ? choice.item
+        : DIVIDEND_PURCHASE,
+  )
   recorder.track()
   return true
 }
@@ -172,7 +181,9 @@ const decisionLoop = (parts: Parts, policy: (state: GameState) => Choice | null,
       outcome.stoppedEarly = 'no eligible purchase'
       break
     }
-    const go = gte(live.state.cash, choice.cost) ? buy(parts, choice) : waitFor(parts, choice)
+    // A Franchise choice is only made when the Shares are there, so it is never waited for.
+    const go =
+      choice.franchise !== undefined || gte(live.state.cash, choice.cost) ? buy(parts, choice) : waitFor(parts, choice)
     if (!go) break
     outcome.fault = findFault(core, live.state)
     if (outcome.fault !== null) break
@@ -264,6 +275,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       refusedClicks: driver.refusedClicks(),
       formulas: recorder.formulas(),
       conquered: state.conquered,
+      franchise: { ...state.franchiseLevels },
       events: recorder.events(),
     },
     // An early stop is a failed run (Story 3.1), so it never counts as finished.

@@ -1,9 +1,10 @@
-import { fromNumber } from '../big/index.ts'
+import { ZERO, add, fromNumber, mul } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
+import { createFranchise } from './franchise.ts'
 import { deepFreeze } from './freeze.ts'
 import { EVENT_BOUNDARY_KINDS, bumpRevision, emit } from './state.ts'
-import type { Conquered, GameState } from './types.ts'
+import type { Conquered, Derived, DeriveContext, GameState } from './types.ts'
 
 export type MoveOnResult = 'ok' | 'notWon' | 'noNext'
 
@@ -13,8 +14,14 @@ export type MoveOnResult = 'ok' | 'notWon' | 'noNext'
 // Trap: `boundaries` keeps every kind but the rival event's, which are dropped with the event
 // itself (the next step schedules a fresh gap). Later customer and boost boundary kinds must drop
 // their own here, and the mini-game cooldown must not be among them.
-export const createMoveOn = (config: GameConfig, conquer: (state: GameState) => Conquered) => {
+export const createMoveOn = (
+  config: GameConfig,
+  conquer: (state: GameState) => Conquered,
+  derive: (state: GameState, ctx: DeriveContext) => Derived,
+) => {
   const { START_CASH } = config.balance
+  const franchise = createFranchise(config)
+  const noEntitlements: DeriveContext = { entitlements: new Set() }
   return (state: GameState): { state: GameState; result: MoveOnResult } => {
     if (state.win === null) return { state, result: 'notWon' }
     // `noNext` is the confirmed D17 reading: Phase 1 stays in the final location of region 1, and moving between regions is Phase 2.
@@ -22,10 +29,14 @@ export const createMoveOn = (config: GameConfig, conquer: (state: GameState) => 
     // A region outside the config is a corrupt state, not the end of a region (ASVS 2.2.1).
     if (region === undefined) throw new StateError(`no region at index ${String(state.region)}`)
     if (state.location + 1 >= region.locations.length) return { state, result: 'noNext' }
+    // Float in the Till (OD5): minutes of the total income of the location being left, measured here before the
+    // reset and before rival events (a Rain shower in progress must not shrink the gift).
+    const seconds = franchise.floatSeconds(state)
+    const float = seconds === 0 ? ZERO : mul(derive(state, noEntitlements).incomeBeforeEvents, fromNumber(seconds))
     const left = emit(state, { type: 'beforeMoveOn', at: state.time })
     const arrived = deepFreeze({
       ...left,
-      cash: fromNumber(START_CASH),
+      cash: add(fromNumber(START_CASH), float),
       owned: {},
       grillMaster: 0,
       // Cleared (D16), not refilled: a refill would grant a free burst at every Move on and break the

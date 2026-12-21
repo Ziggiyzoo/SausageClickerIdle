@@ -153,6 +153,26 @@ const EventSchema = v.strictObject({
   counterFactor: positive,
 })
 
+// The Franchise tree's four upgrades (GDD Upgrade Trees). Each has its own meaning for `effect`, fixed by
+// the id and checked below: Sharper Tongs adds it to the counter strength per level, Open Late multiplies the
+// customer interval by it, Float in the Till adds that many minutes of previous income, Handbook multiplies income.
+export const FRANCHISE_IDS = {
+  tongs: 'sharper-tongs',
+  openLate: 'open-late',
+  float: 'float-in-the-till',
+  handbook: 'franchise-handbook',
+} as const
+const FRANCHISE_ID_LIST: readonly string[] = Object.values(FRANCHISE_IDS)
+
+const FranchiseSchema = v.strictObject({
+  id: v.picklist(Object.values(FRANCHISE_IDS)),
+  name: v.string(),
+  maxLevel: count,
+  baseCost: positive,
+  costGrowth: positive,
+  effect: num,
+})
+
 const TierSchema = v.strictObject({ id, every: v.pipe(num, v.integer(), v.minValue(1)) })
 
 type Step = { key: string | number; value: unknown }
@@ -176,10 +196,11 @@ export const ConfigSchema = v.pipe(
     items: v.pipe(v.array(ItemSchema), v.minLength(1)),
     regions: v.pipe(v.array(RegionSchema), v.minLength(1)),
     events: v.pipe(v.array(EventSchema), v.minLength(1)),
+    franchise: v.pipe(v.array(FranchiseSchema), v.length(FRANCHISE_ID_LIST.length)),
   }),
   v.rawCheck(({ dataset, addIssue }) => {
     if (!dataset.typed) return
-    const { milestoneTiers, items, regions, events } = dataset.value
+    const { milestoneTiers, items, regions, events, franchise } = dataset.value
     milestoneTiers.forEach((tier, i) => {
       const prev = milestoneTiers[i - 1]
       if (prev !== undefined && (tier.every <= prev.every || tier.every % prev.every !== 0)) {
@@ -198,6 +219,7 @@ export const ConfigSchema = v.pipe(
       ['regions', regions],
       ['milestoneTiers', milestoneTiers],
       ['events', events],
+      ['franchise', franchise],
       ...regions.map((r, i) => [`regions.${i}.locations`, r.locations] as const),
     ]
     for (const [kind, list] of lists) {
@@ -257,6 +279,35 @@ export const ConfigSchema = v.pipe(
         path: pathOf([{ key: 'items', value: items }]),
       })
     }
+    // `v.length` and the id picklist with the duplicate check above leave each id exactly once; the effect's
+    // range depends on which upgrade it is.
+    const effectRange: Record<string, readonly [(x: number) => boolean, string]> = {
+      [FRANCHISE_IDS.tongs]: [(x) => x >= 0, 'must be 0 or more (counter strength added per level)'],
+      [FRANCHISE_IDS.openLate]: [(x) => x > 0 && x <= 1, 'must be above 0 and at most 1 (it shortens the interval)'],
+      [FRANCHISE_IDS.float]: [(x) => x >= 0, 'must be 0 or more (minutes of previous income per level)'],
+      [FRANCHISE_IDS.handbook]: [(x) => x >= 1, 'must be at least 1 (an income multiplier per level)'],
+    }
+    franchise.forEach((entry, i) => {
+      const at = (key: 'effect' | 'costGrowth') =>
+        pathOf([
+          { key: 'franchise', value: franchise },
+          { key: i, value: entry },
+          { key, value: entry[key] },
+        ])
+      const range = effectRange[entry.id]
+      if (range !== undefined && !range[0](entry.effect)) addIssue({ message: range[1], path: at('effect') })
+      // At the level limit nothing may overflow: a huge effect or limit would reach derive as Infinity or 0.
+      // Tongs and Float add `effect` per level, so their total is linear; Open Late and the Handbook compound it.
+      // Float's total is then scaled to seconds (x60) and by income.
+      const additive = entry.id === FRANCHISE_IDS.tongs || entry.id === FRANCHISE_IDS.float
+      const top = additive
+        ? entry.effect * entry.maxLevel * (entry.id === FRANCHISE_IDS.float ? 60 : 1)
+        : entry.effect ** entry.maxLevel
+      if (!Number.isFinite(top) || !Number.isFinite(entry.baseCost * entry.costGrowth ** entry.maxLevel))
+        addIssue({ message: 'is too large at maxLevel: the effect or the cost would overflow', path: at('effect') })
+      if (entry.id === FRANCHISE_IDS.openLate && entry.effect ** entry.maxLevel === 0)
+        addIssue({ message: 'is too small at maxLevel: the interval factor would reach 0', path: at('effect') })
+    })
     const known = new Set(items.map((item) => item.id))
     const listed = new Set(regions.flatMap((r) => r.itemIds))
     items.forEach((item, i) => {

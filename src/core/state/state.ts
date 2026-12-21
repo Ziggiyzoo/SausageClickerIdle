@@ -30,6 +30,7 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     conquered: [],
     endOfSlice: false,
     dividendLevels: {},
+    franchiseLevels: {},
     activeEvent: null,
     boundaries: [],
     rng: createRng(seed).snapshot(),
@@ -84,6 +85,7 @@ export const serializeState = (state: GameState) => ({
   conquered: state.conquered.map((c) => ({ ...c })),
   endOfSlice: state.endOfSlice,
   dividendLevels: { ...state.dividendLevels },
+  franchiseLevels: { ...state.franchiseLevels },
   boundaries: state.boundaries
     .filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind))
     .map((b) => ({ at: b.at, kind: b.kind })),

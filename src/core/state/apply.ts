@@ -2,6 +2,7 @@ import { ZERO, add, fromNumber, gt, gte, mul, sub } from '../big/index.ts'
 import { GRILL_MASTER_ID } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
+import { createFranchise } from './franchise.ts'
 import { deepFreeze } from './freeze.ts'
 import { createDominance } from '../rival/dominance.ts'
 import { createMilestones } from './milestone.ts'
@@ -20,6 +21,7 @@ export type Action =
   | { readonly type: 'clickBatch'; readonly count: number; readonly window: number }
   | { readonly type: 'moveOn' }
   | { readonly type: 'buyDividend'; readonly region: number; readonly location: number }
+  | { readonly type: 'buyFranchise'; readonly id: string }
 
 // Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy
 // of an item outside the current region's `itemIds`. `notWon` and `noNext` are Move on's: the
@@ -42,12 +44,13 @@ const TOKEN_EPSILON = 1e-9
 export const createApply = (
   config: GameConfig,
   derive: (state: GameState, ctx: DeriveContext) => Derived,
-  // Runs after every action that changes income. A buy is the only one today; Move on leaves income at 0.
+  // Runs after every action that changes income: a buy, a dividend upgrade or a Franchise purchase. Move on leaves income at 0.
   winCheck: WinCheck = (state) => state,
   conquer: (state: GameState) => Conquered = createDominance(config).conquer,
 ) => {
   const milestones = createMilestones(config)
-  const moveOn = createMoveOn(config, conquer)
+  const moveOn = createMoveOn(config, conquer, derive)
+  const franchise = createFranchise(config)
   const known = new Set([...config.items.map((item) => item.id), GRILL_MASTER_ID])
 
   // Grill Master first, then the items of the region the player is in: the one list `buy` accepts
@@ -110,6 +113,22 @@ export const createApply = (
       dividendLevels: { ...state.dividendLevels, [key]: line.level + 1 },
     })
     // A higher share may win the location.
+    const next = emit(bumpRevision(bought), { type: 'buy', at: state.time })
+    return { state: winCheck(next, NO_ENTITLEMENTS), result: 'ok' }
+  }
+
+  // Spends `shares`, never `sharesEarned`. The Handbook raises income, so the win check runs.
+  const buyFranchise = (state: GameState, id: unknown): { state: GameState; result: ApplyResult } => {
+    // Untrusted payload (ASVS 2.2.1): only a string that names one of the four reaches the lookup.
+    if (typeof id !== 'string' || !franchise.has(id)) return { state, result: 'unknown' }
+    const line = derive(state, NO_ENTITLEMENTS).franchise.find((l) => l.id === id)!
+    if (line.maxed) return { state, result: 'maxed' }
+    if (!gte(state.shares, line.cost)) return { state, result: 'insufficient' }
+    const bought = deepFreeze({
+      ...state,
+      shares: sub(state.shares, line.cost),
+      franchiseLevels: { ...state.franchiseLevels, [id]: line.level + 1 },
+    })
     const next = emit(bumpRevision(bought), { type: 'buy', at: state.time })
     return { state: winCheck(next, NO_ENTITLEMENTS), result: 'ok' }
   }
@@ -213,6 +232,8 @@ export const createApply = (
         return moveOn(state)
       case 'buyDividend':
         return buyDividend(state, action.region, action.location)
+      case 'buyFranchise':
+        return buyFranchise(state, action.id)
       default:
         throw new StateError(`unknown action "${String((action as { type?: unknown }).type)}"`)
     }

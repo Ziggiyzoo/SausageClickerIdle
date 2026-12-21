@@ -18,6 +18,7 @@ export type Sample = {
   readonly dividendIncome: string
   readonly dividendShare: number
   readonly shares: string
+  readonly sharesEarned: string
   readonly sharesPerSecond: string
 }
 
@@ -31,6 +32,8 @@ export type CounterSeconds = {
 // How the bot's dividend upgrades are counted in `purchases` (one key, not per place), apart from items so
 // the items formula is not credited for them.
 export const DIVIDEND_PURCHASE = 'dividend'
+// Likewise for Franchise upgrades, which are bought with Shares and are not items either.
+export const FRANCHISE_PURCHASE = 'franchise'
 
 // Samples sit at powers of 10^(1/SAMPLES_PER_DECADE) seconds, so a 14-day run stays near 100 points.
 const SAMPLES_PER_DECADE = 20
@@ -82,6 +85,7 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
       dividendIncome: encodeBig(d.dividendIncome),
       dividendShare: gt(d.incomeBeforeEvents, ZERO) ? toNumber(div(d.dividendIncome, d.incomeBeforeEvents)) : 0,
       shares: encodeBig(state.shares),
+      sharesEarned: encodeBig(state.sharesEarned),
       sharesPerSecond: encodeBig(d.sharesPerSecond),
     })
   }
@@ -234,7 +238,7 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
     return {
       items: {
         count: bought
-          .filter(([id]) => id !== GRILL_MASTER_ID && id !== DIVIDEND_PURCHASE)
+          .filter(([id]) => id !== GRILL_MASTER_ID && id !== DIVIDEND_PURCHASE && id !== FRANCHISE_PURCHASE)
           .reduce((n, [, c]) => n + c, 0),
         of: 1,
       },

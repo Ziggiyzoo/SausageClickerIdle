@@ -84,6 +84,28 @@ const endShare = (r: Report): number | null => {
   return typeof last?.share === 'number' && Number.isFinite(last.share) ? last.share : null
 }
 
+// Shares held and earned are Big strings; a figure past double range is not compared.
+const endShares = (r: Report, field: 'shares' | 'sharesEarned'): number | null => {
+  const last = r.samples[r.samples.length - 1] as Record<string, unknown> | undefined
+  const encoded = last?.[field]
+  if (typeof encoded !== 'string') return null
+  try {
+    const n = toNumber(decodeBig(encoded))
+    return Number.isFinite(n) ? n : null
+  } catch {
+    return null
+  }
+}
+
+const franchiseLevels = (r: Report): number | null => {
+  const levels = (r.stats as { franchise?: unknown }).franchise
+  if (levels === null || typeof levels !== 'object') return null
+  return Object.values(levels as Record<string, unknown>).reduce<number>(
+    (a, n) => a + (typeof n === 'number' ? n : 0),
+    0,
+  )
+}
+
 // Metrics are numbers (with a change) or labels (shown as old -> new when they differ).
 const metrics = (a: Report, b: Report): string[] => {
   const lines: string[] = []
@@ -104,6 +126,9 @@ const metrics = (a: Report, b: Report): string[] => {
   numeric('first purchase (s)', first(a), first(b))
   numeric('end income (/s)', endIncome(a), endIncome(b))
   numeric('end share', endShare(a), endShare(b))
+  numeric('end Shares held', endShares(a, 'shares'), endShares(b, 'shares'))
+  numeric('end Shares earned', endShares(a, 'sharesEarned'), endShares(b, 'sharesEarned'))
+  numeric('Franchise levels bought', franchiseLevels(a), franchiseLevels(b))
   numeric('decisions', a.stats.decisions, b.stats.decisions)
   numeric('clicks', a.stats.clicks, b.stats.clicks)
   // Why a run fails is in the reports; the count shows when it changed without a verdict change.

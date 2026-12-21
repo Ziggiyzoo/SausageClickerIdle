@@ -99,6 +99,8 @@ export type GameState = {
   // list (owner decision, Story 4.3): Move on keeps it, derive reads it (part of derive's memo key), and a
   // purchase bumps the revision. A place with no entry has level 0. Saved with the run.
   readonly dividendLevels: Readonly<Record<string, number>>
+  // By id, bought with `shares`. Move on keeps them; only dimension prestige (not in Phase 1) wipes them.
+  readonly franchiseLevels: Readonly<Record<string, number>>
   // null when no rival event is running. Read by derive (your income) and core.rival (the rival's),
   // so it is part of derive's memo key. Not saved.
   readonly activeEvent: ActiveEvent | null
@@ -137,6 +139,14 @@ export type ShareLine = {
   readonly perSecond: Big
 }
 
+export type FranchiseLine = {
+  readonly id: string
+  readonly level: number
+  readonly maxLevel: number
+  readonly maxed: boolean
+  readonly cost: Big
+}
+
 export type Derived = {
   readonly incomePerSecond: Big
   readonly clickValue: Big
@@ -152,10 +162,13 @@ export type Derived = {
   // Before events, so no rival event scales them.
   readonly shares: readonly ShareLine[]
   readonly sharesPerSecond: Big
+  // The four Franchise upgrades in config order, so the core, the UI and the harness agree on cost and limit.
+  readonly franchise: readonly FranchiseLine[]
   // Scales the bucket's refill rate; effects that raise the cap (later epics) change it.
   readonly clickCapMultiplier: number
   // Signature effects (Story 2.5): neutral 1 until level 1000. Customers (Epic 9), rival events
-  // and counters (Epic 4) apply them to their own base values.
+  // and counters (Epic 4) apply them to their own base values. The customer interval is also scaled by
+  // Open Late's levels (Story 5.4); nothing reads it until the customers of Epic 9.
   readonly customerIntervalMultiplier: number
   readonly eventDurationMultiplier: number
   readonly eventImpactMultiplier: number

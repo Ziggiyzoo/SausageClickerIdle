@@ -22,7 +22,7 @@ const report = () =>
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()
-    expect(r.reportVersion).toBe(5)
+    expect(r.reportVersion).toBe(6)
     expect(r.meta).toEqual({
       gameVersion: '0.0.0',
       configHash: core.configHash,
@@ -47,17 +47,29 @@ describe('report', () => {
     expect(md).toMatch(/verdict.*pass/i)
   })
 
-  it('prints Shares over time: a Shares section with the end Shares and the end rate', () => {
+  it('prints Shares over time: a Shares section with Shares held, earned, the end rate and the Franchise levels', () => {
     const base = report()
     const last = base.samples[base.samples.length - 1]!
     const r = {
       ...base,
-      samples: [...base.samples.slice(0, -1), { ...last, shares: '1.2345678e3', sharesPerSecond: '5e-2' }],
+      samples: [
+        ...base.samples.slice(0, -1),
+        { ...last, shares: '1.2345678e3', sharesEarned: '2.5e3', sharesPerSecond: '5e-2' },
+      ],
+      stats: { ...base.stats, franchise: { 'franchise-handbook': 2, 'float-in-the-till': 1 } },
     }
     const md = toMarkdown([r])
     expect(md).toContain('## Shares')
-    expect(md).toMatch(/\| Profile \| Seed \| End Shares \| End Shares per second \|/)
-    expect(md).toContain('| active | 2 | 1234.57 | 0.05 |')
+    expect(md).toMatch(
+      /\| Profile \| Seed \| End Shares held \| End Shares earned \| End Shares per second \| Franchise levels \|/,
+    )
+    expect(md).toContain('| active | 2 | 1234.57 | 2500 | 0.05 | float-in-the-till 1, franchise-handbook 2 |')
+    expect(md).not.toContain('feed no income')
+  })
+
+  it('says none when no Franchise level was bought', () => {
+    const base = report()
+    expect(toMarkdown([{ ...base, stats: { ...base.stats, franchise: {} } }])).toMatch(/\| none \|\n/)
   })
 
   it('prints Shares beyond double range in their encoded form, not as Infinity', () => {
@@ -65,16 +77,20 @@ describe('report', () => {
     const last = base.samples[base.samples.length - 1]!
     const r = {
       ...base,
-      samples: [...base.samples.slice(0, -1), { ...last, shares: '1.5e400', sharesPerSecond: '2e350' }],
+      samples: [
+        ...base.samples.slice(0, -1),
+        { ...last, shares: '1.5e400', sharesEarned: '3e400', sharesPerSecond: '2e350' },
+      ],
     }
     const md = toMarkdown([r])
-    expect(md).toContain('| active | 2 | 1.5e400 | 2e350 |')
+    expect(md).toContain('| active | 2 | 1.5e400 | 3e400 | 2e350 |')
     expect(md).not.toContain('Infinity')
   })
 
   it('carries Shares on every sample, as encoded Big strings', () => {
     for (const s of report().samples) {
       expect(typeof s.shares).toBe('string')
+      expect(typeof s.sharesEarned).toBe('string')
       expect(typeof s.sharesPerSecond).toBe('string')
     }
   })
