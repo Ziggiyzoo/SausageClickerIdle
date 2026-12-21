@@ -1,5 +1,5 @@
 import { ZERO, add, div, encodeBig, fromNumber, gt, isFinite, lt, mul, toNumber } from '../core/big/index.ts'
-import { GRILL_MASTER_ID, drainOutbox } from '../core/index.ts'
+import { DIVIDEND_PURCHASE_KEY, FRANCHISE_PURCHASE_KEY, GRILL_MASTER_ID, drainOutbox } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import { probeFormulas } from './exercise.ts'
 import type { Formulas, Stage } from './types.ts'
@@ -30,10 +30,10 @@ export type CounterSeconds = {
 }
 
 // How the bot's dividend upgrades are counted in `purchases` (one key, not per place), apart from items so
-// the items formula is not credited for them.
-export const DIVIDEND_PURCHASE = 'dividend'
+// the items formula is not credited for them. Config reserves the key, so no item id can collide with it.
+export const DIVIDEND_PURCHASE = DIVIDEND_PURCHASE_KEY
 // Likewise for Franchise upgrades, which are bought with Shares and are not items either.
-export const FRANCHISE_PURCHASE = 'franchise'
+export const FRANCHISE_PURCHASE = FRANCHISE_PURCHASE_KEY
 
 // Samples sit at powers of 10^(1/SAMPLES_PER_DECADE) seconds, so a 14-day run stays near 100 points.
 const SAMPLES_PER_DECADE = 20

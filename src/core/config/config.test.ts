@@ -472,6 +472,64 @@ describe('signature items and SIG_* bounds (retro F14)', () => {
   })
 })
 
+// Epic 5 retro F10 and F13: bounds the shipped data never hits, so only a test sees them.
+describe('Franchise cost, dividend price and reserved purchase keys (Epic 5 retro, action item 3)', () => {
+  const franchiseWith = (id: string, patch: object) => {
+    const c = tinyConfig()
+    c.franchise = c.franchise.map((f) => (f.id === id ? { ...f, ...patch } : f))
+    return c
+  }
+  const indexOf = (id: string) => tinyConfig().franchise.findIndex((f) => f.id === id)
+
+  it('refuses a Franchise cost growth below 1, a price that would fall, on the costGrowth path', () => {
+    const i = indexOf('open-late')
+    expect(failure(franchiseWith('open-late', { costGrowth: 0.5 })).path).toBe(`franchise.${i}.costGrowth`)
+    expect(() => createCore(franchiseWith('open-late', { costGrowth: 1 }))).not.toThrow()
+  })
+
+  it('reports a cost that overflows at the level limit on the costGrowth path, not the effect path', () => {
+    const i = indexOf('open-late')
+    const e = failure(franchiseWith('open-late', { costGrowth: 1e30, maxLevel: 20 }))
+    expect(e.path).toBe(`franchise.${i}.costGrowth`)
+    expect(e.detail).toContain('cost')
+  })
+
+  it('reports an effect that overflows at the level limit on the effect path', () => {
+    const i = indexOf('franchise-handbook')
+    expect(failure(franchiseWith('franchise-handbook', { effect: 1e30, maxLevel: 20 })).path).toBe(
+      `franchise.${i}.effect`,
+    )
+  })
+
+  it.each([
+    ['DIVIDEND_UPGRADE_SECONDS', 0],
+    ['DIVIDEND_UPGRADE_SECONDS', -1],
+    ['DIVIDEND_UPGRADE_GROWTH', 0.9],
+    ['DIVIDEND_UPGRADE_GROWTH', 0],
+  ] as const)('rejects %s = %s, a price the dividend purchase would refuse', (key, value) => {
+    const c = tinyConfig()
+    c.balance[key] = value
+    expect(failure(c).path).toBe(`balance.${key}`)
+  })
+
+  it('accepts a dividend price growth of exactly 1 and a tiny positive price in seconds', () => {
+    const c = tinyConfig()
+    c.balance.DIVIDEND_UPGRADE_GROWTH = 1
+    c.balance.DIVIDEND_UPGRADE_SECONDS = 0.0001
+    expect(() => createCore(c)).not.toThrow()
+  })
+
+  // The harness counts dividend and Franchise purchases under these keys beside item ids.
+  it.each(['dividend', 'franchise'])('reserves the id "%s" so no item shares its purchase key', (reserved) => {
+    const c = tinyConfig()
+    c.items.push({ id: reserved, name: 'Reserved', baseCost: 50, baseOutput: 1 })
+    c.regions[0]!.itemIds = [...c.regions[0]!.itemIds, reserved]
+    const e = failure(c)
+    expect(e.path).toBe(`items.${c.items.length - 1}.id`)
+    expect(e.detail).toContain('reserved')
+  })
+})
+
 describe('configHash', () => {
   it('is identical for the same config and for shuffled key order', () => {
     const a = tinyConfig()

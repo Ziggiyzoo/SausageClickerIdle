@@ -5,7 +5,9 @@ export type { Overrides } from './overrides.ts'
 export {
   BALANCE_KEYS,
   ConfigSchema,
+  DIVIDEND_PURCHASE_KEY,
   FRANCHISE_IDS,
+  FRANCHISE_PURCHASE_KEY,
   GRILL_MASTER_ID,
   SIGNATURE_ITEMS,
   SIGNATURE_ITEM_IDS,
