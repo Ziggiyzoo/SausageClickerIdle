@@ -70,6 +70,12 @@ export const findFault = (core: Core, state: GameState): string | null => {
   if (!isFinite(d.clickValue)) return 'click value is not finite'
   if (!isFinite(state.shares) || !isFinite(state.sharesEarned) || !isFinite(d.sharesPerSecond))
     return 'shares are not finite'
+  // Derive reads the rate only for the locations conquered so far, so a tier growth that overflows at a later
+  // region would first show deep in a run; check the top bonus at every region the config has.
+  const { SHARES_BASE, SHARES_TIER_GROWTH, SHARES_DOMINANCE_MAX } = core.config.balance
+  for (let region = 0; region < core.config.regions.length; region++)
+    if (!Number.isFinite(SHARES_BASE * SHARES_TIER_GROWTH ** region * (1 + SHARES_DOMINANCE_MAX)))
+      return `the Shares rate is not finite at region ${region + 1}`
   if (!Number.isFinite(core.rival.share(state, { entitlements: new Set() }))) return 'share is not finite'
   if (!Number.isFinite(state.clicks)) return `clicks is not finite (${String(state.clicks)})`
   return null

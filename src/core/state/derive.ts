@@ -30,6 +30,9 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
   const bigGlobal = fromNumber(config.balance.MILESTONE_BIG_GLOBAL)
   const { DIVIDEND_CAP, DIVIDEND_STEP, DIVIDEND_UPGRADE_SECONDS } = config.balance
   const upgradeGrowth = fromNumber(config.balance.DIVIDEND_UPGRADE_GROWTH)
+  // The last level a purchase can reach from a start of 0: the percentage is at the cap from there on, and a zero
+  // step is never bought. A looser start only lowers it, so this bound never refuses a level the game made.
+  const topDividendLevel = DIVIDEND_STEP > 0 ? Math.ceil(DIVIDEND_CAP / DIVIDEND_STEP) : 0
   const { SHARES_BASE, SHARES_TIER_GROWTH } = config.balance
   const cache = new WeakMap<
     ReadonlySet<string>,
@@ -105,8 +108,10 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     const shareLines: ShareLine[] = []
     // Every stored level is checked, including the played place's and any key with no record.
     for (const level of Object.values(state.dividendLevels))
-      if (!Number.isInteger(level) || level < 0)
-        throw new StateError(`a dividend level must be a whole number from 0 up, got ${String(level)}`)
+      if (!Number.isInteger(level) || level < 0 || level > topDividendLevel)
+        throw new StateError(
+          `a dividend level must be a whole number from 0 to ${topDividendLevel}, got ${String(level)}`,
+        )
     for (const c of state.conquered) {
       const pct = c.startDividendPct
       // Checked before the skip, so a corrupt record is caught while it is still the current location's.

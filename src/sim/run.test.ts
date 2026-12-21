@@ -224,6 +224,16 @@ describe('runOne market share', () => {
     expect(findFault(withDerive(core, { sharesPerSecond: fromString('NaN') }), state)).toMatch(/shares/)
   })
 
+  // Epic 5 retro F10(c): the rate is only read for the locations conquered so far, so a tier growth that
+  // overflows at a later region would first show deep in a run.
+  it('faults when the Shares rate would overflow at any region of the config', () => {
+    const huge = createCore(applyOverrides(core.config, { SHARES_TIER_GROWTH: 1e200 }))
+    expect(core.config.regions.length).toBeGreaterThan(2)
+    expect(findFault(huge, huge.initialState(1))).toMatch(/Shares rate is not finite at region 3/)
+    const fine = createCore(applyOverrides(core.config, { SHARES_TIER_GROWTH: 1e100 }))
+    expect(findFault(fine, fine.initialState(1))).toBeNull()
+  })
+
   it('faults when share turns non-finite', () => {
     const broken: Core = { ...core, rival: { ...core.rival, share: () => Number.NaN } }
     expect(runOne(broken, PROFILES.active!, 1, { endTime: 60 }).fault).toMatch(/share is not finite/)

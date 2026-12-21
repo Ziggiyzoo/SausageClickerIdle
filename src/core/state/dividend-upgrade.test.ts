@@ -207,6 +207,23 @@ describe('review patches (Story 5.2)', () => {
     }
   })
 
+  // Epic 5 retro F10(d): a huge whole level passed, overflowed the price and gave a silent `insufficient`.
+  it('refuses a level above the last one a purchase can reach, and accepts that level', () => {
+    const { DIVIDEND_CAP, DIVIDEND_STEP } = core.config.balance
+    const top = Math.ceil(DIVIDEND_CAP / DIVIDEND_STEP)
+    expect(() => core.derive(playing(core, { dividendLevels: { '0.0': top } }), ctx)).not.toThrow()
+    for (const bad of [top + 1, 1e300]) {
+      const s = playing(core, { dividendLevels: { '0.0': bad } })
+      expect(() => core.derive(s, ctx), String(bad)).toThrow(StateError)
+    }
+  })
+
+  it('allows only level 0 when a zero step could never raise a percentage', () => {
+    const flat = createCore(build({ DIVIDEND_STEP: 0 }))
+    expect(() => flat.derive(playing(flat, { dividendLevels: { '0.0': 0 } }), ctx)).not.toThrow()
+    expect(() => flat.derive(playing(flat, { dividendLevels: { '0.0': 1 } }), ctx)).toThrow(StateError)
+  })
+
   it('rejects a purchase while income is zero, because every upgrade would cost nothing', () => {
     const s = playing(core, { owned: {} })
     expect(toNumber(core.derive(s, ctx).incomeBeforeEvents)).toBe(0)
