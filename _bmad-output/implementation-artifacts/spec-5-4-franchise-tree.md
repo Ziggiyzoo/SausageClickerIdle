@@ -3,7 +3,7 @@ title: 'Story 5.4: Franchise tree'
 type: 'feature'
 created: '2026-12-21'
 baseline_commit: '944b7b9c16062664b8c85426172700be76a0bacb'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
