@@ -55,12 +55,13 @@ describe('recorder dividend share', () => {
 })
 
 describe('recorder Shares (Story 5.3)', () => {
-  it('samples the Shares held from the state and the rate from derive, both encoded', () => {
+  it('samples the Shares held and earned from the state and the rate from derive, all encoded', () => {
     const state = playing({ shares: fromNumber(12.5), sharesEarned: fromNumber(40) })
     const rec = createRecorder(core, { state }, ctx, 0)
     rec.sample()
     const sample = rec.samples[0]!
     expect(toNumber(decodeBig(sample.shares))).toBe(12.5)
+    expect(toNumber(decodeBig(sample.sharesEarned))).toBe(40)
     expect(toNumber(decodeBig(sample.sharesPerSecond))).toBe(toNumber(core.derive(state, ctx).sharesPerSecond))
     expect(toNumber(decodeBig(sample.sharesPerSecond))).toBeGreaterThan(0)
   })

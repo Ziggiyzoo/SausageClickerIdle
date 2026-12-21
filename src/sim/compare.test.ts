@@ -53,6 +53,20 @@ describe('compareReports', () => {
     )
   })
 
+  it('shows the end Shares held, the end Shares earned and the Franchise levels bought, and their change', () => {
+    const a = make('active', 1)
+    const last = a.samples.length - 1
+    const b: Report = {
+      ...a,
+      samples: a.samples.map((s, i) => (i === last ? { ...s, shares: '3e1', sharesEarned: '9e1' } : s)),
+      stats: { ...a.stats, franchise: { 'franchise-handbook': 2, 'float-in-the-till': 1 } },
+    }
+    const text = compareReports([{ ...a, stats: { ...a.stats, franchise: {} } }], [b])
+    expect(text).toMatch(/\| active \| 1 \| end Shares held \| [0-9.e+-]+ \| 30 \| [+-][0-9.e+-]+ \|/)
+    expect(text).toMatch(/\| active \| 1 \| end Shares earned \| [0-9.e+-]+ \| 90 \| [+-][0-9.e+-]+ \|/)
+    expect(text).toContain('| active | 1 | Franchise levels bought | 0 | 3 | +3 |')
+  })
+
   it('compares a report from before share existed: end share is n/a on that side', () => {
     const a = make('active', 1)
     const old: Report = {
@@ -231,9 +245,9 @@ describe('parseReports', () => {
 
   it('refuses a version 2 file, from before the seconds-to-counter figure, with the version message', () => {
     const v2 = JSON.stringify([{ ...make('idle', 1), reportVersion: 2 }])
-    expect(() => parseReports(v2, 'before.json')).toThrow(/before\.json: report version 2 .*writes 5/)
+    expect(() => parseReports(v2, 'before.json')).toThrow(/before\.json: report version 2 .*writes 6/)
     expect(() => compareReports([make('idle', 1)], [{ ...make('idle', 1), reportVersion: 2 as never }])).toThrow(
-      /report version 2 .*writes 5/,
+      /report version 2 .*writes 6/,
     )
   })
 

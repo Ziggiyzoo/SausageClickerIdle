@@ -131,8 +131,9 @@ describe('golden report', () => {
       .filter((l) => l.startsWith('|'))
       .slice(2)
       .map((l) => l.split('|').map((c) => c.trim()))
-    // Five fixed metrics (first purchase, end income, end share, decisions, clicks) plus one row per target.
-    expect(rows).toHaveLength(goldens.reduce((n, g) => n + 5 + g.targets.length, 0))
+    // Eight fixed metrics (first purchase, end income, end share, end Shares held and earned, Franchise levels,
+    // decisions, clicks) plus one row per target.
+    expect(rows).toHaveLength(goldens.reduce((n, g) => n + 8 + g.targets.length, 0))
     expect(rows.filter((c) => c[6] !== '0' && c[6] !== 'n/a')).toEqual([])
   })
 })

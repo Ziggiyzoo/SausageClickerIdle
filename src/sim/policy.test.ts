@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyOverrides, createCore } from '../core/index.ts'
 import type { GameState } from '../core/index.ts'
-import { ZERO, fromNumber } from '../core/big/index.ts'
+import { ZERO, fromNumber, toNumber } from '../core/big/index.ts'
 import { config } from '../data/index.ts'
 import { runOne } from './run.ts'
 import { createPaybackPolicy } from './policy.ts'
@@ -174,6 +174,77 @@ describe('paybackPolicy', () => {
       const r = runOne(cheap, PROFILES.active!, 1)
       expect(r.fault).toBeNull()
       expect(r.stats.purchases.dividend ?? 0).toBeGreaterThan(0)
+    })
+  })
+
+  // Story 5.4: Franchise upgrades are bought with Shares, which nothing else spends, so they never wait for Cash.
+  describe('Franchise upgrades', () => {
+    const ctx = { entitlements: new Set<string>() }
+    const holding = (
+      shares: number,
+      patch: Partial<GameState> = {},
+      c: ReturnType<typeof createCore> = core,
+    ): GameState =>
+      stateWith(c, {
+        shares: fromNumber(shares),
+        sharesEarned: fromNumber(shares),
+        owned: { 'bun-tray': 30 },
+        location: 1,
+        revision: 1,
+        ...patch,
+      })
+    const pick = (state: GameState, profile = PROFILES.idle!) => createPaybackPolicy(core, profile)(state)
+    // Priced from the shipped config, so a retune of the costs does not break the tests.
+    const price = (id: string) =>
+      toNumber(core.derive(core.initialState(1), ctx).franchise.find((l) => l.id === id)!.cost)
+    const float = price('float-in-the-till')
+    const handbook = price('franchise-handbook')
+
+    it('offers none without the Shares for one', () => {
+      expect(pick(holding(0))?.franchise).toBeUndefined()
+      expect(pick(holding(float - 1))?.franchise).toBeUndefined()
+    })
+
+    it('buys Franchise Handbook at the line cost when it is affordable, whatever the Cash', () => {
+      const state = holding(handbook + 1, { cash: ZERO })
+      for (const profile of [PROFILES.idle!, PROFILES.active!]) {
+        const choice = pick(state, profile)
+        expect(choice?.franchise).toBe('franchise-handbook')
+        expect(choice?.cost).toEqual(core.derive(state, ctx).franchise.find((l) => l.id === 'franchise-handbook')!.cost)
+      }
+    })
+
+    it('takes Float in the Till when only it is affordable and there is a next location to move on to', () => {
+      expect(float).toBeLessThan(handbook)
+      expect(pick(holding(float + 1))?.franchise).toBe('float-in-the-till')
+    })
+
+    it('values Float in the Till at nothing in a region final location, where there is no Move on', () => {
+      const last = core.config.regions[0]!.locations.length - 1
+      expect(pick(holding(float + 1, { location: last }))?.franchise).toBeUndefined()
+    })
+
+    it('ranks the affordable ones by payback: the Handbook ahead of the Float', () => {
+      expect(pick(holding(handbook + float))?.franchise).toBe('franchise-handbook')
+    })
+
+    it('never buys Sharper Tongs or Open Late: they add no income the bot can value in Phase 1', () => {
+      const capped = holding(1e12, {
+        franchiseLevels: { 'franchise-handbook': 20, 'float-in-the-till': 10 },
+      })
+      expect(pick(capped)?.franchise).toBeUndefined()
+    })
+
+    it('skips a maxed upgrade', () => {
+      const state = holding(1e12, { franchiseLevels: { 'franchise-handbook': 20 } })
+      expect(pick(state)?.franchise).toBe('float-in-the-till')
+    })
+
+    it('buys in a run, and the core accepts what the policy picks', () => {
+      const r = runOne(core, PROFILES.idle!, 1)
+      expect(r.fault).toBeNull()
+      expect(r.stats.purchases.franchise ?? 0).toBeGreaterThan(0)
+      expect(Object.values(r.stats.franchise).reduce((a, b) => a + b, 0)).toBe(r.stats.purchases.franchise)
     })
   })
 

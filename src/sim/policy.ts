@@ -1,6 +1,6 @@
-import { ZERO, add, div, fromNumber, gt, isFinite, lt, mul, pow, sub } from '../core/big/index.ts'
+import { ZERO, add, div, fromNumber, gt, gte, isFinite, lt, mul, pow, sub } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
-import { GRILL_MASTER_ID, dividendKey } from '../core/index.ts'
+import { FRANCHISE_IDS, GRILL_MASTER_ID, SECONDS_PER_MINUTE, dividendKey } from '../core/index.ts'
 import type { Core, DeriveContext, GameState } from '../core/index.ts'
 import type { Profile } from './profiles.ts'
 
@@ -8,6 +8,8 @@ export type Choice = {
   readonly item: string
   readonly cost: Big
   readonly dividend?: { readonly region: number; readonly location: number }
+  // A Franchise upgrade id: `cost` is then in Shares, which are spent apart from Cash.
+  readonly franchise?: string
 }
 
 const CTX: DeriveContext = { entitlements: new Set() }
@@ -19,7 +21,7 @@ const CTX: DeriveContext = { entitlements: new Set() }
 // items are not starved by a first level that looks poor on its own.
 export const createPaybackPolicy = (core: Core, profile: Profile) => {
   const { config } = core
-  const { ITEM_COST_GROWTH, CLICK_CAP, MILESTONE_LOOKAHEAD } = config.balance
+  const { ITEM_COST_GROWTH, CLICK_CAP, MILESTONE_LOOKAHEAD, LOCATION_MAX_SECONDS } = config.balance
   const growth = fromNumber(ITEM_COST_GROWTH)
   const clicksPerSecond = fromNumber(Math.min(profile.clicksPerSecond, CLICK_CAP))
   // Every tier's spacing is a multiple of the small tier's, so the next milestone of any tier is
@@ -48,8 +50,47 @@ export const createPaybackPolicy = (core: Core, profile: Profile) => {
       ? mul(fromNumber(baseCost(id)), fromNumber(to - from))
       : mul(fromNumber(baseCost(id)), div(sub(pow(growth, to), pow(growth, from)), fromNumber(ITEM_COST_GROWTH - 1)))
 
+  // Franchise upgrades cost Shares, which nothing else spends, so one never waits for Cash and is chosen first
+  // when affordable. Its payback is its cost in Shares over the income it adds per second:
+  // - Franchise Handbook: what one more level adds to `rate`.
+  // - Float in the Till: one level's gift (a minute of income, times its config) spread over LOCATION_MAX_SECONDS,
+  //   and nothing in a region's last location, where there is no Move on to hand it over at.
+  // - Sharper Tongs and Open Late add no income and the bot values them at nothing, so it never buys them.
+  // The lowest payback among the affordable ones wins.
+  const franchiseChoice = (state: GameState, now: Big): Choice | null => {
+    const derived = core.derive(state, CTX)
+    const moveOnAhead = state.location + 1 < config.regions[state.region]!.locations.length
+    let best: { choice: Choice; payback: Big } | null = null
+    for (const line of derived.franchise) {
+      if (line.maxed || !gte(state.shares, line.cost)) continue
+      let gain: Big = ZERO
+      if (line.id === FRANCHISE_IDS.handbook) {
+        const raised = {
+          ...state,
+          franchiseLevels: { ...state.franchiseLevels, [line.id]: line.level + 1 },
+          revision: state.revision + 1,
+        }
+        gain = sub(rate(raised), now)
+      } else if (line.id === FRANCHISE_IDS.float && moveOnAhead) {
+        const minutes = config.franchise.find((f) => f.id === line.id)!.effect
+        gain = div(
+          mul(derived.incomeBeforeEvents, fromNumber(SECONDS_PER_MINUTE * minutes)),
+          fromNumber(LOCATION_MAX_SECONDS),
+        )
+      }
+      if (!isFinite(gain)) throw new Error(`the income gain from the Franchise upgrade ${line.id} is not finite`)
+      if (!gt(gain, ZERO)) continue
+      const payback = div(line.cost, gain)
+      if (best === null || lt(payback, best.payback))
+        best = { choice: { item: line.id, cost: line.cost, franchise: line.id }, payback }
+    }
+    return best?.choice ?? null
+  }
+
   return (state: GameState): Choice | null => {
     const now = rate(state)
+    const spendShares = franchiseChoice(state, now)
+    if (spendShares !== null) return spendShares
     let best: { choice: Choice; payback: Big } | null = null
     for (const line of core.derive(state, CTX).dividends) {
       if (line.maxed) continue
