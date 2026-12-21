@@ -82,13 +82,25 @@ describe('Shares rate (Story 5.3, AC 1)', () => {
   })
 
   it('never feeds income, costs or the click: Shares held change nothing derived', () => {
+    // Separate cores, so the second derive cannot be served from the first one's memo.
     const none = playing([record(0, 0)])
     const rich = deepFreeze({ ...none, shares: fromNumber(1e12), sharesEarned: fromNumber(1e12) })
-    const a = core.derive(none, ctx)
-    const b = core.derive(rich, ctx)
+    const a = createCore(config).derive(none, ctx)
+    const b = createCore(config).derive(rich, ctx)
+    expect(a).not.toBe(b)
+    expect(toNumber(a.sharesPerSecond)).toBeGreaterThan(0)
     expect(toNumber(b.incomePerSecond)).toBe(toNumber(a.incomePerSecond))
     expect(toNumber(b.clickValue)).toBe(toNumber(a.clickValue))
     expect(toNumber(b.sharesPerSecond)).toBe(toNumber(a.sharesPerSecond))
+    expect(b.dividends.map((l) => toNumber(l.upgradeCost))).toEqual(a.dividends.map((l) => toNumber(l.upgradeCost)))
+    expect(Object.values(b.itemCosts).map(toNumber)).toEqual(Object.values(a.itemCosts).map(toNumber))
+  })
+
+  it('gives the worked example in plain numbers (fixture: base 0.01, growth 3)', () => {
+    // Pinned apart from the config, so a changed formula and a changed constant cannot move together.
+    expect([SHARES_BASE, SHARES_TIER_GROWTH]).toEqual([0.01, 3])
+    const d = core.derive(playing([record(2, 0, 0.5)]), ctx)
+    expect(toNumber(d.sharesPerSecond)).toBeCloseTo(0.135, 12)
   })
 })
 

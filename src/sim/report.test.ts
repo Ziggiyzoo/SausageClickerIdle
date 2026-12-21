@@ -60,6 +60,18 @@ describe('report', () => {
     expect(md).toContain('| active | 2 | 1234.57 | 0.05 |')
   })
 
+  it('prints Shares beyond double range in their encoded form, not as Infinity', () => {
+    const base = report()
+    const last = base.samples[base.samples.length - 1]!
+    const r = {
+      ...base,
+      samples: [...base.samples.slice(0, -1), { ...last, shares: '1.5e400', sharesPerSecond: '2e350' }],
+    }
+    const md = toMarkdown([r])
+    expect(md).toContain('| active | 2 | 1.5e400 | 2e350 |')
+    expect(md).not.toContain('Infinity')
+  })
+
   it('carries Shares on every sample, as encoded Big strings', () => {
     for (const s of report().samples) {
       expect(typeof s.shares).toBe('string')

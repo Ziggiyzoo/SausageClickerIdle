@@ -183,6 +183,7 @@ describe('runOne market share', () => {
     const state = core.initialState(1)
     expect(findFault(core, state)).toBeNull()
     expect(findFault(core, { ...state, shares: fromString('NaN') })).toMatch(/shares/)
+    expect(findFault(core, { ...state, sharesEarned: fromString('NaN') })).toMatch(/shares/)
     expect(findFault(withDerive(core, { sharesPerSecond: fromString('NaN') }), state)).toMatch(/shares/)
   })
 

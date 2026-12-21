@@ -277,4 +277,19 @@ describe('Move on keeps what it should (Story 5.1, AC 1 and 3)', () => {
     expect(s.conquered.map((c) => c.location)).toEqual([0, 1, 2])
     expect(core.derive(s, ctx).dividends.map((l) => l.location)).toEqual([0, 1])
   })
+
+  // Story 5.3: the win check adds the record without bumping the revision, so the memoised rate must follow the list.
+  it("starts paying the final location's Shares from its win, though not a dividend", () => {
+    let s = core.apply(winHere(core.apply(winHere(core.initialState(1)), { type: 'moveOn' })), { type: 'moveOn' })
+    const { SHARES_BASE } = core.config.balance
+    const before = core.derive(s, ctx)
+    expect(before.shares.map((l) => l.location)).toEqual([0, 1])
+    s = winHere(s)
+    const after = core.derive(s, ctx)
+    expect(after.shares.map((l) => l.location)).toEqual([0, 1, 2])
+    expect(toNumber(after.sharesPerSecond)).toBeGreaterThan(toNumber(before.sharesPerSecond))
+    const last = s.conquered.at(-1)!
+    expect(toNumber(after.shares[2]!.perSecond) / (SHARES_BASE * (1 + last.dominanceBonus))).toBeCloseTo(1, 12)
+    expect(after.dividends.map((l) => l.location)).toEqual([0, 1])
+  })
 })

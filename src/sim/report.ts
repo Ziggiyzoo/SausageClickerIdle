@@ -203,8 +203,12 @@ export const toMarkdown = (reports: readonly Report[]): string => {
     row(['Profile', 'Seed', 'End Shares', 'End Shares per second']),
     row(['---', '---', '---', '---']),
   )
-  const figure = (encoded: string | undefined) =>
-    encoded === undefined ? 'n/a' : Number(toNumber(decodeBig(encoded)).toPrecision(6))
+  // Past double range the number is Infinity, so the encoded form is printed instead.
+  const figure = (encoded: string | undefined) => {
+    if (encoded === undefined) return 'n/a'
+    const n = toNumber(decodeBig(encoded))
+    return Number.isFinite(n) ? Number(n.toPrecision(6)) : encoded
+  }
   for (const r of reports) {
     const end = r.samples.at(-1)
     lines.push(row([r.meta.profile, r.meta.seed, figure(end?.shares), figure(end?.sharesPerSecond)]))

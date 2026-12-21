@@ -72,6 +72,28 @@ context: []
 
 ## Review Triage Log
 
+Three independent subagents (Blind Hunter, Edge Case Hunter, Verification Gap), general-purpose, model sonnet, effort high, ran on a diff of everything but the golden JSON, the sprint file and this spec; none died. The Verification Gap reviewer mutated in a git worktree (5 mutants, removed afterwards).
+
+| Finding | Verdict | Route | Evidence |
+|---|---|---|---|
+| "Never feeds income" test served from derive's memo, so it could not fail (VG) | medium | patch | Real: the two states shared revision and `conquered`. The test now uses a separate core per state; the survivor mutant (`state.shares` read in the rate) fails it. |
+| `sharesEarned` fault check untested (VG) | low | patch | One assertion added; the mutant that drops the check fails it. |
+| Architecture sentence says Shares are in no derived value (BH) | low | patch | Reworded: totals feed nothing; lines and rate depend on `conquered`. |
+| No test through the real win path (BH) | low | patch | `dividend.test.ts` plays to the final win and checks the rate rises and the dividend line stays out. |
+| Tier test reads growth from config (BH) | low | patch | A worked example in plain numbers added. |
+| Markdown prints Infinity beyond double range (BH, EC) | low | patch | Test failed first; the encoded form is printed instead. |
+| Offline settle and loader not in deferred-work (BH) | low | defer | Entries owned by story 6.1 and 7.1 added; owner-decision entry for the two readings was already in. |
+| Deferred-work entries not committed (EC) | false | none | They were in the working tree when the diff was staged; committed with the review patches. |
+| Overloaded `shares` name (BH) | low | none | `Derived.dividends` follows the same plural convention; the regex carve-out in `rival.test.ts` is one line. |
+| Wasted `Big` work at rate 0 (BH) | low | none | The unit suite and the harness take the same time as before; a branch would add complexity for no measured gain. |
+| Import order in `report.ts` (BH) | false | none | `make lint` passes. |
+| Golden and compare step missing (BH) | false | none | The golden is regenerated in the commit (excluded from the review diff by design); `compare` refuses mixed versions already. |
+| Story file and AC mapping (BH) | false | none | The spec and `epics.md` are updated; the PR body maps each AC to its tests. |
+| Cash test with a dividend-paying record (BH) | low | none | A dividend-paying record changes income, which is the point of dividends; the test only pins that Shares take nothing from Cash. |
+| Region NaN, negative or huge; rate overflow (EC) | low | defer | Added to the Story 7.1 loader entry. |
+| State lacking the new fields reaches `advanceTo` (EC) | false | none | TypeScript requires the fields; only a loader could build such a state (Story 7.1). |
+| `rival.test.ts` edited though core/rival is not to change (EC) | false | none | The Code Map rule is about source; the guard still rejects any rival or market-share key. |
+
 ## Design Notes
 
 `regionTier` is the 1-based region number (region 1, Cart, is tier 1, GDD Level Types), so the exponent is the record's 0-based `region`. The final location's record pays Shares: the GDD (End of content) says the record "pays dividends and Shares", OD2 removes only the dividend, and Shares have no feedback into the income that earns them. Owner to confirm both.
