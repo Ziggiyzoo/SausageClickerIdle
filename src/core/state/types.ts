@@ -90,6 +90,10 @@ export type GameState = {
   // Locations left behind in the order they were conquered, then a region's last location from its
   // win. Derive pays a dividend line from each (Story 5.1), so it is part of derive's memo key.
   readonly conquered: readonly Conquered[]
+  // Dividend upgrades bought, by place (`dividendKey`). Kept apart from the append-only `conquered`
+  // list (owner decision, Story 4.3): Move on keeps it, derive reads it (part of derive's memo key), and a
+  // purchase bumps the revision. A place with no entry has level 0. Saved with the run.
+  readonly dividendLevels: Readonly<Record<string, number>>
   // null when no rival event is running. Read by derive (your income) and core.rival (the rival's),
   // so it is part of derive's memo key. Not saved.
   readonly activeEvent: ActiveEvent | null
@@ -111,8 +115,15 @@ export type DeriveContext = { readonly entitlements: ReadonlySet<string> }
 export type DividendLine = {
   readonly region: number
   readonly location: number
+  // The stored starting percentage plus `level` steps, never above DIVIDEND_CAP.
   readonly pct: number
   readonly income: Big
+  // Upgrades bought here (`k` in the price).
+  readonly level: number
+  // At DIVIDEND_CAP: the next purchase is refused.
+  readonly maxed: boolean
+  // What the next upgrade costs: DIVIDEND_UPGRADE_SECONDS x total income before events x GROWTH^level.
+  readonly upgradeCost: Big
 }
 
 export type Derived = {

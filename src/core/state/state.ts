@@ -27,6 +27,7 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     win: null,
     conquered: [],
     endOfSlice: false,
+    dividendLevels: {},
     activeEvent: null,
     boundaries: [],
     rng: createRng(seed).snapshot(),
@@ -34,6 +35,9 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     attention: false,
     outbox: [],
   })
+
+// The key of a place in `dividendLevels`.
+export const dividendKey = (region: number, location: number): string => `${region}.${location}`
 
 export const bumpRevision = (state: GameState): GameState => deepFreeze({ ...state, revision: state.revision + 1 })
 
@@ -76,6 +80,7 @@ export const serializeState = (state: GameState) => ({
   win: state.win === null ? null : { heldSince: state.win.heldSince, peakShare: state.win.peakShare },
   conquered: state.conquered.map((c) => ({ ...c })),
   endOfSlice: state.endOfSlice,
+  dividendLevels: { ...state.dividendLevels },
   boundaries: state.boundaries
     .filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind))
     .map((b) => ({ at: b.at, kind: b.kind })),

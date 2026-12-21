@@ -110,7 +110,16 @@ describe('derive', () => {
 // when derive reads a state field that is not in the key, or when a new GameState field has not
 // been classified here.
 describe('derive memo key covers every state field derive reads', () => {
-  const MEMO_KEY = ['revision', 'owned', 'grillMaster', 'activeEvent', 'conquered', 'region', 'location']
+  const MEMO_KEY = [
+    'revision',
+    'owned',
+    'grillMaster',
+    'activeEvent',
+    'conquered',
+    'dividendLevels',
+    'region',
+    'location',
+  ]
   // Not read by derive: changing any of these must not change what derive returns.
   const NOT_AN_INPUT = [
     'seed',
