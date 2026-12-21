@@ -129,7 +129,17 @@ describe('Shares accrual (Story 5.3, AC 2)', () => {
     expect(toNumber(after.sharesEarned)).toBeCloseTo(50 + SHARES_BASE * 10, 12)
   })
 
-  // A boundary that conquers a location at its own time, as the win does.
+  it.each(['yours', 'rival'] as const)('is not scaled by a rival event aimed at %s', (target) => {
+    const s = playing([record(0, 0, 0.2), record(1, 0)])
+    const event = { id: 'e', target, multiplier: 0.5, counterFactor: 0.1, counter: ZERO, startedAt: 0, endsAt: 99 }
+    const hit = deepFreeze({ ...s, activeEvent: event })
+    expect(toNumber(core.derive(hit, ctx).sharesPerSecond)).toBe(toNumber(core.derive(s, ctx).sharesPerSecond))
+    const quiet = core.step(s, 10, createRng(1))
+    const struck = core.step(hit, 10, createRng(1))
+    expect(toNumber(struck.shares)).toBe(toNumber(quiet.shares))
+    expect(toNumber(struck.sharesEarned)).toBe(toNumber(quiet.sharesEarned))
+  })
+
   const conquerAt: BoundaryHandler = (s) =>
     deepFreeze({ ...s, conquered: [...s.conquered, record(1, 0, 0.5)], revision: s.revision + 1 })
   const derive = createDerive(config)
@@ -200,7 +210,7 @@ describe('Shares saved and kept (Story 5.3, AC 3)', () => {
     const s = deepFreeze({
       ...s0,
       owned: { 'bun-tray': 10 },
-      conquered: [record(0, 0)],
+      conquered: [],
       revision: 1,
       shares: fromNumber(7),
       sharesEarned: fromNumber(9),

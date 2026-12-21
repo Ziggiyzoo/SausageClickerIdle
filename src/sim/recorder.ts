@@ -17,7 +17,6 @@ export type Sample = {
   // while a `yours` event runs. The share divides by income before events, so it is not scaled by one.
   readonly dividendIncome: string
   readonly dividendShare: number
-  // Shares held and their summed rate per second (Story 5.3); they feed no income yet.
   readonly shares: string
   readonly sharesPerSecond: string
 }

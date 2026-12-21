@@ -101,7 +101,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       // Checked before the skip, so a corrupt record is caught while it is still the current location's.
       if (!Number.isFinite(pct) || pct < 0 || pct > 1)
         throw new StateError(`a dividend percentage must be a number from 0 to 1, got ${String(pct)}`)
-      // Shares first: the played place's record pays them, though not a dividend (below).
+      // Trap: the Shares line must come before the `continue` that skips the current location, or the final record loses its Shares.
       const bonus = c.dominanceBonus
       if (!Number.isFinite(bonus) || bonus < 0)
         throw new StateError(`a dominance bonus must be a finite number from 0 up, got ${String(bonus)}`)

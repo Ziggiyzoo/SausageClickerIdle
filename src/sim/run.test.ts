@@ -175,7 +175,6 @@ describe('runOne market share', () => {
     for (let i = 1; i < shares.length; i++) expect(shares[i]!).toBeGreaterThanOrEqual(shares[i - 1]!)
     const last = r.samples[r.samples.length - 1]!
     expect(shares[shares.length - 1]!).toBeGreaterThan(0)
-    // Held at the end is what the rate paid since each conquest: no more than the end rate over the whole run.
     expect(shares[shares.length - 1]!).toBeLessThanOrEqual(toNumber(decodeBig(last.sharesPerSecond)) * last.t)
   })
 

@@ -67,7 +67,7 @@ export type GameState = {
   readonly cash: Big
   // Shares held, and every Share ever earned. Both grow in step from the conquered locations' rate; the
   // Franchise (Story 5.4) spends from `shares` only, so `sharesEarned` is what achievements and the
-  // dimension currency read. Kept on Move on, saved as Big.
+  // dimension currency read.
   readonly shares: Big
   readonly sharesEarned: Big
   readonly owned: Readonly<Record<string, number>>
@@ -129,7 +129,7 @@ export type DividendLine = {
   readonly upgradeCost: Big
 }
 
-// One conquered location's Shares per second. Unlike a dividend line it includes the player's own
+// One conquered location's Shares per second, before events. Unlike a dividend line it includes the player's own
 // location's record (the final one's, made at its win), since Shares feed nothing back into income.
 export type ShareLine = {
   readonly region: number
@@ -149,6 +149,7 @@ export type Derived = {
   // Before events, so a `yours` event does not scale it.
   readonly dividends: readonly DividendLine[]
   readonly dividendIncome: Big
+  // Before events, so no rival event scales them.
   readonly shares: readonly ShareLine[]
   readonly sharesPerSecond: Big
   // Scales the bucket's refill rate; effects that raise the cap (later epics) change it.
