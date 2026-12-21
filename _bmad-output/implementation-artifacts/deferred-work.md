@@ -544,6 +544,7 @@ Recorded 2026-12-16, from the owner.
   summary: The save loader must validate `dividendLevels`: every key `region.location` names a place in the config, every value is a non-negative integer, and no level exists for a place with no conquered record.
   evidence: `derive` reads a level as a number for the price and percentage; a corrupt level (NaN, negative, huge) would give a NaN price or a percentage below its start. `derive` now throws for a level that is not a whole number from 0 up (any stored key, including the played place's and a key with no record), so the loader's job is the key set, the unknown places and an upper bound: a huge whole level such as 1e300 passes, overflows the price and gives a silent `insufficient`.
   owner: story 7.1
+  note: agent/post-epic-5: `derive` now also refuses a level above `ceil(DIVIDEND_CAP / DIVIDEND_STEP)` (0 for a zero step), so the upper bound named here is covered; the loader still owns the key set and the unknown places.
 - source_spec: same
   summary: A dividend purchase at the final location's record (made at the win, never refreshed, OD2) is refused as `notConquered`, since the record pays nothing to the location the player is in.
   evidence: Reading of OD2 and the epic's "unconquered location" rule; if the owner wants the upgrade bought in advance (it would pay nothing until a later region), the check in `apply.ts` changes.
@@ -574,10 +575,15 @@ Recorded 2026-12-16, from the owner.
   summary: The `HarnessFault` for a profile paired with an unknown profile has no test, and a partner run used only for pairing is not rerun for determinism.
   evidence: The profile table is static, so the guard cannot be reached from the CLI; the second gap is noted in a comment in `cli.ts`.
   owner: unassigned
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): the unknown-profile fault is tested in `cli.test.ts` (it adds a profile to the table for the test). The second gap, the partner run not being rerun for determinism, is the entry below; a partner that stopped early is now a harness fault.
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-2-dividend-upgrades.md`
   summary: `scenario.test.ts` filters `dividend-band` out of the mini-config's "passes every available target" reasons and pins the band as `fail` for the three-location run, whose dividend window is one location.
   evidence: Disclosed in the Story 5.2 PR as an owner-to-confirm item (spec triage, line 93); the shipped band is asserted in `stages.test.ts`, `run.test.ts` and the golden.
   resolved: owner decision 2026-12-21 (agent/post-epic-5): the mini-config band failure is tolerated, not a weakening.
+- source_spec: `_bmad-output/implementation-artifacts/spec-epic-5-post-epic-fixes.md`
+  summary: A partner run used only for pairing (for example `active` when only `activeHeld` is asked for) is not rerun for determinism.
+  evidence: Split from the Story 5.2 entry on the unknown-profile fault; the first run of each listed profile and seed is rerun, and a partner not in the list is not. Noted in a comment in `cli.ts`.
+  owner: unassigned
 
 ## Deferred from: Story 5.3 (2026-12-21)
 
@@ -661,10 +667,12 @@ Recorded 2026-12-16, from the owner.
   summary: The config schema accepts a Franchise `costGrowth` below 1 (a falling price), and `at('costGrowth')` in `schema.ts` (around line 291) is unused. Add a minimum of 1 or remove the path.
   evidence: Raised by the Story 5.4 review; retune validation is the owner's call.
   owner: owner decision
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): `costGrowth` has a minimum of 1 and a cost that overflows at the level limit is reported on the `costGrowth` path (`schema.ts`; tests in `config.test.ts`).
 - source_spec: same
   summary: `compare` (`src/sim/compare.ts` around line 101) sums Franchise levels across ids, so swapping a Handbook level for a Float level shows +0. Per-id levels would catch it.
   evidence: Raised by the Story 5.4 review.
   owner: unassigned
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): `compare` adds a `Franchise level of <id>` row per upgrade beside the total (`compare.test.ts`).
 - source_spec: same
   summary: Once the owner confirms the retune, update `docs/standards/testing.md` (around line 68, its pending-retune text is story-specific) and the GDD upgrade table (around line 291, still 20 and 50).
   evidence: Raised by the Story 5.4 review.
@@ -674,3 +682,4 @@ Recorded 2026-12-16, from the owner.
   summary: The win-check test in `franchise.test.ts` (around line 308) sweeps the rival's size with `base *= 1.002` over up to about 2,300 `createCore` calls. Build the rival size directly.
   evidence: Raised by the Story 5.4 review; slow, not wrong.
   owner: unassigned
+  resolved: owner decision 2026-12-21 (agent/post-epic-5): the test places the rival from one probe core, since its income is linear in `RIVAL_REGION_BASE`.
