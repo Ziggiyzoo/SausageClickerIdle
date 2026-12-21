@@ -50,7 +50,8 @@ describe('phase 1 targets as data', () => {
     expect(byId('dividend-band').profiles).toEqual({ active: { min: 0.1, max: 0.4 }, idle: { min: 0.1, max: 0.4 } })
     expect(byId('stall-ratio').profiles.active).toEqual({ max: balance.STALL_RATIO })
     expect(balance.STALL_RATIO).toBe(3)
-    expect(byId('move-on-delay').profiles).toEqual({ active: { min: 0.9 } })
+    expect(byId('move-on-delay').profiles).toEqual({ held: { min: 0.9 } })
+    expect(byId('stall-ratio').profiles.held).toEqual({ max: balance.STALL_RATIO })
     expect(byId('location-attainable').profiles).toEqual({ idle: { max: balance.LOCATION_MAX_SECONDS } })
     expect(byId('income-curve').profiles.idle).toEqual({ max: balance.INCOME_CURVE_FIRST_PURCHASE_S })
     expect(byId('first-location-win').type).toBe('range')
@@ -63,9 +64,11 @@ describe('phase 1 targets as data', () => {
     expect(run('longRun', facts()).targets).toEqual([])
   })
 
-  it('gives the held profile the active targets', () => {
-    expect(profileGroups.activeHeld).toBe('active')
-    expect(run('activeHeld', facts()).targets.map((t) => t.id)).toEqual(run('active', facts()).targets.map((t) => t.id))
+  // Owner decision 2026-12-21 (OD3): a held run waits at every win on purpose, so timing targets do not
+  // judge it. It is held to the move-on ratio it exists to measure and to the stall rule. Not a weakening.
+  it('judges the held profile only on the move-on ratio and the stall rule (owner decision OD3)', () => {
+    expect(profileGroups.activeHeld).toBe('held')
+    expect(run('activeHeld', facts()).targets.map((t) => t.id)).toEqual(['stall-ratio', 'no-stall', 'move-on-delay'])
   })
 
   it('has no target value as a literal in src/sim', () => {
@@ -149,7 +152,8 @@ describe('tolerance and reporting', () => {
     expect(band(0.0899).status).toBe('fail')
     expect(band(0.44).status).toBe('pass')
     expect(band(0.45).status).toBe('fail')
-    const ratio = (v: number) => result(run('active', facts({ stages: [stage('moveOn', 1, 1, v)] })), 'move-on-delay')
+    const ratio = (v: number) =>
+      result(run('activeHeld', facts({ stages: [stage('moveOn', 1, 1, v)] })), 'move-on-delay')
     expect(ratio(0.81).status).toBe('pass')
     expect(ratio(0.8).status).toBe('fail')
   })
@@ -158,8 +162,10 @@ describe('tolerance and reporting', () => {
 describe('not-yet-available stages and the Phase 1 exit (H-1)', () => {
   it('reports targets without a producer as not-yet-available and does not fail them', () => {
     const r = run('active', facts())
-    for (const id of ['first-location-win', 'first-region-complete', 'stall-ratio', 'dividend-band', 'move-on-delay'])
+    for (const id of ['first-location-win', 'first-region-complete', 'stall-ratio', 'dividend-band'])
       expect(result(r, id).status).toBe('not-yet-available')
+    expect(result(run('activeHeld', facts()), 'move-on-delay').status).toBe('not-yet-available')
+    expect(r.targets.map((t) => t.id)).not.toContain('move-on-delay')
     expect(result(run('idle', facts()), 'location-attainable').status).toBe('not-yet-available')
     expect(r.verdict).toBe('pass')
     expect(r.stageStatus.find((s) => s.kind === 'location')!.status).toBe('not-yet-available')
@@ -169,6 +175,18 @@ describe('not-yet-available stages and the Phase 1 exit (H-1)', () => {
     const r = run('active', facts(), true)
     expect(r.verdict).toBe('fail')
     expect(r.reasons.join('\n')).toMatch(/location.*not-yet-available/)
+  })
+  // Only the paired held run can produce the move-on stage, so only it is asked for one at exit.
+  it('requires the moveOn stage at exit of the held profile only', () => {
+    expect(stageDefs.find((s) => s.kind === 'moveOn')!.groups).toEqual(['held'])
+    const other = (kind: string) => (kind === 'firstPurchase' ? 0 : kind === 'region' ? 5000 : 600)
+    const stages = stageDefs
+      .filter((d) => d.requiredAtPhase1Exit && d.kind !== 'moveOn')
+      .map((d) => stage(d.kind, other(d.kind), other(d.kind), d.kind === 'dividend' ? 0.2 : undefined))
+    const withLocations = [...stages, stage('location', 1200, 600)]
+    for (const profile of ['idle', 'active', 'baseline'])
+      expect(run(profile, facts({ stages: withLocations }), true).reasons.join('\n'), profile).not.toMatch(/moveOn/)
+    expect(run('activeHeld', facts({ stages: withLocations }), true).reasons.join('\n')).toMatch(/moveOn.*required/)
   })
   it('does not require milestone-1000-reachable at exit', () => {
     expect(stageDefs.find((s) => s.kind === 'milestone1000')!.requiredAtPhase1Exit).toBe(false)

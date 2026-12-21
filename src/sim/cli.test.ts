@@ -20,6 +20,58 @@ vi.setConfig({ testTimeout: 30_000 })
 
 const dir = () => mkdtempSync(join(tmpdir(), 'sim-test-'))
 
+// Story 5.2 (owner decision OD3): the held run is paired with `active` for the move-on ratio.
+describe('sim cli move-on pairing', () => {
+  const regionOf: Record<string, number> = { active: 4000, activeHeld: 5400 }
+  const calls: string[] = []
+  const staged: typeof runOne = (core, profile, seed, options) => {
+    calls.push(`${profile.name}:${seed}`)
+    const r = runOne(core, profile, seed, { ...options, endTime: 300 })
+    const at = regionOf[profile.name]
+    if (at === undefined) return r
+    const region = { kind: 'region' as const, id: '1', reachedAtSec: at, durationSec: at, ratioToPrevious: null }
+    return { ...r, stages: [...r.stages.filter((s) => s.kind !== 'region'), region] }
+  }
+  const reportsOf = (argv: string[]): Report[] => {
+    const out = join(dir(), 'r.json')
+    calls.length = 0
+    main(['run', ...argv, '--out', out, ...SHORT], { runner: staged })
+    return JSON.parse(readFileSync(out, 'utf8')) as Report[]
+  }
+
+  it('runs the active partner of a held run that was asked for alone, and measures move-on-delay', () => {
+    const [held] = reportsOf(['--profile', 'activeHeld', '--seeds', '1'])
+    expect(calls).toEqual(['activeHeld:1', 'active:1', 'activeHeld:1'])
+    expect(held!.stages.find((s) => s.kind === 'moveOn')).toMatchObject({ value: 1.35, reachedAtSec: 5400 })
+    const target = held!.targets.find((t) => t.id === 'move-on-delay')!
+    expect(target).toMatchObject({ status: 'pass', actual: 1.35 })
+    expect(held!.stageStatus.find((s) => s.kind === 'moveOn')!.status).toBe('reached')
+  })
+
+  it('reuses the active run of the same seed when it is in the list, and gives only the held run the stage', () => {
+    const reports = reportsOf(['--profile', 'idle,active,baseline,activeHeld', '--seeds', '1'])
+    expect(calls.filter((c) => c === 'active:1')).toHaveLength(2)
+    expect(reports.map((r) => [r.meta.profile, r.stages.some((s) => s.kind === 'moveOn')])).toEqual([
+      ['idle', false],
+      ['active', false],
+      ['baseline', false],
+      ['activeHeld', true],
+    ])
+  })
+
+  it('has no moveOn stage when the pair cannot be measured', () => {
+    const noRegion: typeof runOne = (core, profile, seed, options) => ({
+      ...runOne(core, profile, seed, { ...options, endTime: 300 }),
+      stages: [],
+    })
+    const out = join(dir(), 'r.json')
+    main(['run', '--profile', 'activeHeld', '--seeds', '1', '--out', out, ...SHORT], { runner: noRegion })
+    const [held] = JSON.parse(readFileSync(out, 'utf8')) as Report[]
+    expect(held!.stages.some((s) => s.kind === 'moveOn')).toBe(false)
+    expect(held!.targets.find((t) => t.id === 'move-on-delay')!.status).toBe('not-yet-available')
+  })
+})
+
 describe('sim cli exit codes', () => {
   it('rejects a missing or unknown command with 2', () => {
     expect(main([]).code).toBe(2)
@@ -109,20 +161,43 @@ describe('sim cli exit codes', () => {
     expect(main(['run', '--max-sim-days', '0', ...SHORT]).code).toBe(2)
   })
 
+  // A runner that drops a stage kind, as a run whose producer is missing would.
+  const without =
+    (...kinds: string[]): typeof runOne =>
+    (core, profile, seed, options) => {
+      const r = runOne(core, profile, seed, { ...options, endTime: 300 })
+      return { ...r, stages: r.stages.filter((s) => !kinds.includes(s.kind)) }
+    }
+
   it('fails a Phase 1 exit run while a required stage has no producer (H-1)', () => {
-    const r = main(['run', '--profile', 'idle', '--seeds', '1', '--phase-exit', ...SHORT])
+    const r = main(['run', '--profile', 'idle', '--seeds', '1', '--phase-exit', ...SHORT], {
+      runner: without('dividend'),
+    })
     expect(r.code).toBe(1)
-    expect(r.stdout).toMatch(/not-yet-available/)
     const failures = r.stdout.split('## Failures')[1] ?? ''
-    for (const kind of ['dividend', 'moveOn'])
-      expect(failures).toContain(`stage ${kind} is required at the Phase 1 exit`)
-    // The location and region stages have producers now, and idle has four locations to compare.
-    for (const kind of ['location', 'region']) expect(failures).not.toContain(`stage ${kind} is required`)
-    expect(failures).not.toContain('stall-ratio')
+    expect(failures).toContain('stage dividend is required at the Phase 1 exit')
+    // moveOn is the held run's only (Story 5.2), so a run of another profile is not asked for it.
+    expect(failures).not.toContain('moveOn')
     expect(failures).not.toContain('milestone1000')
     expect(failures).not.toContain('milestone-1000-reachable')
     expect(r.stdout).toMatch(/milestone-1000-reachable \| not-yet-available/)
   })
+
+  it('asks the held run for its move-on stage at exit', () => {
+    const r = main(['run', '--profile', 'activeHeld', '--seeds', '1', '--phase-exit', ...SHORT], {
+      runner: without('region'),
+    })
+    expect(r.code).toBe(1)
+    expect(r.stdout.split('## Failures')[1] ?? '').toContain('stage moveOn is required at the Phase 1 exit')
+  })
+
+  // The exit run is not in CI (owner decision OD4(d)), but it is meant to work: on the shipped config every
+  // required stage now has a producer and every target is measured.
+  it('passes a Phase 1 exit run on the shipped config for every CI profile', () => {
+    const r = main(['run', '--profile', 'idle,active,baseline,activeHeld', '--seeds', '1', '--phase-exit'])
+    expect(r.stdout.split('## Failures')[1] ?? '').toBe('')
+    expect(r.code).toBe(0)
+  }, 60_000)
 
   it('runs the baseline and longRun profiles', () => {
     const r = main(['run', '--profile', 'baseline,longRun', '--seeds', '1', ...SHORT], WINDOW)

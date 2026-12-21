@@ -28,6 +28,8 @@ export type StageDef = {
   readonly description: string
   // At the Phase 1 exit run a required stage that is `not-yet-available` fails the run (H-1).
   readonly requiredAtPhase1Exit: boolean
+  // The profile groups whose runs produce the stage, when not all of them do: only they are asked for it at exit.
+  readonly groups?: readonly string[]
 }
 
 export type Target = {
@@ -45,12 +47,14 @@ export type Target = {
 }
 
 // baseline is `active` with no ads and no entitlements, so it uses the active targets (NFR9).
+// activeHeld waits at every win on purpose, so timing targets do not judge it: its group `held` has the
+// move-on ratio it exists to measure and the stall rule (owner decision 2026-12-21, OD3; not a weakening).
 // A profile with no group (longRun) has no targets.
 export const profileGroups: Readonly<Record<string, string>> = {
   idle: 'idle',
   active: 'active',
   baseline: 'active',
-  activeHeld: 'active',
+  activeHeld: 'held',
 }
 
 export const stageDefs: readonly StageDef[] = [
@@ -59,7 +63,7 @@ export const stageDefs: readonly StageDef[] = [
   { kind: 'location', description: 'Location won', requiredAtPhase1Exit: true },
   { kind: 'region', description: 'Region completed', requiredAtPhase1Exit: true },
   { kind: 'dividend', description: 'Dividend share window', requiredAtPhase1Exit: true },
-  { kind: 'moveOn', description: 'Move-on delay comparison', requiredAtPhase1Exit: true },
+  { kind: 'moveOn', description: 'Move-on delay comparison', requiredAtPhase1Exit: true, groups: ['held'] },
   {
     kind: 'milestone1000',
     description: 'Bun Tray at level 1000 in a long run (R-02; needs later regions)',
@@ -96,7 +100,7 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
     type: 'ratioLimit',
     measure: 'stallRatio',
     stage: null,
-    profiles: { active: { max: b.STALL_RATIO }, idle: { max: b.STALL_RATIO } },
+    profiles: { active: { max: b.STALL_RATIO }, idle: { max: b.STALL_RATIO }, held: { max: b.STALL_RATIO } },
   },
   {
     id: 'dividend-band',
@@ -114,7 +118,7 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
     type: 'check',
     measure: 'noStall',
     stage: null,
-    profiles: { active: {}, idle: {} },
+    profiles: { active: {}, idle: {}, held: {} },
   },
   {
     id: 'income-curve',
@@ -155,6 +159,6 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
     type: 'ratioLimit',
     measure: 'moveOnRatio',
     stage: 'moveOn',
-    profiles: { active: { min: 0.9 } },
+    profiles: { held: { min: 0.9 } },
   },
 ]

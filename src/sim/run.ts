@@ -3,7 +3,7 @@ import { restoreRng } from '../core/index.ts'
 import type { Conquered, Core, GameState } from '../core/index.ts'
 import { createDriver } from './driver.ts'
 import type { Driver } from './driver.ts'
-import { createRecorder } from './recorder.ts'
+import { DIVIDEND_PURCHASE, createRecorder } from './recorder.ts'
 import type { CounterSeconds, Ctx, Live, Recorder, Sample } from './recorder.ts'
 import { createPaybackPolicy } from './policy.ts'
 import type { Choice } from './policy.ts'
@@ -102,13 +102,17 @@ type Parts = {
 
 // The policy's pick is affordable: buy it. Returns false when the run must stop.
 const buy = ({ live, recorder, driver, outcome }: Parts, choice: Choice): boolean => {
-  const next = driver.apply({ type: 'buy', item: choice.item })
+  const next = driver.apply(
+    choice.dividend === undefined
+      ? { type: 'buy', item: choice.item }
+      : { type: 'buyDividend', region: choice.dividend.region, location: choice.dividend.location },
+  )
   if (next === live.state) {
     outcome.fault = `a buy of ${choice.item} that the policy judged affordable was refused`
     return false
   }
   live.state = next
-  recorder.notePurchase(choice.item)
+  recorder.notePurchase(choice.dividend === undefined ? choice.item : DIVIDEND_PURCHASE)
   recorder.track()
   return true
 }
