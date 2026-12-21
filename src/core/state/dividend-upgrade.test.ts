@@ -217,6 +217,23 @@ describe('review patches (Story 5.2)', () => {
     expect(r.state).toBe(s)
   })
 
+  it('never cuts a stored start above the cap, and refuses to upgrade it', () => {
+    const s = playing(core, { conquered: [record(0, 0.2), record(1, 0.05)] })
+    expect(line(s, 0).pct).toBe(0.2)
+    expect(line(s, 0).maxed).toBe(true)
+    const r = buy(s)
+    expect(r.result).toBe('maxed')
+    expect(r.state).toBe(s)
+  })
+
+  it('accepts a purchase when Cash equals the price exactly', () => {
+    const s = playing(core)
+    const exact = deepFreeze({ ...s, cash: line(s, 0).upgradeCost })
+    const r = buy(exact)
+    expect(r.result).toBe('ok')
+    expect(toNumber(r.state.cash)).toBe(0)
+  })
+
   it('prices every place on the total, so buying at one place reprices the others (owner to confirm)', () => {
     const s = playing(core)
     const before = toNumber(line(s, 1).upgradeCost)
