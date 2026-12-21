@@ -109,8 +109,7 @@ export const createApply = (
       cash: sub(state.cash, line.upgradeCost),
       dividendLevels: { ...state.dividendLevels, [key]: line.level + 1 },
     })
-    // The percentage, and so income, share and every dividend's price, changed: bump the revision, and a
-    // higher share may win the location.
+    // A higher share may win the location.
     const next = emit(bumpRevision(bought), { type: 'buy', at: state.time })
     return { state: winCheck(next, NO_ENTITLEMENTS), result: 'ok' }
   }

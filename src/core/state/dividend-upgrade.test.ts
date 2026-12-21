@@ -165,7 +165,6 @@ describe('buying a dividend upgrade (Story 5.2, AC 2)', () => {
       s = r.state
       expect(line(s, 0, capped).pct).toBeLessThanOrEqual(0.045)
     }
-    // 0.02 -> 0.03 -> 0.04 -> 0.045 (clamped), then maxed.
     expect(results).toEqual(['ok', 'ok', 'ok', 'maxed', 'maxed', 'maxed'])
     expect(line(s, 0, capped).pct).toBe(0.045)
     expect(line(s, 0, capped).maxed).toBe(true)

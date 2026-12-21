@@ -7,7 +7,7 @@ import type { Overrides } from '../core/config/index.ts'
 import { config as shipped } from '../data/index.ts'
 import { UsageError, parseCompareArgs, parseRunArgs } from './args.ts'
 import { compareReports, parseReports } from './compare.ts'
-import { moveOnStage } from './pair.ts'
+import { withMoveOn } from './pair.ts'
 import { findProfile } from './profiles.ts'
 import type { Profile } from './profiles.ts'
 import { buildReport, toMarkdown } from './report.ts'
@@ -123,8 +123,7 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
     if (result.fault !== null) throw new HarnessFault(`${profile.name} seed ${seed}: ${result.fault}`)
     return result
   }
-  // First finished run of each profile and seed: the partner of a paired profile, run here only when it was
-  // not asked for. The determinism rerun below does not replace it.
+  // The determinism rerun does not replace it, so a partner run used only for pairing is not rerun.
   const finished = new Map<string, RunResult>()
   const partnerOf = (profile: Profile, seed: number): RunResult | null => {
     if (profile.pairedWith === undefined) return null
@@ -143,8 +142,7 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
     let result = runChecked(profile, seed)
     if (!finished.has(`${profile.name}:${seed}`)) finished.set(`${profile.name}:${seed}`, result)
     const partner = partnerOf(profile, seed)
-    const paired = partner === null ? null : moveOnStage(result, partner)
-    if (paired !== null) result = { ...result, stages: [...result.stages, paired] }
+    result = withMoveOn(result, partner)
     const report = buildReport({
       core,
       profile,

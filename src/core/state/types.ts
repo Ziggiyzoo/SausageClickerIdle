@@ -115,12 +115,10 @@ export type DeriveContext = { readonly entitlements: ReadonlySet<string> }
 export type DividendLine = {
   readonly region: number
   readonly location: number
-  // The stored starting percentage plus `level` steps, never above DIVIDEND_CAP.
+  // The stored start plus `level` steps, capped at DIVIDEND_CAP. A stored start above the cap is kept as it is.
   readonly pct: number
   readonly income: Big
-  // Upgrades bought here (`k` in the price).
   readonly level: number
-  // At DIVIDEND_CAP: the next purchase is refused.
   readonly maxed: boolean
   // What the next upgrade costs: DIVIDEND_UPGRADE_SECONDS x total income before events x GROWTH^level.
   readonly upgradeCost: Big

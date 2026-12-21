@@ -130,6 +130,33 @@ describe('paybackPolicy', () => {
       expect(createPaybackPolicy(cheap, PROFILES.idle!)(own)?.dividend).toBeUndefined()
     })
 
+    describe('with two places to upgrade', () => {
+      const cheap = createCore(applyOverrides(core.config, { DIVIDEND_UPGRADE_SECONDS: 0.0001 }))
+      const two = (first: ReturnType<typeof record>, second: ReturnType<typeof record>, levels = {}) =>
+        stateWith(cheap, {
+          cash: fromNumber(1e15),
+          owned: { 'bun-tray': 30 },
+          location: 2,
+          conquered: [first, second],
+          dividendLevels: levels,
+          revision: 1,
+        })
+      const pick = (state: ReturnType<typeof two>) => createPaybackPolicy(cheap, PROFILES.idle!)(state)?.dividend
+
+      it('picks the place with the lower payback: the cheaper one at equal gain', () => {
+        expect(pick(two(record(0, 0.03), record(1, 0.03), { '0.0': 3 }))).toEqual({ region: 0, location: 1 })
+      })
+
+      it('picks the place whose step adds more when the prices are equal (the other is clamped by the cap)', () => {
+        expect(pick(two(record(0, 0.14), record(1, 0.03)))).toEqual({ region: 0, location: 1 })
+      })
+
+      it('leaves a maxed place out whatever its price, and takes the other', () => {
+        expect(pick(two(record(0, 0.15), record(1, 0.03), { '1.1': 0 }))).toEqual({ region: 0, location: 1 })
+        expect(pick(two(record(0, 0.03), record(1, 0.15)))).toEqual({ region: 0, location: 0 })
+      })
+    })
+
     it('skips an upgrade at the cap', () => {
       const capped = createCore(
         applyOverrides(core.config, {

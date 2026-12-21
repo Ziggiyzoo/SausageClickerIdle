@@ -61,8 +61,9 @@ describe('three-location mini-config', () => {
     const r = verdictFor(profile)
     const band = r.targets.find((t) => t.id === 'dividend-band')!
     expect(band.status).not.toBe('not-yet-available')
-    expect(band.actual).toBeGreaterThan(0)
-    expect(band.actual).toBeLessThan(1)
+    expect(band.status).toBe('fail')
+    expect(band.actual).toBeGreaterThan(0.04)
+    expect(band.actual).toBeLessThan(0.09)
     expect(r.stages.filter((s) => s.kind === 'dividend')).toHaveLength(1)
   })
 

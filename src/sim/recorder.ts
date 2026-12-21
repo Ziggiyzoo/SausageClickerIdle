@@ -109,9 +109,6 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
       }
     }
   }
-  // Milestone events are counted as they are emitted; income is checked after every change.
-  // The income-curve check is per location (D25): Move on resets income to 0, and that is not a
-  // decrease. It reads income before timed event effects, so an event that cuts income is not a fall.
   const trackDividendWindow = (state: GameState, derived: ReturnType<Core['derive']>) => {
     const locations = core.config.regions[lastRegion]?.locations.length ?? 0
     const first = 1
@@ -123,7 +120,7 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
     }
     if (state.region === lastRegion && state.location === first && lastLocation < first && windowStart === null)
       windowStart = state.arrivedAt
-    // Left the window's last location: the window is complete (a region of fewer than three locations has none).
+    // A region of fewer than three locations has no window.
     if (last >= first && lastLocation === last && (state.region !== lastRegion || state.location > last)) {
       if (!dividendDone.has(lastRegion) && windowStart !== null) {
         dividendDone.add(lastRegion)
@@ -147,6 +144,9 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
     lastDividend = derived.dividendIncome
     lastTotal = derived.incomeBeforeEvents
   }
+  // Milestone events are counted as they are emitted; income is checked after every change.
+  // The income-curve check is per location (D25): Move on resets income to 0, and that is not a
+  // decrease. It reads income before timed event effects, so an event that cuts income is not a fall.
   const track = () => {
     drain()
     const state = live.state

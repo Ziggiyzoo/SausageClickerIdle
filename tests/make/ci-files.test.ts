@@ -7,7 +7,7 @@ import { createCore } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
 import { parseReports } from '../../src/sim/compare.ts'
 import { PROFILES } from '../../src/sim/profiles.ts'
-import { moveOnStage } from '../../src/sim/pair.ts'
+import { withMoveOn } from '../../src/sim/pair.ts'
 import { buildReport } from '../../src/sim/report.ts'
 import { runOne } from '../../src/sim/run.ts'
 
@@ -46,9 +46,12 @@ describe('golden report', () => {
       const seed = golden.meta.seed
       // A held run carries the move-on stage of its pair, as the CLI adds it (Story 5.2).
       const own = runOne(core, profile, seed)
-      const partner = profile.pairedWith === undefined ? null : PROFILES[profile.pairedWith]
-      const paired = partner == null ? null : moveOnStage(own, runOne(core, partner, seed))
-      const result = paired === null ? own : { ...own, stages: [...own.stages, paired] }
+      const partnerProfile = profile.pairedWith === undefined ? null : PROFILES[profile.pairedWith]
+      if (profile.pairedWith !== undefined && partnerProfile === undefined)
+        throw new Error(
+          `golden profile ${name} is paired with ${profile.pairedWith}, which the harness does not define`,
+        )
+      const result = withMoveOn(own, partnerProfile == null ? null : runOne(core, partnerProfile, seed))
       fresh.set(
         `${name}:${seed}`,
         buildReport({

@@ -153,19 +153,29 @@ describe('recorder dividend stage (Story 5.2, D21)', () => {
     ])
       feed(s)
     const first = rec.stages.find((s) => s.kind === 'dividend')!
-    for (const s of [
+    const secondRegion = [
       regionTwo(500, 0, 3, []),
       regionTwo(600, 1, 20, [conqueredFirst]),
       regionTwo(700, 1, 20, [conqueredFirst]),
       regionTwo(700, 2, 30, [conqueredFirst, second]),
       regionTwo(800, 2, 30, [conqueredFirst, second]),
       regionTwo(800, 3, 5, []),
-    ])
-      feed(s)
+    ]
+    for (const s of secondRegion) feed(s)
+    // The same region alone, on a recorder that never saw region 1: the value must be the same.
+    const aloneLive = { state: secondRegion[0]! }
+    const alone = createRecorder(core, aloneLive, ctx, 500)
+    for (const s of secondRegion) {
+      aloneLive.state = s
+      alone.track()
+    }
+    const expected = alone.stages.find((s) => s.kind === 'dividend')!.value
     const stages = rec.stages.filter((s) => s.kind === 'dividend')
     expect(stages.length).toBe(2)
     expect(stages[1]!.id).toBe('2')
     expect(stages[1]!.durationSec).toBe(200)
+    expect(stages[1]!.value).toBeGreaterThan(0)
+    expect(stages[1]!.value).toBe(expected)
     expect(stages[1]!.value).not.toBe(first.value)
   })
 

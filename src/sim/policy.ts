@@ -4,7 +4,6 @@ import { GRILL_MASTER_ID, dividendKey } from '../core/index.ts'
 import type { Core, DeriveContext, GameState } from '../core/index.ts'
 import type { Profile } from './profiles.ts'
 
-// `dividend` names the place when the pick is a dividend upgrade, whose `item` is only a label.
 export type Choice = {
   readonly item: string
   readonly cost: Big
@@ -17,8 +16,7 @@ const CTX: DeriveContext = { entitlements: new Set() }
 // what is reachable. Lowest cost / delta-income wins. A purchase's delta is what the whole economy
 // earns per second (items plus the profile's counted clicks). Where the next small milestone is
 // within MILESTONE_LOOKAHEAD levels, the bundle of levels up to it competes too, so milestone-gated
-// items are not starved by a first level that looks poor on its own. A dividend upgrade of a place that
-// pays competes on the same payback: its price over what one more step adds to income.
+// items are not starved by a first level that looks poor on its own.
 export const createPaybackPolicy = (core: Core, profile: Profile) => {
   const { config } = core
   const { ITEM_COST_GROWTH, CLICK_CAP, MILESTONE_LOOKAHEAD } = config.balance
@@ -54,7 +52,7 @@ export const createPaybackPolicy = (core: Core, profile: Profile) => {
     const now = rate(state)
     let best: { choice: Choice; payback: Big } | null = null
     for (const line of core.derive(state, CTX).dividends) {
-      if (line.maxed || !gt(line.upgradeCost, ZERO)) continue
+      if (line.maxed) continue
       const key = dividendKey(line.region, line.location)
       const raised = {
         ...state,

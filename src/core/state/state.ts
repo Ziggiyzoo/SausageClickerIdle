@@ -36,7 +36,6 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     outbox: [],
   })
 
-// The key of a place in `dividendLevels`.
 export const dividendKey = (region: number, location: number): string => `${region}.${location}`
 
 export const bumpRevision = (state: GameState): GameState => deepFreeze({ ...state, revision: state.revision + 1 })

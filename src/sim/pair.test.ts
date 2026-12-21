@@ -31,4 +31,12 @@ describe('the paired move-on stage (Story 5.2, owner decision OD3)', () => {
     expect(moveOnStage({ stages: [region(4000)] }, { stages: [] })).toBeNull()
     expect(moveOnStage({ stages: [region(4000)] }, { stages: [region(0)] })).toBeNull()
   })
+
+  it('is absent for regions that differ, or a duration that is zero or not finite', () => {
+    expect(moveOnStage({ stages: [{ ...region(4000), id: '2' }] }, { stages: [region(4000)] })).toBeNull()
+    expect(moveOnStage({ stages: [region(0)] }, { stages: [region(4000)] })).toBeNull()
+    expect(moveOnStage({ stages: [region(Number.NaN)] }, { stages: [region(4000)] })).toBeNull()
+    expect(moveOnStage({ stages: [region(Infinity)] }, { stages: [region(4000)] })).toBeNull()
+    expect(moveOnStage({ stages: [region(4000)] }, { stages: [region(Infinity)] })).toBeNull()
+  })
 })
