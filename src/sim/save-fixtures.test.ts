@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { SCHEMA_VERSION, createCore, serializeState } from '../core/index.ts'
 import { restoreRng } from '../core/rng/index.ts'
 import { config } from '../data/index.ts'
-import { SAVE_FIXTURE_SEED, buildSaveFixture, sameShape, shapeOf } from './save-fixture.ts'
+import { SAVE_FIXTURE_SEED, buildSaveFixture, covers, sameShape, shapeOf, unsetFields } from './save-fixture.ts'
 
 const core = createCore(config)
 const dir = fileURLToPath(new URL('../../tests/fixtures/saves/', import.meta.url))
@@ -31,8 +31,9 @@ describe('every released schema version keeps a fixture (AC 3)', () => {
     expect((JSON.parse(read(version)) as Envelope).schemaVersion).toBe(version)
   })
 
-  // Each fixture goes through the whole load: envelope, checksum, chain, current reader, load rules, then play.
-  it.each(versions)('v%i.json migrates, validates, loads and plays a minute without throwing', (version) => {
+  // Each fixture goes through the whole load. The chain is empty at version 1, so no step runs yet: this proves the
+  // fixture loads and plays, and starts proving a migration when a second version adds one.
+  it.each(versions)('v%i.json loads and plays a minute without throwing, through the chain', (version) => {
     const loaded = core.save.decode(read(version))
     expect(loaded.meta.schemaVersion).toBe(version)
     const after = minute(loaded.state)
@@ -45,6 +46,7 @@ describe('every released schema version keeps a fixture (AC 3)', () => {
 
 describe('the current fixture is a real run, not a stub (AC 3)', () => {
   const state = core.save.decode(read(SCHEMA_VERSION)).state
+  const payload = (JSON.parse(read(SCHEMA_VERSION)) as Envelope).payload
 
   it('holds play: items bought, clicks, time passed and drawn random numbers', () => {
     expect(Object.keys(state.owned).length).toBeGreaterThan(0)
@@ -53,11 +55,22 @@ describe('the current fixture is a real run, not a stub (AC 3)', () => {
     expect(state.rng).not.toEqual(core.initialState(state.seed).rng)
   })
 
+  // A field that is null or empty is a field whose shape nothing compares, so none may be.
+  it('has no field that is null or empty, so every nested shape is in it', () => {
+    expect(unsetFields(payload)).toEqual([])
+  })
+
   it('is what the recipe in sim/save-fixture.ts makes, up to the values play can change', () => {
     const made = JSON.parse(buildSaveFixture(core)) as Envelope
     expect(core.save.decode(JSON.stringify(made)).meta.schemaVersion).toBe(SCHEMA_VERSION)
-    expect(sameShape(shapeOf(made.payload), shapeOf((JSON.parse(read(SCHEMA_VERSION)) as Envelope).payload))).toBe(true)
+    expect(sameShape(shapeOf(made.payload), shapeOf(payload))).toBe(true)
     expect(buildSaveFixture(core)).toBe(buildSaveFixture(core))
+  })
+
+  // The strict reader refuses a field the payload lost, gained or renamed anywhere inside, and writing what it read gives
+  // the fixture back: a change to what is saved, or to how, fails here until a migration and a new fixture answer it.
+  it('is what the current reader and writer give back, field for field (any nested change fails)', () => {
+    expect(serializeState(state)).toEqual(payload)
   })
 })
 
@@ -68,28 +81,75 @@ describe('a payload shape change needs a migration and a new fixture (AC 4)', ()
     return serializeState(s) as unknown as Record<string, unknown>
   }
   const committed = () => (JSON.parse(read(SCHEMA_VERSION)) as Envelope).payload
+  const fixtureShape = () => shapeOf(committed())
+  const clone = <T>(x: T): T => structuredClone(x)
+  const nested = (payload: Record<string, unknown>, field: string): Record<string, unknown> => {
+    const value = payload[field]
+    return (Array.isArray(value) ? value[0] : value) as Record<string, unknown>
+  }
+  const levelOf = (payload: Record<string, unknown>, field: string): Record<string, unknown> =>
+    payload[field] as Record<string, unknown>
 
   it('matches the shape of initialState plus a second of play', () => {
-    expect(sameShape(shapeOf(committed()), shapeOf(fresh()))).toBe(true)
+    expect(covers(fixtureShape(), shapeOf(fresh()))).toBe(true)
   })
 
-  it('fails for a field the code has gained, lost or retyped since the fixture was made', () => {
+  it('fails for a field the code has gained, lost or retyped at the top', () => {
     const base = fresh()
     const lost = Object.fromEntries(Object.entries(base).filter(([key]) => key !== 'clicks'))
     for (const changed of [{ ...base, extra: 0 }, lost, { ...base, clicks: 'many' }, { ...base, dimensionScope: {} }]) {
-      expect(sameShape(shapeOf(committed()), shapeOf(changed))).toBe(false)
+      expect(covers(fixtureShape(), shapeOf(changed))).toBe(false)
     }
   })
 
-  it('does not mind the values play changes: item counts, the places a run has been, null against set', () => {
-    const base = fresh()
-    const played = {
-      ...base,
-      owned: { 'bun-tray': 3, grill: 1 },
-      win: { heldSince: 3, peakShare: 0.5 },
-      conquered: [],
-      clicks: 99,
+  it.each(['win', 'conquered', 'beforeYouGo', 'boundaries'])('fails for a key renamed inside %s', (field) => {
+    const changed = clone(committed())
+    const record = nested(changed, field)
+    const [key] = Object.keys(record)
+    record.renamed = record[key!]
+    delete record[key!]
+    expect(sameShape(fixtureShape(), shapeOf(changed))).toBe(false)
+  })
+
+  it.each(['win', 'conquered', 'beforeYouGo', 'boundaries'])('fails for a key added inside %s', (field) => {
+    const changed = clone(committed())
+    nested(changed, field).extra = 0
+    expect(sameShape(fixtureShape(), shapeOf(changed))).toBe(false)
+  })
+
+  it('fails for a level retyped inside dividendLevels or franchiseLevels', () => {
+    for (const field of ['dividendLevels', 'franchiseLevels']) {
+      const changed = clone(committed())
+      const levels = levelOf(changed, field)
+      levels[Object.keys(levels)[0]!] = 'one'
+      expect(sameShape(fixtureShape(), shapeOf(changed))).toBe(false)
     }
+  })
+
+  it('fails for an RNG stream of another length', () => {
+    const changed = clone(committed())
+    ;(levelOf(changed, 'rng').events as number[]).push(0)
+    expect(sameShape(fixtureShape(), shapeOf(changed))).toBe(false)
+  })
+
+  it('fails for a field that was a record and is null, or was null and is set, or turned into a list', () => {
+    for (const field of ['win', 'beforeYouGo']) {
+      const changed = { ...clone(committed()), [field]: 'text' }
+      expect(sameShape(fixtureShape(), shapeOf(changed))).toBe(false)
+      expect(covers(fixtureShape(), shapeOf({ ...clone(committed()), [field]: [] }))).toBe(false)
+    }
+    expect(covers(fixtureShape(), shapeOf({ ...clone(committed()), owned: [] }))).toBe(false)
+    expect(sameShape(fixtureShape(), shapeOf({ ...clone(committed()), conquered: null }))).toBe(false)
+  })
+
+  it('does not mind the values play changes: item counts, the places a run has been, null against set', () => {
+    const base = clone(committed())
+    const played = { ...base, owned: { 'bun-tray': 3, grill: 1 }, clicks: 99 }
     expect(sameShape(shapeOf(base), shapeOf(played))).toBe(true)
+    expect(covers(shapeOf(base), shapeOf({ ...base, win: null, conquered: [], boundaries: [] }))).toBe(true)
+  })
+
+  it('does not let an unset field of the fixture stand for a populated one', () => {
+    expect(covers(shapeOf({ ...fresh() }), shapeOf(committed()))).toBe(false)
   })
 })
