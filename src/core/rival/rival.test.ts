@@ -257,13 +257,18 @@ describe('share (AC 3)', () => {
     )
   })
 
-  // Pinned from the A-1 counterexample in settle.test.ts: the rival's income went from about 26.44 to its ceiling of 100.
+  // Pinned from the A-1 counterexample in settle.test.ts (rival income 26.44 to its ceiling of 100).
   it('does not rise when only the rival grows, at the A-1 counterexample (pinned)', () => {
     const mine = fromString('1.022260686352241e19')
     expect(shareOf(mine, fromNumber(100))).toBeLessThanOrEqual(shareOf(mine, fromNumber(26.43915059989936)))
   })
 
-  // The failure needs income far above the rival, where adding the rival to income is below one ulp.
+  it('reads a negative rival as no rival, so share stays in [0, 1]', () => {
+    expect(shareOf(fromNumber(5), fromNumber(-5))).toBe(1)
+    expect(shareOf(fromNumber(5), fromNumber(-10))).toBe(1)
+    expect(shareOf(fromNumber(5), fromNumber(-2))).toBe(1)
+  })
+
   it('never rises as the rival grows, for any income (A-1, property)', () => {
     const mantissa = fc.double({ min: 1, max: 9.99, noNaN: true })
     fc.assert(
