@@ -3,7 +3,7 @@ title: 'Story 6.3: Welcome-back summary and x2 claim'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: '2f797b75b8f7abbdba4c6f2c09af694c6e118528'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
