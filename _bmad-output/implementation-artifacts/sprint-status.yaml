@@ -503,10 +503,16 @@ action_items:
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-52-add-github-workflows-nightly-yaml-as-pro"
     epic: 6
-    action: "Add .github/workflows/nightly.yaml as proposed in PR 64 and teach sim
-      compare the offline section"
+    action: "Add .github/workflows/nightly.yaml as proposed in PR 64"
     owner: "Owner"
     status: done
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-52b-teach-sim-compare-the-offline-section"
+    epic: 6
+    action: "Teach sim compare the offline section (open deferred-work entry from
+      Story 6.6, owner unassigned); split from item 52, whose workflow half landed"
+    owner: "Owner"
+    status: open
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-53-triage-the-31-owner-decision-entries-in"
     epic: 6
@@ -599,7 +605,7 @@ action_items:
     epic: 7
     action: "Two small import fixes: dispose the failed-screen controller only after
       startNewGame succeeds; send import errors to reportError so they reach Copy
-      diagnostics"
+      diagnostics (the main.ts reportError wiring is untested, owned by story 10.1)"
     owner: "Agent (fix branch)"
     status: done
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"

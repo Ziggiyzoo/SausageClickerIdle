@@ -12,6 +12,22 @@
   summary: Nothing tests the `reportError` wiring in `src/app/main.ts`: replacing it with a no-op at either `createTransferController` or either `commitToGame` and `commitToFailed` call leaves every test green (mutants M9 and M10). Extract the wiring into a testable factory with the `main.ts` split (Epic 7 retro action 3), or add an e2e test with a rejecting import that checks the Copy diagnostics text.
   evidence: Verification Gap reviewer, post-epic 7 build review.
   owner: story 10.1
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
+  summary: `prepareImport` in `src/app/transfer.ts` catches a throw that is not a `SaveError` and returns the plain failure message without reporting it, so an unexpected error while checking an import never reaches Copy diagnostics.
+  evidence: Edge Case Hunter, post-epic 7 review (finding 15).
+  owner: story 10.1
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
+  summary: The `onFile` read-failure handler and the bare `catch {}` in `exportProps.attempt` (`src/app/transfer-controller.ts`) swallow their errors, so a file that cannot be read or an export that throws is not in Copy diagnostics.
+  evidence: Edge Case Hunter, post-epic 7 review (finding 16).
+  owner: story 10.1
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
+  summary: The save size limit has three copies (`MAX_SAVE_CHARS` in `src/core/save/index.ts`, `MAX_FILE_BYTES` in `src/app/transfer-controller.ts`, and the literal "1,048,576" in messages and `tests/e2e/transfer.spec.ts`); export one constant for the character limit and build the messages from it. The failure text "This save could not be read." is also written in both `failureOf` (`save-store.ts`) and `prepareImport`.
+  evidence: Epic 7 retro finding F3, disposition "defer the size-limit export (low)". The `Date.now()` seed in `src/app/main.ts` is accepted by the retro and has no entry.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
+  summary: Story 7.2's acceptance criterion (`epics.md`) and `_bmad-output/test-artifacts/test-design-qa.md` P0-33 say `current` "older than" `backup:1`, but the as-built check is the absolute difference (architecture 9.2 now says so). Reword the criterion and P0-33 to match when the owner next edits them.
+  evidence: Acceptance Auditor, post-epic 7 review (finding 2).
+  owner: unassigned
 
 ## Deferred from: Story 7.6 (2026-12-22)
 
@@ -1200,7 +1216,7 @@ Recorded 2026-12-16, from the owner.
   summary: There is no scheduled workflow for `npm run sim:nightly`; the owner adds the nightly job proposed in the Story 6.6 PR (the other nightly items of test-design-qa.md, fast-check at 10x and the performance proxy, have no job either).
   evidence: Owner decision OD2; agents cannot edit `.github/workflows/`.
   owner: owner decision
-  resolved: `.github/workflows/nightly.yaml` now runs `npm run sim:nightly` on a schedule (Epic 7 retro, Previous-retro follow-through, `epic-6-retro-item-52`). The fast-check at 10x and the performance proxy still have no job.
+  resolved: `.github/workflows/nightly.yaml` now runs `npm run sim:nightly` on a schedule (Epic 7 retro, Previous-retro follow-through; the workflow half of `epic-6-retro-item-52`). The fast-check at 10x and the performance proxy still have no job. (post-epic 7, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
   summary: `offline-benchmark.test.ts` counts Big operations, so a settle that looped per second over plain numbers would pass it; add a time bound on the month case. `nightShiftPattern` (`src/sim/profiles.ts`) prefers a profile's own `nightShift` to its repeating absence, and no test pins that precedence.
   evidence: Story 6.6 review, finding 18 (mutant M24 survived).

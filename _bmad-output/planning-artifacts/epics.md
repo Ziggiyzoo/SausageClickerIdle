@@ -1673,7 +1673,7 @@ So that a crash or a bad save does not cost me my progress.
 **When** they are tested
 **Then** they run against the in-memory storage adapter with a fake clock, with no browser
 
-**As built (not an acceptance criterion):** the rotation check is the absolute difference between `current` and `backup:1` being at least `BACKUP_MIN_INTERVAL`, so a clock set back cannot freeze the backups; the AC wording "older than" and architecture 9.2 read one way only. See the "As built (Story 7.2" bullets in `_bmad-output/planning-artifacts/game-architecture.md` (Rotation).
+**As built (not an acceptance criterion):** the rotation check is the absolute difference between `current` and `backup:1` being at least `BACKUP_MIN_INTERVAL`, so a clock set back cannot freeze the backups; architecture 9.2 now says the same; only the AC wording "older than" above differs. See the "As built (Story 7.2" bullets in `_bmad-output/planning-artifacts/game-architecture.md` (Rotation).
 
 **Decided from the Epic 1 retro (owner decision OD2, 2026-12-22; not an acceptance criterion):** this is the earliest story that consumes core events (`beforeMoveOn`, raised by Epic 4, through `runtime.onEvents`); Epic 8 achievements come later. The runtime discards events raised while no listener is attached, and Story 7.2 adds no buffer: the autosave registers its listener before `runtime.start()`. Source: `_bmad-output/implementation-artifacts/deferred-work.md`, Stories 1.7 and 2.1.
 
