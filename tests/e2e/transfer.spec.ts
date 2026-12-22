@@ -202,7 +202,7 @@ test('the all-keys-failed screen carries the import control, and importing from 
   await expect(page.getByRole('alert').first()).toContainText('could not be loaded', POLL)
   expect(await probe(page)).toBeUndefined()
   await check(page, 'SC1:!!!')
-  await expect(page.getByRole('alert').filter({ hasText: /not been changed|unchanged/i })).toBeVisible()
+  await expect(page.locator('#import-error')).toContainText(/not been changed/i)
   expect(await stored(page, CURRENT)).toBe('not a save')
   await check(page, code)
   await expect(page.getByText('This replaces the saves listed above')).toBeVisible()
@@ -212,13 +212,32 @@ test('the all-keys-failed screen carries the import control, and importing from 
   expect(await stored(page, SETTINGS)).toBe(SETTINGS_RAW)
 })
 
-test('the controls are reachable by keyboard and labelled', async ({ page }) => {
+test('the controls are reachable by keyboard in reading order, and labelled', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel(TEXT_BOX).focus()
   await page.keyboard.type('hello')
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Check this save' })).toBeFocused()
   await page.keyboard.press('Tab')
   await expect(page.getByLabel('Or choose a save file')).toBeFocused()
   await page.keyboard.press('Shift+Tab')
   await page.keyboard.press('Shift+Tab')
   await expect(page.getByLabel(TEXT_BOX)).toBeFocused()
+  // Enter in the form's button checks the text, so the form works without a pointer.
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('#import-error')).toContainText(/not a Sausage Clicker save/)
+})
+
+test('the controls reflow at 320 CSS px without horizontal scrolling (WCAG 1.4.10)', async ({ page, browser }) => {
+  const code = await exportFromGame(browser)
+  await page.setViewportSize({ width: 320, height: 640 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Show save text' }).click()
+  const overflow = () =>
+    page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(await overflow()).toBeLessThanOrEqual(0)
+  await check(page, code)
+  await expect(page.getByRole('heading', { name: /Replace your current game/ })).toBeVisible()
+  expect(await overflow()).toBeLessThanOrEqual(0)
 })
