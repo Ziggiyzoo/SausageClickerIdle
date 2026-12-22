@@ -1,4 +1,4 @@
-import { ZERO, add, fromNumber, mul, sub } from '../big/index.ts'
+import { ZERO, add, fromNumber, gt, mul, sub } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import type { createRival } from '../rival/index.ts'
 import { NO_CONTEXT } from '../state/context.ts'
@@ -106,10 +106,12 @@ export const createSettle = (
       shareAfter: rival.share(settled, ctx),
       boostCashEarned,
     })
-    // A later worthwhile absence replaces a claimed record because time away reopens the cooldown.
-    const welcomed = offersWelcomeBack(credited)
-      ? deepFreeze({ ...settled, welcomeBack: { summary, claimed: false, bonus: null } })
-      : settled
+    // A later worthwhile absence replaces a claimed record because time away reopens the cooldown. An absence that
+    // earned nothing makes none (owner, 2026-12-22): a claim would pay 0 and still burn the shared cooldown.
+    const welcomed =
+      offersWelcomeBack(credited) && gt(cashEarned, ZERO)
+        ? deepFreeze({ ...settled, welcomeBack: { summary, claimed: false, bonus: null } })
+        : settled
     return { state: welcomed, summary }
   }
 }

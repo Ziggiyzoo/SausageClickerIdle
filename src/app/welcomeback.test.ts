@@ -60,6 +60,23 @@ describe('the welcome-back record in the runtime snapshot (AC 1)', () => {
   })
 })
 
+describe('an absence that earned no Cash (owner, 2026-12-22)', () => {
+  it('queues no offer and holds no record, though the settle ran', () => {
+    const platform = createMemoryPlatform()
+    platform.clock.setWall(T0)
+    const runtime = createRuntime({ core, platform, seed: 1, reportError: vi.fn() })
+    const offered: OfflineSummary[] = []
+    runtime.onWelcomeBack((summary) => offered.push(summary))
+    runtime.start()
+    const before = state(runtime).arrivedAt
+    platform.clock.advance((BACKGROUND_MAX_GAP_SECONDS + 1) * SECOND)
+    platform.frames.tick(platform.clock.monotonicNow())
+    expect(state(runtime).arrivedAt).toBeLessThan(before)
+    expect(state(runtime).welcomeBack).toBeNull()
+    expect(offered).toEqual([])
+  })
+})
+
 describe('claiming through dispatch (AC 2, 4)', () => {
   it('pays the bonus, marks the offer claimed and starts the cooldown, once', () => {
     const { runtime, wake } = setup()

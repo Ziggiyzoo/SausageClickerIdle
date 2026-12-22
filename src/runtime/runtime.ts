@@ -89,8 +89,9 @@ const HIDDEN_WAKE_MS = 1000
 // boundaries. Past it the boundary chain is treated as a runaway handler, not as work to finish.
 export const MAX_PENDING_PASSES = 100
 
-// Time comes from Clock.monotonicNow only, never from the frame callback's timestamp or the wall
-// clock, so a clock edit moves nothing and frame time needs no shared origin (architecture 7.1).
+// Time between frames comes from Clock.monotonicNow only, never from the frame callback's timestamp, so frame time
+// needs no shared origin (architecture 7.1). The wall clock is read for one thing: the gap that decides an absence (and
+// the highWater it moves), which the clock guard bounds (architecture 8.3, Story 6.2); a clock edit does move that.
 export const createRuntime = ({
   core,
   platform,
@@ -250,7 +251,8 @@ export const createRuntime = ({
     })
     accMs = 0
     lastWake = Math.max(lastWake, now)
-    if (summary !== undefined && core.clockGuard.offersWelcomeBack(summary.creditedSeconds)) offers.push(summary)
+    // The settle decides whether the absence offers a welcome-back; the runtime queues what it recorded.
+    if (summary !== undefined && state.welcomeBack?.summary === summary) offers.push(summary)
     return summary
   }
 

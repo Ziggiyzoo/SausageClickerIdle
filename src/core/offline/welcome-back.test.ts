@@ -36,6 +36,17 @@ describe('the pending welcome-back record (Story 6.3)', () => {
     expect(core.settleOffline(playing(), WELCOME_BACK_MIN_SECONDS - 1).state.welcomeBack).toBeNull()
   })
 
+  it('makes no record for an absence that earned no Cash, since a claim would pay nothing and burn the cooldown', () => {
+    const empty = core.initialState(7)
+    const { state, summary } = core.settleOffline(
+      deepFreeze({ ...empty, time: 400, revision: empty.revision + 1 }),
+      3600,
+    )
+    expect(eq(summary.cashEarned, ZERO)).toBe(true)
+    expect(summary.creditedSeconds).toBeGreaterThanOrEqual(WELCOME_BACK_MIN_SECONDS)
+    expect(state.welcomeBack).toBeNull()
+  })
+
   it('counts the credited seconds, not the absence, when the cap clips it', () => {
     const capped = createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0 } })
     expect(capped.settleOffline(playing(), 7200).state.welcomeBack).toBeNull()
