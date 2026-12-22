@@ -42,7 +42,7 @@ describe('recorder dividend share', () => {
     const quiet = playing({})
     const busy = playing({ activeEvent: yours, revision: 2 })
     const take = (state: GameState) => {
-      const rec = createRecorder(core, { state }, ctx, 0)
+      const rec = createRecorder(core, { state }, 0)
       rec.sample()
       return rec.samples[0]!
     }
@@ -57,7 +57,7 @@ describe('recorder dividend share', () => {
 describe('recorder Shares (Story 5.3)', () => {
   it('samples the Shares held and earned from the state and the rate from derive, all encoded', () => {
     const state = playing({ shares: fromNumber(12.5), sharesEarned: fromNumber(40) })
-    const rec = createRecorder(core, { state }, ctx, 0)
+    const rec = createRecorder(core, { state }, 0)
     rec.sample()
     const sample = rec.samples[0]!
     expect(toNumber(decodeBig(sample.shares))).toBe(12.5)
@@ -79,7 +79,7 @@ describe('recorder dividend share formula', () => {
     }),
   })
   const sampled = (c: typeof core) => {
-    const rec = createRecorder(c, { state: core.initialState(1) }, ctx, 0)
+    const rec = createRecorder(c, { state: core.initialState(1) }, 0)
     rec.sample()
     return rec.samples[0]!.dividendShare
   }
@@ -117,7 +117,7 @@ describe('recorder dividend stage (Story 5.2, D21)', () => {
     const third = at(200, 2, 40, [conqueredFirst, second])
     const last = at(300, 3, 5, [conqueredFirst, second, { ...second, location: 2 }])
     const live = { state: at(0, 0, 3, []) }
-    const rec = createRecorder(core, live, ctx, 0)
+    const rec = createRecorder(core, live, 0)
     live.state = first
     rec.track()
     live.state = { ...first, time: 200 }
@@ -152,7 +152,7 @@ describe('recorder dividend stage (Story 5.2, D21)', () => {
       region: 1,
     })
     const live = { state: at(0, 0, 3, []) }
-    const rec = createRecorder(core, live, ctx, 0)
+    const rec = createRecorder(core, live, 0)
     const feed = (s: GameState) => {
       live.state = s
       rec.track()
@@ -177,7 +177,7 @@ describe('recorder dividend stage (Story 5.2, D21)', () => {
     for (const s of secondRegion) feed(s)
     // The same region alone, on a recorder that never saw region 1: the value must be the same.
     const aloneLive = { state: secondRegion[0]! }
-    const alone = createRecorder(core, aloneLive, ctx, 500)
+    const alone = createRecorder(core, aloneLive, 500)
     for (const s of secondRegion) {
       aloneLive.state = s
       alone.track()
@@ -196,7 +196,7 @@ describe('recorder dividend stage (Story 5.2, D21)', () => {
     const early = at(100, 1, 2, [conqueredFirst])
     const late = at(200, 2, 60, [conqueredFirst, second])
     const live = { state: at(0, 0, 3, []) }
-    const rec = createRecorder(core, live, ctx, 0)
+    const rec = createRecorder(core, live, 0)
     for (const s of [early, { ...early, time: 200 }, late, { ...late, time: 300 }, at(300, 3, 1, [])]) {
       live.state = s
       rec.track()
@@ -212,7 +212,7 @@ describe('recorder dividend stage (Story 5.2, D21)', () => {
 
 describe('recorder purchase counts', () => {
   it('counts an item whose id is an Object.prototype name as its own, from 1', () => {
-    const rec = createRecorder(core, { state: playing({}) }, ctx, 0)
+    const rec = createRecorder(core, { state: playing({}) }, 0)
     rec.notePurchase('constructor')
     rec.notePurchase('constructor')
     expect(Object.hasOwn(rec.purchases, 'constructor')).toBe(true)

@@ -1,14 +1,14 @@
-import { gte, isFinite, sub, toNumber } from '../core/big/index.ts'
+import { ZERO, add, decodeBig, encodeBig, gte, isFinite, sub, toNumber } from '../core/big/index.ts'
 import { restoreRng } from '../core/index.ts'
 import type { Conquered, Core, GameState } from '../core/index.ts'
 import { createDriver } from './driver.ts'
 import type { Driver } from './driver.ts'
 import { DIVIDEND_PURCHASE, FRANCHISE_PURCHASE, NIGHT_SHIFT_PURCHASE, createRecorder } from './recorder.ts'
-import type { CounterSeconds, Ctx, Live, Recorder, Sample } from './recorder.ts'
+import type { CounterSeconds, Live, Recorder, Sample } from './recorder.ts'
 import { createPaybackPolicy } from './policy.ts'
 import type { Choice } from './policy.ts'
 import type { Profile } from './profiles.ts'
-import type { Formulas, Stage } from './types.ts'
+import type { AbsenceRecord, Formulas, OfflineStats, Stage } from './types.ts'
 
 export { MAX_PENDING_PASSES } from './driver.ts'
 export type { Sample, Stage }
@@ -44,7 +44,11 @@ export type RunResult = {
   }
   // Not in `stats`, so the report is unchanged.
   readonly welcomeBackClaims: number
+  // Boosts claimed over the run: one before each absence, and one as the run ends unless the cooldown, a boost already
+  // waiting, a fault or an early stop prevents it.
   readonly beforeYouGoClaims: number
+  // The absences of a profile that takes them, with the share they cost and the time to region complete; null otherwise.
+  readonly offline: OfflineStats | null
   readonly finalState: GameState
   // The run covered its whole window inside the sim-time cap.
   readonly finished: boolean
@@ -108,7 +112,6 @@ type Parts = {
   readonly core: Core
   readonly profile: Profile
   readonly live: Live
-  readonly ctx: Ctx
   readonly recorder: Recorder
   readonly driver: Driver
   readonly outcome: Outcome
@@ -148,9 +151,9 @@ const buy = ({ live, recorder, driver, outcome }: Parts, choice: Choice): boolea
 // The policy's pick is not affordable yet: wait for the cash (income plus clicks), landing on Move on's
 // due time if that comes first. Returns false when the run must stop.
 const waitFor = (parts: Parts, choice: Choice): boolean => {
-  const { core, profile, live, ctx, driver, outcome, endAt, effectiveCps } = parts
+  const { core, profile, live, driver, outcome, endAt, effectiveCps } = parts
   const state = live.state
-  const d = core.derive(state, ctx)
+  const d = core.derive(state, core.context())
   const perSecond = toNumber(d.incomePerSecond) + toNumber(d.clickValue) * effectiveCps
   if (!Number.isFinite(perSecond)) {
     outcome.fault = `income for the wait on ${choice.item} is not finite`
@@ -184,9 +187,14 @@ const waitFor = (parts: Parts, choice: Choice): boolean => {
 }
 
 // Buy, or wait for, what the policy picks until the run ends or stops.
-const decisionLoop = (parts: Parts, policy: (state: GameState) => Choice | null, maxDecisions: number): number => {
+const decisionLoop = (
+  parts: Parts,
+  policy: (state: GameState) => Choice | null,
+  maxDecisions: number,
+  decisionsSoFar: number,
+): number => {
   const { core, live, driver, outcome, endAt } = parts
-  let decisions = 0
+  let decisions = decisionsSoFar
   while (live.state.time < endAt()) {
     if (++decisions > maxDecisions) {
       outcome.fault = 'decision limit reached without finishing'
@@ -241,12 +249,34 @@ const closeOut = (parts: Parts, decisionsSoFar: number, maxDecisions: number): n
   return decisions
 }
 
+const sumOf = (values: readonly string[]): string => encodeBig(values.reduce((n, v) => add(n, decodeBig(v)), ZERO))
+
+// Null for a profile that takes no absence, so the report of every other profile keeps its shape.
+const offlineStats = (
+  profile: Profile,
+  absences: readonly AbsenceRecord[],
+  recorder: Recorder,
+): OfflineStats | null => {
+  if (profile.absence === undefined) return null
+  const region = recorder.stages.find((s) => s.kind === 'region')
+  const play = recorder.regionPlaySeconds()
+  return {
+    absences: [...absences],
+    awaySeconds: absences.reduce((n, a) => n + a.awaySeconds, 0),
+    shareLost: absences.reduce((n, a) => n + a.shareLost, 0),
+    cashEarned: sumOf(absences.map((a) => a.cashEarned)),
+    boostCashEarned: sumOf(absences.map((a) => a.boostCashEarned)),
+    welcomeBonus: sumOf(absences.flatMap((a) => (a.welcomeBonus === null ? [] : [a.welcomeBonus]))),
+    regionComplete:
+      region === undefined || play === null ? null : { wallSeconds: region.durationSec, playSeconds: play },
+  }
+}
+
 export const runOne = (core: Core, profile: Profile, seed: number, options: RunOptions = {}): RunResult => {
   const { balance } = core.config
   const cap = options.maxSimSeconds ?? Math.max(DEFAULT_MAX_SIM_SECONDS, options.endTime ?? 0)
   const maxDecisions = options.maxDecisions ?? MAX_DECISIONS
   const policy = options.policy ?? createPaybackPolicy(core, profile)
-  const ctx = core.context()
   const moveOnDelay =
     profile.moveOnDelaySeconds === 'dominanceCap' ? balance.DOMINANCE_TIME_CAP : profile.moveOnDelaySeconds
 
@@ -255,16 +285,19 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   // Where the run ends if nothing stops it: a fixed window, or the horizon once the slice has ended.
   const naturalEnd = (): number =>
     options.endTime ?? (live.state.endOfSlice ? balance.INCOME_CURVE_HORIZON_S : Infinity)
-  const endAt = (): number => Math.min(naturalEnd(), cap)
+  const finalEnd = (): number => Math.min(naturalEnd(), cap)
+  // A run is cut into sessions at each absence, so the loops below stop where the player leaves. After an early stop no
+  // absence is taken, so the clock closes out to the end of the window and every run covers the same time.
+  const endAt = (): number =>
+    outcome.stoppedEarly === null ? Math.min(finalEnd(), driver.nextAbsenceAt()) : finalEnd()
   const rng = restoreRng(live.state.rng)
-  const recorder = createRecorder(core, live, ctx, live.state.time)
+  const recorder = createRecorder(core, live, live.state.time)
   const driver = createDriver(core, live, rng, profile, recorder, moveOnDelay)
   const outcome: Outcome = { fault: null, stoppedEarly: null }
   const parts: Parts = {
     core,
     profile,
     live,
-    ctx,
     recorder,
     driver,
     outcome,
@@ -273,8 +306,24 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   }
 
   recorder.sample()
-  let decisions = decisionLoop(parts, policy, maxDecisions)
-  if (outcome.fault === null && live.state.time < endAt()) decisions = closeOut(parts, decisions, maxDecisions)
+  let decisions = 0
+  for (;;) {
+    decisions = decisionLoop(parts, policy, maxDecisions, decisions)
+    if (outcome.fault === null && live.state.time < endAt()) decisions = closeOut(parts, decisions, maxDecisions)
+    if (
+      outcome.fault !== null ||
+      outcome.stoppedEarly !== null ||
+      live.state.time >= finalEnd() ||
+      !driver.absenceDue()
+    )
+      break
+    try {
+      outcome.fault = driver.takeAbsence() ?? findFault(core, live.state)
+    } catch (error) {
+      outcome.fault = error instanceof Error ? error.message : String(error)
+    }
+    if (outcome.fault !== null) break
+  }
   recorder.finishSamples()
 
   const state = live.state
@@ -300,7 +349,8 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     // An early stop is a failed run (Story 3.1), so it never counts as finished.
     finished: reachedEnd && outcome.stoppedEarly === null,
     welcomeBackClaims: driver.claims(),
-    beforeYouGoClaims: 0,
+    beforeYouGoClaims: driver.boosts(),
+    offline: offlineStats(profile, driver.absences(), recorder),
     finalState: state,
     incomeFinite,
     incomeNonDecreasing,

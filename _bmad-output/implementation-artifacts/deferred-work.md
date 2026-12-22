@@ -21,6 +21,7 @@
   summary: No harness run has an absence, so the boost's added earnings never appear in a report: `active` claims at the end of its window and `RunResult.finalState` is settled only in tests. `mixed` and `longAbsence` must claim before leaving, return, and show the added earnings (`boostCashEarned`) in the report.
   evidence: Owner decision OD1 (2026-12-22): the `mixed` part of Story 6.4's harness criterion is met in Story 6.6.
   owner: story 6.6
+  resolved: closed by Story 6.6: `mixed` and `longAbsence` leave through `settleOffline`, claim the boost before each absence and report `boostCashEarned` per absence and in total (`offline` in the report, `src/sim/offline-profiles.test.ts`).
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-4-before-you-go-boost.md`
   summary: `OfflineSummary` has `boostCashEarned` but no `boostSharesEarned`, although the boost also raises the Shares credited. A screen that says what the boost was worth shows Cash only until this is added.
   evidence: Story 6.4 review finding 13; owner-to-confirm 9 (the boost lifts Shares).
@@ -64,6 +65,7 @@
   summary: The harness has no absences yet, so the `active` claim runs only in tests that start from a returned state (`RunOptions.start`). `mixed` and `longAbsence` must drive real absences and claim, per Story 6.6.
   evidence: Owner decision OD1 (2026-12-22): the `mixed` part of Story 6.3's harness criterion is met in Story 6.6.
   owner: story 6.6
+  resolved: closed by Story 6.6: `mixed` and `longAbsence` claim the welcome-back x2 on each return with the scripted band and report what it paid (`welcomeBonus`), tested in `src/sim/offline-profiles.test.ts`.
 - source_spec: same
   summary: `settle` moves `minigameReadyAt` back by every absence and nothing clamps it, so it drifts negative without bound; near 1e308 it could reach -Infinity, which serialises as null. Clamp at 0 on settle or on load.
   evidence: Story 6.3 review finding 14; real exposure nil (the clock guard bounds absences).
@@ -140,6 +142,7 @@
   summary: The settle shifts `arrivedAt` and `win.heldSince` back while `time` stays put, but the sim reads both as real timestamps: `src/sim/driver.ts` line 52 (`heldSince + moveOnDelay`, so the bot moves on early after a settle) and `src/sim/recorder.ts` around lines 134, 177-178 and 184 (`windowStart`, `reachedAtSec`, `durationSec` skew). The `mixed` and `longAbsence` profiles must account for the shifts (an offline-held offset or clamping).
   evidence: Raised by the Story 6.1 review (finding 1); no profile calls the settle until Story 6.6.
   owner: story 6.6
+  resolved: partly, by Story 6.6 (the recorder half is fixed; the driver half is declared intentional, A-6, and is pinned by one unit test only): the recorder keeps a wall clock (`noteAway`) and dates stages, arrival and the dividend window on it, reading `arrivedAt` and `heldSince` before a settle moves them (`src/sim/absence-clock.test.ts`). Move on's delay reads the shifted `heldSince` on purpose: credited seconds count as time held (A-6); a test pins it.
 - source_spec: same
   summary: `settleOffline` ignores `pending` when working out a `yours` event's time left, so an event that ended inside `pending` time is credited at its multiplier for too long. Either state it in the architecture 8.1 "As built" paragraph or have the wake-up drain `pending` first. The runtime wake-up now drains `pending` first (Story 6.2, `settleAway`); the save load must do the same, or state it.
   evidence: Raised by the Story 6.1 review (finding 9, question 4); the spec rejected the branch as `step` drains `pending` first.
@@ -153,10 +156,12 @@
   summary: `src/sim/offline-benchmark.test.ts` cannot tell a closed form from a per-second loop (a looped cash mutant passed), and its second test calls the capped 8 h path 200 times inside 1 s, a possible CI flake. Assert derive and add call counts equal for 8 h and a month, or drop the second test.
   evidence: Raised by the Story 6.1 review (finding 11).
   owner: story 6.6
+  resolved: partly, by Story 6.6 (the call count catches a per-second loop over Big values, not one over plain numbers; see the follow-up below): the benchmark now counts derive, add, mul and fromNumber calls for 1 hour, 8 hours and a month and requires them equal (a looped mutant fails it); the 200-call timing test is gone.
 - source_spec: same
   summary: The equivalence test runs `reference.step` with no boundaries, so Cash and Shares reduce to rate x seconds on both sides. A property varying event multiplier, `endsAt` and absence would cover the segment arithmetic; there is no test for `endOfSlice: true`, a zero cap (`OFFLINE_CAP_HOURS` 0), or `heldSince` after the cap bites past the clamp.
   evidence: Raised by the Story 6.1 review (finding 12); TEA test-review follow-up.
   owner: story 6.6
+  resolved: closed by Story 6.6: a property over event multiplier, end time and absence, an `endOfSlice` test, a zero-cap test and a capped `heldSince` test are in `settle.test.ts`; mutants of the segment arithmetic and the held shift fail them.
 
 ## Deferred from: code review of spec-1-1-project-scaffold (2026-12-12)
 
@@ -883,6 +888,7 @@ Recorded 2026-12-16, from the owner.
   summary: At the GDD price (2 hours of income at level 0) a Night Shift level repays in about 85,000 s (a figure measured at build, not pinned by a test) of the `baseline` pattern (one hour of play, 12 hours away), so the payback bot never buys one in region 1; it first picks one with every item near level 400. The pattern lengths are placeholders. Story 6.6's `mixed` and `longAbsence` carry real session and absence lengths; revisit the pattern and whether a Night Shift level should be bought in a Phase 1 run at all.
   evidence: Story 6.5 harness probe; a purchase in region 1 needed `NIGHT_SHIFT_BASE_HOURS` near 0.02 (a 100x cut), which OD4 does not call for because no target failed.
   owner: story 6.6
+  resolved: partly, by Story 6.6 (the 85,000 s figure is now measured and pinned, but whether the pattern is right is not answered; it moves to the owner-decision entry below): `mixed` buys no level in region 1 either, at 150,000 s payback of its cycle against 98,526 s for the `baseline` pattern; both are pinned by test (`night-shift-policy.test.ts`) and independent of income. The session and away lengths of both patterns stay placeholders; see the owner-decision entry below.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: `createCore` takes the shell's entitlement set through its `entitlements` supplier, but `src/app/main.ts` passes none (the web build owns no entitlements). When the first SKU exists the shell must pass a supplier that returns the same Set until an entitlement changes, because derive memoises on its identity.
   evidence: Story 6.5 threads the context; Phase 4 owns the adapters (architecture 5.2, 8).
@@ -899,7 +905,32 @@ Recorded 2026-12-16, from the owner.
   summary: `runOne` and the recorder take `core.context()` once per run; the policy reads it per call. When an entitlement can change during a harness run the two must read the live context.
   evidence: Raised by the Story 6.5 reviews; no harness profile has an entitlement.
   owner: story 6.6
+  resolved: closed by Story 6.6: the recorder and `runOne` read `core.context()` at each use; `src/sim/live-context.test.ts` flips the set mid-run and runs with a non-empty supplier.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: A settle that called the context source once per derive instead of once per settle is not caught: the test supplier always returns the same Set. Give a test supplier that flips Sets between calls and assert one settle sees one Set. The harness also needs a behavioural test with a non-empty supplier.
   evidence: Raised by the Story 6.5 review (Verification Gap, mutation run).
   owner: story 6.6
+  resolved: closed by Story 6.6: `settle.test.ts` flips the supplier per call and asserts one read and one Set across the settle's derive and share calls (a per-call mutant fails it).
+
+## Deferred from: Story 6.6 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
+  summary: The session and away lengths of `mixed` (20 min, 8 h, repeated), `longAbsence` (30 min, 3 days) and `baseline`'s Night Shift pattern (1 h, 12 h) are placeholders. At the shipped price none buys a Night Shift level in region 1 (payback 98,526 to 150,000 s of a cycle against under 40,000 s for an item); whether a level should be reachable in Phase 1 is a balance decision for the owner.
+  evidence: Story 6.6 nightly run; the report-only profiles have no pass range (D22).
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
+  summary: `mixed` finishes region 1 in about 2,100 s of play (against about 3,860 s for `active`) because one 8 hour absence credits far more than the play before it (the first, after 20 minutes of play, pays about 84 million Cash and the x2 about 54 million). No target judges it (D22); if the owner reads this as too generous, OFFLINE_RATE, OFFLINE_CAP_HOURS, BEFORE_YOU_GO_* and MINIGAME_REWARD_CAP are the levers.
+  evidence: `npm run sim:nightly` seeds 1 to 5.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
+  summary: `sim compare` knows nothing of the `offline` section, so it shows no change in share lost or time to region complete between two nightly reports.
+  evidence: Story 6.6 scope: the report and the Markdown only.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
+  summary: There is no scheduled workflow for `npm run sim:nightly`; the owner adds the nightly job proposed in the Story 6.6 PR (the other nightly items of test-design-qa.md, fast-check at 10x and the performance proxy, have no job either).
+  evidence: Owner decision OD2; agents cannot edit `.github/workflows/`.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
+  summary: `offline-benchmark.test.ts` counts Big operations, so a settle that looped per second over plain numbers would pass it; add a time bound on the month case. `nightShiftPattern` (`src/sim/profiles.ts`) prefers a profile's own `nightShift` to its repeating absence, and no test pins that precedence.
+  evidence: Story 6.6 review, finding 18 (mutant M24 survived).
+  owner: unassigned

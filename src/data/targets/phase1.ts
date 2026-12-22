@@ -54,12 +54,16 @@ export type Target = {
 // baseline is `active` with no ads and no entitlements, so it uses the active targets (NFR9).
 // activeHeld waits at every win on purpose, so timing targets do not judge it: its group `held` has the
 // move-on ratio it exists to measure and the stall rule (owner decision 2026-12-21, OD3; not a weakening).
-// A profile with no group (longRun) has no targets.
+// A profile with no group (longRun) has no targets. `mixed` and `longAbsence` run nightly, not per PR.
 export const profileGroups: Readonly<Record<string, string>> = {
   idle: 'idle',
   active: 'active',
   baseline: 'active',
   activeHeld: 'held',
+  // The offline profiles (D22) have no pass range in Phase 1: they must finish, and a non-finite state or a location won
+  // while away stops the run as a fault.
+  mixed: 'offline',
+  longAbsence: 'offline',
 }
 
 export const stageDefs: readonly StageDef[] = [
@@ -129,7 +133,7 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
     type: 'check',
     measure: 'noStall',
     stage: null,
-    profiles: { active: {}, idle: {}, held: {} },
+    profiles: { active: {}, idle: {}, held: {}, offline: {} },
   },
   {
     id: 'income-curve',

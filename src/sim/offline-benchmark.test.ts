@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+import * as bigOps from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import type { Conquered, GameState } from '../core/index.ts'
+import { createSettle } from '../core/offline/settle.ts'
 import { config } from '../data/index.ts'
 
 // The budget is in architecture 8.1 (D14: an 8 hour catch-up under 1 s). It lives here, not beside the settle, because
@@ -33,10 +35,23 @@ describe('offline settle benchmark (Story 6.1)', () => {
     expect(performance.now() - start).toBeLessThan(1000)
   })
 
-  it('costs the same for a month as for 8 hours: 200 month-long settles fit in a second', () => {
-    const s = mid()
-    const start = performance.now()
-    for (let i = 0; i < 200; i++) core.settleOffline(s, 30 * 86_400)
-    expect(performance.now() - start).toBeLessThan(1000)
+  it('does the same work for an hour, 8 hours and a month: a closed form, not a loop over the seconds', () => {
+    // Counts calls, not time, so it cannot flake. A fresh core per measure: derive memoizes, so a second settle of
+    // the same state would do less work than the first and hide a difference.
+    const work = (away: number): number[] => {
+      const fresh = createCore(config)
+      const derive = vi.fn(fresh.derive)
+      const big = [vi.spyOn(bigOps, 'add'), vi.spyOn(bigOps, 'mul'), vi.spyOn(bigOps, 'fromNumber')]
+      try {
+        createSettle(config, derive, fresh.rival, fresh.context)(mid(), away)
+        return [derive.mock.calls.length, ...big.map((spy) => spy.mock.calls.length)]
+      } finally {
+        vi.restoreAllMocks()
+      }
+    }
+    const hour = work(3600)
+    expect(hour.every((n) => n > 0)).toBe(true)
+    expect(work(8 * 3600)).toEqual(hour)
+    expect(work(30 * 86_400)).toEqual(hour)
   })
 })

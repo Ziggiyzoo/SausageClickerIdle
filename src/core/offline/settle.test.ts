@@ -4,8 +4,10 @@ import { ZERO, decodeBig, encodeBig, fromNumber, sub, toNumber } from '../big/in
 import { applyOverrides } from '../config/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { createCore } from '../index.ts'
+import { createSettle } from './settle.ts'
 import type { ActiveEvent, Conquered, GameState } from '../index.ts'
 import { createRng } from '../rng/index.ts'
+import { createContextSource } from '../state/context.ts'
 import { StateError } from '../state/error.ts'
 import { deepFreeze } from '../state/freeze.ts'
 import { schedule } from '../state/state.ts'
@@ -461,5 +463,78 @@ describe('settleOffline on a fresh run', () => {
     const { state, summary } = core.settleOffline(s, 3600)
     expect(toNumber(summary.cashEarned)).toBe(0)
     expect(state.arrivedAt).toBeCloseTo(-0.1 * 3600, 9)
+  })
+})
+
+describe('settleOffline reads one context per settle (Story 6.5 deferral)', () => {
+  it('derives and measures share with one Set although the supplier flips between calls', () => {
+    const sets = [new Set(['a']), new Set(['b'])]
+    let reads = 0
+    const flip = createContextSource(() => sets[reads++ % 2]!)
+    const derive = vi.fn(core.derive)
+    const share = vi.fn(core.rival.share)
+    const settle = createSettle(config, derive, { share }, flip)
+    // A boost makes the settle derive twice and measure share twice, so a read per call would see both sets.
+    const waiting = deepFreeze({ ...playing(), beforeYouGo: { band: 'good', fraction: 0.8 } })
+    settle(waiting, 4000)
+    const seen = new Set([...derive.mock.calls.map((c) => c[1]), ...share.mock.calls.map((c) => c[1])])
+    expect(derive.mock.calls.length + share.mock.calls.length).toBeGreaterThanOrEqual(4)
+    expect(seen.size).toBe(1)
+    expect(reads).toBe(1)
+  })
+})
+
+describe('settleOffline equivalence beyond the plain run (Story 6.1 deferral)', () => {
+  // The Cash over the credited seconds, scaled by the offline rate, against `step` stepping the same event to its end.
+  const cashAgrees = (s: GameState, away: number): void => {
+    const credited = Math.min(away, CAP_SECONDS)
+    const { state } = core.settleOffline(s, away)
+    const run = reference.step(s, credited, createRng(7))
+    near(gain(state, s, 'cash'), gain(run, s, 'cash') * OFFLINE_RATE)
+  }
+
+  it('agrees for any event multiplier, end time and absence (property)', () => {
+    fc.assert(
+      fc.property(
+        fc.double({ min: 0.05, max: 4, noNaN: true }),
+        fc.double({ min: -50, max: 40_000, noNaN: true }),
+        fc.double({ min: 1, max: CAP_SECONDS * 2, noNaN: true }),
+        fc.integer({ min: 1, max: 300 }),
+        (multiplier, left, away, trays) => {
+          const s0 = playing({ owned: { 'bun-tray': trays } })
+          const s = withEvent(s0, yoursEvent({ multiplier, startedAt: 300, endsAt: s0.time + left }))
+          cashAgrees(s, away)
+        },
+      ),
+      { numRuns: 200 },
+    )
+  })
+
+  it('credits a finished slice as it does any other state, and leaves the flag alone', () => {
+    const s = playing({ endOfSlice: true })
+    const { state, summary } = core.settleOffline(s, 3000)
+    expect(state.endOfSlice).toBe(true)
+    expect(summary.creditedSeconds).toBe(3000)
+    near(gain(state, s, 'cash'), toNumber(core.derive(s, ctx).incomePerSecond) * OFFLINE_RATE * 3000)
+    expect(state.arrivedAt).toBeCloseTo(s.arrivedAt - RIVAL_OFFLINE_RATE * 3000, 9)
+  })
+
+  it('credits nothing under a zero cap, and still moves the rival by the whole absence', () => {
+    const none = createCore(applyOverrides(config, { OFFLINE_CAP_HOURS: 0 }))
+    const s = deepFreeze({ ...none.initialState(7), time: 400, owned: { 'bun-tray': 50 } })
+    const { state, summary } = none.settleOffline(s, 5000)
+    expect(summary.creditedSeconds).toBe(0)
+    expect(summary.capped).toBe(true)
+    expect(state.cash).toEqual(s.cash)
+    expect(state.shares).toEqual(s.shares)
+    expect(state.arrivedAt).toBeCloseTo(s.arrivedAt - RIVAL_OFFLINE_RATE * 5000, 9)
+    expect(state.welcomeBack).toBeNull()
+  })
+
+  it('moves a win back by the credited seconds, not the whole absence, once the cap bites', () => {
+    const s = playing({ time: 400, win: { heldSince: 300, peakShare: 0.9 } })
+    const { state } = core.settleOffline(s, CAP_SECONDS * 5)
+    expect(state.win!.heldSince).toBe(300 - CAP_SECONDS)
+    expect(state.win!.peakShare).toBe(0.9)
   })
 })

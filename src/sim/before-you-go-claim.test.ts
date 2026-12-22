@@ -16,10 +16,11 @@ const { BEFORE_YOU_GO_RATE, MINIGAME_COOLDOWN, MINIGAME_REWARD_CAP, OFFLINE_RATE
 const leaving: Profile = { ...PROFILES.active!, name: 'leaving', beforeYouGoBand: 'perfect' }
 
 describe('the harness boost', () => {
-  it('scripts a band for active, and for no other profile (the mixed claim is Story 6.6)', () => {
+  it('scripts a band for active and the two offline profiles that play as it does, and for no other', () => {
     expect(PROFILES.active!.beforeYouGoBand).toBe('good')
     for (const [name, profile] of Object.entries(PROFILES))
-      if (name !== 'active') expect(profile.beforeYouGoBand).toBeUndefined()
+      if (name !== 'active' && name !== 'mixed' && name !== 'longAbsence')
+        expect(profile.beforeYouGoBand).toBeUndefined()
     expect(core.bands.fractionOf(PROFILES.active!.beforeYouGoBand)).toBeGreaterThan(0)
   })
 
