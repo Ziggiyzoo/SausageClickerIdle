@@ -3,11 +3,19 @@ import type { GameConfig } from '../config/index.ts'
 import { createRng } from '../rng/index.ts'
 import { StateError } from './error.ts'
 import { deepFreeze } from './freeze.ts'
-import type { Boundary, GameEvent, GameState } from './types.ts'
+import type { Boundary, DimensionScope, GameEvent, GameState } from './types.ts'
 
 // The boundary kinds of rival events. Move on drops them and a save leaves them out, because the
 // active event is never saved (architecture 8) and a restored state schedules afresh.
 export const EVENT_BOUNDARY_KINDS: readonly string[] = ['eventStart', 'eventEnd']
+
+// Every key of GameState.dimensionScope. Phase 2's reset replaces the scope with `initialDimensionScope`; the type below
+// fails to compile when a key is added to the scope and not listed here.
+export const DIMENSION_SCOPE_KEYS = ['nightShift'] as const
+type Unlisted = Exclude<keyof DimensionScope, (typeof DIMENSION_SCOPE_KEYS)[number]>
+const scopeIsListed: [Unlisted] extends [never] ? true : never = true
+void scopeIsListed
+export const initialDimensionScope = (): DimensionScope => ({ nightShift: 0 })
 
 export const initialState = (config: GameConfig, seed: number): GameState =>
   deepFreeze({
@@ -31,6 +39,7 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     endOfSlice: false,
     dividendLevels: {},
     franchiseLevels: {},
+    dimensionScope: initialDimensionScope(),
     welcomeBack: null,
     minigameReadyAt: 0,
     beforeYouGo: null,
@@ -89,6 +98,7 @@ export const serializeState = (state: GameState) => ({
   endOfSlice: state.endOfSlice,
   dividendLevels: { ...state.dividendLevels },
   franchiseLevels: { ...state.franchiseLevels },
+  dimensionScope: { ...state.dimensionScope },
   // The welcome-back record is left out on purpose: an unclaimed offer is dropped on a load (Story 6.3).
   minigameReadyAt: state.minigameReadyAt,
   beforeYouGo:

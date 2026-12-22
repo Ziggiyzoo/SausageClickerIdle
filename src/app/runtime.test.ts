@@ -614,3 +614,19 @@ describe('runtime clock guard at start, stop and creation', () => {
     expect(applied).not.toHaveBeenCalled()
   })
 })
+
+// Epic 2 retro F3 (Story 6.5): the snapshot's derived values use the core's own context, so the UI shows what apply charges.
+describe('runtime entitlement context', () => {
+  it('derives the published snapshot with the core context, not a context of its own', () => {
+    const live = new Set(['sku-test'])
+    const seen: ReadonlySet<string>[] = []
+    const derive: Core['derive'] = (state, ctx) => {
+      seen.push(ctx.entitlements)
+      return core.derive(state, ctx)
+    }
+    const { frame } = setup({ derive, context: () => ({ entitlements: live }) })
+    frame(TICK_MS * 3)
+    expect(seen.length).toBeGreaterThan(0)
+    for (const set of seen) expect(set).toBe(live)
+  })
+})

@@ -17,6 +17,11 @@ export type Profile = {
   // (Story 6.4). Absent: it never claims. No harness run has an absence yet, so the boost earns nothing in a report
   // until `mixed` and `longAbsence` (Story 6.6) leave and return.
   readonly beforeYouGoBand?: BandId
+  // Present: the bot buys Night Shift levels by payback (Story 6.5), valuing a level as the Cash the extra rate and cap
+  // add to one absence of `awayHours` that follows each `sessionHours` of play. No harness run has an absence yet,
+  // so this is how the bot judges a purchase it cannot see paying back; Story 6.6's `mixed` replaces these lengths with
+  // its own. Absent: it never buys one.
+  readonly nightShift?: { readonly sessionHours: number; readonly awayHours: number }
 }
 
 export const PROFILES: Readonly<Record<string, Profile>> = {
@@ -25,9 +30,14 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
   // `active` that waits the full dominance time cap at each win: the other end of the delay test
   // (architecture 13.4). Its Move on is late, so the run reaches fewer locations in the same horizon.
   activeHeld: { name: 'activeHeld', clicksPerSecond: 8, moveOnDelaySeconds: 'dominanceCap', pairedWith: 'active' },
-  // The non-paying, ad-free profile: `active` with no ads and no entitlements, so today identical
-  // to it. It exists so CI can name it (NFR9); it uses the active targets.
-  baseline: { name: 'baseline', clicksPerSecond: 8, moveOnDelaySeconds: 0 },
+  // The non-paying, ad-free profile (NFR9): `active` plus a Night Shift pattern. It matches `active` only because the
+  // shipped price buys no level in region 1; it uses the active targets.
+  baseline: {
+    name: 'baseline',
+    clicksPerSecond: 8,
+    moveOnDelaySeconds: 0,
+    nightShift: { sessionHours: 1, awayHours: 12 },
+  },
   // `active` with no targets today. It is for later regions: no later location exists yet, so
   // the milestone-1000-reachable row (on idle and active) is not-yet-available.
   longRun: { name: 'longRun', clicksPerSecond: 8, moveOnDelaySeconds: 0 },

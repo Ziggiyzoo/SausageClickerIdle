@@ -7,6 +7,7 @@ import { createDividends } from './dividend.ts'
 import { createFranchise } from './franchise.ts'
 import { deepFreeze } from './freeze.ts'
 import { createMilestones } from './milestone.ts'
+import { createNightShift } from './night-shift.ts'
 import { createShares } from './shares.ts'
 import { createSignatures } from './signature.ts'
 import type { Derived, DeriveContext, GameState } from './types.ts'
@@ -21,7 +22,7 @@ export type DeriveHooks = { readonly counterStrength?: (state: GameState) => num
 // Memoised on the revision counter, as the architecture says. The owned map's identity is part
 // of the key too: two states forked from one parent can reach the same revision with different
 // holdings, and structural sharing keeps `owned` identical whenever it has not changed. One entry
-// per entitlements set, so step's internal context and the UI's do not evict each other.
+// per entitlements set, so a changed set does not evict the other's entry.
 export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
   const growth = fromNumber(config.balance.ITEM_COST_GROWTH)
   const milestones = createMilestones(config)
@@ -30,6 +31,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
   const bigGlobal = fromNumber(config.balance.MILESTONE_BIG_GLOBAL)
   const dividends = createDividends(config)
   const shares = createShares(config)
+  const nightShift = createNightShift(config)
   const cache = new WeakMap<
     ReadonlySet<string>,
     {
@@ -44,6 +46,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       conquered: GameState['conquered']
       dividendLevels: GameState['dividendLevels']
       franchiseLevels: GameState['franchiseLevels']
+      dimensionScope: GameState['dimensionScope']
       beforeYouGo: GameState['beforeYouGo']
       region: number
       location: number
@@ -66,6 +69,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       hit.conquered === state.conquered &&
       hit.dividendLevels === state.dividendLevels &&
       hit.franchiseLevels === state.franchiseLevels &&
+      hit.dimensionScope === state.dimensionScope &&
       hit.beforeYouGo === state.beforeYouGo &&
       hit.region === state.region &&
       hit.location === state.location
@@ -73,6 +77,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       return hit.result
     // Checked on every miss: a corrupt level must not reach the multipliers below.
     const held = franchise.levels(state)
+    const night = nightShift.level(state)
     let income: Big = ZERO
     let bigReached = milestones.bigCount(state.grillMaster)
     const itemCosts: Record<string, Big> = {}
@@ -125,15 +130,18 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       shares: earning.lines,
       sharesPerSecond: earning.perSecond,
       franchise: franchise.lines(held),
+      nightShift: nightShift.line(night, totalBeforeEvents),
       clickValue,
       clickCapMultiplier: 1,
       customerIntervalMultiplier: sig.customerIntervalMultiplier * franchise.openLate(held),
       eventDurationMultiplier: sig.eventDurationMultiplier,
       eventImpactMultiplier: sig.eventImpactMultiplier,
       counterStrength: config.balance.COUNTER_STRENGTH_BASE * sig.counterStrength * hook,
-      offlineRate: config.balance.OFFLINE_RATE + config.balance.BEFORE_YOU_GO_RATE * boost,
+      offlineRate:
+        config.balance.OFFLINE_RATE + config.balance.BEFORE_YOU_GO_RATE * boost + nightShift.rateBonus(night),
       offlineCapSeconds:
-        (config.balance.OFFLINE_CAP_HOURS + config.balance.BEFORE_YOU_GO_CAP_HOURS * boost) * SECONDS_PER_HOUR,
+        (config.balance.OFFLINE_CAP_HOURS + config.balance.BEFORE_YOU_GO_CAP_HOURS * boost) * SECONDS_PER_HOUR +
+        nightShift.capBonusSeconds(night),
       itemCosts,
     })
     cache.set(ctx.entitlements, {
@@ -145,6 +153,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       conquered: state.conquered,
       dividendLevels: state.dividendLevels,
       franchiseLevels: state.franchiseLevels,
+      dimensionScope: state.dimensionScope,
       beforeYouGo: state.beforeYouGo,
       region: state.region,
       location: state.location,

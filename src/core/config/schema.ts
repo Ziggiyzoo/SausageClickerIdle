@@ -14,14 +14,16 @@ const prob = v.pipe(num, v.minValue(0), v.maxValue(1))
 const openUnit = v.pipe(num, v.gtValue(0), v.ltValue(1))
 // Grill Master is bought through the item purchase action under this id, so no item may take it.
 export const GRILL_MASTER_ID = 'grill-master'
-// The balance harness counts dividend and Franchise purchases under these keys, beside item ids, so no item may
+// The balance harness counts dividend, Franchise and Night Shift purchases under these keys, beside item ids, so no item may
 // take them.
 export const DIVIDEND_PURCHASE_KEY = 'dividend'
 export const FRANCHISE_PURCHASE_KEY = 'franchise'
+export const NIGHT_SHIFT_PURCHASE_KEY = 'night-shift'
 const RESERVED_ITEM_IDS: Readonly<Record<string, string>> = {
   [GRILL_MASTER_ID]: 'Grill Master',
   [DIVIDEND_PURCHASE_KEY]: 'dividend purchases',
   [FRANCHISE_PURCHASE_KEY]: 'Franchise purchases',
+  [NIGHT_SHIFT_PURCHASE_KEY]: 'Night Shift purchases',
 }
 const id = v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/))
 
@@ -424,6 +426,29 @@ export const ConfigSchema = v.pipe(
       b.CLICK_INCOME_SHARE * b.SIG_GRIDDLE_SHARE <= 1,
       'SIG_GRIDDLE_SHARE',
       'times CLICK_INCOME_SHARE must not exceed 1, or a click would out-earn a second of income',
+    )
+    // The ceiling on what an absence can earn (Story 6.5, owner-to-confirm): an absence must never out-earn playing, so
+    // the base rate, the best before-you-go boost (a perfect band, fraction 1) and every Night Shift level together stay
+    // within 1. The shipped values reach 0.95.
+    relation(
+      b.OFFLINE_RATE +
+        b.BEFORE_YOU_GO_RATE * b.MINIGAME_REWARD_CAP +
+        b.NIGHT_SHIFT_MAX_LEVEL * b.NIGHT_SHIFT_RATE_STEP <=
+        1 + 1e-9,
+      'OFFLINE_RATE',
+      'plus the best before-you-go boost and every Night Shift level must not exceed 1, or being away would out-earn playing',
+    )
+    // A free level would be refused forever (a price of 0 is never sold), so the config could not mean it.
+    relation(
+      b.NIGHT_SHIFT_MAX_LEVEL === 0 || b.NIGHT_SHIFT_BASE_HOURS > 0,
+      'NIGHT_SHIFT_BASE_HOURS',
+      'must be above 0 while NIGHT_SHIFT_MAX_LEVEL is, or no level could be bought',
+    )
+    // Derive prices a maxed line too, at GROWTH^MAX_LEVEL, one power beyond the last purchasable level; the bound is that.
+    relation(
+      Number.isFinite(b.NIGHT_SHIFT_BASE_HOURS * 3600 * b.NIGHT_SHIFT_GROWTH ** b.NIGHT_SHIFT_MAX_LEVEL),
+      'NIGHT_SHIFT_GROWTH',
+      'is too large at NIGHT_SHIFT_MAX_LEVEL: the price would overflow',
     )
     relation(
       b.INCOME_CURVE_FIRST_PURCHASE_S <= b.INCOME_CURVE_HORIZON_S,

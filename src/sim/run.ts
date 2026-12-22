@@ -3,7 +3,7 @@ import { restoreRng } from '../core/index.ts'
 import type { Conquered, Core, GameState } from '../core/index.ts'
 import { createDriver } from './driver.ts'
 import type { Driver } from './driver.ts'
-import { DIVIDEND_PURCHASE, FRANCHISE_PURCHASE, createRecorder } from './recorder.ts'
+import { DIVIDEND_PURCHASE, FRANCHISE_PURCHASE, NIGHT_SHIFT_PURCHASE, createRecorder } from './recorder.ts'
 import type { CounterSeconds, Ctx, Live, Recorder, Sample } from './recorder.ts'
 import { createPaybackPolicy } from './policy.ts'
 import type { Choice } from './policy.ts'
@@ -69,7 +69,7 @@ export const jumpLength = (wait: number, timedWork: boolean, maxJump: number): n
 export const findFault = (core: Core, state: GameState): string | null => {
   if (!Number.isFinite(state.time)) return `time is not finite (${String(state.time)})`
   if (!isFinite(state.cash)) return 'cash is not finite'
-  const d = core.derive(state, { entitlements: new Set() })
+  const d = core.derive(state, core.context())
   if (!isFinite(d.incomePerSecond)) return 'income is not finite'
   if (!isFinite(d.clickValue)) return 'click value is not finite'
   if (!isFinite(state.shares) || !isFinite(state.sharesEarned) || !isFinite(d.sharesPerSecond))
@@ -80,7 +80,7 @@ export const findFault = (core: Core, state: GameState): string | null => {
   for (let region = 0; region < core.config.regions.length; region++)
     if (!Number.isFinite(SHARES_BASE * SHARES_TIER_GROWTH ** region * (1 + SHARES_DOMINANCE_MAX)))
       return `the Shares rate is not finite at region ${region + 1}`
-  if (!Number.isFinite(core.rival.share(state, { entitlements: new Set() }))) return 'share is not finite'
+  if (!Number.isFinite(core.rival.share(state, core.context()))) return 'share is not finite'
   if (!Number.isFinite(state.clicks)) return `clicks is not finite (${String(state.clicks)})`
   return null
 }
@@ -119,11 +119,13 @@ type Parts = {
 // The policy's pick is affordable: buy it. Returns false when the run must stop.
 const buy = ({ live, recorder, driver, outcome }: Parts, choice: Choice): boolean => {
   const next = driver.apply(
-    choice.franchise !== undefined
-      ? { type: 'buyFranchise', id: choice.franchise }
-      : choice.dividend === undefined
-        ? { type: 'buy', item: choice.item }
-        : { type: 'buyDividend', region: choice.dividend.region, location: choice.dividend.location },
+    choice.nightShift === true
+      ? { type: 'buyNightShift' }
+      : choice.franchise !== undefined
+        ? { type: 'buyFranchise', id: choice.franchise }
+        : choice.dividend === undefined
+          ? { type: 'buy', item: choice.item }
+          : { type: 'buyDividend', region: choice.dividend.region, location: choice.dividend.location },
   )
   if (next === live.state) {
     outcome.fault = `a buy of ${choice.item} that the policy judged affordable was refused`
@@ -131,11 +133,13 @@ const buy = ({ live, recorder, driver, outcome }: Parts, choice: Choice): boolea
   }
   live.state = next
   recorder.notePurchase(
-    choice.franchise !== undefined
-      ? FRANCHISE_PURCHASE
-      : choice.dividend === undefined
-        ? choice.item
-        : DIVIDEND_PURCHASE,
+    choice.nightShift === true
+      ? NIGHT_SHIFT_PURCHASE
+      : choice.franchise !== undefined
+        ? FRANCHISE_PURCHASE
+        : choice.dividend === undefined
+          ? choice.item
+          : DIVIDEND_PURCHASE,
   )
   recorder.track()
   return true
@@ -242,7 +246,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   const cap = options.maxSimSeconds ?? Math.max(DEFAULT_MAX_SIM_SECONDS, options.endTime ?? 0)
   const maxDecisions = options.maxDecisions ?? MAX_DECISIONS
   const policy = options.policy ?? createPaybackPolicy(core, profile)
-  const ctx = { entitlements: new Set<string>() }
+  const ctx = core.context()
   const moveOnDelay =
     profile.moveOnDelaySeconds === 'dominanceCap' ? balance.DOMINANCE_TIME_CAP : profile.moveOnDelaySeconds
 

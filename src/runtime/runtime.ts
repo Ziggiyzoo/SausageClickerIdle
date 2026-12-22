@@ -2,7 +2,7 @@ import { add, fromNumber, isFinite, lt } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
 import { GRILL_MASTER_ID, drainOutbox, restoreRng } from '../core/index.ts'
 import { deepFreeze } from '../core/state/freeze.ts'
-import type { Action, Core, DeriveContext, GameEvent, GameState, OfflineSummary } from '../core/index.ts'
+import type { Action, Core, GameEvent, GameState, OfflineSummary } from '../core/index.ts'
 import type { Platform, Unsubscribe } from '../core/ports/index.ts'
 import { createSnapshotStore } from './store.ts'
 import type { Store } from './store.ts'
@@ -12,6 +12,7 @@ export type RuntimeDeps = {
     Core,
     | 'config'
     | 'derive'
+    | 'context'
     | 'step'
     | 'apply'
     | 'applyResult'
@@ -87,8 +88,6 @@ const HIDDEN_WAKE_MS = 1000
 // Each pass runs a full boundary cap, so this bounds a dispatch at passes * MAX_BOUNDARIES_PER_STEP
 // boundaries. Past it the boundary chain is treated as a runaway handler, not as work to finish.
 export const MAX_PENDING_PASSES = 100
-// Constant so derive's memo stays warm. Entitlements do not affect income yet.
-const DERIVE_CONTEXT: DeriveContext = { entitlements: new Set() }
 
 // Time comes from Clock.monotonicNow only, never from the frame callback's timestamp or the wall
 // clock, so a clock edit moves nothing and frame time needs no shared origin (architecture 7.1).
@@ -139,7 +138,7 @@ export const createRuntime = ({
   const welcomeListeners = new Set<(summary: OfflineSummary) => void>()
   let offers: OfflineSummary[] = []
 
-  const snapshotOf = (s: GameState) => ({ state: s, derived: core.derive(s, DERIVE_CONTEXT) })
+  const snapshotOf = (s: GameState) => ({ state: s, derived: core.derive(s, core.context()) })
   const { store, publish } = createSnapshotStore(snapshotOf(state), reportError)
   let published = state
 

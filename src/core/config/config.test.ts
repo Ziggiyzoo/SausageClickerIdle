@@ -551,15 +551,18 @@ describe('Franchise cost, dividend price and reserved purchase keys', () => {
     expect(() => createCore(c)).not.toThrow()
   })
 
-  // The harness counts dividend and Franchise purchases under these keys beside item ids.
-  it.each(['dividend', 'franchise'])('reserves the id "%s" so no item shares its purchase key', (reserved) => {
-    const c = tinyConfig()
-    c.items.push({ id: reserved, name: 'Reserved', baseCost: 50, baseOutput: 1 })
-    c.regions[0]!.itemIds = [...c.regions[0]!.itemIds, reserved]
-    const e = failure(c)
-    expect(e.path).toBe(`items.${c.items.length - 1}.id`)
-    expect(e.detail).toContain('reserved')
-  })
+  // The harness counts dividend, Franchise and Night Shift purchases under these keys beside item ids.
+  it.each(['dividend', 'franchise', 'night-shift'])(
+    'reserves the id "%s" so no item shares its purchase key',
+    (reserved) => {
+      const c = tinyConfig()
+      c.items.push({ id: reserved, name: 'Reserved', baseCost: 50, baseOutput: 1 })
+      c.regions[0]!.itemIds = [...c.regions[0]!.itemIds, reserved]
+      const e = failure(c)
+      expect(e.path).toBe(`items.${c.items.length - 1}.id`)
+      expect(e.detail).toContain('reserved')
+    },
+  )
 
   // Trap: the reserved-id lookup must not see Object.prototype names, or `constructor` would be refused.
   it.each(['constructor', 'to-string'])('accepts the item id "%s", which is not reserved', (name) => {

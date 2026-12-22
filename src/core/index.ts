@@ -2,6 +2,8 @@ import { configHash, validateConfig } from './config/index.ts'
 import type { GameConfig } from './config/index.ts'
 import { createDominance, createEvents, createRival, createWinCheck } from './rival/index.ts'
 import { createApply } from './state/apply.ts'
+import { EMPTY_ENTITLEMENTS, createContextSource } from './state/context.ts'
+import { isLevel } from './state/night-shift.ts'
 import { createDerive } from './state/derive.ts'
 import { createFranchise } from './state/franchise.ts'
 import type { DeriveHooks } from './state/derive.ts'
@@ -10,10 +12,10 @@ import { createSettle } from './offline/settle.ts'
 import { createClockGuard } from './offline/guard.ts'
 import { createBands } from './rewards/bands.ts'
 import { createMilestones } from './state/milestone.ts'
-import { initialState } from './state/state.ts'
+import { DIMENSION_SCOPE_KEYS, initialDimensionScope, initialState } from './state/state.ts'
 import { createStep } from './state/step.ts'
 import type { BoundaryHandler } from './state/step.ts'
-import type { GameState } from './state/types.ts'
+import type { DeriveContext, DimensionScope, GameState } from './state/types.ts'
 
 export {
   ConfigError,
@@ -21,6 +23,7 @@ export {
   FRANCHISE_IDS,
   FRANCHISE_PURCHASE_KEY,
   GRILL_MASTER_ID,
+  NIGHT_SHIFT_PURCHASE_KEY,
   SIGNATURE_ITEM_IDS,
   SIGNATURE_ITEMS,
   applyOverrides,
@@ -38,6 +41,7 @@ export { SECONDS_PER_MINUTE } from './state/franchise.ts'
 export type { Action, ApplyResult } from './state/apply.ts'
 export { StateError } from './state/error.ts'
 export {
+  DIMENSION_SCOPE_KEYS,
   EVENT_BOUNDARY_KINDS,
   bumpRevision,
   dividendKey,
@@ -55,10 +59,12 @@ export type {
   Conquered,
   Derived,
   DeriveContext,
+  DimensionScope,
   DividendLine,
   FranchiseLine,
   GameEvent,
   GameState,
+  NightShiftLine,
   ShareLine,
   WelcomeBack,
   Win,
@@ -77,6 +83,7 @@ export type Core = {
   readonly buyable: ReturnType<typeof createApply>['buyable']
   readonly step: ReturnType<typeof createStep>
   readonly derive: ReturnType<typeof createDerive>
+  readonly context: () => DeriveContext
   // Tier and multiplier rules, for UI and harness; derive applies them.
   readonly milestones: ReturnType<typeof createMilestones>
   // Rival income and market share. Not part of `derive`: they change with time, not with revision.
@@ -96,10 +103,14 @@ export type Core = {
 // Validates once; an invalid config is a boot failure, never a silent default (architecture 6.5).
 // `extraHandlers` lets a test register a boundary kind before a story ships one.
 // `hooks` lets a caller fold more into derived values; the Franchise tree's own are built in.
+// `entitlements` is the shell's current set of owned skus (architecture 8): it is read at every derive call, and must
+// return the same Set object until an entitlement changes, because derive memoizes on its identity. Nothing in Phase 1
+// reads it, so the default is an empty set.
 export const createCore = (
   input: unknown,
   extraHandlers: Readonly<Record<string, BoundaryHandler>> = {},
   hooks: DeriveHooks = {},
+  entitlements: () => ReadonlySet<string> = () => EMPTY_ENTITLEMENTS,
 ): Core => {
   const config = deepFreeze(validateConfig(input))
   // A caller's counterStrength hook multiplies on top of Sharper Tongs.
@@ -108,12 +119,13 @@ export const createCore = (
     ...hooks,
     counterStrength: (state) => franchise.counterStrength(state) * (hooks.counterStrength?.(state) ?? 1),
   })
+  const context = createContextSource(entitlements)
   const rival = createRival(config, derive)
   const dominance = createDominance(config)
   const bands = createBands(config)
   const winCheck = createWinCheck(config, rival, dominance.conquer)
-  const events = createEvents(config, derive)
-  const { apply, applyResult, buyable } = createApply(config, derive, winCheck, dominance.conquer)
+  const events = createEvents(config, derive, context)
+  const { apply, applyResult, buyable } = createApply(config, derive, winCheck, dominance.conquer, context)
   return Object.freeze({
     config,
     configHash: configHash(config),
@@ -121,13 +133,14 @@ export const createCore = (
     apply,
     applyResult,
     buyable,
-    step: createStep(config, derive, { ...events.handlers, ...extraHandlers }, winCheck, events.prepare),
+    step: createStep(config, derive, { ...events.handlers, ...extraHandlers }, winCheck, events.prepare, context),
     derive,
+    context,
     milestones: createMilestones(config),
     rival,
     dominance,
-    checkWin: (state: GameState) => winCheck(state, { entitlements: new Set() }),
-    settleOffline: createSettle(config, derive, rival),
+    checkWin: (state: GameState) => winCheck(state, context()),
+    settleOffline: createSettle(config, derive, rival, context),
     clockGuard: createClockGuard(config),
     bands,
     // A restored cooldown that is not a finite time would never block (NaN) or block for good (Infinity or a far
@@ -142,9 +155,26 @@ export const createCore = (
           !Array.isArray(boost) &&
           bands.fractionOf(boost.band) !== undefined &&
           bands.fractionOf(boost.band) === boost.fraction)
-      return state.welcomeBack === null && ready === state.minigameReadyAt && boostOk
+      // A scope that is missing (a save from before Story 6.5) or malformed is reset, as a bad boost is dropped: a level
+      // that is not a whole number would make every later derive throw. A level above the maximum (a retune lowered
+      // it) is capped, not wiped, since the player paid for it. The scope is rebuilt from the registry so a stray key
+      // is not saved back.
+      const scope = state.dimensionScope as unknown
+      const level = (scope as { nightShift?: unknown } | null)?.nightShift
+      const valid = typeof scope === 'object' && scope !== null && !Array.isArray(scope) && isLevel(level)
+      const rebuilt: DimensionScope = valid
+        ? { nightShift: Math.min(level, config.balance.NIGHT_SHIFT_MAX_LEVEL) }
+        : initialDimensionScope()
+      const scopeOk = valid && Object.keys(scope).length === DIMENSION_SCOPE_KEYS.length && rebuilt.nightShift === level
+      return state.welcomeBack === null && ready === state.minigameReadyAt && boostOk && scopeOk
         ? state
-        : deepFreeze({ ...state, welcomeBack: null, minigameReadyAt: ready, beforeYouGo: boostOk ? boost : null })
+        : deepFreeze({
+            ...state,
+            welcomeBack: null,
+            minigameReadyAt: ready,
+            beforeYouGo: boostOk ? boost : null,
+            dimensionScope: rebuilt,
+          })
     },
   })
 }

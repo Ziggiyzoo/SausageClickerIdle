@@ -2,6 +2,8 @@ import { ZERO, add, fromNumber, mul } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
 import { createFranchise } from './franchise.ts'
+import { NO_CONTEXT } from './context.ts'
+import type { ContextSource } from './context.ts'
 import { deepFreeze } from './freeze.ts'
 import { EVENT_BOUNDARY_KINDS, bumpRevision, emit } from './state.ts'
 import type { Conquered, Derived, DeriveContext, GameState } from './types.ts'
@@ -19,10 +21,10 @@ export const createMoveOn = (
   config: GameConfig,
   conquer: (state: GameState) => Conquered,
   derive: (state: GameState, ctx: DeriveContext) => Derived,
+  context: ContextSource = NO_CONTEXT,
 ) => {
   const { START_CASH } = config.balance
   const franchise = createFranchise(config)
-  const noEntitlements: DeriveContext = { entitlements: new Set() }
   return (state: GameState): { state: GameState; result: MoveOnResult } => {
     if (state.win === null) return { state, result: 'notWon' }
     // `noNext` is the confirmed D17 reading: Phase 1 stays in the final location of region 1, and moving between regions is Phase 2.
@@ -33,7 +35,7 @@ export const createMoveOn = (
     // Float in the Till (OD5): minutes of the total income of the location being left, measured here before the
     // reset and before rival events (a Rain shower in progress must not shrink the gift).
     const seconds = franchise.floatSeconds(state)
-    const float = seconds === 0 ? ZERO : mul(derive(state, noEntitlements).incomeBeforeEvents, fromNumber(seconds))
+    const float = seconds === 0 ? ZERO : mul(derive(state, context()).incomeBeforeEvents, fromNumber(seconds))
     const left = emit(state, { type: 'beforeMoveOn', at: state.time })
     const arrived = deepFreeze({
       ...left,

@@ -6,6 +6,8 @@ import { createFranchise } from './franchise.ts'
 import { deepFreeze } from './freeze.ts'
 import { createBands } from '../rewards/bands.ts'
 import { createDominance } from '../rival/dominance.ts'
+import { NO_CONTEXT } from './context.ts'
+import type { ContextSource } from './context.ts'
 import { createMilestones } from './milestone.ts'
 import { createMoveOn } from './moveon.ts'
 import type { MoveOnResult } from './moveon.ts'
@@ -23,6 +25,7 @@ export type Action =
   | { readonly type: 'moveOn' }
   | { readonly type: 'buyDividend'; readonly region: number; readonly location: number }
   | { readonly type: 'buyFranchise'; readonly id: string }
+  | { readonly type: 'buyNightShift' }
   | { readonly type: 'claimWelcomeBack'; readonly band: string }
   | { readonly type: 'claimBeforeYouGo'; readonly band: string }
 
@@ -47,8 +50,6 @@ export type ApplyResult =
   | 'cooldown'
   | MoveOnResult
 
-const NO_ENTITLEMENTS: DeriveContext = { entitlements: new Set() }
-
 // Payload bound (ASVS 2.2.1): a batch loops once per click, so an absurd count must not hang the core.
 export const MAX_BATCH = 1_000_000
 // Float slack so a token that arrives "exactly" on a boundary is not lost to rounding. It cannot
@@ -63,9 +64,10 @@ export const createApply = (
   // Runs after every action that changes income: a buy, a dividend upgrade or a Franchise purchase. Move on leaves income at 0.
   winCheck: WinCheck = (state) => state,
   conquer: (state: GameState) => Conquered = createDominance(config).conquer,
+  context: ContextSource = NO_CONTEXT,
 ) => {
   const milestones = createMilestones(config)
-  const moveOn = createMoveOn(config, conquer, derive)
+  const moveOn = createMoveOn(config, conquer, derive, context)
   const franchise = createFranchise(config)
   const bands = createBands(config)
   const { MINIGAME_COOLDOWN, MINIGAME_REWARD_CAP } = config.balance
@@ -86,7 +88,7 @@ export const createApply = (
     // Payloads are untrusted (ASVS 2.2.1): a Set lookup on a string cannot reach the prototype.
     if (typeof item !== 'string' || !known.has(item)) return { state, result: 'unknown' }
     if (!buyable(state).includes(item)) return { state, result: 'locked' }
-    const cost = derive(state, NO_ENTITLEMENTS).itemCosts[item]!
+    const cost = derive(state, context()).itemCosts[item]!
     if (!gte(state.cash, cost)) return { state, result: 'insufficient' }
     const paid = { ...state, cash: sub(state.cash, cost) }
     const level = Object.hasOwn(state.owned, item) ? state.owned[item]! : 0
@@ -100,7 +102,7 @@ export const createApply = (
     const reached = item === GRILL_MASTER_ID ? state.grillMaster + 1 : level + 1
     for (let i = milestones.crossed(reached - 1, reached); i > 0; i--)
       next = emit(next, { type: 'milestone', at: state.time })
-    return { state: winCheck(next, NO_ENTITLEMENTS), result: 'ok' }
+    return { state: winCheck(next, context()), result: 'ok' }
   }
 
   // The cost and the percentage come from derive's line, so the core and the UI cannot disagree on them. A
@@ -119,7 +121,7 @@ export const createApply = (
       return { state, result: 'unknown' }
     const place = config.regions[region]?.locations[location]
     if (place === undefined) return { state, result: 'unknown' }
-    const line = derive(state, NO_ENTITLEMENTS).dividends.find((l) => l.region === region && l.location === location)
+    const line = derive(state, context()).dividends.find((l) => l.region === region && l.location === location)
     if (line === undefined) return { state, result: 'notConquered' }
     if (line.maxed) return { state, result: 'maxed' }
     // With no income to price from (arrival at a new location) the cost is 0: refuse rather than give it away.
@@ -132,14 +134,14 @@ export const createApply = (
     })
     // A higher share may win the location.
     const next = emit(bumpRevision(bought), { type: 'buy', at: state.time })
-    return { state: winCheck(next, NO_ENTITLEMENTS), result: 'ok' }
+    return { state: winCheck(next, context()), result: 'ok' }
   }
 
   // Spends `shares`, never `sharesEarned`. The Handbook raises income, so the win check runs.
   const buyFranchise = (state: GameState, id: unknown): { state: GameState; result: ApplyResult } => {
     // Untrusted payload (ASVS 2.2.1): only a string that names one of the four reaches the lookup.
     if (typeof id !== 'string' || !franchise.has(id)) return { state, result: 'unknown' }
-    const line = derive(state, NO_ENTITLEMENTS).franchise.find((l) => l.id === id)!
+    const line = derive(state, context()).franchise.find((l) => l.id === id)!
     if (line.maxed) return { state, result: 'maxed' }
     if (!gte(state.shares, line.cost)) return { state, result: 'insufficient' }
     const bought = deepFreeze({
@@ -148,7 +150,20 @@ export const createApply = (
       franchiseLevels: { ...state.franchiseLevels, [id]: line.level + 1 },
     })
     const next = emit(bumpRevision(bought), { type: 'buy', at: state.time })
-    return { state: winCheck(next, NO_ENTITLEMENTS), result: 'ok' }
+    return { state: winCheck(next, context()), result: 'ok' }
+  }
+
+  // A price of 0 (no income to price from) is refused, not given away. Income does not change, so no win check runs.
+  const buyNightShift = (state: GameState): { state: GameState; result: ApplyResult } => {
+    const line = derive(state, context()).nightShift
+    if (line.maxed) return { state, result: 'maxed' }
+    if (!gt(line.cost, ZERO) || !gte(state.cash, line.cost)) return { state, result: 'insufficient' }
+    const bought = deepFreeze({
+      ...state,
+      cash: sub(state.cash, line.cost),
+      dimensionScope: { ...state.dimensionScope, nightShift: line.level + 1 },
+    })
+    return { state: emit(bumpRevision(bought), { type: 'buy', at: state.time }), result: 'ok' }
   }
 
   // The band is the only input: the mini-game that produced it is Epic 9's, and tests and the debug panel supply it
@@ -194,7 +209,7 @@ export const createApply = (
     first: number,
     gap: number,
   ): { state: GameState; result: ApplyResult } => {
-    const derived = derive(state, NO_ENTITLEMENTS)
+    const derived = derive(state, context())
     const { CLICK_CAP, CLICK_BURST } = config.balance
     const rate = CLICK_CAP * derived.clickCapMultiplier
     let tokens = state.clickTokens
@@ -247,10 +262,7 @@ export const createApply = (
       activeEvent: null,
       boundaries: state.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)),
     })
-    return winCheck(
-      emit(bumpRevision(ended), { type: 'eventCountered', at: state.time, id: event.id }),
-      NO_ENTITLEMENTS,
-    )
+    return winCheck(emit(bumpRevision(ended), { type: 'eventCountered', at: state.time, id: event.id }), context())
   }
 
   const click = (state: GameState) => clickTrain(state, 1, state.time, 0)
@@ -287,6 +299,8 @@ export const createApply = (
         return buyDividend(state, action.region, action.location)
       case 'buyFranchise':
         return buyFranchise(state, action.id)
+      case 'buyNightShift':
+        return buyNightShift(state)
       case 'claimWelcomeBack':
         return claimWelcomeBack(state, action.band)
       case 'claimBeforeYouGo':

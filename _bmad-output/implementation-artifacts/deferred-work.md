@@ -4,6 +4,7 @@
   summary: The offline rate is `OFFLINE_RATE + BEFORE_YOU_GO_RATE * CAP * fraction` plus, in Story 6.5, the Night Shift steps, and nothing caps it at 1. At the shipped values the boost alone reaches 0.7 and the schema allows a config above 1 (offline earning faster than playing). Decide whether to clamp in `derive` or to add a schema rule once the Night Shift is built.
   evidence: Story 6.4 owner-to-confirm 1 (the rate raise is additive, as the epic words it).
   owner: story 6.5
+  resolved: Story 6.5 added a schema rule (`OFFLINE_RATE` plus the best boost, `BEFORE_YOU_GO_RATE * MINIGAME_REWARD_CAP` at fraction 1, plus `NIGHT_SHIFT_MAX_LEVEL * NIGHT_SHIFT_RATE_STEP` must not exceed 1; the shipped values reach 0.95). Owner-to-confirm 2 in the 6.5 spec; `derive` does not clamp.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-4-before-you-go-boost.md`
   summary: `core.normalizeLoaded` also validates a pending boost (a band id and that band's own fraction, else dropped), and `serializeState` writes `beforeYouGo`. The save envelope reader and the load must carry it and call the normaliser.
   evidence: Story 6.4 saves the boost so closing the tab to leave keeps it; OD3 puts the wiring with the real save load.
@@ -120,6 +121,7 @@
   summary: `settleOffline` derives with an empty entitlement set, like `step` and `checkWin`. When an entitlement changes income, the offline rate or the cap, the settle must take the live set.
   evidence: Raised by the Story 6.1 review; no entitlement affects those figures yet.
   owner: story 6.5
+  resolved: Story 6.5 threaded one context (`core.context()`, built from the `entitlements` supplier of `createCore`) through `apply`, `step`, the win check, Move on, rival events, `settleOffline`, the runtime snapshot and the harness; `context.test.ts` pins each path and that `apply` and `derive` agree on cost, and a scan fails on a new private empty context.
 - source_spec: same
   summary: `summary.shareBefore` is measured without a running rival event (so `shareAfter <= shareBefore` holds for any event), which can differ from the share the player last saw. The welcome-back screen should show it as "before you left" knowing that.
   evidence: Raised by the Story 6.1 review; owner-to-confirm 2 in the spec.
@@ -294,6 +296,7 @@
   evidence: No story-2.4 criterion or derived value depends on entitlements. Thread the runtime's entitlements through `apply` and `step` with the first story whose derived value reads them (Story 6.5).
   owner: story 6.5
   note: the entitlements part is owned by Story 6.5, owner decision 2026-12-21.
+  resolved: Story 6.5 threaded one context (`core.context()`, built from the `entitlements` supplier of `createCore`) through `apply`, `step`, the win check, Move on, rival events, `settleOffline`, the runtime snapshot and the harness; `context.test.ts` pins each path and that `apply` and `derive` agree on cost, and a scan fails on a new private empty context.
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-4-milestone-tiers.md`
   summary: Grill Master Big milestones count towards the global `MILESTONE_BIG_GLOBAL` factor and the factor does not multiply the flat click part.
   evidence: The epic says each Big milestone multiplies "all income"; Grill Master has the same milestone rules but earns no income itself.
@@ -315,6 +318,7 @@
   summary: Entitlements are still not threaded through `apply`, `step` and the runtime; three separate empty contexts remain (`NO_ENTITLEMENTS` in `apply.ts`, `STEP_CONTEXT` in `step.ts`, `DERIVE_CONTEXT` in `runtime.ts`).
   evidence: No story reads entitlements yet, so nothing can disagree. Deferred unchanged. With the first story whose derived value reads them (Story 6.5), pass one context through all three and add a test that `apply` and `derive` agree on cost. The memo-key guard in `derive.test.ts` (F15) already fails if `derive` reads a new state field without a key change; entitlements are keyed by Set identity. Owned by Story 6.5, owner decision 2026-12-21.
   owner: story 6.5
+  resolved: Story 6.5 threaded one context (`core.context()`, built from the `entitlements` supplier of `createCore`) through `apply`, `step`, the win check, Move on, rival events, `settleOffline`, the runtime snapshot and the harness; `context.test.ts` pins each path and that `apply` and `derive` agree on cost, and a scan fails on a new private empty context.
 - Done (Epic 1 retro item 6): `tests/e2e/runtime.spec.ts` reads a probe that exists only in the `e2e` Vite mode build; `scripts/smoke.mjs` fails if the probe is in `dist/`. Hidden-tab time is not asserted: a hidden runtime still wakes once a second, so the test checks `attention` instead. The `pageshow` bfcache signal from the Story 1.6 follow-ups remains open.
 - source_spec: `_bmad-output/implementation-artifacts/epic-1-retro-2026-12-15.md` (item 7)
   summary: Gates are not checked on Windows in CI.
@@ -482,6 +486,7 @@ Recorded 2026-12-16, from the owner.
   evidence: No entitlement changes income today. When one does, pass the real context into `apply` and `step` (as `derive` already takes it) and add a test.
   owner: story 6.5
   note: the entitlements part is owned by Story 6.5, owner decision 2026-12-21.
+  resolved: Story 6.5 threaded one context (`core.context()`, built from the `entitlements` supplier of `createCore`) through `apply`, `step`, the win check, Move on, rival events, `settleOffline`, the runtime snapshot and the harness; `context.test.ts` pins each path and that `apply` and `derive` agree on cost, and a scan fails on a new private empty context.
 - source_spec: same
   summary: Move on does not clear `boundaries`, because none exist; Stories 4.5, 9.1 and 9.3 must drop their own boundary kinds at Move on, never the mini-game cooldown.
   evidence: Recorded in `src/core/state/moveon.ts` and architecture 6.1; each of those stories needs a Move on test for its kind.
@@ -584,6 +589,7 @@ Recorded 2026-12-16, from the owner.
   summary: The event types and the Tea Urn scaling use the empty entitlement set (`derive(state, CONTEXT)` in `core/rival/events.ts`).
   evidence: Matches `step`, `apply` and the runtime today; it moves with the entitlement threading item (F3) when an entitlement changes event duration or impact.
   owner: story 6.5
+  resolved: Story 6.5 threaded one context (`core.context()`, built from the `entitlements` supplier of `createCore`) through `apply`, `step`, the win check, Move on, rival events, `settleOffline`, the runtime snapshot and the harness; `context.test.ts` pins each path and that `apply` and `derive` agree on cost, and a scan fails on a new private empty context.
 
 ## Deferred from: code review of spec-4-5-rival-events (2026-12-18)
 
@@ -845,6 +851,7 @@ Recorded 2026-12-16, from the owner.
   summary: Float in the Till derives with an empty entitlement set at Move on (`src/core/state/moveon.ts` around line 34), so an entitlement that raises income is not in the previous income.
   evidence: Raised by the Story 5.4 review; no entitlement affects income in Phase 1.
   owner: story 6.5
+  resolved: Story 6.5 threaded one context (`core.context()`, built from the `entitlements` supplier of `createCore`) through `apply`, `step`, the win check, Move on, rival events, `settleOffline`, the runtime snapshot and the harness; `context.test.ts` pins each path and that `apply` and `derive` agree on cost, and a scan fails on a new private empty context.
 - source_spec: same
   summary: The config schema accepts a Franchise `costGrowth` below 1 (a falling price), and `at('costGrowth')` in `schema.ts` (around line 291) is unused. Add a minimum of 1 or remove the path.
   evidence: Raised by the Story 5.4 review; retune validation is the owner's call.
@@ -865,3 +872,34 @@ Recorded 2026-12-16, from the owner.
   evidence: Raised by the Story 5.4 review; slow, not wrong.
   owner: unassigned
   resolved: closed by agent/post-epic-5 (Epic 5 retro, owner-approved fix list 2026-12-21): the test places the rival from one probe core, since its income is linear in `RIVAL_REGION_BASE`.
+
+## Deferred from: Story 6.5 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
+  summary: `DIMENSION_SCOPE_KEYS` lists only `nightShift`. `franchiseLevels`, `shares` and the other state a dimension reset wipes stay top-level fields; the Phase 2 reset story must either move them under `dimensionScope` or wipe them beside it, and add the wipe test the epic leaves to Phase 2.
+  evidence: Story 6.5 AC 3 asks only that Night Shift levels live in the registry; the existing Franchise entry above already names the wipe.
+  owner: P2-E2 (dimension prestige)
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
+  summary: At the GDD price (2 hours of income at level 0) a Night Shift level repays in about 85,000 s (a figure measured at build, not pinned by a test) of the `baseline` pattern (one hour of play, 12 hours away), so the payback bot never buys one in region 1; it first picks one with every item near level 400. The pattern lengths are placeholders. Story 6.6's `mixed` and `longAbsence` carry real session and absence lengths; revisit the pattern and whether a Night Shift level should be bought in a Phase 1 run at all.
+  evidence: Story 6.5 harness probe; a purchase in region 1 needed `NIGHT_SHIFT_BASE_HOURS` near 0.02 (a 100x cut), which OD4 does not call for because no target failed.
+  owner: story 6.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
+  summary: `createCore` takes the shell's entitlement set through its `entitlements` supplier, but `src/app/main.ts` passes none (the web build owns no entitlements). When the first SKU exists the shell must pass a supplier that returns the same Set until an entitlement changes, because derive memoises on its identity.
+  evidence: Story 6.5 threads the context; Phase 4 owns the adapters (architecture 5.2, 8).
+  owner: owner decision (Phase 4 planning: no epic holds the entitlement adapters yet)
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
+  summary: No UI buys a Night Shift level and the debug panel has no control for it; the purchase is reachable through `apply({ type: 'buyNightShift' })` only. `derive(...).nightShift` carries the level, limit and Cash price for the screen.
+  evidence: Epic 10 (UI shell) lists Night Shift on the location screen.
+  owner: story 10.2
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
+  summary: The Night Shift price follows income before events, so a level is cheapest when income is low (just after a Move on or early in a location), and a player can buy the dearer levels cheaply then. The GDD says "hours of current income"; a price floor, or pricing from peak income, would change it.
+  evidence: Raised by the Story 6.5 blind review; the harness cannot see it because its bot values a level by the same income.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
+  summary: `runOne` and the recorder take `core.context()` once per run; the policy reads it per call. When an entitlement can change during a harness run the two must read the live context.
+  evidence: Raised by the Story 6.5 reviews; no harness profile has an entitlement.
+  owner: story 6.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
+  summary: A settle that called the context source once per derive instead of once per settle is not caught: the test supplier always returns the same Set. Give a test supplier that flips Sets between calls and assert one settle sees one Set. The harness also needs a behavioural test with a non-empty supplier.
+  evidence: Raised by the Story 6.5 review (Verification Gap, mutation run).
+  owner: story 6.6

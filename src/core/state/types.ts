@@ -79,6 +79,10 @@ export type WelcomeBack = {
 // Saved, because the player closes the tab to leave.
 export type BeforeYouGo = { readonly band: string; readonly fraction: number }
 
+// What a dimension reset (Phase 2) clears: the registry `DIMENSION_SCOPE_KEYS` in state.ts lists every key. Night
+// Shift levels live here, so the reset is one replacement and a new scoped value cannot be forgotten.
+export type DimensionScope = { readonly nightShift: number }
+
 export type WinCheck = (state: GameState, ctx: DeriveContext) => GameState
 
 // Plain data. Nothing derivable lives here (architecture 6.1): income and costs come from derive.
@@ -127,6 +131,8 @@ export type GameState = {
   readonly dividendLevels: Readonly<Record<string, number>>
   // By id, bought with `shares`. Move on keeps them; only dimension prestige (not in Phase 1) wipes them.
   readonly franchiseLevels: Readonly<Record<string, number>>
+  // Per-dimension purchases (Story 6.5), cleared by Phase 2's dimension reset. Part of derive's memo key.
+  readonly dimensionScope: DimensionScope
   // null until a settle offers a welcome-back, and again after a load. Move on keeps it (D16). Not part of derive's
   // memo key.
   readonly welcomeBack: WelcomeBack | null
@@ -181,6 +187,13 @@ export type FranchiseLine = {
   readonly cost: Big
 }
 
+export type NightShiftLine = {
+  readonly level: number
+  readonly maxLevel: number
+  readonly maxed: boolean
+  readonly cost: Big
+}
+
 export type Derived = {
   readonly incomePerSecond: Big
   readonly clickValue: Big
@@ -198,6 +211,7 @@ export type Derived = {
   readonly sharesPerSecond: Big
   // The four Franchise upgrades in config order, so the core, the UI and the harness agree on cost and limit.
   readonly franchise: readonly FranchiseLine[]
+  readonly nightShift: NightShiftLine
   // Scales the bucket's refill rate; effects that raise the cap (later epics) change it.
   readonly clickCapMultiplier: number
   // Signature effects (Story 2.5): neutral 1 until level 1000. Customers (Epic 9), rival events
@@ -208,7 +222,7 @@ export type Derived = {
   readonly eventImpactMultiplier: number
   readonly counterStrength: number
   // What `settleOffline` earns at and up to (architecture 8.1). Constant per config today; the permanent tree,
-  // Night Shift, the before-you-go boost and the twist fold into these two, so the settle never reads config itself.
+  // Night Shift (Story 6.5), the before-you-go boost and the twist fold into these two, so the settle never reads config itself.
   readonly offlineRate: number
   readonly offlineCapSeconds: number
   readonly itemCosts: Readonly<Record<string, Big>>
