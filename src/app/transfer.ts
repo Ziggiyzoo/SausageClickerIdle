@@ -69,7 +69,7 @@ type Commit = {
   readonly backUp?: () => Promise<WriteOutcome | undefined>
   // Stops whatever would save over the imported game. Runs after the backup and before the write.
   readonly retire?: () => void
-  // Told of a rejection that the result's message cannot carry (the cause), so it reaches the diagnostics.
+  // Told of a rejection that the result's message cannot carry (the cause), so it reaches the diagnostics. Must not throw: the catch blocks call it unguarded.
   readonly reportError: (error: unknown) => void
 }
 

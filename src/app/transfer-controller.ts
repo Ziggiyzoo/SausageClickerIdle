@@ -16,7 +16,7 @@ export type TransferDeps = {
   // Boots the imported game through the ordinary load path.
   readonly reload: () => void
   readonly redraw: () => void
-  // Where an error nobody can act on goes (the problems log, so Copy diagnostics holds it).
+  // Where an error nobody can act on goes (the problems log, so Copy diagnostics holds it). Must not throw.
   readonly reportError: (error: unknown) => void
 }
 
@@ -98,11 +98,11 @@ export const createTransferController = (deps: TransferDeps) => {
           else show({ stage: 'form', error: result.message, text: lastText })
         },
         (error: unknown) => {
+          deps.reportError(error)
           show({
             stage: 'stopped',
             message: 'The import stopped unexpectedly. Reload the page to carry on with your saved game.',
           })
-          deps.reportError(error)
         },
       )
     },
