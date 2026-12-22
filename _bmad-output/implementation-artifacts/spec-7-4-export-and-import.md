@@ -60,12 +60,12 @@ Subscribers: not applicable (no listener added; autosave and runtime are stopped
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Tests first, own `test:` commit, failing for the right reason.
-- [ ] `transfer.ts`, `index.ts` patterns and entry points, `SaveReason`.
-- [ ] `src/app/transfer.ts`, `boot.ts`, `main.ts`.
-- [ ] UI components, App and `LoadFailed` wiring.
-- [ ] Lint rule and its tests.
-- [ ] Docs, deferred-work closures, spec and sprint status to `review`.
+- [x] Tests first, own `test:` commit, failing for the right reason.
+- [x] `transfer.ts`, `index.ts` patterns and entry points, `SaveReason`.
+- [x] `src/app/transfer.ts`, `boot.ts`, `main.ts`.
+- [x] UI components, App and `LoadFailed` wiring.
+- [x] Lint rule and its tests.
+- [x] Docs, deferred-work closures, spec and sprint status to `review`.
 
 **Acceptance Criteria:**
 - Given Export, when I choose text, then I get `SC1:` plus base64url of the envelope JSON; choosing file downloads `sausage-clicker-<date>.json` with the same envelope.
@@ -77,6 +77,12 @@ Subscribers: not applicable (no listener added; autosave and runtime are stopped
 - Given an import, then the raw `sc:settings` value is byte-identical (owner decision OD3b; real settings arrive in Story 7.6).
 
 ## Implementation Notes
+
+- Built as specced, plus `src/app/transfer-controller.ts` (the state behind the controls, so every button is tested with fakes and no DOM) and `TransferProps` in `src/ui/App.tsx`. `commitToGame` and `commitToFailed` take the platform for the clock.
+- The imported game is stored with `savedAt` now and its own `highWater` (so the next load settles its absence); an old `savedAt` would push the replaced game down the backups at the next two autosaves (mutation shown: only "backs up the replaced game to backup 1 first" fails).
+- The commit reloads the page instead of booting a second game in place: the runtime has no way to replace its state, the debug panel binds to one runtime, and a reload runs the ordinary load path.
+- Decisions the documents left open, to confirm: the preview shows "Dimension 1" from a constant (the save has no dimension before Phase 2); a failed-screen import overwrites the damaged `current` with no copy, as "Start a new game" does (a deferred entry, `owner: owner decision`); a halted runtime cannot back up, so its import stops with "reload"; `configHash` is restricted to lower-case hex.
+- Matrix rows and their tests: `src/core/save/transfer.test.ts`, `src/app/transfer.test.ts`, `src/ui/transfer.test.ts`, `src/app/transfer-controller.test.ts`, `tests/e2e/transfer.spec.ts`, `tests/lint/rules.test.ts`.
 
 ## Spec Change Log
 

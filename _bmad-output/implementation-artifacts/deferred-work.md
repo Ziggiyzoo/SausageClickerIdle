@@ -32,6 +32,7 @@
   summary: Story 7.4 calls `autosave.saveNow('import')` before an import commits, then writes the imported state; the forced rotation puts the imported state in backup 1, so check that the replaced game is recoverable as the story's AC requires. If it writes by another route it must refresh the store's picture of the keys (a `load()`). Story 7.3 did not add a forced mode to `saveNow` (its migration backup is written by `store.load()`), so this entry stands alone; `SaveReason` still lists `'migration'`, which nothing calls, and Story 7.4 may drop it.
   evidence: Story 7.2 acceptance criterion 1 and review finding 21 (the entry was owned only by story 7.3).
   owner: story 7.4
+  resolved: `commitToGame` in `src/app/transfer.ts` calls `autosave.saveNow('import')` first; the forced rotation puts the replaced game in backup 1 (and shifts the older backups), and the import stops, writing nothing, if that did not store or the runtime is not running. The imported state is then written to `current` through the same store (`store.write`, so its picture of the keys is kept), with `savedAt` now so the next autosaves do not shift the replaced game down. `'migration'` is dropped from `SaveReason` and `FORCED`. Tests "backs up the replaced game to backup 1 first", "keeps the replaced game in a backup through the autosaves that follow" and the two backup-failure cases in `src/app/transfer.test.ts`; "has no 'migration' reason" in `src/app/autosave.test.ts`. (Story 7.4, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
   summary: `LoadFailed` and `RestoredNotice` need a screen-reader and keyboard pass: `role="alert"` is on the whole section (a heading, a list and a button), `role="status"` is mounted with its content (a live region announces reliably when it already exists and its text changes), and focus is not moved after Dismiss or Start a new game (the focused button leaves the page). Epic 10 arranges the screens, so decide there.
   evidence: Story 7.2 review (Blind Hunter); only tree-shape and role tests exist, which cannot check announcement or focus.
@@ -86,6 +87,7 @@
   summary: `metaSchema` in `save/index.ts` takes `configHash` and `gameVersion` as free strings of at most 64 characters and returns them in `meta`. Restrict them by pattern before the import preview shows them.
   evidence: Story 7.1 review finding 25.
   owner: story 7.4
+  resolved: `metaSchema` in `src/core/save/index.ts` restricts `gameVersion` to `^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$` and `configHash` to `^[0-9a-f]{1,64}$`, on read and on write, with a message that does not echo the value. Tests "gameVersion and configHash are restricted by pattern" in `src/core/save/transfer.test.ts`, "markup in the game version" in `src/app/transfer.test.ts`, "imported markup is shown as text and never runs" in `tests/e2e/transfer.spec.ts`. (Story 7.4, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: A `SaveError` has a `.stack` as any Error does. The screen that shows a load failure must show `message` only.
   evidence: Story 7.1 acceptance criterion 5 and owner-to-confirm 7.
@@ -1128,3 +1130,27 @@ Recorded 2026-12-16, from the owner.
   evidence: Clock-guard fix review (blind hunter); `createRuntime` starts the count at 0 and only `highWater` is handed to the save.
   owner: story 7.2
   resolved: The count is folded into the `highWater` a save stores (`Runtime.getSaveInput`), so a load settles only the gap that was not played live, with no new envelope field. Tests "adds the seconds played live while the wall clock read behind" and "a load from that save credits only the gap that was not played live" in `src/app/checkpoint.test.ts`. (Story 7.2, 2026-12-22)
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: Importing from the all-keys-failed screen overwrites the damaged `current` with no copy of its text, as "Start a new game" does at its first save. For a `current` that failed only its migration or came from a newer build, that text is lost. It is the same replacement as the Story 7.3 entry on a failed `current`, on a third route; decide them together (rotate the failed text into a backup first, or make the screen refuse to overwrite it).
+  evidence: Story 7.4 owner-to-confirm; `commitToFailed` in `src/app/transfer.ts`; the confirm text says the listed saves are replaced.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: A player has no control to restore backup 1 to 3 (the replaced game after an import is kept there, as the story asks, but only a manual storage edit gets it back). If a restore control is wanted it belongs with settings or the Epic 10 screens.
+  evidence: Story 7.4 AC "a forced backup is written, then it commits" holds; nothing reads a backup on demand.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: The import control inside `LoadFailed` sits in a `role="alert"` section and has its own `role="alert"` error, so a screen reader may read the whole screen again when the error changes; the file input's own focus after a failed check is not moved. Only tree-shape and Playwright role checks exist. Add to the Epic 10 screen-reader and keyboard pass.
+  evidence: Story 7.4 review; `src/ui/ImportSave.tsx`, `src/ui/LoadFailed.tsx`.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: Story 7.6 adds the settings, so repeat the byte-identical `sc:settings` check of Story 7.4 with real settings values, on both import routes (`src/app/transfer.test.ts`, "leaves the raw settings value byte-identical").
+  evidence: Owner decision OD3b; Story 7.4 asserts the raw key only.
+  owner: story 7.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: The import preview shows "Dimension 1" from a constant (`DIMENSION` in `src/app/transfer.ts`) because the payload has no dimension before Phase 2. When the dimension reset adds a payload field, its migration story must make the preview read it.
+  evidence: Story 7.4 AC "a preview shows dimension, location and saved time".
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: An import into a game whose runtime has halted (a core failure) stops at the backup step, because a forced save refuses a runtime that is not running; the message tells the player to reload, after which the import works from the all-keys or running screen. Fatal-error routing is Story 10.1's, which may offer import directly.
+  evidence: Story 7.4 matrix row "Runtime not running"; `commitToGame` in `src/app/transfer.ts`.
+  owner: story 10.1

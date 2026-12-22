@@ -1755,6 +1755,9 @@ So that I can move between devices and keep my own backups.
 **Given** the settings from Story 7.6
 **When** I import a friend's save
 **Then** my own settings are unchanged
+**And** (as built, owner decision OD3b, 2026-12-22) Story 7.6 does not exist yet, so Story 7.4 asserts that the raw `sc:settings` value is byte-identical after an import, on both routes; Story 7.6 adds the same check with real settings
+
+**As built (not an acceptance criterion):** the preview shows "Dimension 1" from a constant, because the save has no dimension until Phase 2; the import is committed by writing `current` and reloading the page; the imported game keeps its own `highWater` and is stamped `savedAt` now. See architecture 9.4 "As built (Story 7.4".
 
 ### Story 7.5: Number formatting
 
