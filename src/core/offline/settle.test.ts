@@ -1,0 +1,454 @@
+import fc from 'fast-check'
+import { describe, expect, it, vi } from 'vitest'
+import { ZERO, decodeBig, fromNumber, sub, toNumber } from '../big/index.ts'
+import { applyOverrides } from '../config/index.ts'
+import { tinyConfig } from '../config/fixture.ts'
+import { createCore } from '../index.ts'
+import type { ActiveEvent, Conquered, GameState } from '../index.ts'
+import { createRng } from '../rng/index.ts'
+import { StateError } from '../state/error.ts'
+import { deepFreeze } from '../state/freeze.ts'
+import { schedule } from '../state/state.ts'
+
+const config = tinyConfig()
+const core = createCore(config)
+const ctx = { entitlements: new Set<string>() }
+const { OFFLINE_RATE, OFFLINE_CAP_HOURS, RIVAL_OFFLINE_RATE, RIVAL_GROWTH } = config.balance
+const CAP_SECONDS = OFFLINE_CAP_HOURS * 3600
+
+// The reference core of the epic (B-1): the rival's growth already scaled by RIVAL_OFFLINE_RATE, so one step over the
+// whole absence moves the rival exactly as the settle's `rivalDt` does. It is a second core, not a hook in production.
+const reference = createCore({
+  ...config,
+  balance: { ...config.balance, RIVAL_GROWTH: RIVAL_GROWTH * RIVAL_OFFLINE_RATE },
+})
+
+const record = (location: number, dominanceBonus = 0.2): Conquered => ({
+  region: 0,
+  location,
+  peakShare: 0.97,
+  secondsHeld: 30,
+  dominance: 0.4,
+  startDividendPct: 0.05,
+  dominanceBonus,
+})
+
+const playing = (patch: Partial<GameState> = {}): GameState => {
+  const s = core.initialState(7)
+  return deepFreeze({
+    ...s,
+    time: 400,
+    owned: { 'bun-tray': 50 },
+    conquered: [record(1), record(2, 0.5)],
+    revision: s.revision + 1,
+    ...patch,
+  })
+}
+
+const yoursEvent = (patch: Partial<ActiveEvent> = {}): ActiveEvent => ({
+  id: 'rain-shower',
+  target: 'yours',
+  multiplier: 0.5,
+  counterFactor: 0.15,
+  counter: ZERO,
+  startedAt: 390,
+  endsAt: 430,
+  ...patch,
+})
+
+const withEvent = (state: GameState, event: ActiveEvent): GameState =>
+  schedule(deepFreeze({ ...state, activeEvent: event, revision: state.revision + 1 }), {
+    at: event.endsAt,
+    kind: 'eventEnd',
+  })
+
+const near = (a: number, b: number, rel = 1e-9): void => {
+  const scale = Math.max(Math.abs(a), Math.abs(b))
+  expect(Math.abs(a - b)).toBeLessThanOrEqual(rel * scale)
+}
+
+const gain = (after: GameState, before: GameState, key: 'cash' | 'shares' | 'sharesEarned'): number =>
+  toNumber(sub(after[key], before[key]))
+
+describe('settleOffline credit (Story 6.1, AC 1)', () => {
+  it('credits Cash by income x offlineRate x credited, dividends counted in income', () => {
+    const s = playing()
+    const d = core.derive(s, ctx)
+    expect(toNumber(d.dividendIncome)).toBeGreaterThan(0)
+    const { state, summary } = core.settleOffline(s, 1000)
+    near(gain(state, s, 'cash'), toNumber(d.incomePerSecond) * OFFLINE_RATE * 1000)
+    expect(summary.creditedSeconds).toBe(1000)
+    expect(summary.capped).toBe(false)
+    near(toNumber(summary.cashEarned), gain(state, s, 'cash'))
+  })
+
+  it('credits Shares and sharesEarned by sharesPerSecond x offlineRate x credited (closes the Story 5.3 deferral)', () => {
+    const s = deepFreeze({ ...playing(), shares: fromNumber(4), sharesEarned: fromNumber(9) })
+    const d = core.derive(s, ctx)
+    expect(toNumber(d.sharesPerSecond)).toBeGreaterThan(0)
+    const { state, summary } = core.settleOffline(s, 1000)
+    const want = toNumber(d.sharesPerSecond) * OFFLINE_RATE * 1000
+    near(gain(state, s, 'shares'), want)
+    near(gain(state, s, 'sharesEarned'), want)
+    near(toNumber(summary.sharesEarned), want)
+    // Held and earned differ (some were spent); both grow by the same amount.
+    near(toNumber(state.shares) - 4, toNumber(state.sharesEarned) - 9)
+  })
+
+  it('earns no Shares from a state with nothing conquered', () => {
+    const s = playing({ conquered: [] })
+    const { state, summary } = core.settleOffline(s, 1000)
+    expect(toNumber(summary.sharesEarned)).toBe(0)
+    expect(state.shares).toEqual(s.shares)
+    expect(state.sharesEarned).toEqual(s.sharesEarned)
+  })
+
+  it('caps the credit at OFFLINE_CAP_HOURS but reports the whole absence', () => {
+    const s = playing()
+    const d = core.derive(s, ctx)
+    const away = CAP_SECONDS + 5000
+    const { state, summary } = core.settleOffline(s, away)
+    expect(summary.awaySeconds).toBe(away)
+    expect(summary.creditedSeconds).toBe(CAP_SECONDS)
+    expect(summary.capped).toBe(true)
+    near(gain(state, s, 'cash'), toNumber(d.incomePerSecond) * OFFLINE_RATE * CAP_SECONDS)
+  })
+
+  it('is not capped at exactly the cap', () => {
+    const { summary } = core.settleOffline(playing(), CAP_SECONDS)
+    expect(summary.capped).toBe(false)
+    expect(summary.creditedSeconds).toBe(CAP_SECONDS)
+  })
+
+  it('reads the rate and the cap through derive, from config', () => {
+    const tuned = createCore(applyOverrides(config, { OFFLINE_RATE: 0.25, OFFLINE_CAP_HOURS: 0.5 }))
+    const s = tuned.initialState(7)
+    const d = tuned.derive(deepFreeze({ ...s, owned: { 'bun-tray': 50 } }), ctx)
+    expect(d.offlineRate).toBe(0.25)
+    expect(d.offlineCapSeconds).toBe(1800)
+    const base = core.derive(playing(), ctx)
+    expect(base.offlineRate).toBe(OFFLINE_RATE)
+    expect(base.offlineCapSeconds).toBe(CAP_SECONDS)
+    const owned = deepFreeze({ ...s, owned: { 'bun-tray': 50 } })
+    const { state, summary } = tuned.settleOffline(owned, 4000)
+    expect(summary.rate).toBe(0.25)
+    expect(summary.creditedSeconds).toBe(1800)
+    expect(summary.capped).toBe(true)
+    near(gain(state, owned, 'cash'), toNumber(d.incomePerSecond) * 0.25 * 1800)
+  })
+})
+
+describe('settleOffline equivalence with step (Story 6.1, AC 2 and 7)', () => {
+  // Purchases off and attention off: `step` with no boundaries is the same game, at full rate and with the rival's
+  // growth scaled. Cash is compared over the credited seconds and scaled by the offline rate.
+  const compare = (s: GameState, away: number): void => {
+    const credited = Math.min(away, CAP_SECONDS)
+    const { state, summary } = core.settleOffline(s, away)
+    const cashRun = reference.step(s, credited, createRng(7))
+    const wholeRun = reference.step(s, away, createRng(7))
+    near(gain(state, s, 'cash'), gain(cashRun, s, 'cash') * OFFLINE_RATE)
+    near(gain(state, s, 'shares'), gain(cashRun, s, 'shares') * OFFLINE_RATE)
+    near(gain(state, s, 'sharesEarned'), gain(cashRun, s, 'sharesEarned') * OFFLINE_RATE)
+    near(summary.shareAfter, reference.rival.share(wholeRun, ctx))
+    near(core.rival.share(state, ctx), reference.rival.share(wholeRun, ctx))
+    near(toNumber(core.rival.income(state)), toNumber(reference.rival.income(wholeRun)))
+  }
+
+  it('agrees with one step over the whole absence within 1e-9 for a short, an exact and a capped absence', () => {
+    for (const away of [1, 600, 5000, CAP_SECONDS, CAP_SECONDS * 3]) compare(playing(), away)
+  })
+
+  it('agrees for any holdings, records and absence (property)', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 400 }),
+        fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { maxLength: 5 }),
+        fc.double({ min: 0, max: 400_000, noNaN: true }),
+        fc.double({ min: 0, max: 5000, noNaN: true }),
+        (count, bonuses, away, elapsed) => {
+          const conquered = bonuses.map((b, i) => record(i + 1, b))
+          compare(playing({ owned: { 'bun-tray': count }, conquered, time: elapsed }), away)
+        },
+      ),
+      { numRuns: 200 },
+    )
+  })
+})
+
+describe('settleOffline rival and share (Story 6.1, AC 2 and 3)', () => {
+  it('advances the rival by RIVAL_OFFLINE_RATE x the whole absence, capped or not', () => {
+    const s = playing({ arrivedAt: 100 })
+    const away = CAP_SECONDS * 2
+    const { state } = core.settleOffline(s, away)
+    expect(state.arrivedAt).toBeCloseTo(100 - RIVAL_OFFLINE_RATE * away, 6)
+    near(toNumber(core.rival.income(state)), toNumber(core.rival.incomeAt(0, 0, 300 + RIVAL_OFFLINE_RATE * away)))
+    expect(state.time).toBe(s.time)
+  })
+
+  it('reports share before and after, evaluated once from the closed form', () => {
+    const s = playing()
+    const { state, summary } = core.settleOffline(s, 3000)
+    expect(summary.shareBefore).toBe(core.rival.share(s, ctx))
+    expect(summary.shareAfter).toBe(core.rival.share(state, ctx))
+    expect(summary.shareAfter).toBeLessThan(summary.shareBefore)
+  })
+
+  it('never raises share, and leaves the place, the win and the records alone (A-1, property)', () => {
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 5000 }),
+        fc.double({ min: 0, max: 1e7, noNaN: true }),
+        fc.boolean(),
+        (count, away, won) => {
+          const s = playing({
+            owned: { 'bun-tray': count },
+            win: won ? { heldSince: 350, peakShare: 0.96 } : null,
+          })
+          const { state, summary } = core.settleOffline(s, away)
+          expect(summary.shareAfter).toBeLessThanOrEqual(summary.shareBefore)
+          expect(state.region).toBe(s.region)
+          expect(state.location).toBe(s.location)
+          expect(state.conquered).toBe(s.conquered)
+          expect(state.owned).toBe(s.owned)
+          expect(state.endOfSlice).toBe(s.endOfSlice)
+          expect(state.win === null).toBe(s.win === null)
+        },
+      ),
+      { numRuns: 200 },
+    )
+  })
+})
+
+describe('settleOffline does nothing else (Story 6.1, AC 4)', () => {
+  it('runs no win check: a share above the threshold that was never checked does not win', () => {
+    const s = playing({ owned: { 'bun-tray': 100_000 }, conquered: [] })
+    expect(core.rival.share(s, ctx)).toBeGreaterThanOrEqual(config.balance.WIN_THRESHOLD)
+    const { state, summary } = core.settleOffline(s, 60)
+    expect(summary.shareAfter).toBeGreaterThanOrEqual(config.balance.WIN_THRESHOLD)
+    expect(state.win).toBeNull()
+    expect(state.endOfSlice).toBe(false)
+    expect(state.outbox).toEqual([])
+  })
+
+  it('buys nothing and counts no clicks', () => {
+    const s = playing({ grillMaster: 3, clicks: 12, clickTokens: 1, clickTokenAt: 390 })
+    const { state } = core.settleOffline(s, 20_000)
+    expect(state.owned).toBe(s.owned)
+    expect(state.grillMaster).toBe(3)
+    expect(state.clicks).toBe(12)
+    expect(state.clickTokens).toBe(1)
+    expect(state.clickTokenAt).toBe(390)
+    expect(state.franchiseLevels).toBe(s.franchiseLevels)
+    expect(state.dividendLevels).toBe(s.dividendLevels)
+  })
+
+  it('spawns no event or customer: no boundary is added, and the rival event chain is dropped', () => {
+    const s = playing({ attention: true })
+    const { state } = core.settleOffline(s, 100_000)
+    expect(state.boundaries).toEqual([])
+    expect(state.activeEvent).toBeNull()
+    expect(state.outbox).toEqual([])
+  })
+
+  it('keeps a boundary of another kind and leaves time and pending alone', () => {
+    const s = schedule(playing({ pending: 0.75 }), { at: 9999, kind: 'someLaterKind' })
+    const { state } = core.settleOffline(s, 5000)
+    expect(state.boundaries).toEqual([{ at: 9999, kind: 'someLaterKind' }])
+    expect(state.pending).toBe(0.75)
+    expect(state.time).toBe(400)
+  })
+
+  it('keeps a won location won and counts the credited seconds as time held for dominance', () => {
+    const s = playing({ win: { heldSince: 380, peakShare: 0.96 } })
+    const before = core.dominance.conquer(s)
+    const { state } = core.settleOffline(s, 5000)
+    expect(state.win?.peakShare).toBe(0.96)
+    expect(state.location).toBe(0)
+    const after = core.dominance.conquer(state)
+    expect(after.secondsHeld).toBeCloseTo(before.secondsHeld + 5000, 9)
+    expect(after.dominance).toBeGreaterThanOrEqual(before.dominance)
+    // Only credited seconds count: an absence over the cap adds the cap, no more.
+    const capped = core.dominance.conquer(core.settleOffline(s, CAP_SECONDS * 4).state)
+    expect(capped.secondsHeld).toBeCloseTo(before.secondsHeld + CAP_SECONDS, 6)
+  })
+
+  it('does not touch the win of a state that has none', () => {
+    expect(core.settleOffline(playing(), 5000).state.win).toBeNull()
+  })
+})
+
+describe('settleOffline timed effects (Story 6.1, AC 5)', () => {
+  it('applies a yours event as (duration, multiplier) then 1, and agrees with step', () => {
+    const s = withEvent(playing(), yoursEvent({ endsAt: 430, multiplier: 0.5 }))
+    const base = toNumber(core.derive(deepFreeze({ ...s, activeEvent: null }), ctx).incomePerSecond)
+    const { state } = core.settleOffline(s, 100)
+    // 30 s left at half income, then 70 s at full, all at the offline rate.
+    near(gain(state, s, 'cash'), base * OFFLINE_RATE * (30 * 0.5 + 70))
+    // The reference steps the same event through its eventEnd boundary (attention off, so none restarts).
+    const run = reference.step(s, 100, createRng(7))
+    near(gain(state, s, 'cash'), gain(run, s, 'cash') * OFFLINE_RATE)
+    expect(run.activeEvent).toBeNull()
+  })
+
+  it('limits the segment to the credited seconds when the cap bites', () => {
+    const tuned = createCore(applyOverrides(config, { OFFLINE_CAP_HOURS: 0.01 }))
+    const s0 = deepFreeze({ ...tuned.initialState(7), time: 400, owned: { 'bun-tray': 50 } })
+    const s = withEvent(s0, yoursEvent({ endsAt: 480, multiplier: 0.5 }))
+    const base = toNumber(tuned.derive(s0, ctx).incomePerSecond)
+    const { state, summary } = tuned.settleOffline(s, 1000)
+    expect(summary.creditedSeconds).toBe(36)
+    // 80 s left of the event but only 36 credited: all of it at the multiplier.
+    near(gain(state, s, 'cash'), base * OFFLINE_RATE * 36 * 0.5)
+  })
+
+  it('credits an event that ended before the settle at the plain rate, and one with no time left too', () => {
+    const base = toNumber(core.derive(playing(), ctx).incomePerSecond)
+    const over = withEvent(playing(), yoursEvent({ startedAt: 300, endsAt: 400 }))
+    near(gain(core.settleOffline(over, 100).state, over, 'cash'), base * OFFLINE_RATE * 100)
+  })
+
+  it('a rival event changes no Cash and is dropped; share reads the curve alone', () => {
+    const plain = playing()
+    const s = withEvent(plain, yoursEvent({ target: 'rival', multiplier: 1.5, endsAt: 430 }))
+    const a = core.settleOffline(s, 100)
+    const b = core.settleOffline(plain, 100)
+    near(gain(a.state, s, 'cash'), gain(b.state, plain, 'cash'))
+    expect(a.state.activeEvent).toBeNull()
+    expect(a.state.boundaries).toEqual([])
+    expect(a.summary.shareAfter).toBe(b.summary.shareAfter)
+    expect(a.summary.shareBefore).toBe(b.summary.shareBefore)
+    expect(a.summary.shareAfter).toBeLessThanOrEqual(a.summary.shareBefore)
+  })
+
+  it('keeps shareAfter at or under shareBefore whatever event was running', () => {
+    for (const [target, multiplier] of [
+      ['yours', 0.5],
+      ['yours', 1.5],
+      ['rival', 0.5],
+      ['rival', 1.5],
+    ] as const) {
+      const s = withEvent(playing(), yoursEvent({ target, multiplier }))
+      const { summary } = core.settleOffline(s, 50)
+      expect(summary.shareAfter).toBeLessThanOrEqual(summary.shareBefore)
+    }
+  })
+})
+
+describe('settleOffline summary (Story 6.1, AC 6)', () => {
+  it('carries the eight fields, and the Big ones decode', () => {
+    const s = playing()
+    const { summary } = core.settleOffline(s, 4321)
+    expect(Object.keys(summary).sort()).toEqual(
+      [
+        'awaySeconds',
+        'capped',
+        'cashEarned',
+        'creditedSeconds',
+        'rate',
+        'shareAfter',
+        'shareBefore',
+        'sharesEarned',
+      ].sort(),
+    )
+    expect(summary.awaySeconds).toBe(4321)
+    expect(summary.rate).toBe(OFFLINE_RATE)
+    expect(typeof summary.shareBefore).toBe('number')
+    expect(decodeBig(String(summary.cashEarned))).toBeDefined()
+  })
+
+  it('is a frozen, plain result and leaves the input state untouched', () => {
+    const s = playing()
+    const copy = JSON.stringify(s)
+    const { state, summary } = core.settleOffline(s, 100)
+    expect(JSON.stringify(s)).toBe(copy)
+    expect(Object.isFrozen(state)).toBe(true)
+    expect(Object.isFrozen(summary)).toBe(true)
+    expect(state.revision).toBeGreaterThan(s.revision)
+  })
+
+  it('a zero absence changes no figure', () => {
+    const s = playing()
+    const { state, summary } = core.settleOffline(s, 0)
+    expect(state.cash).toEqual(s.cash)
+    expect(state.shares).toEqual(s.shares)
+    expect(state.arrivedAt).toBe(s.arrivedAt)
+    expect(summary).toMatchObject({ awaySeconds: 0, creditedSeconds: 0, capped: false })
+    expect(toNumber(summary.cashEarned)).toBe(0)
+    expect(summary.shareAfter).toBe(summary.shareBefore)
+  })
+})
+
+describe('settleOffline cost and randomness (Story 6.1, AC 8 and 9)', () => {
+  it('settles an 8 hour absence in well under a second', () => {
+    const s = playing()
+    const start = performance.now()
+    core.settleOffline(s, 8 * 3600)
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
+  it('costs the same for a month as for a minute (no iteration)', () => {
+    const s = playing()
+    const t0 = performance.now()
+    for (let i = 0; i < 200; i++) core.settleOffline(s, 30 * 86_400)
+    expect(performance.now() - t0).toBeLessThan(1000)
+  })
+
+  it('uses no randomness: the rng snapshot is untouched and Math.random is never called', () => {
+    const s = playing({ attention: true })
+    const spy = vi.spyOn(Math, 'random')
+    try {
+      const { state } = core.settleOffline(s, 50_000)
+      expect(state.rng).toBe(s.rng)
+      expect(spy).not.toHaveBeenCalled()
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it('gives the same result every time (deterministic)', () => {
+    const s = playing()
+    expect(core.settleOffline(s, 777)).toEqual(core.settleOffline(s, 777))
+  })
+})
+
+describe('settleOffline bad input (failure paths, ASVS 2.2.1)', () => {
+  it.each([
+    ['NaN', Number.NaN],
+    ['negative', -1],
+    ['negative zero is allowed as zero', -0, true],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['-Infinity', Number.NEGATIVE_INFINITY],
+    ['a string', '10'],
+    ['null', null],
+    ['undefined', undefined],
+    ['a bigint', 5n],
+  ] as const)('%s', (_name, away, ok) => {
+    const call = () => core.settleOffline(playing(), away as unknown as number)
+    if (ok === true) expect(call).not.toThrow()
+    else expect(call).toThrow(StateError)
+  })
+
+  it('refuses an absence the rival clock cannot hold, instead of writing a non-finite arrival time', () => {
+    const s = playing({ arrivedAt: -1.7e308 })
+    expect(() => core.settleOffline(s, 1e308)).toThrow(StateError)
+  })
+
+  it('refuses a state whose location is not in the config rather than guessing', () => {
+    expect(() => core.settleOffline(playing({ region: 9 }), 100)).toThrow(StateError)
+  })
+
+  it('takes a huge finite absence in its stride', () => {
+    const { summary } = core.settleOffline(playing(), 1e12)
+    expect(summary.capped).toBe(true)
+    expect(Number.isFinite(summary.shareAfter)).toBe(true)
+  })
+})
+
+describe('settleOffline on a fresh run', () => {
+  it('earns nothing when nothing is owned, but still moves the rival', () => {
+    const s = core.initialState(3)
+    const { state, summary } = core.settleOffline(s, 3600)
+    expect(toNumber(summary.cashEarned)).toBe(0)
+    expect(state.arrivedAt).toBeCloseTo(-0.1 * 3600, 9)
+  })
+})
