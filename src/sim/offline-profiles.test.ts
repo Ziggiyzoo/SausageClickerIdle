@@ -106,6 +106,42 @@ describe('the profile definitions (AC 1)', () => {
   })
 })
 
+describe('leaving at the first win (driver)', () => {
+  const winning = () => ({ ...earning(), owned: { 'bun-tray': 400, 'condiment-station': 400 } })
+  const driverOn = (atFirstWin: boolean) => {
+    const live = { state: winning() }
+    const profile = { ...PROFILES.active!, absence: { sessionSeconds: 0, awaySeconds: 3600, repeat: false, atFirstWin } }
+    const driver = createDriver(core, live, restoreRng(live.state.rng), profile, createRecorder(core, live, 0), 0)
+    return { live, driver }
+  }
+
+  it('stops a long advance where the win is held, and does not move on before the player leaves', () => {
+    const { live, driver } = driverOn(true)
+    const start = live.state.time
+    expect(driver.nextAbsenceAt()).toBe(Infinity)
+    // Several click slices: a win in the first would be moved on from in the second without the stop.
+    driver.advance(250_000)
+    expect(live.state.win).not.toBeNull()
+    expect(live.state.location).toBe(0)
+    expect(live.state.time).toBeLessThan(start + 250_000)
+    expect(driver.absenceDue()).toBe(true)
+    expect(driver.moveOnAt()).toBeNull()
+    driver.pressMoveOn(true)
+    expect(live.state.location).toBe(0)
+  })
+
+  it('takes the absence once, then moves on and never leaves again', () => {
+    const { live, driver } = driverOn(true)
+    driver.advance(250_000)
+    expect(driver.takeAbsence()).toBeNull()
+    expect(driver.absences()).toHaveLength(1)
+    expect(driver.nextAbsenceAt()).toBe(Infinity)
+    expect(driver.moveOnAt()).not.toBeNull()
+    driver.pressMoveOn(true)
+    expect(live.state.location).toBe(1)
+  })
+})
+
 describe('a mixed run (AC 1, AC 4)', () => {
   let run: RunResult
   beforeAll(() => {
