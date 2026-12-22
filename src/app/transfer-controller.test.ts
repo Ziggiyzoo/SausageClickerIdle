@@ -186,7 +186,7 @@ describe('import', () => {
     expect(JSON.stringify(view)).not.toMatch(/secret|x\.ts/)
   })
 
-  it('a commit that throws is passed to reportError, so Copy diagnostics can hold it (retro 7 action 12)', async () => {
+  it('a commit that throws is passed to reportError', async () => {
     const error = new Error('write blew up')
     const { controller, deps } = setup({ commit: () => Promise.reject(error) })
     controller.importProps().onCheck('x')
@@ -195,6 +195,18 @@ describe('import', () => {
     expect(deps.reportError).toHaveBeenCalledTimes(1)
     expect(deps.reportError).toHaveBeenCalledWith(error)
     expect(controller.importProps().view.stage).toBe('stopped')
+  })
+
+  it('a commit that throws is reported even when drawing the stopped screen throws', async () => {
+    const error = new Error('write blew up')
+    const { controller, deps } = setup({ commit: () => Promise.reject(error) })
+    controller.importProps().onCheck('x')
+    controller.importProps().onConfirm()
+    deps.redraw.mockImplementation(() => {
+      throw new Error('render failed')
+    })
+    await flush()
+    expect(deps.reportError).toHaveBeenCalledWith(error)
   })
 
   it('a commit that fails in the ordinary way reports nothing: its message is the report', async () => {
@@ -235,7 +247,7 @@ describe('leave and unlessBusy', () => {
     expect(deps.redraw).not.toHaveBeenCalled()
   })
 
-  it('a leave whose action throws propagates the error and leaves the screen live (retro 7 action 12)', async () => {
+  it('a leave whose action throws propagates the error and leaves the screen live', async () => {
     const { controller, deps } = setup()
     const boom = new Error('startNewGame failed')
     expect(() =>

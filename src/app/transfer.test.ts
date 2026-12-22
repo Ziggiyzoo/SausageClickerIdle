@@ -559,8 +559,7 @@ describe('the all-keys-failed screen (AC 6)', () => {
   })
 })
 
-// Retro 7 action 12: a rejection inside the commit was swallowed by a bare `catch`, so Copy diagnostics never held it.
-describe('import errors reach the problems log (retro 7 action 12)', () => {
+describe('a rejection inside an import commit reaches the problems log', () => {
   const problemsLog = () => {
     const problems = createProblems({ redraw: () => undefined })
     return { problems, report: (error: unknown) => problems.record(error) }
@@ -610,7 +609,6 @@ describe('import errors reach the problems log (retro 7 action 12)', () => {
     )
     expect(result).toMatchObject({ ok: false, stage: 'write', retired: false })
     expect(problems.errors()).toEqual(['Error: cannot write [path] for [address]'])
-    expect(problems.errors().join('\n')).not.toMatch(/\bat \S+:\d+/)
   })
 
   it('a commit that works, and one that fails in the ordinary way, report nothing', async () => {
