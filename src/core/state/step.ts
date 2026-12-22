@@ -2,6 +2,8 @@ import { add, fromNumber, mul } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import type { Rng } from '../rng/index.ts'
 import { StateError } from './error.ts'
+import { NO_CONTEXT } from './context.ts'
+import type { ContextSource } from './context.ts'
 import { deepFreeze } from './freeze.ts'
 import type { Boundary, Derived, DeriveContext, GameState, WinCheck } from './types.ts'
 
@@ -10,10 +12,6 @@ import type { Boundary, Derived, DeriveContext, GameState, WinCheck } from './ty
 // none earlier than the boundary it handled; step rejects a handler that breaks any of these,
 // because step reads boundaries[0] as the next due one.
 export type BoundaryHandler = (state: GameState, boundary: Boundary, rng: Rng) => GameState
-
-// A constant so derive's memo stays warm across calls. Entitlements do not affect income yet;
-// the story that makes them matter passes the real set into step.
-const STEP_CONTEXT: DeriveContext = { entitlements: new Set() }
 
 export const createStep = (
   config: GameConfig,
@@ -25,13 +23,14 @@ export const createStep = (
   // Runs once at the start of every call, before the first boundary is read, with the live rng. Rival
   // events use it to schedule their first start. It may draw and add boundaries, never move time.
   prepare: (state: GameState, rng: Rng) => GameState = (state) => state,
+  context: ContextSource = NO_CONTEXT,
 ) => {
   const cap = config.balance.MAX_BOUNDARIES_PER_STEP
 
   const advanceTo = (state: GameState, time: number): GameState => {
     const span = time - state.time
     if (span <= 0) return state
-    const d = derive(state, STEP_CONTEXT)
+    const d = derive(state, context())
     const seconds = fromNumber(span)
     // Shares ride the same segments as Cash: their rate changes only where a record is added or a
     // purchase bumps the revision, which are boundaries and actions, so each segment is exact.
@@ -83,7 +82,7 @@ export const createStep = (
         throw new StateError(`handler for "${next.kind}" returned a boundary earlier than the one it handled`)
       if (result.boundaries.some((b, i) => i > 0 && b.at < (result.boundaries[i - 1] as Boundary).at))
         throw new StateError(`handler for "${next.kind}" left boundaries out of order`)
-      current = winCheck(deepFreeze({ ...result, revision: Math.max(result.revision, due.revision + 1) }), STEP_CONTEXT)
+      current = winCheck(deepFreeze({ ...result, revision: Math.max(result.revision, due.revision + 1) }), context())
       fired++
     }
     return deepFreeze({ ...advanceTo(current, end), pending: 0, rng: rng.snapshot() })

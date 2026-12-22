@@ -1,20 +1,22 @@
 import { ZERO } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import type { Rng } from '../rng/index.ts'
+import { NO_CONTEXT } from '../state/context.ts'
+import type { ContextSource } from '../state/context.ts'
 import { deepFreeze } from '../state/freeze.ts'
 import { EVENT_BOUNDARY_KINDS, bumpRevision, emit, schedule } from '../state/state.ts'
 import type { BoundaryHandler } from '../state/step.ts'
 import type { ActiveEvent, Derived, DeriveContext, GameState } from '../state/types.ts'
 
-// Entitlements do not change event duration or impact yet. When one does, the start must derive with
-// the live set (as step's own context, apply's and the runtime's all do today), or it is ignored here.
-const CONTEXT: DeriveContext = { entitlements: new Set() }
-
 // Rival events (GDD "Rival events"). Everything is a boundary: a start draws the type from the
 // `events` stream and schedules its end, an end schedules the next start one gap later. The gap
 // runs from the end of one event to the start of the next, uniform in [0.5, 1.5] x EVENT_INTERVAL
 // (D26), so the mean is EVENT_INTERVAL and one event runs at a time.
-export const createEvents = (config: GameConfig, derive: (state: GameState, ctx: DeriveContext) => Derived) => {
+export const createEvents = (
+  config: GameConfig,
+  derive: (state: GameState, ctx: DeriveContext) => Derived,
+  context: ContextSource = NO_CONTEXT,
+) => {
   const { EVENT_INTERVAL } = config.balance
   const defs = config.events
 
@@ -25,7 +27,7 @@ export const createEvents = (config: GameConfig, derive: (state: GameState, ctx:
     // rescheduled, and `prepare` draws a fresh gap once `attention` returns.
     if (!state.attention || state.activeEvent !== null) return state
     const def = defs[rng.stream('events').int(defs.length)]!
-    const d = derive(state, CONTEXT)
+    const d = derive(state, context())
     // The Tea Urn halves duration and impact. Impact moves the multiplier towards 1 by that factor
     // (x0.5 becomes x0.75, x1.5 becomes x1.25), and both are fixed for the life of the event.
     const active: ActiveEvent = {

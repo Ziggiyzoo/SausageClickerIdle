@@ -1,6 +1,8 @@
 import { ZERO, add, fromNumber, mul, sub } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import type { createRival } from '../rival/index.ts'
+import { NO_CONTEXT } from '../state/context.ts'
+import type { ContextSource } from '../state/context.ts'
 import { StateError } from '../state/error.ts'
 import { deepFreeze } from '../state/freeze.ts'
 import { EVENT_BOUNDARY_KINDS, bumpRevision } from '../state/state.ts'
@@ -9,18 +11,19 @@ import { createClockGuard } from './guard.ts'
 
 export type { OfflineSummary }
 
-const CONTEXT: DeriveContext = { entitlements: new Set() }
-
 // Nothing is bought, won or spawned while away (A-1), so the win check never runs here.
 export const createSettle = (
   config: GameConfig,
   derive: (state: GameState, ctx: DeriveContext) => Derived,
   rival: Pick<ReturnType<typeof createRival>, 'share'>,
+  context: ContextSource = NO_CONTEXT,
 ) => {
   const { RIVAL_OFFLINE_RATE } = config.balance
   const { offersWelcomeBack } = createClockGuard(config)
 
   return (state: GameState, awaySeconds: number): { state: GameState; summary: OfflineSummary } => {
+    // One context for the whole settle, so its before and after figures cannot use different sets.
+    const ctx = context()
     if (typeof awaySeconds !== 'number' || !Number.isFinite(awaySeconds) || awaySeconds < 0)
       throw new StateError(`away seconds must be a finite number >= 0, got ${String(awaySeconds)}`)
 
@@ -31,11 +34,11 @@ export const createSettle = (
     // The boost is for an absence that welcomes the player back: a brief one neither uses nor clears it, so hiding the
     // tab for a few seconds does not waste a claim. `plain` is what the absence would credit without it.
     const boost = quiet.beforeYouGo
-    const plain = boost === null ? derive(quiet, CONTEXT) : derive(deepFreeze({ ...quiet, beforeYouGo: null }), CONTEXT)
-    const lifted = boost === null ? plain : derive(quiet, CONTEXT)
+    const plain = boost === null ? derive(quiet, ctx) : derive(deepFreeze({ ...quiet, beforeYouGo: null }), ctx)
+    const lifted = boost === null ? plain : derive(quiet, ctx)
     const spent = boost !== null && offersWelcomeBack(Math.min(awaySeconds, lifted.offlineCapSeconds))
     const d = spent ? lifted : plain
-    const shareBefore = rival.share(quiet, CONTEXT)
+    const shareBefore = rival.share(quiet, ctx)
 
     // The running event keeps running: no time was missed, so there is nothing to drop it for.
     if (awaySeconds === 0)
@@ -100,7 +103,7 @@ export const createSettle = (
       capped: awaySeconds > d.offlineCapSeconds,
       rate: d.offlineRate,
       shareBefore,
-      shareAfter: rival.share(settled, CONTEXT),
+      shareAfter: rival.share(settled, ctx),
       boostCashEarned,
     })
     // A later worthwhile absence replaces a claimed record because time away reopens the cooldown.

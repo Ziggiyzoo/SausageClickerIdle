@@ -4,7 +4,6 @@ import { MAX_BATCH, SIGNATURE_ITEM_IDS, applyOverrides, createCore } from '../co
 import type { Core, GameState } from '../core/index.ts'
 import type { FormulaCount } from './types.ts'
 
-const CTX = { entitlements: new Set<string>() }
 const count = (hits: number, of: number): FormulaCount => ({ count: hits, of })
 
 // Level 1000 is out of reach in a one-hour run (R-02), so the signature effects cannot be played.
@@ -32,14 +31,15 @@ const signatureEffects = (core: Core): FormulaCount => {
   const base = core.initialState(1)
   const owned = Object.fromEntries(SIGNATURE_ITEM_IDS.map((id) => [id, huge]))
   const state: GameState = { ...base, owned, grillMaster: huge }
-  const real = core.derive(state, CTX)
+  const ctx = core.context()
+  const real = core.derive(state, ctx)
   let hits = 0
   for (const probe of SIGNATURE_PROBES) {
     // Not exercised, rather than a throw: a trimmed config (a missing signature item), or a key whose
     // range excludes NEUTRAL, makes the switched-off config invalid.
     let without
     try {
-      without = createCore(applyOverrides(core.config, { [probe.key]: NEUTRAL })).derive(state, CTX)
+      without = createCore(applyOverrides(core.config, { [probe.key]: NEUTRAL })).derive(state, ctx)
     } catch {
       continue
     }
