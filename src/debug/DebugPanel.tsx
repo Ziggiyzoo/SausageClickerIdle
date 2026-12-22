@@ -227,7 +227,7 @@ export function DebugPanel({ hooks, store, items, bands }: Props) {
                 </option>
               ))}
             </select>
-            <button type="submit" disabled={band === ''} style={control}>
+            <button type="submit" disabled={band === ''} aria-describedby={`${id}-bb`} style={control}>
               Claim
             </button>
             <button

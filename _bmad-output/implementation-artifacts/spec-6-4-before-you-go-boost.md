@@ -5,7 +5,7 @@ created: '2026-12-22'
 baseline_commit: 'c68c2dd744ac3373d7c9f5722ece6d73f1c7f13d'
 status: 'in-review'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -66,7 +66,7 @@ context: []
 ## Implementation Notes
 
 Owner-to-confirm assumptions (the epic is silent; simplest reading taken):
-1. The rate raise is additive (`OFFLINE_RATE + BEFORE_YOU_GO_RATE * CAP * f`), as the epic words it, not 1.25x. At the shipped values the top band gives 0.7 and 12 h. Nothing caps the rate at 1.
+1. The rate raise is additive (`OFFLINE_RATE + BEFORE_YOU_GO_RATE * CAP * f`), as the epic words it, not 1.25x. At the shipped values the top band gives 0.7 and 11.2 h (40320 s). Nothing caps the rate at 1.
 2. An absence that credits less than `WELCOME_BACK_MIN_SECONDS` neither uses nor clears the boost, so a brief tab-hide does not waste a claim.
 3. Move on keeps the pending boost: D16 clears timed in-play boosts, and this one lasts until the next return, like the cooldown it paid for.
 4. A second claim before leaving reports `claimed`; the cooldown and the pending boost are checked after the band, in the order unknown, claimed, cooldown.
@@ -76,6 +76,8 @@ Owner-to-confirm assumptions (the epic is silent; simplest reading taken):
 8. The debug panel reuses its Band select for a Boost button; the hook marks the run `debugUsed` only when it pays.
 9. The boost also raises the Shares credited (they follow the same `offlineRate` and cap, Story 6.1), and an x2 claim pays on the boosted `cashEarned`, so the two stack: a boosted absence then an x2 pays about `(0.7/0.5) * (1 + 0.8)` of a plain absence at the top band. The epic says only "the next absence uses a cap raised ... and a rate raised"; the owner confirms both effects.
 10. `epic-6-context.md` was not compiled: the epic, GDD and architecture were read directly (as in 6.3).
+
+Resolved after review: items 1 (additive, `epics.md` Story 6.4 AC 2 and GDD D18 say the rate is "raised by" the scaled amount), 4's order of refusals, 6 and 7 (the epic's harness AC and OD1) and 10 are confirmed by the documents. Still owner-to-confirm: 2 and 3 (also the matching `epics.md` and GDD lines, marked as assumptions), and 9 (the stack).
 
 ## Spec Change Log
 

@@ -964,7 +964,7 @@ So that I always have a clear goal and progress at my own pace.
 **Given** `apply({type:'moveOn'})` on a won location
 **When** it runs
 **Then** the next location loads, the rival timer resets to `t = 0`, and Cash, items and Grill Master reset
-**And** the active rival event, active customer, timed boosts and click tokens are cleared, while counters, achievements, the mini-game cooldown and an unclaimed welcome-back record are kept (D16)
+**And** the active rival event, active customer, timed boosts and click tokens are cleared, while counters, achievements, the mini-game cooldown, a waiting before-you-go boost (Story 6.4 assumption, pending owner confirmation) and an unclaimed welcome-back record are kept (D16)
 **And** `moveOn` on a location not yet won is rejected
 **And** tier-up item persistence is a Phase 2 concern, because Phase 1 has no tier-up
 
@@ -1522,10 +1522,10 @@ So that a long break is more rewarding.
 **And** the added earnings (`boostCashEarned` on the next settle's summary) are asserted from the returned state in tests
 **And** the `mixed` profile's use of the boost, with the added earnings in the report, is met in Story 6.6, where that profile is built (owner decision OD1, 2026-12-22)
 
-**Given** a boost waiting and an absence that credits less than `WELCOME_BACK_MIN_SECONDS`
+**Given** a boost waiting and an absence that credits less than `WELCOME_BACK_MIN_SECONDS` (assumption of Story 6.4, pending owner confirmation, not an owner-agreed criterion)
 **When** the settle runs
 **Then** the boost is neither used nor cleared (a brief tab-hide does not waste it)
-**And** Move on keeps a waiting boost, as it keeps the cooldown (D16)
+**And** Move on keeps a waiting boost, as it keeps the cooldown (D16; assumption, pending owner confirmation)
 
 ### Story 6.5: Night Shift purchase ⚖
 

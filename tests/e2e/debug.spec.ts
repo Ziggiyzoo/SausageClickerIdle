@@ -111,6 +111,7 @@ test('the before-you-go boost is claimed with a panel band, once, and the next a
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
   await expect(page.getByRole('button', { name: 'Boost' })).toHaveAccessibleDescription(/next absence/)
+  await expect(page.getByRole('button', { name: 'Claim', exact: true })).toHaveAccessibleDescription(/welcome-back x2/)
   await page.getByLabel('Band').selectOption('perfect')
   await page.getByRole('button', { name: 'Boost' }).click()
   await expect(page.getByRole('status')).toHaveText('Claimed the before-you-go boost with the perfect band.')
@@ -121,10 +122,8 @@ test('the before-you-go boost is claimed with a panel band, once, and the next a
   )
   await page.getByRole('radio', { name: 'Offline' }).check()
   await page.getByLabel('Seconds').fill('100000')
-  // OFFLINE_CAP_HOURS 8 plus BEFORE_YOU_GO_CAP_HOURS 4 x MINIGAME_REWARD_CAP 0.8 x the perfect fraction 1: 11.2 hours.
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Skipped 100000 seconds offline; the cap credited 40320 seconds.')
-  // Used once: the next absence is back at 8 hours.
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Skipped 100000 seconds offline; the cap credited 28800 seconds.')
 })
