@@ -150,6 +150,9 @@ For each story, run `/bmad-build`, then `/bmad-code-review`. Add this to each bu
 Definition of done: unit tests pass; `npm run sim` passes for balance-affecting changes; end-to-end tests pass for UI stories. Comments sparse: decisions, traps and non-obvious constraints only.
 ```
 
+To run a whole epic unattended with fresh-context subagents, use the prompt in
+[epic-orchestrator-prompt.md](epic-orchestrator-prompt.md).
+
 ---
 
 ## 7. Starting a later phase
