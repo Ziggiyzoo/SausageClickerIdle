@@ -44,6 +44,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       conquered: GameState['conquered']
       dividendLevels: GameState['dividendLevels']
       franchiseLevels: GameState['franchiseLevels']
+      beforeYouGo: GameState['beforeYouGo']
       region: number
       location: number
       result: Derived
@@ -65,6 +66,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       hit.conquered === state.conquered &&
       hit.dividendLevels === state.dividendLevels &&
       hit.franchiseLevels === state.franchiseLevels &&
+      hit.beforeYouGo === state.beforeYouGo &&
       hit.region === state.region &&
       hit.location === state.location
     )
@@ -111,6 +113,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     const hook = hooks.counterStrength === undefined ? 1 : hooks.counterStrength(state)
     if (!Number.isFinite(hook) || hook <= 0)
       throw new StateError(`the counterStrength hook must return a positive finite number, got ${String(hook)}`)
+    // D18
+    const boost = state.beforeYouGo === null ? 0 : config.balance.MINIGAME_REWARD_CAP * state.beforeYouGo.fraction
     // Timed effects on the click cap join in a later epic; until then the cap is unscaled.
     const result = deepFreeze({
       incomePerSecond,
@@ -127,8 +131,9 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       eventDurationMultiplier: sig.eventDurationMultiplier,
       eventImpactMultiplier: sig.eventImpactMultiplier,
       counterStrength: config.balance.COUNTER_STRENGTH_BASE * sig.counterStrength * hook,
-      offlineRate: config.balance.OFFLINE_RATE,
-      offlineCapSeconds: config.balance.OFFLINE_CAP_HOURS * SECONDS_PER_HOUR,
+      offlineRate: config.balance.OFFLINE_RATE + config.balance.BEFORE_YOU_GO_RATE * boost,
+      offlineCapSeconds:
+        (config.balance.OFFLINE_CAP_HOURS + config.balance.BEFORE_YOU_GO_CAP_HOURS * boost) * SECONDS_PER_HOUR,
       itemCosts,
     })
     cache.set(ctx.entitlements, {
@@ -140,6 +145,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       conquered: state.conquered,
       dividendLevels: state.dividendLevels,
       franchiseLevels: state.franchiseLevels,
+      beforeYouGo: state.beforeYouGo,
       region: state.region,
       location: state.location,
       result,

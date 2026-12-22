@@ -110,6 +110,7 @@ export const createCore = (
   })
   const rival = createRival(config, derive)
   const dominance = createDominance(config)
+  const bands = createBands(config)
   const winCheck = createWinCheck(config, rival, dominance.conquer)
   const events = createEvents(config, derive)
   const { apply, applyResult, buyable } = createApply(config, derive, winCheck, dominance.conquer)
@@ -128,15 +129,22 @@ export const createCore = (
     checkWin: (state: GameState) => winCheck(state, { entitlements: new Set() }),
     settleOffline: createSettle(config, derive, rival),
     clockGuard: createClockGuard(config),
-    bands: createBands(config),
+    bands,
     // A restored cooldown that is not a finite time would never block (NaN) or block for good (Infinity or a far
     // future), so it is reset or capped to what a claim could have set.
     normalizeLoaded: (state: GameState) => {
       const latest = state.time + config.balance.MINIGAME_COOLDOWN
       const ready = Number.isFinite(state.minigameReadyAt) ? Math.min(state.minigameReadyAt, latest) : 0
-      return state.welcomeBack === null && ready === state.minigameReadyAt
+      const boost = state.beforeYouGo
+      const boostOk =
+        boost === null ||
+        (typeof boost === 'object' &&
+          !Array.isArray(boost) &&
+          bands.fractionOf(boost.band) !== undefined &&
+          bands.fractionOf(boost.band) === boost.fraction)
+      return state.welcomeBack === null && ready === state.minigameReadyAt && boostOk
         ? state
-        : deepFreeze({ ...state, welcomeBack: null, minigameReadyAt: ready })
+        : deepFreeze({ ...state, welcomeBack: null, minigameReadyAt: ready, beforeYouGo: boostOk ? boost : null })
     },
   })
 }

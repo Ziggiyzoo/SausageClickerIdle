@@ -42,6 +42,9 @@ export type DebugHooks = {
   skip(seconds: number, mode?: 'full' | 'offline'): OfflineSummary | undefined
   // Claims the pending welcome-back x2 with a band the caller picks: Throws and leaves the run unmarked when the core refuses.
   claimWelcomeBack(band: string): void
+  // Claims the before-you-go boost for the next absence with a band the caller picks. Throws, leaving the run unmarked,
+  // when the core refuses (a boost already waiting, or the shared cooldown running).
+  claimBeforeYouGo(band: string): void
   grantCash(amount: Big): void
   // An item id from config, or Grill Master's id.
   setLevel(id: string, level: number): void
@@ -60,6 +63,11 @@ const CLAIM_REFUSALS: Readonly<Record<string, string>> = {
   noOffer: 'no welcome-back offer is pending',
   claimed: 'the offer is already claimed',
   cooldown: 'the mini-game cooldown is running',
+}
+const BOOST_REFUSALS: Readonly<Record<string, string>> = {
+  unknown: CLAIM_REFUSALS.unknown!,
+  claimed: 'a before-you-go boost is already waiting for the next absence',
+  cooldown: CLAIM_REFUSALS.cooldown!,
 }
 
 export type Runtime = Store & {
@@ -332,6 +340,26 @@ export const createRuntime = ({
   }
   const marked = (next: GameState): GameState => deepFreeze({ ...next, debugUsed: true, revision: next.revision + 1 })
 
+  const claim = (
+    type: 'claimWelcomeBack' | 'claimBeforeYouGo',
+    band: string,
+    refusals: Readonly<Record<string, string>>,
+  ): void => {
+    if (!running) throw new Error('debug hooks need a running runtime (it is stopped or has failed)')
+    const now = readClock()
+    let refusal: string | undefined
+    try {
+      catchUp(now, 'exact')
+      finishPending()
+      const tried = core.applyResult(state, { type, band })
+      if (tried.result === 'ok') guarded(() => marked(tried.state))
+      else refusal = refusals[tried.result] ?? `refused (${tried.result})`
+    } finally {
+      settle(now, true)
+    }
+    if (refusal !== undefined) throw new Error(`Cannot claim: ${refusal}`)
+  }
+
   const debugHooks: DebugHooks = {
     marker: DEBUG_HOOKS_MARKER,
     skip: (seconds, mode = 'full') => {
@@ -349,21 +377,8 @@ export const createRuntime = ({
       })
       return summary
     },
-    claimWelcomeBack: (band) => {
-      if (!running) throw new Error('debug hooks need a running runtime (it is stopped or has failed)')
-      const now = readClock()
-      let refusal: string | undefined
-      try {
-        catchUp(now, 'exact')
-        finishPending()
-        const tried = core.applyResult(state, { type: 'claimWelcomeBack', band })
-        if (tried.result === 'ok') guarded(() => marked(tried.state))
-        else refusal = CLAIM_REFUSALS[tried.result] ?? `refused (${tried.result})`
-      } finally {
-        settle(now, true)
-      }
-      if (refusal !== undefined) throw new Error(`Cannot claim: ${refusal}`)
-    },
+    claimWelcomeBack: (band) => claim('claimWelcomeBack', band, CLAIM_REFUSALS),
+    claimBeforeYouGo: (band) => claim('claimBeforeYouGo', band, BOOST_REFUSALS),
     grantCash: (amount) => {
       if (!isFinite(amount) || lt(amount, fromNumber(0)))
         throw new RangeError('grantCash needs a finite amount, 0 or more')

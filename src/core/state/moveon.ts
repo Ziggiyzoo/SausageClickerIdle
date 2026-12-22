@@ -10,10 +10,11 @@ export type MoveOnResult = 'ok' | 'notWon' | 'noNext'
 
 // What Move on clears and keeps is decision D16 (GDD "Prestige and Reset Mechanics"): Cash, items
 // and Grill Master reset, as do the in-flight effects of the old location; counters, achievements,
-// the mini-game cooldown and the welcome-back record stay.
+// the mini-game cooldown, a waiting before-you-go boost (Story 6.4 assumption, pending owner confirmation) and the
+// welcome-back record stay.
 // Trap: `boundaries` keeps every kind but the rival event's, which are dropped with the event
 // itself (the next step schedules a fresh gap). Later customer and boost boundary kinds must drop
-// their own here, and the mini-game cooldown must not be among them.
+// their own here, and the mini-game cooldown and a waiting before-you-go boost must not be among them.
 export const createMoveOn = (
   config: GameConfig,
   conquer: (state: GameState) => Conquered,

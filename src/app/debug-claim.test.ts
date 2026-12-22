@@ -8,7 +8,8 @@ import { createRuntime } from '../runtime/index.ts'
 
 const config = tinyConfig()
 const core = createCore(config)
-const { MINIGAME_REWARD_CAP, OFFLINE_CAP_HOURS, WELCOME_BACK_MIN_SECONDS } = config.balance
+const { BEFORE_YOU_GO_RATE, MINIGAME_REWARD_CAP, OFFLINE_CAP_HOURS, OFFLINE_RATE, WELCOME_BACK_MIN_SECONDS } =
+  config.balance
 
 const setup = () => {
   const platform = createMemoryPlatform()
@@ -95,5 +96,62 @@ describe('debug claimWelcomeBack(band)', () => {
     expect(() => hooks.claimWelcomeBack('ok')).toThrow(/cooldown/)
     runtime.stop()
     expect(() => hooks.claimWelcomeBack('ok')).toThrow(/running runtime/)
+  })
+})
+
+const claimable = () => {
+  const runtime = createRuntime({
+    core,
+    platform: createMemoryPlatform(),
+    seed: 1,
+    state: { ...core.initialState(1), owned: { 'bun-tray': 20 } },
+    reportError: vi.fn(),
+  })
+  runtime.start()
+  return runtime
+}
+
+describe('debug claimBeforeYouGo(band)', () => {
+  it('stores the boost, marks the run debug-used, and the next offline skip uses it once', () => {
+    const runtime = claimable()
+    const hooks = runtime.debugHooks!
+    expect(runtime.getSnapshot().state.debugUsed).toBe(false)
+    hooks.claimBeforeYouGo('perfect')
+    const claimed = runtime.getSnapshot().state
+    expect(claimed.beforeYouGo).toEqual({ band: 'perfect', fraction: 1 })
+    expect(claimed.debugUsed).toBe(true)
+    const summary = hooks.skip(3600, 'offline')!
+    expect(summary.rate).toBeCloseTo(OFFLINE_RATE + BEFORE_YOU_GO_RATE * MINIGAME_REWARD_CAP, 12)
+    expect(toNumber(summary.boostCashEarned)).toBeGreaterThan(0)
+    expect(runtime.getSnapshot().state.beforeYouGo).toBeNull()
+  })
+
+  it('refuses a bad band and a second claim with the reason, leaving the run unmarked', () => {
+    const runtime = claimable()
+    const hooks = runtime.debugHooks!
+    expect(() => hooks.claimBeforeYouGo('great')).toThrow(/band/)
+    expect(runtime.getSnapshot().state.debugUsed).toBe(false)
+    hooks.claimBeforeYouGo('ok')
+    expect(() => hooks.claimBeforeYouGo('ok')).toThrow(/already waiting/)
+    expect(runtime.getSnapshot().state.beforeYouGo!.band).toBe('ok')
+  })
+
+  it('shares the cooldown with the welcome-back x2, both ways', () => {
+    const runtime = claimable()
+    const hooks = runtime.debugHooks!
+    hooks.skip(3600, 'offline')
+    hooks.claimWelcomeBack('good')
+    expect(() => hooks.claimBeforeYouGo('good')).toThrow(/cooldown/)
+    const other = claimable()
+    other.debugHooks!.skip(3600, 'offline')
+    other.debugHooks!.claimBeforeYouGo('good')
+    expect(() => other.debugHooks!.claimWelcomeBack('good')).toThrow(/cooldown/)
+    expect(other.getSnapshot().state.welcomeBack!.claimed).toBe(false)
+  })
+
+  it('refuses on a stopped runtime', () => {
+    const runtime = claimable()
+    runtime.stop()
+    expect(() => runtime.debugHooks!.claimBeforeYouGo('ok')).toThrow(/running runtime/)
   })
 })

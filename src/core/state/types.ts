@@ -63,6 +63,9 @@ export type OfflineSummary = {
   readonly rate: number
   readonly shareBefore: number
   readonly shareAfter: number
+  // The Cash the before-you-go boost added to `cashEarned` (0 when none applied), so a screen and the harness can
+  // show what it was worth.
+  readonly boostCashEarned: Big
 }
 
 // The pending welcome-back record (Story 6.3): the last absence that credited enough to welcome the player back, and
@@ -72,6 +75,9 @@ export type WelcomeBack = {
   readonly claimed: boolean
   readonly bonus: Big | null
 }
+
+// Saved, because the player closes the tab to leave.
+export type BeforeYouGo = { readonly band: string; readonly fraction: number }
 
 export type WinCheck = (state: GameState, ctx: DeriveContext) => GameState
 
@@ -127,6 +133,8 @@ export type GameState = {
   // Simulation time at which the shared mini-game cooldown ends (one for the x2 claim and the before-you-go boost,
   // owner decision OD5). Time away counts towards it. Saved.
   readonly minigameReadyAt: number
+  // Move on keeps it (D16, pending owner confirmation). Saved, because the player closes the tab to leave.
+  readonly beforeYouGo: BeforeYouGo | null
   // null when no rival event is running. Read by derive (your income) and core.rival (the rival's),
   // so it is part of derive's memo key. Not saved.
   readonly activeEvent: ActiveEvent | null
