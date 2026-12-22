@@ -84,7 +84,6 @@ export type Core = {
   readonly checkWin: (state: GameState) => GameState
   // `awaySeconds` has already passed the clock guard.
   readonly settleOffline: ReturnType<typeof createSettle>
-  // The wall-clock rules of architecture 7.2 and 8.3, pure: the runtime reads the clock and holds highWater.
   readonly clockGuard: ReturnType<typeof createClockGuard>
 }
 

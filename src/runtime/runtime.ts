@@ -229,9 +229,8 @@ export const createRuntime = ({
     if (summary !== undefined && core.clockGuard.offersWelcomeBack(summary.creditedSeconds)) offers.push(summary)
   }
 
-  // Every path that moves time (frame, timer, action, hide, pagehide) comes through here, so highWater moves with
-  // each wake-up and an open tab never looks away, however long it has been hidden. Only a wall gap above
-  // BACKGROUND_MAX_GAP_SECONDS is an absence; anything within it is stepped at full rate on the monotonic clock.
+  // Only a wall gap above BACKGROUND_MAX_GAP_SECONDS is an absence; anything within it is stepped at full rate on
+  // the monotonic clock. A hidden tab therefore never looks away only while its wakes arrive within that limit.
   // highWater moves after the settle succeeds, so a failed settle does not swallow the absence.
   const catchUp = (now: number, mode: 'ticks' | 'exact') => {
     // Before the first start of a loaded game its gap since highWater belongs to start(); moving highWater here
@@ -246,7 +245,8 @@ export const createRuntime = ({
   const wake = () => {
     const now = readClock()
     catchUp(now, 'ticks')
-    settle(now, false)
+    // A welcome-back listener must read the credited state, not the one the publish throttle held back.
+    settle(now, offers.length > 0)
   }
 
   // pagehide and hidden stamp highWater (architecture 7.2); the save that goes with it is Epic 7's.
@@ -371,8 +371,9 @@ export const createRuntime = ({
     getHighWater: () => highWater,
     start: () => {
       if (running) return
-      // Read first so a bad clock leaves nothing to unwind.
+      // Both clocks are read before anything is subscribed or scheduled, so a bad clock leaves nothing to unwind.
       lastWake = readClock()
+      const reading = core.clockGuard.read(highWater, clock.wallNow())
       // The page may already be hidden (a tab opened in the background), and then no onHidden will come.
       hidden = lifecycle.isHidden()
       running = true
@@ -400,9 +401,6 @@ export const createRuntime = ({
       if (hidden) timerHandle = timers.after(HIDDEN_WAKE_MS, onTimer)
       else frameHandle = frames.request(onFrame)
       guarded(() => core.apply(state, { type: 'setAttention', on: !hidden }))
-      // A loaded game's gap since its highWater is always an absence, whatever its length; a restart
-      // only stamps highWater, dropping the stopped gap as it drops the monotonic one.
-      const reading = core.clockGuard.read(highWater, clock.wallNow())
       if (pendingLoad && reading.wallGapSeconds > 0) settleAway(reading.wallGapSeconds, lastWake)
       pendingLoad = false
       highWater = reading.highWater

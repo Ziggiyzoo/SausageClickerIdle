@@ -306,6 +306,29 @@ describe('structure rules', () => {
   })
 })
 
+describe('clock guard keys', () => {
+  const withBalance = (patch: Record<string, number>) => {
+    const c = tinyConfig()
+    return { ...c, balance: { ...c.balance, ...patch } }
+  }
+
+  it('rejects a jump bound shorter than the away limit, which would make every absence a bad clock', () => {
+    // 1 day is 86400 s, so a 100000 s away limit can never be reached.
+    const c = withBalance({ BACKGROUND_MAX_GAP_SECONDS: 100_000, CLOCK_JUMP_MAX_DAYS: 1 })
+    expect(failure(c).path).toBe('balance.CLOCK_JUMP_MAX_DAYS')
+  })
+
+  it('accepts a jump bound just above the away limit', () => {
+    expect(() => createCore(withBalance({ BACKGROUND_MAX_GAP_SECONDS: 86_399, CLOCK_JUMP_MAX_DAYS: 1 }))).not.toThrow()
+  })
+
+  it('rejects a jump bound a century or more ahead, which would defeat the bound', () => {
+    expect(failure(withBalance({ CLOCK_JUMP_MAX_DAYS: 1e9 })).path).toBe('balance.CLOCK_JUMP_MAX_DAYS')
+    expect(() => createCore(withBalance({ CLOCK_JUMP_MAX_DAYS: 36_500 }))).not.toThrow()
+    expect(failure(withBalance({ CLOCK_JUMP_MAX_DAYS: 36_501 })).path).toBe('balance.CLOCK_JUMP_MAX_DAYS')
+  })
+})
+
 describe('required loop keys', () => {
   it('exposes the five runtime keys', () => {
     const b = createCore(tinyConfig()).config.balance

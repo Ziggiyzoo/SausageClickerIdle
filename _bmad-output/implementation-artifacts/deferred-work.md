@@ -1,7 +1,7 @@
 ## Deferred from: Story 6.2 (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-2-away-detection-hidden-tabs-and-the-clock-guard.md`
-  summary: The save load must pass the save's `highWater` to `createRuntime({ highWater })` (the first start then settles the gap since it, whatever its length), validate it before (a non-finite value throws), and write `runtime.getHighWater()` (null only if no finite wall reading was ever seen; store the loader's choice for that) into the envelope on autosave, hidden and `pagehide`; range-check it as well (the runtime only refuses a non-finite one). The core and runtime sides are built and unit-tested; no save exists yet (owner decision OD3).
+  summary: The save load must pass the save's `highWater` to `createRuntime({ highWater })`; the first start then settles the gap since it, whatever its length. It must validate `highWater` first: the runtime throws `RangeError` for a non-finite one and does not range-check it, and `clockGuard.read` throws `StateError` for the same fault, so settle one error type and reject negative or absurdly far-future values in the loader. It must also write `runtime.getHighWater()` into the envelope on autosave, hidden and `pagehide` (null only if no finite wall reading was ever seen; the loader chooses what to store then). The core and runtime sides are built and unit-tested; no save exists yet (owner decision OD3).
   evidence: Story 6.2 criterion "a load of a saved game settles the gap since highWater"; the runtime stamps `highWater` on hidden and `pagehide` but there is no autosave to write it to.
   owner: story 7.2
 - source_spec: same
@@ -13,9 +13,30 @@
   evidence: Story 6.2 review (edge-case and blind hunters); `wakeup.test.ts` pins the current behaviour.
   owner: owner decision
 - source_spec: same
+  summary: A wall clock set back and then corrected double-counts: while it reads behind `highWater`, play steps at full rate and `highWater` stays put, so when the clock is corrected the whole interval since the stale `highWater` is an absence and is settled again at the offline rate on top of what was earned live. Suggested fix: track the monotonic seconds stepped since `highWater` last moved and subtract them from the wall gap before `isAway`.
+  evidence: Story 6.2 review (finding 1); `wakeup.test.ts` "resumes offline credit once the wall clock passes highWater again" pins the current behaviour.
+  owner: owner decision
+- source_spec: same
   summary: A wall clock moved back before a long sleep gives wall gap 0, so the wake-up steps the whole monotonic gap at full rate (architecture 7.2 table: within the limit means running). Where the browser's monotonic clock keeps counting through sleep, that earns an absence at 100% instead of the offline rate. The guard stops the wall clock minting credit, not the monotonic one. Consider settling a monotonic gap above the limit offline too when the wall gap is refused.
   evidence: Story 6.2 review (edge-case hunter); the architecture accepts live play on the monotonic clock (7.1, 8.3), and browsers differ on whether `performance.now` advances in sleep.
   owner: owner decision
+- source_spec: same
+  summary: Three runtime behaviours are not pinned by a unit test: removing `accMs = 0` in `settleAway`; the debug skip passing `lastWake` rather than `lastWake + 1000` to `settleAway`; `pagehide` calling the wake path rather than only stamping. The debug panel's mode wiring is covered by e2e only.
+  evidence: Story 6.2 review (finding 10).
+  owner: story 6.3
+- source_spec: same
+  summary: `dispatch` and the debug changes on a stopped or halted runtime still go through `catchUp`, so a long wall gap is settled offline, which contradicts "a restart drops the stopped gap"; after a failed settle a restart moves `highWater` and drops that absence. Either refuse `dispatch` when the runtime is not running, or record it as a consequence of the spec's assumption 4.
+  evidence: Story 6.2 review (finding 12).
+  owner: story 7.2
+- source_spec: same
+  summary: The debug panel's offline skip message says "Skipped N seconds offline" even when `OFFLINE_CAP_HOURS` clipped the credit. Show the credited seconds, or a "capped" note; needs the skip to return the summary.
+  evidence: Story 6.2 review (finding 13, optional).
+  owner: story 6.3
+
+- source_spec: same
+  summary: A property test in `src/core/offline/settle.test.ts` (the "never raises share ... (A-1, property)" block near line 199) failed once in a full `make unit` run during the Story 6.2 fixes and passed on eight isolated reruns; the failing counterexample was not captured. `settle.ts` is unchanged by 6.2. Treat as a flake: TEA test review to read it, pin the counterexample and fix the test or the settle.
+  evidence: Story 6.2 resolve run; one failure in `make unit`, none in isolation.
+  owner: epic 6
 
 ## Deferred from: Story 6.1 (2026-12-22)
 

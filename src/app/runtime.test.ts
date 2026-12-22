@@ -82,8 +82,7 @@ describe('runtime frame loop', () => {
     expect(dts()).toHaveLength(1)
   })
 
-  // Since Story 6.2 the clock guard reads the wall clock on every wake; what stays true is that an edit the guard
-  // refuses (backwards, or past CLOCK_JUMP_MAX_DAYS) moves nothing, and live stepping never uses it.
+  // The guard refuses these edits (backwards, or past CLOCK_JUMP_MAX_DAYS), and live stepping never uses the wall clock.
   it('does not move when the wall clock is edited', () => {
     const { platform, runtime, frame, dts } = setup()
     const before = runtime.getSnapshot()

@@ -3,7 +3,7 @@
 import fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 import { ZERO, toNumber } from '../core/big/index.ts'
-import { createCore, restoreRng } from '../core/index.ts'
+import { createCore } from '../core/index.ts'
 import type { GameEvent, GameState, OfflineSummary } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { deepFreeze } from '../core/state/freeze.ts'
@@ -52,7 +52,6 @@ const setup = (options: Options = {}) => {
   const events: GameEvent[] = []
   runtime.onEvents((batch) => events.push(...batch))
   if (options.start !== false) runtime.start()
-  // One wake as the browser delivers it: a frame when visible, the 1 s timer when hidden.
   const wake = (seconds: number) => {
     platform.clock.advance(seconds * SECOND)
     if (platform.timers.pending() > 0) platform.timers.fire()
@@ -99,7 +98,7 @@ describe('wake-up above the limit settles offline (AC 2)', () => {
     const before = runtime.getSnapshot().state
     wake(BACKGROUND_MAX_GAP_SECONDS + 1)
     const after = runtime.getSnapshot().state
-    // The settle does not move sim time, and the monotonic gap is not stepped as well (architecture 7.1).
+    // The monotonic gap is not stepped as well as settled (architecture 7.1).
     expect(after.time).toBe(before.time)
     expect(cashOf(after) - cashOf(before)).toBeCloseTo(
       incomeOf(before) * OFFLINE_RATE * (BACKGROUND_MAX_GAP_SECONDS + 1),
@@ -214,18 +213,20 @@ describe('wake-up above the limit settles offline (AC 2)', () => {
       },
     }
     const { runtime, wake, platform, reportError } = setup({ core: failing as unknown as RuntimeDeps['core'] })
+    const rngBefore = runtime.getSnapshot().state.rng
     expect(() => wake(600)).toThrow('settle failed')
     expect(platform.frames.pending()).toBe(0)
     expect(platform.timers.pending()).toBe(0)
     expect(reportError).not.toHaveBeenCalled()
-    expect(restoreRng(runtime.getSnapshot().state.rng)).toBeDefined()
+    // The settle takes no rng, so a failed one must leave the saved streams exactly as they were.
+    expect(runtime.getSnapshot().state.rng).toEqual(rngBefore)
     // A failed settle must not swallow the absence it failed on.
     expect(runtime.getHighWater()).toBe(T0)
   })
 })
 
 describe('load of a saved game settles the gap since highWater (AC 3)', () => {
-  it('settles an hour away on start, at the offline rate', () => {
+  it('settles an hour away on start, at the offline rate (P0-24)', () => {
     const { runtime, offered } = setup({ highWater: T0 - HOUR_S * SECOND })
     const fresh = earning()
     expect(cashOf(runtime.getSnapshot().state) - cashOf(fresh)).toBeCloseTo(incomeOf(fresh) * OFFLINE_RATE * HOUR_S, 3)
@@ -272,13 +273,29 @@ describe('load of a saved game settles the gap since highWater (AC 3)', () => {
     expect(offered[0]!.awaySeconds).toBe(301)
   })
 
-  it('refuses a highWater that is not a finite number', () => {
-    expect(() => setup({ highWater: Number.NaN })).toThrow(/highWater/)
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'refuses a highWater of %s when the runtime is created, before any start',
+    (bad) => {
+      const platform = createMemoryPlatform()
+      expect(() =>
+        createRuntime({ core, platform, seed: 1, state: earning(), highWater: bad, reportError: vi.fn() }),
+      ).toThrow(RangeError)
+    },
+  )
+
+  it('settles a loaded game that starts in a hidden tab once, on the 1 s timer, with attention off (AC 3)', () => {
+    const { runtime, platform, offered } = setup({ highWater: T0 - HOUR_S * SECOND, hidden: true })
+    const fresh = earning()
+    expect(cashOf(runtime.getSnapshot().state) - cashOf(fresh)).toBeCloseTo(incomeOf(fresh) * OFFLINE_RATE * HOUR_S, 3)
+    expect(offered).toHaveLength(1)
+    expect(platform.timers.delays()).toEqual([1000])
+    expect(platform.frames.pending()).toBe(0)
+    expect(runtime.getSnapshot().state.attention).toBe(false)
   })
 })
 
 describe('the clock guard in the runtime (AC 4, 5, 6)', () => {
-  it('credits nothing for a wall clock that reads earlier than highWater, and does not lower it', () => {
+  it('credits nothing for a wall clock that reads earlier than highWater, and does not lower it (P0-22)', () => {
     const { runtime, wake, platform, offered } = setup()
     platform.clock.setWall(T0 - 3 * HOUR_S * SECOND)
     const before = runtime.getSnapshot().state
@@ -386,8 +403,42 @@ describe('the clock guard in the runtime (AC 4, 5, 6)', () => {
   })
 })
 
-describe('a throttled hidden tab (AC 7, P0-22)', () => {
-  it('waking once a minute for an hour earns what an hour at full rate earns', () => {
+describe('start and welcome-back ordering', () => {
+  it('a wall clock that throws in start() leaves nothing running, subscribed or scheduled', () => {
+    const platform = createMemoryPlatform()
+    platform.clock.setWall(T0)
+    const broken = {
+      ...platform,
+      clock: {
+        ...platform.clock,
+        wallNow: () => {
+          throw new Error('no wall clock')
+        },
+      },
+    }
+    const runtime = createRuntime({ core, platform: broken, seed: 1, state: earning(), reportError: vi.fn() })
+    expect(() => runtime.start()).toThrow('no wall clock')
+    expect(platform.frames.pending()).toBe(0)
+    expect(platform.timers.pending()).toBe(0)
+    platform.lifecycle.hide()
+    expect(platform.timers.pending()).toBe(0)
+  })
+
+  it('a welcome-back listener reads the credited Cash even when the wake is inside PUBLISH_MS', () => {
+    const { runtime, platform } = setup()
+    const before = cashOf(runtime.getSnapshot().state)
+    let seen = before
+    runtime.onWelcomeBack(() => (seen = cashOf(runtime.getSnapshot().state)))
+    platform.clock.setWall(T0 + HOUR_S * SECOND)
+    // A monotonic gap of 50 ms is inside the 100 ms publish throttle.
+    platform.clock.advance(50)
+    platform.frames.tick(platform.clock.monotonicNow())
+    expect(seen).toBeGreaterThan(before + incomeOf(earning()) * OFFLINE_RATE * HOUR_S * 0.99)
+  })
+})
+
+describe('a throttled hidden tab (AC 7)', () => {
+  it('waking once a minute for an hour earns what an hour at full rate earns (P0-25)', () => {
     const { runtime, wake, platform, offered } = setup({ state: { ...earning(), attention: false } })
     platform.lifecycle.hide()
     for (let i = 0; i < 60; i++) wake(60)
@@ -398,7 +449,7 @@ describe('a throttled hidden tab (AC 7, P0-22)', () => {
     expect(offered).toEqual([])
   })
 
-  it('a single wake after the same hour is away, and earns the offline rate instead', () => {
+  it('a single wake after the same hour is away, and earns the offline rate instead (P0-24)', () => {
     const { runtime, wake, platform } = setup({ state: { ...earning(), attention: false } })
     platform.lifecycle.hide()
     const before = cashOf(runtime.getSnapshot().state)

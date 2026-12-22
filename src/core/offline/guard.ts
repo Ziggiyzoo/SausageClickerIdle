@@ -2,7 +2,6 @@ import type { GameConfig } from '../config/index.ts'
 import { StateError } from '../state/error.ts'
 
 export type WallReading = {
-  // The largest wall reading accepted so far; null until the first one on a new game.
   readonly highWater: number | null
   readonly wallGapSeconds: number
 }
@@ -15,9 +14,7 @@ export const createClockGuard = (config: GameConfig) => {
   const maxJumpMs = CLOCK_JUMP_MAX_DAYS * MS_PER_DAY
 
   return {
-    // A reading that is not finite, is behind highWater or is more than the jump bound ahead of it credits
-    // nothing and leaves highWater where it was, so highWater never decreases. A bad highWater is a bad save, not
-    // a bad clock, so it throws (Story 7.2 validates it on load).
+    // A bad highWater is a bad save, not a bad clock, so it throws.
     read(highWater: number | null, wallNow: number): WallReading {
       if (highWater !== null && (typeof highWater !== 'number' || !Number.isFinite(highWater)))
         throw new StateError(`highWater must be a finite number or null, got ${String(highWater)}`)

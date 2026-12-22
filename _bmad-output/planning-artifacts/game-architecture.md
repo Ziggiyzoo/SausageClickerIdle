@@ -304,7 +304,19 @@ A throttled hidden tab wakes about every 60 s at worst, so it stays under the li
 
 **Trade-off:** winding the clock forward by less than 120 s repeatedly earns nothing extra (live steps use the monotonic clock), and winding it forward by more earns offline credit, bounded by the cap and by `CLOCK_JUMP_MAX_DAYS` (§8.3). Local saves are editable anyway (seed §8).
 
-**As built (Story 6.2, `src/core/offline/guard.ts`, `src/runtime/runtime.ts`).** The wall-clock rules are a pure `core.clockGuard` (`read(highWater, wallNow)`, `isAway`, `offersWelcomeBack`); the runtime holds `highWater` (null until the first reading on a new game) and reads it through `getHighWater()` for the save (Story 7.2). Every wake-up path (frame, timer, action, hidden, `pagehide`) goes through one `catchUp`, which reads the wall clock, settles a gap above `BACKGROUND_MAX_GAP_SECONDS` or steps the monotonic gap, and then moves `highWater` to the reading, so an open tab never looks away however long it was hidden. A reading that is not finite, is behind `highWater` or is more than `CLOCK_JUMP_MAX_DAYS` ahead of it credits nothing and leaves `highWater` alone. `pending` is finished before a settle, and the settle drops the monotonic gap it covers. A settle that credits at least `WELCOME_BACK_MIN_SECONDS` is offered to `onWelcomeBack` listeners (the screen is Story 6.3 and Epic 10). The dropped running event raises nothing on the outbox (it has no `eventEnd` type): the UI reads `state.activeEvent` from the snapshot. A loaded game passes its `highWater` to `createRuntime`, and its first `start()` settles the gap since it whatever its length; a restart of the same runtime only stamps `highWater`. `Lifecycle.isHidden()` lets a game that starts in a background tab take the 1 s timer with attention off. The debug panel's offline skip catches up to now like any action, then calls `settleAway` for the typed number of seconds; the skip itself is not a wall-clock absence, so it does not move `highWater`. Customers are paused while hidden through `attention`, as events are, once Epic 8 builds them.
+**As built (Story 6.2, `src/core/offline/guard.ts`, `src/runtime/runtime.ts`).**
+
+- The wall-clock rules are a pure `core.clockGuard` (`read(highWater, wallNow)`, `isAway`, `offersWelcomeBack`). The runtime holds `highWater` (null until the first reading on a new game) and exposes it through `getHighWater()` for the save (Story 7.2).
+- Every wake-up path (frame, timer, action, hidden, `pagehide`) goes through one `catchUp`. It reads the wall clock, settles a gap above `BACKGROUND_MAX_GAP_SECONDS` or steps the monotonic gap, and then moves `highWater` to the reading. A tab whose wakes arrive within the limit never looks away, however long it was hidden.
+- A reading that is not finite, is behind `highWater` or is more than `CLOCK_JUMP_MAX_DAYS` ahead of it credits nothing and leaves `highWater` alone.
+- `pending` is finished before a settle, and the settle drops the monotonic gap it covers.
+- A settle that credits at least `WELCOME_BACK_MIN_SECONDS` is offered to `onWelcomeBack` listeners (the screen is Story 6.3 and Epic 10). The wake publishes first, so a listener reads the credited state.
+- The dropped running event raises nothing on the outbox (it has no `eventEnd` type): the UI reads `state.activeEvent` from the snapshot.
+- A loaded game passes its `highWater` to `createRuntime`, and its first `start()` settles the gap since it whatever its length; a restart of the same runtime only stamps `highWater`.
+- `Lifecycle.isHidden()` lets a game that starts in a background tab take the 1 s timer with attention off.
+- The debug panel's offline skip catches up to now like any action, then calls `settleAway` for the typed number of seconds. The skip is not a wall-clock absence, so it does not move `highWater`.
+- Customers are paused while hidden through `attention`, as events are, once Epic 8 builds them.
+- The config refuses a `CLOCK_JUMP_MAX_DAYS` shorter than `BACKGROUND_MAX_GAP_SECONDS` or above 36,500 days (a century).
 
 ### 7.3 Rendering
 
@@ -347,7 +359,7 @@ Implemented in `src/core/rival/rival.ts` (Story 4.1) as `BASE * (1 + (RIVAL_LIMI
 
 - Saves store `highWater`, the largest wall-clock reading ever recorded (epoch ms).
 - On load or resume: `away = max(0, now - highWater)`. If `now < highWater`, away is **0** and `highWater` is **not** lowered. Offline credit resumes when the wall clock passes `highWater` again.
-- Trade-off recorded: a clock accidentally set far into the future then fixed leaves the player earning no offline credit until real time catches up. That is bounded harm. Weakening the guard to avoid it reopens the "set the clock back and forth" exploit. If this bites a friend, the diagnostics copy shows `highWater` and the debug panel can reset it.
+- Trade-off recorded: a clock accidentally set far into the future then fixed leaves the player earning no offline credit until real time catches up. That is bounded harm. Weakening the guard to avoid it reopens the "set the clock back and forth" exploit. If this bites a friend, the diagnostics copy shows `highWater`; the debug panel's Reset highWater is planned for Epic 7 and is disabled until saves exist.
 - `highWater` is also bounded: if a reading is more than `CLOCK_JUMP_MAX_DAYS` (default 365) past the previous `highWater`, it is treated as a bad clock and ignored.
   - **As built (Story 6.2):** ignored means no credit and `highWater` stays where it was, for as long as the reading stays that far ahead; there is no production re-anchor (owner decision, `deferred-work.md`). A non-finite reading is treated the same way. Every wake-up moves `highWater`; the rules are `core.clockGuard` (§7.2 "As built").
 - Live play uses the monotonic clock, so editing the system clock while the game is open does nothing.
