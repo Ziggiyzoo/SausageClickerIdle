@@ -196,7 +196,7 @@ core.applyResult(state, action): { state, result }   // same, plus why an action
 core.buyable(state): readonly string[]      // item ids the current region allows (the region gate for `buy`)
 core.derive(state, ctx): Derived            // income/s, costs; pure, memoised
 core.rival.income(state): Big               // rival income now, closed form of state.time - state.arrivedAt
-core.rival.share(state, ctx): number        // yours / (yours + rival), 0 when both are 0; pure, not memoised
+core.rival.share(state, ctx): number        // yours / (yours + rival), computed as 1 / (1 + rival / yours) so it cannot rise when only the rival grows (A-1); 0 when yours is not above 0; pure, not memoised
 core.settleOffline(state, away): { state, summary }   // closed form, no RNG
 ```
 
