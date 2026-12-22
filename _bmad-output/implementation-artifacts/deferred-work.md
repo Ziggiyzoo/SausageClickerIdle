@@ -1163,3 +1163,15 @@ Recorded 2026-12-16, from the owner.
   summary: The export Blob URL is revoked 10 seconds after the click (`download` in `src/app/main.ts`) and no test covers the revoke, nor that the download starts. The preview shows an absolute date and time (`toLocaleString`), not "saved 3 days ago" (architecture 9.4 gives that as an example); recorded in the 9.4 as-built note, owner-to-confirm (low).
   evidence: Story 7.4 review (Verification Gap, mutant S15; Acceptance Auditor).
   owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
+  summary: Story 7.6 must pass `{ numberFormat }` (default `'named'`) to `format` from the stored setting; the settings type there should reuse `NumberFormat` from `src/ui/format`.
+  evidence: Story 7.5 defines the formats and the one setting field they read; settings storage is Story 7.6.
+  owner: story 7.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
+  summary: The formatter is not used by any screen yet (the shell prints no `Big`). Every cost, income, Cash and Shares figure in the Epic 10 screens must go through `format`, and its a11y text (a screen reader reads `1.23e45` and `e45.09` letter by letter) is worth a check in the Epic 10 screen-reader pass.
+  evidence: Story 7.5 scope; epics.md Story 10.2 already says "costs and levels formatted by Story 7.5".
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
+  summary: Number format choices the documents left open, taken as the simplest reading and to be confirmed: trailing zeros dropped above 1e6 in Named and Scientific (`1 million`, not `1.00 million`) while Logarithmic keeps two decimals; negatives print `-` before the magnitude's text (`-e6.17` in Logarithmic); a nonzero value under 0.01 reads `0`; the 100 unit names (Conway-Wechsler with `quindecillion`, `sexdecillion`, `novemdecillion` as the dictionary spells them; the others from the systematic rule, for example `tresvigintillion`).
+  evidence: Story 7.5 spec Design Notes; OD4 states only the two-decimal, grouping, truncation and zero rules.
+  owner: owner decision

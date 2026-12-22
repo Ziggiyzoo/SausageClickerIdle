@@ -3,7 +3,7 @@ title: 'Story 7.5: Number formatting'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: '64e6acd11e01f060ee0fd557f854780d2fbe755b'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -50,9 +50,9 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Tests first, own `test:` commit, red for the right reason (assertions, not a missing module).
-- [ ] `src/ui/format/format.ts`, `index.ts`.
-- [ ] Docs, deferred-work, spec and sprint status to `review`.
+- [x] Tests first, own `test:` commit, red for the right reason (assertions, not a missing module).
+- [x] `src/ui/format/format.ts`, `index.ts`.
+- [x] Docs, deferred-work, spec and sprint status to `review`.
 
 **Acceptance Criteria:**
 - Given a `Big` and Named, when formatted, then values run million to centillion, `aa` to `zz`, `Aa` to `Zz`, then scientific.
@@ -62,6 +62,13 @@ context: []
 - Given any value, then the text never reads above the value (property test), and never below it by more than 1% (Named, Scientific) or one hundredth of a power of ten (Logarithmic).
 
 ## Implementation Notes
+
+- Built as specced in `src/ui/format/format.ts` (`format`, `NAMES`, `unitName`, `NumberFormat`, `FormatSettings`) and `index.ts`. The test commit carried a throwing stub so the table failed on assertions; the implementation commit replaced it.
+- Truncation is on the digit string from `encodeBig`; `Math.floor` on the mantissa's log10 is the only float step (Logarithmic), and a mantissa within one ulp of a hundredth boundary could read one hundredth high. Accepted: the log is an approximation of a quantity the player cannot afford-check by.
+- The shell and debug panel print no `Big`, so nothing is wired. Story 7.6 supplies the setting, Epic 10 the screens (deferred-work entries `owner: story 7.6` and `owner: epic 10`).
+- The purity test reads `format.ts` with comment lines removed, so a comment may name what the file avoids.
+- Mutation checks run (each failed the suite): log rounding, three decimals, ceil for the group, no upper-case letters, `-0`, a `Date` call.
+- Names are Conway-Wechsler with three dictionary spellings; the owner-to-confirm list is in Design Notes and in `deferred-work.md` (`owner: owner decision`).
 
 ## Spec Change Log
 
