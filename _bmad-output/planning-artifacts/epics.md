@@ -1573,7 +1573,7 @@ So that I can see how absences change pacing and how much share a long break cos
 **Given** the profile definitions
 **When** the harness loads
 **Then** `mixed` is active play for a configured session length, an absence of a configured length, repeated
-**And** `longAbsence` is an active session, then three days away, then active again, with lengths held as profile data
+**And** `longAbsence` is active play until the first location is won, then three days away, then active again (owner decision 2026-12-22: it leaves while that win is held, before Move on, because a 30 minute session left at a share of about 0.007 and lost about 0.005, too little to measure); the trigger and the length away are held as profile data (`atFirstWin`, `awaySeconds`)
 **And** `mixed` claims a returned welcome-back x2 with a scripted band, as `active` does in Story 6.3 (owner decision OD1)
 **And** `mixed` claims the before-you-go boost before each absence, as `active` does at the end of its window in Story 6.4, and the report shows the added earnings (owner decision OD1)
 

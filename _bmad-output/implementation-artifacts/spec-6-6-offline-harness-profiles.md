@@ -15,7 +15,7 @@ context: []
 
 **Problem:** No harness run has an absence, so the offline settle, the welcome-back x2 (6.3), the before-you-go boost (6.4) and the Night Shift (6.5) are never seen in a report, and nobody can see what a long break costs in share. Serves FR46, G2, NFR10 (epics.md, Story 6.6). Balance-affecting. Owner decisions OD1 (the `mixed` claim and boost criteria of 6.3 and 6.4 are met here), OD2 (a command for the nightly tier, the workflow proposed in the PR) and D22 (no pass range) apply.
 
-**Approach:** Profiles gain `absence` data. `mixed` (20 min of active play, 8 h away, repeated) and `longAbsence` (30 min, 3 days away once) leave through the real `settleOffline`, claim the boost before each absence and the x2 on each return, and report each absence, the share it cost and the time to region complete. `npm run sim:nightly` runs them; the per-PR run does not.
+**Approach:** Profiles gain `absence` data. `mixed` (20 min of active play, 8 h away, repeated) and `longAbsence` (leaves at the first win, 3 days away once; first built as 30 min, changed by the owner decision of 2026-12-22 in the `fix/long-absence-departure` PR) leave through the real `settleOffline`, claim the boost before each absence and the x2 on each return, and report each absence, the share it cost and the time to region complete. `npm run sim:nightly` runs them; the per-PR run does not.
 
 ## Boundaries & Constraints
 
@@ -28,7 +28,7 @@ context: []
 | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |----------|--------------|---------------------------|----------------|
 | mixed | 20 min play, 8 h away, repeated | one record per absence; x2 and boost claimed each time; verdict pass | N/A |
-| longAbsence | 30 min, 3 days once | one record: share before, after, lost; capped credit | N/A |
+| longAbsence | first win held, 3 days once | one record: share before, after, lost; capped credit | N/A |
 | Offline win | a settle that wins a location | run fault "won while away" | fault, not a crash |
 | Bad profile | a repeating session of 0, or a non-positive or non-finite time away | refused when the driver is built | throws |
 | After an absence | stage times, arrival, dividend window | wall clock (play plus away); Move on due once credited seconds cover the delay (A-6) | N/A |
@@ -65,9 +65,11 @@ context: []
 
 ## Implementation Notes
 
-Owner to confirm: (1) lengths: `mixed` 20 min / 8 h (architecture 13.4), `longAbsence` session 30 min (placeholder; 3 days from the epic). (2) `longAbsence` claims x2 and boost as `active` does. (3) "Cost of RIVAL_OFFLINE_RATE" is the share lost over the absence at the configured rate; a full-rate comparison is not built. (4) Report version 7, stage times on the wall clock. (5) The Night Shift evidence: neither profile buys a level in region 1 (payback 150,000 s of the `mixed` cycle, 98,526 s of the `baseline` one, pinned by test); `baseline`'s pattern is left as it was. (6) `mixed` completes region 1 in about 2,100 s of play against about 3,860 s for `active`: one 8 h absence, credited after 1,200 s of play at half rate, dwarfs the play; no target judges it. (7) Move on's delay counts credited seconds as held (A-6). Proposed nightly workflow: see the PR.
+Owner to confirm: (1) lengths: `mixed` 20 min / 8 h (architecture 13.4), `longAbsence` leaves at the first win (first built as a 30 min placeholder session, which lost only about 0.005 share; owner decision 2026-12-22; 3 days from the epic). (2) `longAbsence` claims x2 and boost as `active` does. (3) "Cost of RIVAL_OFFLINE_RATE" is the share lost over the absence at the configured rate; a full-rate comparison is not built. (4) Report version 7, stage times on the wall clock. (5) The Night Shift evidence: neither profile buys a level in region 1 (payback 150,000 s of the `mixed` cycle, 98,526 s of the `baseline` one, pinned by test); `baseline`'s pattern is left as it was. (6) `mixed` completes region 1 in about 2,100 s of play against about 3,860 s for `active`: one 8 h absence, credited after 1,200 s of play at half rate, dwarfs the play; no target judges it. (7) Move on's delay counts credited seconds as held (A-6). Proposed nightly workflow: see the PR.
 
 ## Spec Change Log
+
+- 2026-12-22 (fix PR `agent/fix/long-absence-departure`, owner decision on #65 question 2): `longAbsence` leaves at the first win instead of after a 30 minute session. Rule: the profile's `absence.atFirstWin` is true; the driver leaves once, the first time a win is held (`state.win !== null`), and holds Move on until it has left. Share before the absence is then about 0.95 (the win threshold) and the share lost about 0.03, against 0.007 and 0.005. Still report-only (D22), still out of the per-PR run, still 3 days away.
 
 ## Review Triage Log
 
