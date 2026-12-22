@@ -76,8 +76,7 @@ export type WelcomeBack = {
   readonly bonus: Big | null
 }
 
-// The before-you-go boost waiting for the next absence (Story 6.4): the band that claimed it and that band's fraction,
-// which derive scales by MINIGAME_REWARD_CAP (D18). Saved, because the player closes the tab to leave.
+// Saved, because the player closes the tab to leave.
 export type BeforeYouGo = { readonly band: string; readonly fraction: number }
 
 export type WinCheck = (state: GameState, ctx: DeriveContext) => GameState
@@ -134,8 +133,7 @@ export type GameState = {
   // Simulation time at which the shared mini-game cooldown ends (one for the x2 claim and the before-you-go boost,
   // owner decision OD5). Time away counts towards it. Saved.
   readonly minigameReadyAt: number
-  // null until a boost is claimed; the next settle that welcomes the player back uses it and clears it. Move on keeps
-  // it. Part of derive's memo key.
+  // Move on keeps it (D16, pending owner confirmation). Saved, because the player closes the tab to leave.
   readonly beforeYouGo: BeforeYouGo | null
   // null when no rival event is running. Read by derive (your income) and core.rival (the rival's),
   // so it is part of derive's memo key. Not saved.

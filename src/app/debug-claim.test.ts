@@ -99,7 +99,6 @@ describe('debug claimWelcomeBack(band)', () => {
   })
 })
 
-// Story 6.4: the same band input for the before-you-go boost.
 const claimable = () => {
   const runtime = createRuntime({
     core,
@@ -127,7 +126,7 @@ describe('debug claimBeforeYouGo(band)', () => {
     expect(runtime.getSnapshot().state.beforeYouGo).toBeNull()
   })
 
-  it('refuses a second claim, a bad band and a cooldown with the reason, leaving the run unmarked', () => {
+  it('refuses a bad band and a second claim with the reason, leaving the run unmarked', () => {
     const runtime = claimable()
     const hooks = runtime.debugHooks!
     expect(() => hooks.claimBeforeYouGo('great')).toThrow(/band/)

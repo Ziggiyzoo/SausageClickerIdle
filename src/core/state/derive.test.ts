@@ -118,7 +118,6 @@ describe('derive memo key covers every state field derive reads', () => {
     'conquered',
     'dividendLevels',
     'franchiseLevels',
-    // Story 6.4: a pending before-you-go boost raises the offline rate and cap.
     'beforeYouGo',
     'region',
     'location',
@@ -175,6 +174,16 @@ describe('derive memo key covers every state field derive reads', () => {
     expect(toNumber(derive(here, ctx).dividendIncome)).toBeGreaterThan(0)
     expect(toNumber(derive(deepFreeze({ ...here, location: 0 }), ctx).dividendIncome)).toBe(0)
     expect(toNumber(derive(deepFreeze({ ...here, location: 0, region: 1 }), ctx).dividendIncome)).toBeGreaterThan(0)
+  })
+
+  it('serves a fresh result when only the pending boost differs on an unchanged revision', () => {
+    const derive = createDerive(config)
+    const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })
+    const plain = derive(base, ctx)
+    const boosted = derive(deepFreeze({ ...base, beforeYouGo: { band: 'perfect', fraction: 1 } }), ctx)
+    expect(boosted.offlineRate).toBeGreaterThan(plain.offlineRate)
+    expect(boosted.offlineCapSeconds).toBeGreaterThan(plain.offlineCapSeconds)
+    expect(derive(base, ctx).offlineRate).toBe(plain.offlineRate)
   })
 
   it('every GameState field is either in the key or documented as not an input', () => {

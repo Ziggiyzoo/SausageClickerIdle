@@ -132,7 +132,6 @@ export const createCore = (
     bands,
     // A restored cooldown that is not a finite time would never block (NaN) or block for good (Infinity or a far
     // future), so it is reset or capped to what a claim could have set.
-    // A pending boost is kept only if it names a band and that band's own fraction, so a save cannot invent one.
     normalizeLoaded: (state: GameState) => {
       const latest = state.time + config.balance.MINIGAME_COOLDOWN
       const ready = Number.isFinite(state.minigameReadyAt) ? Math.min(state.minigameReadyAt, latest) : 0

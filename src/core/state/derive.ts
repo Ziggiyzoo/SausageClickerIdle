@@ -113,7 +113,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     const hook = hooks.counterStrength === undefined ? 1 : hooks.counterStrength(state)
     if (!Number.isFinite(hook) || hook <= 0)
       throw new StateError(`the counterStrength hook must return a positive finite number, got ${String(hook)}`)
-    // D18: the band scales the boost's cap and rate increases by MINIGAME_REWARD_CAP * bandFraction.
+    // D18
     const boost = state.beforeYouGo === null ? 0 : config.balance.MINIGAME_REWARD_CAP * state.beforeYouGo.fraction
     // Timed effects on the click cap join in a later epic; until then the cap is unscaled.
     const result = deepFreeze({

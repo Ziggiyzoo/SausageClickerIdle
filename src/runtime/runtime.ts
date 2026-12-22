@@ -340,7 +340,6 @@ export const createRuntime = ({
   }
   const marked = (next: GameState): GameState => deepFreeze({ ...next, debugUsed: true, revision: next.revision + 1 })
 
-  // A refusal throws and leaves the run unmarked; only a paid claim sets debugUsed.
   const claim = (
     type: 'claimWelcomeBack' | 'claimBeforeYouGo',
     band: string,

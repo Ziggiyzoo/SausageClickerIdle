@@ -83,7 +83,7 @@ describe('apply claimBeforeYouGo (AC 2)', () => {
     expect(d.offlineRate).toBeGreaterThan(base.offlineRate)
   })
 
-  it('pays Cash for nothing at the claim: the boost only shows on the next absence', () => {
+  it('changes no Cash and no welcome-back offer at the claim: the boost only shows on the next absence', () => {
     const before = playing()
     const after = boost(before, 'perfect').state
     expect(eq(after.cash, before.cash)).toBe(true)
@@ -149,7 +149,6 @@ describe('the next settle (AC 3)', () => {
     expect(lifted.summary.rate).toBeCloseTo(OFFLINE_RATE + BEFORE_YOU_GO_RATE * MINIGAME_REWARD_CAP, 12)
     expect(lifted.summary.capped).toBe(true)
     expect(gt(lifted.summary.cashEarned, plain.summary.cashEarned)).toBe(true)
-    // The next absence is unboosted again.
     const next = core.settleOffline(lifted.state, 20 * HOUR)
     expect(next.summary.creditedSeconds).toBe(OFFLINE_CAP_HOURS * HOUR)
     expect(next.summary.rate).toBe(OFFLINE_RATE)
@@ -166,7 +165,11 @@ describe('the next settle (AC 3)', () => {
       (OFFLINE_RATE + BEFORE_YOU_GO_RATE * strength) / OFFLINE_RATE,
       9,
     )
-    expect(eq(lifted.summary.boostCashEarned, lifted.summary.cashEarned)).toBe(false)
+    const boostedRate = OFFLINE_RATE + BEFORE_YOU_GO_RATE * strength
+    expect(toNumber(lifted.summary.boostCashEarned) / toNumber(lifted.summary.cashEarned)).toBeCloseTo(
+      (boostedRate - OFFLINE_RATE) / boostedRate,
+      9,
+    )
     const added = toNumber(lifted.summary.cashEarned) - toNumber(plain.summary.cashEarned)
     expect(toNumber(lifted.summary.boostCashEarned)).toBeCloseTo(added, 3)
   })
@@ -280,6 +283,15 @@ describe('the next settle (AC 3)', () => {
     expect(settled.state.minigameReadyAt).toBe(state.minigameReadyAt - 100)
   })
 
+  it('never lets the boost raise the share lost: shareAfter stays at or under shareBefore and matches the plain absence', () => {
+    for (const away of [WELCOME_BACK_MIN_SECONDS, HOUR, 20 * HOUR]) {
+      const lifted = core.settleOffline(boosted('perfect'), away).summary
+      const plain = core.settleOffline(playing(), away).summary
+      expect(lifted.shareAfter).toBeLessThanOrEqual(lifted.shareBefore)
+      expect(lifted.shareAfter).toBe(plain.shareAfter)
+    }
+  })
+
   it('keeps the rival at its own offline rate: the boost never speeds it up', () => {
     const lifted = core.settleOffline(boosted('perfect'), 20 * HOUR)
     const plain = core.settleOffline(playing(), 20 * HOUR)
@@ -321,15 +333,17 @@ describe('the shared cooldown with the x2 claim (OD5)', () => {
   })
 
   it('does not let the x2 claim touch a pending boost', () => {
-    const withBoost = boost(playing(), 'good').state
-    const offered = core.settleOffline(withBoost, 5).state
-    expect(offered.beforeYouGo).toBe(withBoost.beforeYouGo)
-    const both = deepFreeze({
-      ...core.settleOffline(playing(), 3600).state,
-      beforeYouGo: withBoost.beforeYouGo,
-      minigameReadyAt: 0,
-    })
-    expect(claimX2(both, 'good').state.beforeYouGo).toBe(withBoost.beforeYouGo)
+    const offered = returned()
+    const withBoost = boost(offered, 'good').state
+    // Brief absences credit too little to use the boost, and time away reopens the cooldown.
+    const brief = WELCOME_BACK_MIN_SECONDS - 1
+    let waiting = withBoost
+    for (let i = 0; i < Math.ceil(MINIGAME_COOLDOWN / brief); i++) waiting = core.settleOffline(waiting, brief).state
+    expect(waiting.beforeYouGo).toBe(withBoost.beforeYouGo)
+    expect(waiting.welcomeBack!.claimed).toBe(false)
+    const claimed = claimX2(waiting, 'good')
+    expect(claimed.result).toBe('ok')
+    expect(claimed.state.beforeYouGo).toBe(withBoost.beforeYouGo)
   })
 
   it('adds the x2 bonus on top of the boosted earnings it now covers', () => {
@@ -369,6 +383,18 @@ describe('Move on keeps a pending boost (D16, owner to confirm)', () => {
 })
 
 describe('saving and loading a pending boost', () => {
+  const kept = { band: 'good', fraction: 0.8 }
+  it.each([
+    ['an unclaimed x2 offer', () => boost(core.settleOffline(playing(), HOUR).state, 'good').state],
+    ['a cooldown that is not a time', () => deepFreeze({ ...boosted('good'), minigameReadyAt: Number.NaN })],
+  ])('keeps a valid boost when the load also rebuilds the state for %s', (_name, build) => {
+    const state = build()
+    expect(state.beforeYouGo).toEqual(kept)
+    const loaded = core.normalizeLoaded(state)
+    expect(loaded).not.toBe(state)
+    expect(loaded.beforeYouGo).toEqual(kept)
+  })
+
   it('saves the boost, so closing the tab to leave keeps it', () => {
     const saved = serializeState(boosted('good'))
     expect(saved.beforeYouGo).toEqual({ band: 'good', fraction: 0.8 })
