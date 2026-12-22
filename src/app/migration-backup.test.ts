@@ -118,6 +118,24 @@ describe('a migrated current is kept first (AC 5)', () => {
     expect(storage.writeKeys().length).toBe(seeds)
   })
 
+  it('overwrites a damaged backup 1 with the raw text, as a forced rotation does', async () => {
+    const storage = await seeded({ [KEYS[0]]: RAW, [KEYS[1]]: '{"truncated":' })
+    await storeOver(storage, v2).load()
+    expect(storage.dump()[KEYS[1]]).toBe(RAW)
+  })
+
+  it('keeps the text once storage works again, after a load that could not', async () => {
+    const storage = await seeded({ [KEYS[0]]: RAW, [KEYS[1]]: OLDER })
+    storage.failWrites(new Error('quota'))
+    expect((await storeOver(storage, v2).load()).kind).toBe('failed')
+    expect(storage.dump()[KEYS[1]]).toBe(OLDER)
+    storage.failWrites(undefined)
+    const retry = loadedOf(await storeOver(storage, v2).load())
+    expect(retry.loaded.state.clicks).toBe(40 + CLICKS_ADDED)
+    expect(storage.dump()[KEYS[1]]).toBe(RAW)
+    expect(storage.dump()[KEYS[2]]).toBe(OLDER)
+  })
+
   // Storage that dies after n writes: current is never among them, and every key left is a whole valid save.
   it.each([0, 1, 2, 3])('after %i writes of storage, current is as it was and every key still loads', async (n) => {
     const storage = await seeded({ [KEYS[0]]: RAW, [KEYS[1]]: OLDER, [KEYS[2]]: OLDEST })

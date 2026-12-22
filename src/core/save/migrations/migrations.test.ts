@@ -70,6 +70,14 @@ describe('the synthetic chain v0, v1, v2 (AC 2)', () => {
     expect(second).not.toBe(first)
   })
 
+  it('does not freeze the caller payload, even through a loose input schema', () => {
+    const chain: MigrationChain = { current: 1, steps: { 0: migration(v.unknown(), (old) => old) } }
+    const input = { nested: { a: 1 } }
+    migratePayload(chain, 0, input)
+    expect(Object.isFrozen(input)).toBe(false)
+    expect(Object.isFrozen(input.nested)).toBe(false)
+  })
+
   it('fails a step that changes its input, and leaves the original untouched', () => {
     const chain: MigrationChain = {
       current: 1,

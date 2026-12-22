@@ -4,7 +4,7 @@ import { SaveError } from '../error.ts'
 
 // The payload version this build writes and reads (architecture 9.1). It bumps with every payload change, and a change to
 // what a saved value may be (a retune that a saved value could break) counts: the step is in `migrations` below, and the
-// fixture of the version it leaves is already committed (architecture 9.3).
+// bump commits the fixture of the new version beside the one it leaves (architecture 9.3).
 export const SCHEMA_VERSION = 1
 
 // One step, from the payload of version N to that of N+1. `input` describes version N only (it is the schema of that
@@ -36,7 +36,7 @@ const clip = (text: string, max: number): string => (text.length > max ? `${text
 // Carries a payload saved at version `from` to the chain's current version, one step at a time. Pure: nothing is
 // changed in `payload`, and a step is handed a frozen copy, so one that writes to its input fails instead of changing
 // what the caller still holds. Every failure is a `SaveError('migration')` whose message names the step and carries no
-// stack, no library text and nothing the step threw.
+// stack and nothing the step threw; a failed input check adds valibot's own short message and the key path, clipped.
 export const migratePayload = (chain: MigrationChain, from: number, payload: unknown): unknown => {
   if (from > chain.current) {
     throw new SaveError(
@@ -61,7 +61,8 @@ export const migratePayload = (chain: MigrationChain, from: number, payload: unk
       )
     }
     try {
-      value = step.up(deepFreeze(parsed.output))
+      // A copy: a loose input schema (`v.unknown()`) returns the caller's own object, which freezing would change.
+      value = step.up(deepFreeze(structuredClone(parsed.output)))
     } catch {
       throw new SaveError('migration', `This save could not be upgraded from save format ${n} to ${n + 1}.`)
     }
