@@ -198,6 +198,12 @@ describe('derive memo key covers every state field derive reads', () => {
     },
   )
 
+  it.each([0, 1])('accepts a pending boost whose fraction is exactly %s', (fraction) => {
+    const derive = createDerive(config)
+    const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })
+    expect(() => derive(deepFreeze({ ...base, beforeYouGo: { band: 'bad', fraction } }), ctx)).not.toThrow()
+  })
+
   it('every GameState field is either in the key or documented as not an input', () => {
     const fields = Object.keys(initialState(config, 1)).sort()
     expect([...MEMO_KEY, ...NOT_AN_INPUT].sort()).toEqual(fields)

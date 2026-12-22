@@ -941,7 +941,7 @@ Recorded 2026-12-16, from the owner.
 ## Deferred from: Epic 6 post-epic fixes (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
-  summary: A waiting boost is spent by any wake-path absence of at least 121 seconds (the wake threshold is `BACKGROUND_MAX_GAP_SECONDS` 120), so the "a brief tab-hide keeps the boost" rule of `WELCOME_BACK_MIN_SECONDS` 60 bites only on the load path. Moving the threshold is a design decision, not applied here.
+  summary: A waiting boost is spent by any wake-path absence longer than `BACKGROUND_MAX_GAP_SECONDS` (120 s, so 121 s for whole seconds), so the "a brief tab-hide keeps the boost" rule of `WELCOME_BACK_MIN_SECONDS` 60 bites only on the load path. Moving the threshold is a design decision, not applied here.
   evidence: Epic 6 retro F8 and action item 44 (behaviour part); the F4 test part is done.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`

@@ -50,17 +50,23 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] H1-H3 -- sprint status, command table, deferred-work re-owning
-- [ ] F2a, F2b, F3, F4 -- test then code, as the matrix says
-- [ ] F1 -- replace "owner to confirm" wording with the decisions; fix runtime.ts comment
+- [x] H1-H3 -- sprint status, command table, deferred-work re-owning
+- [x] F2a, F2b, F3, F4 -- test then code, as the matrix says
+- [x] F1 -- replace "owner to confirm" wording with the decisions; fix runtime.ts comment
 
 **Acceptance Criteria:**
 - Given the shipped data, when bands are read, then scores are 0/10/16/22.
 - Given a zero-cash settle, when it runs, then no record exists and no offer is queued.
 - Given the cap-below-minimum config, when `Math.min(..., cap)` is removed, then a test fails.
-- Given `grep -rni "owner to confirm\|pending owner\|owner-to-confirm"`, then no Epic 6 item is left.
+- Given `grep -rni "owner to confirm\|pending owner\|owner-to-confirm" src docs _bmad-output/planning-artifacts`, then no hit refers to an Epic 6 item (Epic 5 and earlier hits stay; the historical story specs keep their headings).
 
 ## Implementation Notes
+
+- Tests were seen failing before the code for F2a, F2b (core and runtime), the boost fraction, the stray boost key, EMPTY_ENTITLEMENTS and `SECONDS_PER_HOUR`. F4's test passes on the shipped code by design; it fails when `Math.min(awaySeconds, cap)` is removed from `settle.ts` (checked by hand, then restored). The zero Night Shift pattern test also passes before the guard (Big's 0 / 0 happens to give a zero gain), so the guard is explicit and the test is a pin, not a red-first test.
+- F2b: the runtime queues an offer only when `state.welcomeBack.summary` is the settle's summary, so the settle is the one place that decides. `src/app/debug.test.ts` "skip offline offers the welcome-back summary" started from a game with no income; it now starts from one that earns (the behaviour it checks is unchanged).
+- F2a changes the config hash; only `configHash` moved in `tests/fixtures/reports/phase1.json` (pacing identical, checked with a before and after run).
+- Owner answers on PR #60 (clock guard) are recommended but not built here (fix list "Not applied" item 8; the PR's own Q4 asks for a measurement first). Recorded in `deferred-work.md`.
+- `SECONDS_PER_HOUR` lives in `src/core/state/franchise.ts` beside `SECONDS_PER_MINUTE` and is exported from `core/index.ts`; the sim's `profiles.ts` re-export is gone.
 
 ## Spec Change Log
 
