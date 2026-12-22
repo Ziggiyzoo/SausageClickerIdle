@@ -128,6 +128,18 @@ export const tinyConfig = (): GameConfig => ({
     { id: 'float-in-the-till', name: 'Float in the Till', maxLevel: 10, baseCost: 20, costGrowth: 2, effect: 1 },
     { id: 'franchise-handbook', name: 'Franchise Handbook', maxLevel: 20, baseCost: 50, costGrowth: 2.8, effect: 1.1 },
   ],
+  minigames: [
+    {
+      id: 'sausage-catch',
+      name: 'Sausage Catch',
+      bands: [
+        { id: 'bad', minScore: 0, bandFraction: 0.4 },
+        { id: 'ok', minScore: 25, bandFraction: 0.6 },
+        { id: 'good', minScore: 50, bandFraction: 0.8 },
+        { id: 'perfect', minScore: 75, bandFraction: 1 },
+      ],
+    },
+  ],
   regions: [
     {
       id: 'village-fete',

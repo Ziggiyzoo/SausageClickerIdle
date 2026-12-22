@@ -8,6 +8,7 @@ import type { DeriveHooks } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
 import { createSettle } from './offline/settle.ts'
 import { createClockGuard } from './offline/guard.ts'
+import { createBands } from './minigames/bands.ts'
 import { createMilestones } from './state/milestone.ts'
 import { initialState } from './state/state.ts'
 import { createStep } from './state/step.ts'
@@ -29,6 +30,7 @@ export {
 } from './config/index.ts'
 export type { BalanceConfig, GameConfig } from './config/index.ts'
 
+export type { BandId } from './minigames/bands.ts'
 export type { OfflineSummary } from './offline/settle.ts'
 export type { WallReading } from './offline/guard.ts'
 export { MAX_BATCH } from './state/apply.ts'
@@ -58,6 +60,7 @@ export type {
   GameEvent,
   GameState,
   ShareLine,
+  WelcomeBack,
   Win,
 } from './state/types.ts'
 
@@ -85,6 +88,11 @@ export type Core = {
   // `awaySeconds` has already passed the clock guard.
   readonly settleOffline: ReturnType<typeof createSettle>
   readonly clockGuard: ReturnType<typeof createClockGuard>
+  // Score tables: `resolveBand(gameId, score)` for a mini-game, `fractionOf(band)` for what a claim pays.
+  readonly bands: ReturnType<typeof createBands>
+  // What a save load runs on the state it restored: an unclaimed welcome-back offer is dropped, not kept (Story 6.3).
+  // The load that calls it is Story 7.2's.
+  readonly normalizeLoaded: (state: GameState) => GameState
 }
 
 // Validates once; an invalid config is a boot failure, never a silent default (architecture 6.5).
@@ -122,6 +130,9 @@ export const createCore = (
     checkWin: (state: GameState) => winCheck(state, { entitlements: new Set() }),
     settleOffline: createSettle(config, derive, rival),
     clockGuard: createClockGuard(config),
+    bands: createBands(config),
+    normalizeLoaded: (state: GameState) =>
+      state.welcomeBack === null ? state : deepFreeze({ ...state, welcomeBack: null }),
   })
 }
 

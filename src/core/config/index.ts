@@ -4,6 +4,7 @@ export { applyOverrides, parseOverridePairs } from './overrides.ts'
 export type { Overrides } from './overrides.ts'
 export {
   BALANCE_KEYS,
+  BAND_IDS,
   ConfigSchema,
   DIVIDEND_PURCHASE_KEY,
   FRANCHISE_IDS,

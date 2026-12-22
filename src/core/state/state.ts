@@ -31,6 +31,8 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     endOfSlice: false,
     dividendLevels: {},
     franchiseLevels: {},
+    welcomeBack: null,
+    minigameReadyAt: 0,
     activeEvent: null,
     boundaries: [],
     rng: createRng(seed).snapshot(),
@@ -86,6 +88,8 @@ export const serializeState = (state: GameState) => ({
   endOfSlice: state.endOfSlice,
   dividendLevels: { ...state.dividendLevels },
   franchiseLevels: { ...state.franchiseLevels },
+  // The welcome-back record is left out on purpose: an unclaimed offer is dropped on a load (Story 6.3).
+  minigameReadyAt: state.minigameReadyAt,
   boundaries: state.boundaries
     .filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind))
     .map((b) => ({ at: b.at, kind: b.kind })),

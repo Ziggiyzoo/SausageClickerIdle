@@ -4,6 +4,7 @@ import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
 import { createFranchise } from './franchise.ts'
 import { deepFreeze } from './freeze.ts'
+import { createBands } from '../minigames/bands.ts'
 import { createDominance } from '../rival/dominance.ts'
 import { createMilestones } from './milestone.ts'
 import { createMoveOn } from './moveon.ts'
@@ -22,14 +23,27 @@ export type Action =
   | { readonly type: 'moveOn' }
   | { readonly type: 'buyDividend'; readonly region: number; readonly location: number }
   | { readonly type: 'buyFranchise'; readonly id: string }
+  | { readonly type: 'claimWelcomeBack'; readonly band: string }
 
 // Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy
 // of an item outside the current region's `itemIds`. `notWon` and `noNext` are Move on's: the
 // location is not won yet, or it is the region's last (D17). A dividend upgrade is `unknown` for a place
 // outside the config or a payload that is not two integers, `notConquered` for a place that pays no
 // dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while income is 0 (an unpriced upgrade).
+// A welcome-back claim is `unknown` for a band that is not one of the four, `noOffer` with no pending record, `claimed`
+// when the offer was taken, and `cooldown` while the shared mini-game cooldown runs.
 export type ApplyResult =
-  'ok' | 'insufficient' | 'unknown' | 'locked' | 'capped' | 'notConquered' | 'maxed' | MoveOnResult
+  | 'ok'
+  | 'insufficient'
+  | 'unknown'
+  | 'locked'
+  | 'capped'
+  | 'notConquered'
+  | 'maxed'
+  | 'noOffer'
+  | 'claimed'
+  | 'cooldown'
+  | MoveOnResult
 
 const NO_ENTITLEMENTS: DeriveContext = { entitlements: new Set() }
 
@@ -51,6 +65,8 @@ export const createApply = (
   const milestones = createMilestones(config)
   const moveOn = createMoveOn(config, conquer, derive)
   const franchise = createFranchise(config)
+  const bands = createBands(config)
+  const { MINIGAME_COOLDOWN, MINIGAME_REWARD_CAP } = config.balance
   const known = new Set([...config.items.map((item) => item.id), GRILL_MASTER_ID])
 
   // Grill Master first, then the items of the region the player is in: the one list `buy` accepts
@@ -131,6 +147,25 @@ export const createApply = (
     })
     const next = emit(bumpRevision(bought), { type: 'buy', at: state.time })
     return { state: winCheck(next, NO_ENTITLEMENTS), result: 'ok' }
+  }
+
+  // The band is the only input: the mini-game that produced it is Epic 9's, and tests and the debug panel supply it
+  // until then. Cash only, so no revision bump (derive does not read it). Every refusal returns the same state object.
+  const claimWelcomeBack = (state: GameState, band: unknown): { state: GameState; result: ApplyResult } => {
+    const fraction = bands.fractionOf(band)
+    if (fraction === undefined) return { state, result: 'unknown' }
+    const offer = state.welcomeBack
+    if (offer === null) return { state, result: 'noOffer' }
+    if (offer.claimed) return { state, result: 'claimed' }
+    if (state.time < state.minigameReadyAt) return { state, result: 'cooldown' }
+    const bonus = mul(offer.summary.cashEarned, fromNumber(MINIGAME_REWARD_CAP * fraction))
+    const paid = deepFreeze({
+      ...state,
+      cash: add(state.cash, bonus),
+      welcomeBack: { ...offer, claimed: true, bonus },
+      minigameReadyAt: state.time + MINIGAME_COOLDOWN,
+    })
+    return { state: paid, result: 'ok' }
   }
 
   // Counts `count` clicks at times from `first` in steps of `gap`, each needing a token. Returns the
@@ -234,6 +269,8 @@ export const createApply = (
         return buyDividend(state, action.region, action.location)
       case 'buyFranchise':
         return buyFranchise(state, action.id)
+      case 'claimWelcomeBack':
+        return claimWelcomeBack(state, action.band)
       default:
         throw new StateError(`unknown action "${String((action as { type?: unknown }).type)}"`)
     }
