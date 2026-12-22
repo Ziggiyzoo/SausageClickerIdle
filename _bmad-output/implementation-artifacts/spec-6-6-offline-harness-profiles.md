@@ -3,7 +3,7 @@ title: 'Story 6.6: Offline harness profiles'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: 'ef7761f85f8813658e1c4bd0641b0097aaf79b4e'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 1
 context: []
