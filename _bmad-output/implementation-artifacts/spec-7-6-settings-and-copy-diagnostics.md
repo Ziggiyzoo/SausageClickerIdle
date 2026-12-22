@@ -3,7 +3,7 @@ title: 'Story 7.6: Settings and Copy diagnostics'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: '46d98ff99b751b1f364dd914eb6d7b99a499204a'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 1
 context: []
