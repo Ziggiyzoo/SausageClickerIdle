@@ -259,6 +259,13 @@ describe('a mixed run (AC 1, AC 4)', () => {
   })
 })
 
+describe('a longAbsence run, bounded', () => {
+  it('takes its absence within a bounded run, so a driver that never leaves fails here and not by timeout', () => {
+    const bounded = runOne(core, PROFILES.longAbsence!, 1, { maxSimSeconds: 1800 })
+    expect(bounded.offline!.absences).toHaveLength(1)
+  })
+})
+
 describe('a longAbsence run (AC 2)', () => {
   let run: RunResult
   beforeAll(() => {
@@ -287,11 +294,6 @@ describe('a longAbsence run (AC 2)', () => {
     expect(run.stages.filter((s) => s.kind === 'location' && s.reachedAtSec < a.leftAtSec)).toHaveLength(0)
     expect(a.shareBefore).toBeGreaterThanOrEqual(config.balance.WIN_THRESHOLD)
     expect(a.shareLost).toBeGreaterThan(0.02)
-  })
-
-  it('takes its absence within a bounded run, so a driver that never leaves fails here and not by timeout', () => {
-    const bounded = runOne(core, PROFILES.longAbsence!, 1, { maxSimSeconds: 1800 })
-    expect(bounded.offline!.absences).toHaveLength(1)
   })
 
   it('moves on only after the return: no second location is won while away', () => {
