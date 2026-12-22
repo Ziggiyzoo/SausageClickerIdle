@@ -2,7 +2,7 @@
 title: 'Epic 6 post-epic fixes'
 type: 'bugfix'
 created: '2026-12-22'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 baseline_commit: '3994873f706dbdc3641e4a37524782313a54cb18'
 review_loop_iteration: 0
