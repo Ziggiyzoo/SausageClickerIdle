@@ -90,15 +90,18 @@
 - source_spec: same
   summary: The jump bound is permanent: a reading more than `CLOCK_JUMP_MAX_DAYS` past `highWater` is ignored and `highWater` never moves to it, so a real player who returns after more than a year (or loads a save that old), and a new game whose first wall reading is far from the true time, gets no offline credit at all and every later wake is measured from the stale `highWater`. Architecture 8.3 says "ignored"; it names the debug panel's Reset highWater as the recovery, but that control is dev-only and disabled. Decide whether a production re-anchor is wanted (adopt the far reading without credit, or credit the cap).
   evidence: Story 6.2 review (edge-case and blind hunters); `wakeup.test.ts` pins the current behaviour.
-  owner: owner decision
+  decided: owner, 2026-12-22 (Epic 6 retro action item 8; architecture 8.3 "Decided", ADR-9): a reading more than `CLOCK_JUMP_MAX_DAYS` from `highWater`, ahead or behind, re-anchors `highWater` with no credit, on the wake-up and load paths.
+  owner: fix clock-guard (before story 7.2)
 - source_spec: same
   summary: A wall clock set back and then corrected double-counts: while it reads behind `highWater`, play steps at full rate and `highWater` stays put, so when the clock is corrected the whole interval since the stale `highWater` is an absence and is settled again at the offline rate on top of what was earned live. Suggested fix: track the monotonic seconds stepped since `highWater` last moved and subtract them from the wall gap before `isAway`.
   evidence: Story 6.2 review (finding 1); `wakeup.test.ts` "resumes offline credit once the wall clock passes highWater again" pins the current behaviour.
-  owner: owner decision
+  decided: owner, 2026-12-22 (Epic 6 retro action item 8; architecture 8.3 "Decided", ADR-9): build the suggested fix; the seconds stepped live since `highWater` last moved come off the wall gap, and the pinned test changes to match.
+  owner: fix clock-guard (before story 7.2)
 - source_spec: same
   summary: A wall clock moved back before a long sleep gives wall gap 0, so the wake-up steps the whole monotonic gap at full rate (architecture 7.2 table: within the limit means running). Where the browser's monotonic clock keeps counting through sleep, that earns an absence at 100% instead of the offline rate. The guard stops the wall clock minting credit, not the monotonic one. Consider settling a monotonic gap above the limit offline too when the wall gap is refused.
   evidence: Story 6.2 review (edge-case hunter); the architecture accepts live play on the monotonic clock (7.1, 8.3), and browsers differ on whether `performance.now` advances in sleep.
-  owner: owner decision
+  decided: owner, 2026-12-22 (Epic 6 retro action item 8; architecture 8.3 "Decided", ADR-9): measure first. Measure `performance.now` through sleep on desktop Chromium, desktop Firefox and the reference iPhone SE Safari; settle such a gap as an absence only where it advances. Forward edits within the bound are accepted (point 4).
+  owner: phase 1 exit check (owner measures by hand, architecture 7.4), then a fix if any browser advances
 - source_spec: same
   summary: Three runtime behaviours are not pinned by a unit test: removing `accMs = 0` in `settleAway`; the debug skip passing `lastWake` rather than `lastWake + 1000` to `settleAway`; `pagehide` calling the wake path rather than only stamping. The debug panel's mode wiring is covered by e2e only.
   evidence: Story 6.2 review (finding 10).
@@ -953,7 +956,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: PR #60 answers recommended and not yet built (owner "all recommended", 2026-12-22): subtract monotonic seconds stepped since `highWater` last moved from the wall gap (finding 1); settle the monotonic gap as away when the wall gap is 0 and it exceeds `BACKGROUND_MAX_GAP_SECONDS`, after measuring `performance.now` through sleep on the target browsers (finding 2, Q1); adopt a far-future reading without credit in production (build item 2). The three clock-guard entries of Story 6.2 above (the load path's `highWater`, the permanent far-future bound, the set-back double count) stay open until a story builds them.
   evidence: Fix list "Not applied" item 8 (gds-game-architecture 8.3, before Story 7.2).
-  owner: owner decision
+  decided: owner, 2026-12-22 (Epic 6 retro action item 8; architecture 8.3 "Decided", ADR-9): re-anchor both ways with no credit (wider than build item 2: a reading far behind re-anchors too), subtract the live-stepped seconds, measure before settling the sleep case, accept forward edits. Tracked by the Story 6.2 entries above.
+  owner: fix clock-guard (before story 7.2)
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: An absence that earns no Cash but earns Shares, or loses share, shows no welcome-back summary, because `settle` records one only when `cashEarned` is above 0. PR #61 Q3 recommended skipping the record when nothing was earned; a shares-only gain goes slightly beyond that. The Epic 10 welcome-back screen should decide whether such an absence is worth a summary.
   evidence: Post-epic 6 review finding 3 and question 2; `settle.ts` zero-cash rule.
