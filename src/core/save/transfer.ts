@@ -44,9 +44,14 @@ export const fromBase64Url = (text: string): Uint8Array | null => {
 const DAMAGED_CODE =
   'This save code is damaged: it has characters a code never holds, or part of it is missing. Copy the whole code again, or export it again from the other game.'
 
+// Zero-width and soft-hyphen characters that a chat or a web page adds to copied text; base64url never holds them.
+const INVISIBLE = '\\s\u00ad\u200b-\u200d\u2060\ufeff'
+const EDGE = new RegExp(`^[${INVISIBLE}]+|[${INVISIBLE}]+$`, 'g')
+const INSIDE = new RegExp(`[${INVISIBLE}]+`, 'g')
+
 // What the player pasted or loaded, as the envelope JSON text `decode` reads. A file holds the JSON itself; a code holds
-// it wrapped. The size limit is on the input as given and `decode` checks the unwrapped text again, so neither a long code
-// nor a short one that expands past the limit gets through.
+// it wrapped. The size limit is on the input as given. `decode` checks the unwrapped text again: defense in depth, since a
+// code of at most the limit decodes to less, but a file reaches `decode` as it is.
 export const unwrapTransfer = (input: unknown, maxChars: number): string => {
   if (typeof input !== 'string') throw new SaveError('unreadable', 'This save is not text.')
   if (input.length > maxChars)
@@ -54,7 +59,7 @@ export const unwrapTransfer = (input: unknown, maxChars: number): string => {
       'too-large',
       `This save is longer than the limit of ${String(maxChars).replace(/\B(?=(\d{3})+$)/g, ',')} characters.`,
     )
-  const text = input.trim()
+  const text = input.replace(EDGE, '')
   if (text.startsWith('{')) return text
   if (!text.startsWith(EXPORT_PREFIX)) {
     const other = /^SC\d+:/.exec(text)
@@ -69,8 +74,8 @@ export const unwrapTransfer = (input: unknown, maxChars: number): string => {
       'This is not a Sausage Clicker save. A save code starts with SC1: and a save file holds text that starts with {.',
     )
   }
-  // A code copied from a wrapped line or a chat message may carry line breaks and spaces.
-  const bytes = fromBase64Url(text.slice(EXPORT_PREFIX.length).replace(/\s+/g, ''))
+  // A code copied from a wrapped line or a chat message may carry line breaks, spaces and invisible characters.
+  const bytes = fromBase64Url(text.slice(EXPORT_PREFIX.length).replace(INSIDE, ''))
   if (bytes === null || bytes.length === 0) throw new SaveError('unreadable', DAMAGED_CODE)
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes)

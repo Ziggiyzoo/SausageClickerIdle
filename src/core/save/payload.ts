@@ -9,6 +9,7 @@ import { createDividends } from '../state/dividend.ts'
 import { EVENT_BOUNDARY_KINDS, dividendKey } from '../state/state.ts'
 import type { BeforeYouGo, Boundary, Conquered, GameState, Win } from '../state/types.ts'
 import { SaveError } from './error.ts'
+import { describeIssue } from './refusal.ts'
 
 // The payload of schemaVersion 1 (architecture 9.1), read from untrusted text (ASVS 2.2.1). Two layers: strict valibot
 // schemas for shape, type and range, then the rules that need the config or span fields. Nothing is defaulted here:
@@ -82,11 +83,13 @@ const MAX_RECORDS = 10_000
 // Spent Shares are rebuilt by subtraction while earned Shares are accumulated, so the two agree to Big's precision only.
 const SPENT_SLACK = 1e-9
 
+const refuse = (text: string): never => {
+  throw new SaveError('invalid', `This save failed a check: ${text}.`)
+}
+
 const issue = (path: string, message: string): never => {
   throw new SaveError('invalid', `This save failed a check at ${path}: ${message}.`)
 }
-
-const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}...` : text)
 
 // Reads a parsed payload into the saved part of a GameState. `boundaryKinds` are the non-event boundary kinds a
 // handler exists for, so a save cannot schedule a boundary `step` would throw on.
@@ -136,8 +139,7 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
     const parsed = v.safeParse(schema, raw, { abortEarly: true })
     if (!parsed.success) {
       const first = parsed.issues[0]!
-      const path = ['payload', ...(first.path ?? []).map((p) => String(p.key))].join('.')
-      return issue(clip(path, 80), clip(first.message, 120))
+      return refuse(describeIssue(first, ['payload']))
     }
     const p = parsed.output
 

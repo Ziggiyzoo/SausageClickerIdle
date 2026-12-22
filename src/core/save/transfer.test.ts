@@ -5,7 +5,7 @@ import { tinyConfig } from '../config/fixture.ts'
 import { SaveError, createCore } from '../index.ts'
 import type { SaveErrorCode } from '../index.ts'
 import { MAX_SAVE_CHARS } from './index.ts'
-import { fromBase64Url, toBase64Url } from './transfer.ts'
+import { fromBase64Url, toBase64Url, unwrapTransfer } from './transfer.ts'
 
 // Story 7.4, AC 1 to 5 at the core: the `SC1:` text, the file text, and the import pipeline up to a loaded state. The
 // oracle for the encoding is Node's own base64url, and for the checksum a local copy of the canonical form, so a wrong
@@ -74,9 +74,8 @@ describe('export (AC 1)', () => {
   })
 
   it('carries non-ASCII text as UTF-8, not as UTF-16 units', () => {
-    const json = JSON.stringify({ note: 'café \u{1f32d}' })
-    const text = wrap(json)
-    expect(Buffer.from(text.slice(4), 'base64url').toString('utf8')).toBe(json)
+    const json = '{"\u00e9":"\u{1f32d}"}'
+    expect(unwrapTransfer(wrap(json), MAX_SAVE_CHARS)).toBe(json)
   })
 })
 
@@ -119,11 +118,20 @@ describe('invalid input is refused with its own typed message (AC 4)', () => {
     expect(messageOf('{'.repeat(MAX_SAVE_CHARS + 1))).toMatch(/1,048,576/)
   })
 
-  it('oversized: a code under the limit that decodes to more is refused after decoding', () => {
-    const big = JSON.stringify({ pad: 'x'.repeat(MAX_SAVE_CHARS) })
-    const code = wrap(big)
-    expect(code.length).toBeLessThanOrEqual(MAX_SAVE_CHARS * 2)
+  it('oversized: a code whose decoded text would pass the limit is refused on its own length first', () => {
+    const code = wrap(JSON.stringify({ pad: 'x'.repeat(MAX_SAVE_CHARS) }))
+    expect(code.length).toBeGreaterThan(MAX_SAVE_CHARS)
     expect(codeOf(code)).toBe('too-large')
+  })
+
+  it('oversized: the limit is on the input as given, at exactly 1,048,576 characters', () => {
+    expect(codeOf(`SC1:${'A'.repeat(MAX_SAVE_CHARS - 4)}`)).not.toBe('too-large')
+    expect(codeOf(`SC1:${'A'.repeat(MAX_SAVE_CHARS - 3)}`)).toBe('too-large')
+  })
+
+  it('oversized: the decoded text is checked again, which only a file can reach (defense in depth)', () => {
+    expect(() => core.save.decode('{'.repeat(MAX_SAVE_CHARS + 1))).toThrow(/1,048,576/)
+    expect(() => core.save.decode(' '.repeat(MAX_SAVE_CHARS))).not.toThrow(/1,048,576/)
   })
 
   it('malformed base64: characters outside the alphabet, padding, a length no text has, and bytes that are not UTF-8', () => {
@@ -185,6 +193,7 @@ describe('invalid input is refused with its own typed message (AC 4)', () => {
       ),
     ).toBe('format')
     expect(codeOf(`SC2:${Buffer.from(envelopeText).toString('base64url')}`)).toBe('format')
+    expect(messageOf(`SC2:${Buffer.from(envelopeText).toString('base64url')}`)).toMatch(/does not read/)
     expect(codeOf('hello')).toBe('format')
     expect(codeOf('')).toBe('format')
     expect(codeOf('   ')).toBe('format')
@@ -221,6 +230,40 @@ describe('invalid input is refused with its own typed message (AC 4)', () => {
       expect(message).not.toMatch(/\bat .*:\d+:\d+|valibot|SyntaxError|Unexpected token/i)
       expect(message.length).toBeLessThan(400)
     }
+  })
+
+  it('refusals state the problem in fixed words: no library wording, no echo of what was received', () => {
+    const attack = '<script>alert(1)</script>'
+    const inputs = [
+      wrap(
+        reseal(
+          () => {},
+          (e) => (e.savedAt = attack),
+        ),
+      ),
+      wrap(
+        reseal(
+          () => {},
+          (e) => (e.extra = attack),
+        ),
+      ),
+      wrap(reseal((p) => (p.cash = '-5'))),
+      wrap(reseal((p) => (p.clicks = attack))),
+      wrap(reseal((p) => (p[attack] = 1))),
+    ]
+    for (const input of inputs) {
+      const message = messageOf(input)
+      expect(message).not.toMatch(/Invalid|Expected|received|script|alert/i)
+      expect(message.length).toBeLessThan(200)
+    }
+    expect(messageOf(inputs[2]!)).toMatch(/cash/)
+  })
+
+  it('a code copied with zero-width characters in it still reads', () => {
+    const code = core.save.exportText(state, META)
+    const want = core.save.decode(envelopeText)
+    expect(core.save.importText(`${code.slice(0, 20)}\u200b${code.slice(20, 40)}\u00ad\ufeff${code.slice(40)}`)).toEqual(want)
+    expect(core.save.importText(`\u200b${code}`)).toEqual(want)
   })
 
   it('a non-string input is refused, not thrown as a TypeError', () => {

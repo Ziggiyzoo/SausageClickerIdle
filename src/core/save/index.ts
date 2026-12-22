@@ -9,6 +9,7 @@ import { SaveError } from './error.ts'
 import { SCHEMA_VERSION, migratePayload, migrations } from './migrations/index.ts'
 import type { MigrationChain } from './migrations/index.ts'
 import { createPayloadReader } from './payload.ts'
+import { describeIssue } from './refusal.ts'
 import { EXPORT_PREFIX, toBase64Url, unwrapTransfer } from './transfer.ts'
 
 export { SaveError } from './error.ts'
@@ -62,12 +63,7 @@ const envelopeSchema = v.strictObject({
 // Keys that only an attack or a damaged file would carry; no field of the payload is named so (ASVS 2.2.1).
 const FORBIDDEN_KEYS = ['__proto__', 'constructor', 'prototype']
 
-const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}...` : text)
-
-const describe = (issue: v.BaseIssue<unknown>): string => {
-  const path = (issue.path ?? []).map((p) => String(p.key)).join('.')
-  return clip(`${path === '' ? 'the envelope' : path}: ${issue.message}`, 160)
-}
+const describe = (issue: v.BaseIssue<unknown>): string => describeIssue(issue)
 
 // The checksum is over the parsed payload in canonical form, not the raw text: it catches truncation and damaged values,
 // but spelling changes that parse to the same values (key order, `1.0` for `1`, duplicate keys keeping the last) verify.
