@@ -3,7 +3,7 @@ title: 'Story 7.2: Autosave, storage protocol and backups'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: 'af769a342a7c6952ae87060bf9b2022c222ad3da'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -54,11 +54,11 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Tests first, own `test:` commit -- save-store, autosave, crash, boot, load-failed UI, runtime hooks, memory storage, e2e.
-- [ ] `src/platform/memory/storage.ts` -- fault injection.
-- [ ] `src/runtime/save-store.ts`, `autosave.ts`, `runtime.ts`, `settle.ts` and `core/index.ts` clamp.
-- [ ] `src/app/boot.ts`, `main.ts`, `src/ui/*`, debug panel.
-- [ ] Docs, deferred-work, sprint status.
+- [x] Tests first, own `test:` commit -- save-store, autosave, crash, boot, load-failed UI, runtime hooks, memory storage, e2e.
+- [x] `src/platform/memory/storage.ts` -- fault injection.
+- [x] `src/runtime/save-store.ts`, `autosave.ts`, `runtime.ts`, `settle.ts` and `core/index.ts` clamp.
+- [x] `src/app/boot.ts`, `main.ts`, `src/ui/*`, debug panel.
+- [x] Docs, deferred-work, sprint status.
 
 **Acceptance Criteria (test):**
 - Autosave on 30 s, hidden, `pagehide`, and before Move on, import, migration -- `autosave.test.ts`.
@@ -68,6 +68,17 @@ context: []
 - In-memory storage, fake clock, no browser -- every one of the above.
 
 ## Implementation Notes
+
+- Layout: the store and the autosave are in `src/runtime/` (DOM-free; they take the `StorageAdapter` and a clock and timers by type from `core/ports`); `bootGame` is in `src/app/boot.ts`; tests live in `src/app/` because runtime may not import `platform/memory`. `GAME_VERSION` is `'0.1.0'` in `src/app/version.ts` (architecture 9.1's example; no build define exists).
+- Forced rotation reading (owner-to-confirm): the epic says forced rotations "shift `2->3`, `1->2`, `current->1`". Built so that backup 1 holds the new save as well as `current` (the autosave is written, then `current->1`), so backup 1 is the exact state about to be replaced. The literal alternative leaves backup 1 up to 30 s older.
+- Rotation check (owner-to-confirm): `|current.savedAt - backup1.savedAt| >= BACKUP_MIN_INTERVAL`, with no backup 1 counting as due, and only slots that decode move (a damaged slot is never copied over a good one). The architecture's wording ("current is at least the interval older than backup:1") reads backwards; this is the reading that makes backups at least ten minutes apart.
+- A save newer than the build stops the load search (owner-to-confirm): falling back to an older backup would throw that progress away, then be overwritten by the next autosave.
+- A Move on is saved from a new `Runtime.onCheckpoint('beforeAction')`, not from the `beforeMoveOn` event, because the event is delivered after the move. The event still triggers an ordinary save of the new location (the OD2 listener).
+- `steppedSinceAnchorMs` is saved by folding it into the stored `highWater` (`Runtime.getSaveInput`), so the envelope is unchanged.
+- `minigameReadyAt` is floored at 0 in `settleOffline`, not in `normalizeLoaded`: Story 7.1's tests keep a negative value from a save and that stays true.
+- Reset highWater (debug) now enabled; the two e2e assertions that it was disabled are replaced by assertions that it works (the entry that owned this says to enable it).
+- Import is a slot (`LoadFailed.importSlot`) that stays empty until Story 7.4 (OD3a): the criterion "offers import or a new game" is met for the new game only, so it is reported vacuous for import.
+- Not done, by decision: `dispatch` on a stopped runtime still settles and applies (recorded in architecture 9.2); `pageshow` and the `persist` retry (re-owned to epic 10).
 
 ## Spec Change Log
 
