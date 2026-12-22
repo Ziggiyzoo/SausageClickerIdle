@@ -31,6 +31,7 @@ export type BootDeps = {
   // Starts a new game; a loaded save carries its own streams.
   readonly seed: number
   readonly reportError: (error: unknown) => void
+  readonly onSaveResult?: (stored: boolean) => void
   // Runs before the runtime starts, for what must subscribe first: a loaded game's absence is settled inside `start()`,
   // so a welcome-back listener registered after it would miss the offer.
   readonly beforeStart?: (runtime: Runtime) => void
@@ -44,6 +45,7 @@ export const bootGame = async ({
   gameVersion,
   seed,
   reportError,
+  onSaveResult,
   beforeStart,
 }: BootDeps): Promise<BootResult> => {
   const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion })
@@ -60,7 +62,14 @@ export const bootGame = async ({
       reportError,
       ...(start === null ? {} : { state: start.state, highWater: start.highWater }),
     })
-    const autosave = createAutosave({ runtime, core, store, platform, reportError })
+    const autosave = createAutosave({
+      runtime,
+      core,
+      store,
+      platform,
+      reportError,
+      ...(onSaveResult === undefined ? {} : { onResult: onSaveResult }),
+    })
     autosave.start()
     try {
       beforeStart?.(runtime)

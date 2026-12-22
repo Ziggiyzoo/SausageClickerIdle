@@ -150,6 +150,21 @@ export const exportFileName = (wallMs: number): string => {
     : 'sausage-clicker.json'
 }
 
+// The envelope input of the running game, read once: the save file, the SC1 text and the diagnostics all take it from here.
+export const saveInput = ({
+  runtime,
+  platform,
+  gameVersion,
+}: {
+  readonly runtime: Pick<Runtime, 'getSaveInput'>
+  readonly platform: Clocked
+  readonly gameVersion: string
+}) => {
+  const { state, highWater } = runtime.getSaveInput()
+  const savedAt = platform.clock.wallNow()
+  return { state, meta: { gameVersion, savedAt, highWater: highWater ?? savedAt } }
+}
+
 export const createExport = ({
   core,
   runtime,
@@ -160,20 +175,13 @@ export const createExport = ({
   readonly runtime: Pick<Runtime, 'getSaveInput'>
   readonly platform: Clocked
   readonly gameVersion: string
-}) => {
-  const input = () => {
-    const { state, highWater } = runtime.getSaveInput()
-    const savedAt = platform.clock.wallNow()
-    return { state, meta: { gameVersion, savedAt, highWater: highWater ?? savedAt } }
-  }
-  return {
-    text: (): string => {
-      const { state, meta } = input()
-      return core.save.exportText(state, meta)
-    },
-    file: (): { readonly name: string; readonly content: string } => {
-      const { state, meta } = input()
-      return { name: exportFileName(meta.savedAt), content: core.save.encode(state, meta) }
-    },
-  }
-}
+}) => ({
+  text: (): string => {
+    const { state, meta } = saveInput({ runtime, platform, gameVersion })
+    return core.save.exportText(state, meta)
+  },
+  file: (): { readonly name: string; readonly content: string } => {
+    const { state, meta } = saveInput({ runtime, platform, gameVersion })
+    return { name: exportFileName(meta.savedAt), content: core.save.encode(state, meta) }
+  },
+})

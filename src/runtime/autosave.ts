@@ -1,6 +1,7 @@
 import type { Core, GameEvent } from '../core/index.ts'
 import type { Platform, TimerHandle, Unsubscribe } from '../core/ports/index.ts'
 import type { Runtime } from './runtime.ts'
+import { SAVE_KEYS } from './save-store.ts'
 import type { SaveStore, WriteOutcome } from './save-store.ts'
 
 // Every 30 s (architecture 9.2). A constant here, not a balance key (owner decision OD1).
@@ -10,6 +11,21 @@ export const AUTOSAVE_INTERVAL_MS = 30_000
 // on load before any runtime exists, so `store.load()` writes its backup (Story 7.3).
 export type SaveReason = 'timer' | 'hidden' | 'pagehide' | 'moveOn' | 'afterMoveOn' | 'import'
 const FORCED: readonly SaveReason[] = ['moveOn', 'import']
+
+// A save that was attempted and not stored: storage refused a key. Distinguished from other errors so the shell can say
+// the game is not being saved.
+export class SaveWriteError extends Error {
+  readonly failedKeys: readonly string[]
+  constructor(failedKeys: readonly string[]) {
+    super(
+      failedKeys.length === 0
+        ? 'The save was not written because the game is not running.'
+        : `The save could not be written to ${failedKeys.join(', ')}.`,
+    )
+    this.name = 'SaveWriteError'
+    this.failedKeys = failedKeys
+  }
+}
 
 export type Autosave = {
   // Call it before `runtime.start()`: the runtime discards events raised while nobody listens and keeps no buffer
@@ -30,9 +46,12 @@ export type AutosaveDeps = {
   readonly store: SaveStore
   readonly platform: Pick<Platform, 'clock' | 'timers'>
   readonly reportError: (error: unknown) => void
+  // Told after each autosave trigger that tried to write: true when the current save stored (a failed backup alone still
+  // says true), false when it did not. Lets the shell show, and then clear, a notice.
+  readonly onResult?: (stored: boolean) => void
 }
 
-export const createAutosave = ({ runtime, core, store, platform, reportError }: AutosaveDeps): Autosave => {
+export const createAutosave = ({ runtime, core, store, platform, reportError, onResult }: AutosaveDeps): Autosave => {
   let off: Unsubscribe[] = []
   let timer: TimerHandle | undefined
 
@@ -50,14 +69,33 @@ export const createAutosave = ({ runtime, core, store, platform, reportError }: 
     })
   }
 
+  // A listener that throws must not stop the error report that follows it.
+  const tell = (stored: boolean): void => {
+    try {
+      onResult?.(stored)
+    } catch (error) {
+      reportError(error)
+    }
+  }
+
   // A trigger has nobody to tell but the error report: the game goes on, and the next trigger tries again.
   const trigger = (reason: SaveReason): void => {
     saveNow(reason).then(
       (outcome) => {
-        if (outcome !== undefined && !outcome.ok)
-          reportError(new Error(`The save could not be written to ${outcome.failedKeys.join(', ')}.`))
+        if (outcome === undefined) return
+        // No failed key means nothing was attempted (a forced save with the runtime stopped): that is not a storage failure,
+        // so the notice stays as it was. Only a backup that failed leaves the game saved: the notice is about the game,
+        // the error report about every key.
+        if (outcome.ok || outcome.failedKeys.length > 0) {
+          tell(outcome.ok || !outcome.failedKeys.includes(SAVE_KEYS.current))
+        }
+        if (!outcome.ok) reportError(new SaveWriteError(outcome.failedKeys))
       },
-      (error: unknown) => reportError(error),
+      (error: unknown) => {
+        // A state or a clock that cannot be written is also a game that is not being saved.
+        tell(false)
+        reportError(error)
+      },
     )
   }
 

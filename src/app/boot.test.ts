@@ -259,3 +259,46 @@ describe('a save from a newer version (AC 7)', () => {
     expect(result.failures[0]!.message).toContain('42')
   })
 })
+
+describe('onSaveResult (Story 7.6)', () => {
+  it('is told false when an autosave could not be stored, through the booted game', async () => {
+    const platform = platformAt()
+    const onSaveResult = vi.fn()
+    const result = await bootGame({
+      core,
+      platform,
+      gameVersion: '0.1.0',
+      seed: 7,
+      reportError: vi.fn(),
+      onSaveResult,
+    })
+    if (result.status !== 'ready') throw new Error('expected a ready game')
+    platform.storage.failWrites(new Error('quota'))
+    platform.clock.advance(30_000)
+    platform.frames.tick(platform.clock.monotonicNow())
+    platform.timers.fire()
+    await vi.waitFor(() => expect(onSaveResult).toHaveBeenCalledWith(false))
+  })
+
+  it('is told false for the first autosave of a new game started after storage could not be read', async () => {
+    const platform = platformAt()
+    await platform.storage.write(SAVE_KEYS.current, 'whatever')
+    platform.storage.failReads(new Error('blocked'))
+    const onSaveResult = vi.fn()
+    const failed = await bootGame({
+      core,
+      platform,
+      gameVersion: '0.1.0',
+      seed: 7,
+      reportError: vi.fn(),
+      onSaveResult,
+    })
+    if (failed.status !== 'failed') throw new Error('expected a failed boot')
+    platform.storage.failWrites(new Error('blocked'))
+    failed.startNewGame()
+    platform.clock.advance(30_000)
+    platform.frames.tick(platform.clock.monotonicNow())
+    platform.timers.fire()
+    await vi.waitFor(() => expect(onSaveResult).toHaveBeenCalledWith(false))
+  })
+})

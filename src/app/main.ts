@@ -7,8 +7,13 @@ import { createWebPlatform } from '../platform/index.ts'
 import { App } from '../ui/App.tsx'
 import type { AppProps } from '../ui/App.tsx'
 import { ImportSave } from '../ui/ImportSave.tsx'
+import '../ui/app.css'
 import { bootGame } from './boot.ts'
 import type { BootFailed, BootReady } from './boot.ts'
+import { createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
+import { createProblems } from './problems.ts'
+import { createSettingsController } from './settings-controller.ts'
+import { bulkBuyUnlocked, createSettingsStore, readSettings } from './settings.ts'
 import { commitToFailed, commitToGame, createExport, prepareImport } from './transfer.ts'
 import { createTransferController } from './transfer-controller.ts'
 import { GAME_VERSION } from './version.ts'
@@ -17,7 +22,56 @@ const root = document.getElementById('app')
 if (!root) throw new Error('index.html has no #app element')
 const mountPoint = root
 
-const show = (props: AppProps) => render(h(App, props), mountPoint)
+// Whichever screen is showing sets this, so the shell's own state (settings, problems, the motion preference) can redraw it.
+let redraw: () => void = () => {}
+const problems = createProblems({ redraw: () => redraw() })
+const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+let settings: ReturnType<typeof createSettingsController> | undefined
+let reducedSetting = () => false
+
+// A render that throws leaves nothing Preact can safely update, so the page is replaced by a plain message, with no stack
+// (owner decision OD3e). `drawing` stops the error report from drawing again from inside the failed draw.
+let drawing = false
+let broken = false
+// `build` runs inside the guard, so a screen whose props cannot be made is the plain message too.
+const show = (build: () => AppProps) => {
+  if (drawing || broken) return
+  drawing = true
+  try {
+    const props = build()
+    render(
+      h(App, {
+        ...props,
+        reducedMotion: reducedSetting() || motionQuery?.matches === true,
+        problems: { ...problems.props(), canReport: props.diagnostics !== undefined },
+        ...(settings === undefined ? {} : { settings: settings.props() }),
+      }),
+      mountPoint,
+    )
+  } catch (error) {
+    console.error(error)
+    broken = true
+    problems.record(error)
+    const message = document.createElement('p')
+    message.setAttribute('role', 'alert')
+    message.textContent = 'Something unexpected went wrong. Reload the page to carry on.'
+    mountPoint.replaceChildren(message)
+  } finally {
+    drawing = false
+  }
+}
+// Safari before 14 has `matchMedia` but a `MediaQueryList` that only has `addListener`.
+if (typeof motionQuery?.addEventListener === 'function') motionQuery.addEventListener('change', () => redraw())
+else if (typeof motionQuery?.addListener === 'function') motionQuery.addListener(() => redraw())
+// An error nobody caught still reaches the player as the plain message, and the diagnostics.
+// An event with no error object is browser noise (a cross-origin "Script error.", a ResizeObserver notice), not ours.
+window.addEventListener('error', (event) => {
+  if (event.error !== null && event.error !== undefined) problems.record(event.error)
+})
+// A rejection with no reason is noise for the same reason.
+window.addEventListener('unhandledrejection', (event) => {
+  if (event.reason !== null && event.reason !== undefined) problems.record(event.reason)
+})
 
 const core = createCore(config)
 const platform = createWebPlatform()
@@ -80,23 +134,38 @@ function mount(game: BootReady) {
     reload,
     redraw: () => draw(),
   })
-  const draw = () => {
-    const transfer = controller.shellProps()
-    show({
-      ...(notice === null
-        ? {}
-        : {
-            notice: {
-              ...notice,
-              onDismiss: () => {
-                notice = null
-                draw()
+  const diagnostics = createDiagnosticsController({
+    diagnostics: createDiagnostics({
+      core,
+      runtime,
+      platform,
+      gameVersion: GAME_VERSION,
+      userAgent: navigator.userAgent,
+      errors: problems.errors,
+    }),
+    copy,
+    redraw: () => draw(),
+  })
+  const draw = () =>
+    show(() => {
+      const transfer = controller.shellProps()
+      return {
+        diagnostics: diagnostics.props(),
+        ...(notice === null
+          ? {}
+          : {
+              notice: {
+                ...notice,
+                onDismiss: () => {
+                  notice = null
+                  draw()
+                },
               },
-            },
-          }),
-      ...(transfer === undefined ? {} : { transfer }),
+            }),
+        ...(transfer === undefined ? {} : { transfer }),
+      }
     })
-  }
+  redraw = draw
   draw()
 
   // A release build has __DEBUG__ false, so this branch and the whole of src/debug are dropped.
@@ -132,7 +201,7 @@ function showFailure(result: BootFailed) {
     redraw: () => draw(),
   })
   const draw = (): void =>
-    show({
+    show(() => ({
       failure: {
         failures: result.failures,
         confirming,
@@ -152,21 +221,40 @@ function showFailure(result: BootFailed) {
         },
         importSlot: h(ImportSave, controller.importProps()),
       },
-    })
+    }))
+  redraw = draw
   draw()
 }
 
+const reportError = (error: unknown) => {
+  console.error(error)
+  problems.record(error)
+}
+
 // An invalid config is a boot failure, never a silent default (architecture 6.5). Boot failures are shown by Story 10.1;
-// until then a failed boot is logged.
-bootGame({
-  core,
-  platform,
-  gameVersion: GAME_VERSION,
-  seed: Date.now() >>> 0,
-  reportError: (error) => console.error(error),
-})
+// until then a failed boot is logged and, with no screen drawn yet, the page stays blank (Story 10.1).
+// Settings first, so the first draw already has the player's reduced-motion choice. A read that fails gives the defaults.
+readSettings(platform.storage)
+  .then((initial) => {
+    const store = createSettingsStore({
+      storage: platform.storage,
+      initial,
+      balance: config.balance,
+      reportError,
+    })
+    reducedSetting = () => store.get().reducedMotion
+    settings = createSettingsController({ store, bulkBuyUnlocked, redraw: () => redraw() })
+    return bootGame({
+      core,
+      platform,
+      gameVersion: GAME_VERSION,
+      seed: Date.now() >>> 0,
+      reportError,
+      onSaveResult: (stored) => problems.saveResult(stored),
+    })
+  })
   .then((result) => {
     if (result.status === 'ready') mount(result)
     else showFailure(result)
   })
-  .catch((error: unknown) => console.error(error))
+  .catch(reportError)

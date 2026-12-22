@@ -1,0 +1,69 @@
+import { fromNumber } from '../core/big/index.ts'
+import type { Big } from '../core/big/index.ts'
+import { NUMBER_FORMATS, format } from '../ui/format/index.ts'
+import type { NumberFormat } from '../ui/format/index.ts'
+import type { SettingsPanelProps } from '../ui/SettingsPanel.tsx'
+import { BUY_AMOUNTS } from '../ui/settings-values.ts'
+import type { BuyAmount } from '../ui/settings-values.ts'
+import type { Settings, SettingsStore } from './settings.ts'
+
+export type SettingsControllerDeps = {
+  readonly store: SettingsStore
+  readonly bulkBuyUnlocked: () => boolean
+  readonly redraw: () => void
+}
+
+const NOT_SAVED =
+  'This setting could not be saved on this device, so it lasts only until you close or reload the page. Storage may be full or blocked.'
+
+const SAMPLE: Big = fromNumber(1_234_567)
+const examples = (): Record<NumberFormat, string> =>
+  Object.fromEntries(NUMBER_FORMATS.map((numberFormat) => [numberFormat, format(SAMPLE, { numberFormat })])) as Record<
+    NumberFormat,
+    string
+  >
+
+// The values arrive from form controls as text, so each is matched against the list the schema allows; the store checks
+// them again.
+const formatOf = (value: string): NumberFormat | undefined => NUMBER_FORMATS.find((f) => f === value)
+const buyAmountOf = (value: string): BuyAmount | undefined => BUY_AMOUNTS.find((a) => String(a) === value)
+
+export const createSettingsController = ({ store, bulkBuyUnlocked, redraw }: SettingsControllerDeps) => {
+  let notice: string | null = null
+  const sample = examples()
+
+  store.subscribe(redraw)
+  const change = (patch: Partial<Settings>) => {
+    void store.set(patch).then((outcome) => {
+      // A refused value was never written, so it says nothing about storage.
+      if (outcome === 'refused') return
+      const next = outcome === 'stored' ? null : NOT_SAVED
+      if (next !== notice) {
+        notice = next
+        redraw()
+      }
+    })
+  }
+
+  return {
+    props: (): SettingsPanelProps => ({
+      settings: store.get(),
+      bulkBuyUnlocked: bulkBuyUnlocked(),
+      examples: sample,
+      relaxedScale: store.relaxedScale(),
+      notice,
+      onNumberFormat: (value) => {
+        const numberFormat = formatOf(value)
+        if (numberFormat !== undefined) change({ numberFormat })
+      },
+      onBuyAmount: (value) => {
+        const buyAmount = buyAmountOf(value)
+        if (buyAmount !== undefined) change({ buyAmount })
+      },
+      onReducedMotion: (reducedMotion) => change({ reducedMotion }),
+      onSound: (sound) => change({ sound }),
+      onRelaxedTiming: (relaxedTiming) => change({ relaxedTiming }),
+      onKeyboardShortcuts: (keyboardShortcuts) => change({ keyboardShortcuts }),
+    }),
+  }
+}
