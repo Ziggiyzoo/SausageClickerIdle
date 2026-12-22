@@ -530,7 +530,7 @@ interface BotPolicy { decide(view: DerivedView, t: number, rng: Rng): Action[] }
 
 ```ts
 { name, clicksPerSecond, countersEvents, takesFreeCustomers, miniGameBand | 'never',
-  session: 'continuous' | { onMinutes, awayHours },    // 'mixed' play exercises settleOffline
+  absence?: { sessionSeconds, awaySeconds, repeat },   // 'mixed' and 'longAbsence' exercise settleOffline
   moveOnDelaySeconds, usesAdBoost: false /* payer profile in Phase 4 */, entitlements: [] }
 ```
 
@@ -544,7 +544,7 @@ Built in Story 3.2 as `reportVersion` 2, bumped to 3 by the Epic 4 post-epic fix
 
 ```jsonc
 {
-  "reportVersion": 5,
+  "reportVersion": 7,
   "meta": { "gameVersion", "configHash", "node", "seed", "profile", "phase", "maxSimDays": 14, "phaseExit": false },
   "stages": [ { "kind": "firstPurchase|incomeCurve|location|region|dividend|moveOn|milestone1000", "id": "1.2",
                 "reachedAtSec": 812.4, "durationSec": 400.1, "ratioToPrevious": null, "value": 0.23 } ],

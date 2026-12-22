@@ -142,7 +142,7 @@
   summary: The settle shifts `arrivedAt` and `win.heldSince` back while `time` stays put, but the sim reads both as real timestamps: `src/sim/driver.ts` line 52 (`heldSince + moveOnDelay`, so the bot moves on early after a settle) and `src/sim/recorder.ts` around lines 134, 177-178 and 184 (`windowStart`, `reachedAtSec`, `durationSec` skew). The `mixed` and `longAbsence` profiles must account for the shifts (an offline-held offset or clamping).
   evidence: Raised by the Story 6.1 review (finding 1); no profile calls the settle until Story 6.6.
   owner: story 6.6
-  resolved: closed by Story 6.6: the recorder keeps a wall clock (`noteAway`) and dates stages, arrival and the dividend window on it, reading `arrivedAt` and `heldSince` before a settle moves them (`src/sim/absence-clock.test.ts`). Move on's delay reads the shifted `heldSince` on purpose: credited seconds count as time held (A-6); a test pins it.
+  resolved: partly, by Story 6.6 (the recorder half is fixed; the driver half is declared intentional, A-6, and is pinned by one unit test only): the recorder keeps a wall clock (`noteAway`) and dates stages, arrival and the dividend window on it, reading `arrivedAt` and `heldSince` before a settle moves them (`src/sim/absence-clock.test.ts`). Move on's delay reads the shifted `heldSince` on purpose: credited seconds count as time held (A-6); a test pins it.
 - source_spec: same
   summary: `settleOffline` ignores `pending` when working out a `yours` event's time left, so an event that ended inside `pending` time is credited at its multiplier for too long. Either state it in the architecture 8.1 "As built" paragraph or have the wake-up drain `pending` first. The runtime wake-up now drains `pending` first (Story 6.2, `settleAway`); the save load must do the same, or state it.
   evidence: Raised by the Story 6.1 review (finding 9, question 4); the spec rejected the branch as `step` drains `pending` first.
@@ -156,7 +156,7 @@
   summary: `src/sim/offline-benchmark.test.ts` cannot tell a closed form from a per-second loop (a looped cash mutant passed), and its second test calls the capped 8 h path 200 times inside 1 s, a possible CI flake. Assert derive and add call counts equal for 8 h and a month, or drop the second test.
   evidence: Raised by the Story 6.1 review (finding 11).
   owner: story 6.6
-  resolved: closed by Story 6.6: the benchmark now counts derive, add, mul and fromNumber calls for 1 hour, 8 hours and a month and requires them equal (a looped mutant fails it); the 200-call timing test is gone.
+  resolved: partly, by Story 6.6 (the call count catches a per-second loop over Big values, not one over plain numbers; see the follow-up below): the benchmark now counts derive, add, mul and fromNumber calls for 1 hour, 8 hours and a month and requires them equal (a looped mutant fails it); the 200-call timing test is gone.
 - source_spec: same
   summary: The equivalence test runs `reference.step` with no boundaries, so Cash and Shares reduce to rate x seconds on both sides. A property varying event multiplier, `endsAt` and absence would cover the segment arithmetic; there is no test for `endOfSlice: true`, a zero cap (`OFFLINE_CAP_HOURS` 0), or `heldSince` after the cap bites past the clamp.
   evidence: Raised by the Story 6.1 review (finding 12); TEA test-review follow-up.
@@ -888,7 +888,7 @@ Recorded 2026-12-16, from the owner.
   summary: At the GDD price (2 hours of income at level 0) a Night Shift level repays in about 85,000 s (a figure measured at build, not pinned by a test) of the `baseline` pattern (one hour of play, 12 hours away), so the payback bot never buys one in region 1; it first picks one with every item near level 400. The pattern lengths are placeholders. Story 6.6's `mixed` and `longAbsence` carry real session and absence lengths; revisit the pattern and whether a Night Shift level should be bought in a Phase 1 run at all.
   evidence: Story 6.5 harness probe; a purchase in region 1 needed `NIGHT_SHIFT_BASE_HOURS` near 0.02 (a 100x cut), which OD4 does not call for because no target failed.
   owner: story 6.6
-  resolved: closed by Story 6.6: `mixed` buys no level in region 1 either, at 150,000 s payback of its cycle against 98,526 s for the `baseline` pattern; both are pinned by test (`night-shift-policy.test.ts`) and independent of income. The session and away lengths of both patterns stay placeholders; see the owner-decision entry below.
+  resolved: partly, by Story 6.6 (the 85,000 s figure is now measured and pinned, but whether the pattern is right is not answered; it moves to the owner-decision entry below): `mixed` buys no level in region 1 either, at 150,000 s payback of its cycle against 98,526 s for the `baseline` pattern; both are pinned by test (`night-shift-policy.test.ts`) and independent of income. The session and away lengths of both patterns stay placeholders; see the owner-decision entry below.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: `createCore` takes the shell's entitlement set through its `entitlements` supplier, but `src/app/main.ts` passes none (the web build owns no entitlements). When the first SKU exists the shell must pass a supplier that returns the same Set until an entitlement changes, because derive memoises on its identity.
   evidence: Story 6.5 threads the context; Phase 4 owns the adapters (architecture 5.2, 8).
@@ -919,7 +919,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 6.6 nightly run; the report-only profiles have no pass range (D22).
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
-  summary: `mixed` finishes region 1 in about 2,100 s of play (against about 3,860 s for `active`) because two 8 hour absences credit far more than the play they follow (the first, after 20 minutes, pays about 84 million Cash and the x2 about 54 million). No target judges it (D22); if the owner reads this as too generous, OFFLINE_RATE, OFFLINE_CAP_HOURS, BEFORE_YOU_GO_* and MINIGAME_REWARD_CAP are the levers.
+  summary: `mixed` finishes region 1 in about 2,100 s of play (against about 3,860 s for `active`) because one 8 hour absence credits far more than the play before it (the first, after 20 minutes of play, pays about 84 million Cash and the x2 about 54 million). No target judges it (D22); if the owner reads this as too generous, OFFLINE_RATE, OFFLINE_CAP_HOURS, BEFORE_YOU_GO_* and MINIGAME_REWARD_CAP are the levers.
   evidence: `npm run sim:nightly` seeds 1 to 5.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
@@ -930,3 +930,7 @@ Recorded 2026-12-16, from the owner.
   summary: There is no scheduled workflow for `npm run sim:nightly`; the owner adds the nightly job proposed in the Story 6.6 PR (the other nightly items of test-design-qa.md, fast-check at 10x and the performance proxy, have no job either).
   evidence: Owner decision OD2; agents cannot edit `.github/workflows/`.
   owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
+  summary: `offline-benchmark.test.ts` counts Big operations, so a settle that looped per second over plain numbers would pass it; add a time bound on the month case. `nightShiftPattern` (`src/sim/profiles.ts`) prefers a profile's own `nightShift` to its repeating absence, and no test pins that precedence.
+  evidence: Story 6.6 review, finding 18 (mutant M24 survived).
+  owner: unassigned

@@ -127,8 +127,8 @@ describe('the shipped baseline run passes with Night Shift in its policy (AC 4)'
   })
 
   it('does not buy one in region 1 at the GDD price: a level costs hours of income and pays back in days', () => {
-    // At 2 hours of income a level repays in about 85,000 s of the baseline pattern and a region 1 item in under
-    // 40,000 s (figures measured at build, not asserted). Only the outcome is pinned, so a retune that changes it shows.
+    // At 2 hours of income a level repays in 98,526 s of the baseline pattern and a region 1 item in under
+    // 40,000 s (the first figure is pinned below). This test pins only the outcome, so a retune that changes it shows.
     expect(result.stats.purchases['night-shift'] ?? 0).toBe(0)
   })
 
