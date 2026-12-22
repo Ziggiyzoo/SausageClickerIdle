@@ -286,6 +286,24 @@ describe('share (AC 3)', () => {
     )
   })
 
+  it('never falls as income grows, for any rival (property)', () => {
+    const mantissa = fc.double({ min: 1, max: 9.99, noNaN: true })
+    fc.assert(
+      fc.property(
+        mantissa,
+        fc.integer({ min: 0, max: 40 }),
+        fc.double({ min: 1, max: 1e3, noNaN: true }),
+        fc.double({ min: 0.1, max: 1e4, noNaN: true }),
+        (ym, ye, growth, rival) => {
+          const small = fromString(`${ym}e${ye}`)
+          const grown = fromString(`${ym * growth}e${ye}`)
+          expect(shareOf(grown, fromNumber(rival))).toBeGreaterThanOrEqual(shareOf(small, fromNumber(rival)))
+        },
+      ),
+      { numRuns: 1000 },
+    )
+  })
+
   it('never falls below income / (income + RIVAL_LIMIT) (property)', () => {
     fc.assert(
       fc.property(
