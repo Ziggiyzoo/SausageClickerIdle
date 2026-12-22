@@ -1,3 +1,5 @@
+import type { BandId } from '../core/index.ts'
+
 // Play styles the bot imitates (architecture 13.4). `mixed` and `longAbsence` arrive with the
 // stories that give them something to measure.
 export type Profile = {
@@ -8,11 +10,14 @@ export type Profile = {
   readonly moveOnDelaySeconds: number | 'dominanceCap'
   // The profile whose run, on the same seed, this one is compared with for the move-on ratio (Story 5.2).
   readonly pairedWith?: string
+  // The reward band this profile claims a welcome-back x2 with (architecture 13.4: the harness does not play the
+  // mini-games, so the band is scripted). Absent: it never claims. `mixed` gets one in Story 6.6.
+  readonly miniGameBand?: BandId
 }
 
 export const PROFILES: Readonly<Record<string, Profile>> = {
   idle: { name: 'idle', clicksPerSecond: 0, moveOnDelaySeconds: 0 },
-  active: { name: 'active', clicksPerSecond: 8, moveOnDelaySeconds: 0 },
+  active: { name: 'active', clicksPerSecond: 8, moveOnDelaySeconds: 0, miniGameBand: 'good' },
   // `active` that waits the full dominance time cap at each win: the other end of the delay test
   // (architecture 13.4). Its Move on is late, so the run reaches fewer locations in the same horizon.
   activeHeld: { name: 'activeHeld', clicksPerSecond: 8, moveOnDelaySeconds: 'dominanceCap', pairedWith: 'active' },

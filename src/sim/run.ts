@@ -42,6 +42,8 @@ export type RunResult = {
       counterSeconds: CounterSeconds
     }
   }
+  // Welcome-back x2 offers the profile claimed. Not in `stats`, so the report is unchanged until 6.6 reports absences.
+  readonly welcomeBackClaims: number
   // The run covered its whole window inside the sim-time cap.
   readonly finished: boolean
   readonly incomeFinite: boolean
@@ -92,6 +94,8 @@ export type RunOptions = {
   // Replaces the payback policy; tests use it to prove a broken bot fails the targets.
   readonly policy?: (state: GameState) => Choice | null
   readonly maxDecisions?: number
+  // A state to start from instead of a new game (a test that begins just after an absence). The game is open.
+  readonly start?: GameState
 }
 
 // How the run ended early, if it did. A step that sets either field ends the main loop.
@@ -182,6 +186,7 @@ const decisionLoop = (parts: Parts, policy: (state: GameState) => Choice | null,
       break
     }
     driver.pressMoveOn()
+    driver.claimWelcomeBack()
     const choice = policy(live.state)
     if (choice === null) {
       outcome.stoppedEarly = 'no eligible purchase'
@@ -208,6 +213,7 @@ const closeOut = (parts: Parts, decisionsSoFar: number, maxDecisions: number): n
       outcome.fault = 'decision limit reached without finishing'
       break
     }
+    driver.claimWelcomeBack()
     const state = live.state
     const dt = jumpLength(
       endAt() - state.time,
@@ -238,7 +244,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     profile.moveOnDelaySeconds === 'dominanceCap' ? balance.DOMINANCE_TIME_CAP : profile.moveOnDelaySeconds
 
   // The game is open for the whole run: rival events only start while `attention` is true.
-  const live: Live = { state: core.apply(core.initialState(seed), { type: 'setAttention', on: true }) }
+  const live: Live = { state: core.apply(options.start ?? core.initialState(seed), { type: 'setAttention', on: true }) }
   // Where the run ends if nothing stops it: a fixed window, or the horizon once the slice has ended.
   const naturalEnd = (): number =>
     options.endTime ?? (live.state.endOfSlice ? balance.INCOME_CURVE_HORIZON_S : Infinity)
@@ -286,6 +292,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     },
     // An early stop is a failed run (Story 3.1), so it never counts as finished.
     finished: reachedEnd && outcome.stoppedEarly === null,
+    welcomeBackClaims: driver.claims(),
     incomeFinite,
     incomeNonDecreasing,
     fault: outcome.fault,

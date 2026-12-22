@@ -67,6 +67,19 @@ export const createDriver = (
     }
   }
 
+  // Claims a pending welcome-back x2 with the profile's scripted band. A refusal (the cooldown) leaves the offer
+  // pending for a later try; the harness never decides to skip it.
+  let claims = 0
+  const claimWelcomeBack = (): void => {
+    const offer = live.state.welcomeBack
+    if (profile.miniGameBand === undefined || offer === null || offer.claimed) return
+    settle()
+    const claimed = core.applyResult(live.state, { type: 'claimWelcomeBack', band: profile.miniGameBand })
+    if (claimed.result !== 'ok') return
+    live.state = claimed.state
+    claims++
+  }
+
   // How far the next step may go while clicks can counter an event; Infinity when they cannot.
   const eventLimit = (): number => {
     if (profile.clicksPerSecond <= 0) return Infinity
@@ -103,6 +116,14 @@ export const createDriver = (
     recorder.sampleDue()
   }
 
-  return { apply, advance, pressMoveOn, moveOnAt, refusedClicks: () => refusedClicks }
+  return {
+    apply,
+    advance,
+    pressMoveOn,
+    moveOnAt,
+    claimWelcomeBack,
+    claims: () => claims,
+    refusedClicks: () => refusedClicks,
+  }
 }
 export type Driver = ReturnType<typeof createDriver>
