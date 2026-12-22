@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-22-2026 19:47
+last_updated: 12-22-2026 19:58
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -89,7 +89,7 @@ development_status:
   7-1-save-envelope-and-payload-schema: done
   7-2-autosave-storage-protocol-and-backups: done
   7-3-migration-chain-and-fixtures: done
-  7-4-export-and-import: in-progress
+  7-4-export-and-import: review
   7-5-number-formatting: backlog
   7-6-settings-and-copy-diagnostics: backlog
   epic-7-retrospective: optional
