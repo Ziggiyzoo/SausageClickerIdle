@@ -3,7 +3,7 @@ title: 'Story 6.5: Night Shift purchase'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: 'd7c1b455ae5957f52bf53eccdbae4527d30d1c71'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
