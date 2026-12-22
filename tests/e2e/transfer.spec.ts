@@ -1,0 +1,224 @@
+import { crc32 } from 'node:zlib'
+import { test, expect } from '@playwright/test'
+import type { Browser, Page } from '@playwright/test'
+
+// Story 7.4 in a real browser: export as text and as a file, import through a preview and a confirmation, every invalid
+// input refused with the game untouched, the import control on the all-keys-failed screen, and the settings key never
+// touched. The e2e build exposes the read-only probe (see playwright.config.ts).
+type Probe = { time: number; revision: number; cash: number }
+const POLL = { timeout: 15_000 }
+const BASE_URL = 'http://127.0.0.1:4173'
+const CURRENT = 'sc:save:current'
+const BACKUP_1 = 'sc:save:backup:1'
+const SETTINGS = 'sc:settings'
+const SETTINGS_RAW = '{"numberFormat":"scientific",  "reducedMotion":true}\n'
+const TEXT_BOX = 'Save code or save file text'
+
+const probe = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __sausageProbe?: () => Probe }).__sausageProbe?.())
+const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key)
+const seed = (page: Page, entries: Record<string, string>) =>
+  page.addInitScript((items: Record<string, string>) => {
+    if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
+    sessionStorage.setItem('sc-e2e-seeded', '1')
+    for (const [key, value] of Object.entries(items)) localStorage.setItem(key, value)
+  }, entries)
+
+// Plays for a moment in a throwaway browser context and returns the SC1 text the Export control shows.
+const exportFromGame = async (browser: Browser): Promise<string> => {
+  const context = await browser.newContext({ baseURL: BASE_URL })
+  try {
+    const page = await context.newPage()
+    await page.goto('/')
+    await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(1.2)
+    await page.getByRole('button', { name: 'Show save text' }).click()
+    return await page.getByLabel('Save text').inputValue()
+  } finally {
+    await context.close()
+  }
+}
+const decoded = (code: string) =>
+  JSON.parse(Buffer.from(code.slice(4), 'base64url').toString('utf8')) as Record<string, unknown>
+const sorted = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(sorted)
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([k, x]) => [k, sorted(x)]),
+    )
+  }
+  return value
+}
+const checksumOf = (payload: unknown) =>
+  `crc32:${crc32(Buffer.from(JSON.stringify(sorted(payload))))
+    .toString(16)
+    .padStart(8, '0')}`
+const check = async (page: Page, text: string) => {
+  await page.getByLabel(TEXT_BOX).fill(text)
+  await page.getByRole('button', { name: 'Check this save' }).click()
+}
+
+test('export as text gives SC1: and the base64url of the envelope', async ({ page }) => {
+  await page.goto('/')
+  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+  await page.getByRole('button', { name: 'Show save text' }).click()
+  const code = await page.getByLabel('Save text').inputValue()
+  expect(code).toMatch(/^SC1:[A-Za-z0-9_-]+$/)
+  const envelope = decoded(code)
+  expect(envelope.format).toBe('sausage-clicker-save')
+  expect(envelope.checksum).toMatch(/^crc32:[0-9a-f]{8}$/)
+})
+
+test('copying the text says so', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Show save text' }).click()
+  await page.getByRole('button', { name: 'Copy save text' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Copied' })).toBeVisible()
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(/^SC1:/)
+})
+
+test('export as a file downloads sausage-clicker-<date>.json with the same envelope', async ({ page }) => {
+  await page.goto('/')
+  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download save file' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toMatch(/^sausage-clicker-\d{4}-\d{2}-\d{2}\.json$/)
+  const path = await file.path()
+  const { readFileSync } = await import('node:fs')
+  const envelope = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>
+  expect(envelope.format).toBe('sausage-clicker-save')
+  await page.getByRole('button', { name: 'Show save text' }).click()
+  const code = decoded(await page.getByLabel('Save text').inputValue())
+  expect(Object.keys(envelope).sort()).toEqual(Object.keys(code).sort())
+})
+
+test('an import shows a preview, changes nothing until confirmed, then replaces the game and keeps the old one in backup 1', async ({
+  page,
+  browser,
+}) => {
+  const code = await exportFromGame(browser)
+  const savedTime = (decoded(code).payload as { time: number }).time
+  await seed(page, { [SETTINGS]: SETTINGS_RAW })
+  await page.goto('/')
+  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+  const before = { current: await stored(page, CURRENT), backup: await stored(page, BACKUP_1) }
+
+  await check(page, code)
+  const preview = page.getByRole('heading', { name: /Replace your current game/ })
+  await expect(preview).toBeVisible()
+  await expect(preview).toBeFocused()
+  const section = page.locator('section', { has: preview })
+  await expect(section).toContainText('Dimension')
+  await expect(section).toContainText('Location')
+  await expect(section).toContainText('Saved')
+  expect(await stored(page, CURRENT)).toBe(before.current)
+  expect(await stored(page, BACKUP_1)).toBe(before.backup)
+
+  await page.getByRole('button', { name: 'No, keep my game' }).click()
+  await expect(page.getByLabel(TEXT_BOX)).toBeVisible()
+  expect(await stored(page, CURRENT)).toBe(before.current)
+
+  await check(page, code)
+  await page.getByRole('button', { name: 'Replace my game with this save' }).click()
+  await expect.poll(() => stored(page, BACKUP_1), POLL).not.toBeNull()
+  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThanOrEqual(savedTime)
+  expect((await probe(page))!.time).toBeLessThan(savedTime + 60)
+  expect(await stored(page, SETTINGS)).toBe(SETTINGS_RAW)
+  const backup = JSON.parse((await stored(page, BACKUP_1))!) as { payload: { time: number } }
+  expect(backup.payload.time).toBeLessThan(savedTime + 60)
+})
+
+test('a file import goes through the same preview', async ({ page, browser }) => {
+  const code = await exportFromGame(browser)
+  await page.goto('/')
+  await page.getByLabel('Or choose a save file').setInputFiles({
+    name: 'save.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(decoded(code))),
+  })
+  await expect(page.getByRole('heading', { name: /Replace your current game/ })).toBeVisible()
+})
+
+const REFUSED: [name: string, text: () => string, message: RegExp][] = [
+  ['oversized', () => 'SC1:' + 'A'.repeat(1_048_576), /1,048,576/],
+  ['malformed base64', () => 'SC1:!!not base64!!', /copied|damaged|whole/i],
+  ['a prototype-pollution key', () => '{"format":"sausage-clicker-save","__proto__":{"x":1}}', /not allowed/],
+  ['a wrong format', () => '{"format":"other-game"}', /not a Sausage Clicker save/],
+]
+for (const [name, text, message] of REFUSED) {
+  test(`${name} is refused with a message and the game is untouched`, async ({ page }) => {
+    await seed(page, { [SETTINGS]: SETTINGS_RAW })
+    await page.goto('/')
+    await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+    await check(page, text())
+    const alert = page.getByRole('alert')
+    await expect(alert).toContainText(message)
+    await expect(alert).toContainText(/not been changed/i)
+    await expect(page.getByLabel(TEXT_BOX)).toHaveAttribute('aria-invalid', 'true')
+    expect(await stored(page, CURRENT)).toBeNull()
+    expect(await stored(page, SETTINGS)).toBe(SETTINGS_RAW)
+    expect((await probe(page))!.time).toBeGreaterThan(0)
+  })
+}
+
+test('an unknown item and a negative Cash value are refused with the field named', async ({ page, browser }) => {
+  const code = await exportFromGame(browser)
+  await page.goto('/')
+  for (const [edit, field] of [
+    [(p: Record<string, unknown>) => (p.owned = { 'no-such-item': 1 }), /owned/],
+    [(p: Record<string, unknown>) => (p.cash = '-1'), /cash/],
+  ] as const) {
+    const envelope = decoded(code) as { payload: Record<string, unknown>; checksum: string }
+    edit(envelope.payload)
+    envelope.checksum = checksumOf(envelope.payload)
+    await check(page, JSON.stringify(envelope))
+    await expect(page.getByRole('alert')).toContainText(field)
+  }
+  expect(await stored(page, CURRENT)).toBeNull()
+})
+
+test('imported markup is shown as text and never runs', async ({ page, browser }) => {
+  const code = await exportFromGame(browser)
+  const envelope = decoded(code)
+  envelope.gameVersion = '<img src=x onerror="window.__pwned=1">'
+  await page.goto('/')
+  await check(page, JSON.stringify(envelope))
+  await expect(page.getByRole('alert')).toBeVisible()
+  expect(await page.evaluate(() => (window as unknown as { __pwned?: number }).__pwned)).toBeUndefined()
+  await expect(page.locator('img')).toHaveCount(0)
+})
+
+test('the all-keys-failed screen carries the import control, and importing from it starts the imported game', async ({
+  page,
+  browser,
+}) => {
+  const code = await exportFromGame(browser)
+  const savedTime = (decoded(code).payload as { time: number }).time
+  await seed(page, { [CURRENT]: 'not a save', [SETTINGS]: SETTINGS_RAW })
+  await page.goto('/')
+  await expect(page.getByRole('alert').first()).toContainText('could not be loaded', POLL)
+  expect(await probe(page)).toBeUndefined()
+  await check(page, 'SC1:!!!')
+  await expect(page.getByRole('alert').filter({ hasText: /not been changed|unchanged/i })).toBeVisible()
+  expect(await stored(page, CURRENT)).toBe('not a save')
+  await check(page, code)
+  await expect(page.getByText('This replaces the saves listed above')).toBeVisible()
+  expect(await stored(page, CURRENT)).toBe('not a save')
+  await page.getByRole('button', { name: 'Replace my game with this save' }).click()
+  await expect.poll(async () => (await probe(page))?.time ?? -1, POLL).toBeGreaterThanOrEqual(savedTime)
+  expect(await stored(page, SETTINGS)).toBe(SETTINGS_RAW)
+})
+
+test('the controls are reachable by keyboard and labelled', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel(TEXT_BOX).focus()
+  await page.keyboard.type('hello')
+  await page.keyboard.press('Tab')
+  await expect(page.getByLabel('Or choose a save file')).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await page.keyboard.press('Shift+Tab')
+  await expect(page.getByLabel(TEXT_BOX)).toBeFocused()
+})

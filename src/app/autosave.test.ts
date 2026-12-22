@@ -269,7 +269,7 @@ describe('before Move on, import and a migration (AC 1, AC 4)', () => {
   })
 
   // Backup 1 is under 10 minutes old, so an ordinary save would leave the backups alone: only a forced reason moves them.
-  it.each(['import', 'migration'] as const)('saveNow(%s) rotates although backup 1 is recent', async (reason) => {
+  it.each(['import'] as const)('saveNow(%s) rotates although backup 1 is recent', async (reason) => {
     const { autosave, saved, platform, tick } = await setup()
     tick(AUTOSAVE_INTERVAL_MS)
     platform.timers.fire()
@@ -299,10 +299,23 @@ describe('before Move on, import and a migration (AC 1, AC 4)', () => {
     expect(saved(SAVE_KEYS.backups[1])).toBeUndefined()
   })
 
+  // Story 7.3 writes its backup in `store.load()` and no caller used the reason (deferred entry, Story 7.4 drops it).
+  it("has no 'migration' reason: the type refuses it, and a stray one is an ordinary save that leaves backup 1 alone", async () => {
+    const { autosave, saved, platform, tick } = await setup()
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    const backup = saved(SAVE_KEYS.backups[0])!.meta.savedAt
+    // @ts-expect-error 'migration' is not a SaveReason
+    await autosave.saveNow('migration')
+    expect(saved(SAVE_KEYS.backups[0])?.meta.savedAt).toBe(backup)
+    expect(saved(SAVE_KEYS.backups[1])).toBeUndefined()
+  })
+
   it('saveNow of a forced reason reports a runtime that is not running as not saved, and writes nothing', async () => {
     const { autosave, platform } = await setup({ startRuntime: false })
     await expect(autosave.saveNow('import')).resolves.toEqual({ ok: false, failedKeys: [] })
-    await expect(autosave.saveNow('migration')).resolves.toEqual({ ok: false, failedKeys: [] })
     expect(platform.storage.dump()).toEqual({})
   })
 

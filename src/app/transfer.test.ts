@@ -1,0 +1,381 @@
+// Story 7.4: export and import against in-memory storage and a fake clock, with no browser. The import must never touch
+// the running game, the damaged keys or the settings until the player has confirmed a preview.
+import { crc32 as nodeCrc32 } from 'node:zlib'
+import { describe, expect, it, vi } from 'vitest'
+import { fromNumber, toNumber } from '../core/big/index.ts'
+import { tinyConfig } from '../core/config/fixture.ts'
+import { createCore } from '../core/index.ts'
+import type { GameState } from '../core/index.ts'
+import { createMemoryPlatform } from '../platform/index.ts'
+import { SAVE_KEYS, createSaveStore } from '../runtime/index.ts'
+import { bootGame } from './boot.ts'
+import type { BootFailed, BootReady } from './boot.ts'
+import { commitToFailed, commitToGame, createExport, exportFileName, prepareImport } from './transfer.ts'
+
+const config = tinyConfig()
+const core = createCore(config)
+const T0 = 1_765_470_000_000
+const DAY = 86_400_000
+const SETTINGS = 'sc:settings'
+// Bytes a real settings value might hold, including ones JSON would normalise: the value must come through untouched.
+const SETTINGS_RAW = '{"numberFormat":"scientific",  "reducedMotion":true,"x":"é"}\n'
+
+type Json = Record<string, unknown>
+const sorted = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(sorted)
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+        .map(([k, x]) => [k, sorted(x)]),
+    )
+  }
+  return value
+}
+const checksumOf = (payload: unknown): string =>
+  `crc32:${nodeCrc32(Buffer.from(JSON.stringify(sorted(payload)), 'utf8'))
+    .toString(16)
+    .padStart(8, '0')}`
+const reseal = (text: string, edit: (payload: Json) => void, editEnvelope: (envelope: Json) => void = () => {}) => {
+  const envelope = JSON.parse(text) as Json
+  edit(envelope.payload as Json)
+  envelope.checksum = checksumOf(envelope.payload)
+  editEnvelope(envelope)
+  return JSON.stringify(envelope)
+}
+
+const stateWith = (cash: number, items = 5): GameState => {
+  const s = core.initialState(1)
+  return { ...s, owned: { 'bun-tray': items }, cash: fromNumber(cash), revision: s.revision + 1 }
+}
+const friend = core.save.exportText(stateWith(777, 9), {
+  gameVersion: '0.1.0',
+  savedAt: T0 - 3 * DAY,
+  highWater: T0 - 3 * DAY,
+})
+const friendJson = core.save.encode(stateWith(777, 9), {
+  gameVersion: '0.1.0',
+  savedAt: T0 - 3 * DAY,
+  highWater: T0 - 3 * DAY,
+})
+
+const platformAt = (wall = T0) => {
+  const platform = createMemoryPlatform()
+  platform.clock.setWall(wall)
+  return platform
+}
+type TestPlatform = ReturnType<typeof platformAt>
+const seed = async (platform: TestPlatform, state: GameState) => {
+  const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion: '0.1.0' })
+  await store.load()
+  await store.write(state, { savedAt: platform.clock.wallNow(), highWater: platform.clock.wallNow() })
+}
+const boot = (platform: TestPlatform) =>
+  bootGame({ core, platform, gameVersion: '0.1.0', seed: 7, reportError: vi.fn() })
+const ready = async (platform: TestPlatform): Promise<BootReady> => {
+  const result = await boot(platform)
+  if (result.status !== 'ready') throw new Error('expected a ready game')
+  return result
+}
+const failed = async (platform: TestPlatform): Promise<BootFailed> => {
+  const result = await boot(platform)
+  if (result.status !== 'failed') throw new Error('expected a failed boot')
+  return result
+}
+const cashIn = (platform: TestPlatform, key: string) =>
+  toNumber(core.save.decode(platform.storage.dump()[key]!).state.cash)
+const prepared = (input: string) => {
+  const result = prepareImport(core, config, input)
+  if (!result.ok) throw new Error(`expected a valid import: ${result.message}`)
+  return result.prepared
+}
+
+describe('export (AC 1)', () => {
+  it('gives the SC1 text and the file for the running game, which import back to the same state', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(321))
+    const game = await ready(platform)
+    const out = createExport({ core, runtime: game.runtime, platform })
+    const text = out.text()
+    expect(text.startsWith('SC1:')).toBe(true)
+    const file = out.file()
+    expect(file.content).toBe(Buffer.from(text.slice(4), 'base64url').toString('utf8'))
+    expect(file.name).toBe(`sausage-clicker-${new Date(T0).toISOString().slice(0, 10)}.json`)
+    const back = core.save.importText(text)
+    expect(toNumber(back.state.cash)).toBe(toNumber(game.runtime.getSnapshot().state.cash))
+    expect(core.save.decode(file.content).state).toEqual(back.state)
+  })
+
+  it('names the file by the UTC date, and survives a clock that is not a date', () => {
+    expect(exportFileName(Date.UTC(2026, 11, 1, 23, 59))).toBe('sausage-clicker-2026-12-01.json')
+    expect(exportFileName(Number.NaN)).toBe('sausage-clicker.json')
+    expect(exportFileName(Number.POSITIVE_INFINITY)).toBe('sausage-clicker.json')
+  })
+
+  it('writes nothing to storage', async () => {
+    const platform = platformAt()
+    const game = await ready(platform)
+    const before = platform.storage.writeKeys().length
+    createExport({ core, runtime: game.runtime, platform }).text()
+    expect(platform.storage.writeKeys()).toHaveLength(before)
+  })
+})
+
+describe('preview (AC 3)', () => {
+  it('shows dimension, location and saved time from the save, and writes nothing', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const game = await ready(platform)
+    const storedBefore = platform.storage.dump()
+    const stateBefore = game.runtime.getSnapshot().state
+    for (const input of [friend, friendJson]) {
+      const { preview } = prepared(input)
+      expect(preview).toEqual({
+        dimension: 1,
+        region: 'Village Fête',
+        location: 'Parish Green',
+        savedAt: T0 - 3 * DAY,
+        gameVersion: '0.1.0',
+      })
+    }
+    expect(platform.storage.dump()).toEqual(storedBefore)
+    expect(game.runtime.getSnapshot().state).toBe(stateBefore)
+  })
+})
+
+describe('invalid input: a clear message, and the current game untouched (AC 4)', () => {
+  const good = friendJson
+  const cases: [name: string, input: string][] = [
+    ['oversized', `SC1:${'A'.repeat(1_048_576)}`],
+    ['malformed base64', 'SC1:not*base64*at*all'],
+    ['prototype-pollution keys', good.replace('"payload":{', '"payload":{"__proto__":{"polluted":true},')],
+    ['a nested constructor key', good.replace('"payload":{', '"payload":{"constructor":{"prototype":{}},')],
+    [
+      'a wrong format',
+      reseal(
+        good,
+        () => {},
+        (e) => (e.format = 'other-game'),
+      ),
+    ],
+    ['an unknown item ID', reseal(good, (p) => (p.owned = { 'no-such-item': 1 }))],
+    ['a negative Cash value', reseal(good, (p) => (p.cash = '-1'))],
+    [
+      'markup in the game version',
+      reseal(
+        good,
+        () => {},
+        (e) => (e.gameVersion = '<img src=x onerror=alert(1)>'),
+      ),
+    ],
+    ['empty input', ''],
+  ]
+
+  it.each(cases)('%s', async (_name, input) => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    await platform.storage.write(SETTINGS, SETTINGS_RAW)
+    const game = await ready(platform)
+    const storedBefore = platform.storage.dump()
+    const writesBefore = platform.storage.writeKeys().length
+    const stateBefore = game.runtime.getSnapshot().state
+
+    const result = prepareImport(core, config, input)
+    expect(result.ok).toBe(false)
+    if (result.ok) return
+    expect(result.message.length).toBeGreaterThan(10)
+    expect(result.message.length).toBeLessThan(400)
+    expect(result.message).not.toMatch(/\bat .*:\d+:\d+|valibot|SyntaxError|Unexpected token|undefined|\[object/i)
+
+    expect(platform.storage.dump()).toEqual(storedBefore)
+    expect(platform.storage.writeKeys()).toHaveLength(writesBefore)
+    expect(game.runtime.getSnapshot().state).toBe(stateBefore)
+    expect(game.runtime.isRunning()).toBe(true)
+    expect(({} as Json).polluted).toBeUndefined()
+  })
+
+  it('shows the cause and a fix, not only the fact (WCAG 3.3.3)', () => {
+    const result = prepareImport(core, config, 'SC1:not*base64*at*all')
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.message).toMatch(/copy|export|whole|again/i)
+  })
+
+  it('a thrown fault that is not a SaveError still gives a plain message', () => {
+    const broken = {
+      ...core,
+      save: {
+        ...core.save,
+        importText: () => {
+          throw new TypeError('secret internals at x.ts:1:2')
+        },
+      },
+    }
+    const result = prepareImport(broken as unknown as typeof core, config, friend)
+    expect(result.ok).toBe(false)
+    if (!result.ok) expect(result.message).not.toMatch(/secret|x\.ts/)
+  })
+})
+
+describe('commit into a running game (AC 3)', () => {
+  it('backs up the replaced game to backup 1 first, then writes the imported game to current', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const game = await ready(platform)
+    const live = toNumber(game.runtime.getSnapshot().state.cash)
+    const keysBefore = platform.storage.writeKeys().length
+
+    const result = await commitToGame(game, prepared(friend))
+
+    expect(result).toEqual({ ok: true })
+    const keys = platform.storage.writeKeys().slice(keysBefore)
+    expect(keys.indexOf(SAVE_KEYS.backups[0])).toBeGreaterThanOrEqual(0)
+    expect(keys.indexOf(SAVE_KEYS.backups[0])).toBeLessThan(keys.lastIndexOf(SAVE_KEYS.current))
+    expect(keys.at(-1)).toBe(SAVE_KEYS.current)
+    expect(cashIn(platform, SAVE_KEYS.backups[0])).toBeCloseTo(live, 6)
+    expect(cashIn(platform, SAVE_KEYS.current)).toBe(777)
+    const imported = core.save.decode(platform.storage.dump()[SAVE_KEYS.current]!)
+    expect(imported.meta.savedAt).toBe(T0 - 3 * DAY)
+    expect(game.runtime.isRunning()).toBe(false)
+  })
+
+  it('leaves the game from before the import in backup 1 even when a save already sat there', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const game = await ready(platform)
+    platform.clock.advance(1000)
+    await commitToGame(game, prepared(friend))
+    const again = await ready(platform)
+    expect(toNumber(again.runtime.getSnapshot().state.cash)).toBeGreaterThanOrEqual(777)
+    expect(again.runtime.getSnapshot().state.owned['bun-tray']).toBe(9)
+  })
+
+  it('a later boot loads the imported game, with its absence settled by the normal load path', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const game = await ready(platform)
+    await commitToGame(game, prepared(friend))
+    const next = await ready(platform)
+    expect(next.restoredFrom).toBeNull()
+    expect(next.runtime.getSnapshot().state.owned['bun-tray']).toBe(9)
+    expect(toNumber(next.runtime.getSnapshot().state.cash)).toBeGreaterThan(777)
+  })
+
+  it('does not stop the game or write anything when the backup cannot be stored', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const game = await ready(platform)
+    const before = platform.storage.dump()
+    platform.storage.failWrites(new Error('quota'))
+    const result = await commitToGame(game, prepared(friend))
+    platform.storage.failWrites(undefined)
+    expect(result).toMatchObject({ ok: false, stage: 'backup', retired: false })
+    if (!result.ok) expect(result.message).toMatch(/not been changed|unchanged|untouched/i)
+    expect(platform.storage.dump()).toEqual(before)
+    expect(game.runtime.isRunning()).toBe(true)
+  })
+
+  it('stops, writing nothing, when the game is not running so no backup can be taken', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const game = await ready(platform)
+    game.runtime.stop()
+    const before = platform.storage.dump()
+    const result = await commitToGame(game, prepared(friend))
+    expect(result).toMatchObject({ ok: false, stage: 'backup', retired: false })
+    if (!result.ok) expect(result.message).toMatch(/reload/i)
+    expect(platform.storage.dump()).toEqual(before)
+  })
+
+  it('reports a failed write of the imported game after the game was stopped, with current still the backed-up game', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const game = await ready(platform)
+    platform.storage.failAfter(2)
+    const result = await commitToGame(game, prepared(friend))
+    platform.storage.failAfter(undefined)
+    expect(result).toMatchObject({ ok: false, stage: 'write', retired: true })
+    if (!result.ok) expect(result.message).toMatch(/reload/i)
+    expect(cashIn(platform, SAVE_KEYS.current)).toBeLessThan(777)
+    expect(cashIn(platform, SAVE_KEYS.backups[0])).toBeLessThan(777)
+    expect(game.runtime.isRunning()).toBe(false)
+  })
+
+  it('stops the autosave before writing, so no later save puts the old game over the imported one', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const game = await ready(platform)
+    expect(platform.timers.pending()).toBeGreaterThan(0)
+    await commitToGame(game, prepared(friend))
+    expect(platform.timers.pending()).toBe(0)
+  })
+
+  it('leaves the raw settings value byte-identical (owner decision OD3b; Story 7.6 repeats it with real settings)', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    await platform.storage.write(SETTINGS, SETTINGS_RAW)
+    const game = await ready(platform)
+    await commitToGame(game, prepared(friend))
+    expect(platform.storage.dump()[SETTINGS]).toBe(SETTINGS_RAW)
+    expect(platform.storage.writeKeys().filter((k) => k === SETTINGS)).toHaveLength(1)
+    const failedScreen = platformAt()
+    await failedScreen.storage.write(SAVE_KEYS.current, 'not a save')
+    await failedScreen.storage.write(SETTINGS, SETTINGS_RAW)
+    await commitToFailed(await failed(failedScreen), prepared(friend))
+    expect(failedScreen.storage.dump()[SETTINGS]).toBe(SETTINGS_RAW)
+  })
+
+  it('does not read the settings key either', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const reads: string[] = []
+    const read = platform.storage.read
+    platform.storage.read = (key) => {
+      reads.push(key)
+      return read(key)
+    }
+    const game = await ready(platform)
+    reads.length = 0
+    await commitToGame(game, prepared(friend))
+    expect(reads).not.toContain(SETTINGS)
+  })
+})
+
+describe('the all-keys-failed screen (AC 6)', () => {
+  it('imports through the same pipeline: the imported game replaces the damaged current and boots next', async () => {
+    const platform = platformAt()
+    await platform.storage.write(SAVE_KEYS.current, 'not a save')
+    await platform.storage.write(SAVE_KEYS.backups[1], '{"format":"sausage-clicker-sa')
+    const screen = await failed(platform)
+    expect(screen.store).toBeDefined()
+    const result = await commitToFailed(screen, prepared(friend))
+    expect(result).toEqual({ ok: true })
+    expect(cashIn(platform, SAVE_KEYS.current)).toBe(777)
+    const next = await ready(platform)
+    expect(next.runtime.getSnapshot().state.owned['bun-tray']).toBe(9)
+  })
+
+  it('writes nothing for an invalid import, so the damaged keys stay as they were', async () => {
+    const platform = platformAt()
+    await platform.storage.write(SAVE_KEYS.current, 'not a save')
+    await failed(platform)
+    const before = platform.storage.dump()
+    const result = prepareImport(
+      core,
+      config,
+      reseal(friendJson, (p) => (p.cash = '-9')),
+    )
+    expect(result.ok).toBe(false)
+    expect(platform.storage.dump()).toEqual(before)
+  })
+
+  it('reports a failed write and leaves the screen as it was', async () => {
+    const platform = platformAt()
+    await platform.storage.write(SAVE_KEYS.current, 'not a save')
+    const screen = await failed(platform)
+    platform.storage.failWrites(new Error('quota'))
+    const result = await commitToFailed(screen, prepared(friend))
+    platform.storage.failWrites(undefined)
+    expect(result).toMatchObject({ ok: false, stage: 'write', retired: false })
+    expect(platform.storage.dump()[SAVE_KEYS.current]).toBe('not a save')
+  })
+})
