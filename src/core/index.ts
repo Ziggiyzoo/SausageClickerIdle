@@ -101,8 +101,7 @@ export type Core = {
   readonly bands: ReturnType<typeof createBands>
   // Run by `save.decode`; exposed for a caller that builds a loaded state some other way.
   readonly normalizeLoaded: (state: GameState) => GameState
-  // The save envelope (Story 7.1): `encode(state, meta)` to JSON text, `decode(text)` to a state or a `SaveError`.
-  // Storage, autosave and backups are Story 7.2.
+  // A screen shows a `SaveError`'s `message` only: the object still has a `.stack`, which must not reach the player.
   readonly save: ReturnType<typeof createSave>
 }
 

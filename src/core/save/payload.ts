@@ -59,7 +59,7 @@ const conqueredSchema = v.strictObject({
   region: whole,
   location: whole,
   peakShare: unit,
-  secondsHeld: nonNeg,
+  secondsHeld: v.pipe(nonNeg, v.maxValue(Number.MAX_SAFE_INTEGER)),
   dominance: unit,
   startDividendPct: unit,
   dominanceBonus: nonNeg,
@@ -73,7 +73,6 @@ const rngSchema = v.strictObject(
   >,
 )
 
-// What a load carries; everything else in a GameState is transient and `decode` resets it.
 export type SavedState = Omit<
   GameState,
   'revision' | 'clickTokens' | 'clickTokenAt' | 'welcomeBack' | 'activeEvent' | 'attention' | 'outbox'
@@ -97,6 +96,7 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
   const franchiseById = new Map<string, GameConfig['franchise'][number]>(config.franchise.map((f) => [f.id, f]))
   const topLevel = createDividends(config).topLevel
   const { SHARES_DOMINANCE_MAX } = config.balance
+  const placeCount = config.regions.reduce((n, r) => n + r.locations.length, 0)
   const placeKey = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/
 
   const schema = v.strictObject({
@@ -114,7 +114,7 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
     location: whole,
     arrivedAt: seconds,
     win: v.nullable(v.strictObject({ heldSince: seconds, peakShare: unit })),
-    conquered: v.pipe(v.array(conqueredSchema), v.maxLength(MAX_RECORDS)),
+    conquered: v.pipe(v.array(conqueredSchema), v.maxLength(placeCount)),
     endOfSlice: v.boolean(),
     dividendLevels: keyed((k) => placeKey.test(k), level),
     franchiseLevels: keyed((k) => franchiseIds.has(k), level),
@@ -144,10 +144,9 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
     // Both stamps are set at or before the present: Move on and a win stamp `time`, and a settle only moves them back.
     if (p.arrivedAt > p.time) issue('payload.arrivedAt', 'the arrival is later than the save time')
     if (p.win !== null && p.win.heldSince > p.time) issue('payload.win', 'the win is later than the save time')
-    if (!placeExists(p.region, p.location))
-      issue('payload.region', 'the place is not in this game (region or location out of range)')
+    if (config.regions[p.region] === undefined) issue('payload.region', 'the region is not in this game')
+    if (!placeExists(p.region, p.location)) issue('payload.location', 'the location is not in this game')
 
-    // Conquered records and their dividend levels (Stories 4.3, 5.1 to 5.3).
     const seen = new Set<string>()
     const conquered: Conquered[] = p.conquered.map((c, i) => {
       const at = `payload.conquered[${i}]`
@@ -172,16 +171,19 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       dividendLevels[key] = Math.min(level, topLevel)
     }
 
-    // The end of the slice implies the win and the record that made it (Story 4.4).
+    // The live game sets the win, the end of the slice and the record in one transition (`createWinCheck`), so the
+    // three agree both ways. A location added after a finished region's last one is a migration's job (architecture 9.3).
+    const lastLocation = config.regions[p.region]!.locations.length - 1
+    if (!p.endOfSlice && p.win !== null && p.location === lastLocation)
+      issue('payload.endOfSlice', "a win in a region's last location ends the slice")
     if (p.endOfSlice) {
-      const last = config.regions[p.region]!.locations.length - 1
       if (p.win === null) issue('payload.endOfSlice', 'the slice has ended but no win is recorded')
-      if (p.location !== last) issue('payload.endOfSlice', "the slice can only end in a region's last location")
+      if (p.location !== lastLocation) issue('payload.endOfSlice', "the slice can only end in a region's last location")
       if (!seen.has(dividendKey(p.region, p.location)))
         issue('payload.endOfSlice', 'the slice has ended but the place has no conquered record')
     }
 
-    // Franchise levels, and Shares: held plus spent cannot exceed earned (Story 5.4).
+    // The price repeats `createFranchise`'s formula; the multi-level spent tests in save.test.ts keep the two in step.
     let spent: Big = ZERO
     for (const [id, level] of Object.entries(p.franchiseLevels)) {
       const entry = franchiseById.get(id)!

@@ -14,7 +14,8 @@ export type { SaveErrorCode } from './error.ts'
 export const SAVE_FORMAT = 'sausage-clicker-save'
 // Bumps with every payload change (architecture 9.1); a migration (Story 7.3) carries each older version forward.
 export const SCHEMA_VERSION = 1
-// Text over this is refused before it is parsed (architecture 9.4: a save is a few kilobytes).
+// Characters (UTF-16 units, `text.length`), not bytes. Text over this is refused before it is parsed (architecture 9.4:
+// a save is a few kilobytes).
 export const MAX_SAVE_CHARS = 1024 * 1024
 
 export type SaveMeta = {
@@ -63,7 +64,7 @@ const describe = (issue: v.BaseIssue<unknown>): string => {
 const checksumOf = (payload: unknown): string => `crc32:${crc32Hex(canonical(payload))}`
 
 // The save envelope and its reader (architecture 9.1). Pure: no storage, no clock. Storage, backups and autosave are
-// Story 7.2, migrations 7.3, import and export text 7.4. `finish` is the core's load-time normaliser and win check,
+// Story 7.2, migrations 7.3, import and export text 7.4. `finish` is the core's load-time normalizer and win check,
 // run last; `boundaryKinds` are the non-event boundary kinds the core has handlers for.
 export const createSave = (
   config: GameConfig,
@@ -93,7 +94,8 @@ export const createSave = (
 
   const decode = (text: string): LoadedSave => {
     if (typeof text !== 'string') throw new SaveError('unreadable', 'This save is not text.')
-    if (text.length > MAX_SAVE_CHARS) throw new SaveError('too-large', 'This save is larger than the 1 MiB limit.')
+    if (text.length > MAX_SAVE_CHARS)
+      throw new SaveError('too-large', 'This save is longer than the limit of 1,048,576 characters.')
     let raw: unknown
     try {
       raw = JSON.parse(text, (key, value: unknown) => {
@@ -122,8 +124,8 @@ export const createSave = (
       throw new SaveError('format', `This save's envelope is not valid (${describe(envelope.issues[0]!)}).`)
     }
     const e = envelope.output
-    // `canonical` recurses, so a payload nested thousands of levels deep (it fits in 1 MiB) would overflow the stack
-    // and escape as a RangeError; any failure here is a damaged save, not a bug to show the player.
+    // `canonical` recurses. On V8 `JSON.parse` overflows first, so this catch is unreachable there; stack limits differ
+    // by engine (Safari), and an overflow here must be a damaged save, not a bug shown to the player.
     let sum: string
     try {
       sum = checksumOf(e.payload)
@@ -135,19 +137,25 @@ export const createSave = (
       throw new SaveError('checksum', 'This save failed its checksum; it is truncated or damaged.')
     }
     const saved = readPayload(e.payload)
-    const state = deps.finish(
-      deepFreeze({
-        ...saved,
-        revision: 0,
-        // The bucket is not saved: a load starts full, as of the loaded time (architecture 6.4).
-        clickTokens: config.balance.CLICK_BURST,
-        clickTokenAt: saved.time,
-        welcomeBack: null,
-        activeEvent: null,
-        attention: false,
-        outbox: [],
-      }),
-    )
+    let state: GameState
+    try {
+      state = deps.finish(
+        deepFreeze({
+          ...saved,
+          revision: 0,
+          // The bucket is not saved: a load starts full, as of the loaded time (architecture 6.4).
+          clickTokens: config.balance.CLICK_BURST,
+          clickTokenAt: saved.time,
+          welcomeBack: null,
+          activeEvent: null,
+          attention: false,
+          outbox: [],
+        }),
+      )
+    } catch {
+      // The schema keeps `finish` from throwing today; if a rule it relies on ever slips, the player sees a typed refusal.
+      throw new SaveError('invalid', 'This save could not be loaded.')
+    }
     return {
       state,
       meta: {

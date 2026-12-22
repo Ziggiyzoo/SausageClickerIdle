@@ -7,7 +7,7 @@ import { SAVE_FORMAT, SCHEMA_VERSION, SaveError, createCore, schedule } from '..
 import type { Core, GameState, SaveErrorCode } from '../index.ts'
 import { restoreRng } from '../rng/index.ts'
 import { deepFreeze } from '../state/freeze.ts'
-import { MAX_SAVE_CHARS } from './index.ts'
+import { MAX_SAVE_CHARS, createSave } from './index.ts'
 
 // Acceptance tests for Story 7.1. The checksum oracle is written here, not imported, so a wrong
 // canonical form in the code under test cannot agree with itself.
@@ -240,6 +240,8 @@ describe('payload (AC 2)', () => {
   })
 
   it('drops derived values, entitlements, generated content, the active customer and mini-game sessions', () => {
+    // Vacuous today: GameState has none of these fields, so the test forces invented ones onto a state. The real guard
+    // is the key-set equality with GROUPS below; a new GameState field must be added to a group or it fails.
     const extra = {
       ...rich,
       incomePerSecond: encodeBig(fromNumber(5)),
@@ -284,19 +286,26 @@ describe('decode (AC 3)', () => {
   })
 
   it('refuses an unknown key in the envelope, the payload or a nested record (strict objects)', () => {
-    const cases: [string, (e: Json) => void][] = [
-      ['envelope', (e) => (e.surprise = 1)],
-      ['payload', (e) => (e.payload.surprise = 1)],
-      ['win', (e) => (e.payload.win = { heldSince: 1, peakShare: 0.95, surprise: 1 })],
-      ['conquered', (e) => (e.payload.conquered[0].surprise = 1)],
-      ['dimensionScope', (e) => (e.payload.dimensionScope.surprise = 1)],
-      ['beforeYouGo', (e) => (e.payload.beforeYouGo.surprise = 1)],
+    const cases: [string, SaveErrorCode, (e: Json) => void][] = [
+      ['envelope', 'format', (e) => (e.surprise = 1)],
+      ['payload', 'invalid', (e) => (e.payload.surprise = 1)],
+      ['win', 'invalid', (e) => (e.payload.win = { heldSince: 1, peakShare: 0.95, surprise: 1 })],
+      ['conquered', 'invalid', (e) => (e.payload.conquered[0].surprise = 1)],
+      ['dimensionScope', 'invalid', (e) => (e.payload.dimensionScope.surprise = 1)],
+      ['beforeYouGo', 'invalid', (e) => (e.payload.beforeYouGo.surprise = 1)],
     ]
-    for (const [name, edit] of cases) {
+    for (const [name, code, edit] of cases) {
       const envelope = JSON.parse(richText) as Json
       edit(envelope)
       envelope.checksum = checksumOf(envelope.payload)
-      expect(() => core.save.decode(JSON.stringify(envelope)), name).toThrow(SaveError)
+      let caught: unknown
+      try {
+        core.save.decode(JSON.stringify(envelope))
+      } catch (error) {
+        caught = error
+      }
+      expect(caught, name).toBeInstanceOf(SaveError)
+      expect((caught as SaveError).code, name).toBe(code)
     }
   })
 
@@ -329,12 +338,13 @@ describe('what a load resets (the dropped fields)', () => {
     expect(state.clickTokenAt).toBe(state.time)
   })
 
-  it('starts with no event, no outbox events from play, no welcome-back, no attention and revision 0', () => {
+  it('starts with no event, no welcome-back, no attention, revision 0 and no outbox (this state already records its win)', () => {
+    expect(state.win).not.toBeNull()
     expect(state.activeEvent).toBeNull()
     expect(state.welcomeBack).toBeNull()
     expect(state.attention).toBe(false)
     expect(state.revision).toBe(0)
-    expect(state.outbox.filter((e) => e.type !== 'win' && e.type !== 'regionComplete')).toEqual([])
+    expect(state.outbox).toEqual([])
   })
 
   it('is deep-frozen', () => {
@@ -367,7 +377,8 @@ describe('what a load resets (the dropped fields)', () => {
     const loaded = core.save.decode(text).state
     expect(loaded.win).not.toBeNull()
     expect(loaded.win!.peakShare).toBeGreaterThanOrEqual(0.9)
-    expect(loaded.outbox.some((e) => e.type === 'win')).toBe(true)
+    // The load's outbox is exactly what the win check raises, nothing from play.
+    expect(loaded.outbox.map((e) => e.type)).toEqual(['win'])
   })
 
   it('leaves a lost event for the next step to reschedule (no event boundaries after a load)', () => {
@@ -409,8 +420,31 @@ describe('semantic checks the loader owns (deferred work from Stories 1.4 to 5.4
       // The key is swapped in the text itself: assigning `__proto__` in script would not create an own key.
       const withProto = reseal(richText, (p) => (p.owned = { zzkey: 1 })).replace('zzkey', '__proto__')
       expect(() => core.save.decode(withProto)).toThrow(/key that is not allowed/)
-      const withConstructor = reseal(richText, (p) => (p.owned = { zzkey: 1 })).replace('zzkey', 'constructor')
-      expect(() => core.save.decode(withConstructor)).toThrow(SaveError)
+    })
+
+    it('refuses __proto__, constructor and prototype as a key in the envelope, the streams and the owned record', () => {
+      const places: [string, (e: Json) => void][] = [
+        ['envelope', (e) => (e.zzkey = 1)],
+        ['rng', (e) => (e.payload.rng.zzkey = [1, 2, 3, 4])],
+        ['owned', (e) => (e.payload.owned = { zzkey: 1 })],
+      ]
+      for (const key of ['__proto__', 'constructor', 'prototype']) {
+        for (const [name, edit] of places) {
+          const envelope = JSON.parse(richText) as Json
+          edit(envelope)
+          envelope.checksum = checksumOf(envelope.payload)
+          const text = JSON.stringify(envelope).replace('"zzkey"', `"${key}"`)
+          let caught: unknown
+          try {
+            core.save.decode(text)
+          } catch (error) {
+            caught = error
+          }
+          expect(caught, `${key} in ${name}`).toBeInstanceOf(SaveError)
+          expect((caught as SaveError).code, `${key} in ${name}`).toBe('invalid')
+          expect((caught as SaveError).message, `${key} in ${name}`).toMatch(/key that is not allowed/)
+        }
+      }
     })
 
     it('refuses a Grill Master level or click count that is negative, fractional or not a number', () => {
@@ -428,10 +462,10 @@ describe('semantic checks the loader owns (deferred work from Stories 1.4 to 5.4
     })
 
     it('refuses a region or location outside the config, and an arrival time that is not finite', () => {
-      invalid((p) => (p.region = 1), /region/)
-      invalid((p) => (p.region = -1), /region/)
-      invalid((p) => (p.location = 3), /location/)
-      invalid((p) => (p.location = 0.5), /location/)
+      invalid((p) => (p.region = 1), /payload\.region/)
+      invalid((p) => (p.region = -1), /payload\.region/)
+      invalid((p) => (p.location = 3), /payload\.location/)
+      invalid((p) => (p.location = 0.5), /payload\.location/)
       invalid((p) => (p.arrivedAt = null), /arrivedAt/)
     })
 
@@ -469,7 +503,6 @@ describe('semantic checks the loader owns (deferred work from Stories 1.4 to 5.4
     })
 
     it('refuses an end of slice with no win, or with no record for the place', () => {
-      // The last location of the region is index 2.
       const lastNoWin = (p: Json) => {
         p.location = 2
         p.endOfSlice = true
@@ -817,7 +850,8 @@ describe('failures (AC 5)', () => {
       '"payload":null',
       `"payload":{"a":${nested}}`,
     )
-    expect(code(text)).toMatch(/invalid|unreadable/)
+    // V8 refuses to parse this deep (a stack overflow inside JSON.parse's reviver), so the code reached is `unreadable`.
+    expect(code(text)).toBe('unreadable')
   })
 
   it('refuses input that is not a string', () => {
@@ -831,8 +865,166 @@ describe('failures (AC 5)', () => {
   })
 
   it('does not echo long untrusted text into the message', () => {
-    const text = reseal(richText, (p) => (p.owned = { ['q'.repeat(5000)]: 1 }))
-    expect(failure(text).message.length).toBeLessThan(400)
+    // Valibot echoes an unknown key of a strict object and a bad value, so these reach `clip`.
+    for (const edit of [
+      (p: Json) => (p['q'.repeat(5000)] = 1),
+      (p: Json) => (p.rng['q'.repeat(5000)] = [1, 2, 3, 4]),
+      (p: Json) => (p.cash = 'q'.repeat(5000)),
+    ]) {
+      const message = failure(reseal(richText, edit)).message
+      expect(message.length, message.slice(0, 60)).toBeLessThan(250)
+    }
+    const envelope = JSON.parse(richText) as Json
+    envelope['q'.repeat(5000)] = 1
+    expect(failure(JSON.stringify(envelope)).message.length).toBeLessThan(250)
+  })
+
+  it('refuses text of exactly the size limit as damaged, not as too large (the limit counts characters)', () => {
+    expect(code('x'.repeat(MAX_SAVE_CHARS))).toBe('unreadable')
+    expect(failure('x'.repeat(MAX_SAVE_CHARS + 1)).message).toMatch(/characters/)
+  })
+})
+
+describe('review hardening (Story 7.1 review)', () => {
+  const invalid = (edit: (p: Json) => void, fragment: string | RegExp) => {
+    let caught: unknown
+    try {
+      core.save.decode(reseal(richText, edit))
+    } catch (error) {
+      caught = error
+    }
+    expect(caught, `expected a SaveError for ${String(fragment)}`).toBeInstanceOf(SaveError)
+    expect((caught as SaveError).code).toBe('invalid')
+    expect((caught as SaveError).message).toMatch(fragment)
+  }
+  const zero = encodeBig(fromNumber(0))
+
+  describe('Franchise levels and Shares spent', () => {
+    it('loads each line at its maximum level, and refuses one above it', () => {
+      const text = reseal(richText, (p) => {
+        p.franchiseLevels = { 'sharper-tongs': 10, 'franchise-handbook': 20 }
+        p.shares = zero
+        p.sharesEarned = encodeBig(fromNumber(1e30))
+      })
+      expect(core.save.decode(text).state.franchiseLevels).toEqual({ 'sharper-tongs': 10, 'franchise-handbook': 20 })
+      invalid((p) => (p.franchiseLevels = { 'sharper-tongs': 11 }), /maximum of 10/)
+      invalid((p) => (p.franchiseLevels = { 'franchise-handbook': 21 }), /maximum of 20/)
+    })
+
+    // Written from the config's prices: Tongs 10 * 2.2^l for l < 5 and Handbook 50 * 2.8^l for l < 4.
+    const spent = 421.136 + 1679.6
+    const levelled =
+      (earned: number, held = 0) =>
+      (p: Json) => {
+        p.franchiseLevels = { 'sharper-tongs': 5, 'franchise-handbook': 4 }
+        p.shares = encodeBig(fromNumber(held))
+        p.sharesEarned = encodeBig(fromNumber(earned))
+      }
+
+    it('accepts Shares earned equal to held plus spent over several levels, and refuses a shortfall of one part in a million', () => {
+      expect(() => core.save.decode(reseal(richText, levelled(spent)))).not.toThrow()
+      expect(() => core.save.decode(reseal(richText, levelled(spent + 100, 100)))).not.toThrow()
+      invalid(levelled(spent * (1 - 1e-6)), /more Shares were spent/)
+      invalid(levelled(spent + 100 - 1e-4 * 100, 100), /more Shares were spent/)
+    })
+  })
+
+  describe('the load is typed', () => {
+    it('turns a throw from the core finish step into a SaveError, with no detail from the cause', () => {
+      for (const cause of [new TypeError('secret detail'), new Error('secret detail')]) {
+        const save = createSave(core.config, {
+          configHash: core.configHash,
+          boundaryKinds: [],
+          finish: () => {
+            throw cause
+          },
+        })
+        let caught: unknown
+        try {
+          save.decode(richText)
+        } catch (error) {
+          caught = error
+        }
+        expect(caught).toBeInstanceOf(SaveError)
+        expect((caught as SaveError).code).toBe('invalid')
+        expect((caught as SaveError).message).toBe('This save could not be loaded.')
+      }
+    })
+  })
+
+  describe('bounds at the limit and one above', () => {
+    it('allows as many conquered records as the config has places, and no more', () => {
+      const all = (p: Json) => {
+        p.location = 2
+        p.endOfSlice = true
+        p.win = { heldSince: 1, peakShare: 0.95 }
+        const base = p.conquered[0] as Json
+        p.conquered = [0, 1, 2].map((location) => ({ ...base, location }))
+      }
+      expect(core.save.decode(reseal(richText, all)).state.conquered).toHaveLength(3)
+      invalid((p) => {
+        all(p)
+        p.conquered.push({ ...p.conquered[0] })
+      }, /Invalid length/)
+    })
+
+    it('allows 10000 boundaries and refuses 10001', () => {
+      const many = (n: number) => (p: Json) =>
+        (p.boundaries = Array.from({ length: n }, () => ({ at: 1, kind: 'eventEnd' })))
+      expect(core.save.decode(reseal(richText, many(10_000))).state.boundaries).toEqual([])
+      invalid(many(10_001), /boundaries/)
+    })
+
+    it('allows a boundary kind of 64 characters and refuses 65', () => {
+      invalid((p) => (p.boundaries = [{ at: 1, kind: 'x'.repeat(64) }]), /kind this game does not know/)
+      invalid((p) => (p.boundaries = [{ at: 1, kind: 'x'.repeat(65) }]), /boundaries\.0\.kind/)
+    })
+
+    it('allows a boost band of 32 characters and refuses 33', () => {
+      const band = (n: number) => (p: Json) => (p.beforeYouGo = { band: 'b'.repeat(n), fraction: 0.5 })
+      expect(core.save.decode(reseal(richText, band(32))).state.beforeYouGo).toBeNull()
+      invalid(band(33), /beforeYouGo\.band/)
+    })
+
+    it('bounds the hold time of a record so a settle and derive stay finite', () => {
+      const held = (secondsHeld: number) => (p: Json) => (p.conquered[0].secondsHeld = secondsHeld)
+      const { state } = core.save.decode(reseal(richText, held(Number.MAX_SAFE_INTEGER)))
+      expect(() => core.derive(state, core.context())).not.toThrow()
+      invalid(held(1e308), /secondsHeld/)
+    })
+  })
+
+  describe('the end of the slice and the win agree both ways (Story 4.4)', () => {
+    it('refuses a win in the last location of a region that has not ended the slice', () => {
+      // The live game sets the win, the end of slice and the record in one transition.
+      invalid((p) => {
+        p.location = 2
+        p.win = { heldSince: 1, peakShare: 0.95 }
+      }, /ends the slice/)
+    })
+  })
+
+  describe('a reload during a rival event (build owner-to-confirm 6)', () => {
+    it('records a win the dropped event hid at the save time, never earlier', () => {
+      let won = core.apply(core.initialState(7), { type: 'setAttention', on: true })
+      for (let i = 0; i < 12; i++) won = core.apply(won, { type: 'buy', item: 'bun-tray' })
+      const hidden = deepFreeze({
+        ...won,
+        win: null,
+        activeEvent: {
+          id: 'rival-push',
+          target: 'rival' as const,
+          multiplier: 50,
+          counterFactor: 1,
+          counter: won.cash,
+          startedAt: won.time,
+          endsAt: won.time + 60,
+        },
+      })
+      expect(core.rival.share(hidden, core.context())).toBeLessThan(core.config.balance.WIN_THRESHOLD)
+      const loaded = core.save.decode(core.save.encode(hidden, META)).state
+      expect(loaded.win?.heldSince).toBe(hidden.time)
+    })
   })
 })
 

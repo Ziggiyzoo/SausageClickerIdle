@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { encodeBig, fromNumber } from '../big/index.ts'
+import { div, eq, fromNumber, sub, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { EVENT_BOUNDARY_KINDS, SaveError, createCore } from '../index.ts'
@@ -8,7 +8,7 @@ import type { Action, Conquered, GameState } from '../index.ts'
 import { restoreRng } from '../rng/index.ts'
 import { deepFreeze } from '../state/freeze.ts'
 
-// AC 4: any reachable state, serialised and deserialised, is deep-equal to the original minus the dropped
+// AC 4: any reachable state, serialized and deserialized, is deep-equal to the original minus the dropped
 // fields. Reachable means played: every action, time, and an absence with its claims, from a random start.
 
 const META = { gameVersion: '0.1.0', savedAt: 1_765_470_000_000, highWater: 1_765_470_000_000 }
@@ -92,26 +92,39 @@ const record: Conquered = {
   dominanceBonus: 0,
 }
 
-// What a load does not carry (architecture 9.1, 6.4).
+const BIG_FIELDS = ['cash', 'shares', 'sharesEarned'] as const
+
+// What a load does not carry (architecture 9.1, 6.4). Big fields are compared apart, by value: arithmetic can leave a
+// mantissa outside [1, 10), equal in value to the normalized one a load produces, and `encodeBig` must not be the
+// judge of its own output.
 const minusDropped = (s: GameState) => {
   const { revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, attention, outbox, ...rest } = s
   void [revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, attention, outbox]
-  // Big fields compare by their canonical text: arithmetic can leave a mantissa outside [1, 10), equal in value to the
-  // normalized one a load produces.
-  return {
-    ...rest,
-    cash: encodeBig(s.cash),
-    shares: encodeBig(s.shares),
-    sharesEarned: encodeBig(s.sharesEarned),
-    boundaries: s.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)),
+  const { cash, shares, sharesEarned, ...others } = rest
+  void [cash, shares, sharesEarned]
+  return { ...others, boundaries: s.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)) }
+}
+// Normalizing an unnormalized mantissa on write can move a value by an ulp (found by this property: cash
+// 999999999.9999975 after a 5e-9 s step), so the bound is a relative 1e-12, far below any visible digit.
+const expectSameBig = (loaded: GameState, expected: GameState) => {
+  for (const f of BIG_FIELDS) {
+    const a = loaded[f]
+    const b = expected[f]
+    const close = eq(a, b) || Math.abs(toNumber(div(sub(a, b), b))) < 1e-12
+    expect(close, f).toBe(true)
   }
 }
 
 describe('save round trip over random play (property, AC 4)', () => {
-  it('deserialise(serialise(state)) equals the state minus the dropped fields', () => {
+  it('deserialize(serialize(state)) equals the state minus the dropped fields', () => {
     let withEvent = 0
     let withConquered = 0
     let withBoost = 0
+    let withFranchise = 0
+    let withDividend = 0
+    let withCountered = 0
+    let withNightShift = 0
+    let withWin = 0
     fc.assert(
       fc.property(
         fc.double({ min: -2, max: 3, noNaN: true }).map((e) => 10 ** e),
@@ -137,7 +150,11 @@ describe('save round trip over random play (property, AC 4)', () => {
             }),
           )
           const rng = restoreRng(state.rng)
+          // A settle drops the running event without a win check and can leave the peak below the live share, so after
+          // one the load's own check legitimately moves the win (the `settleOffline` stale-peak entry).
+          let settled = false
           for (const s of steps) {
+            if (s.kind === 'away') settled = true
             state =
               s.kind === 'time'
                 ? core.step(state, s.dt, rng)
@@ -146,15 +163,24 @@ describe('save round trip over random play (property, AC 4)', () => {
                   : core.apply(state, s.action)
             const text = core.save.encode(state, META)
             const loaded = core.save.decode(text).state
-            // A load has no running event, and so does a settle's result: the share can be higher than the peak recorded
-            // while one ran (a settle drops it without a win check). The load runs the check, so the reference does too.
-            const expected = core.checkWin(deepFreeze({ ...state, activeEvent: null }))
+            // Where an event ran or a settle happened the load's win check may legitimately differ, so the reference runs
+            // the check too; everywhere else the win must come back exactly as saved.
+            const rechecked = state.activeEvent !== null || settled
+            const expected = rechecked ? core.checkWin(deepFreeze({ ...state, activeEvent: null })) : state
             expect(minusDropped(loaded)).toEqual(minusDropped(expected))
-            // A second round trip is stable.
-            expect(minusDropped(core.save.decode(core.save.encode(loaded, META)).state)).toEqual(minusDropped(loaded))
+            expectSameBig(loaded, expected)
+            if (!rechecked) expect(loaded.win).toEqual(state.win)
+            const again = core.save.decode(core.save.encode(loaded, META)).state
+            expect(minusDropped(again)).toEqual(minusDropped(loaded))
+            expectSameBig(again, loaded)
             if (state.activeEvent !== null) withEvent++
             if (state.conquered.length > 1) withConquered++
             if (state.beforeYouGo !== null) withBoost++
+            if (Object.keys(state.franchiseLevels).length > 0) withFranchise++
+            if (Object.keys(state.dividendLevels).length > 0) withDividend++
+            if (state.eventsCountered > 0) withCountered++
+            if (state.dimensionScope.nightShift > 0) withNightShift++
+            if (state.win !== null) withWin++
           }
         },
       ),
@@ -164,6 +190,25 @@ describe('save round trip over random play (property, AC 4)', () => {
     expect(withEvent).toBeGreaterThan(0)
     expect(withConquered).toBeGreaterThan(0)
     expect(withBoost).toBeGreaterThan(0)
+    expect(withFranchise).toBeGreaterThan(0)
+    expect(withDividend).toBeGreaterThan(0)
+    expect(withCountered).toBeGreaterThan(0)
+    expect(withNightShift).toBeGreaterThan(0)
+    expect(withWin).toBeGreaterThan(0)
+  })
+
+  it('a state at the end of the slice survives the round trip (played to the end, not left to chance)', () => {
+    const core = createCore(build(0.05, 0.001, 1e9))
+    let state = core.apply(core.initialState(7), { type: 'setAttention', on: true })
+    for (let i = 0; i < 40 && !state.endOfSlice; i++) {
+      state = core.apply(state, { type: 'buy', item: 'bun-tray' })
+      if (state.win !== null && !state.endOfSlice) state = core.apply(state, { type: 'moveOn' })
+    }
+    expect(state.endOfSlice).toBe(true)
+    const loaded = core.save.decode(core.save.encode(state, META)).state
+    expect(loaded.endOfSlice).toBe(true)
+    expect(minusDropped(loaded)).toEqual(minusDropped(state))
+    expectSameBig(loaded, state)
   })
 
   it('every truncation of a saved text fails to load (property)', () => {
