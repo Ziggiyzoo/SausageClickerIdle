@@ -107,7 +107,7 @@ export const createSettle = (
       boostCashEarned,
     })
     // A later worthwhile absence replaces a claimed record because time away reopens the cooldown. An absence that
-    // earned nothing makes none (owner, 2026-12-22): a claim would pay 0 and still burn the shared cooldown.
+    // earned nothing makes none: a claim would pay 0 and still burn the shared cooldown.
     const welcomed =
       offersWelcomeBack(credited) && gt(cashEarned, ZERO)
         ? deepFreeze({ ...settled, welcomeBack: { summary, claimed: false, bonus: null } })

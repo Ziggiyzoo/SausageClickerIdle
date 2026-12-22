@@ -1,7 +1,7 @@
 import type { GameConfig } from '../core/config/index.ts'
 
 // Reward bands (GDD "Mini-games"): the fractions are the GDD's (40, 60, 80 and 100% of MINIGAME_REWARD_CAP). The
-// minimum scores are the GDD's Sausage Catch figures (owner, 2026-12-22), on the game's own score: sausages caught
+// minimum scores are the GDD's Sausage Catch figures, on the game's own score: sausages caught
 // minus a penalty per burnt one. Epic 9 may retune them by playtest once the game exists.
 export const minigames = [
   {

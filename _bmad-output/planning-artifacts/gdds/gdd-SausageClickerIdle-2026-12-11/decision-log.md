@@ -54,7 +54,7 @@ Workspace: `_bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-
 
 ## v0.3 Readiness cleanup (2026-12-12)
 
-The owner asked the agent to fix every finding from the Phase 1 readiness check and to give the reason for each choice. These are the agent's proposals, so each is an **[ASSUMPTION] awaiting owner** like D4 to D14. A later change request overrides any of them.
+The owner asked the agent to fix every finding from the Phase 1 readiness check and to give the reason for each choice. These are the agent's proposals, so each is an **[ASSUMPTION] awaiting owner** like D4 to D14. A later change request overrides any of them. D16 is the exception: the owner accepted its Story 6.4 reading on 2026-12-22.
 
 | # | Decision | Why |
 |---|---|---|

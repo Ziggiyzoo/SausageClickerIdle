@@ -419,7 +419,8 @@ action_items:
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
   - id: "epic-6-retro-item-41-close-epic-6-in-sprint-status-yaml-once"
     epic: 6
-    action: "Close epic-6 in sprint-status.yaml once the retro is merged"
+    action: "Close epic-6 in sprint-status.yaml (done in the PR that carries the retro,
+      so the merge leaves no stale status)"
     owner: "Owner"
     status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
@@ -445,7 +446,7 @@ action_items:
     epic: 6
     action: "Do not spend a waiting boost on a wake-path absence shorter than the
       wake threshold; add the cap-below-minimum test and a schema relation"
-    owner: "Agent"
+    owner: "Owner (the threshold is a gds-gdd decision; the tests are done)"
     status: in-progress
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-45-tea-test-review-pin-the-settle-test-ts-a"
@@ -488,9 +489,10 @@ action_items:
   - id: "epic-6-retro-item-50-carry-the-gdd-sausage-catch-band-scores"
     epic: 6
     action: "Carry the GDD Sausage Catch band scores 0/10/16/22 into Story 9.4 as
-      an explicit input"
-    owner: "Owner"
-    status: open
+      an explicit input (the scores are applied in data/minigames.ts; Story 9.4 reads
+      them)"
+    owner: "Agent"
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-51-split-runtime-ts-wake-up-and-highwater-l"
     epic: 6

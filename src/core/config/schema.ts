@@ -1,4 +1,5 @@
 import * as v from 'valibot'
+import { SECONDS_PER_HOUR } from '../state/time-units.ts'
 
 // Plain numbers, not Big: every tunable fits a double, and the core converts at the point of
 // use. Keeping config JSON-clean is what makes the canonical hash and the overrides simple.
@@ -427,8 +428,8 @@ export const ConfigSchema = v.pipe(
       'SIG_GRIDDLE_SHARE',
       'times CLICK_INCOME_SHARE must not exceed 1, or a click would out-earn a second of income',
     )
-    // The ceiling on what an absence can earn (Story 6.5, owner-accepted 2026-12-22 as a schema rule, not a clamp in derive): an absence must never out-earn playing, so
-    // the base rate, the best before-you-go boost (a perfect band, fraction 1) and every Night Shift level together stay
+    // The ceiling on what an absence can earn (Story 6.5), a schema rule rather than a clamp in derive: an absence must
+    // never out-earn playing, so the base rate, the best before-you-go boost (a perfect band, fraction 1) and every Night Shift level together stay
     // within 1. The shipped values reach 0.95.
     relation(
       b.OFFLINE_RATE +
@@ -446,7 +447,7 @@ export const ConfigSchema = v.pipe(
     )
     // Derive prices a maxed line too, at GROWTH^MAX_LEVEL, one power beyond the last purchasable level; the bound is that.
     relation(
-      Number.isFinite(b.NIGHT_SHIFT_BASE_HOURS * 3600 * b.NIGHT_SHIFT_GROWTH ** b.NIGHT_SHIFT_MAX_LEVEL),
+      Number.isFinite(b.NIGHT_SHIFT_BASE_HOURS * SECONDS_PER_HOUR * b.NIGHT_SHIFT_GROWTH ** b.NIGHT_SHIFT_MAX_LEVEL),
       'NIGHT_SHIFT_GROWTH',
       'is too large at NIGHT_SHIFT_MAX_LEVEL: the price would overflow',
     )

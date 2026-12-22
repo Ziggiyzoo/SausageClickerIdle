@@ -60,7 +60,7 @@ describe('the welcome-back record in the runtime snapshot (AC 1)', () => {
   })
 })
 
-describe('an absence that earned no Cash (owner, 2026-12-22)', () => {
+describe('an absence that earned no Cash', () => {
   it('queues no offer and holds no record, though the settle ran', () => {
     const platform = createMemoryPlatform()
     platform.clock.setWall(T0)

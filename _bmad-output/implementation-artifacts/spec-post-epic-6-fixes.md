@@ -8,7 +8,6 @@ baseline_commit: '3994873f706dbdc3641e4a37524782313a54cb18'
 review_loop_iteration: 0
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md'
-  - '{project-root}/.orchestrator/post-epic-6-fixlist.md'
 ---
 
 <frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
@@ -17,7 +16,9 @@ context:
 
 **Problem:** Epic 6 closed with the owner answering "all recommended" on PRs #59-#64, but docs and comments still say "owner to confirm", two recommended answers are not in the code, the retro found five small defects and one test gap, and the tracking files lag.
 
-**Approach:** One branch, serving no PRD goal of its own (post-epic upkeep of Epic 6, serving G1 and G2 through it): housekeeping H1-H3, then F1 (wording), F2 (a: Sausage Catch band scores 0/10/16/22; b: no welcome-back record for a zero-cash settle), F3 (small fixes), F4 (test gap). The orchestrator's "Not applied" items are PR proposals, not built.
+**Fix list** (the orchestrator's triage of the retro, deferred-work and the owner's answers; H = housekeeping, F = fix): H1 sprint status (Epic 6 stories, `epic-6` and the retro done; previous-retro items transitioned); H2 add `npm run sim:nightly`, `test:e2e` and the per-PR harness command to the AGENTS.md table; H3 re-own the Epic 6 deferred entries, `resolved:` where the owner answered; F1 replace "owner to confirm" wording with the decisions and fix the stale runtime comment; F2a Sausage Catch scores 0/10/16/22; F2b no record for a zero-cash settle; F3 one `SECONDS_PER_HOUR`, `derive` checks the boost fraction, `normalizeLoaded` copies band and fraction, a zero Night Shift pattern guard, a frozen `EMPTY_ENTITLEMENTS`; F4 the cap-below-minimum test.
+
+**Approach:** One branch, serving no PRD goal of its own (post-epic upkeep of Epic 6, serving G1 and G2 through it): housekeeping H1-H3, then F1 (wording), F2 (a: Sausage Catch band scores 0/10/16/22; b: no welcome-back record for a zero-cash settle), F3 (small fixes), F4 (test gap). The orchestrator's "Not applied" items are PR proposals, not built. F2a applies PR #61's recommended Sausage Catch scores now, by orchestrator triage, ahead of Epic 9 (PR #61 Q1 had said "no code change now"); Story 9.4 reads them as an input.
 
 ## Boundaries & Constraints
 
@@ -66,13 +67,16 @@ context:
 - F2b: the runtime queues an offer only when `state.welcomeBack.summary` is the settle's summary, so the settle is the one place that decides. `src/app/debug.test.ts` "skip offline offers the welcome-back summary" started from a game with no income; it now starts from one that earns (the behaviour it checks is unchanged).
 - F2a changes the config hash; only `configHash` moved in `tests/fixtures/reports/phase1.json` (pacing identical, checked with a before and after run).
 - Owner answers on PR #60 (clock guard) are recommended but not built here (fix list "Not applied" item 8; the PR's own Q4 asks for a measurement first). Recorded in `deferred-work.md`.
-- `SECONDS_PER_HOUR` lives in `src/core/state/franchise.ts` beside `SECONDS_PER_MINUTE` and is exported from `core/index.ts`; the sim's `profiles.ts` re-export is gone.
+- `SECONDS_PER_HOUR` and `SECONDS_PER_MINUTE` live in `src/core/state/time-units.ts`, a leaf module (the config schema needs the hour and the state files import the config, so `franchise.ts` would make a cycle); they are exported from `core/index.ts` and the sim's `profiles.ts` re-export is gone.
+- The zero Night Shift pattern guard was dropped after review: Big divides by zero to zero, so the gain is not positive and `nightShiftPayback` returns null without it; the test stays as a pin of that outcome.
+- Retro F8 (the 121 s boost-spend threshold) is not changed here: the fix list is authoritative and the threshold is a design decision for the owner (gds-gdd). The retro's wording that F8 is "fix now" is superseded by this note; its findings are left as written.
+- A waiting boost is spent, and the cooldown stays consumed, by an absence that reaches the minimum but earns no Cash (PR #62 Q4, accepted): pinned in `before-you-go.test.ts`.
 
 ## Spec Change Log
 
 ## Review Triage Log
 
-Three independent reviewers ran as subagents (`general-purpose`, `sonnet`, `high`): Blind Hunter, Edge Case Hunter, Verification Gap. Verification Gap ran 6 of about 15 planned mutants (M1 to M6 all killed) before it was told to report.
+Three independent reviewers ran as subagents (`general-purpose`, `sonnet`, `high`): Blind Hunter, Edge Case Hunter, Verification Gap. A second review of the whole PR ran four reviewers (Blind Hunter, Edge Case Hunter, Verification Gap with about 29 mutants, Acceptance Auditor); its patches are in the commits after the first review. Acceptance Auditor verdict: the fix list is met (H1 to H3, F1 to F4); the open points were stale comments, an unpinned guard, two weak tests and tracking-file hygiene, all patched, with two questions left to the owner. Verification Gap ran 6 of about 15 planned mutants (M1 to M6 all killed) before it was told to report.
 
 | Finding | Verdict | Route and evidence |
 |---|---|---|
@@ -88,9 +92,9 @@ Three independent reviewers ran as subagents (`general-purpose`, `sonnet`, `high
 | Spec incomplete, grep scope, unsourced "owner-accepted" (Blind, Edge) | medium | patch: tasks ticked, notes and this log filled, AC4 scoped; the source is PR comments #59 to #64, named in the PR body |
 | "121 s" wording (Edge) | low | patch: deferred entry now says longer than `BACKGROUND_MAX_GAP_SECONDS` |
 | Diff looks truncated, golden missing (Blind) | false | the review diff excluded the golden report and sprint status on purpose |
-| Dated approval text in comments (Blind) | low | rejected: the fix list asks for the decision in the comment |
+| Dated approval text in comments (Blind) | low | first rejected, then patched on the second review: the comments keep the decision, and the provenance lives in decision-log.md and the commits |
 
 ## Verification
 
-**Commands:**
+**Commands** (results are in the PR description's Review guide):
 - `scripts/toolchain-check.sh`, `make lint unit`, `npm run test:e2e`, `make integration`, `npm run sim -- --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5`, `npm run sim:nightly`

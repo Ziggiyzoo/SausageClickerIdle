@@ -2,7 +2,7 @@ import { fromNumber, mul } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
-import { SECONDS_PER_HOUR } from './franchise.ts'
+import { SECONDS_PER_HOUR } from './time-units.ts'
 import type { GameState, NightShiftLine } from './types.ts'
 
 // Shared with the save loader, so a stored level means the same to both.

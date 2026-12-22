@@ -62,7 +62,7 @@ describe('the payback policy with a Night Shift pattern (AC 4)', () => {
     expect(policy(early)?.nightShift).toBeUndefined()
   })
 
-  it('has no payback for a pattern of no time at all, rather than dividing by it', () => {
+  it('has no payback for a pattern of no time at all (a pin: Big divides by zero to zero, so the gain is not positive)', () => {
     const empty = { ...PROFILES.baseline!, nightShift: { sessionHours: 0, awayHours: 0 } }
     expect(nightShiftPayback(core, empty, lateGame())).toBeNull()
   })

@@ -75,7 +75,7 @@ export type Runtime = Store & {
   debugHooks?: DebugHooks
   dispatch(action: Action): void
   onEvents(listener: (events: readonly GameEvent[]) => void): Unsubscribe
-  // Called once per absence that credited at least WELCOME_BACK_MIN_SECONDS (the screen is Story 6.3 and Epic 10).
+  // Called once per absence that credited at least WELCOME_BACK_MIN_SECONDS and earned Cash (the screen is Story 6.3 and Epic 10).
   // A loaded game's absence is settled inside start(), so subscribe before it.
   onWelcomeBack(listener: (summary: OfflineSummary) => void): Unsubscribe
   // The largest wall reading accepted so far, epoch ms; what a save stores. Never decreases (architecture 8.3).
@@ -251,7 +251,7 @@ export const createRuntime = ({
     })
     accMs = 0
     lastWake = Math.max(lastWake, now)
-    // The settle decides whether the absence offers a welcome-back; the runtime queues what it recorded.
+    // Identity, not value: the settle puts this exact summary in the record, so cloning it would silence every offer.
     if (summary !== undefined && state.welcomeBack?.summary === summary) offers.push(summary)
     return summary
   }

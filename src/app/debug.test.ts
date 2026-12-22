@@ -100,7 +100,7 @@ describe('runtime debug hooks', () => {
   })
 
   it('skip offline offers the welcome-back summary like a real absence', () => {
-    // A game that earns: an absence that earned no Cash offers nothing (owner, 2026-12-22).
+    // A game that earns: an absence that earned no Cash offers nothing.
     const platform = createMemoryPlatform()
     const first = core.initialState(1)
     const runtime = createRuntime({

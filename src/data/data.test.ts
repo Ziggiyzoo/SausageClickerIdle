@@ -194,7 +194,7 @@ describe('reward bands (Story 6.3)', () => {
     }
   })
 
-  it("carries the GDD's Sausage Catch band minimum scores, 0 / 10 / 16 / 22 (owner, 2026-12-22)", () => {
+  it("carries the GDD's Sausage Catch band minimum scores, 0 / 10 / 16 / 22", () => {
     const game = config.minigames.find((g) => g.id === 'sausage-catch')
     expect(game!.bands.map((b) => [b.id, b.minScore])).toEqual([
       ['bad', 0],

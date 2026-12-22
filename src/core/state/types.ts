@@ -68,7 +68,7 @@ export type OfflineSummary = {
   readonly boostCashEarned: Big
 }
 
-// The pending welcome-back record (Story 6.3): the last absence that credited enough to welcome the player back, and
+// The pending welcome-back record (Story 6.3): the last absence that credited enough, and earned Cash, to welcome the player back, and
 // its one-time x2 offer. `bonus` is what the claim paid, null while unclaimed. Never saved: a load starts with none.
 export type WelcomeBack = {
   readonly summary: OfflineSummary
@@ -133,13 +133,13 @@ export type GameState = {
   readonly franchiseLevels: Readonly<Record<string, number>>
   // Per-dimension purchases (Story 6.5), cleared by Phase 2's dimension reset. Part of derive's memo key.
   readonly dimensionScope: DimensionScope
-  // null until a settle offers a welcome-back, and again after a load. Move on keeps it (D16). Not part of derive's
+  // null until a settle offers a welcome-back (it credited enough and earned Cash), and again after a load. Move on keeps it (D16). Not part of derive's
   // memo key.
   readonly welcomeBack: WelcomeBack | null
   // Simulation time at which the shared mini-game cooldown ends (one for the x2 claim and the before-you-go boost,
   // owner decision OD5). Time away counts towards it. Saved.
   readonly minigameReadyAt: number
-  // Move on keeps it (D16, owner-accepted 2026-12-22). Saved, because the player closes the tab to leave.
+  // Move on keeps it (D16). Saved, because the player closes the tab to leave.
   readonly beforeYouGo: BeforeYouGo | null
   // null when no rival event is running. Read by derive (your income) and core.rival (the rival's),
   // so it is part of derive's memo key. Not saved.

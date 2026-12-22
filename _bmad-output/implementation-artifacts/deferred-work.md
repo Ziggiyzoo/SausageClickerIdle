@@ -115,10 +115,9 @@
   resolved: closed by Story 6.3: `hooks.skip(seconds, 'offline')` returns the settle's summary and the panel says "Skipped N seconds offline; the cap credited M seconds." when `capped` (`debug-claim.test.ts`, `tests/e2e/debug.spec.ts`). An uncapped skip keeps its old message.
 
 - source_spec: same
-  summary: A property test in `src/core/offline/settle.test.ts` (the "never raises share ... (A-1, property)" block near line 199) failed once in a full `make unit` run during the Story 6.2 fixes and passed on eight isolated reruns; the failing counterexample was not captured. `settle.ts` is unchanged by 6.2. Treat as a flake: TEA test review to read it, pin the counterexample and fix the test or the settle.
+  summary: A property test in `src/core/offline/settle.test.ts` (the "never raises share ... (A-1, property)" block near line 199) failed once in a full `make unit` run during the Story 6.2 fixes and passed on eight isolated reruns; the failing counterexample was not captured. `settle.ts` is unchanged by 6.2. Treat as a flake: TEA test review to read it, pin the counterexample and fix the test or the settle (the property test runs unseeded at 200 runs; retro action item 5, sprint-status id 45; re-owned from `epic 6` at the Epic 6 close).
   evidence: Story 6.2 resolve run; one failure in `make unit`, none in isolation.
-  owner: TEA test review
-  note: re-owned from `epic 6` at the Epic 6 close (post-epic fixes, 2026-12-22); the property test runs unseeded at 200 runs, so the counterexample is to be pinned (retro action item 45).
+  owner: unassigned
 
 ## Deferred from: Story 6.1 (2026-12-22)
 
@@ -577,6 +576,7 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-5-rival-events.md`
   summary: Closed by Story 4.5 (owner decisions OD2 and OD3(c), 2026-12-18): the harness finishes carried `pending` time before every action; `core.step` throws when a whole `MAX_BOUNDARIES_PER_STEP` fires with the clock unmoved and the harness closing loop throws after 100 hops that do not advance it; the income-curve check reads income before event effects; `MAX_DEBUG_SKIP_SECONDS` is 1e6.
   evidence: These close the Story 1.5 reschedule entry, Story 3.1 review item 15, the Epic 2 retro note on `MAX_BOUNDARIES_PER_STEP`, the Epic 3 code review `finishPending` entry, the `track()` entries from Story 3.2 and PR 34 review item (a), and the `MAX_DEBUG_SKIP_SECONDS` note from Story 3.3. Story 3.1 item 14 (a zero-income early stop ignores pending boundaries) needs no change: an event scales income and cannot lift it from zero.
+  resolved: closed by Story 4.5 (agent/fix/epic-4-decisions, 2026-12-21); the entry records the closure.
 - source_spec: same
   summary: The harness closing loop and main waits hop in `HARNESS_MAX_JUMP` (5 s) steps whenever the game is open, so a run that can never end costs about 240,000 hops (3 s locally) for 14 days.
   evidence: Architecture 13.2 asks for the cap while events are possible, and nothing reacts to an event yet. Story 4.6 gives `active` a reason to hop; until then the closing loop could take one long hop, but "bounds the closing loop by decisions too" relies on the capped hop. Revisit if CI time matters.
@@ -901,7 +901,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Epic 10 (UI shell) lists Night Shift on the location screen.
   owner: story 10.2
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
-  summary: The Night Shift price follows income before events, so a level is cheapest when income is low (just after a Move on or early in a location), and a player can buy the dearer levels cheaply then. The GDD says "hours of current income"; a price floor, or pricing from peak income, would change it.
+  summary: The Night Shift price follows income before events (the reading itself, level `k` as levels already bought, is kept: owner, 2026-12-22, all recommended), so a level is cheapest when income is low (just after a Move on or early in a location), and a player can buy the dearer levels cheaply then. The GDD says "hours of current income"; a price floor, or pricing from peak income, would change it.
   evidence: Raised by the Story 6.5 blind review; the harness cannot see it because its bot values a level by the same income.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
@@ -918,7 +918,7 @@ Recorded 2026-12-16, from the owner.
 ## Deferred from: Story 6.6 (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
-  summary: The session and away lengths of `mixed` (20 min, 8 h, repeated), `longAbsence` (30 min, 3 days) and `baseline`'s Night Shift pattern (1 h, 12 h) are placeholders. At the shipped price none buys a Night Shift level in region 1 (payback 98,526 to 150,000 s of a cycle against under 40,000 s for an item); whether a level should be reachable in Phase 1 is a balance decision for the owner.
+  summary: Keeping the session and away lengths of `mixed` (20 min, 8 h, repeated), `longAbsence` (30 min, 3 days) and `baseline`'s Night Shift pattern (1 h, 12 h) as they are is answered (owner, 2026-12-22, all recommended); what remains is the balance question below, and which departure time `longAbsence` should be judged at (#64 item 8, unanswered). At the shipped price none buys a Night Shift level in region 1 (payback 98,526 to 150,000 s of a cycle against under 40,000 s for an item); whether a level should be reachable in Phase 1 is a balance decision for the owner.
   evidence: Story 6.6 nightly run; the report-only profiles have no pass range (D22).
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
@@ -942,13 +942,13 @@ Recorded 2026-12-16, from the owner.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: A waiting boost is spent by any wake-path absence longer than `BACKGROUND_MAX_GAP_SECONDS` (120 s, so 121 s for whole seconds), so the "a brief tab-hide keeps the boost" rule of `WELCOME_BACK_MIN_SECONDS` 60 bites only on the load path. Moving the threshold is a design decision, not applied here.
-  evidence: Epic 6 retro F8 and action item 44 (behaviour part); the F4 test part is done.
+  evidence: Epic 6 retro F8 and retro action item 4 (sprint-status id 44), behaviour part; the F4 test part is done.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: The schema has no relation between `WELCOME_BACK_MIN_SECONDS` and `OFFLINE_CAP_HOURS`, so a config can cap every absence below the minimum and never offer a welcome-back (the new test builds such a config). Add a rule, or say it is allowed.
-  evidence: Epic 6 retro F14 and action item 44 (schema part); not part of the post-epic fix list.
+  evidence: Epic 6 retro F14 and retro action item 4 (sprint-status id 44), schema part; not part of the post-epic fix list.
   owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
-  summary: PR #60 answers recommended and not yet built (owner "all recommended", 2026-12-22): subtract monotonic seconds stepped since `highWater` last moved from the wall gap (finding 1); settle the monotonic gap as away when the wall gap is 0 and it exceeds `BACKGROUND_MAX_GAP_SECONDS`, after measuring `performance.now` through sleep on the target browsers (finding 2, Q1); adopt a far-future reading without credit in production (build item 2). The three entries above on the clock guard stay open until a story builds them.
+  summary: PR #60 answers recommended and not yet built (owner "all recommended", 2026-12-22): subtract monotonic seconds stepped since `highWater` last moved from the wall gap (finding 1); settle the monotonic gap as away when the wall gap is 0 and it exceeds `BACKGROUND_MAX_GAP_SECONDS`, after measuring `performance.now` through sleep on the target browsers (finding 2, Q1); adopt a far-future reading without credit in production (build item 2). The three clock-guard entries of Story 6.2 above (the load path's `highWater`, the permanent far-future bound, the set-back double count) stay open until a story builds them.
   evidence: Fix list "Not applied" item 8 (gds-game-architecture 8.3, before Story 7.2).
   owner: owner decision

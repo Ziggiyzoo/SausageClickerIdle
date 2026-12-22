@@ -275,6 +275,32 @@ describe('the next settle (AC 3)', () => {
     expect(settled.state.welcomeBack).toBeNull()
   })
 
+  it('judges the minimum on the boost-extended cap: a boost that lifts the credit over it is spent', () => {
+    // Plain credit 30 s and boosted credit 150 s straddle the minimum, so only the lifted cap can decide.
+    const tight = createCore({
+      ...config,
+      balance: { ...config.balance, OFFLINE_CAP_HOURS: 30 / HOUR, BEFORE_YOU_GO_CAP_HOURS: 120 / HOUR },
+    })
+    const base = tight.initialState(7)
+    const waiting = tight.applyResult(
+      deepFreeze({ ...base, time: 400, owned: { 'bun-tray': 50 }, revision: base.revision + 1 }),
+      { type: 'claimBeforeYouGo', band: 'perfect' },
+    ).state
+    const settled = tight.settleOffline(waiting, HOUR)
+    expect(settled.summary.creditedSeconds).toBeGreaterThanOrEqual(WELCOME_BACK_MIN_SECONDS)
+    expect(settled.state.beforeYouGo).toBeNull()
+    expect(settled.state.welcomeBack).not.toBeNull()
+  })
+
+  it('spends the boost on an absence that earned no Cash, and offers no welcome-back for it', () => {
+    // Accepted behaviour (PR #62 Q4): the credit reached the minimum, so the claim is used even with no income to lift.
+    const state = boosted('perfect', { owned: {} })
+    const settled = core.settleOffline(state, HOUR)
+    expect(eq(settled.summary.cashEarned, ZERO)).toBe(true)
+    expect(settled.state.beforeYouGo).toBeNull()
+    expect(settled.state.welcomeBack).toBeNull()
+  })
+
   it('uses and clears the boost at exactly the welcome-back minimum', () => {
     const settled = core.settleOffline(boosted('good'), WELCOME_BACK_MIN_SECONDS)
     expect(settled.state.beforeYouGo).toBeNull()
@@ -372,7 +398,7 @@ describe('the shared cooldown with the x2 claim (OD5)', () => {
   })
 })
 
-describe('Move on keeps a pending boost (D16, owner-accepted 2026-12-22)', () => {
+describe('Move on keeps a pending boost (D16)', () => {
   it('keeps the boost and the cooldown', () => {
     const won = deepFreeze({
       ...boosted('good'),
