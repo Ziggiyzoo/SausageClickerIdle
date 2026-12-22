@@ -1,4 +1,4 @@
-import { ZERO, add, fromNumber, mul } from '../big/index.ts'
+import { ZERO, add, fromNumber, mul, sub } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import type { createRival } from '../rival/index.ts'
 import { StateError } from '../state/error.ts'
@@ -28,7 +28,13 @@ export const createSettle = (
     // measured without it on both sides, so shareAfter <= shareBefore holds whatever event was running (A-1).
     const event = state.activeEvent
     const quiet = event === null ? state : deepFreeze({ ...state, activeEvent: null })
-    const d = derive(quiet, CONTEXT)
+    // The boost is for an absence that welcomes the player back: a brief one neither uses nor clears it, so hiding the
+    // tab for a few seconds does not waste a claim. `plain` is what the absence would credit without it.
+    const boost = quiet.beforeYouGo
+    const plain = boost === null ? derive(quiet, CONTEXT) : derive(deepFreeze({ ...quiet, beforeYouGo: null }), CONTEXT)
+    const lifted = boost === null ? plain : derive(quiet, CONTEXT)
+    const spent = boost !== null && offersWelcomeBack(Math.min(awaySeconds, lifted.offlineCapSeconds))
+    const d = spent ? lifted : plain
     const shareBefore = rival.share(quiet, CONTEXT)
 
     // The running event keeps running: no time was missed, so there is nothing to drop it for.
@@ -44,17 +50,23 @@ export const createSettle = (
           rate: d.offlineRate,
           shareBefore,
           shareAfter: shareBefore,
+          boostCashEarned: ZERO,
         }),
       }
 
-    const credited = Math.min(awaySeconds, d.offlineCapSeconds)
     // Only a `yours` event changes what is earned; a rival one acts on the share, which is read once from the curve.
     const yours = event !== null && event.target === 'yours'
-    // The segment is capped by the credited seconds, not by the whole absence.
-    const segment = yours ? Math.min(credited, Math.max(0, event.endsAt - state.time)) : 0
-    const multiplier = yours ? event.multiplier : 1
-    const effective = segment * multiplier + (credited - segment)
-    const cashEarned = mul(d.incomeBeforeEvents, fromNumber(d.offlineRate * effective))
+    // One function for both figures, so the added earnings cannot drift from what is credited.
+    const earn = (figures: Derived) => {
+      const credited = Math.min(awaySeconds, figures.offlineCapSeconds)
+      // The segment is capped by the credited seconds, not by the whole absence.
+      const segment = yours ? Math.min(credited, Math.max(0, event.endsAt - state.time)) : 0
+      const multiplier = yours ? event.multiplier : 1
+      const effective = segment * multiplier + (credited - segment)
+      return { credited, cashEarned: mul(figures.incomeBeforeEvents, fromNumber(figures.offlineRate * effective)) }
+    }
+    const { credited, cashEarned } = earn(d)
+    const boostCashEarned = spent ? sub(cashEarned, earn(plain).cashEarned) : ZERO
     const sharesEarned = mul(d.sharesPerSecond, fromNumber(d.offlineRate * credited))
 
     // The rival gets a tenth of the whole absence, however little of it was credited (A-3). Moving `arrivedAt` back
@@ -77,6 +89,7 @@ export const createSettle = (
         win: state.win === null ? null : { ...state.win, heldSince },
         // Time away counts towards the shared mini-game cooldown: its end is a sim time and `time` did not move.
         minigameReadyAt: state.minigameReadyAt - awaySeconds,
+        beforeYouGo: spent ? null : state.beforeYouGo,
       }),
     )
     const summary: OfflineSummary = deepFreeze({
@@ -88,6 +101,7 @@ export const createSettle = (
       rate: d.offlineRate,
       shareBefore,
       shareAfter: rival.share(settled, CONTEXT),
+      boostCashEarned,
     })
     // A later worthwhile absence replaces a claimed record because time away reopens the cooldown.
     const welcomed = offersWelcomeBack(credited)

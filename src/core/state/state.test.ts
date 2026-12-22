@@ -145,6 +145,7 @@ describe('time advances only through step', () => {
     const out = serializeState(s)
     expect(Object.keys(out).sort()).toEqual([
       'arrivedAt',
+      'beforeYouGo',
       'boundaries',
       'cash',
       'clicks',

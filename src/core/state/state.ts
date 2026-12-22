@@ -33,6 +33,7 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     franchiseLevels: {},
     welcomeBack: null,
     minigameReadyAt: 0,
+    beforeYouGo: null,
     activeEvent: null,
     boundaries: [],
     rng: createRng(seed).snapshot(),
@@ -90,6 +91,8 @@ export const serializeState = (state: GameState) => ({
   franchiseLevels: { ...state.franchiseLevels },
   // The welcome-back record is left out on purpose: an unclaimed offer is dropped on a load (Story 6.3).
   minigameReadyAt: state.minigameReadyAt,
+  beforeYouGo:
+    state.beforeYouGo === null ? null : { band: state.beforeYouGo.band, fraction: state.beforeYouGo.fraction },
   boundaries: state.boundaries
     .filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind))
     .map((b) => ({ at: b.at, kind: b.kind })),

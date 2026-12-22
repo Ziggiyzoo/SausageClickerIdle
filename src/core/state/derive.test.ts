@@ -118,6 +118,8 @@ describe('derive memo key covers every state field derive reads', () => {
     'conquered',
     'dividendLevels',
     'franchiseLevels',
+    // Story 6.4: a pending before-you-go boost raises the offline rate and cap.
+    'beforeYouGo',
     'region',
     'location',
   ]

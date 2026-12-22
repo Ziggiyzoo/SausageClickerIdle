@@ -119,6 +119,11 @@ describe('shipped data', () => {
     expect(config.balance.CLOCK_JUMP_MAX_DAYS).toBe(365)
   })
 
+  it('ships the before-you-go boost at the GDD placeholders (Story 6.4)', () => {
+    expect(config.balance.BEFORE_YOU_GO_CAP_HOURS).toBe(4)
+    expect(config.balance.BEFORE_YOU_GO_RATE).toBe(0.25)
+  })
+
   it('ships the harness target keys at their confirmed values', () => {
     // The schema has no ceiling on these, so only this pin stops an edit from loosening a target.
     expect(config.balance.STALL_RATIO).toBe(3)

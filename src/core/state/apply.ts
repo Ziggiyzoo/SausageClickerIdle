@@ -24,6 +24,7 @@ export type Action =
   | { readonly type: 'buyDividend'; readonly region: number; readonly location: number }
   | { readonly type: 'buyFranchise'; readonly id: string }
   | { readonly type: 'claimWelcomeBack'; readonly band: string }
+  | { readonly type: 'claimBeforeYouGo'; readonly band: string }
 
 // Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy
 // of an item outside the current region's `itemIds`. `notWon` and `noNext` are Move on's: the
@@ -31,7 +32,8 @@ export type Action =
 // outside the config or a payload that is not two integers, `notConquered` for a place that pays no
 // dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while income is 0 (an unpriced upgrade).
 // A welcome-back claim is `unknown` for a band that is not one of the four, `noOffer` with no pending record, `claimed`
-// when the offer was taken, and `cooldown` while the shared mini-game cooldown runs.
+// when the offer was taken, and `cooldown` while the shared mini-game cooldown runs. A before-you-go claim is `unknown`
+// for the same bands, `claimed` while a boost already waits for the next absence, and `cooldown` as above.
 export type ApplyResult =
   | 'ok'
   | 'insufficient'
@@ -168,6 +170,22 @@ export const createApply = (
     return { state: paid, result: 'ok' }
   }
 
+  // Shares the cooldown with the x2 claim (owner decision OD5) and takes its band the same way. A boost already waiting
+  // is refused before the cooldown, so a second claim reads as claimed, not as too soon. Derive reads the boost, so the
+  // revision bumps.
+  const claimBeforeYouGo = (state: GameState, band: unknown): { state: GameState; result: ApplyResult } => {
+    const fraction = bands.fractionOf(band)
+    if (fraction === undefined) return { state, result: 'unknown' }
+    if (state.beforeYouGo !== null) return { state, result: 'claimed' }
+    if (state.time < state.minigameReadyAt) return { state, result: 'cooldown' }
+    const boosted = deepFreeze({
+      ...state,
+      beforeYouGo: { band: band as string, fraction },
+      minigameReadyAt: state.time + MINIGAME_COOLDOWN,
+    })
+    return { state: bumpRevision(boosted), result: 'ok' }
+  }
+
   // Counts `count` clicks at times from `first` in steps of `gap`, each needing a token. Returns the
   // identical state when none counted, so callers can test for "nothing happened" by identity.
   const clickTrain = (
@@ -271,6 +289,8 @@ export const createApply = (
         return buyFranchise(state, action.id)
       case 'claimWelcomeBack':
         return claimWelcomeBack(state, action.band)
+      case 'claimBeforeYouGo':
+        return claimBeforeYouGo(state, action.band)
       default:
         throw new StateError(`unknown action "${String((action as { type?: unknown }).type)}"`)
     }
