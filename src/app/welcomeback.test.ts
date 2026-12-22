@@ -1,4 +1,4 @@
-// Story 6.3: the welcome-back record and the x2 claim through the runtime, and the three runtime behaviours that
+// Story 6.3: the welcome-back record and the x2 claim through the runtime, and the three runtime behaviors that
 // Story 6.2's review left unpinned (deferred-work, owner: story 6.3). Lives in app/ for the same reason as wakeup.test.ts.
 import { describe, expect, it, vi } from 'vitest'
 import { toNumber } from '../core/big/index.ts'
@@ -45,9 +45,17 @@ describe('the welcome-back record in the runtime snapshot (AC 1)', () => {
     expect(state(runtime).welcomeBack?.summary).toBe(offered[0])
   })
 
-  it('is absent for an absence that credited less than the minimum', () => {
-    const { runtime, wake } = setup()
-    wake(BACKGROUND_MAX_GAP_SECONDS - 1)
+  it('is absent for an absence the cap clipped to less than the minimum, though the settle ran', () => {
+    const platform = createMemoryPlatform()
+    platform.clock.setWall(T0)
+    const clipped = createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0.01 } })
+    const runtime = createRuntime({ core: clipped, platform, seed: 1, state: earning(), reportError: vi.fn() })
+    runtime.start()
+    const before = state(runtime).arrivedAt
+    platform.clock.advance((BACKGROUND_MAX_GAP_SECONDS + 1) * SECOND)
+    platform.frames.tick(platform.clock.monotonicNow())
+    // The rival's clock moved, so the settle ran; the 36 credited seconds are under the minimum.
+    expect(state(runtime).arrivedAt).toBeLessThan(before)
     expect(state(runtime).welcomeBack).toBeNull()
   })
 })
@@ -69,7 +77,7 @@ describe('claiming through dispatch (AC 2, 4)', () => {
   })
 })
 
-describe('runtime behaviours pinned for Story 6.2 (deferred-work)', () => {
+describe('runtime behaviors pinned for Story 6.2 (deferred-work)', () => {
   it('drops the carried sub-tick gap when an absence is settled, so it is not stepped afterwards', () => {
     const { runtime, wake } = setup()
     // Under one tick: carried, not stepped.

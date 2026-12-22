@@ -14,7 +14,6 @@ vi.setConfig({ testTimeout: 30_000 })
 const core = createCore(config)
 const { MINIGAME_REWARD_CAP } = config.balance
 
-// An hour away with income: the settle leaves a pending offer worth a visible sum.
 const returned = (): GameState => {
   const s = core.apply(core.initialState(1), { type: 'setAttention', on: true })
   const earning = { ...s, owned: { 'bun-tray': 30 }, revision: s.revision + 1 }
@@ -36,7 +35,6 @@ describe('the harness claim', () => {
     expect(run.fault).toBeNull()
     expect(run.finished).toBe(true)
     expect(run.welcomeBackClaims).toBe(1)
-    // The bonus is in Cash as the claim paid it: the run's first purchases are bought with it.
     const bonus = toNumber(offer.summary.cashEarned) * MINIGAME_REWARD_CAP * 0.8
     expect(bonus).toBeGreaterThan(1e3)
     const withoutBand = { ...PROFILES.active!, miniGameBand: undefined } as Profile
@@ -44,6 +42,27 @@ describe('the harness claim', () => {
     expect(plain.welcomeBackClaims).toBe(0)
     const spent = (r: typeof run) => Object.values(r.stats.purchases).reduce((a, b) => a + b, 0)
     expect(spent(run)).toBeGreaterThan(spent(plain))
+  })
+
+  it('claims with the profile band, not any other', () => {
+    const applied: unknown[] = []
+    const spied = {
+      ...core,
+      applyResult: (state: GameState, action: Parameters<typeof core.applyResult>[1]) => {
+        if (action.type === 'claimWelcomeBack') applied.push(action.band)
+        return core.applyResult(state, action)
+      },
+    } as typeof core
+    runOne(spied, PROFILES.active!, 1, { start: returned(), endTime: 120 })
+    expect(applied).toEqual(['good'])
+  })
+
+  it('claims in the closing loop when the cooldown ends after the decision loop has stopped', () => {
+    const base = returned()
+    const start = { ...base, minigameReadyAt: base.time + 50 }
+    const run = runOne(core, PROFILES.active!, 1, { start, endTime: base.time + 300, policy: () => null })
+    expect(run.stats.stoppedEarly).toBe('no eligible purchase')
+    expect(run.welcomeBackClaims).toBe(1)
   })
 
   it('claims nothing when the run has no offer, which is every run today', () => {

@@ -40,8 +40,7 @@ export type DebugHooks = {
   // 'full' goes through core.step; 'offline' goes through core.settleOffline as an absence of that length and
   // returns what it credited (so the cap shows); a full skip returns nothing.
   skip(seconds: number, mode?: 'full' | 'offline'): OfflineSummary | undefined
-  // Claims the pending welcome-back x2 with a band the caller picks: the band comes from here and from tests until
-  // the real mini-game exists (Epic 9). Throws with the reason when the core refuses, leaving the run unmarked.
+  // Claims the pending welcome-back x2 with a band the caller picks: Throws and leaves the run unmarked when the core refuses.
   claimWelcomeBack(band: string): void
   grantCash(amount: Big): void
   // An item id from config, or Grill Master's id.

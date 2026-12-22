@@ -88,11 +88,8 @@ export type Core = {
   // `awaySeconds` has already passed the clock guard.
   readonly settleOffline: ReturnType<typeof createSettle>
   readonly clockGuard: ReturnType<typeof createClockGuard>
-  // Score tables: `resolveBand(gameId, score)` for a mini-game, `fractionOf(band)` for what a claim pays.
   readonly bands: ReturnType<typeof createBands>
-  // What a save load runs on the state it restored: the welcome-back record is dropped, not kept, and the cooldown made
-  // sane (Story 6.3).
-  // The load that calls it is Story 7.2's.
+  // Story 7.2 wires the call into the save load.
   readonly normalizeLoaded: (state: GameState) => GameState
 }
 

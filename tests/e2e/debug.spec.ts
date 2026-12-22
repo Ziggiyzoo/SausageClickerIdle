@@ -79,7 +79,6 @@ test('the welcome-back x2 is claimed with a band the panel supplies, once, and a
 }) => {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
-  // Nothing to claim before an absence: refused, and the run is not marked.
   await page.getByRole('button', { name: 'Claim' }).click()
   await expect(page.getByRole('status')).toHaveText('Not done: Cannot claim: no welcome-back offer is pending')
   expect((await probe(page)).debugUsed).toBe(false)
@@ -88,6 +87,7 @@ test('the welcome-back x2 is claimed with a band the panel supplies, once, and a
   await page.getByRole('button', { name: 'Set level' }).click()
   await expect(page.getByRole('status')).toHaveText('Set Bun Tray to level 10.')
   await page.getByRole('radio', { name: 'Offline' }).check()
+  const beforeSkip = await probe(page)
   await page.getByLabel('Seconds').fill('3600')
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Skipped 3600 seconds offline.')
@@ -95,8 +95,12 @@ test('the welcome-back x2 is claimed with a band the panel supplies, once, and a
   await page.getByLabel('Band').selectOption('perfect')
   await page.getByRole('button', { name: 'Claim' }).click()
   await expect(page.getByRole('status')).toHaveText('Claimed the welcome-back x2 with the perfect band.')
-  // The x2 on an hour at the offline rate is worth far more than the income of the probes' gap.
-  expect((await probe(page)).cash).toBeGreaterThan(before.cash + 100)
+  // The skip's Cash is the offer's cashEarned; the perfect band pays MINIGAME_REWARD_CAP (0.8) of it. A lower band
+  // would pay 0.32 to 0.64, so the ratio tells the bands apart; the margin covers live income between probes.
+  const earned = before.cash - beforeSkip.cash
+  const ratio = ((await probe(page)).cash - before.cash) / earned
+  expect(ratio).toBeGreaterThan(0.76)
+  expect(ratio).toBeLessThan(0.84)
   await page.getByRole('button', { name: 'Claim' }).click()
   await expect(page.getByRole('status')).toContainText('already claimed')
 })

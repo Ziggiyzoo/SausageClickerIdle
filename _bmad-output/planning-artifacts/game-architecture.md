@@ -384,7 +384,7 @@ Implemented in `src/core/rival/rival.ts` (Story 4.1) as `BASE * (1 + (RIVAL_LIMI
 }
 ```
 
-`payload` holds: `run` (seed, RNG stream words, `time`), `dimension` (index, twist, currency), `map` (region, location, win state, peak share, `heldSince`), `economy` (cash, items, Grill Master), `dividends`, `shares` and Franchise tree levels, permanent tree levels, `achievements` (unlocked IDs, family counters), `counters` (clicks, customers served, events countered, totals), `offline` (Night Shift, before-you-go flag), `cooldowns`, and `debugUsed` (true once the debug panel has touched the run).
+`payload` holds: `run` (seed, RNG stream words, `time`), `dimension` (index, twist, currency), `map` (region, location, win state, peak share, `heldSince`), `economy` (cash, items, Grill Master), `dividends`, `shares` and Franchise tree levels, permanent tree levels, `achievements` (unlocked IDs, family counters), `counters` (clicks, customers served, events countered, totals), `offline` (Night Shift, before-you-go flag), `cooldowns` (today the one shared mini-game cooldown, `minigameReadyAt`, a simulation time; Story 7.1), and `debugUsed` (true once the debug panel has touched the run).
 
 **Not saved:** the active customer, the active rival event and its `eventStart` and `eventEnd` boundaries (dropped on reload, and the next `step` draws a fresh gap; no events offline, GDD; the `events` stream words are saved), click tokens, the outbox, derived values, entitlements, generated content, mini-game sessions.
 

@@ -89,7 +89,7 @@ export const createSettle = (
       shareBefore,
       shareAfter: rival.share(settled, CONTEXT),
     })
-    // A short absence leaves an older pending record alone; a worthwhile one replaces it, claimed or not.
+    // A later worthwhile absence replaces a claimed record because time away reopens the cooldown.
     const welcomed = offersWelcomeBack(credited)
       ? deepFreeze({ ...settled, welcomeBack: { summary, claimed: false, bonus: null } })
       : settled

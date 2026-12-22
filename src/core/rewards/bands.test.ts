@@ -36,6 +36,8 @@ describe('the reward band table (Story 6.3)', () => {
         fc.double({ min: 0, max: 1e6, noNaN: true }),
         (a, b) => {
           const [lo, hi] = a <= b ? [a, b] : [b, a]
+          expect(order).toContain(bands.resolveBand(id, lo))
+          expect(order).toContain(bands.resolveBand(id, hi))
           expect(order.indexOf(bands.resolveBand(id, hi))).toBeGreaterThanOrEqual(
             order.indexOf(bands.resolveBand(id, lo)),
           )

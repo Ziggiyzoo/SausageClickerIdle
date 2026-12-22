@@ -32,6 +32,14 @@
   summary: The harness has no absences yet, so the `active` claim runs only in tests that start from a returned state (`RunOptions.start`). `mixed` and `longAbsence` must drive real absences and claim, per Story 6.6.
   evidence: Owner decision OD1 (2026-12-22): the `mixed` part of Story 6.3's harness criterion is met in Story 6.6.
   owner: story 6.6
+- source_spec: same
+  summary: `settle` moves `minigameReadyAt` back by every absence and nothing clamps it, so it drifts negative without bound; near 1e308 it could reach -Infinity, which serialises as null. Clamp at 0 on settle or on load.
+  evidence: Story 6.3 review finding 14; real exposure nil (the clock guard bounds absences).
+  owner: story 7.2
+- source_spec: same
+  summary: An offer whose `cashEarned` is 0 can be claimed, pays 0 and still starts the shared cooldown. Either `settle` skips the record when `cashEarned` is 0, or the claim refuses it; the owner decides.
+  evidence: Story 6.3 review finding 16 and question 2.
+  owner: epic 9
 
 ## Deferred from: Story 6.2 (2026-12-22)
 

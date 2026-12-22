@@ -193,7 +193,7 @@ export const BAND_IDS = ['bad', 'ok', 'good', 'perfect'] as const
 
 const BandSchema = v.strictObject({ id: v.picklist(BAND_IDS), minScore: nonNeg, bandFraction: unitInterval })
 
-// One score table per game. Every game agrees on what a band pays (checked below), because a claim names the band.
+// A claim names a band and no game, so every game must agree on a band's fraction.
 const MinigameSchema = v.strictObject({
   id,
   name: v.string(),
@@ -339,8 +339,7 @@ export const ConfigSchema = v.pipe(
       if (entry.id === FRANCHISE_IDS.openLate && entry.effect ** entry.maxLevel === 0)
         addIssue({ message: 'is too small at maxLevel: the interval factor would reach 0', path: at('effect') })
     })
-    // The lowest band is always paid (minScore 0), a higher score never earns a lower band, and a band means the
-    // same fraction in every game.
+    // A claim names a band and no game, so a band must mean the same fraction in every game.
     minigames.forEach((game, g) => {
       const at = (i: number, key: 'id' | 'minScore' | 'bandFraction') =>
         pathOf([

@@ -59,7 +59,7 @@ context: []
 
 **Execution:**
 - [x] Config `minigames` table, `data/minigames.ts`, `resolveBand`, with tests seen failing first
-- [x] State fields, settle record and cooldown shift, `dropUnclaimedOffer`
+- [x] State fields, settle record and cooldown shift, `core.normalizeLoaded`
 - [x] `claimWelcomeBack` in `apply` with the matrix
 - [x] Harness: `active` claims with a scripted band
 - [x] Debug panel claim and capped note; e2e

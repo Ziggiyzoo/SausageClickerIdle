@@ -122,10 +122,10 @@ export type GameState = {
   // By id, bought with `shares`. Move on keeps them; only dimension prestige (not in Phase 1) wipes them.
   readonly franchiseLevels: Readonly<Record<string, number>>
   // null until a settle offers a welcome-back, and again after a load. Move on keeps it (D16). Not part of derive's
-  // memo key. `core.settleOffline` sets it and `claimWelcomeBack` marks it claimed.
+  // memo key.
   readonly welcomeBack: WelcomeBack | null
   // Simulation time at which the shared mini-game cooldown ends (one for the x2 claim and the before-you-go boost,
-  // owner decision OD5). `core.settleOffline` moves it back by the absence, so time away counts towards it. Saved.
+  // owner decision OD5). Time away counts towards it. Saved.
   readonly minigameReadyAt: number
   // null when no rival event is running. Read by derive (your income) and core.rival (the rival's),
   // so it is part of derive's memo key. Not saved.

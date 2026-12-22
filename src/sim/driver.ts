@@ -67,8 +67,7 @@ export const createDriver = (
     }
   }
 
-  // Claims a pending welcome-back x2 with the profile's scripted band. A refusal (the cooldown) leaves the offer
-  // pending for a later try; the harness never decides to skip it.
+  // A refusal leaves the offer pending.
   let claims = 0
   const claimWelcomeBack = (): void => {
     const offer = live.state.welcomeBack

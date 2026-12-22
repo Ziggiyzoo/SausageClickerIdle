@@ -1561,6 +1561,7 @@ So that I can see how absences change pacing and how much share a long break cos
 **When** the harness loads
 **Then** `mixed` is active play for a configured session length, an absence of a configured length, repeated
 **And** `longAbsence` is an active session, then three days away, then active again, with lengths held as profile data
+**And** `mixed` claims a returned welcome-back x2 with a scripted band, as `active` does in Story 6.3 (owner decision OD1)
 
 **Given** a `longAbsence` run
 **When** it finishes

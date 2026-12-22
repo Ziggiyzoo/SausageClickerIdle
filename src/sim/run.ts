@@ -42,7 +42,7 @@ export type RunResult = {
       counterSeconds: CounterSeconds
     }
   }
-  // Welcome-back x2 offers the profile claimed. Not in `stats`, so the report is unchanged until 6.6 reports absences.
+  // Not in `stats`, so the report is unchanged.
   readonly welcomeBackClaims: number
   // The run covered its whole window inside the sim-time cap.
   readonly finished: boolean

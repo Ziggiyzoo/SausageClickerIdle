@@ -14,7 +14,6 @@ const playing = (patch: Partial<GameState> = {}): GameState => {
   const s = core.initialState(7)
   return deepFreeze({ ...s, time: 400, owned: { 'bun-tray': 50 }, revision: s.revision + 1, ...patch })
 }
-// An hour away: credited in full (the cap is 8 h) and well above the minimum.
 const returned = (patch: Partial<GameState> = {}): GameState => core.settleOffline(playing(patch), 3600).state
 const claim = (state: GameState, band: unknown) =>
   core.applyResult(state, { type: 'claimWelcomeBack', band: band as never })
@@ -137,6 +136,24 @@ describe('apply claimWelcomeBack', () => {
     expect(claim(ready, 'good').result).toBe('ok')
   })
 
+  it('accepts a claim exactly when the cooldown ends, and refuses it one tick before', () => {
+    const end = returned().time + 600
+    const waiting = deepFreeze({ ...returned(), minigameReadyAt: end })
+    expect(claim(deepFreeze({ ...waiting, time: end }), 'good').result).toBe('ok')
+    expect(claim(deepFreeze({ ...waiting, time: end - 0.05 }), 'good').result).toBe('cooldown')
+  })
+
+  it('leaves the revision and the Shares alone, since a claim pays Cash only', () => {
+    const before = returned()
+    const after = claim(before, 'good').state
+    expect(after.revision).toBe(before.revision)
+    expect(eq(after.sharesEarned, before.sharesEarned)).toBe(true)
+  })
+
+  it('says unknown, not noOffer, for a bad band when there is no offer', () => {
+    expect(claim(playing(), 'great').result).toBe('unknown')
+  })
+
   it('rejects a claim with no offer', () => {
     const s = playing()
     const r = claim(s, 'good')
@@ -177,6 +194,14 @@ describe('the shared cooldown counts time away', () => {
     expect(fresh.result).toBe('ok')
   })
 
+  it('moves back by the whole absence even when the cap clipped what was credited', () => {
+    const awaySeconds = config.balance.OFFLINE_CAP_HOURS * 3600 * 2
+    const s = playing({ minigameReadyAt: 100_000 })
+    const settled = core.settleOffline(s, awaySeconds)
+    expect(settled.summary.capped).toBe(true)
+    expect(settled.state.minigameReadyAt).toBe(100_000 - awaySeconds)
+  })
+
   it('keeps part of the cooldown when the absence was shorter than it', () => {
     const claimed = claim(returned(), 'good').state
     const away = core.settleOffline(claimed, 70).state
@@ -207,6 +232,11 @@ describe('dropping the offer on a load (Story 7.2 wires it)', () => {
     expect(core.normalizeLoaded(s).minigameReadyAt).toBe(s.time + MINIGAME_COOLDOWN)
     const fine = playing({ minigameReadyAt: s.time + 5 })
     expect(core.normalizeLoaded(fine)).toBe(fine)
+  })
+
+  it('drops a claimed record too', () => {
+    const loaded = core.normalizeLoaded(claim(returned(), 'good').state)
+    expect(loaded.welcomeBack).toBeNull()
   })
 
   it('returns the same object when there is nothing to drop', () => {
