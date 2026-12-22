@@ -1772,6 +1772,7 @@ So that the game stays legible at any scale.
 **Given** a `Big` and the Named format
 **When** I format it
 **Then** values run million, billion, and so on up to centillion, then `aa` to `zz`, then `Aa` to `Zz`, then scientific
+**And** (owner decision OD4, 2026-12-22) a name follows a mantissa of up to two decimals (`1.23 million`, then letter pairs), every format shows values below 1e6 as the grouped number with up to two decimals (`999,999`, `12.5`), every format truncates and never rounds up, and zero shows `0`
 
 **Given** the Scientific format
 **When** I format 1.23e45
