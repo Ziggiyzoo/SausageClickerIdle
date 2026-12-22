@@ -4,9 +4,6 @@ import type { GameConfig } from '../core/config/index.ts'
 import type { Platform } from '../core/ports/index.ts'
 import type { Autosave, Runtime, SaveStore, WriteOutcome } from '../runtime/index.ts'
 
-// Export and import for the shell (architecture 9.4). The pipeline up to a loaded state is `core.save.importText`; this
-// file is what surrounds it: the preview, the backup of the game being replaced, the write, and the file name.
-
 // The phase 1 game has one dimension; the save has no field for it until the dimension reset exists (Phase 2), which will
 // add one with a migration and this reads it then.
 const DIMENSION = 1
@@ -23,27 +20,29 @@ export type PrepareResult =
   { readonly ok: true; readonly prepared: PreparedImport } | { readonly ok: false; readonly message: string }
 
 const UNCHANGED = 'Your game has not been changed.'
+const FIX = 'Export it again from the other game.'
 
-// Checks the text and builds what the player is asked to confirm. Writes nothing and touches no running game. A refusal
-// carries the `SaveError` message and nothing else, so no stack or library text reaches the screen.
+// A refusal carries the `SaveError` message and nothing else, so no stack or library text reaches the screen (WCAG 3.3.3:
+// each says how to fix it, in the message itself or in `FIX`).
 export const prepareImport = (core: Core, config: GameConfig, input: string): PrepareResult => {
   let loaded: LoadedSave
   try {
     loaded = core.save.importText(input)
   } catch (error) {
     const reason = error instanceof SaveError ? error.message : 'This save could not be read.'
-    return { ok: false, message: `${reason} ${UNCHANGED}` }
+    return { ok: false, message: `${reason} ${/again/.test(reason) ? '' : `${FIX} `}${UNCHANGED}` }
   }
   const { region, location } = loaded.state
-  const place = config.regions[region]
+  // `importText` has checked that both exist.
+  const place = config.regions[region]!
   return {
     ok: true,
     prepared: {
       loaded,
       preview: {
         dimension: DIMENSION,
-        region: place?.name ?? 'an unknown region',
-        location: place?.locations[location]?.name ?? 'an unknown location',
+        region: place.name,
+        location: place.locations[location]!.name,
         savedAt: loaded.meta.savedAt,
         gameVersion: loaded.meta.gameVersion,
       },
@@ -72,22 +71,26 @@ type Commit = {
   readonly retire?: () => void
 }
 
+// The three ways the copy of the game being replaced fails, each with its own cause and next step. None says the stored
+// saves are unchanged, because a forced save that failed may have written some of its keys.
+const backupMessage = (rejected: boolean, kept: WriteOutcome | undefined): string => {
+  if (rejected)
+    return 'Your game could not be prepared for a backup, so nothing was imported. Reload the page and try again.'
+  if (kept === undefined || kept.failedKeys.length === 0)
+    return 'The game has stopped, so it cannot be copied to a backup first and nothing was imported. Reload the page and try again.'
+  return 'A copy of your current game could not be stored first, so nothing was imported and your game is still running. Free some space on this device and try again.'
+}
+
 const commitImport = async ({ store, prepared, platform, backUp, retire }: Commit): Promise<CommitResult> => {
   if (backUp !== undefined) {
     let kept: WriteOutcome | undefined
+    let rejected = false
     try {
       kept = await backUp()
     } catch {
-      kept = undefined
+      rejected = true
     }
-    if (kept?.ok !== true) {
-      return {
-        ok: false,
-        stage: 'backup',
-        retired: false,
-        message: `A copy of your current game could not be stored first, so nothing was imported. ${UNCHANGED} If the game has stopped, reload the page and try again; otherwise free some space on this device and try again.`,
-      }
-    }
+    if (kept?.ok !== true) return { ok: false, stage: 'backup', retired: false, message: backupMessage(rejected, kept) }
   }
   retire?.()
   const { loaded } = prepared
@@ -138,15 +141,15 @@ export const commitToFailed = (
   platform: Clocked,
 ): Promise<CommitResult> => commitImport({ store: screen.store, prepared, platform })
 
-// `sausage-clicker-<date>.json`, the UTC date of the wall clock; a clock that is not a date gives no date.
+// `toISOString` writes a signed six-digit year outside 0 to 9999, which is no date for a file name.
 export const exportFileName = (wallMs: number): string => {
   const date = new Date(wallMs)
-  return Number.isNaN(date.getTime())
-    ? 'sausage-clicker.json'
-    : `sausage-clicker-${date.toISOString().slice(0, 10)}.json`
+  const year = date.getUTCFullYear()
+  return year >= 1970 && year <= 9999
+    ? `sausage-clicker-${date.toISOString().slice(0, 10)}.json`
+    : 'sausage-clicker.json'
 }
 
-// The running game as it would be saved now, as a code and as a file (the same envelope JSON). Reads only.
 export const createExport = ({
   core,
   runtime,

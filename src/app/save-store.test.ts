@@ -176,7 +176,7 @@ describe('what is written is checked first (deferred: encode output check)', () 
     const { storage, store } = await setup()
     await expect(
       store.write({ ...core.initialState(1), cash: fromNumber(-5) }, { savedAt: T0, highWater: T0 }),
-    ).rejects.toThrow(/negative/)
+    ).rejects.toThrow(/payload\.cash is outside what this game allows/)
     expect(storage.dump()).toEqual({})
   })
 

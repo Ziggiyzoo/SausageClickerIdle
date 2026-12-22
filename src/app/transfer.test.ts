@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { fromNumber, toNumber } from '../core/big/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { createCore } from '../core/index.ts'
+import { GAME_VERSION } from './version.ts'
 import type { GameState } from '../core/index.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
 import { SAVE_KEYS, createSaveStore } from '../runtime/index.ts'
@@ -49,12 +50,12 @@ const stateWith = (cash: number, items = 5): GameState => {
   return { ...s, owned: { 'bun-tray': items }, cash: fromNumber(cash), revision: s.revision + 1 }
 }
 const friend = core.save.exportText(stateWith(777, 9), {
-  gameVersion: '0.1.0',
+  gameVersion: '9.9.9-test',
   savedAt: T0 - 3 * DAY,
   highWater: T0 - 3 * DAY,
 })
 const friendJson = core.save.encode(stateWith(777, 9), {
-  gameVersion: '0.1.0',
+  gameVersion: '9.9.9-test',
   savedAt: T0 - 3 * DAY,
   highWater: T0 - 3 * DAY,
 })
@@ -128,6 +129,9 @@ describe('export (AC 1)', () => {
     expect(exportFileName(Date.UTC(2026, 11, 1, 23, 59))).toBe('sausage-clicker-2026-12-01.json')
     expect(exportFileName(Number.NaN)).toBe('sausage-clicker.json')
     expect(exportFileName(Number.POSITIVE_INFINITY)).toBe('sausage-clicker.json')
+    expect(exportFileName(8.64e15)).toBe('sausage-clicker.json')
+    expect(exportFileName(-8.64e15)).toBe('sausage-clicker.json')
+    expect(exportFileName(Date.UTC(1970, 0, 1))).toBe('sausage-clicker-1970-01-01.json')
   })
 
   it('writes nothing to storage', async () => {
@@ -153,7 +157,7 @@ describe('preview (AC 3)', () => {
         region: 'Village Fête',
         location: 'Parish Green',
         savedAt: T0 - 3 * DAY,
-        gameVersion: '0.1.0',
+        gameVersion: '9.9.9-test',
       })
     }
     expect(platform.storage.dump()).toEqual(storedBefore)
@@ -210,6 +214,49 @@ describe('invalid input: a clear message, and the current game untouched (AC 4)'
     expect(game.runtime.getSnapshot().state).toBe(stateBefore)
     expect(game.runtime.isRunning()).toBe(true)
     expect(({} as Json).polluted).toBeUndefined()
+  })
+
+  it('every refusal ends with how to fix it, and repeats nothing the sender wrote or the library said (WCAG 3.3.1, 3.3.3)', () => {
+    const attack = '<script>alert(1)</script>'
+    const inputs = [
+      reseal(
+        good,
+        () => {},
+        (e) => (e.savedAt = attack),
+      ),
+      reseal(
+        good,
+        () => {},
+        (e) => (e.extra = attack),
+      ),
+      reseal(good, (p) => (p.cash = '-1')),
+      reseal(good, (p) => (p.clicks = attack)),
+      reseal(
+        good,
+        () => {},
+        (e) => (e.schemaVersion = 99),
+      ),
+      reseal(
+        good,
+        () => {},
+        (e) => (e.checksum = 'crc32:00000000'),
+      ),
+      'SC1:not*base64*at*all',
+      'not a save',
+    ]
+    for (const input of inputs) {
+      const result = prepareImport(core, config, input)
+      expect(result.ok).toBe(false)
+      if (result.ok) continue
+      expect(result.message).not.toMatch(/Invalid|Expected|received|script|alert/i)
+      expect(result.message).toMatch(/Export it again from the other game|Copy the whole code again/)
+    }
+  })
+
+  it('a game version of this build is one the save format accepts, or every autosave would fail', () => {
+    expect(() =>
+      core.save.encode(core.initialState(1), { gameVersion: GAME_VERSION, savedAt: 1, highWater: 1 }),
+    ).not.toThrow()
   })
 
   it('shows the cause and a fix, not only the fact (WCAG 3.3.3)', () => {
@@ -331,7 +378,7 @@ describe('commit into a running game (AC 3)', () => {
     const result = await commitToGame(game, prepared(friend), platform)
     platform.storage.failWrites(undefined)
     expect(result).toMatchObject({ ok: false, stage: 'backup', retired: false })
-    if (!result.ok) expect(result.message).toMatch(/not been changed|unchanged|untouched/i)
+    if (!result.ok) expect(result.message).toMatch(/free some space/i)
     expect(platform.storage.dump()).toEqual(before)
     expect(game.runtime.isRunning()).toBe(true)
   })
@@ -362,6 +409,33 @@ describe('commit into a running game (AC 3)', () => {
     expect(game.runtime.isRunning()).toBe(false)
   })
 
+  it('says what went wrong in each case: a state that cannot be written, a store that is full, a game that has stopped', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const game = await ready(platform)
+    const messageOf = async (over: Partial<BootReady['autosave']>) => {
+      const result = await commitToGame(
+        { ...game, autosave: { ...game.autosave, ...over } },
+        prepared(friend),
+        platform,
+      )
+      expect(result).toMatchObject({ ok: false, stage: 'backup', retired: false })
+      return result.ok ? '' : result.message
+    }
+    const rejected = await messageOf({ saveNow: () => Promise.reject(new Error('cannot encode')) })
+    const full = await messageOf({ saveNow: () => Promise.resolve({ ok: false, failedKeys: ['sc:save:current'] }) })
+    const halted = await messageOf({ saveNow: () => Promise.resolve({ ok: false, failedKeys: [] }) })
+    expect(full).toMatch(/free some space/i)
+    expect(full).not.toMatch(/reload/i)
+    expect(halted).toMatch(/reload/i)
+    expect(halted).not.toMatch(/free some space/i)
+    expect(rejected).toMatch(/reload/i)
+    expect(rejected).not.toMatch(/free some space/i)
+    expect(new Set([rejected, full, halted]).size).toBe(3)
+    for (const message of [rejected, full, halted]) expect(message).not.toMatch(/has not been changed/i)
+    expect(game.runtime.isRunning()).toBe(true)
+  })
+
   it('stops the autosave before writing, so no later save puts the old game over the imported one', async () => {
     const platform = platformAt()
     await seed(platform, stateWith(100))
@@ -369,6 +443,14 @@ describe('commit into a running game (AC 3)', () => {
     expect(platform.timers.pending()).toBeGreaterThan(0)
     await commitToGame(game, prepared(friend), platform)
     expect(platform.timers.pending()).toBe(0)
+    const written = platform.storage.writeKeys().length
+    const imported = platform.storage.dump()[SAVE_KEYS.current]
+    platform.clock.advance(60_000)
+    platform.lifecycle.hide()
+    platform.lifecycle.pageHide()
+    platform.timers.fire()
+    expect(platform.storage.dump()[SAVE_KEYS.current]).toBe(imported)
+    expect(platform.storage.writeKeys()).toHaveLength(written)
   })
 
   it('leaves the raw settings value byte-identical (owner decision OD3b; Story 7.6 repeats it with real settings)', async () => {

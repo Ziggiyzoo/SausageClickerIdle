@@ -186,12 +186,9 @@ export const createSave = (
     }
   }
 
-  // The text a player copies: the same envelope as the file, wrapped.
   const exportText = (state: GameState, meta: SaveMeta): string =>
     EXPORT_PREFIX + toBase64Url(new TextEncoder().encode(encode(state, meta)))
 
-  // Everything between pasted text or a file's text and a loaded state: size, unwrap, `decode`'s parse, key, envelope,
-  // migration, payload and semantic checks. It writes nothing; the preview and the commit are the caller's.
   const importText = (input: string): LoadedSave => decode(unwrapTransfer(input, MAX_SAVE_CHARS))
 
   return Object.freeze({ encode, decode, exportText, importText, schemaVersion: chain.current })

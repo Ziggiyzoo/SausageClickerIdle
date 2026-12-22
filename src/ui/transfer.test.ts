@@ -59,7 +59,7 @@ describe('ExportSave (AC 1)', () => {
     expect(byType(tree, 'textarea')).toHaveLength(0)
   })
 
-  it('shows the text in a labelled read-only box once asked, with a copy button, and says it holds the whole save', () => {
+  it('shows the text in a labeled read-only box once asked, with a copy button, and says it holds the whole save', () => {
     const on = exportHandlers()
     const tree = expand(h(ExportSave, { exported: 'SC1:abc', notice: null, ...on }))
     const [box] = byType(tree, 'textarea')
@@ -78,7 +78,7 @@ describe('ExportSave (AC 1)', () => {
 })
 
 describe('ImportSave, the form (AC 2, AC 4, WCAG 3.3.1, 3.3.3)', () => {
-  it('has a labelled text box and a labelled file input, and a button to check', () => {
+  it('has a labeled text box and a labeled file input, and a button to check', () => {
     const tree = importing({ stage: 'form', error: null })
     const [box] = byType(tree, 'textarea')
     const [file] = byType(tree, 'input')

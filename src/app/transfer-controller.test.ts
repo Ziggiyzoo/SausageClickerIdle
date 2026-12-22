@@ -50,6 +50,16 @@ describe('export', () => {
     expect(deps.download).toHaveBeenCalledWith('sausage-clicker-2026-12-22.json', '{}')
   })
 
+  it('copies the save as it is now, not as it was when it was last shown', async () => {
+    const { controller, deps } = setup()
+    deps.exporter!.text.mockReturnValueOnce('SC1:one').mockReturnValueOnce('SC1:two')
+    controller.exportProps()!.onShow()
+    controller.exportProps()!.onCopy()
+    await flush()
+    expect(deps.copy).toHaveBeenCalledWith('SC1:two')
+    expect(controller.exportProps()!.exported).toBe('SC1:two')
+  })
+
   it('says whether the copy worked, and what to do when it did not', async () => {
     const ok = setup()
     ok.controller.exportProps()!.onShow()
@@ -84,15 +94,29 @@ describe('import', () => {
       prepare: () => ({ ok: false, message: 'Bad. Your game has not been changed.' }),
     })
     controller.importProps().onCheck('x')
-    expect(controller.importProps().view).toEqual({ stage: 'form', error: 'Bad. Your game has not been changed.' })
+    expect(controller.importProps().view).toEqual({
+      stage: 'form',
+      error: 'Bad. Your game has not been changed.',
+      text: 'x',
+    })
     expect(deps.commit).not.toHaveBeenCalled()
   })
 
-  it('cancel goes back to an empty form', () => {
+  it('cancel goes back to the form with the text the player had put in, so nothing is typed twice (WCAG 3.3.7)', () => {
     const { controller } = setup()
     controller.importProps().onCheck('x')
     controller.importProps().onCancel()
-    expect(controller.importProps().view).toEqual({ stage: 'form', error: null })
+    expect(controller.importProps().view).toEqual({ stage: 'form', error: null, text: 'x' })
+  })
+
+  it('a commit that failed returns to the form with the text kept', async () => {
+    const { controller } = setup({
+      commit: () => Promise.resolve({ ok: false, stage: 'backup', retired: false, message: 'No.' }),
+    })
+    controller.importProps().onCheck('pasted code')
+    controller.importProps().onConfirm()
+    await flush()
+    expect(controller.importProps().view).toEqual({ stage: 'form', error: 'No.', text: 'pasted code' })
   })
 
   it('confirm commits what was previewed, once, and reloads when it worked', async () => {
@@ -122,7 +146,7 @@ describe('import', () => {
     controller.importProps().onCheck('x')
     controller.importProps().onConfirm()
     await flush()
-    expect(controller.importProps().view).toEqual({ stage: 'form', error: message })
+    expect(controller.importProps().view).toEqual({ stage: 'form', error: message, text: 'x' })
     expect(deps.reload).not.toHaveBeenCalled()
   })
 
@@ -148,7 +172,7 @@ describe('import', () => {
     controller.importProps().onCheck('x')
     controller.importProps().onConfirm()
     await flush()
-    expect(controller.importProps().view).toEqual({ stage: 'form', error: message })
+    expect(controller.importProps().view).toEqual({ stage: 'form', error: message, text: 'x' })
   })
 
   it('a commit that throws is reported plainly, with no internals', async () => {
@@ -170,6 +194,54 @@ describe('busy', () => {
     expect(controller.busy()).toBe(false)
     controller.importProps().onConfirm()
     expect(controller.busy()).toBe(true)
+  })
+})
+
+describe('leave and unlessBusy', () => {
+  it('leave lets a file that was being read finish without drawing anything, so a screen that was left stays left', async () => {
+    let finish: (text: string) => void = () => undefined
+    const { controller, deps } = setup({ readFile: () => new Promise<string>((resolve) => (finish = resolve)) })
+    controller.importProps().onFile({ size: 10 } as File)
+    deps.redraw.mockClear()
+    const left = vi.fn()
+    expect(controller.leave(left)).toBe(true)
+    expect(left).toHaveBeenCalledTimes(1)
+    finish('file text')
+    await flush()
+    expect(deps.prepare).not.toHaveBeenCalled()
+    expect(deps.redraw).not.toHaveBeenCalled()
+  })
+
+  it('after leave, a confirmation, a check and a file do nothing', async () => {
+    const { controller, deps } = setup()
+    controller.importProps().onCheck('x')
+    controller.leave(() => undefined)
+    deps.redraw.mockClear()
+    controller.importProps().onConfirm()
+    controller.importProps().onCheck('y')
+    controller.importProps().onFile({ size: 10 } as File)
+    await flush()
+    expect(deps.commit).not.toHaveBeenCalled()
+    expect(deps.readFile).not.toHaveBeenCalled()
+    expect(deps.prepare).toHaveBeenCalledTimes(1)
+    expect(deps.redraw).not.toHaveBeenCalled()
+  })
+
+  it('while the import is being written neither leave nor unlessBusy runs its action', () => {
+    const { controller } = setup({ commit: () => new Promise<CommitResult>(() => undefined) })
+    controller.importProps().onCheck('x')
+    controller.importProps().onConfirm()
+    const act = vi.fn()
+    expect(controller.leave(act)).toBe(false)
+    expect(controller.unlessBusy(act)).toBe(false)
+    expect(act).not.toHaveBeenCalled()
+  })
+
+  it('when idle, unlessBusy runs its action', () => {
+    const { controller } = setup()
+    const act = vi.fn()
+    expect(controller.unlessBusy(act)).toBe(true)
+    expect(act).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -220,7 +292,7 @@ describe('import from a file', () => {
     await flush()
     expect(deps.prepare).toHaveBeenCalledTimes(1)
     expect(deps.prepare).toHaveBeenCalledWith('pasted')
-    expect(controller.importProps().view).toEqual({ stage: 'form', error: null })
+    expect(controller.importProps().view).toEqual({ stage: 'form', error: null, text: 'pasted' })
   })
 
   it('drops a file that arrives while the import is already being written', async () => {

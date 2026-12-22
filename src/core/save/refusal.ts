@@ -11,7 +11,8 @@ export const where = (keys: readonly string[]): string => {
 
 const what = (issue: v.BaseIssue<unknown>): string => {
   if (issue.input === undefined) return 'is missing'
-  if (issue.kind === 'schema') return issue.type === 'strict_object' ? 'is not a field this game uses' : 'is the wrong kind of value'
+  if (issue.kind === 'schema')
+    return issue.type === 'strict_object' ? 'is not a field this game uses' : 'is the wrong kind of value'
   return 'is outside what this game allows'
 }
 

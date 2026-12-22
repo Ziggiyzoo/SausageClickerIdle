@@ -122,13 +122,19 @@ test('an import shows a preview, changes nothing until confirmed, then replaces 
   expect(await stored(page, CURRENT)).toBe(before.current)
 
   await check(page, code)
+  const liveTime = (await probe(page))!.time
   await page.getByRole('button', { name: 'Replace my game with this save' }).click()
   await expect.poll(() => stored(page, BACKUP_1), POLL).not.toBeNull()
   await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThanOrEqual(savedTime)
   expect((await probe(page))!.time).toBeLessThan(savedTime + 60)
   expect(await stored(page, SETTINGS)).toBe(SETTINGS_RAW)
-  const backup = JSON.parse((await stored(page, BACKUP_1))!) as { payload: { time: number } }
-  expect(backup.payload.time).toBeLessThan(savedTime + 60)
+  // Backup 1 is the game that was replaced, not the imported one: a different seed (each game draws its own) and a time
+  // no earlier than the moment before the confirmation.
+  type Stored = { payload: { time: number; seed: number } }
+  const backup = JSON.parse((await stored(page, BACKUP_1))!) as Stored
+  const imported = decoded(code) as unknown as Stored
+  expect(backup.payload.seed).not.toBe(imported.payload.seed)
+  expect(backup.payload.time).toBeGreaterThanOrEqual(liveTime)
 })
 
 test('a file import goes through the same preview', async ({ page, browser }) => {
@@ -212,7 +218,7 @@ test('the all-keys-failed screen carries the import control, and importing from 
   expect(await stored(page, SETTINGS)).toBe(SETTINGS_RAW)
 })
 
-test('the controls are reachable by keyboard in reading order, and labelled', async ({ page }) => {
+test('the controls are reachable by keyboard in reading order, and labeled', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel(TEXT_BOX).focus()
   await page.keyboard.type('hello')

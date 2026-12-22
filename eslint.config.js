@@ -147,8 +147,11 @@ export default tseslint.config(
             "MemberExpression[property.name='__proto__'], MemberExpression[property.value='__proto__'], Property[key.name='__proto__'], Property[key.value='__proto__']",
           message: '__proto__ is banned (ASVS 1.5.2): it is how a parsed save would pollute a prototype.',
         },
+        // Not caught: `const { assign } = Object` and `reduce(Object.assign)`, which name no call on `Object`. Spreading parsed
+        // data into a new object is safe (it defines properties, never invokes a setter) and is not banned.
         {
-          selector: "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]",
+          selector:
+            "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/], CallExpression[callee.object.property.name='document'][callee.property.name=/^(write|writeln)$/], CallExpression[callee.object.name='document'][callee.property.value=/^(write|writeln)$/], CallExpression[callee.object.property.name='document'][callee.property.value=/^(write|writeln)$/]",
           message: 'document.write is banned (ASVS V1): render through Preact.',
         },
         { selector: 'TSEnumDeclaration', message: 'Enums are not erasable: use a const object (src/AGENTS.md).' },

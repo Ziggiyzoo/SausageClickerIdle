@@ -1,7 +1,5 @@
 export type ExportSaveProps = {
-  // The SC1 text, once the player has asked for it.
   readonly exported: string | null
-  // The result of the last copy, announced as a status message.
   readonly notice: string | null
   readonly onShow: () => void
   readonly onCopy: () => void

@@ -15,7 +15,8 @@ export type ImportPreviewView = {
 
 export type ImportView =
   // Asking for a save. `error` is what was wrong with the last one, already written for a player.
-  | { readonly stage: 'form'; readonly error: string | null }
+  // `text` is what the player last gave, put back in the box.
+  | { readonly stage: 'form'; readonly error: string | null; readonly text?: string }
   // A valid save is shown and nothing has changed. `replaces` says what a confirmation replaces.
   | { readonly stage: 'preview'; readonly preview: ImportPreviewView; readonly replaces: 'game' | 'saves' }
   | { readonly stage: 'working' }
@@ -115,6 +116,7 @@ export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReloa
           id="import-text"
           name="text"
           rows={4}
+          defaultValue={view.text ?? ''}
           spellcheck={false}
           autocomplete="off"
           aria-describedby={error === null ? 'import-hint' : 'import-hint import-error'}

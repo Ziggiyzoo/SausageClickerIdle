@@ -80,7 +80,8 @@ function mount(game: BootReady) {
     reload,
     redraw: () => draw(),
   })
-  const draw = () =>
+  const draw = () => {
+    const transfer = controller.shellProps()
     show({
       ...(notice === null
         ? {}
@@ -93,8 +94,9 @@ function mount(game: BootReady) {
               },
             },
           }),
-      ...(controller.shellProps() === undefined ? {} : { transfer: controller.shellProps()! }),
+      ...(transfer === undefined ? {} : { transfer }),
     })
+  }
   draw()
 
   // A release build has __DEBUG__ false, so this branch and the whole of src/debug are dropped.
@@ -135,9 +137,10 @@ function showFailure(result: BootFailed) {
         failures: result.failures,
         confirming,
         onAskNewGame: () => {
-          if (controller.busy()) return
-          confirming = true
-          draw()
+          controller.unlessBusy(() => {
+            confirming = true
+            draw()
+          })
         },
         onCancel: () => {
           confirming = false
@@ -145,7 +148,7 @@ function showFailure(result: BootFailed) {
         },
         // A game started while the import is writing would autosave over it.
         onNewGame: () => {
-          if (!controller.busy()) mount(result.startNewGame())
+          controller.leave(() => mount(result.startNewGame()))
         },
         importSlot: h(ImportSave, controller.importProps()),
       },

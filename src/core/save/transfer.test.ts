@@ -262,7 +262,9 @@ describe('invalid input is refused with its own typed message (AC 4)', () => {
   it('a code copied with zero-width characters in it still reads', () => {
     const code = core.save.exportText(state, META)
     const want = core.save.decode(envelopeText)
-    expect(core.save.importText(`${code.slice(0, 20)}\u200b${code.slice(20, 40)}\u00ad\ufeff${code.slice(40)}`)).toEqual(want)
+    expect(
+      core.save.importText(`${code.slice(0, 20)}\u200b${code.slice(20, 40)}\u00ad\ufeff${code.slice(40)}`),
+    ).toEqual(want)
     expect(core.save.importText(`\u200b${code}`)).toEqual(want)
   })
 

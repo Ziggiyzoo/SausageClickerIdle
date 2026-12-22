@@ -22,26 +22,31 @@ export type TransferDeps = {
 const MAX_FILE_BYTES = 3 * 1024 * 1024
 const NOT_CHANGED = 'Your game has not been changed.'
 
-// The state behind the two controls, as plain data for the components. Nothing here touches the DOM or storage; what it
-// does is in its dependencies, so a test can press every button with fakes.
 export const createTransferController = (deps: TransferDeps) => {
   let exported: string | null = null
   let notice: string | null = null
   let view: ImportView = { stage: 'form', error: null }
+  // The last text the player gave, put back in the box when the form returns so that nothing is typed twice (WCAG 3.3.7).
+  let lastText = ''
+  // Set when the screen this belongs to is left: a read or a commit still in flight must then draw nothing and start nothing.
+  let disposed = false
   let prepared: PreparedImport | null = null
   // Counts the texts taken in, so a file that is slow to read cannot replace what was pasted or confirmed since.
   let taken = 0
 
   const show = (next: ImportView) => {
+    if (disposed) return
     view = next
     deps.redraw()
   }
   const check = (text: string) => {
+    if (disposed) return
     taken++
+    lastText = text
     const result = deps.prepare(text)
     if (!result.ok) {
       prepared = null
-      show({ stage: 'form', error: result.message })
+      show({ stage: 'form', error: result.message, text })
       return
     }
     prepared = result.prepared
@@ -52,10 +57,12 @@ export const createTransferController = (deps: TransferDeps) => {
     view,
     onCheck: check,
     onFile: (file) => {
+      if (disposed) return
       if (file.size > MAX_FILE_BYTES) {
         show({
           stage: 'form',
           error: `That file is too large to be a save (the limit is 1,048,576 characters). ${NOT_CHANGED}`,
+          text: lastText,
         })
         return
       }
@@ -71,6 +78,7 @@ export const createTransferController = (deps: TransferDeps) => {
             show({
               stage: 'form',
               error: `That file could not be read. Try copying its text into the box instead. ${NOT_CHANGED}`,
+              text: lastText,
             })
         },
       )
@@ -78,14 +86,14 @@ export const createTransferController = (deps: TransferDeps) => {
     onConfirm: () => {
       // The preview is the only thing that can be confirmed, and only once: a second press finds it gone.
       const choice = prepared
-      if (choice === null || view.stage !== 'preview') return
+      if (disposed || choice === null || view.stage !== 'preview') return
       prepared = null
       show({ stage: 'working' })
       deps.commit(choice).then(
         (result) => {
           if (result.ok) deps.reload()
           else if (result.retired) show({ stage: 'stopped', message: result.message })
-          else show({ stage: 'form', error: result.message })
+          else show({ stage: 'form', error: result.message, text: lastText })
         },
         () =>
           show({
@@ -96,7 +104,7 @@ export const createTransferController = (deps: TransferDeps) => {
     },
     onCancel: () => {
       prepared = null
-      show({ stage: 'form', error: null })
+      show({ stage: 'form', error: null, text: lastText })
     },
     onReload: deps.reload,
   })
@@ -124,7 +132,9 @@ export const createTransferController = (deps: TransferDeps) => {
         }),
       onCopy: () =>
         attempt(() => {
-          const text = exported ?? exporter.text()
+          // Made again: a file downloaded since the last look is of a later save than the text on show.
+          const text = exporter.text()
+          exported = text
           deps.copy(text).then(
             () => {
               notice = 'Copied.'
@@ -144,7 +154,6 @@ export const createTransferController = (deps: TransferDeps) => {
     }
   }
 
-  // Both controls as the shell takes them; undefined when there is no game to export from.
   const shellProps = (): TransferProps | undefined => {
     const out = exportProps()
     if (out === undefined) return undefined
@@ -155,5 +164,21 @@ export const createTransferController = (deps: TransferDeps) => {
   // True from the confirmation until the import has stopped or the page reloads: nothing else may start a game or a write.
   const busy = (): boolean => view.stage === 'working'
 
-  return { importProps, exportProps, shellProps, busy }
+  // For a button that must not act while the import is being written: it runs `act` unless busy, and says whether it did.
+  const unlessBusy = (act: () => void): boolean => {
+    if (busy()) return false
+    act()
+    return true
+  }
+
+  // Leaves this screen for a game, unless busy: a file still being read must not draw the screen over the game, nor a later
+  // confirmation write over it.
+  const leave = (act: () => void): boolean =>
+    unlessBusy(() => {
+      disposed = true
+      taken++
+      act()
+    })
+
+  return { importProps, exportProps, shellProps, busy, unlessBusy, leave }
 }
