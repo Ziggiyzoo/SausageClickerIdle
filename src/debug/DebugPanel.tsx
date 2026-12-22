@@ -52,6 +52,7 @@ export function DebugPanel({ hooks, store, items }: Props) {
   const secondsField = useRef<HTMLInputElement>(null)
   const levelField = useRef<HTMLInputElement>(null)
   const [seconds, setSeconds] = useState('600')
+  const [mode, setMode] = useState<'full' | 'offline'>('full')
   const [cash, setCash] = useState('1e6')
   const [itemId, setItemId] = useState(items[0]?.id ?? '')
   const [level, setLevel] = useState('10')
@@ -88,8 +89,8 @@ export function DebugPanel({ hooks, store, items }: Props) {
         noValidate
         onSubmit={attempt(() => {
           const amount = parseNumber(seconds, 'seconds', secondsField.current?.validity.badInput)
-          hooks.skip(amount, 'full')
-          return `Skipped ${amount} seconds.`
+          hooks.skip(amount, mode)
+          return mode === 'offline' ? `Skipped ${amount} seconds offline.` : `Skipped ${amount} seconds.`
         })}
       >
         <fieldset style={{ minWidth: 0 }}>
@@ -109,12 +110,26 @@ export function DebugPanel({ hooks, store, items }: Props) {
           </div>
           <div role="radiogroup" aria-label="Skip mode" style={row}>
             <label style={radioLabel}>
-              <input type="radio" name={`${id}-mode`} value="full" checked style={{ margin: 0 }} />
+              <input
+                type="radio"
+                name={`${id}-mode`}
+                value="full"
+                checked={mode === 'full'}
+                onChange={() => setMode('full')}
+                style={{ margin: 0 }}
+              />
               Full rate
             </label>
             <label style={radioLabel}>
-              <input type="radio" name={`${id}-mode`} value="offline" disabled style={{ margin: 0 }} />
-              Offline (unavailable until Epic 6)
+              <input
+                type="radio"
+                name={`${id}-mode`}
+                value="offline"
+                checked={mode === 'offline'}
+                onChange={() => setMode('offline')}
+                style={{ margin: 0 }}
+              />
+              Offline
             </label>
           </div>
           <button type="submit" style={control}>
@@ -192,7 +207,7 @@ export function DebugPanel({ hooks, store, items }: Props) {
         <button type="button" disabled aria-describedby={`${id}-hw`} style={control}>
           Reset highWater
         </button>
-        <span id={`${id}-hw`}>Unavailable until the offline guard exists (Epic 6).</span>
+        <span id={`${id}-hw`}>Unavailable until saves exist (Epic 7): highWater is only held in the runtime.</span>
       </div>
 
       <p role="status">

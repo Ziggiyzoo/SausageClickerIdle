@@ -19,7 +19,7 @@ test('a debug build shows the strip and the panel with its controls named', asyn
   // The sentinel is what scripts/check-release-bundle.mjs looks for: prove a debug build emits it,
   // or that check could pass for the wrong reason.
   await expect(page.locator('[data-sc-debug-panel="__SC_DEBUG_PANEL__"]')).toHaveCount(1)
-  await expect(panel.getByRole('radio', { name: /Offline/ })).toBeDisabled()
+  await expect(panel.getByRole('radio', { name: 'Offline' })).toBeEnabled()
   await expect(panel.getByRole('button', { name: 'Reset highWater' })).toBeDisabled()
   await expect(panel.getByRole('button', { name: 'Reset highWater' })).toHaveAccessibleDescription(/Unavailable until/)
 })
@@ -36,6 +36,32 @@ test('skipping time moves the game clock and marks the run as debug-used', async
   expect(after.time).toBeGreaterThanOrEqual(before.time + 3600)
   expect(after.debugUsed).toBe(true)
   await expect(page.getByText('debugUsed: yes')).toBeVisible()
+})
+
+test('the offline skip option goes through settleOffline: Cash rises at the offline rate and game time does not move', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  await page.getByLabel('Item').selectOption({ label: 'Bun Tray' })
+  await page.getByLabel('Level').fill('10')
+  await page.getByRole('button', { name: 'Set level' }).click()
+  await expect(page.getByRole('status')).toHaveText('Set Bun Tray to level 10.')
+  const before = await probe(page)
+  await page.getByRole('radio', { name: 'Offline' }).check()
+  await page.getByLabel('Seconds').fill('3600')
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Skipped 3600 seconds offline.')
+  const after = await probe(page)
+  // A full-rate skip would add 3600 s of game time; a settle moves Cash and the rival clock but not `time`.
+  expect(after.time).toBeLessThan(before.time + 60)
+  expect(after.cash).toBeGreaterThan(before.cash + 100)
+  expect(after.debugUsed).toBe(true)
+  // Full rate again: the choice is a real radio group, not a one-way switch.
+  await page.getByRole('radio', { name: 'Full rate' }).check()
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Skipped 3600 seconds.')
+  expect((await probe(page)).time).toBeGreaterThanOrEqual(after.time + 3600)
 })
 
 test('a refused action says what is wrong and changes nothing', async ({ page }) => {
