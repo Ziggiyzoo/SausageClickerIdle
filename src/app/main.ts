@@ -79,10 +79,18 @@ bootGame({
 })
   .then((result) => {
     if (result.status === 'ready') mount(result)
-    // The damaged keys stay as they are until the player starts a new game.
-    else
-      show({
-        failure: { failures: result.failures, onNewGame: () => mount(result.startNewGame()) },
-      })
+    else {
+      const draw = (confirming: boolean): void =>
+        show({
+          failure: {
+            failures: result.failures,
+            confirming,
+            onAskNewGame: () => draw(true),
+            onCancel: () => draw(false),
+            onNewGame: () => mount(result.startNewGame()),
+          },
+        })
+      draw(false)
+    }
   })
   .catch((error: unknown) => console.error(error))

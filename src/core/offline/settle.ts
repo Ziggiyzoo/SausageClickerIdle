@@ -91,7 +91,7 @@ export const createSettle = (
         // Credited seconds count as time held for dominance (A-6); the record is made from `time - heldSince`.
         win: state.win === null ? null : { ...state.win, heldSince },
         // Time away counts towards the shared mini-game cooldown: its end is a sim time and `time` did not move.
-        // Floored at 0, where the cooldown is over for any `time`, so absence after absence cannot push it towards -Infinity.
+        // Floored at 0, where the cooldown is over for any `time`, so absence after absence cannot push it toward -Infinity.
         minigameReadyAt: Math.max(0, state.minigameReadyAt - awaySeconds),
         beforeYouGo: spent ? null : state.beforeYouGo,
       }),

@@ -27,7 +27,7 @@ test('a debug build shows the strip and the panel with its controls named', asyn
   )
 })
 
-test('Reset highWater re-anchors to now and marks the run as debug-used (Story 7.2)', async ({ page }) => {
+test('Reset highWater reports the reset and marks the run as debug-used (Story 7.2)', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
   expect((await probe(page)).debugUsed).toBe(false)

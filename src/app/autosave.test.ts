@@ -76,8 +76,9 @@ const setup = async (options: { state?: GameState; startAutosave?: boolean; star
 describe('constants (OD1)', () => {
   it('autosaves every 30 s, and neither it nor BACKUP_MIN_INTERVAL is a balance key', async () => {
     expect(AUTOSAVE_INTERVAL_MS).toBe(30_000)
-    expect(Object.keys(core.config.balance)).not.toContain('BACKUP_MIN_INTERVAL')
-    expect(Object.keys(core.config.balance)).not.toContain('AUTOSAVE_INTERVAL')
+    // The config hash covers every balance key, so a key added for either would move the golden report.
+    const keys = Object.keys(core.config.balance)
+    expect(keys.filter((key) => /AUTOSAVE|BACKUP/.test(key))).toEqual([])
   })
 })
 
@@ -97,11 +98,16 @@ describe('every 30 s (AC 1)', () => {
     expect(saved(SAVE_KEYS.current)?.meta.savedAt).toBe(T0 + 2 * AUTOSAVE_INTERVAL_MS)
   })
 
-  it("stores the runtime's highWater in the envelope", async () => {
-    const { runtime, saved, tick, platform } = await setup()
+  it("stores the runtime's highWater in the envelope, not the time of the save", async () => {
+    const { runtime, saved, tick, platform } = await setup({ startRuntime: false })
+    // A wall clock set an hour back after the runtime anchored: highWater stays at the earlier mark.
+    runtime.start()
+    platform.clock.setWall(T0 - 3600 * SECOND)
     tick(AUTOSAVE_INTERVAL_MS)
     platform.timers.fire()
-    expect(saved(SAVE_KEYS.current)?.meta.highWater).toBe(runtime.getSaveInput().highWater)
+    const stored = saved(SAVE_KEYS.current)!.meta
+    expect(stored.highWater).toBe(runtime.getSaveInput().highWater)
+    expect(stored.highWater).not.toBe(stored.savedAt)
   })
 
   it('does not save a runtime that has stopped, and arms nothing more', async () => {
@@ -149,6 +155,21 @@ describe('every 30 s (AC 1)', () => {
     await vi.waitFor(() => expect(platform.storage.dump()[SAVE_KEYS.current]).toBeDefined())
   })
 
+  it('keeps autosaving when one trigger throws before it can write', async () => {
+    const { platform, runtime, reportError, tick, saved } = await setup()
+    const spy = vi.spyOn(runtime, 'getSaveInput').mockImplementationOnce(() => {
+      throw new Error('clock failed')
+    })
+    tick(AUTOSAVE_INTERVAL_MS)
+    expect(() => platform.timers.fire()).not.toThrow()
+    spy.mockRestore()
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
+    expect(platform.timers.pending()).toBe(1)
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    expect(saved(SAVE_KEYS.current)).toBeDefined()
+  })
+
   it('reports a state that cannot be written, writes nothing, and keeps the old keys', async () => {
     const { platform, reportError, tick, runtime } = await setup()
     tick(AUTOSAVE_INTERVAL_MS)
@@ -166,7 +187,7 @@ describe('every 30 s (AC 1)', () => {
 })
 
 describe('hidden and pagehide (AC 1)', () => {
-  it('writes when the tab hides, with attention already cleared, and not before', async () => {
+  it('writes when the tab hides, and not before', async () => {
     const { platform, saved } = await setup()
     expect(platform.storage.dump()).toEqual({})
     platform.clock.advance(2 * SECOND)
@@ -183,13 +204,29 @@ describe('hidden and pagehide (AC 1)', () => {
     expect(saved(SAVE_KEYS.current)?.state.time).toBeCloseTo(4, 3)
   })
 
-  it('hidden then pagehide in one tick leaves two valid saves and a backup of the first', async () => {
+  it('pagehide straight after a failed timer save still stores current at once (urgent)', async () => {
+    const { platform, saved, tick, reportError } = await setup()
+    platform.storage.failAfter(0)
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
+    platform.storage.failAfter(undefined)
+    platform.lifecycle.pageHide()
+    // No await: the store must not wait for a re-read the page may not outlive.
+    expect(saved(SAVE_KEYS.current)).toBeDefined()
+  })
+
+  it('hidden then pagehide in one tick store the second state in current and the first in backup 1', async () => {
     const { platform, saved } = await setup()
     platform.clock.advance(4 * SECOND)
     platform.lifecycle.hide()
+    const first = saved(SAVE_KEYS.current)!
+    platform.clock.advance(2 * SECOND)
     platform.lifecycle.pageHide()
-    expect(saved(SAVE_KEYS.current)).toBeDefined()
-    expect(saved(SAVE_KEYS.backups[0])).toBeDefined()
+    expect(saved(SAVE_KEYS.current)?.meta.savedAt).toBe(T0 + 6 * SECOND)
+    expect(saved(SAVE_KEYS.current)?.meta.savedAt).not.toBe(first.meta.savedAt)
+    // backup 1 is made from current only when it is a full interval older; these are 2 s apart, so it holds the first.
+    expect(saved(SAVE_KEYS.backups[0])?.meta.savedAt).toBe(first.meta.savedAt)
   })
 
   it('writes nothing after stop', async () => {
@@ -231,18 +268,47 @@ describe('before Move on, import and a migration (AC 1, AC 4)', () => {
     expect(platform.storage.dump()).toEqual({})
   })
 
-  it.each(['import', 'migration'] as const)('saveNow(%s) writes a forced rotation', async (reason) => {
+  // Backup 1 is under 10 minutes old, so an ordinary save would leave the backups alone: only a forced reason moves them.
+  it.each(['import', 'migration'] as const)('saveNow(%s) rotates although backup 1 is recent', async (reason) => {
     const { autosave, saved, platform, tick } = await setup()
     tick(AUTOSAVE_INTERVAL_MS)
     platform.timers.fire()
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    const older = saved(SAVE_KEYS.backups[0])!.meta.savedAt
+    const current = saved(SAVE_KEYS.current)!.meta.savedAt
+    tick(5 * SECOND)
     const outcome = await autosave.saveNow(reason)
     expect(outcome?.ok).toBe(true)
-    expect(saved(SAVE_KEYS.backups[0])?.meta.savedAt).toBe(saved(SAVE_KEYS.current)?.meta.savedAt)
+    const now = T0 + 2 * AUTOSAVE_INTERVAL_MS + 5 * SECOND
+    expect(saved(SAVE_KEYS.current)?.meta.savedAt).toBe(now)
+    expect(saved(SAVE_KEYS.backups[0])?.meta.savedAt).toBe(now)
+    expect(saved(SAVE_KEYS.backups[1])?.meta.savedAt).toBe(older)
+    expect(current).not.toBe(older)
   })
 
-  it('saveNow does nothing for a runtime that is not running', async () => {
+  it('saveNow of an ordinary reason leaves a recent backup 1 alone', async () => {
+    const { autosave, saved, platform, tick } = await setup()
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    const backup = saved(SAVE_KEYS.backups[0])!.meta.savedAt
+    await autosave.saveNow('timer')
+    expect(saved(SAVE_KEYS.backups[0])?.meta.savedAt).toBe(backup)
+    expect(saved(SAVE_KEYS.backups[1])).toBeUndefined()
+  })
+
+  it('saveNow of a forced reason reports a runtime that is not running as not saved, and writes nothing', async () => {
     const { autosave, platform } = await setup({ startRuntime: false })
-    await expect(autosave.saveNow('import')).resolves.toBeUndefined()
+    await expect(autosave.saveNow('import')).resolves.toEqual({ ok: false, failedKeys: [] })
+    await expect(autosave.saveNow('migration')).resolves.toEqual({ ok: false, failedKeys: [] })
+    expect(platform.storage.dump()).toEqual({})
+  })
+
+  it('saveNow of an ordinary reason resolves with nothing for a runtime that is not running', async () => {
+    const { autosave, platform } = await setup({ startRuntime: false })
+    await expect(autosave.saveNow('timer')).resolves.toBeUndefined()
     expect(platform.storage.dump()).toEqual({})
   })
 

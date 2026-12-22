@@ -8,7 +8,6 @@ export type MemoryStorage = StorageAdapter & {
   failAfter(n: number | undefined): void
   failReads(error: Error | undefined): void
   failRemoves(error: Error | undefined): void
-  /** The keys of the writes that stored, in order. */
   writeKeys(): readonly string[]
 }
 

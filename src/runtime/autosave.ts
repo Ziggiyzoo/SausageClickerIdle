@@ -11,13 +11,14 @@ export type SaveReason = 'timer' | 'hidden' | 'pagehide' | 'moveOn' | 'afterMove
 const FORCED: readonly SaveReason[] = ['moveOn', 'import', 'migration']
 
 export type Autosave = {
-  // Subscribes and arms the timer. Call it before `runtime.start()`: the runtime discards events raised while nobody
-  // listens and keeps no buffer (owner decision OD2), and the start itself can raise some.
+  // Call it before `runtime.start()`: the runtime discards events raised while nobody listens and keeps no buffer
+  // (owner decision OD2), and the start itself can raise some.
   start(): void
   stop(): void
-  // Writes now. A forced reason also moves the new save into backup 1 and shifts the older backups. Resolves with
-  // nothing when the runtime is not running (a halted or stopped runtime must not overwrite a good save), and rejects
-  // for a state that cannot be written. Stories 7.3 and 7.4 call it before a migration and before an import commits.
+  // A forced reason also moves the new save into backup 1 and shifts the older backups. A runtime that is not running
+  // (halted or stopped) must not overwrite a good save: a forced reason then resolves `{ ok: false, failedKeys: [] }`
+  // so a caller cannot read it as stored, and any other reason resolves with nothing. Rejects for a state that cannot
+  // be written. Stories 7.3 and 7.4 call it before a migration and before an import commits.
   saveNow(reason: SaveReason): Promise<WriteOutcome | undefined>
 }
 
@@ -34,14 +35,16 @@ export const createAutosave = ({ runtime, core, store, platform, reportError }: 
   let off: Unsubscribe[] = []
   let timer: TimerHandle | undefined
 
-  const saveNow = (reason: SaveReason): Promise<WriteOutcome | undefined> => {
-    if (!runtime.isRunning()) return Promise.resolve(undefined)
+  // `async` so that a throw before the write (a bad clock) rejects instead of escaping the timer callback.
+  const saveNow = async (reason: SaveReason): Promise<WriteOutcome | undefined> => {
+    const forced = FORCED.includes(reason)
+    if (!runtime.isRunning()) return forced ? { ok: false, failedKeys: [] } : undefined
     const input = runtime.getSaveInput()
     const savedAt = platform.clock.wallNow()
     return store.write(input.state, {
       savedAt,
       highWater: input.highWater ?? savedAt,
-      force: FORCED.includes(reason),
+      force: forced,
       urgent: reason === 'hidden' || reason === 'pagehide',
     })
   }
@@ -61,8 +64,9 @@ export const createAutosave = ({ runtime, core, store, platform, reportError }: 
     timer = platform.timers.after(AUTOSAVE_INTERVAL_MS, () => {
       timer = undefined
       if (!runtime.isRunning()) return
-      trigger('timer')
+      // Armed first: a trigger that throws must not end autosaving for good.
       arm()
+      trigger('timer')
     })
   }
 

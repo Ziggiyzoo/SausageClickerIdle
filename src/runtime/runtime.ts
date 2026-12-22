@@ -50,7 +50,8 @@ export type DebugHooks = {
   // An item id from config, or Grill Master's id.
   setLevel(id: string, level: number): void
   // Moves highWater to the wall clock now and drops the live-play credit against it, so a clock that was set far back or
-  // forward stops being measured against the old mark. Sets debugUsed. No offline credit is given for the gap it skips.
+  // forward stops being measured against the old mark. Sets debugUsed. A gap already open is credited first, as for any
+  // hook; the absence after it is measured from now.
   resetHighWater(): void
 }
 
@@ -442,6 +443,7 @@ export const createRuntime = ({
       debugChange(() => {
         const wall = clock.wallNow()
         if (!Number.isFinite(wall)) throw new RangeError(`the wall clock read ${String(wall)}; it must be finite`)
+        steppedSinceAnchorMs = 0
         moveHighWater(wall)
       })
     },

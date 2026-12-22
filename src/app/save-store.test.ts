@@ -120,7 +120,8 @@ describe('writing (AC 2, AC 4)', () => {
     const { storage, store } = await setup()
     await save(store, 100, 20 * MINUTE)
     await save(store, 101, 20 * MINUTE + 30_000)
-    // The wall clock moved back an hour: current (101) is now an hour before nothing, backup 1 (100) at 20:00.
+    // The wall clock moved back an hour: when 103 is saved, current (102) is dated 80 minutes before backup 1 (100), and
+    // that still counts as a full interval apart.
     await save(store, 102, -60 * MINUTE)
     await save(store, 103, -60 * MINUTE + 30_000)
     expect(slots(storage).b1).toBe(102)
@@ -254,6 +255,34 @@ describe('writes after a failure and from a throwing adapter (review)', () => {
     expect(slots(storage).current).toBe(100)
     await pending
     expect(slots(storage).current).toBe(102)
+  })
+
+  it('an urgent save issued while a non-urgent one waits for the re-read is not overwritten by it', async () => {
+    const { storage, store } = await setup()
+    await save(store, 100, 0)
+    storage.failAfter(0)
+    await save(store, 101, 30_000)
+    storage.failAfter(undefined)
+    const queued = save(store, 102, 60_000)
+    void store.write(stateWith(103), { savedAt: T0 + 11 * MINUTE, highWater: T0, urgent: true })
+    await queued
+    expect(slots(storage).current).toBe(103)
+    // The re-read began before the urgent write, so it must not replace the picture the write updated: this rotation
+    // still sees 103 as current.
+    await save(store, 104, 22 * MINUTE)
+    expect(slots(storage)).toMatchObject({ current: 104, b1: 103 })
+  })
+
+  it('a forced save that waits for the re-read is still written, whatever was issued meanwhile', async () => {
+    const { storage, store } = await setup()
+    await save(store, 100, 0)
+    storage.failAfter(0)
+    await save(store, 101, 30_000)
+    storage.failAfter(undefined)
+    const queued = save(store, 102, 60_000, true)
+    void store.write(stateWith(103), { savedAt: T0 + 61_000, highWater: T0, urgent: true })
+    await queued
+    expect(slots(storage)).toMatchObject({ current: 102, b1: 102 })
   })
 
   it('an adapter that throws instead of rejecting is reported as a failed key, and the picture is marked stale', async () => {

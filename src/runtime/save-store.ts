@@ -36,7 +36,6 @@ export type LoadResult =
   | { readonly kind: 'failed'; readonly failures: readonly SlotFailure[] }
 
 export type WriteMeta = {
-  // Epoch ms, from the wall clock.
   readonly savedAt: number
   readonly highWater: number
   // A rotation the caller wants before a migration, an import or a Move on: the new save goes to backup 1 as well as to
@@ -92,6 +91,8 @@ export const createSaveStore = ({
   let reading: Promise<void> | null = null
   // Counts the writes issued, so a re-read that began before one is not allowed to overwrite the picture it updated.
   let issued = 0
+  // Counts the urgent writes issued, so a save that waited for a re-read can tell that a newer state was stored first.
+  let urgentIssued = 0
 
   // Reads all four keys. A key that rejects is a failure of that key, so a flaky store never looks like an empty one.
   const readAll = (): Promise<Read[]> =>
@@ -196,7 +197,10 @@ export const createSaveStore = ({
   const write = (state: GameState, meta: WriteMeta): Promise<WriteOutcome> => {
     if (!loaded) return Promise.reject(new Error('The save store must load before it writes.'))
     try {
-      if (meta.urgent === true) return issue(state, meta)
+      if (meta.urgent === true) {
+        urgentIssued++
+        return issue(state, meta)
+      }
       if (stale && reading === null) {
         const before = issued
         reading = readAll()
@@ -209,7 +213,16 @@ export const createSaveStore = ({
             reading = null
           })
       }
-      if (reading !== null) return reading.then(() => issue(state, meta))
+      if (reading !== null) {
+        const urgentBefore = urgentIssued
+        return reading.then(() => {
+          // An urgent save stored a newer state while this one waited: writing this older one would replace it. A forced
+          // save is still written, because its backup is the point of it. `stale` is left alone: the urgent write set it
+          // if it failed, and this early return is deliberate.
+          if (urgentIssued !== urgentBefore && meta.force !== true) return { ok: true, failedKeys: [] }
+          return issue(state, meta)
+        })
+      }
       return issue(state, meta)
     } catch (error) {
       return Promise.reject(error instanceof Error ? error : new Error(String(error), { cause: error }))

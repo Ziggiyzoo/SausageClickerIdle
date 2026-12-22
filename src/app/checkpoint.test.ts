@@ -119,10 +119,13 @@ describe('checkpoints', () => {
 describe('the state and highWater to save', () => {
   it('is the latest state, not the one the publish throttle held back', () => {
     const { runtime, platform } = setup()
-    platform.clock.advance(50)
+    // The first frame publishes; the second steps again within PUBLISH_MS of it, so the snapshot is held behind.
+    platform.clock.advance(150)
+    platform.frames.tick(platform.clock.monotonicNow())
+    platform.clock.advance(60)
     platform.frames.tick(platform.clock.monotonicNow())
     const input = runtime.getSaveInput()
-    expect(input.state.time).toBeGreaterThanOrEqual(runtime.getSnapshot().state.time)
+    expect(input.state.time).toBeGreaterThan(runtime.getSnapshot().state.time)
   })
 
   it('is the highWater the runtime holds, once a wake has read the wall clock', () => {

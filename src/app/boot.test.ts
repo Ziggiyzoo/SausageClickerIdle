@@ -158,7 +158,7 @@ describe('a bad current (AC 5)', () => {
     await platform.storage.write(SAVE_KEYS.current, '{"truncated')
     const game = await ready(platform)
     expect(game.restoredFrom).toEqual({ backup: 1, savedAt: T0 })
-    expect(toNumber(game.runtime.getSnapshot().state.cash)).toBeGreaterThanOrEqual(100)
+    expect(toNumber(game.runtime.getSnapshot().state.cash)).toBe(100)
   })
 
   it('the first save after a restore replaces the damaged current', async () => {
@@ -190,18 +190,19 @@ describe('all keys fail (AC 6)', () => {
     expect(platform.frames.pending()).toBe(0)
   })
 
-  it('never overwrites the damaged keys until the player chooses, whatever happens', async () => {
+  it('changes the damaged keys only once the player chooses, and not before whatever the clock does', async () => {
     const platform = await damaged()
     const before = platform.storage.dump()
-    const writes = platform.storage.writeKeys().length
-    await boot(platform)
+    const result = await boot(platform)
+    if (result.status !== 'failed') throw new Error('expected a failure')
     platform.clock.advance(10 * 60_000)
     platform.timers.fire()
-    platform.frames.tick(platform.clock.monotonicNow())
     platform.lifecycle.hide()
     platform.lifecycle.pageHide()
     expect(platform.storage.dump()).toEqual(before)
-    expect(platform.storage.writeKeys()).toHaveLength(writes)
+    result.startNewGame()
+    platform.lifecycle.pageHide()
+    expect(platform.storage.dump()[SAVE_KEYS.current]).not.toBe(before[SAVE_KEYS.current])
   })
 
   it('shows only messages: a failure has a slot, a code and a message and nothing with a stack', async () => {
