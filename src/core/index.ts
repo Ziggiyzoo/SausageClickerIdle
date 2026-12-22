@@ -14,7 +14,9 @@ import type { GameState } from './state/types.ts'
 
 export {
   ConfigError,
+  DIVIDEND_PURCHASE_KEY,
   FRANCHISE_IDS,
+  FRANCHISE_PURCHASE_KEY,
   GRILL_MASTER_ID,
   SIGNATURE_ITEM_IDS,
   SIGNATURE_ITEMS,

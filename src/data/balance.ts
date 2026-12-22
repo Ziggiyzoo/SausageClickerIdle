@@ -18,7 +18,7 @@ export const balance = {
   MILESTONE_BIG: 3,
   MILESTONE_BIG_GLOBAL: 1.02,
   SIG_BUN_GLOBAL: 1.5,
-  // Story 5.2 retune (owner decision OD1, owner to confirm): the GDD placeholders 120 / 1.6 / 0.01 put the
+  // Story 5.2 retune (owner decision OD1, owner-confirmed 2026-12-21): the GDD placeholders 120 / 1.6 / 0.01 put the
   // dividend band at 0.034 to 0.040 because the payback bot never bought an upgrade (payback 12,000 s).
   DIVIDEND_UPGRADE_SECONDS: 3,
   DIVIDEND_UPGRADE_GROWTH: 2,

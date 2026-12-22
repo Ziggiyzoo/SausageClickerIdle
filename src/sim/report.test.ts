@@ -19,6 +19,34 @@ const report = () =>
     maxSimDays: 14,
   })
 
+describe('report dividend guard', () => {
+  const region = { kind: 'region' as const, id: '1', reachedAtSec: 4000, durationSec: 4000, ratioToPrevious: null }
+  const reasonsFor = (locations: number): string => {
+    const shipped = config.regions[0]!
+    const c = createCore({
+      ...config,
+      regions: [{ ...shipped, locations: shipped.locations.slice(0, locations) }, ...config.regions.slice(1)],
+    })
+    const result = runOne(c, PROFILES.idle!, 2, { endTime: 300 })
+    const input = {
+      core: c,
+      profile: PROFILES.idle!,
+      seed: 2,
+      phase: 1,
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26',
+      phaseExit: false,
+      maxSimDays: 14,
+    }
+    return buildReport({ ...input, result: { ...result, stages: [...result.stages, region] } }).reasons.join('\n')
+  }
+
+  it('asks a completed region 1 of three or more locations for the dividend stage, and a shorter one not', () => {
+    expect(reasonsFor(3)).toMatch(/dividend-band cannot be measured/)
+    expect(reasonsFor(2)).not.toMatch(/dividend-band cannot be measured/)
+  })
+})
+
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()

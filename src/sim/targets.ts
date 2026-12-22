@@ -12,6 +12,11 @@ export type RunFacts = {
   readonly incomeFinite: boolean
   readonly incomeNonDecreasing: boolean
   readonly formulas: Formulas
+  // False when region 1 has under three locations: the dividend window skips its first and last, so the
+  // stage can never be made. Absent means the shipped shape.
+  readonly regionHasDividendWindow?: boolean
+  // False when the paired run never completed region 1, so the move-on ratio had nothing to compare with.
+  readonly partnerCompletedRegion?: boolean
 }
 
 export type TargetStatus = 'pass' | 'fail' | 'not-yet-available'
@@ -197,6 +202,20 @@ export const evaluate = (input: {
             ? ` (actual ${Number(r.actual.toPrecision(6))} ${r.unit}, effective ${describe(r.effective)})`
             : ''),
       )
+  // Only the targets this profile carries are asked, so the held profile is not asked for a dividend stage.
+  // A run that never completed region 1 (a short window, or one that stopped) had no reason to make the stage:
+  // no-stall and the region targets speak for it. An exit run reports the same absence through its stage rule below.
+  if (!input.phaseExit && produced.has('region'))
+    for (const r of results) {
+      const stage = input.targets.find((t) => t.id === r.id)?.stage
+      if (r.status !== 'not-yet-available' || !stageDefs.some((d) => d.kind === stage && d.failsIfAbsent)) continue
+      if (stage === 'dividend' && input.facts.regionHasDividendWindow === false) continue
+      reasons.push(
+        stage === 'moveOn' && input.facts.partnerCompletedRegion === false
+          ? `target ${r.id} cannot be measured: the paired run did not complete region 1`
+          : `target ${r.id} cannot be measured: the ${stage} stage has a producer and this run made none`,
+      )
+    }
   // An exit run needs no target group: a profile with none must not pass it vacuously.
   if (input.phaseExit) {
     for (const s of stageStatus) {

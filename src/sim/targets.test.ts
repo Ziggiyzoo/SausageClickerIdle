@@ -81,8 +81,9 @@ describe('phase 1 targets as data', () => {
         for (const bound of [group, widen(group, TOLERANCE)])
           for (const v of [bound.min, bound.max]) if (v !== undefined) values.add(v)
     // Known innocent uses of a shared value: exit code 3 (harness fault), the 3x overshoot the
-    // click-cap probe asks for, and REPORT_VERSION 5. Anything else with these values is a copied target.
-    const innocent: Record<string, number[]> = { 'cli.ts': [3], 'exercise.ts': [3], 'report.ts': [5] }
+    // click-cap probe asks for. Anything else with these values is a copied target.
+    const innocent: Record<string, number[]> = { 'cli.ts': [3], 'exercise.ts': [3] }
+    const used = new Set<string>()
     for (const file of readdirSync(new URL('.', import.meta.url))) {
       if (!file.endsWith('.ts') || file.endsWith('.test.ts')) continue
       // The parser skips comments and strings, so a `//` inside a string cannot hide a literal.
@@ -97,8 +98,14 @@ describe('phase 1 targets as data', () => {
         ts.forEachChild(node, walk)
       }
       walk(source)
-      for (const n of found) expect(values.has(n) && !innocent[file]?.includes(n), `${file} holds ${n}`).toBe(false)
+      for (const n of found) {
+        if (innocent[file]?.includes(n)) used.add(`${file}:${n}`)
+        else expect(values.has(n), `${file} holds ${n}`).toBe(false)
+      }
     }
+    // An exemption nothing uses is stale and would hide a copied target later.
+    const listed = Object.entries(innocent).flatMap(([file, ns]) => ns.map((n) => `${file}:${n}`))
+    expect([...used].sort()).toEqual(listed.sort())
   })
 })
 
@@ -156,6 +163,66 @@ describe('tolerance and reporting', () => {
       result(run('activeHeld', facts({ stages: [stage('moveOn', 1, 1, v)] })), 'move-on-delay')
     expect(ratio(0.81).status).toBe('pass')
     expect(ratio(0.8).status).toBe('fail')
+  })
+})
+
+// With --phase-exit off in CI (owner decision OD4(d)) a producer that stopped producing would leave its
+// target not-yet-available and the verdict green.
+describe('a stage that has a producer is not allowed to vanish from a normal run', () => {
+  // A run that completed region 1, which is when the stages below are owed.
+  const done = facts({ stages: [...facts().stages, stage('region', 5000)] })
+  const reasons = (profile: string, f = done) => run(profile, f).reasons.join('\n')
+
+  it('guards exactly the dividend and move-on stages, which Story 5.2 gave producers', () => {
+    expect(stageDefs.filter((d) => d.failsIfAbsent).map((d) => d.kind)).toEqual(['dividend', 'moveOn'])
+  })
+
+  it.each(['idle', 'active', 'baseline'])('fails %s when the dividend stage is absent', (profile) => {
+    const r = run(profile, done)
+    expect(r.verdict).toBe('fail')
+    expect(reasons(profile)).toMatch(/dividend-band.*dividend/)
+    expect(result(r, 'dividend-band').status).toBe('not-yet-available')
+  })
+
+  it('fails the held profile when the move-on stage is absent, and only for its own target', () => {
+    expect(run('activeHeld', done).verdict).toBe('fail')
+    expect(reasons('activeHeld')).toMatch(/move-on-delay.*moveOn/)
+    // The held group has no dividend-band target, so it is not asked for a dividend stage.
+    expect(reasons('activeHeld')).not.toMatch(/dividend/)
+    for (const profile of ['idle', 'active', 'baseline']) expect(reasons(profile)).not.toMatch(/move-on-delay/)
+  })
+
+  it('passes once the stages are there, and never fails for a stage with no producer', () => {
+    const plus = (...extra: Stage[]) => facts({ stages: [...done.stages, ...extra] })
+    expect(reasons('idle', plus(stage('dividend', 600, 600, 0.2)))).toBe('')
+    expect(reasons('activeHeld', plus(stage('moveOn', 5000, 5000, 1.2)))).toBe('')
+    expect(result(run('idle', done), 'milestone-1000-reachable').status).toBe('not-yet-available')
+    expect(reasons('idle', plus(stage('dividend', 600, 600, 0.2)))).not.toMatch(/milestone/)
+  })
+
+  it('does not ask a run that never completed region 1, which had no reason to make them', () => {
+    for (const profile of ['idle', 'active', 'baseline', 'activeHeld']) expect(reasons(profile, facts())).toBe('')
+  })
+
+  it('exempts a region of fewer than three locations, which has no dividend window to measure', () => {
+    for (const profile of ['idle', 'active', 'baseline'])
+      expect(reasons(profile, { ...done, regionHasDividendWindow: false }), profile).toBe('')
+    // The exemption is for the dividend stage only: the held profile is still asked for its move-on stage.
+    expect(reasons('activeHeld', { ...done, regionHasDividendWindow: false })).toMatch(/move-on-delay.*moveOn/)
+  })
+
+  it('says the partner is at fault, not the producer, when the paired run never completed region 1', () => {
+    const r = run('activeHeld', { ...done, partnerCompletedRegion: false })
+    expect(r.verdict).toBe('fail')
+    expect(reasons('activeHeld', { ...done, partnerCompletedRegion: false })).toMatch(
+      /move-on-delay cannot be measured: the paired run did not complete region 1/,
+    )
+    expect(reasons('activeHeld', { ...done, partnerCompletedRegion: false })).not.toMatch(/made none/)
+  })
+
+  it('does not repeat itself in an exit run, which already asks for the stage', () => {
+    const exit = run('idle', done, true).reasons.filter((r) => /dividend/.test(r))
+    expect(exit).toEqual(['stage dividend is required at the Phase 1 exit and is not-yet-available (H-1)'])
   })
 })
 

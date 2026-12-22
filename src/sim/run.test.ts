@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ZERO, decodeBig, fromNumber, fromString, gt, toNumber } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
+import { withMoveOn } from './pair.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
 import { EVENT_SLICE_SECONDS } from './driver.ts'
@@ -222,6 +223,19 @@ describe('runOne market share', () => {
     expect(findFault(core, { ...state, shares: fromString('NaN') })).toMatch(/shares/)
     expect(findFault(core, { ...state, sharesEarned: fromString('NaN') })).toMatch(/shares/)
     expect(findFault(withDerive(core, { sharesPerSecond: fromString('NaN') }), state)).toMatch(/shares/)
+  })
+
+  // The rate is only read for the locations conquered so far, so a tier growth that
+  // overflows at a later region would first show deep in a run.
+  it('faults when the Shares rate would overflow at any region of the config', () => {
+    const huge = createCore(applyOverrides(core.config, { SHARES_TIER_GROWTH: 1e200 }))
+    expect(core.config.regions.length).toBeGreaterThan(2)
+    expect(findFault(huge, huge.initialState(1))).toMatch(/Shares rate is not finite at region 3/)
+    // Finite at the base (0.01 x 1e150^2 = 1e298) and over double range only with the dominance factor.
+    const bonus = createCore(applyOverrides(core.config, { SHARES_TIER_GROWTH: 1e150, SHARES_DOMINANCE_MAX: 1e20 }))
+    expect(findFault(bonus, bonus.initialState(1))).toMatch(/Shares rate is not finite at region 3/)
+    const fine = createCore(applyOverrides(core.config, { SHARES_TIER_GROWTH: 1e100 }))
+    expect(findFault(fine, fine.initialState(1))).toBeNull()
   })
 
   it('faults when share turns non-finite', () => {
@@ -542,8 +556,10 @@ describe('runOne dominance', () => {
   })
 
   it('passes every target for both ends of the delay on the shipped config, holding the cap at each win', () => {
+    const quick = runOne(core, PROFILES.active!, 1)
     for (const profile of [PROFILES.active!, PROFILES.activeHeld!]) {
-      const result = runOne(core, profile, 1)
+      // The held run is judged on its move-on ratio, so it brings its pair, as the CLI gives it.
+      const result = profile.pairedWith === undefined ? quick : withMoveOn(runOne(core, profile, 1), quick)
       const r = buildReport({
         core,
         profile,
@@ -557,6 +573,7 @@ describe('runOne dominance', () => {
       })
       expect(r.verdict, profile.name).toBe('pass')
       expect(r.failures, profile.name).toEqual([])
+      if (profile.pairedWith !== undefined) expect(r.targets.find((t) => t.id === 'move-on-delay')!.status).toBe('pass')
       expect(r.stats.conquered.length, profile.name).toBeGreaterThanOrEqual(1)
       const held = profile === PROFILES.activeHeld ? core.config.balance.DOMINANCE_TIME_CAP : 0
       const left = r.stats.conquered.filter((c) => c.location < core.config.regions[0]!.locations.length - 1)
@@ -585,7 +602,7 @@ describe('runOne dominance', () => {
     }
   })
 
-  it('records a location stage for every location, even when a counter click wins it and Move on follows between steps (retro F15)', () => {
+  it('records a location stage for every location, even when a counter click wins it and Move on follows between steps', () => {
     const r = runOne(core, PROFILES.active!, 1)
     expect(r.stages.filter((s) => s.kind === 'location').map((s) => s.id)).toEqual(['1.1', '1.2', '1.3', '1.4'])
   })

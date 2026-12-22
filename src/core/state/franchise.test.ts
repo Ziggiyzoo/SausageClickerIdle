@@ -309,17 +309,19 @@ describe('Franchise Handbook (Story 5.4, AC 3)', () => {
   })
 
   it('runs the win check after a purchase that raises income', () => {
-    // Sweep the rival's size until one Handbook level lifts share across the threshold from just under it.
-    let found: { c: ReturnType<typeof createCore>; s: GameState } | null = null
-    for (let base = 1; base < 100 && found === null; base *= 1.002) {
-      const c = createCore(build({ RIVAL_REGION_BASE: base, WIN_THRESHOLD: 0.5 }))
-      const s = having(1e6, {}, {}, c)
-      if (c.rival.share(s, ctx) < 0.5 && c.rival.share(buyF(s, 'franchise-handbook', c).state, ctx) >= 0.5)
-        found = { c, s }
-    }
-    expect(found).not.toBeNull()
-    expect(found!.s.win).toBeNull()
-    const after = buyF(found!.s, 'franchise-handbook', found!.c).state
+    // The rival's income is linear in RIVAL_REGION_BASE, so read it at 1 and place the rival 5% above ours:
+    // one Handbook level (x1.1) then lifts the share from just under 0.5 to just over it.
+    const probe = createCore(build({ RIVAL_REGION_BASE: 1, WIN_THRESHOLD: 0.5 }))
+    const start = having(1e6, {}, {}, probe)
+    const ours = toNumber(probe.derive(start, ctx).incomeBeforeEvents)
+    const shareAtOne = probe.rival.share(start, ctx)
+    const rivalAtOne = (ours * (1 - shareAtOne)) / shareAtOne
+    const c = createCore(build({ RIVAL_REGION_BASE: (1.05 * ours) / rivalAtOne, WIN_THRESHOLD: 0.5 }))
+    const s = having(1e6, {}, {}, c)
+    expect(c.rival.share(s, ctx)).toBeLessThan(0.5)
+    expect(c.rival.share(buyF(s, 'franchise-handbook', c).state, ctx)).toBeGreaterThanOrEqual(0.5)
+    expect(s.win).toBeNull()
+    const after = buyF(s, 'franchise-handbook', c).state
     expect(after.win).not.toBeNull()
     expect(after.outbox.some((e) => e.type === 'win')).toBe(true)
   })

@@ -14,6 +14,15 @@ const prob = v.pipe(num, v.minValue(0), v.maxValue(1))
 const openUnit = v.pipe(num, v.gtValue(0), v.ltValue(1))
 // Grill Master is bought through the item purchase action under this id, so no item may take it.
 export const GRILL_MASTER_ID = 'grill-master'
+// The balance harness counts dividend and Franchise purchases under these keys, beside item ids, so no item may
+// take them.
+export const DIVIDEND_PURCHASE_KEY = 'dividend'
+export const FRANCHISE_PURCHASE_KEY = 'franchise'
+const RESERVED_ITEM_IDS: Readonly<Record<string, string>> = {
+  [GRILL_MASTER_ID]: 'Grill Master',
+  [DIVIDEND_PURCHASE_KEY]: 'dividend purchases',
+  [FRANCHISE_PURCHASE_KEY]: 'Franchise purchases',
+}
 const id = v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/))
 
 // Which schema each balance key uses is the only place a range rule lives. Keys not named
@@ -46,8 +55,9 @@ const BALANCE_SPEC = {
   SIG_URN_EVENT: unitInterval,
   AUTO_COUNTER_RATE: nonNeg,
   // Dividends, shares, dimensions
-  DIVIDEND_UPGRADE_SECONDS: nonNeg,
-  DIVIDEND_UPGRADE_GROWTH: positive,
+  // A price of 0 seconds is a free upgrade the core refuses, and growth under 1 would make later upgrades cheaper.
+  DIVIDEND_UPGRADE_SECONDS: positive,
+  DIVIDEND_UPGRADE_GROWTH: v.pipe(num, v.minValue(1)),
   DIVIDEND_STEP: prob,
   DIVIDEND_CAP: prob,
   DIVIDEND_MIN: prob,
@@ -169,7 +179,7 @@ const FranchiseSchema = v.strictObject({
   name: v.string(),
   maxLevel: count,
   baseCost: positive,
-  costGrowth: positive,
+  costGrowth: v.pipe(num, v.minValue(1)),
   effect: num,
 })
 
@@ -261,9 +271,9 @@ export const ConfigSchema = v.pipe(
       })
     }
     items.forEach((item, i) => {
-      if (item.id !== GRILL_MASTER_ID) return
+      if (!Object.hasOwn(RESERVED_ITEM_IDS, item.id)) return
       addIssue({
-        message: `id "${GRILL_MASTER_ID}" is reserved for Grill Master`,
+        message: `id "${item.id}" is reserved for ${RESERVED_ITEM_IDS[item.id]}`,
         path: pathOf([
           { key: 'items', value: items },
           { key: i, value: item },
@@ -303,8 +313,10 @@ export const ConfigSchema = v.pipe(
       const top = additive
         ? entry.effect * entry.maxLevel * (entry.id === FRANCHISE_IDS.float ? 60 : 1)
         : entry.effect ** entry.maxLevel
-      if (!Number.isFinite(top) || !Number.isFinite(entry.baseCost * entry.costGrowth ** entry.maxLevel))
-        addIssue({ message: 'is too large at maxLevel: the effect or the cost would overflow', path: at('effect') })
+      if (!Number.isFinite(top))
+        addIssue({ message: 'is too large at maxLevel: the effect would overflow', path: at('effect') })
+      if (!Number.isFinite(entry.baseCost * entry.costGrowth ** entry.maxLevel))
+        addIssue({ message: 'is too large at maxLevel: the cost would overflow', path: at('costGrowth') })
       if (entry.id === FRANCHISE_IDS.openLate && entry.effect ** entry.maxLevel === 0)
         addIssue({ message: 'is too small at maxLevel: the interval factor would reach 0', path: at('effect') })
     })

@@ -6,6 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { fromString } from '../core/big/index.ts'
 import { main } from './cli.ts'
 import type { CliDeps } from './cli.ts'
+import { PROFILES } from './profiles.ts'
+import type { Profile } from './profiles.ts'
 import type { Report } from './report.ts'
 import { runOne } from './run.ts'
 
@@ -60,15 +62,78 @@ describe('sim cli move-on pairing', () => {
   })
 
   it('has no moveOn stage when the pair cannot be measured', () => {
-    const noRegion: typeof runOne = (core, profile, seed, options) => ({
-      ...runOne(core, profile, seed, { ...options, endTime: 300 }),
-      stages: [],
-    })
+    // The held run completes its region; the partner has none to compare with.
+    const noPartnerRegion: typeof runOne = (core, profile, seed, options) => {
+      const r = staged(core, profile, seed, options)
+      return profile.name === 'active' ? { ...r, stages: r.stages.filter((s) => s.kind !== 'region') } : r
+    }
     const out = join(dir(), 'r.json')
-    main(['run', '--profile', 'activeHeld', '--seeds', '1', '--out', out, ...SHORT], { runner: noRegion })
+    main(['run', '--profile', 'activeHeld', '--seeds', '1', '--out', out, ...SHORT], { runner: noPartnerRegion })
     const [held] = JSON.parse(readFileSync(out, 'utf8')) as Report[]
     expect(held!.stages.some((s) => s.kind === 'moveOn')).toBe(false)
     expect(held!.targets.find((t) => t.id === 'move-on-delay')!.status).toBe('not-yet-available')
+    // Without --phase-exit the move-on stage must still be there for the held run.
+    expect(held!.verdict).toBe('fail')
+    expect(held!.reasons?.join('\n')).toMatch(
+      /move-on-delay cannot be measured: the paired run did not complete region 1/,
+    )
+  })
+
+  // The partner's run is the evidence for the ratio: one that gave up before completing region 1 has none.
+  it('refuses a partner run that stopped before completing region 1, as a harness fault', () => {
+    const partnerStops: typeof runOne = (core, profile, seed, options) => {
+      const r = staged(core, profile, seed, options)
+      return profile.name === 'active'
+        ? {
+            ...r,
+            stages: r.stages.filter((s) => s.kind !== 'region'),
+            stats: { ...r.stats, stoppedEarly: 'no eligible purchase' },
+          }
+        : r
+    }
+    const r = main(['run', '--profile', 'activeHeld', '--seeds', '1', ...SHORT], { runner: partnerStops })
+    expect(r.code).toBe(3)
+    expect(r.stderr).toMatch(/active seed 1 stopped early: no eligible purchase/)
+    expect(r.stderr).toMatch(/activeHeld/)
+  })
+
+  it('pairs with a partner that stopped early after completing region 1', () => {
+    const lateStop: typeof runOne = (core, profile, seed, options) => {
+      const r = staged(core, profile, seed, options)
+      return profile.name === 'active' ? { ...r, stats: { ...r.stats, stoppedEarly: 'no eligible purchase' } } : r
+    }
+    const out = join(dir(), 'r.json')
+    const r = main(['run', '--profile', 'activeHeld', '--seeds', '1', '--out', out, ...SHORT], { runner: lateStop })
+    expect(r.code).not.toBe(3)
+    const [held] = JSON.parse(readFileSync(out, 'utf8')) as Report[]
+    expect(held!.stages.some((s) => s.kind === 'moveOn')).toBe(true)
+  })
+
+  it('keeps the failure lines of runs that finished when a later run is refused', () => {
+    const runner: typeof runOne = (core, profile, seed, options) => {
+      const r = staged(core, profile, seed, options)
+      const stats = { ...r.stats, stoppedEarly: 'no eligible purchase' }
+      if (profile.name === 'idle') return { ...r, stats }
+      return profile.name === 'active' ? { ...r, stats, stages: r.stages.filter((s) => s.kind !== 'region') } : r
+    }
+    const r = main(['run', '--profile', 'idle,activeHeld', '--seeds', '1', ...SHORT], { runner })
+    expect(r.code).toBe(3)
+    expect(r.stderr).toMatch(/sim: fail: idle seed 1 stopped early: no eligible purchase/)
+    expect(r.stderr).toMatch(/harness fault/)
+  })
+
+  // The profile table is static, so the guard is reached by adding a profile for the test.
+  it('refuses a profile paired with an unknown profile, as a harness fault', () => {
+    const table = PROFILES as Record<string, Profile>
+    table.ghost = { name: 'ghost', clicksPerSecond: 0, moveOnDelaySeconds: 0, pairedWith: 'nobody' }
+    try {
+      const r = main(['run', '--profile', 'ghost', '--seeds', '1', ...SHORT], WINDOW)
+      expect(r.code).toBe(3)
+      expect(r.stderr).toMatch(/profile ghost is paired with unknown nobody/)
+    } finally {
+      delete table.ghost
+    }
+    expect(main(['run', '--profile', 'ghost', '--seeds', '1', ...SHORT]).code).toBe(2)
   })
 })
 
@@ -181,6 +246,20 @@ describe('sim cli exit codes', () => {
     expect(failures).not.toContain('milestone1000')
     expect(failures).not.toContain('milestone-1000-reachable')
     expect(r.stdout).toMatch(/milestone-1000-reachable \| not-yet-available/)
+  })
+
+  // Without --phase-exit, which CI leaves off (owner decision OD4(d)), a producer that stops producing must
+  // still fail the run for the profiles that carry the target.
+  it('fails a normal run when the dividend stage vanishes, naming the target', () => {
+    // A whole region, so the dividend stage is owed; only the stage is taken away.
+    const whole: typeof runOne = (core, profile, seed, options) => {
+      const r = runOne(core, profile, seed, options)
+      return { ...r, stages: r.stages.filter((s) => s.kind !== 'dividend') }
+    }
+    const r = main(['run', '--profile', 'idle', '--seeds', '1', ...SHORT], { runner: whole })
+    expect(r.code).toBe(1)
+    expect(r.stdout.split('## Failures')[1] ?? '').toMatch(/dividend-band/)
+    expect(main(['run', '--profile', 'idle', '--seeds', '1', ...SHORT]).code).toBe(0)
   })
 
   it('asks the held run for its move-on stage at exit', () => {

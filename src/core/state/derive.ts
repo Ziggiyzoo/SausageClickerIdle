@@ -3,15 +3,13 @@ import type { Big } from '../big/index.ts'
 import { GRILL_MASTER_ID } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
+import { createDividends } from './dividend.ts'
 import { createFranchise } from './franchise.ts'
 import { deepFreeze } from './freeze.ts'
 import { createMilestones } from './milestone.ts'
+import { createShares } from './shares.ts'
 import { createSignatures } from './signature.ts'
-import { dividendKey } from './state.ts'
-import type { Derived, DeriveContext, DividendLine, GameState, ShareLine } from './types.ts'
-
-// Float slack: start + k x step lands a hair under the cap after the last whole step.
-const CAP_EPSILON = 1e-12
+import type { Derived, DeriveContext, GameState } from './types.ts'
 
 // Values other systems fold into derived figures. `counterStrength` is a multiplier for the state,
 // neutral 1; `createCore` supplies Sharper Tongs through it (Story 4.6's hook). It is memoised with
@@ -28,9 +26,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
   const signatures = createSignatures(config)
   const franchise = createFranchise(config)
   const bigGlobal = fromNumber(config.balance.MILESTONE_BIG_GLOBAL)
-  const { DIVIDEND_CAP, DIVIDEND_STEP, DIVIDEND_UPGRADE_SECONDS } = config.balance
-  const upgradeGrowth = fromNumber(config.balance.DIVIDEND_UPGRADE_GROWTH)
-  const { SHARES_BASE, SHARES_TIER_GROWTH } = config.balance
+  const dividends = createDividends(config)
+  const shares = createShares(config)
   const cache = new WeakMap<
     ReadonlySet<string>,
     {
@@ -97,57 +94,12 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       milestones.multiplier(state.grillMaster),
     )
     const clickValue = add(flat, mul(income, fromNumber(config.balance.CLICK_INCOME_SHARE * sig.clickShareMultiplier)))
-    // The location the player is in pays nothing to itself: the final location's record is made at
-    // its win and not refreshed (OD2).
-    let dividendIncome: Big = ZERO
-    const dividends: Omit<DividendLine, 'upgradeCost'>[] = []
-    let sharesPerSecond: Big = ZERO
-    const shareLines: ShareLine[] = []
-    // Every stored level is checked, including the played place's and any key with no record.
-    for (const level of Object.values(state.dividendLevels))
-      if (!Number.isInteger(level) || level < 0)
-        throw new StateError(`a dividend level must be a whole number from 0 up, got ${String(level)}`)
-    for (const c of state.conquered) {
-      const pct = c.startDividendPct
-      // Checked before the skip, so a corrupt record is caught while it is still the current location's.
-      if (!Number.isFinite(pct) || pct < 0 || pct > 1)
-        throw new StateError(`a dividend percentage must be a number from 0 to 1, got ${String(pct)}`)
-      // Trap: the Shares line must come before the `continue` that skips the current location, or the final record loses its Shares.
-      const bonus = c.dominanceBonus
-      if (!Number.isFinite(bonus) || bonus < 0)
-        throw new StateError(`a dominance bonus must be a finite number from 0 up, got ${String(bonus)}`)
-      // regionTier is the 1-based region number (region 1, the Cart, is tier 1), so the exponent is the 0-based index.
-      const perSecond = fromNumber(SHARES_BASE * SHARES_TIER_GROWTH ** c.region * (1 + bonus))
-      shareLines.push({ region: c.region, location: c.location, perSecond })
-      sharesPerSecond = add(sharesPerSecond, perSecond)
-      if (c.region === state.region && c.location === state.location) continue
-      const key = dividendKey(c.region, c.location)
-      const level = Object.hasOwn(state.dividendLevels, key) ? state.dividendLevels[key]! : 0
-      const raised = Math.min(DIVIDEND_CAP, pct + level * DIVIDEND_STEP)
-      // Config validation keeps DIVIDEND_MAX at or under the cap, but a stored percentage is only checked
-      // to be 0 to 1: the cap stops upgrades and never cuts what a record holds.
-      const paid = Math.max(pct, raised)
-      const line = mul(income, fromNumber(paid))
-      dividends.push({
-        region: c.region,
-        location: c.location,
-        pct: paid,
-        income: line,
-        level,
-        // A zero step could never reach the cap, and buying it would spend Cash on nothing.
-        maxed: paid >= DIVIDEND_CAP - CAP_EPSILON || DIVIDEND_STEP <= 0,
-      })
-      dividendIncome = add(dividendIncome, line)
-    }
+    const paying = dividends.collect(state, income)
+    const dividendIncome = paying.income
     const locationIncome = income
     const totalBeforeEvents = add(locationIncome, dividendIncome)
-    // Priced on the player's total income before events (not the location income, and not after a rival
-    // event, which must not reprice an upgrade), so it stays worth the same seconds of income at any scale.
-    const priced = mul(totalBeforeEvents, fromNumber(DIVIDEND_UPGRADE_SECONDS))
-    const lines: DividendLine[] = dividends.map((l) => ({
-      ...l,
-      upgradeCost: mul(priced, pow(upgradeGrowth, l.level)),
-    }))
+    const lines = dividends.price(paying.lines, totalBeforeEvents)
+    const earning = shares(state)
     // A rival event on your income scales the total: the click's flat part and its income share
     // above are fixed from the income before the event, and the rival's own events act in core.rival.
     const incomePerSecond =
@@ -164,8 +116,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       locationIncomeBeforeEvents: locationIncome,
       dividends: lines,
       dividendIncome,
-      shares: shareLines,
-      sharesPerSecond,
+      shares: earning.lines,
+      sharesPerSecond: earning.perSecond,
       franchise: franchise.lines(held),
       clickValue,
       clickCapMultiplier: 1,

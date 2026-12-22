@@ -2,6 +2,7 @@ import { targetsFor } from '../data/targets/phase1.ts'
 import type { Bounds } from '../data/targets/phase1.ts'
 import { decodeBig, toNumber } from '../core/big/index.ts'
 import type { Core } from '../core/index.ts'
+import { hasDividendWindow } from './recorder.ts'
 import type { Profile } from './profiles.ts'
 import type { RunResult, Sample, Stage } from './run.ts'
 import { evaluate } from './targets.ts'
@@ -54,6 +55,8 @@ export const buildReport = (input: {
   nodeVersion: string
   phaseExit: boolean
   maxSimDays: number
+  // Whether the paired run completed region 1; left out for a profile with no pair.
+  partnerCompletedRegion?: boolean
 }): Report => {
   const { result } = input
   const evaluation = evaluate({
@@ -66,6 +69,8 @@ export const buildReport = (input: {
       incomeFinite: result.incomeFinite,
       incomeNonDecreasing: result.incomeNonDecreasing,
       formulas: result.stats.formulas,
+      regionHasDividendWindow: hasDividendWindow(input.core.config.regions[0]?.locations.length ?? 0),
+      ...(input.partnerCompletedRegion === undefined ? {} : { partnerCompletedRegion: input.partnerCompletedRegion }),
     },
     phaseExit: input.phaseExit,
   })

@@ -16,7 +16,10 @@ import { runOne } from './run.ts'
 import type { RunResult } from './run.ts'
 
 // A fault in the harness or the economy it drives, as opposed to a bad invocation; exit code 3.
-class HarnessFault extends Error {}
+class HarnessFault extends Error {
+  // The failure lines of the runs that finished before the fault, which the exit code 3 would otherwise hide.
+  prior = ''
+}
 
 export type CliResult = { code: number; stdout: string; stderr: string }
 
@@ -136,6 +139,12 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
       run = runChecked(partner, seed)
       finished.set(key, run)
     }
+    // A partner that gave up before completing region 1 is no evidence for the pair. One that stopped later
+    // still pairs, and its own report fails when it is in the profile list.
+    if (run.stats.stoppedEarly !== null && !run.stages.some((s) => s.kind === 'region'))
+      throw new HarnessFault(
+        `${partner.name} seed ${seed} stopped early: ${run.stats.stoppedEarly}, so ${profile.name} cannot be paired with it`,
+      )
     return run
   }
   const makeReport = (profile: Profile, seed: number): Report => {
@@ -153,6 +162,7 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
       nodeVersion: process.version,
       phaseExit: args.phaseExit,
       maxSimDays: args.maxSimDays,
+      ...(partner === null ? {} : { partnerCompletedRegion: partner.stages.some((s) => s.kind === 'region') }),
     })
     return report
   }
@@ -172,9 +182,11 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
   } catch (e) {
     // Keep what finished: a fault in a later seed should not throw away the earlier runs.
     const notes = writePartial(args, summaryPath, reports)
+    let fault = e
     if (notes.length > 0 && e instanceof Error)
-      throw new HarnessFault(`${e.message} (partial output not written: ${notes.join('; ')})`)
-    throw e
+      fault = new HarnessFault(`${e.message} (partial output not written: ${notes.join('; ')})`)
+    if (fault instanceof HarnessFault) fault.prior = failureLines.join('')
+    throw fault
   }
 
   const md = toMarkdown(reports)
@@ -217,7 +229,8 @@ export function main(argv: readonly string[], deps: CliDeps = {}): CliResult {
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e)
     if (e instanceof UsageError || e instanceof ConfigError) return { code: 2, stdout: '', stderr: `sim: ${message}\n` }
-    return { code: 3, stdout: '', stderr: `sim: harness fault: ${message}\n` }
+    const prior = e instanceof HarnessFault ? e.prior : ''
+    return { code: 3, stdout: '', stderr: `${prior}sim: harness fault: ${message}\n` }
   }
 }
 

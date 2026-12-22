@@ -30,6 +30,11 @@ export type StageDef = {
   readonly requiredAtPhase1Exit: boolean
   // The profile groups whose runs produce the stage, when not all of them do: only they are asked for it at exit.
   readonly groups?: readonly string[]
+  // The harness produces this stage once its run has completed region 1 (Story 5.2; the dividend stage needs a
+  // region of at least three locations, as the D21 window skips the first and the last). A target that reads
+  // it and finds it absent from such a run fails the run even without --phase-exit, which CI leaves off
+  // (owner decision OD4(d)); otherwise a producer that broke would leave the target not-yet-available and green.
+  readonly failsIfAbsent?: true
 }
 
 export type Target = {
@@ -62,8 +67,14 @@ export const stageDefs: readonly StageDef[] = [
   { kind: 'incomeCurve', description: 'Income curve to the horizon', requiredAtPhase1Exit: true },
   { kind: 'location', description: 'Location won', requiredAtPhase1Exit: true },
   { kind: 'region', description: 'Region completed', requiredAtPhase1Exit: true },
-  { kind: 'dividend', description: 'Dividend share window', requiredAtPhase1Exit: true },
-  { kind: 'moveOn', description: 'Move-on delay comparison', requiredAtPhase1Exit: true, groups: ['held'] },
+  { kind: 'dividend', description: 'Dividend share window', requiredAtPhase1Exit: true, failsIfAbsent: true },
+  {
+    kind: 'moveOn',
+    description: 'Move-on delay comparison',
+    requiredAtPhase1Exit: true,
+    groups: ['held'],
+    failsIfAbsent: true,
+  },
   {
     kind: 'milestone1000',
     description: 'Bun Tray at level 1000 in a long run (R-02; needs later regions)',

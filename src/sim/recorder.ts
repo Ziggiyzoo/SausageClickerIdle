@@ -1,5 +1,5 @@
 import { ZERO, add, div, encodeBig, fromNumber, gt, isFinite, lt, mul, toNumber } from '../core/big/index.ts'
-import { GRILL_MASTER_ID, drainOutbox } from '../core/index.ts'
+import { DIVIDEND_PURCHASE_KEY, FRANCHISE_PURCHASE_KEY, GRILL_MASTER_ID, drainOutbox } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import { probeFormulas } from './exercise.ts'
 import type { Formulas, Stage } from './types.ts'
@@ -30,10 +30,13 @@ export type CounterSeconds = {
 }
 
 // How the bot's dividend upgrades are counted in `purchases` (one key, not per place), apart from items so
-// the items formula is not credited for them.
-export const DIVIDEND_PURCHASE = 'dividend'
+// the items formula is not credited for them. Config reserves the key, so no item id can collide with it.
+export const DIVIDEND_PURCHASE = DIVIDEND_PURCHASE_KEY
 // Likewise for Franchise upgrades, which are bought with Shares and are not items either.
-export const FRANCHISE_PURCHASE = 'franchise'
+export const FRANCHISE_PURCHASE = FRANCHISE_PURCHASE_KEY
+
+// The window skips a region's first and last location, so it needs a location between them.
+export const hasDividendWindow = (locations: number): boolean => locations - 2 >= 1
 
 // Samples sit at powers of 10^(1/SAMPLES_PER_DECADE) seconds, so a 14-day run stays near 100 points.
 const SAMPLES_PER_DECADE = 20
@@ -43,7 +46,8 @@ const SAMPLES_PER_DECADE = 20
 export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: number) => {
   const stages: Stage[] = []
   const samples: Sample[] = []
-  const purchases: Record<string, number> = {}
+  // No prototype: an item id such as `constructor` matches the id pattern and must start at 0.
+  const purchases: Record<string, number> = Object.create(null)
   const eventsStarted: Record<string, number> = {}
   let eventCount = 0
   let counteredCount = 0

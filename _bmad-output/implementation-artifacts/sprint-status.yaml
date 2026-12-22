@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-21-2026 21:00
+last_updated: 12-21-2026 23:05
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -69,12 +69,12 @@ development_status:
   4-6-counter-events-by-clicking: done
   epic-4-retrospective: done
 
-  epic-5: in-progress
+  epic-5: done
   5-1-conquered-locations-pay-dividends: done
   5-2-dividend-upgrades: done
   5-3-shares-from-conquered-locations: done
   5-4-franchise-tree: done
-  epic-5-retrospective: optional
+  epic-5-retrospective: done
 
   epic-6: backlog
   6-1-offline-settle-in-closed-form: backlog
@@ -333,7 +333,7 @@ action_items:
       is measured against, one entitlement context (Epic 2 item 13), Conquered refresh
       for the final location"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
   - id: "epic-4-retro-item-30-split-src-sim-run-ts-runone-into-modules"
     epic: 4
@@ -357,3 +357,63 @@ action_items:
     owner: "Owner"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
+  - id: "epic-5-retro-item-33-close-epic-5-in-sprint-status-yaml-once"
+    epic: 5
+    action: "Close epic-5 in sprint-status.yaml once the retro is merged"
+    owner: "Owner"
+    status: done
+    ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
+  - id: "epic-5-retro-item-34-write-the-owner-post-merge-answers-back"
+    epic: 5
+    action: "Write the owner post-merge answers back into the GDD upgrade table, testing.md,
+      the owner-to-confirm comments in franchise.ts and balance.ts, and the deferred-work.md
+      owner-decision entries; re-own the two phase 5 entries"
+    owner: "Agent"
+    status: done
+    ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
+  - id: "epic-5-retro-item-35-one-fix-branch-franchise-costgrowth-mini"
+    epic: 5
+    action: "One fix branch: Franchise costGrowth minimum 1, dividend upgrade cost
+      and growth bounds, finite Shares across regions, dividend level bound, reserved
+      purchase keys, stale report.ts exception in targets.test.ts, currency invariants
+      in the win property test"
+    owner: "Agent"
+    status: done
+    ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
+  - id: "epic-5-retro-item-36-decide-the-float-in-the-till-design-boun"
+    epic: 5
+    action: "Decide the Float in the Till design (bound the gift, value it in the
+      bot without LOCATION_MAX_SECONDS) before Epic 9"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
+  - id: "epic-5-retro-item-37-harness-guards-fail-a-non-exit-run-when"
+    epic: 5
+    action: "Harness guards: fail a non-exit run when a stage with a producer is not-yet-available,
+      check the pairing partner for stoppedEarly, consider a held income-curve check;
+      owner decides when --phase-exit goes on in CI"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
+  - id: "epic-5-retro-item-38-split-the-dividend-and-shares-lines-out"
+    epic: 5
+    action: "Split the dividend and Shares lines out of derive before Epic 8 (refactor,
+      golden unchanged)"
+    owner: "Agent"
+    status: done
+    ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
+  - id: "epic-5-retro-item-39-route-epic-5-consumer-entries-to-their-s"
+    epic: 5
+    action: "Route Epic 5 consumer entries to their stories as inputs: 7.1 loader
+      validation and win check on load, 6.1 offline Shares, 6.5 entitlement context
+      and Float previous income, Epic 8 sharesEarned, Epic 9 Open Late"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
+  - id: "epic-5-retro-item-40-set-a-test-time-budget-or-a-smaller-gold"
+    epic: 5
+    action: "Set a test-time budget or a smaller golden before Epics 6 and 9 add whole-run
+      paths (make unit is 84 to 100 s)"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
