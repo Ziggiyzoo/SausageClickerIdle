@@ -74,6 +74,26 @@ context: []
 
 ## Review Triage Log
 
+Three independent reviewers ran (Blind Hunter, Edge Case Hunter, Verification Gap; general-purpose, sonnet, effort high). Verdicts are mine; reviewers' severities were disregarded.
+
+| # | Finding (source) | Verdict | Route and evidence |
+|---|---|---|---|
+| 1 | Shape test blind to inner shape of `win`, `conquered`, `beforeYouGo`, `boundaries` (VG, BH, EC) | medium | defer: needs a richer fixture; folded into the existing 7.3 deferred entry (`owner: unassigned`) |
+| 2 | `deepFreeze` freezes the caller's payload through a loose input schema (VG, BH, EC) | medium | patch: freeze a `structuredClone`; test "does not freeze the caller payload" fails without it |
+| 3 | Message claims "no library text" but adds valibot's message and a key path (BH) | low | patch: comment and architecture reworded; the text is shown as text only (Story 7.4 owns rendering) |
+| 4 | Retrying a half-finished backup shift drops the oldest backup (EC) | medium | patch: `shiftDown` skips when backups 1 and 2 hold one text; test fails without it |
+| 5 | A write failure blocks a good save (BH, EC) | medium | not patched: the chosen policy (owner-to-confirm 2 on the PR); retry after a failed load is tested |
+| 6 | A step's input check throws a raw error (EC) | low | patch: `decode` types it as `migration`; test added |
+| 7 | `from` NaN skips the loop (EC) | low | patch: `Number.isInteger` guard; direct callers only (the envelope schema already requires an integer) |
+| 8 | `MAP_FIELDS` hand-kept; released fixture not enforced frozen (BH) | low | defer: noted in the 7.3 deferred entry |
+| 9 | SCHEMA_VERSION comment and architecture 9.3 snippet stale (BH) | low | patch |
+| 10 | Missing store tests: damaged backup 1, retry after a failed load (BH) | low | patch: two tests added |
+| 11 | Fifth positional `createCore` parameter, dead `'migration'` reason, duplicated newer-version check (BH, EC) | low | rejected: the parameter follows `extraHandlers`' pattern; the reason is noted in the 7.4 entry; the second check guards direct callers |
+| 12 | Last step's output rejected by the reader is `invalid`, not `migration` (EC) | low | rejected: the reader's message names the field, which is the more useful cause |
+| 13 | `spend` order claim; script when the directory is absent (EC) | low | comment corrected; the directory is committed, so no guard |
+| 14 | Real chain is empty, so AC 1 and 3 are vacuous for a real step (EC) | n/a | reported to the owner, not a defect |
+| 15 | Fixture compared by shape, not bytes; "produced by a script" (BH) | low | rejected: byte equality would force frozen fixtures to change with the economy |
+
 ## Verification
 
 **Commands:**

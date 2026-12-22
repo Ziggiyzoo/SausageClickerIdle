@@ -44,6 +44,7 @@ export const migratePayload = (chain: MigrationChain, from: number, payload: unk
       `This save was made by a newer version of the game (save format ${from}; this build reads up to ${chain.current}).`,
     )
   }
+  if (!Number.isInteger(from)) throw new SaveError('migration', 'This save has no usable format number.')
   let value = payload
   for (let n = from; n < chain.current; n++) {
     const step = chain.steps[n] as Migration | undefined

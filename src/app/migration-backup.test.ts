@@ -136,6 +136,17 @@ describe('a migrated current is kept first (AC 5)', () => {
     expect(storage.dump()[KEYS[2]]).toBe(OLDER)
   })
 
+  it('does not push an older backup out when a half-finished shift is retried', async () => {
+    const OLDEST2 = text(v1, 3, -90 * MINUTE)
+    const storage = await seeded({ [KEYS[0]]: RAW, [KEYS[1]]: OLDER, [KEYS[2]]: OLDEST, [KEYS[3]]: OLDEST2 })
+    storage.failAfter(2)
+    expect((await storeOver(storage, v2).load()).kind).toBe('failed')
+    storage.failAfter(undefined)
+    loadedOf(await storeOver(storage, v2).load())
+    const keys = storage.dump()
+    expect([keys[KEYS[1]], keys[KEYS[2]], keys[KEYS[3]]]).toEqual([RAW, OLDER, OLDEST])
+  })
+
   // Storage that dies after n writes: current is never among them, and every key left is a whole valid save.
   it.each([0, 1, 2, 3])('after %i writes of storage, current is as it was and every key still loads', async (n) => {
     const storage = await seeded({ [KEYS[0]]: RAW, [KEYS[1]]: OLDER, [KEYS[2]]: OLDEST })

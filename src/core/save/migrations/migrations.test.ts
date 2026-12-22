@@ -131,6 +131,10 @@ describe('the synthetic chain v0, v1, v2 (AC 2)', () => {
     expect(error.message).toMatch(/format 1/)
   })
 
+  it('refuses a version that is not a whole number', () => {
+    expect(failure(() => migratePayload(syntheticChain(), Number.NaN, {})).code).toBe('migration')
+  })
+
   it('refuses a payload from a newer version than the chain ends at', () => {
     const error = failure(() => migratePayload(syntheticChain(), 3, {}))
     expect(error.code).toBe('newer-version')

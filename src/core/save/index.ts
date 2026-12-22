@@ -143,7 +143,15 @@ export const createSave = (
     }
     // The checksum above covers the payload as it was saved; the chain then brings it to the current version, and the
     // current reader checks the result as strictly as a save written today.
-    const saved = readPayload(migratePayload(chain, e.schemaVersion, e.payload))
+    let migrated: unknown
+    try {
+      migrated = migratePayload(chain, e.schemaVersion, e.payload)
+    } catch (error) {
+      // A step's input schema can throw too (a custom check); the player sees a typed refusal, never the raw error.
+      if (error instanceof SaveError) throw error
+      throw new SaveError('migration', 'This save could not be upgraded to this version of the game.')
+    }
+    const saved = readPayload(migrated)
     let state: GameState
     try {
       state = deps.finish(

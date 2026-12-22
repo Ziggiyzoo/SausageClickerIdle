@@ -18,7 +18,7 @@ const advance = (core: Core, from: GameState, seconds: number): GameState => {
   return s
 }
 
-// Buys what it can afford, the dearest item first, as a player with money to spend does. A refused buy returns the
+// Buys what it can afford, the last item in the config first (the items run from cheap to dear). A refused buy returns the
 // state it was given.
 const spend = (core: Core, from: GameState): GameState => {
   let s = from

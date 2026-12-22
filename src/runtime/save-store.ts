@@ -163,6 +163,9 @@ export const createSaveStore = ({
     const shiftDown = () => {
       const [, b1, b2] = slots
       if (b1 === null) return
+      // Two backups with one text (a shift that stopped half way and was retried) need no shift: it would only push the
+      // older, different backup out for a copy.
+      if (b2 !== null && b2.text === b1.text) return
       if (b2 !== null) put(3, b2)
       put(2, b1)
     }

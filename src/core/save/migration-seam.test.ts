@@ -85,6 +85,23 @@ describe('an older save (AC 1)', () => {
     expect(error.code).toBe('migration')
   })
 
+  it('turns a throwing input check into a typed error as well', () => {
+    const odd = coreWith({
+      current: 2,
+      steps: {
+        1: migration(
+          v.custom(() => {
+            throw new Error('internal detail')
+          }),
+          (old) => old,
+        ),
+      },
+    })
+    const error = failure(() => odd.save.decode(v1Text))
+    expect(error.code).toBe('migration')
+    expect(error.message).not.toMatch(/internal detail/)
+  })
+
   it('turns a throwing step into a typed error, with no stack in the message', () => {
     const broken = coreWith({
       current: 2,
