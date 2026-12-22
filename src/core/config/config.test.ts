@@ -196,6 +196,9 @@ describe('range classes', () => {
     ['MAX_BOUNDARIES_PER_STEP', 1.5],
     ['PUBLISH_MS', -1],
     ['BACKGROUND_MAX_GAP_SECONDS', 0],
+    ['WELCOME_BACK_MIN_SECONDS', -1],
+    ['CLOCK_JUMP_MAX_DAYS', 0],
+    ['CLOCK_JUMP_MAX_DAYS', -365],
     ['CLICK_CAP', 0],
     ['CLICK_BURST', 0.5],
     ['COUNTER_STRENGTH_BASE', 0],
@@ -300,6 +303,29 @@ describe('structure rules', () => {
     const c = tinyConfig()
     c.items[0]!.baseCost = 0
     expect(failure(c).path).toBe('items.0.baseCost')
+  })
+})
+
+describe('clock guard keys', () => {
+  const withBalance = (patch: Record<string, number>) => {
+    const c = tinyConfig()
+    return { ...c, balance: { ...c.balance, ...patch } }
+  }
+
+  it('rejects a jump bound shorter than the away limit, which would make every absence a bad clock', () => {
+    // 1 day is 86400 s, so a 100000 s away limit can never be reached.
+    const c = withBalance({ BACKGROUND_MAX_GAP_SECONDS: 100_000, CLOCK_JUMP_MAX_DAYS: 1 })
+    expect(failure(c).path).toBe('balance.CLOCK_JUMP_MAX_DAYS')
+  })
+
+  it('accepts a jump bound just above the away limit', () => {
+    expect(() => createCore(withBalance({ BACKGROUND_MAX_GAP_SECONDS: 86_399, CLOCK_JUMP_MAX_DAYS: 1 }))).not.toThrow()
+  })
+
+  it('rejects a jump bound a century or more ahead, which would defeat the bound', () => {
+    expect(failure(withBalance({ CLOCK_JUMP_MAX_DAYS: 1e9 })).path).toBe('balance.CLOCK_JUMP_MAX_DAYS')
+    expect(() => createCore(withBalance({ CLOCK_JUMP_MAX_DAYS: 36_500 }))).not.toThrow()
+    expect(failure(withBalance({ CLOCK_JUMP_MAX_DAYS: 36_501 })).path).toBe('balance.CLOCK_JUMP_MAX_DAYS')
   })
 })
 
@@ -548,7 +574,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('8d7cc9066be00222')
+    expect(configHash(tinyConfig())).toBe('16272298f2eb898f')
   })
 
   it('changes when any value changes', () => {

@@ -99,6 +99,15 @@ describe('web lifecycle', () => {
     expect(pageHide).toHaveBeenCalledTimes(1)
   })
 
+  it('reads the current visibility from the document, for a game that starts in a background tab', () => {
+    const doc = makeTarget()
+    const lifecycle = createWebLifecycle({ document: doc, window: makeTarget() })
+    doc.visibilityState = 'hidden'
+    expect(lifecycle.isHidden()).toBe(true)
+    doc.visibilityState = 'visible'
+    expect(lifecycle.isHidden()).toBe(false)
+  })
+
   it('stops calling after unsubscribe and removes its listener', () => {
     const doc = makeTarget()
     const win = makeTarget()
@@ -215,6 +224,7 @@ describe('web adapter construction guards', () => {
     const lifecycle = createWebLifecycle({ document: undefined, window: undefined } as never)
     expect(() => lifecycle.onHidden(() => undefined)).toThrow(/document and window/)
     expect(() => lifecycle.onPageHide(() => undefined)).toThrow(/document and window/)
+    expect(() => lifecycle.isHidden()).toThrow(/document and window/)
   })
 })
 

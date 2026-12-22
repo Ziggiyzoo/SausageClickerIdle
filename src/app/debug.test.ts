@@ -74,14 +74,45 @@ describe('runtime debug hooks', () => {
     expect(toNumber(state.cash)).toBeCloseTo(cash + toNumber(derived.incomePerSecond) * 100, 3)
   })
 
-  it('skip refuses negative, NaN and infinite seconds and an unavailable offline mode', () => {
+  it('skip refuses negative, NaN and infinite seconds, in either mode', () => {
     const { runtime } = setup()
     const hooks = hooksOf(runtime)
     for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY]) {
       expect(() => hooks.skip(bad)).toThrow(RangeError)
     }
-    expect(() => hooks.skip(1, 'offline')).toThrow(/Epic 6/)
+    for (const bad of [-1, Number.NaN, Number.POSITIVE_INFINITY, MAX_DEBUG_SKIP_SECONDS + 1])
+      expect(() => hooks.skip(bad, 'offline')).toThrow(RangeError)
     expect(runtime.getSnapshot().state.debugUsed).toBe(false)
+  })
+
+  it('skip offline goes through settleOffline: Cash at the offline rate, sim time untouched, debugUsed set (Story 6.2)', () => {
+    const { runtime } = setup()
+    hooksOf(runtime).setLevel('bun-tray', 5)
+    const before = runtime.getSnapshot()
+    const expected = core.settleOffline(before.state, 3600)
+    hooksOf(runtime).skip(3600, 'offline')
+    const after = runtime.getSnapshot().state
+    expect(toNumber(after.cash)).toBeCloseTo(toNumber(expected.state.cash), 6)
+    expect(toNumber(after.cash)).toBeGreaterThan(toNumber(before.state.cash))
+    expect(after.time).toBe(before.state.time)
+    expect(after.arrivedAt).toBe(expected.state.arrivedAt)
+    expect(after.debugUsed).toBe(true)
+  })
+
+  it('skip offline offers the welcome-back summary like a real absence', () => {
+    const { runtime } = setup()
+    const offered: unknown[] = []
+    runtime.onWelcomeBack((summary) => offered.push(summary))
+    hooksOf(runtime).skip(3600, 'offline')
+    expect(offered).toHaveLength(1)
+    expect(offered[0]).toMatchObject({ awaySeconds: 3600, creditedSeconds: 3600 })
+  })
+
+  it('skip offline does not move highWater: it simulates an absence, it is not one', () => {
+    const { runtime } = setup()
+    const before = runtime.getHighWater()
+    hooksOf(runtime).skip(3600, 'offline')
+    expect(runtime.getHighWater()).toBe(before)
   })
 
   it('grantCash adds to cash and sets debugUsed', () => {

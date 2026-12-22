@@ -83,6 +83,8 @@ const LOOP_KEYS = [
   'PUBLISH_MS',
   'BACKGROUND_MAX_GAP_SECONDS',
   'MAX_BOUNDARIES_PER_STEP',
+  'WELCOME_BACK_MIN_SECONDS',
+  'CLOCK_JUMP_MAX_DAYS',
 ]
 
 // Matches a balance key assigned a number, outside line comments.
@@ -110,6 +112,11 @@ describe('shipped data', () => {
     expect(Object.keys(config.balance).sort()).toEqual(
       [...GDD_KEYS, ...LOOP_KEYS, 'GRILL_MASTER_BASE_COST', 'CLICK_BURST'].sort(),
     )
+  })
+
+  it('ships the wake-up keys at the architecture defaults (7.2, 8.3)', () => {
+    expect(config.balance.WELCOME_BACK_MIN_SECONDS).toBe(60)
+    expect(config.balance.CLOCK_JUMP_MAX_DAYS).toBe(365)
   })
 
   it('ships the harness target keys at their confirmed values', () => {

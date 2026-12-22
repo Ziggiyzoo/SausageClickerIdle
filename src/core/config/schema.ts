@@ -27,12 +27,17 @@ const id = v.pipe(v.string(), v.regex(/^[a-z0-9]+(-[a-z0-9]+)*$/))
 
 // Which schema each balance key uses is the only place a range rule lives. Keys not named
 // as probabilities or counts are non-negative rates, costs or multipliers.
+const MAX_CLOCK_JUMP_DAYS = 36_500
+
 const BALANCE_SPEC = {
   // Loop (architecture 6.3)
   TICK_MS: count,
   MAX_STEPS_PER_FRAME: count,
   PUBLISH_MS: count,
   BACKGROUND_MAX_GAP_SECONDS: count,
+  // Wake-up and clock guard
+  WELCOME_BACK_MIN_SECONDS: nonNeg,
+  CLOCK_JUMP_MAX_DAYS: positive,
   MAX_BOUNDARIES_PER_STEP: count,
   // Clicks and items
   CLICK_CAP: positive,
@@ -384,6 +389,13 @@ export const ConfigSchema = v.pipe(
       'INCOME_CURVE_FIRST_PURCHASE_S',
       'must not exceed INCOME_CURVE_HORIZON_S',
     )
+    relation(
+      b.CLOCK_JUMP_MAX_DAYS * 86_400 > b.BACKGROUND_MAX_GAP_SECONDS,
+      'CLOCK_JUMP_MAX_DAYS',
+      'must be longer than BACKGROUND_MAX_GAP_SECONDS, or every absence would read as a bad clock',
+    )
+    // A century is the bound on a bound: a huge value would let any clock edit through (architecture 8.3).
+    relation(b.CLOCK_JUMP_MAX_DAYS <= MAX_CLOCK_JUMP_DAYS, 'CLOCK_JUMP_MAX_DAYS', 'must not exceed 36500 days')
     regions.forEach((region, r) => {
       region.itemIds.forEach((itemId, i) => {
         if (known.has(itemId)) return

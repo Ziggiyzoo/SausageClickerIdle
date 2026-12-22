@@ -26,5 +26,9 @@ export const createWebLifecycle = (
     onHidden: (cb) => onVisibility('hidden', cb),
     onVisible: (cb) => onVisibility('visible', cb),
     onPageHide: (cb) => listen(deps.window, 'pagehide', cb),
+    isHidden: () => {
+      if (deps.document === undefined) throw new Error('web lifecycle needs document and window')
+      return deps.document.visibilityState === 'hidden'
+    },
   }
 }

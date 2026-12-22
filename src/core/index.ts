@@ -7,6 +7,7 @@ import { createFranchise } from './state/franchise.ts'
 import type { DeriveHooks } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
 import { createSettle } from './offline/settle.ts'
+import { createClockGuard } from './offline/guard.ts'
 import { createMilestones } from './state/milestone.ts'
 import { initialState } from './state/state.ts'
 import { createStep } from './state/step.ts'
@@ -29,6 +30,7 @@ export {
 export type { BalanceConfig, GameConfig } from './config/index.ts'
 
 export type { OfflineSummary } from './offline/settle.ts'
+export type { WallReading } from './offline/guard.ts'
 export { MAX_BATCH } from './state/apply.ts'
 export { SECONDS_PER_MINUTE } from './state/franchise.ts'
 export type { Action, ApplyResult } from './state/apply.ts'
@@ -82,6 +84,7 @@ export type Core = {
   readonly checkWin: (state: GameState) => GameState
   // `awaySeconds` has already passed the clock guard.
   readonly settleOffline: ReturnType<typeof createSettle>
+  readonly clockGuard: ReturnType<typeof createClockGuard>
 }
 
 // Validates once; an invalid config is a boot failure, never a silent default (architecture 6.5).
@@ -118,6 +121,7 @@ export const createCore = (
     dominance,
     checkWin: (state: GameState) => winCheck(state, { entitlements: new Set() }),
     settleOffline: createSettle(config, derive, rival),
+    clockGuard: createClockGuard(config),
   })
 }
 
