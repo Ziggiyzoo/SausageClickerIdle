@@ -952,3 +952,11 @@ Recorded 2026-12-16, from the owner.
   summary: PR #60 answers recommended and not yet built (owner "all recommended", 2026-12-22): subtract monotonic seconds stepped since `highWater` last moved from the wall gap (finding 1); settle the monotonic gap as away when the wall gap is 0 and it exceeds `BACKGROUND_MAX_GAP_SECONDS`, after measuring `performance.now` through sleep on the target browsers (finding 2, Q1); adopt a far-future reading without credit in production (build item 2). The three clock-guard entries of Story 6.2 above (the load path's `highWater`, the permanent far-future bound, the set-back double count) stay open until a story builds them.
   evidence: Fix list "Not applied" item 8 (gds-game-architecture 8.3, before Story 7.2).
   owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
+  summary: An absence that earns no Cash but earns Shares, or loses share, shows no welcome-back summary, because `settle` records one only when `cashEarned` is above 0. PR #61 Q3 recommended skipping the record when nothing was earned; a shares-only gain goes slightly beyond that. The Epic 10 welcome-back screen should decide whether such an absence is worth a summary.
+  evidence: Post-epic 6 review finding 3 and question 2; `settle.ts` zero-cash rule.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
+  summary: `derive` checks the boost fraction only when its memo misses, and a pre-6.4 save whose `beforeYouGo` is undefined (not null) reaches it as a `TypeError`, not a `StateError`. The loader must treat a missing `beforeYouGo` as no boost; add it to the Story 7.2 `normalizeLoaded` entry above.
+  evidence: Post-epic 6 review finding 12; `derive.ts` fraction check.
+  owner: story 7.2
