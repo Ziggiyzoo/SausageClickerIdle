@@ -1175,3 +1175,7 @@ Recorded 2026-12-16, from the owner.
   summary: Number format choices the documents left open, taken as the simplest reading and to be confirmed: trailing zeros dropped above 1e6 in Named and Scientific (`1 million`, not `1.00 million`) while Logarithmic keeps two decimals; negatives print `-` before the magnitude's text (`-e6.17` in Logarithmic); a nonzero value under 0.01 reads `0`; the 100 unit names (Conway-Wechsler with `quindecillion`, `sexdecillion`, `novemdecillion` as the dictionary spells them; the others from the systematic rule, for example `tresvigintillion`).
   evidence: Story 7.5 spec Design Notes; OD4 states only the two-decimal, grouping, truncation and zero rules.
   owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
+  summary: Story 7.5 review questions the documents leave open (owner-to-confirm, all low): Logarithmic truncates, so `1.23e45` reads `e45.08` while the seed and GDD example says `e45.09` (OD4 c wins); a value within 1e-11 above a hundredth boundary reads one hundredth low (about 297 doubles); a saturated Infinity reads `1e9000000000000000` (Epic 10 may choose friendlier text; unreachable in play); typed decimals stored just under the true value can read one hundredth low (`fromString('0.57')` reads `0.56`); Logarithmic keeps `e6.00` while Named and Scientific drop trailing zeros.
+  evidence: Story 7.5 review report and resolve-and-fix notes, PR 76.
+  owner: owner decision

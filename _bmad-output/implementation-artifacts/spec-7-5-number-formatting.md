@@ -5,7 +5,7 @@ created: '2026-12-22'
 baseline_commit: '64e6acd11e01f060ee0fd557f854780d2fbe755b'
 status: 'in-review'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -42,7 +42,7 @@ context: []
 
 ## Code Map
 
-- New `src/ui/format/format.ts`: `NumberFormat` (`'named' | 'scientific' | 'logarithmic'`), `FormatSettings`, `format`, `NAMES` (the 100 names), `suffixFor`. Reads a value through `encodeBig` (exact, normalised mantissa digits and exponent) and `isFinite` from `core/big/index.ts`; nothing else of the library.
+- New `src/ui/format/format.ts`: `NumberFormat` (`'named' | 'scientific' | 'logarithmic'`), `FormatSettings`, `format`, `NAMES` (the 100 names), `unitName`. Reads a value through `encodeBig` (exact, normalised mantissa digits and exponent) and `isFinite` from `core/big/index.ts`; nothing else of the library.
 - New `src/ui/format/index.ts` re-exports. New `src/ui/format/format.test.ts` (table, names, truncation) and `src/ui/format/format.property.test.ts` (fast-check).
 - Not changed: `src/core/**`, `src/data/**`, the shell. The shell prints no `Big` today (`ExportSave`, `ImportSave` show dates and place names).
 - Docs: architecture "As built (Story 7.5)" beside the `ui/format` line, epics.md 7.5, `deferred-work.md`, `sprint-status.yaml`.
@@ -64,14 +64,16 @@ context: []
 ## Implementation Notes
 
 - Built as specced in `src/ui/format/format.ts` (`format`, `NAMES`, `unitName`, `NumberFormat`, `FormatSettings`) and `index.ts`. The test commit carried a throwing stub so the table failed on assertions; the implementation commit replaced it.
-- Truncation is on the digit string from `encodeBig`. Logarithmic's float log10 can land above a hundredth boundary (review finding: 61 of 891 probed mantissas), so the cut subtracts 1e-9 hundredths before `Math.floor`; the text then never reads above the true log, and may read one hundredth low within 1e-11 of a boundary.
-- Review patches: an overflowed `Big` (exponent past the library limit) reads `NaN` instead of throwing; an unknown `numberFormat` at runtime reads as Named (Story 7.6 will read it from storage); the Named names 21 to 99 are checked against an independent Conway-Wechsler build in the test; the purity test also reads `index.ts` and strips trailing comments.
+- Truncation is on the digit string from `encodeBig`. Logarithmic's float log10 can land above a hundredth boundary (review finding: 61 of 891 probed mantissas), so the cut subtracts 1e-9 hundredths before `Math.floor`; the text then never reads above the true log, and reads one hundredth low for a value within 1e-11 above a boundary (`1.0232929922807543e45` reads `e45.00`, true 45.01000000000000717; about 297 doubles).
+- Review patches: a `Big` past the library's exponent limit no longer throws: overflow (not representable) reads `NaN`, a nonzero underflow reads `0`, and only `RangeError` is caught; a saturated Infinity is the same value as the largest finite `Big` (`1e9000000000000000`) and its text is pinned and owner-to-confirm; an unknown `numberFormat` at runtime reads as Named (Story 7.6 will read it from storage); the Named names 21 to 99 are checked against an independent Conway-Wechsler build in the test; the purity test also reads `index.ts` and strips trailing comments.
 - The shell and debug panel print no `Big`, so nothing is wired. Story 7.6 supplies the setting, Epic 10 the screens (deferred-work entries `owner: story 7.6` and `owner: epic 10`).
 - The purity test reads `format.ts` with comment lines removed, so a comment may name what the file avoids.
 - Mutation checks run (each failed the suite): log rounding, three decimals, ceil for the group, no upper-case letters, `-0`, a `Date` call.
 - Names are Conway-Wechsler with three dictionary spellings; the owner-to-confirm list is in Design Notes and in `deferred-work.md` (`owner: owner decision`).
 
 ## Spec Change Log
+
+- 2026-12-22 (resolve and fix): no change to the frozen block. Its Intent says Named "uses full lowercase words" but `Aa` to `Zz` are not lowercase words; epics.md Story 7.5 carries the OD4 wording and the Approach follows OD4 (a), so this is recorded, not renegotiated. Owner-to-confirm in the PR.
 
 ## Review Triage Log
 
@@ -86,7 +88,7 @@ Three independent reviewers ran (Blind Hunter, Edge Case Hunter, Verification Ga
 | 5 | Only 36 of 100 names pinned (BH, VG) | medium | patch: test builds 21 to 99 independently; two typo mutants now fail (VG's four survivors included) |
 | 6 | Code Map says `suffixFor` (BH, EC) | low | patch: `unitName` |
 | 7 | AC "never below by 1%" is false below 1e6 (EC) | medium | patch: AC reworded; the matrix rows already showed it (0.125 reads 0.12) |
-| 8 | Infinity prints `1e9000000000000000`; no test (BH, EC, VG) | low | reject: the library saturates at its limit, no game path reaches it; the overflow case is pinned |
+| 8 | Infinity prints `1e9000000000000000`; no test (BH, EC, VG) | low | reopened by the second review: the saturated value equals the largest finite `Big`, so no NaN rule can separate them; the text is pinned by a test and listed owner-to-confirm |
 | 9 | Purity test: trailing comments, multi-line imports, `index.ts`, `globalThis` (BH) | low | patch: all four |
 | 10 | Negative property stops at 1e400 (BH) | low | patch: to 1e4500 |
 | 11 | epics.md says "full lowercase words" but `Aa` to `Zz` are not (BH) | low | patch: wording |
@@ -94,6 +96,8 @@ Three independent reviewers ran (Blind Hunter, Edge Case Hunter, Verification Ga
 | 13 | Accessibility of `1.23e45` read aloud has no check (BH) | low | defer: already `owner: epic 10`; a PR checklist line records it |
 | 14 | Logs: Spec Change Log empty; mutations not reproducible; Verification lists e2e (BH) | low | reject: no loopback happened; e2e is required by the owner for src/ui |
 | 15 | A `make unit` run failed the logarithmic order property: "expected 4500 to be less than or equal to 4499.99" (mine, after widening exponents to 4500) | test fault, not a format bug | the test sorted by the float log; `4499 + log10(9.999999999999998)` and `4500 + log10(1)` are both 4500 in a double, so the pair was ordered the wrong way round. Reproduced with those two inputs; the test now orders by exponent then mantissa; 8 reruns pass. Recorded because the counterexample was a real one |
+
+Second review (four reviewers: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor): no acceptance criterion violated; 23 findings, 15 patched in the resolve-and-fix commit (float-product and purity mutants now fail; underflow reads `0`; suffix boundaries n=1 to 100 tested through `format` against an independent name build; exact digit-string oracle; near-boundary rows; comment and doc fixes), 2 dismissed with a note (the unknown-format test name, `fromString('0.57')` reads `0.56` because the library stores it just under), the rest information.
 
 ## Design Notes
 
