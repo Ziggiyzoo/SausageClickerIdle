@@ -117,7 +117,7 @@ describe('the synthetic chain v0, v1, v2 (AC 2)', () => {
   })
 
   it('refuses a version with no step to carry it on', () => {
-    const { 1: _gone, ...steps } = syntheticChain().steps
+    const steps = { 0: syntheticChain().steps[0]! }
     const error = failure(() => migratePayload({ current: 2, steps }, 0, readSynthetic(0)))
     expect(error.code).toBe('migration')
     expect(error.message).toMatch(/format 1/)

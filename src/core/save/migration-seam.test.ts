@@ -64,10 +64,7 @@ describe('an older save (AC 1)', () => {
 
   it('validates what the chain returns against the current schema, with no default set at the read site', () => {
     const dropsAField = coreWith(
-      bumpChain((old) => {
-        const { debugUsed: _debugUsed, ...rest } = old
-        return rest
-      }),
+      bumpChain((old) => Object.fromEntries(Object.entries(old).filter(([key]) => key !== 'debugUsed'))),
     )
     const error = failure(() => dropsAField.save.decode(v1Text))
     expect(error.code).toBe('invalid')

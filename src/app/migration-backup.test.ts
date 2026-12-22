@@ -125,7 +125,7 @@ describe('a migrated current is kept first (AC 5)', () => {
     const result = await storeOver(storage, v2).load()
     const keys = storage.dump()
     expect(keys[KEYS[0]]).toBe(RAW)
-    for (const key of KEYS) expect(() => v2.save.decode(keys[key]!)).not.toThrow()
+    for (const stored of Object.values(keys)) expect(() => v2.save.decode(stored)).not.toThrow()
     if (n < 3) {
       // The migration is not allowed to go ahead without its backup: the old save stays on disk and the player is told.
       expect(result.kind).toBe('failed')

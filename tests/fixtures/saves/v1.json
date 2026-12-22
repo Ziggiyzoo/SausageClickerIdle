@@ -1,0 +1,45 @@
+{
+  "format": "sausage-clicker-save",
+  "schemaVersion": 1,
+  "gameVersion": "0.0.0",
+  "configHash": "b459f4d74355b996",
+  "savedAt": 1765470000000,
+  "highWater": 1765470000000,
+  "checksum": "crc32:bda3bc02",
+  "payload": {
+    "seed": 20261222,
+    "time": 250,
+    "pending": 0,
+    "cash": "2.51802424101658e1",
+    "shares": "0e0",
+    "sharesEarned": "0e0",
+    "owned": {
+      "bun-tray": 33
+    },
+    "grillMaster": 0,
+    "clicks": 125,
+    "eventsCountered": 0,
+    "region": 0,
+    "location": 0,
+    "arrivedAt": 0,
+    "win": null,
+    "conquered": [],
+    "endOfSlice": false,
+    "dividendLevels": {},
+    "franchiseLevels": {},
+    "dimensionScope": {
+      "nightShift": 0
+    },
+    "minigameReadyAt": 0,
+    "beforeYouGo": null,
+    "boundaries": [],
+    "rng": {
+      "events": [350706826, 2334328326, 1167193105, 2241725434],
+      "customers": [388071472, 594875907, 1501410287, 264270396],
+      "minigame": [463917482, 3227859685, 1628248432, 4087773345],
+      "generation": [2865529577, 963743121, 278949591, 2253956374],
+      "bot": [1799605345, 4080870660, 4151731411, 1454447929]
+    },
+    "debugUsed": false
+  }
+}

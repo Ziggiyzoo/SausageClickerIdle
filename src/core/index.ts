@@ -11,6 +11,7 @@ import { deepFreeze } from './state/freeze.ts'
 import { createSettle } from './offline/settle.ts'
 import { createClockGuard } from './offline/guard.ts'
 import { createSave } from './save/index.ts'
+import type { MigrationChain } from './save/migrations/index.ts'
 import { createBands } from './rewards/bands.ts'
 import { createMilestones } from './state/milestone.ts'
 import { DIMENSION_SCOPE_KEYS, EVENT_BOUNDARY_KINDS, initialDimensionScope, initialState } from './state/state.ts'
@@ -39,6 +40,7 @@ export type { OfflineSummary } from './offline/settle.ts'
 export type { WallReading } from './offline/guard.ts'
 export { SAVE_FORMAT, SCHEMA_VERSION, SaveError } from './save/index.ts'
 export type { LoadedSave, SaveErrorCode, SaveMeta } from './save/index.ts'
+export type { Migration, MigrationChain } from './save/migrations/index.ts'
 export { MAX_BATCH } from './state/apply.ts'
 export { SECONDS_PER_HOUR, SECONDS_PER_MINUTE } from './state/time-units.ts'
 export type { Action, ApplyResult } from './state/apply.ts'
@@ -116,6 +118,8 @@ export const createCore = (
   extraHandlers: Readonly<Record<string, BoundaryHandler>> = {},
   hooks: DeriveHooks = {},
   entitlements: () => ReadonlySet<string> = () => EMPTY_ENTITLEMENTS,
+  // `saveChain` lets a test run a save through a migration before the game has a second schema version.
+  saveChain?: MigrationChain,
 ): Core => {
   const config = deepFreeze(validateConfig(input))
   // A caller's counterStrength hook multiplies on top of Sharper Tongs.
@@ -173,6 +177,7 @@ export const createCore = (
     // A restored state has no running event, so its share may differ from the one it was saved with: the win check
     // records a win the save lacks, as `step` would have (Epic 4 retro F14).
     finish: (state) => winCheck(normalizeLoaded(state), context()),
+    ...(saveChain === undefined ? {} : { chain: saveChain }),
   })
   return Object.freeze({
     config,

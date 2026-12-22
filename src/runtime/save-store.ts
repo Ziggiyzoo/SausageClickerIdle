@@ -125,6 +125,16 @@ export const createSaveStore = ({
     for (const [i, r] of read.entries()) {
       if (r.decoded !== null) {
         const slot = SLOT_NAMES[i]!
+        // Only `current` needs the copy: a backup that migrates is already a copy of its own text. If the copy cannot be
+        // stored the load stops, because the first autosave would write the migrated game over a save that has no
+        // backup, and the old save is still on disk.
+        if (slot === 'current' && r.decoded.meta.schemaVersion < save.schemaVersion) {
+          const kept = await keepBeforeMigration(r.slot!.text, r.slot!.savedAt)
+          if (!kept.ok) {
+            const message = 'This save needs to be upgraded, but a copy of it could not be stored first.'
+            return { kind: 'failed', failures: [{ slot, code: 'storage', message }] }
+          }
+        }
         return {
           kind: 'loaded',
           slot,
@@ -141,38 +151,29 @@ export const createSaveStore = ({
     return read.some((r) => r.present) ? { kind: 'failed', failures } : { kind: 'empty' }
   }
 
-  const issue = (state: GameState, meta: WriteMeta): Promise<WriteOutcome> => {
-    const text = save.encode(state, { gameVersion, savedAt: meta.savedAt, highWater: meta.highWater })
-    // Only text that loads is written: a bad `current` would cost the player the run, and a bad backup the way back.
-    save.decode(text)
-    const fresh: Slot = { text, savedAt: meta.savedAt }
-    const [current, b1, b2] = slots
+  // A batch of writes against the picture of the slots: `put` records a write and what the slot will hold, `shiftDown`
+  // moves down only what is displaced, and only text that decodes, so a damaged slot is never copied over a good one.
+  const plan = () => {
     const next: (Slot | null)[] = [...slots]
     const writes: [string, string][] = []
     const put = (index: number, slot: Slot) => {
       writes.push([KEYS[index]!, slot.text])
       next[index] = slot
     }
-    // Moves down only what is displaced, and only text that decodes, so a damaged slot is never copied over a good one.
     const shiftDown = () => {
+      const [, b1, b2] = slots
       if (b1 === null) return
       if (b2 !== null) put(3, b2)
       put(2, b1)
     }
-    if (meta.force === true) {
-      // The new save is the backup too, so the state a Move on or an import replaces can be restored exactly.
-      shiftDown()
-      put(1, fresh)
-    } else if (current !== null && (b1 === null || Math.abs(current.savedAt - b1.savedAt) >= BACKUP_MIN_INTERVAL_MS)) {
-      // Current is a full interval from backup 1, in either direction (a clock set back must not freeze the backups).
-      shiftDown()
-      put(1, current)
-    }
-    put(0, fresh)
+    return { next, writes, put, shiftDown }
+  }
+
+  // Each write is a whole valid envelope to one key and the backups go first, so however far this gets, a load finds a
+  // valid current or backup. Not awaited in turn: a pagehide handler cannot wait, and a store that has stored a write
+  // before it returns (architecture 5.2) keeps the order.
+  const send = (next: (Slot | null)[], writes: readonly (readonly [string, string])[]): Promise<WriteOutcome> => {
     slots = next
-    // Each write is a whole valid envelope to one key and the backups go first, so however far this gets, a load finds a
-    // valid current or backup. Not awaited in turn: a pagehide handler cannot wait, and a store that has stored a write
-    // before it returns (architecture 5.2) keeps the order.
     issued++
     const results = writes.map(([key, value]) => {
       // The port returns a promise, but an adapter that throws instead must not leave the picture above unchecked.
@@ -192,6 +193,38 @@ export const createSaveStore = ({
       if (failedKeys.length > 0) stale = true
       return { ok: failedKeys.length === 0, failedKeys }
     })
+  }
+
+  const issue = (state: GameState, meta: WriteMeta): Promise<WriteOutcome> => {
+    const text = save.encode(state, { gameVersion, savedAt: meta.savedAt, highWater: meta.highWater })
+    // Only text that loads is written: a bad `current` would cost the player the run, and a bad backup the way back.
+    save.decode(text)
+    const fresh: Slot = { text, savedAt: meta.savedAt }
+    const [current, b1] = slots
+    const { next, writes, put, shiftDown } = plan()
+    if (meta.force === true) {
+      // The new save is the backup too, so the state a Move on or an import replaces can be restored exactly.
+      shiftDown()
+      put(1, fresh)
+    } else if (current !== null && (b1 === null || Math.abs(current.savedAt - b1.savedAt) >= BACKUP_MIN_INTERVAL_MS)) {
+      // Current is a full interval from backup 1, in either direction (a clock set back must not freeze the backups).
+      shiftDown()
+      put(1, current)
+    }
+    put(0, fresh)
+    return send(next, writes)
+  }
+
+  // The forced rotation before a migration (architecture 9.3): the text of `current` as it is on disk goes to backup 1,
+  // so a migration that damages the player's progress can be undone. It cannot be `write`, which saves a new state and
+  // runs only with a runtime: a migration runs on load, before there is one. `current` is not touched.
+  const keepBeforeMigration = (raw: string, savedAt: number): Promise<WriteOutcome> => {
+    // Already there, as after a reload before the first autosave: backups must not fill with copies of one save.
+    if (slots[1]?.text === raw) return Promise.resolve({ ok: true, failedKeys: [] })
+    const { next, writes, put, shiftDown } = plan()
+    shiftDown()
+    put(1, { text: raw, savedAt })
+    return send(next, writes)
   }
 
   const write = (state: GameState, meta: WriteMeta): Promise<WriteOutcome> => {

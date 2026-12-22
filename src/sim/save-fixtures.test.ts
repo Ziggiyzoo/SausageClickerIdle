@@ -75,7 +75,7 @@ describe('a payload shape change needs a migration and a new fixture (AC 4)', ()
 
   it('fails for a field the code has gained, lost or retyped since the fixture was made', () => {
     const base = fresh()
-    const { clicks: _lost, ...lost } = base
+    const lost = Object.fromEntries(Object.entries(base).filter(([key]) => key !== 'clicks'))
     for (const changed of [{ ...base, extra: 0 }, lost, { ...base, clicks: 'many' }, { ...base, dimensionScope: {} }]) {
       expect(sameShape(shapeOf(committed()), shapeOf(changed))).toBe(false)
     }
