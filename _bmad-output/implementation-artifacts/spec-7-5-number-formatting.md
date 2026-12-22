@@ -3,7 +3,7 @@ title: 'Story 7.5: Number formatting'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: '64e6acd11e01f060ee0fd557f854780d2fbe755b'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 1
 context: []
