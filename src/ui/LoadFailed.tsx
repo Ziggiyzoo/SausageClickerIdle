@@ -11,7 +11,7 @@ export type LoadFailedProps = {
   readonly onCancel: () => void
   // The player's choice, and the only thing that lets a save be written over the damaged keys.
   readonly onNewGame: () => void
-  // Where Story 7.4 puts the import control (owner decision OD3a). Nothing is shown for import until then.
+  // Where the import control goes (owner decision OD3a); the screen shows nothing for import when it is absent.
   readonly importSlot?: ComponentChildren
 }
 

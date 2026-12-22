@@ -38,7 +38,7 @@ export type LoadResult =
 export type WriteMeta = {
   readonly savedAt: number
   readonly highWater: number
-  // A rotation the caller wants before a migration, an import or a Move on: the new save goes to backup 1 as well as to
+  // A rotation the caller wants before an import or a Move on: the new save goes to backup 1 as well as to
   // current, and the older backups shift down.
   readonly force?: boolean
   // For `hidden` and `pagehide`: write at once from what the store believes is stored, even after a failed write. The

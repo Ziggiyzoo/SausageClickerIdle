@@ -9,11 +9,14 @@ import { SaveError } from './error.ts'
 import { SCHEMA_VERSION, migratePayload, migrations } from './migrations/index.ts'
 import type { MigrationChain } from './migrations/index.ts'
 import { createPayloadReader } from './payload.ts'
+import { describeIssue } from './refusal.ts'
+import { EXPORT_PREFIX, toBase64Url, unwrapTransfer } from './transfer.ts'
 
 export { SaveError } from './error.ts'
 export type { SaveErrorCode } from './error.ts'
 
 export { SCHEMA_VERSION } from './migrations/index.ts'
+export { EXPORT_PREFIX } from './transfer.ts'
 
 export const SAVE_FORMAT = 'sausage-clicker-save'
 // Characters (UTF-16 units, `text.length`), not bytes. Text over this is refused before it is parsed (architecture 9.4:
@@ -34,9 +37,15 @@ export type LoadedSave = {
 }
 
 const time = v.pipe(v.number(), v.finite(), v.minValue(0))
+// Both strings come back in `meta` and reach a screen, so they are restricted to what this game writes (a version such as
+// `0.1.0` or `1.2.3-rc.1+build5`, a hex hash) and never carry markup, spaces or control characters (ASVS 1.5.2). The
+// message says what is allowed and does not echo the value.
 const metaSchema = {
-  gameVersion: v.pipe(v.string(), v.minLength(1), v.maxLength(64)),
-  configHash: v.pipe(v.string(), v.maxLength(64)),
+  gameVersion: v.pipe(
+    v.string(),
+    v.regex(/^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/, 'must be 1 to 64 letters, digits or . _ + -'),
+  ),
+  configHash: v.pipe(v.string(), v.regex(/^[0-9a-f]{1,64}$/, 'must be 1 to 64 lower-case hex digits')),
   savedAt: time,
   highWater: time,
 }
@@ -54,19 +63,14 @@ const envelopeSchema = v.strictObject({
 // Keys that only an attack or a damaged file would carry; no field of the payload is named so (ASVS 2.2.1).
 const FORBIDDEN_KEYS = ['__proto__', 'constructor', 'prototype']
 
-const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}...` : text)
-
-const describe = (issue: v.BaseIssue<unknown>): string => {
-  const path = (issue.path ?? []).map((p) => String(p.key)).join('.')
-  return clip(`${path === '' ? 'the envelope' : path}: ${issue.message}`, 160)
-}
+const describe = (issue: v.BaseIssue<unknown>): string => describeIssue(issue)
 
 // The checksum is over the parsed payload in canonical form, not the raw text: it catches truncation and damaged values,
 // but spelling changes that parse to the same values (key order, `1.0` for `1`, duplicate keys keeping the last) verify.
 const checksumOf = (payload: unknown): string => `crc32:${crc32Hex(canonical(payload))}`
 
 // The save envelope and its reader (architecture 9.1). Pure: no storage, no clock. Storage, backups and autosave are
-// Story 7.2, import and export text 7.4. `finish` is the core's load-time normalizer and win check,
+// Story 7.2; export and import text is Story 7.4 (`exportText`, `importText`). `finish` is the core's load-time normalizer and win check,
 // run last; `boundaryKinds` are the non-event boundary kinds the core has handlers for. `chain` is the migration chain
 // (Story 7.3): the game's own unless a test needs a version the game does not have yet.
 export const createSave = (
@@ -182,5 +186,10 @@ export const createSave = (
     }
   }
 
-  return Object.freeze({ encode, decode, schemaVersion: chain.current })
+  const exportText = (state: GameState, meta: SaveMeta): string =>
+    EXPORT_PREFIX + toBase64Url(new TextEncoder().encode(encode(state, meta)))
+
+  const importText = (input: string): LoadedSave => decode(unwrapTransfer(input, MAX_SAVE_CHARS))
+
+  return Object.freeze({ encode, decode, exportText, importText, schemaVersion: chain.current })
 }

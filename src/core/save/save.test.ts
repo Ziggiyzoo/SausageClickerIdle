@@ -965,7 +965,7 @@ describe('review hardening (Story 7.1 review)', () => {
       invalid((p) => {
         all(p)
         p.conquered.push({ ...p.conquered[0] })
-      }, /Invalid length/)
+      }, /payload\.conquered is outside what this game allows/)
     })
 
     it('allows 10000 boundaries and refuses 10001', () => {

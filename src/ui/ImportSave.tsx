@@ -1,0 +1,152 @@
+// The saved time is shown only as a date and time of day; a savedAt past the largest Date cannot be shown.
+const when = (savedAt: number): string => {
+  const date = new Date(savedAt)
+  return Number.isNaN(date.getTime()) ? 'an unknown time' : date.toLocaleString()
+}
+
+// Plain data: every string here is shown as a text node, never as markup (ASVS 1.5.2, 3.2.2).
+export type ImportPreviewView = {
+  readonly dimension: number
+  readonly region: string
+  readonly location: string
+  readonly savedAt: number
+  readonly gameVersion: string
+}
+
+export type ImportView =
+  // Asking for a save. `error` is what was wrong with the last one, already written for a player.
+  // `text` is what the player last gave, put back in the box.
+  | { readonly stage: 'form'; readonly error: string | null; readonly text?: string }
+  // A valid save is shown and nothing has changed. `replaces` says what a confirmation replaces.
+  | { readonly stage: 'preview'; readonly preview: ImportPreviewView; readonly replaces: 'game' | 'saves' }
+  | { readonly stage: 'working' }
+  // The game was stopped and the imported one could not be stored: only a reload goes on.
+  | { readonly stage: 'stopped'; readonly message: string }
+
+export type ImportSaveProps = {
+  readonly view: ImportView
+  readonly onCheck: (text: string) => void
+  readonly onFile: (file: File) => void
+  readonly onConfirm: () => void
+  readonly onCancel: () => void
+  readonly onReload: () => void
+}
+
+// A module-level function, so Preact calls it when the heading mounts and not again at each redraw: a press on the Copy
+// button beside it redraws the shell and must not pull focus back here.
+const focusOnMount = (element: HTMLElement | null) => element?.focus()
+
+const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
+
+type Readable = { readonly value: string }
+
+// Epic 10 arranges this into the shell (Story 7.4). No hooks: the stage is a prop the caller owns. The same control is the
+// import slot of the all-keys-failed screen.
+export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReload }: ImportSaveProps) {
+  if (view.stage === 'preview') {
+    const { preview } = view
+    return (
+      <section aria-labelledby="import-preview-heading">
+        {/* Focus moves here because the form the player used is gone (WCAG 3.3.6: a step to confirm before it is final). */}
+        <h2 id="import-preview-heading" tabIndex={-1} ref={focusOnMount}>
+          {view.replaces === 'game' ? 'Replace your current game with this save?' : 'Use this save?'}
+        </h2>
+        <dl>
+          <dt>Dimension</dt>
+          <dd>{preview.dimension}</dd>
+          <dt>Location</dt>
+          <dd>
+            {preview.region}, {preview.location}
+          </dd>
+          <dt>Saved</dt>
+          <dd>{when(preview.savedAt)}</dd>
+          <dt>Made by game version</dt>
+          <dd>{preview.gameVersion}</dd>
+        </dl>
+        <p>
+          {view.replaces === 'game'
+            ? 'This replaces your current game. A copy of your current game is kept as backup 1 first.'
+            : 'This replaces the saves listed above: the current save at once, and any older backups as the game saves later. There is no current game to keep.'}
+        </p>
+        <button type="button" onClick={onConfirm} style={buttonStyle}>
+          Replace my game with this save
+        </button>{' '}
+        <button type="button" onClick={onCancel} style={buttonStyle}>
+          No, keep my game
+        </button>
+      </section>
+    )
+  }
+  if (view.stage === 'working') {
+    return (
+      <section aria-labelledby="import-heading">
+        <h2 id="import-heading">Import a save</h2>
+        <p role="status">Importing your save. Please wait.</p>
+      </section>
+    )
+  }
+  if (view.stage === 'stopped') {
+    return (
+      <section aria-labelledby="import-heading">
+        <h2 id="import-heading">Import a save</h2>
+        <p role="alert">{view.message}</p>
+        <button type="button" onClick={onReload} style={buttonStyle}>
+          Reload the game
+        </button>
+      </section>
+    )
+  }
+  const { error } = view
+  return (
+    <section aria-labelledby="import-heading">
+      <h2 id="import-heading">Import a save</h2>
+      <p id="import-hint">
+        Paste a save code that starts with SC1:, or the text of a save file. You will see what it holds before anything
+        is replaced.
+      </p>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault()
+          const box = event.currentTarget.elements.namedItem('text') as unknown as Readable | null
+          onCheck(box?.value ?? '')
+        }}
+      >
+        <label htmlFor="import-text">Save code or save file text</label>
+        <textarea
+          id="import-text"
+          name="text"
+          rows={4}
+          defaultValue={view.text ?? ''}
+          spellcheck={false}
+          autocomplete="off"
+          aria-describedby={error === null ? 'import-hint' : 'import-hint import-error'}
+          aria-invalid={error === null ? undefined : 'true'}
+          style={{ display: 'block', width: '100%', boxSizing: 'border-box', font: 'inherit' }}
+        />
+        {error === null ? null : (
+          <p id="import-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="submit" style={buttonStyle}>
+          Check this save
+        </button>
+      </form>
+      <p>
+        <label htmlFor="import-file">Or choose a save file</label>
+        <input
+          id="import-file"
+          type="file"
+          accept=".json,application/json,text/plain"
+          onChange={(event) => {
+            const input = event.currentTarget
+            const file = input.files?.[0]
+            // Cleared so that choosing the same file again, after fixing it, fires another change.
+            input.value = ''
+            if (file !== undefined) onFile(file)
+          }}
+        />
+      </p>
+    </section>
+  )
+}
