@@ -1,0 +1,97 @@
+{
+  "format": "sausage-clicker-save",
+  "schemaVersion": 1,
+  "gameVersion": "0.0.0",
+  "configHash": "b459f4d74355b996",
+  "savedAt": 1765470000000,
+  "highWater": 1765470000000,
+  "checksum": "crc32:db987257",
+  "payload": {
+    "seed": 20261222,
+    "time": 7000,
+    "pending": 0,
+    "cash": "9.04413762398217e7",
+    "shares": "1.13484311974296e2",
+    "sharesEarned": "2.13484311974179e2",
+    "owned": {
+      "bun-tray": 170,
+      "condiment-station": 150,
+      "second-griddle": 140,
+      "tea-urn": 137
+    },
+    "grillMaster": 240,
+    "clicks": 55999,
+    "eventsCountered": 13,
+    "region": 0,
+    "location": 3,
+    "arrivedAt": 1698.9536140346602,
+    "win": {
+      "heldSince": 3853.2708067252706,
+      "peakShare": 0.9965200356899307
+    },
+    "conquered": [
+      {
+        "region": 0,
+        "location": 0,
+        "peakShare": 0.9507002535881606,
+        "secondsHeld": 0,
+        "dominance": 0.007002535881606147,
+        "startDividendPct": 0.020280101435264247,
+        "dominanceBonus": 0.0035012679408030736
+      },
+      {
+        "region": 0,
+        "location": 1,
+        "peakShare": 0.9520294468223425,
+        "secondsHeld": 0,
+        "dominance": 0.02029446822342516,
+        "startDividendPct": 0.020811778728937008,
+        "dominanceBonus": 0.01014723411171258
+      },
+      {
+        "region": 0,
+        "location": 2,
+        "peakShare": 0.9525111096364841,
+        "secondsHeld": 0,
+        "dominance": 0.025111096364841524,
+        "startDividendPct": 0.02100444385459366,
+        "dominanceBonus": 0.012555548182420762
+      },
+      {
+        "region": 0,
+        "location": 3,
+        "peakShare": 0.9521180355569854,
+        "secondsHeld": 0,
+        "dominance": 0.021180355569854186,
+        "startDividendPct": 0.020847214222794168,
+        "dominanceBonus": 0.010590177784927093
+      }
+    ],
+    "endOfSlice": true,
+    "dividendLevels": {
+      "0.0": 5,
+      "0.1": 5,
+      "0.2": 5
+    },
+    "franchiseLevels": {
+      "franchise-handbook": 1
+    },
+    "dimensionScope": {
+      "nightShift": 0
+    },
+    "minigameReadyAt": 7180,
+    "beforeYouGo": {
+      "band": "good",
+      "fraction": 0.8
+    },
+    "boundaries": [],
+    "rng": {
+      "events": [2727905375, 1262655151, 1375770797, 2241725527],
+      "customers": [388071472, 594875907, 1501410287, 264270396],
+      "minigame": [463917482, 3227859685, 1628248432, 4087773345],
+      "generation": [2865529577, 963743121, 278949591, 2253956374],
+      "bot": [1799605345, 4080870660, 4151731411, 1454447929]
+    },
+    "debugUsed": false
+  }
+}

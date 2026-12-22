@@ -6,14 +6,16 @@ import { serializeState } from '../state/state.ts'
 import type { GameState } from '../state/types.ts'
 import { crc32Hex } from './crc32.ts'
 import { SaveError } from './error.ts'
+import { SCHEMA_VERSION, migratePayload, migrations } from './migrations/index.ts'
+import type { MigrationChain } from './migrations/index.ts'
 import { createPayloadReader } from './payload.ts'
 
 export { SaveError } from './error.ts'
 export type { SaveErrorCode } from './error.ts'
 
+export { SCHEMA_VERSION } from './migrations/index.ts'
+
 export const SAVE_FORMAT = 'sausage-clicker-save'
-// Bumps with every payload change (architecture 9.1); a migration (Story 7.3) carries each older version forward.
-export const SCHEMA_VERSION = 1
 // Characters (UTF-16 units, `text.length`), not bytes. Text over this is refused before it is parsed (architecture 9.4:
 // a save is a few kilobytes).
 export const MAX_SAVE_CHARS = 1024 * 1024
@@ -64,16 +66,19 @@ const describe = (issue: v.BaseIssue<unknown>): string => {
 const checksumOf = (payload: unknown): string => `crc32:${crc32Hex(canonical(payload))}`
 
 // The save envelope and its reader (architecture 9.1). Pure: no storage, no clock. Storage, backups and autosave are
-// Story 7.2, migrations 7.3, import and export text 7.4. `finish` is the core's load-time normalizer and win check,
-// run last; `boundaryKinds` are the non-event boundary kinds the core has handlers for.
+// Story 7.2, import and export text 7.4. `finish` is the core's load-time normalizer and win check,
+// run last; `boundaryKinds` are the non-event boundary kinds the core has handlers for. `chain` is the migration chain
+// (Story 7.3): the game's own unless a test needs a version the game does not have yet.
 export const createSave = (
   config: GameConfig,
   deps: {
     readonly configHash: string
     readonly boundaryKinds: readonly string[]
     readonly finish: (state: GameState) => GameState
+    readonly chain?: MigrationChain
   },
 ) => {
+  const chain: MigrationChain = deps.chain ?? { current: SCHEMA_VERSION, steps: migrations }
   const readPayload = createPayloadReader(config, deps.boundaryKinds)
 
   const encode = (state: GameState, meta: SaveMeta): string => {
@@ -82,7 +87,7 @@ export const createSave = (
     const payload = serializeState(state)
     return JSON.stringify({
       format: SAVE_FORMAT,
-      schemaVersion: SCHEMA_VERSION,
+      schemaVersion: chain.current,
       gameVersion: meta.gameVersion,
       configHash: deps.configHash,
       savedAt: meta.savedAt,
@@ -113,10 +118,10 @@ export const createSave = (
     const head = raw as Record<string, unknown>
     if (head.format !== SAVE_FORMAT) throw new SaveError('format', 'This is not a Sausage Clicker save.')
     const version = head.schemaVersion
-    if (typeof version === 'number' && Number.isInteger(version) && version > SCHEMA_VERSION) {
+    if (typeof version === 'number' && Number.isInteger(version) && version > chain.current) {
       throw new SaveError(
         'newer-version',
-        `This save was made by a newer version of the game (save format ${version}; this build reads up to ${SCHEMA_VERSION}).`,
+        `This save was made by a newer version of the game (save format ${version}; this build reads up to ${chain.current}).`,
       )
     }
     const envelope = v.safeParse(envelopeSchema, raw, { abortEarly: true })
@@ -136,7 +141,16 @@ export const createSave = (
     if (e.checksum !== sum) {
       throw new SaveError('checksum', 'This save failed its checksum; it is truncated or damaged.')
     }
-    const saved = readPayload(e.payload)
+    // The checksum is on the payload as saved, before migration.
+    let migrated: unknown
+    try {
+      migrated = migratePayload(chain, e.schemaVersion, e.payload)
+    } catch (error) {
+      // A step's input schema can throw too (a custom check); the player sees a typed refusal, never the raw error.
+      if (error instanceof SaveError) throw error
+      throw new SaveError('migration', 'This save could not be upgraded to this version of the game.')
+    }
+    const saved = readPayload(migrated)
     let state: GameState
     try {
       state = deps.finish(
@@ -168,5 +182,5 @@ export const createSave = (
     }
   }
 
-  return Object.freeze({ encode, decode })
+  return Object.freeze({ encode, decode, schemaVersion: chain.current })
 }

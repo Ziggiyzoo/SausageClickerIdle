@@ -9,6 +9,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "sim": "node src/sim/cli.ts run",
+    "fixture:save": "node scripts/make-save-fixture.mjs",
     "sim:nightly": "node scripts/nightly-sim.mjs",
     "dev": "vite",
     "build": "vite build",
