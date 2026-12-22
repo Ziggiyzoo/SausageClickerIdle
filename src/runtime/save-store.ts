@@ -1,0 +1,202 @@
+import { SaveError } from '../core/index.ts'
+import type { Core, GameState, LoadedSave, SaveErrorCode } from '../core/index.ts'
+import type { StorageAdapter } from '../core/ports/index.ts'
+
+// The storage protocol of architecture 9.2: keys, time-spaced backups, the write order and the load order. It knows
+// nothing of timers or lifecycle (the autosave) and nothing of screens (the app).
+export const SAVE_KEYS = {
+  current: 'sc:save:current',
+  backups: ['sc:save:backup:1', 'sc:save:backup:2', 'sc:save:backup:3'],
+} as const
+
+// Ten minutes between backups, so three of them reach back half an hour or more (ADR-7). A constant here, not a balance
+// key: it is not game balance, and a balance key would change the config hash (owner decision OD1).
+export const BACKUP_MIN_INTERVAL_MS = 10 * 60 * 1000
+
+export type SlotName = 'current' | 1 | 2 | 3
+export type SlotFailure = {
+  readonly slot: SlotName
+  // `storage` when the key could not be read at all.
+  readonly code: SaveErrorCode | 'storage'
+  // What a player may read. Never a stack, never the raw text.
+  readonly message: string
+}
+
+export type LoadResult =
+  // No key is present: a first visit.
+  | { readonly kind: 'empty' }
+  | {
+      readonly kind: 'loaded'
+      readonly slot: SlotName
+      readonly loaded: LoadedSave
+      // The backup number when `current` could not be used, for the "Restored from backup N" notice.
+      readonly restoredFrom: 1 | 2 | 3 | null
+    }
+  // Every key that is present failed. Nothing has been written or removed.
+  | { readonly kind: 'failed'; readonly failures: readonly SlotFailure[] }
+
+export type WriteMeta = {
+  // Epoch ms, from the wall clock.
+  readonly savedAt: number
+  readonly highWater: number
+  // A rotation the caller wants before a migration, an import or a Move on: the new save goes to backup 1 as well as to
+  // current, and the older backups shift down.
+  readonly force?: boolean
+}
+export type WriteOutcome = { readonly ok: boolean; readonly failedKeys: readonly string[] }
+
+export type SaveStore = {
+  // Reads every key and remembers what each holds. Must run before `write`, which needs to know what is stored.
+  load(): Promise<LoadResult>
+  // Checks that what it writes would load, then issues the writes in order and without waiting between them, so that a
+  // `pagehide` handler gets them all stored. Rejects, writing nothing, for a state that cannot be written.
+  write(state: GameState, meta: WriteMeta): Promise<WriteOutcome>
+}
+
+type Slot = { readonly text: string; readonly savedAt: number }
+type Read = {
+  readonly slot: Slot | null
+  readonly decoded: LoadedSave | null
+  readonly failure: SlotFailure | null
+  readonly present: boolean
+}
+const KEYS = [SAVE_KEYS.current, ...SAVE_KEYS.backups] as const
+const SLOT_NAMES: readonly SlotName[] = ['current', 1, 2, 3]
+
+// What a player may read about a slot that failed. A `SaveError` carries a message written for that; anything else
+// escaping the reader is a fault in it, not something to show.
+const failureOf = (slot: SlotName, error: unknown): SlotFailure =>
+  error instanceof SaveError
+    ? { slot, code: error.code, message: error.message }
+    : { slot, code: 'invalid', message: 'This save could not be read.' }
+
+export const createSaveStore = ({
+  storage,
+  save,
+  gameVersion,
+}: {
+  readonly storage: StorageAdapter
+  readonly save: Core['save']
+  readonly gameVersion: string
+}): SaveStore => {
+  // What each key holds as far as this store knows: a text that decodes, or null for absent or damaged. Updated when
+  // a write is issued, not when it settles, because two saves can be issued in the same tick (hidden, then pagehide).
+  let slots: (Slot | null)[] = [null, null, null, null]
+  let loaded = false
+  // Set when a write was rejected: the picture above may be wrong, so the next save reads the keys first.
+  let stale = false
+  let reading: Promise<void> | null = null
+
+  // Reads all four keys. A key that rejects is a failure of that key, so a flaky store never looks like an empty one.
+  const readAll = (): Promise<Read[]> =>
+    Promise.all(
+      KEYS.map(async (key, i): Promise<Read> => {
+        const slot = SLOT_NAMES[i]!
+        let text: string | null
+        try {
+          text = await storage.read(key)
+        } catch {
+          const failure: SlotFailure = { slot, code: 'storage', message: 'This save could not be read from storage.' }
+          return { slot: null, decoded: null, failure, present: true }
+        }
+        if (text === null) return { slot: null, decoded: null, failure: null, present: false }
+        try {
+          const decoded = save.decode(text)
+          return { slot: { text, savedAt: decoded.meta.savedAt }, decoded, failure: null, present: true }
+        } catch (error) {
+          return { slot: null, decoded: null, failure: failureOf(slot, error), present: true }
+        }
+      }),
+    )
+
+  const load = async (): Promise<LoadResult> => {
+    const read = await readAll()
+    slots = read.map((r) => r.slot)
+    stale = false
+    loaded = true
+    const failures: SlotFailure[] = []
+    for (const [i, r] of read.entries()) {
+      if (r.decoded !== null) {
+        const slot = SLOT_NAMES[i]!
+        return {
+          kind: 'loaded',
+          slot,
+          loaded: r.decoded,
+          restoredFrom: slot === 'current' ? null : (slot as 1 | 2 | 3),
+        }
+      }
+      if (r.failure === null) continue
+      failures.push(r.failure)
+      // A save from a newer build stops the search: an older backup would silently throw that progress away.
+      if (r.failure.code === 'newer-version') return { kind: 'failed', failures }
+    }
+    return read.some((r) => r.present) ? { kind: 'failed', failures } : { kind: 'empty' }
+  }
+
+  const issue = (state: GameState, meta: WriteMeta): Promise<WriteOutcome> => {
+    const text = save.encode(state, { gameVersion, savedAt: meta.savedAt, highWater: meta.highWater })
+    // Only text that loads is written: a bad `current` would cost the player the run, and a bad backup the way back.
+    save.decode(text)
+    const fresh: Slot = { text, savedAt: meta.savedAt }
+    const [current, b1, b2] = slots
+    const next: (Slot | null)[] = [...slots]
+    const writes: [string, string][] = []
+    const put = (index: number, slot: Slot) => {
+      writes.push([KEYS[index]!, slot.text])
+      next[index] = slot
+    }
+    // Moves down only what is displaced, and only text that decodes, so a damaged slot is never copied over a good one.
+    const shiftDown = () => {
+      if (b1 === null) return
+      if (b2 !== null) put(3, b2)
+      put(2, b1)
+    }
+    if (meta.force === true) {
+      // The new save is the backup too, so the state a Move on or an import replaces can be restored exactly.
+      shiftDown()
+      put(1, fresh)
+    } else if (current !== null && (b1 === null || Math.abs(current.savedAt - b1.savedAt) >= BACKUP_MIN_INTERVAL_MS)) {
+      // Current is a full interval from backup 1, in either direction (a clock set back must not freeze the backups).
+      shiftDown()
+      put(1, current)
+    }
+    put(0, fresh)
+    slots = next
+    // Each write is a whole valid envelope to one key and the backups go first, so however far this gets, a load finds a
+    // valid current or backup. Not awaited in turn: a pagehide handler cannot wait, and a store that has stored a write
+    // before it returns (architecture 5.2) keeps the order.
+    const results = writes.map(([key, value]) =>
+      storage.write(key, value).then(
+        () => null,
+        () => key,
+      ),
+    )
+    return Promise.all(results).then((failed) => {
+      const failedKeys = failed.filter((k): k is string => k !== null)
+      if (failedKeys.length > 0) stale = true
+      return { ok: failedKeys.length === 0, failedKeys }
+    })
+  }
+
+  const write = (state: GameState, meta: WriteMeta): Promise<WriteOutcome> => {
+    if (!loaded) return Promise.reject(new Error('The save store must load before it writes.'))
+    try {
+      if (stale && reading === null) {
+        reading = readAll()
+          .then((read) => {
+            slots = read.map((r) => r.slot)
+            stale = false
+          })
+          .finally(() => {
+            reading = null
+          })
+      }
+      if (reading !== null) return reading.then(() => issue(state, meta))
+      return issue(state, meta)
+    } catch (error) {
+      return Promise.reject(error instanceof Error ? error : new Error(String(error), { cause: error }))
+    }
+  }
+
+  return { load, write }
+}

@@ -22,10 +22,11 @@ const expand = (node: ComponentChildren): Tree[] => {
   const { children, ...props } = vnode.props
   return [{ type: String(vnode.type), props, children: expand(children as ComponentChildren) }]
 }
+// Strings join as they are written; each element is set apart by a space, as a block would be.
 const text = (trees: Tree[]): string =>
   trees
-    .map((t) => (typeof t === 'string' ? t : text(t.children)))
-    .join(' ')
+    .map((t) => (typeof t === 'string' ? t : ` ${text(t.children)} `))
+    .join('')
     .replace(/\s+/g, ' ')
     .trim()
 const all = (trees: Tree[]): Exclude<Tree, string>[] =>

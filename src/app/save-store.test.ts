@@ -104,7 +104,9 @@ describe('writing (AC 2, AC 4)', () => {
     await save(store, 104, 32 * MINUTE)
     const before = storage.writeKeys().length
     await save(store, 105, 43 * MINUTE)
-    expect(storage.writeKeys().slice(before)).toEqual([...SAVE_KEYS.backups].reverse().concat(SAVE_KEYS.current))
+    expect(storage.writeKeys().slice(before)).toEqual(
+      ([...SAVE_KEYS.backups].reverse() as string[]).concat(SAVE_KEYS.current),
+    )
   })
 
   it('drops the oldest backup past three', async () => {
@@ -357,6 +359,10 @@ describe('loading (AC 5, AC 6, AC 7)', () => {
     await save(next, 200, 60 * MINUTE)
     // No rotation: a damaged current is not a state worth keeping, and the good backups stay as they were.
     expect(storage.dump()[SAVE_KEYS.backups[0]]).toBe('garbage')
-    expect(slots(storage)).toMatchObject({ current: 200, b2: 101, b3: 100 })
+    expect([
+      slot(storage, SAVE_KEYS.current),
+      slot(storage, SAVE_KEYS.backups[1]),
+      slot(storage, SAVE_KEYS.backups[2]),
+    ]).toEqual([200, 101, 100])
   })
 })

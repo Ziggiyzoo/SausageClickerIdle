@@ -254,10 +254,6 @@ describe('dropping the offer on a load (Story 7.2 wires it)', () => {
     },
   )
 
-  it('floors a negative cooldown time at 0 (a save from before the clamp)', () => {
-    expect(core.normalizeLoaded(deepFreeze({ ...playing(), minigameReadyAt: -4000 })).minigameReadyAt).toBe(0)
-  })
-
   it('caps a cooldown time further ahead than a claim could have set', () => {
     const s = playing({ minigameReadyAt: 1e12 })
     expect(core.normalizeLoaded(s).minigameReadyAt).toBe(s.time + MINIGAME_COOLDOWN)

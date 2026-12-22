@@ -117,6 +117,7 @@ describe('a crash after each write step leaves a valid current or a valid backup
     const storage = await restore(prior)
     storage.failAfter(3)
     await write(storage, 999, 44 * MINUTE)
+    storage.failAfter(undefined)
     await storage.write(SAVE_KEYS.current, 'torn write')
     const loaded = await storeOn(storage).load()
     expect(loaded.kind === 'loaded' && loaded.restoredFrom).toBe(1)

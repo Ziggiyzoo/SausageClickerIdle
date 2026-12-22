@@ -46,9 +46,10 @@ describe('checkpoints', () => {
     const { platform, seen } = setup()
     platform.clock.advance(5 * SECOND)
     platform.lifecycle.hide()
-    expect(seen).toEqual([
-      { checkpoint: { reason: 'hidden' }, time: expect.closeTo(5, 6), attention: false, highWater: T0 + 5 * SECOND },
-    ])
+    // The attention change is an action of its own, with its own checkpoint, and the hidden one follows it.
+    expect(seen.map((s) => s.checkpoint.reason)).toEqual(['beforeAction', 'hidden'])
+    expect(seen[1]).toMatchObject({ attention: false, highWater: T0 + 5 * SECOND })
+    expect(seen[1]!.time).toBeCloseTo(5, 6)
   })
 
   it('fire after pagehide has stamped highWater', () => {
