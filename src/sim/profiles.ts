@@ -13,11 +13,15 @@ export type Profile = {
   // The reward band this profile claims a welcome-back x2 with (architecture 13.4: the harness does not play the
   // mini-games, so the band is scripted). Absent: it never claims. `mixed` gets one in Story 6.6.
   readonly miniGameBand?: BandId
+  // The band this profile claims the before-you-go boost with as it leaves, which for a run is the end of its window
+  // (Story 6.4). Absent: it never claims. No harness run has an absence yet, so the boost earns nothing in a report
+  // until `mixed` and `longAbsence` (Story 6.6) leave and return.
+  readonly beforeYouGoBand?: BandId
 }
 
 export const PROFILES: Readonly<Record<string, Profile>> = {
   idle: { name: 'idle', clicksPerSecond: 0, moveOnDelaySeconds: 0 },
-  active: { name: 'active', clicksPerSecond: 8, moveOnDelaySeconds: 0, miniGameBand: 'good' },
+  active: { name: 'active', clicksPerSecond: 8, moveOnDelaySeconds: 0, miniGameBand: 'good', beforeYouGoBand: 'good' },
   // `active` that waits the full dominance time cap at each win: the other end of the delay test
   // (architecture 13.4). Its Move on is late, so the run reaches fewer locations in the same horizon.
   activeHeld: { name: 'activeHeld', clicksPerSecond: 8, moveOnDelaySeconds: 'dominanceCap', pairedWith: 'active' },

@@ -79,6 +79,17 @@ export const createDriver = (
     claims++
   }
 
+  // The player leaves: a refusal (a boost already waiting, or the cooldown) just means no claim.
+  let boosts = 0
+  const claimBeforeYouGo = (): void => {
+    if (profile.beforeYouGoBand === undefined || live.state.beforeYouGo !== null) return
+    settle()
+    const claimed = core.applyResult(live.state, { type: 'claimBeforeYouGo', band: profile.beforeYouGoBand })
+    if (claimed.result !== 'ok') return
+    live.state = claimed.state
+    boosts++
+  }
+
   // How far the next step may go while clicks can counter an event; Infinity when they cannot.
   const eventLimit = (): number => {
     if (profile.clicksPerSecond <= 0) return Infinity
@@ -121,7 +132,9 @@ export const createDriver = (
     pressMoveOn,
     moveOnAt,
     claimWelcomeBack,
+    claimBeforeYouGo,
     claims: () => claims,
+    boosts: () => boosts,
     refusedClicks: () => refusedClicks,
   }
 }

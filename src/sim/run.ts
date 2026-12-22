@@ -44,6 +44,10 @@ export type RunResult = {
   }
   // Not in `stats`, so the report is unchanged.
   readonly welcomeBackClaims: number
+  // 1 when the profile claimed the before-you-go boost as the run ended, and the state it left in, which a test settles an
+  // absence from (no profile has one until Story 6.6).
+  readonly beforeYouGoClaims: number
+  readonly finalState: GameState
   // The run covered its whole window inside the sim-time cap.
   readonly finished: boolean
   readonly incomeFinite: boolean
@@ -270,6 +274,8 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   let decisions = decisionLoop(parts, policy, maxDecisions)
   if (outcome.fault === null && live.state.time < endAt()) decisions = closeOut(parts, decisions, maxDecisions)
   recorder.finishSamples()
+  // Leaving comes after the last sample, so the claim cannot touch a measured figure.
+  if (outcome.fault === null) driver.claimBeforeYouGo()
 
   const state = live.state
   // Reached its own end, not the cap's.
@@ -294,6 +300,8 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     // An early stop is a failed run (Story 3.1), so it never counts as finished.
     finished: reachedEnd && outcome.stoppedEarly === null,
     welcomeBackClaims: driver.claims(),
+    beforeYouGoClaims: driver.boosts(),
+    finalState: state,
     incomeFinite,
     incomeNonDecreasing,
     fault: outcome.fault,
