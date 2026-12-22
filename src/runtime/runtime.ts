@@ -128,6 +128,14 @@ export const createRuntime = ({
   // A loaded game's gap is settled once, at its first start; a restart of the same runtime drops its stopped gap.
   let highWater: number | null = loadedHighWater ?? null
   let pendingLoad = loadedHighWater !== undefined
+  // Monotonic ms run live (stepped or carried in accMs) since highWater last moved: wakes whose reading is behind,
+  // equal or not finite, and any before a loaded game's first start. It comes off the next wall gap (ADR-9).
+  // Not saved: Story 7.2 decides whether the save carries it.
+  let steppedSinceAnchorMs = 0
+  const moveHighWater = (next: number | null) => {
+    if (next !== highWater) steppedSinceAnchorMs = 0
+    highWater = next
+  }
   let lastPublish = lastWake
   let running = false
   let hidden = false
@@ -262,11 +270,19 @@ export const createRuntime = ({
   const catchUp = (now: number, mode: 'ticks' | 'exact') => {
     // Before the first start of a loaded game its gap since highWater belongs to start(); moving highWater here
     // would swallow it.
-    if (pendingLoad) return advance(now, mode)
-    const reading = core.clockGuard.read(highWater, clock.wallNow())
+    const liveMs = Math.max(0, now - lastWake)
+    if (pendingLoad) {
+      advance(now, mode)
+      steppedSinceAnchorMs += liveMs
+      return
+    }
+    const reading = core.clockGuard.read(highWater, clock.wallNow(), steppedSinceAnchorMs / 1000)
     if (core.clockGuard.isAway(reading.wallGapSeconds)) settleAway(reading.wallGapSeconds, now)
-    else advance(now, mode)
-    highWater = reading.highWater
+    else {
+      advance(now, mode)
+      steppedSinceAnchorMs += liveMs
+    }
+    moveHighWater(reading.highWater)
   }
 
   const wake = () => {
@@ -424,7 +440,7 @@ export const createRuntime = ({
       if (running) return
       // Both clocks are read before anything is subscribed or scheduled, so a bad clock leaves nothing to unwind.
       lastWake = readClock()
-      const reading = core.clockGuard.read(highWater, clock.wallNow())
+      const reading = core.clockGuard.read(highWater, clock.wallNow(), steppedSinceAnchorMs / 1000)
       // The page may already be hidden (a tab opened in the background), and then no onHidden will come.
       hidden = lifecycle.isHidden()
       running = true
@@ -454,7 +470,7 @@ export const createRuntime = ({
       guarded(() => core.apply(state, { type: 'setAttention', on: !hidden }))
       if (pendingLoad && reading.wallGapSeconds > 0) settleAway(reading.wallGapSeconds, lastWake)
       pendingLoad = false
-      highWater = reading.highWater
+      moveHighWater(reading.highWater)
       settle(lastWake, true)
     },
     // Publishes what the throttle held back, so a stopped runtime does not leave the UI behind its

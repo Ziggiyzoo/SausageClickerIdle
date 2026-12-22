@@ -188,9 +188,9 @@ Priority: **P0** blocks the core and carries a score of 6 or more with no workar
 | P0-19 | Rival advances by `RIVAL_OFFLINE_RATE * awaySeconds` for the whole absence, independent of the cap | U | R-03 | 6.1 |
 | P0-20 | No wins, no losses offline: after any absence nothing is bought, no win check runs, no location changes state, a won location stays won, `shareAfter <= shareBefore` (owner decision A-1) | P | R-04 | 6.1 |
 | P0-21 | No RNG is consumed by `settleOffline` (stream words unchanged) | U | R-10 | 6.1 |
-| P0-22 | Clock moved backwards gives zero offline time and `highWater` is not lowered; offline credit resumes only once the clock passes `highWater` | U | R-05 | 6.2 |
-| P0-23 | `highWater` never decreases under any sequence of readings (property); a reading more than `CLOCK_JUMP_MAX_DAYS` ahead is ignored | P | R-05 | 6.2 |
-| P0-24 | Load always settles the gap since `highWater` offline, whatever its length; a wake-up gap within `BACKGROUND_MAX_GAP_SECONDS` steps at full rate | U (runtime) | R-05 | 6.2 |
+| P0-22 | Clock moved backwards (by up to `CLOCK_JUMP_MAX_DAYS`) gives zero offline time and `highWater` is not lowered; offline credit resumes only once the clock passes `highWater`, less the seconds stepped live meanwhile (ADR-9) | U | R-05 | 6.2 |
+| P0-23 | `highWater` never decreases under any sequence of readings except by a re-anchor to a reading more than `CLOCK_JUMP_MAX_DAYS` behind (property); a reading more than `CLOCK_JUMP_MAX_DAYS` away either way re-anchors with no credit (ADR-9, owner 2026-12-22) | P | R-05 | 6.2 |
+| P0-24 | Load always settles the gap since `highWater` offline, whatever its length, unless it is beyond `CLOCK_JUMP_MAX_DAYS` (re-anchor, no credit; ADR-9); a wake-up gap within `BACKGROUND_MAX_GAP_SECONDS` steps at full rate | U (runtime) | R-05 | 6.2 |
 | P0-25 | A throttled hidden tab waking once a minute for an hour earns the same as an hour at full rate | U (runtime) | R-03 | 6.2 |
 
 ### P0: saves (R-06, R-07, R-08)
