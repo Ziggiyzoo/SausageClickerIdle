@@ -91,7 +91,7 @@ development_status:
   7-3-migration-chain-and-fixtures: done
   7-4-export-and-import: done
   7-5-number-formatting: done
-  7-6-settings-and-copy-diagnostics: in-progress
+  7-6-settings-and-copy-diagnostics: review
   epic-7-retrospective: optional
 
   epic-8: backlog

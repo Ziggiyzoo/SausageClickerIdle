@@ -5,7 +5,7 @@ created: '2026-12-22'
 baseline_commit: '46d98ff99b751b1f364dd914eb6d7b99a499204a'
 status: 'in-review'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context: []
 ---
 
@@ -64,7 +64,7 @@ context: []
 - AC2 A change is stored at `sc:settings` with `version`; the save text and an export never contain it; import leaves it byte-identical and readable.
 - AC3 Reduced motion on or the media query set gives the root class `reduced-motion`; CSS removes animation and transition under it.
 - AC4 `timeScale` is 2 with Relaxed on and 1 off, read from the config key.
-- AC5 Copy diagnostics holds the nine fields, no personal data, and the UI says it includes the save.
+- AC5 Copy diagnostics holds the nine fields (the eight of architecture 9.4 plus `errors`), no personal data, and the UI says it includes the save.
 - AC6 An unexpected error shows a plain message with no stack; its text is in diagnostics.
 - AC7 Untrusted `sc:settings` never crashes and falls back to defaults.
 
@@ -82,6 +82,9 @@ context: []
 ## Spec Change Log
 
 ## Review Triage Log
+
+- Build review (bmad-build, three reviewers): 23 findings, 14 patched in `fix: close Story 7.6 review findings...`, 1 already in deferred-work.md, 8 rejected. Only the counts were kept; the individual findings were not recorded beyond the commit and the PR body.
+- Independent review (bmad-code-review, four reviewers: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor): 27 findings, none High. Patched: 1, 2, 3, 5, 6, 7, 8, 9 (notice emptied on a new press), 10, 11 (wording and props built inside the guard), 12 (props in the guard), 13, 14, 15, 17, 18, 19, 20, 21, 23, 24, 26. Deferred in deferred-work.md: 4 (`owner: epic 10`), 16 (epic 10), 22 (hints reworded now; the switches' wiring is epic 10), 25 (epic 10), 27 (unassigned, already recorded); the stopped-runtime and blank-page halves of 11 and 12 join the story 10.1 entry. Owner-to-confirm questions are on the PR.
 
 ## Design Notes
 
