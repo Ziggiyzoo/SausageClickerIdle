@@ -29,6 +29,7 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     owned: {},
     grillMaster: 0,
     clicks: 0,
+    eventsCountered: 0,
     clickTokens: config.balance.CLICK_BURST,
     clickTokenAt: 0,
     region: 0,
@@ -78,7 +79,7 @@ export const drainOutbox = (state: GameState): { state: GameState; events: reado
   events: state.outbox,
 })
 
-// JSON-clean form for the save envelope (Story 7.1 owns the envelope and the reader). Leaves
+// JSON-clean form of the save payload; `core/save` wraps it and reads it back. Leaves
 // out what architecture 6.1 and 8 mark as not saved: outbox, attention, revision.
 export const serializeState = (state: GameState) => ({
   seed: state.seed,
@@ -90,6 +91,7 @@ export const serializeState = (state: GameState) => ({
   owned: { ...state.owned },
   grillMaster: state.grillMaster,
   clicks: state.clicks,
+  eventsCountered: state.eventsCountered,
   region: state.region,
   location: state.location,
   arrivedAt: state.arrivedAt,

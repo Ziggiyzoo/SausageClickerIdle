@@ -154,6 +154,7 @@ describe('time advances only through step', () => {
       'dimensionScope',
       'dividendLevels',
       'endOfSlice',
+      'eventsCountered',
       'franchiseLevels',
       'grillMaster',
       'location',

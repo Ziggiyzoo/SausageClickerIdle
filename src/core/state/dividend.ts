@@ -13,7 +13,7 @@ export const createDividends = (config: GameConfig) => {
   const upgradeGrowth = fromNumber(config.balance.DIVIDEND_UPGRADE_GROWTH)
   // The last level a purchase can reach from a start of 0 under this config: the percentage is at the cap from
   // there on, and a zero step is never bought. The bound is relative to the config, so a level saved under a
-  // smaller step or a higher cap throws here; the save loader (story 7.1) decides whether to clamp or migrate.
+  // smaller step or a higher cap throws here; the save loader (core/save) clamps a loaded level to it.
   // The epsilon stops a float overshoot (0.07 / 0.01 is 7.000000000000001) adding a level; the safe-integer cap
   // keeps a tiny step from giving a bound whose price would overflow.
   const topLevel =
@@ -62,6 +62,6 @@ export const createDividends = (config: GameConfig) => {
     return lines.map((l) => ({ ...l, upgradeCost: mul(priced, pow(upgradeGrowth, l.level)) }))
   }
 
-  return { collect, price }
+  return { collect, price, topLevel }
 }
 export type Dividends = ReturnType<typeof createDividends>

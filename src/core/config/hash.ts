@@ -2,7 +2,7 @@ import type { GameConfig } from './schema.ts'
 
 // Keys sorted at every level, so insertion order never changes the hash. Arrays keep their
 // order because it is meaning (tier order, item order).
-const canonical = (value: unknown): string => {
+export const canonical = (value: unknown): string => {
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`
   if (value !== null && typeof value === 'object') {
     const entries = Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
