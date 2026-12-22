@@ -118,6 +118,7 @@ describe('derive memo key covers every state field derive reads', () => {
     'conquered',
     'dividendLevels',
     'franchiseLevels',
+    'dimensionScope',
     'beforeYouGo',
     'region',
     'location',

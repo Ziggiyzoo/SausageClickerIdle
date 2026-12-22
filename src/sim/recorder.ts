@@ -1,12 +1,18 @@
 import { ZERO, add, div, encodeBig, fromNumber, gt, isFinite, lt, mul, toNumber } from '../core/big/index.ts'
-import { DIVIDEND_PURCHASE_KEY, FRANCHISE_PURCHASE_KEY, GRILL_MASTER_ID, drainOutbox } from '../core/index.ts'
-import type { Core, GameState } from '../core/index.ts'
+import {
+  DIVIDEND_PURCHASE_KEY,
+  FRANCHISE_PURCHASE_KEY,
+  GRILL_MASTER_ID,
+  NIGHT_SHIFT_PURCHASE_KEY,
+  drainOutbox,
+} from '../core/index.ts'
+import type { Core, DeriveContext, GameState } from '../core/index.ts'
 import { probeFormulas } from './exercise.ts'
 import type { Formulas, Stage } from './types.ts'
 
 // The run's game state, held where the recorder and the driver both see the latest value.
 export type Live = { state: GameState }
-export type Ctx = { readonly entitlements: Set<string> }
+export type Ctx = DeriveContext
 export type Sample = {
   readonly t: number
   readonly cash: string
@@ -34,6 +40,8 @@ export type CounterSeconds = {
 export const DIVIDEND_PURCHASE = DIVIDEND_PURCHASE_KEY
 // Likewise for Franchise upgrades, which are bought with Shares and are not items either.
 export const FRANCHISE_PURCHASE = FRANCHISE_PURCHASE_KEY
+// And for Night Shift levels, which are bought with Cash but are not items.
+export const NIGHT_SHIFT_PURCHASE = NIGHT_SHIFT_PURCHASE_KEY
 
 // The window skips a region's first and last location, so it needs a location between them.
 export const hasDividendWindow = (locations: number): boolean => locations - 2 >= 1
@@ -242,7 +250,13 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
     return {
       items: {
         count: bought
-          .filter(([id]) => id !== GRILL_MASTER_ID && id !== DIVIDEND_PURCHASE && id !== FRANCHISE_PURCHASE)
+          .filter(
+            ([id]) =>
+              id !== GRILL_MASTER_ID &&
+              id !== DIVIDEND_PURCHASE &&
+              id !== FRANCHISE_PURCHASE &&
+              id !== NIGHT_SHIFT_PURCHASE,
+          )
           .reduce((n, [, c]) => n + c, 0),
         of: 1,
       },

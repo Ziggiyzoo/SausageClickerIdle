@@ -1554,6 +1554,11 @@ So that I can invest in earning while away.
 **When** it buys Night Shift by payback
 **Then** the run passes
 
+**Given** the Night Shift and the offline rate (assumptions of Story 6.5, pending owner confirmation, not owner-agreed criteria)
+**When** the config is validated and a level is priced
+**Then** `OFFLINE_RATE` plus the best before-you-go raise plus every Night Shift level must not exceed 1 (a schema rule, 0.95 shipped), the first level costs `NIGHT_SHIFT_BASE_HOURS` hours of income before events, and the shipped `baseline` buys none in region 1 because a level repays more slowly than an item (the bot buys one once every item is near level 400)
+**And** one entitlement context reaches every derive call in the core, the runtime and the harness (Epic 2 retro F3, assigned to this story by the owner on 2026-12-21)
+
 ### Story 6.6: Offline harness profiles ⚖
 
 As the owner,

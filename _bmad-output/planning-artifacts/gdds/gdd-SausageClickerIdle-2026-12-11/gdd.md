@@ -411,8 +411,8 @@ All values are placeholders and live in the balance config. Constants defined in
 | `CUSTOMER_STAY_SECONDS` | 15 | How long a customer stays (D19) |
 | `RELAXED_TIME_SCALE` | 2 | Multiplier on customer stay and mini-game time under Relaxed timing (D19) |
 | `BEFORE_YOU_GO_CAP_HOURS` / `BEFORE_YOU_GO_RATE` | 4 / 0.25 | The before-you-go boost: cap and rate increase, before band scaling |
-| `NIGHT_SHIFT_MAX_LEVEL` / `NIGHT_SHIFT_BASE_HOURS` / `NIGHT_SHIFT_GROWTH` | 5 / 2 / 2.5 | Night Shift level `k` costs `NIGHT_SHIFT_BASE_HOURS * 3600 * NIGHT_SHIFT_GROWTH^k * incomePerSecond` Cash (D19) |
-| `NIGHT_SHIFT_RATE_STEP` / `NIGHT_SHIFT_CAP_STEP_HOURS` | 0.05 / 1 | Offline rate and cap gained per Night Shift level (D19) |
+| `NIGHT_SHIFT_MAX_LEVEL` / `NIGHT_SHIFT_BASE_HOURS` / `NIGHT_SHIFT_GROWTH` | 5 / 2 / 2.5 | Night Shift level `k` costs `NIGHT_SHIFT_BASE_HOURS * 3600 * NIGHT_SHIFT_GROWTH^k * incomePerSecond` Cash (D19). As built (Story 6.5, owner to confirm): `k` is the number of levels already bought, so the first costs `NIGHT_SHIFT_BASE_HOURS` hours, and `incomePerSecond` is income before rival events |
+| `NIGHT_SHIFT_RATE_STEP` / `NIGHT_SHIFT_CAP_STEP_HOURS` | 0.05 / 1 | Offline rate and cap gained per Night Shift level (D19). The config must keep `OFFLINE_RATE` plus the best before-you-go rate raise plus `NIGHT_SHIFT_MAX_LEVEL * NIGHT_SHIFT_RATE_STEP` at 1 or less (shipped 0.95; Story 6.5, owner to confirm) |
 | `SC_SPAWN_INTERVAL` / `SC_BURNT_SHARE` / `SC_POINTS` / `SC_BURNT_PENALTY` | 0.8 s / 0.2 / 1 / 2 | Sausage Catch parameters (D19) |
 | `INCOME_CURVE_HORIZON_S` / `INCOME_CURVE_FIRST_PURCHASE_S` | 3600 / 60 | Harness income-curve check (D22). A harness run lasts until the slice ends (region 1 complete) and at least this long, within `--max-sim-days` |
 | `HARNESS_MAX_JUMP` | 5 s | Longest bot jump while customers or rival events are possible (Story 3.1) |

@@ -151,6 +151,7 @@ describe('time advances only through step', () => {
       'clicks',
       'conquered',
       'debugUsed',
+      'dimensionScope',
       'dividendLevels',
       'endOfSlice',
       'franchiseLevels',
