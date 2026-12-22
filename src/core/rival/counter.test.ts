@@ -359,3 +359,38 @@ describe('counterStrength', () => {
     }
   })
 })
+
+describe('the events-countered count (Story 7.1, saved in the payload `counters`)', () => {
+  const tapUntilEnd = (core: Core, from: GameState): GameState => {
+    let s = from
+    for (let i = 0; s.activeEvent !== null && i < 10_000; i++) s = tap(core, s)
+    return s
+  }
+
+  it('starts at 0 and rises by one when clicks end an event', () => {
+    const core = build(rival)
+    const s = active(core)
+    expect(s.eventsCountered).toBe(0)
+    const out = tapUntilEnd(core, s)
+    expect(out.activeEvent).toBeNull()
+    expect(out.eventsCountered).toBe(1)
+  })
+
+  it('counts each event once, however many clicks follow the end', () => {
+    const core = build(rival, { CLICK_BURST: 100_000 })
+    const s0 = active(core)
+    const s = deepFreeze({ ...s0, clickTokens: 100_000, time: s0.time + 5 })
+    const out = core.apply(s, { type: 'clickBatch', count: 5000, window: 5 })
+    expect(out.activeEvent).toBeNull()
+    expect(out.eventsCountered).toBe(1)
+  })
+
+  it('does not count an event that ran out on its own', () => {
+    const core = build(rival)
+    const s = active(core)
+    const end = s.boundaries.find((b) => b.kind === 'eventEnd')!.at
+    const after = advance(core, s, end - s.time + 0.001)
+    expect(after.activeEvent).toBeNull()
+    expect(after.eventsCountered).toBe(0)
+  })
+})
