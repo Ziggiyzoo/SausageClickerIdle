@@ -139,7 +139,7 @@ export type GameState = {
   // Simulation time at which the shared mini-game cooldown ends (one for the x2 claim and the before-you-go boost,
   // owner decision OD5). Time away counts towards it. Saved.
   readonly minigameReadyAt: number
-  // Move on keeps it (D16, pending owner confirmation). Saved, because the player closes the tab to leave.
+  // Move on keeps it (D16, owner-accepted 2026-12-22). Saved, because the player closes the tab to leave.
   readonly beforeYouGo: BeforeYouGo | null
   // null when no rival event is running. Read by derive (your income) and core.rival (the rival's),
   // so it is part of derive's memo key. Not saved.

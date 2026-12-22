@@ -427,7 +427,7 @@ export const ConfigSchema = v.pipe(
       'SIG_GRIDDLE_SHARE',
       'times CLICK_INCOME_SHARE must not exceed 1, or a click would out-earn a second of income',
     )
-    // The ceiling on what an absence can earn (Story 6.5, owner-to-confirm): an absence must never out-earn playing, so
+    // The ceiling on what an absence can earn (Story 6.5, owner-accepted 2026-12-22 as a schema rule, not a clamp in derive): an absence must never out-earn playing, so
     // the base rate, the best before-you-go boost (a perfect band, fraction 1) and every Night Shift level together stay
     // within 1. The shipped values reach 0.95.
     relation(

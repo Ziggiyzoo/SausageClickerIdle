@@ -372,7 +372,7 @@ describe('the shared cooldown with the x2 claim (OD5)', () => {
   })
 })
 
-describe('Move on keeps a pending boost (D16, owner to confirm)', () => {
+describe('Move on keeps a pending boost (D16, owner-accepted 2026-12-22)', () => {
   it('keeps the boost and the cooldown', () => {
     const won = deepFreeze({
       ...boosted('good'),
