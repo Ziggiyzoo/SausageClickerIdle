@@ -255,11 +255,26 @@ describe('load of a saved game settles the gap since highWater (AC 3)', () => {
     expect(cashOf(runtime.getSnapshot().state)).toBe(once)
   })
 
-  it('ignores a save older than CLOCK_JUMP_MAX_DAYS as a bad clock: nothing credited, highWater kept', () => {
+  it('re-anchors a save older than CLOCK_JUMP_MAX_DAYS to now, with nothing credited (ADR-9)', () => {
     const old = T0 - (CLOCK_JUMP_MAX_DAYS + 1) * 86_400_000
-    const { runtime, offered } = setup({ highWater: old })
+    const settleOffline = vi.fn(core.settleOffline)
+    const spied = { ...core, settleOffline } as unknown as RuntimeDeps['core']
+    const { runtime, offered, wake } = setup({ highWater: old, core: spied })
+    expect(settleOffline).not.toHaveBeenCalled()
+    expect(runtime.getSnapshot().state.arrivedAt).toBe(earning().arrivedAt)
     expect(cashOf(runtime.getSnapshot().state)).toBe(cashOf(earning()))
-    expect(runtime.getHighWater()).toBe(old)
+    expect(runtime.getHighWater()).toBe(T0)
+    expect(offered).toEqual([])
+    // Later absences count from the new anchor.
+    wake(HOUR_S)
+    expect(offered).toHaveLength(1)
+    expect(offered[0]!.awaySeconds).toBe(HOUR_S)
+  })
+
+  it('re-anchors a save written more than CLOCK_JUMP_MAX_DAYS in the future to now (ADR-9)', () => {
+    const { runtime, offered } = setup({ highWater: T0 + (CLOCK_JUMP_MAX_DAYS + 1) * 86_400_000 })
+    expect(cashOf(runtime.getSnapshot().state)).toBe(cashOf(earning()))
+    expect(runtime.getHighWater()).toBe(T0)
     expect(offered).toEqual([])
   })
 
@@ -270,7 +285,8 @@ describe('load of a saved game settles the gap since highWater (AC 3)', () => {
     expect(runtime.getHighWater()).toBe(T0 - 300 * SECOND)
     runtime.start()
     expect(offered).toHaveLength(1)
-    expect(offered[0]!.awaySeconds).toBe(301)
+    // The second stepped live before start() is not credited again (ADR-9).
+    expect(offered[0]!.awaySeconds).toBe(300)
   })
 
   it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
@@ -306,25 +322,68 @@ describe('the clock guard in the runtime (AC 4, 5, 6)', () => {
     expect(runtime.getHighWater()).toBe(T0)
   })
 
-  it('resumes offline credit once the wall clock passes highWater again', () => {
+  it('resumes offline credit once the wall clock passes highWater again, less the seconds stepped live', () => {
     const { runtime, wake, platform, offered } = setup()
     platform.clock.setWall(T0 - HOUR_S * SECOND)
     wake(1)
     platform.clock.setWall(T0 + HOUR_S * SECOND)
     wake(1)
     expect(offered).toHaveLength(1)
-    // The second of the wake itself moves the wall clock on as well.
-    expect(offered[0]!.awaySeconds).toBe(HOUR_S + 1)
+    // The wall gap is HOUR_S + 1 (the wake's own second moves the wall clock too); the second stepped live while
+    // the clock read behind is not credited again (ADR-9).
+    expect(offered[0]!.awaySeconds).toBe(HOUR_S)
     expect(runtime.getHighWater()).toBe(T0 + (HOUR_S + 1) * SECOND)
   })
 
-  it('ignores a reading more than CLOCK_JUMP_MAX_DAYS past highWater as a bad clock', () => {
+  it('does not credit twice an interval played live while the clock read behind (ADR-9)', () => {
     const { runtime, wake, platform, offered } = setup()
-    platform.clock.setWall(T0 + (CLOCK_JUMP_MAX_DAYS + 1) * 86_400_000)
+    // Set back three hours, so two hours of live play never bring the wall clock up to highWater.
+    platform.clock.setWall(T0 - 3 * HOUR_S * SECOND)
+    for (let i = 0; i < 72; i++) wake(100)
+    // The clock is corrected: real time is two hours and a second on from T0.
+    platform.clock.setWall(T0 + 2 * HOUR_S * SECOND)
     wake(1)
     expect(offered).toEqual([])
+    expect(runtime.getSnapshot().state.time).toBeCloseTo(2 * HOUR_S + 1, 6)
+    expect(runtime.getHighWater()).toBe(T0 + (2 * HOUR_S + 1) * SECOND)
+  })
+
+  it('starts the live count again once highWater moves', () => {
+    const { wake, platform, offered } = setup()
+    platform.clock.setWall(T0 - HOUR_S * SECOND)
+    wake(100)
+    platform.clock.setWall(T0 + 101 * SECOND)
+    wake(1)
+    // highWater moved to T0 + 102 s; the 100 s stepped before it no longer comes off a later absence.
+    wake(HOUR_S)
+    expect(offered).toHaveLength(1)
+    expect(offered[0]!.awaySeconds).toBe(HOUR_S)
+  })
+
+  it('re-anchors on a reading more than CLOCK_JUMP_MAX_DAYS past highWater, stepping live, crediting nothing (ADR-9)', () => {
+    const settleOffline = vi.fn(core.settleOffline)
+    const spied = { ...core, settleOffline } as unknown as RuntimeDeps['core']
+    const { runtime, wake, platform, offered } = setup({ core: spied })
+    const far = T0 + (CLOCK_JUMP_MAX_DAYS + 1) * 86_400_000
+    platform.clock.setWall(far)
+    wake(1)
+    expect(settleOffline).not.toHaveBeenCalled()
+    expect(offered).toEqual([])
     expect(runtime.getSnapshot().state.time).toBeCloseTo(1, 6)
-    expect(runtime.getHighWater()).toBe(T0)
+    expect(runtime.getHighWater()).toBe(far + SECOND)
+  })
+
+  it('recovers from a clock briefly far in the future: the correction re-anchors and credit resumes (ADR-9)', () => {
+    const { runtime, wake, platform, offered } = setup()
+    platform.clock.setWall(T0 + (CLOCK_JUMP_MAX_DAYS + 30) * 86_400_000)
+    wake(1)
+    platform.clock.setWall(T0 + 2 * SECOND)
+    wake(1)
+    expect(runtime.getHighWater()).toBe(T0 + 3 * SECOND)
+    expect(offered).toEqual([])
+    wake(HOUR_S)
+    expect(offered).toHaveLength(1)
+    expect(offered[0]!.awaySeconds).toBe(HOUR_S)
   })
 
   it('carries on at full rate when the wall clock reads NaN or infinity, and keeps highWater', () => {
@@ -339,7 +398,19 @@ describe('the clock guard in the runtime (AC 4, 5, 6)', () => {
     expect(reportError).not.toHaveBeenCalled()
   })
 
-  it('keeps highWater monotone under any sequence of wall readings and wakes (P0-23)', () => {
+  it('takes time run live while the wall clock read NaN off the next gap', () => {
+    const { wake, platform, offered } = setup()
+    const spy = vi.spyOn(platform.clock, 'wallNow').mockReturnValue(Number.NaN)
+    wake(100)
+    spy.mockRestore()
+    wake(HOUR_S)
+    expect(offered).toHaveLength(1)
+    // The wall gap since T0 is HOUR_S + 100; the 100 s played live at full rate are not credited again.
+    expect(offered[0]!.awaySeconds).toBe(HOUR_S)
+  })
+
+  // Narrowed by ADR-9 (owner, 2026-12-22): the one way down is a re-anchor more than CLOCK_JUMP_MAX_DAYS back.
+  it('keeps highWater monotone under any sequence of wall readings and wakes, but for far re-anchors (P0-23)', () => {
     const reading = fc.oneof(
       fc.integer({ min: T0 - 1e10, max: T0 + 1e11 }),
       fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 0, -1),
@@ -354,7 +425,7 @@ describe('the clock guard in the runtime (AC 4, 5, 6)', () => {
           wake(seconds)
           spy?.mockRestore()
           const now = runtime.getHighWater()!
-          expect(now).toBeGreaterThanOrEqual(last)
+          if (now < last) expect(last - now).toBeGreaterThan(CLOCK_JUMP_MAX_DAYS * 86_400_000)
           expect(Number.isFinite(cashOf(runtime.getSnapshot().state))).toBe(true)
           last = now
         }

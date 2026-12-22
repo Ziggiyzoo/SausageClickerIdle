@@ -23,9 +23,18 @@ describe('clock guard: the wall gap', () => {
     expect(clockGuard.read(T0, T0)).toEqual({ highWater: T0, wallGapSeconds: 0 })
   })
 
-  it('ignores a reading more than CLOCK_JUMP_MAX_DAYS past highWater as a bad clock', () => {
+  it('re-anchors on a reading more than CLOCK_JUMP_MAX_DAYS past highWater, with no credit (ADR-9)', () => {
     const far = T0 + (CLOCK_JUMP_MAX_DAYS + 1) * DAY_MS
-    expect(clockGuard.read(T0, far)).toEqual({ highWater: T0, wallGapSeconds: 0 })
+    expect(clockGuard.read(T0, far)).toEqual({ highWater: far, wallGapSeconds: 0 })
+  })
+
+  it('re-anchors on a reading more than CLOCK_JUMP_MAX_DAYS behind highWater, with no credit (ADR-9)', () => {
+    const far = T0 - (CLOCK_JUMP_MAX_DAYS + 1) * DAY_MS
+    expect(clockGuard.read(T0, far)).toEqual({ highWater: far, wallGapSeconds: 0 })
+  })
+
+  it('keeps highWater for a reading exactly CLOCK_JUMP_MAX_DAYS behind it', () => {
+    expect(clockGuard.read(T0, T0 - CLOCK_JUMP_MAX_DAYS * DAY_MS)).toEqual({ highWater: T0, wallGapSeconds: 0 })
   })
 
   it('accepts a reading exactly CLOCK_JUMP_MAX_DAYS past highWater', () => {
@@ -46,6 +55,21 @@ describe('clock guard: the wall gap', () => {
       expect(clockGuard.read(null, reading)).toEqual({ highWater: null, wallGapSeconds: 0 })
     },
   )
+
+  it('takes the seconds already stepped live off the gap, and still moves highWater (ADR-9)', () => {
+    expect(clockGuard.read(T0, T0 + 3_600_000, 1000)).toEqual({ highWater: T0 + 3_600_000, wallGapSeconds: 2600 })
+    expect(clockGuard.read(T0, T0 + 500_000, 1000)).toEqual({ highWater: T0 + 500_000, wallGapSeconds: 0 })
+  })
+
+  it('ignores stepped seconds when the reading is refused or re-anchors', () => {
+    expect(clockGuard.read(T0, T0 - 5000, 10)).toEqual({ highWater: T0, wallGapSeconds: 0 })
+    const far = T0 + (CLOCK_JUMP_MAX_DAYS + 1) * DAY_MS
+    expect(clockGuard.read(T0, far, 10)).toEqual({ highWater: far, wallGapSeconds: 0 })
+  })
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -1])('refuses %s stepped seconds with a StateError', (stepped) => {
+    expect(() => clockGuard.read(T0, T0 + 1000, stepped)).toThrow(StateError)
+  })
 
   it.each([Number.NaN, Number.POSITIVE_INFINITY, '5' as unknown as number, undefined as unknown as number])(
     'refuses a highWater of %s with a StateError',
@@ -75,25 +99,54 @@ describe('clock guard: away and the welcome-back offer', () => {
   })
 })
 
-describe('clock guard: highWater is monotone (P0-23, R-05)', () => {
+describe('clock guard: highWater only falls by a re-anchor (P0-23, R-05)', () => {
   const reading = fc.oneof(
     fc.integer({ min: -1e13, max: 1e13 }),
     fc.double({ noNaN: false }),
     fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, T0),
   )
 
-  it('never decreases under any sequence of readings, and the gap is never negative or non-finite', () => {
+  // Narrowed by ADR-9 (owner, 2026-12-22): the one way down is a re-anchor to a reading more than
+  // CLOCK_JUMP_MAX_DAYS behind, which credits nothing.
+  it('never decreases except by a far backward re-anchor, and the gap is never negative or non-finite', () => {
+    const maxJumpMs = CLOCK_JUMP_MAX_DAYS * DAY_MS
     fc.assert(
       fc.property(fc.option(fc.integer({ min: 0, max: 2e12 }), { nil: null }), fc.array(reading), (start, readings) => {
         let highWater = start
         for (const wall of readings) {
           const next = clockGuard.read(highWater, wall)
-          if (highWater !== null) expect(next.highWater).toBeGreaterThanOrEqual(highWater)
+          if (highWater !== null && next.highWater! < highWater) {
+            expect(highWater - wall).toBeGreaterThan(maxJumpMs)
+            expect(next).toEqual({ highWater: wall, wallGapSeconds: 0 })
+          }
           expect(Number.isFinite(next.wallGapSeconds)).toBe(true)
           expect(next.wallGapSeconds).toBeGreaterThanOrEqual(0)
           highWater = next.highWater
         }
       }),
+      { numRuns: 500 },
+    )
+  })
+
+  it('stepped seconds only ever shrink the gap, never below 0, and never change highWater', () => {
+    const span = 2 * CLOCK_JUMP_MAX_DAYS * DAY_MS
+    // Readings near highWater, so most land inside the bound where the subtraction applies.
+    const near = fc.oneof(fc.integer({ min: -span, max: span }), fc.integer({ min: -1e6, max: 1e7 }))
+    fc.assert(
+      fc.property(
+        fc.integer({ min: 0, max: 2e12 }),
+        near,
+        fc.double({ min: 0, max: 1e5, noNaN: true }),
+        (start, offset, stepped) => {
+          const wall = start + offset
+          const plain = clockGuard.read(start, wall)
+          const less = clockGuard.read(start, wall, stepped)
+          expect(less.highWater).toBe(plain.highWater)
+          expect(Number.isFinite(less.wallGapSeconds)).toBe(true)
+          expect(less.wallGapSeconds).toBeGreaterThanOrEqual(0)
+          expect(less.wallGapSeconds).toBeCloseTo(Math.max(0, plain.wallGapSeconds - stepped), 6)
+        },
+      ),
       { numRuns: 500 },
     )
   })
