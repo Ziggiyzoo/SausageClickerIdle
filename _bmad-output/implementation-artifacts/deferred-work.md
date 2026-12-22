@@ -531,7 +531,7 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-1-conquered-locations-pay-dividends.md`
   summary: Story 5.1 reads `clickValue` and the counter goal from the location income, not the total (dividends excluded), and makes a stored dividend percentage outside 0 to 1 throw in `derive`.
   evidence: Owner-to-confirm assumptions (2) and (6) in the Story 5.1 spec; no deferred entry carried them.
-  resolved: owner decision 2026-12-21 (agent/post-epic-5): both kept as built.
+  resolved: owner decision 2026-12-21 (agent/post-epic-5; the owner's answer to the owner-to-confirm questions in the PR #54 comment): both kept as built.
 
 ## Deferred from: Story 5.2 (2026-12-21)
 
@@ -555,7 +555,7 @@ Recorded 2026-12-16, from the owner.
   summary: `activeHeld` is no longer checked by the income-curve target (finite and non-decreasing income) because its group `held` carries only `move-on-delay`, `stall-ratio` and `no-stall` (OD3).
   evidence: A non-finite income still stops any run as a harness fault (`findFault`), so only the non-decreasing check is not applied to held runs; `active`, whose run is the same but for the wait, is still checked. Within OD3 (activeHeld is judged only on move-on-delay and the stall rule).
   owner: owner decision
-  resolved: owner decision 2026-12-21 (agent/post-epic-5): kept as built (OD3). `income-curve` is not re-added to `activeHeld`; it is judged on `move-on-delay` and the stall rule only.
+  resolved: owner decision 2026-12-21 (agent/post-epic-5; owner decision OD3): kept as built. `income-curve` is not re-added to `activeHeld`; it is judged on `move-on-delay` and the stall rule only.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: Epic 2 retro item 14: Bun and Second Griddle compounding (click value x2.68 at level 1000) is for the owner to judge.
   evidence: Split out of the closed Story 3.2 producers entry so it is not stranded in a resolved entry; income-curve passes.
@@ -576,19 +576,36 @@ Recorded 2026-12-16, from the owner.
   summary: The `HarnessFault` for a profile paired with an unknown profile has no test, and a partner run used only for pairing is not rerun for determinism.
   evidence: The profile table is static, so the guard cannot be reached from the CLI; the second gap is noted in a comment in `cli.ts`.
   owner: unassigned
-  resolved: closed by agent/post-epic-5 (Epic 5 retro, owner-approved fix list 2026-12-21): the unknown-profile fault is tested in `cli.test.ts` (it adds a profile to the table for the test). The second gap, the partner run not being rerun for determinism, is the entry below; a partner that stopped early is now a harness fault.
+  resolved: closed by agent/post-epic-5 (Epic 5 retro, owner-approved fix list 2026-12-21): the unknown-profile fault is tested in `cli.test.ts` (it adds a profile to the table for the test). The second gap, the partner run not being rerun for determinism, is the entry below; a partner that stopped before completing region 1 is now a harness fault.
 - source_spec: `_bmad-output/implementation-artifacts/spec-5-2-dividend-upgrades.md`
   summary: `scenario.test.ts` filters `dividend-band` out of the mini-config's "passes every available target" reasons and pins the band as `fail` for the three-location run, whose dividend window is one location.
   evidence: Disclosed in the Story 5.2 PR as an owner-to-confirm item (spec triage, line 93); the shipped band is asserted in `stages.test.ts`, `run.test.ts` and the golden.
-  resolved: owner decision 2026-12-21 (agent/post-epic-5): the mini-config band failure is tolerated, not a weakening.
+  resolved: owner decision 2026-12-21 (agent/post-epic-5; the owner's answer to the owner-to-confirm questions in the PR #55 comment): the mini-config band failure is tolerated, not a weakening.
 - source_spec: `_bmad-output/implementation-artifacts/spec-epic-5-post-epic-fixes.md`
   summary: A partner run used only for pairing (for example `active` when only `activeHeld` is asked for) is not rerun for determinism.
   evidence: Split from the Story 5.2 entry on the unknown-profile fault; the first run of each listed profile and seed is rerun, and a partner not in the list is not. Noted in a comment in `cli.ts`.
   owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-epic-5-post-epic-fixes.md`
   summary: `Big` addition is not exactly monotonic: adding a tiny positive amount to a figure near 1e-120 can round it down by one double-precision unit, so `sharesEarned` can fall by about 1e-15 relative in a step. Epic 8's Shares-earned counters and any "never decreases" rule must tolerate that.
-  evidence: Found by the new currency invariants in `win-property.test.ts` (seed -620221180: 2.0205319994982105e-120 became 2.02053199949821e-120 after a step of 1e-135 s); the test now allows a relative 1e-12. It failed once in a `make unit` run and passed on rerun before the cause was found, so TEA test review should look at the property tests' random seeds (fast-check seeds are not fixed).
+  evidence: Found by the new currency invariants in `win-property.test.ts` (seed -620221180: 2.0205319994982105e-120 became 2.02053199949821e-120 after a step of 1e-135 s); the monotonic check allows a relative 1e-12 (the `sharesEarned >= shares` check is exact). Without that allowance the pinned example fails (shrinking to 1.92e-121), as checked in the post-epic review.
   owner: epic 8
+- source_spec: `_bmad-output/implementation-artifacts/spec-epic-5-post-epic-fixes.md`
+  summary: `win-property.test.ts` uses unseeded fast-check, so a rare counterexample can fail a `make unit` run and pass on rerun (it did once, before the Big rounding cause was found).
+  evidence: Property tests' random seeds are not fixed; a comment in the test names it. For TEA test review: fix a seed per run, or print and pin the seed on failure.
+  owner: unassigned (for TEA test review)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-epic-5-post-epic-fixes.md`
+  summary: `derive` checks every stored dividend level before every stored Shares record, so a state with two different corrupt records can throw the dividend `StateError` where it used to throw the earlier record's.
+  evidence: Both are `StateError`; no test pins the order; the spec discloses it (F5). Interleave the checks per conquered record if the order ever matters.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-epic-5-post-epic-fixes.md`
+  summary: Stored-value validation in `derive` (dividend level bound, Shares fields) depends on the current config, so a retune that lowers the cap or raises the step makes `derive` throw on saved levels. The Shares-rate finiteness check exists only in the harness (`findFault`); the shipped game has no schema equivalent.
+  evidence: Latent: there is no persistence before Story 7.1. The loader clamps or migrates saved levels (see the Story 5.2 `dividendLevels` entry). A schema rule that the Shares rate stays finite at every region needs an owner.
+  owner: story 7.1
+- source_spec: `_bmad-output/implementation-artifacts/spec-epic-5-post-epic-fixes.md`
+  summary: The Franchise cost-overflow message in `schema.ts` names `costGrowth` even when `baseCost` or `maxLevel` is the cause.
+  evidence: Low; the path points at `costGrowth` and the detail says the cost overflows at the level limit.
+  owner: unassigned
 
 ## Deferred from: Story 5.3 (2026-12-21)
 
