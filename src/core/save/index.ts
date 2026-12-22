@@ -38,7 +38,7 @@ const metaSchema = {
   highWater: time,
 }
 const envelopeSchema = v.strictObject({
-  format: v.literal('sausage-clicker-save'),
+  format: v.literal(SAVE_FORMAT),
   schemaVersion: v.pipe(v.number(), v.integer(), v.minValue(1)),
   ...metaSchema,
   checksum: v.pipe(v.string(), v.regex(/^crc32:[0-9a-f]{8}$/)),
@@ -58,6 +58,8 @@ const describe = (issue: v.BaseIssue<unknown>): string => {
   return clip(`${path === '' ? 'the envelope' : path}: ${issue.message}`, 160)
 }
 
+// The checksum is over the parsed payload in canonical form, not the raw text: it catches truncation and damaged values,
+// but spelling changes that parse to the same values (key order, `1.0` for `1`, duplicate keys keeping the last) verify.
 const checksumOf = (payload: unknown): string => `crc32:${crc32Hex(canonical(payload))}`
 
 // The save envelope and its reader (architecture 9.1). Pure: no storage, no clock. Storage, backups and autosave are
@@ -120,7 +122,16 @@ export const createSave = (
       throw new SaveError('format', `This save's envelope is not valid (${describe(envelope.issues[0]!)}).`)
     }
     const e = envelope.output
-    if (e.checksum !== checksumOf(e.payload)) {
+    // `canonical` recurses, so a payload nested thousands of levels deep (it fits in 1 MiB) would overflow the stack
+    // and escape as a RangeError; any failure here is a damaged save, not a bug to show the player.
+    let sum: string
+    try {
+      sum = checksumOf(e.payload)
+    } catch (error) {
+      if (error instanceof RangeError) throw new SaveError('invalid', 'This save is nested too deeply to be real.')
+      throw error
+    }
+    if (e.checksum !== sum) {
       throw new SaveError('checksum', 'This save failed its checksum; it is truncated or damaged.')
     }
     const saved = readPayload(e.payload)

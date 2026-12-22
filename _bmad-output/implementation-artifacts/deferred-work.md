@@ -5,6 +5,14 @@
   evidence: Story 7.1 saves only what `GameState` holds today; the payload stays flat, as `serializeState` already was.
   owner: epic 8
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
+  summary: The save reader accepts non-event boundaries in time order but does not check that they are not already due, that no more than `MAX_BOUNDARIES_PER_STEP` are due at the loaded time, or that a kind scheduled once is not duplicated. Today no non-event kind is saved, so none is reachable.
+  evidence: Story 7.1 Edge Case Hunter finding (unverified: the first saved boundary kind makes it real).
+  owner: epic 9
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
+  summary: `core.save.encode` does not check that its text will decode (a non-finite value becomes `null`, a Big past the exponent limit throws, text over 1 MiB would be refused as too large). Autosave must not replace a good `current` with a save it cannot read back: verify with `decode` before writing, or run the shared rules.
+  evidence: Story 7.1 review findings (Blind Hunter and Edge Case Hunter).
+  owner: story 7.2
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: `settleOffline` drops a running rival event without running the win check, so the state it returns can hold a share above the recorded `win.peakShare` until the next check. The load runs the check, so a saved-and-loaded state can show a higher peak than the live one had.
   evidence: Found by the save round-trip property (`save-property.test.ts`, which compares against a checked reference); harmless to the economy, but dominance reads the peak.
   owner: unassigned

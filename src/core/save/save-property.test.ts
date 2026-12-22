@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { encodeBig, fromNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
-import { EVENT_BOUNDARY_KINDS, createCore } from '../index.ts'
+import { EVENT_BOUNDARY_KINDS, SaveError, createCore } from '../index.ts'
 import type { Action, Conquered, GameState } from '../index.ts'
 import { restoreRng } from '../rng/index.ts'
 import { deepFreeze } from '../state/freeze.ts'
@@ -172,7 +172,7 @@ describe('save round trip over random play (property, AC 4)', () => {
     const text = core.save.encode(state, META)
     fc.assert(
       fc.property(fc.integer({ min: 0, max: text.length - 1 }), (cut) => {
-        expect(() => core.save.decode(text.slice(0, cut))).toThrow(/Save|save/)
+        expect(() => core.save.decode(text.slice(0, cut))).toThrow(SaveError)
       }),
       { numRuns: 200 },
     )
@@ -188,7 +188,7 @@ describe('save round trip over random play (property, AC 4)', () => {
         fc.pre(text[at] !== ch)
         const edited = text.slice(0, at) + ch + text.slice(at + 1)
         // CRC32 catches every single-character change, and a character that breaks the JSON fails earlier.
-        expect(() => core.save.decode(edited)).toThrow(/Save|save/)
+        expect(() => core.save.decode(edited)).toThrow(SaveError)
       }),
       { numRuns: 300 },
     )

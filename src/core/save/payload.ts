@@ -16,6 +16,9 @@ import { SaveError } from './error.ts'
 
 const num = v.pipe(v.number(), v.finite())
 const nonNeg = v.pipe(num, v.minValue(0))
+// Seconds of simulation time: bounded so `time + pending` and a settle's shifts stay finite (a hand-edited 1e308 would
+// otherwise load and then throw in every step).
+const seconds = v.pipe(num, v.minValue(-Number.MAX_SAFE_INTEGER), v.maxValue(Number.MAX_SAFE_INTEGER))
 const unit = v.pipe(num, v.minValue(0), v.maxValue(1))
 const whole = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(Number.MAX_SAFE_INTEGER))
 // A level is capped after the read, so a huge whole number is an integer here, not a refusal.
@@ -98,8 +101,8 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
 
   const schema = v.strictObject({
     seed: word,
-    time: nonNeg,
-    pending: nonNeg,
+    time: v.pipe(seconds, v.minValue(0)),
+    pending: v.pipe(seconds, v.minValue(0)),
     cash: bigText,
     shares: bigText,
     sharesEarned: bigText,
@@ -109,17 +112,17 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
     eventsCountered: whole,
     region: whole,
     location: whole,
-    arrivedAt: num,
-    win: v.nullable(v.strictObject({ heldSince: num, peakShare: unit })),
+    arrivedAt: seconds,
+    win: v.nullable(v.strictObject({ heldSince: seconds, peakShare: unit })),
     conquered: v.pipe(v.array(conqueredSchema), v.maxLength(MAX_RECORDS)),
     endOfSlice: v.boolean(),
     dividendLevels: keyed((k) => placeKey.test(k), level),
     franchiseLevels: keyed((k) => franchiseIds.has(k), level),
     dimensionScope: v.strictObject({ nightShift: whole }),
-    minigameReadyAt: num,
+    minigameReadyAt: seconds,
     beforeYouGo: v.nullable(v.strictObject({ band: v.pipe(v.string(), v.maxLength(32)), fraction: num })),
     boundaries: v.pipe(
-      v.array(v.strictObject({ at: num, kind: v.pipe(v.string(), v.maxLength(64)) })),
+      v.array(v.strictObject({ at: seconds, kind: v.pipe(v.string(), v.maxLength(64)) })),
       v.maxLength(MAX_RECORDS),
     ),
     rng: rngSchema,
@@ -138,6 +141,9 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
     }
     const p = parsed.output
 
+    // Both stamps are set at or before the present: Move on and a win stamp `time`, and a settle only moves them back.
+    if (p.arrivedAt > p.time) issue('payload.arrivedAt', 'the arrival is later than the save time')
+    if (p.win !== null && p.win.heldSince > p.time) issue('payload.win', 'the win is later than the save time')
     if (!placeExists(p.region, p.location))
       issue('payload.region', 'the place is not in this game (region or location out of range)')
 
@@ -147,6 +153,11 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       const at = `payload.conquered[${i}]`
       if (!placeExists(c.region, c.location)) return issue(at, 'the place is not in this game')
       const key = dividendKey(c.region, c.location)
+      // Records are made on leaving a place, or at the win of a region's last one: never ahead of the player.
+      const ahead =
+        c.region > p.region ||
+        (c.region === p.region && (c.location > p.location || (c.location === p.location && !p.endOfSlice)))
+      if (ahead) return issue(at, 'the place has not been reached')
       if (seen.has(key)) return issue(at, 'two records for one place')
       seen.add(key)
       return { ...c, dominanceBonus: Math.min(c.dominanceBonus, SHARES_DOMINANCE_MAX) }
@@ -179,7 +190,9 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
         spent = add(spent, mul(fromNumber(entry.baseCost), pow(fromNumber(entry.costGrowth), l)))
       }
     }
-    if (!gte(p.sharesEarned, p.shares)) issue('payload.shares', 'held Shares are above the Shares ever earned')
+    // Held can equal earned, and normalizing a written Big can move it by an ulp, so this has the same slack as below.
+    if (!lte(p.shares, mul(p.sharesEarned, fromNumber(1 + SPENT_SLACK))))
+      issue('payload.shares', 'held Shares are above the Shares ever earned')
     if (!lte(add(p.shares, spent), mul(p.sharesEarned, fromNumber(1 + SPENT_SLACK)))) {
       issue('payload.franchiseLevels', 'more Shares were spent than were ever earned')
     }

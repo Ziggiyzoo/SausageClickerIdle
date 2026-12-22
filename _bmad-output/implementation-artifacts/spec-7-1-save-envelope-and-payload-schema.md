@@ -73,6 +73,33 @@ context: []
 
 ## Review Triage Log
 
+Three reviewers ran (Blind Hunter, Edge Case Hunter, Verification Gap; general-purpose, sonnet, high). Verdict, then route.
+
+| # | Finding | Verdict | Evidence and route |
+|---|---|---|---|
+| VG1 | Boundary rules (time order, non-event kind with handler, event kinds in a text) untested | medium | Verified: no test reached `b.at < last` or the accepting branch. patch: three tests added. |
+| VG2 | `owned` at the safe-integer limit not derived | low | Ran `derive` at 9e15: finite, no hang. patch: test added. |
+| VG3 | Property tests match the message, not `SaveError` | low | patch: now `toThrow(SaveError)`. |
+| EC1, B2 | Deeply nested payload overflows the stack in `canonical` | medium | Verified: `JSON.parse` accepts 100k levels. patch: `RangeError` becomes `SaveError('invalid')`, test added. |
+| EC3 | `time`, `pending` near `MAX_VALUE` load, then every step throws | medium | patch: time-like fields bounded to the safe-integer range, test added. |
+| EC6 | A conquered record for a place not yet reached | medium | Only existence was checked. patch: a record may not be ahead of the player; the property confirms no reachable state breaks it. |
+| EC7 | `arrivedAt` or `win.heldSince` after `time` | medium | patch: refused; the property confirms Move on, win and settle keep them at or before `time`. |
+| EC8 | `shares` above `sharesEarned` by one rounding step is refused | medium | Real: normalizing a written Big can move a value by an ulp. patch: same slack as the spent check, test added. |
+| EC11 | Comment says `counters` object | low | patch: comment says architecture 9.1 `counters`. |
+| EC14, B10 | Checksum covers parsed values, not raw text | low | By design (9.1); patch: the limit is a comment on `checksumOf`. |
+| EC4, EC5 | Saved boundaries already due, or more due than `MAX_BOUNDARIES_PER_STEP`, or duplicated | medium, unverified | No non-event boundary kind exists to save, so unreachable today. defer: `owner: epic 9`, the first story to save one. |
+| EC2, B1 | `encode` writes what `decode` may refuse (non-finite value, over 1 MiB) | medium | Needs a write-side check where autosave can act on it. defer: `owner: story 7.2`. |
+| EC9 | `fromParts` could still leave a mantissa outside [1, 10) | low | Not shown to happen; a guard adds a branch for nothing seen. rejected. |
+| EC10 | Handler set could drift from `step`'s map | false | `boundaryKinds` and `step` are built from the same `events.handlers` and `extraHandlers` objects in `createCore`. |
+| EC12, EC13 | A `SaveError` carries `.stack`, other errors can escape | low | The message is what a player sees; escapes closed by EC1. Noted in the PR. |
+| B3 | Metadata is outside the checksum | false | Architecture 9.1 puts the checksum over the payload; the envelope schema bounds the metadata. |
+| B4 | No committed v1 fixture | false | Story 7.3's acceptance criteria own fixtures. |
+| B5 | Retune policy inconsistent (cap versus refuse) | low | Stated in architecture 9.1 and listed owner-to-confirm in the PR. |
+| B8 | `normalizeLoaded` repeats some strict checks | low | Harmless overlap, kept: other callers use it. |
+| B9 | A pending welcome-back is lost on reload | false | Story 6.3 decided it: an unclaimed offer is dropped on a load. |
+| B6, B11 | Duplicated `clip`, literal, double `configHash`; weak Big comparison | low | `SAVE_FORMAT` now used; rest rejected as cosmetic. |
+| B12 | Scope: `eventsCountered`, `encodeBig` | low | Both are in the spec's Implementation Notes and the PR. |
+
 ## Verification
 
 **Commands:**

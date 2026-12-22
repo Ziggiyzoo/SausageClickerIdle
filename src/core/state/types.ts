@@ -105,7 +105,7 @@ export type GameState = {
   // and the location reset treat them separately.
   readonly grillMaster: number
   readonly clicks: number
-  // Rival events ended by clicks (never by their natural end). Saved in the payload `counters`; Epic 8's achievements read it.
+  // Rival events ended by clicks (never by their natural end). Saved in the payload (architecture 9.1 `counters`); Epic 8's achievements read it.
   readonly eventsCountered: number
   // Click token bucket (architecture 6.4): `clickTokens` as of simulation time `clickTokenAt`.
   // Refill is computed lazily from state.time, so step never touches it. Not saved; a loaded

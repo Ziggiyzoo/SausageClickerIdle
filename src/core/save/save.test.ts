@@ -1,9 +1,9 @@
 import { crc32 as nodeCrc32 } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
-import { encodeBig, fromNumber, toNumber } from '../big/index.ts'
+import { encodeBig, fromNumber, mul, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
-import { SAVE_FORMAT, SCHEMA_VERSION, SaveError, createCore } from '../index.ts'
+import { SAVE_FORMAT, SCHEMA_VERSION, SaveError, createCore, schedule } from '../index.ts'
 import type { Core, GameState, SaveErrorCode } from '../index.ts'
 import { restoreRng } from '../rng/index.ts'
 import { deepFreeze } from '../state/freeze.ts'
@@ -101,6 +101,7 @@ const richState = (core: Core): GameState => {
   return deepFreeze({ ...s, debugUsed: true, minigameReadyAt: -250 })
 }
 
+const mulBy = (x: Parameters<typeof mul>[0], factor: number) => mul(x, fromNumber(factor))
 const core = createCore(build())
 const rich = richState(core)
 const richText = core.save.encode(rich, META)
@@ -434,6 +435,21 @@ describe('semantic checks the loader owns (deferred work from Stories 1.4 to 5.4
       invalid((p) => (p.arrivedAt = null), /arrivedAt/)
     })
 
+    it('refuses times that would stop the clock (not finite as a sum) and stamps later than the save time', () => {
+      invalid((p) => (p.time = 1e300), /time/)
+      invalid((p) => (p.pending = 1e300), /pending/)
+      invalid((p) => (p.arrivedAt = p.time + 1), /arrivedAt/)
+      invalid((p) => (p.win = { heldSince: p.time + 1, peakShare: 0.95 }), /win/)
+    })
+
+    it('refuses a record for a place the player has not reached', () => {
+      const ahead = (location: number) => (p: Json) => (p.conquered = [{ ...p.conquered[0], location }])
+      invalid(ahead(2), /not been reached/)
+      // The place being played has a record only once the slice has ended.
+      invalid(ahead(1), /not been reached/)
+      invalid((p) => (p.conquered = [{ ...p.conquered[0], region: 1 }]), /conquered/)
+    })
+
     it('keeps a negative arrival time, which a settle can produce', () => {
       const text = reseal(richText, (p) => (p.arrivedAt = -3600))
       expect(core.save.decode(text).state.arrivedAt).toBe(-3600)
@@ -536,9 +552,42 @@ describe('semantic checks the loader owns (deferred work from Stories 1.4 to 5.4
       }
     })
 
-    it('refuses boundaries that are unsorted, not finite, or of a kind no handler owns', () => {
+    it('refuses boundaries that are not finite, or of a kind no handler owns', () => {
       invalid((p) => (p.boundaries = [{ at: 5, kind: 'zzz-unknown' }]), /boundaries/)
       invalid((p) => (p.boundaries = [{ at: null, kind: 'eventStart' }]), /boundaries/)
+    })
+
+    it('refuses boundaries that are out of time order', () => {
+      const withHandler = createCore(build(), { zzz: (state) => state })
+      const text = reseal(
+        richText,
+        (p) =>
+          (p.boundaries = [
+            { at: 9, kind: 'zzz' },
+            { at: 4, kind: 'zzz' },
+          ]),
+      )
+      expect(() => withHandler.save.decode(text)).toThrow(/time order/)
+    })
+
+    it('keeps a boundary of a kind a handler owns, which step then fires', () => {
+      let fired = 0
+      const withHandler = createCore(build(), {
+        zzz: (state) => {
+          fired++
+          return state
+        },
+      })
+      const scheduled = schedule(withHandler.save.decode(richText).state, { at: rich.time + 5, kind: 'zzz' })
+      const loaded = withHandler.save.decode(withHandler.save.encode(scheduled, META)).state
+      expect(loaded.boundaries).toEqual([{ at: rich.time + 5, kind: 'zzz' }])
+      advance(withHandler, loaded, 10)
+      expect(fired).toBe(1)
+    })
+
+    it('drops event boundaries that a text carries', () => {
+      const text = reseal(richText, (p) => (p.boundaries = [{ at: rich.time + 3, kind: 'eventStart' }]))
+      expect(core.save.decode(text).state.boundaries).toEqual([])
     })
   })
 
@@ -603,6 +652,16 @@ describe('semantic checks the loader owns (deferred work from Stories 1.4 to 5.4
       }, /franchiseLevels/)
     })
 
+    it('accepts held Shares equal to Shares earned, and one a rounding step above it', () => {
+      for (const held of [encodeBig(rich.sharesEarned), encodeBig(mulBy(rich.sharesEarned, 1 + 1e-12))]) {
+        const text = reseal(richText, (p) => {
+          p.franchiseLevels = {}
+          p.shares = held
+        })
+        expect(() => core.save.decode(text)).not.toThrow()
+      }
+    })
+
     it('accepts held plus spent that equals Shares earned', () => {
       expect(() => core.save.decode(richText)).not.toThrow()
     })
@@ -624,6 +683,12 @@ describe('semantic checks the loader owns (deferred work from Stories 1.4 to 5.4
   })
 
   describe('a loaded save derives without throwing', () => {
+    it('derives with the largest owned count the reader accepts', () => {
+      const text = reseal(richText, (p) => (p.owned = { 'bun-tray': Number.MAX_SAFE_INTEGER }))
+      const { state } = core.save.decode(text)
+      expect(() => core.derive(state, core.context())).not.toThrow()
+    })
+
     it('runs derive and a minute of play on the loaded rich state', () => {
       const { state } = core.save.decode(richText)
       expect(() => core.derive(state, core.context())).not.toThrow()
@@ -743,6 +808,16 @@ describe('failures (AC 5)', () => {
   it('refuses text over the size limit before parsing it', () => {
     expect(MAX_SAVE_CHARS).toBe(1024 * 1024)
     expect(code('x'.repeat(MAX_SAVE_CHARS + 1))).toBe('too-large')
+  })
+
+  it('fails a payload nested too deeply for the checksum with a SaveError, not a stack overflow', () => {
+    const depth = 100_000
+    const nested = `${'['.repeat(depth)}${']'.repeat(depth)}`
+    const text = JSON.stringify({ ...(JSON.parse(richText) as Json), payload: null }).replace(
+      '"payload":null',
+      `"payload":{"a":${nested}}`,
+    )
+    expect(code(text)).toMatch(/invalid|unreadable/)
   })
 
   it('refuses input that is not a string', () => {
