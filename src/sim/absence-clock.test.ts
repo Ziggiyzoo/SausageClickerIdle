@@ -65,6 +65,16 @@ describe('the recorder on the wall clock', () => {
     expect(rec.regionPlaySeconds()).toBe(150)
   })
 
+  it('counts play and the wall time of the region from the start of the run, not from time 0', () => {
+    const live = { state: earning({ time: 100 }) }
+    const rec = createRecorder(core, live, 100)
+    rec.noteAway(1000)
+    live.state = { ...live.state, time: 150, endOfSlice: true, win: { heldSince: 150, peakShare: 0.9 } }
+    rec.track()
+    expect(rec.regionPlaySeconds()).toBe(50)
+    expect(rec.stages.find((s) => s.kind === 'region')!.durationSec).toBe(1050)
+  })
+
   it('has no region time before the region is complete', () => {
     expect(createRecorder(core, { state: earning() }, 0).regionPlaySeconds()).toBeNull()
   })
@@ -95,6 +105,48 @@ describe('the recorder on the wall clock', () => {
   })
 })
 
+describe('the recorder dating an arrival that follows an absence', () => {
+  const at = (time: number, location: number, extra: Partial<GameState> = {}): GameState =>
+    earning({
+      time,
+      location,
+      arrivedAt: time,
+      conquered: Array.from({ length: location }, (_, i) => conquered(i)),
+      revision: time + location,
+      ...extra,
+    })
+
+  it('times a win from the wall time the player arrived, not the game time', () => {
+    const live = { state: at(0, 0) }
+    const rec = createRecorder(core, live, 0)
+    rec.track()
+    rec.noteAway(1000)
+    live.state = at(150, 1)
+    rec.track()
+    live.state = { ...at(200, 1), win: { heldSince: 200, peakShare: 0.9 } }
+    rec.track()
+    const stage = rec.stages.find((s) => s.kind === 'location' && s.id === '1.2')!
+    expect(stage.reachedAtSec).toBe(1200)
+    expect(stage.durationSec).toBe(50)
+  })
+
+  it('measures the dividend window from the wall time of an arrival made after an absence', () => {
+    const live = { state: at(0, 0) }
+    const rec = createRecorder(core, live, 0)
+    rec.track()
+    rec.noteAway(1000)
+    live.state = at(150, 1)
+    rec.track()
+    live.state = at(250, 2)
+    rec.track()
+    live.state = at(300, 3)
+    rec.track()
+    const stage = rec.stages.find((s) => s.kind === 'dividend')!
+    expect(stage.reachedAtSec).toBe(1300)
+    expect(stage.durationSec).toBe(1300 - 1150)
+  })
+})
+
 describe('the driver and held time after an absence', () => {
   const driverAt = (state: GameState, absence: NonNullable<Profile['absence']>, delay: number) => {
     const live = { state }
@@ -110,6 +162,16 @@ describe('the driver and held time after an absence', () => {
     expect(driver.takeAbsence()).toBeNull()
     expect(live.state.win!.heldSince).toBe(100 - 3600)
     expect(driver.moveOnAt()!).toBeLessThanOrEqual(live.state.time)
+  })
+
+  it('brings the game back into view after the absence, so events run in the next session', () => {
+    const { live, driver } = driverAt(
+      { ...won, attention: true },
+      { sessionSeconds: 0, awaySeconds: 3600, repeat: false },
+      600,
+    )
+    expect(driver.takeAbsence()).toBeNull()
+    expect(live.state.attention).toBe(true)
   })
 
   it('still waits out what a short absence left of the delay', () => {

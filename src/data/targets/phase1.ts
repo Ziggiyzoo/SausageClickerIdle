@@ -61,7 +61,7 @@ export const profileGroups: Readonly<Record<string, string>> = {
   baseline: 'active',
   activeHeld: 'held',
   // The offline profiles (D22) have no pass range in Phase 1: they must finish, and a non-finite state or a location won
-  // while away stops the run as a fault. They are report-only, so the only target is that the run finishes.
+  // while away stops the run as a fault.
   mixed: 'offline',
   longAbsence: 'offline',
 }

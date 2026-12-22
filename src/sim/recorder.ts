@@ -206,7 +206,7 @@ export const createRecorder = (core: Core, live: Live, startedAt: number) => {
     if (state.endOfSlice && !regionDone) {
       regionDone = true
       const at = state.win?.heldSince ?? state.time
-      regionPlaySeconds = at
+      regionPlaySeconds = at - startedAt
       stages.push({
         kind: 'region',
         id: `${state.region + 1}`,

@@ -31,12 +31,13 @@ export const nightShiftPayback = (
 ): { cost: Big; payback: Big } | null => {
   const pattern = nightShiftPattern(profile)
   if (pattern === undefined) return null
-  const line = core.derive(state, core.context()).nightShift
+  const context = core.context()
+  const line = core.derive(state, context).nightShift
   if (line.maxed || !gt(line.cost, ZERO)) return null
   const session = pattern.sessionHours * SECONDS_PER_HOUR
   const away = pattern.awayHours * SECONDS_PER_HOUR
   const credit = (s: GameState): Big => {
-    const d = core.derive(s, core.context())
+    const d = core.derive(s, context)
     return mul(d.incomeBeforeEvents, fromNumber(d.offlineRate * Math.min(away, d.offlineCapSeconds)))
   }
   const raised = {

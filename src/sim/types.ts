@@ -26,7 +26,6 @@ export type AbsenceRecord = {
   // The band the boost was claimed with just before leaving; null when no claim was made or it was refused.
   readonly boostBand: string | null
   readonly boostCashEarned: string
-  // What the welcome-back x2 paid on return, in Cash; null when it was not claimed.
   readonly welcomeBonus: string | null
   readonly shareBefore: number
   readonly shareAfter: number

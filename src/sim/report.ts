@@ -40,7 +40,7 @@ export type Report = {
   readonly stageStatus: readonly StageStatus[]
   readonly samples: readonly Sample[]
   readonly stats: RunResult['stats']
-  // Only for a profile that takes absences; the key is absent from every other report.
+  // Absent from every other report, so their golden bytes stay as they were.
   readonly offline?: OfflineStats
   readonly targets: readonly TargetResult[]
   // Why the verdict is fail: failed targets and, in an exit run, stages that are not-yet-available.
@@ -125,7 +125,7 @@ const offlineSection = (reports: readonly Report[]): string[] => {
     return Number.isFinite(n) ? String(Number(n.toPrecision(6))) : encoded
   }
   const share = (n: number): string => (Number.isFinite(n) ? n.toFixed(4) : 'n/a')
-  // Whole seconds stay exact: a wall time past 1e6 s must not lose digits to rounding.
+  // One decimal place: a wall time past 1e6 s must not print in exponent form or lose its whole seconds.
   const seconds = (n: number): string => String(Number(n.toFixed(1)))
   const lines = [
     '',

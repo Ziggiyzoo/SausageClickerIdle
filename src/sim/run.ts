@@ -268,7 +268,7 @@ const offlineStats = (
     boostCashEarned: sumOf(absences.map((a) => a.boostCashEarned)),
     welcomeBonus: sumOf(absences.flatMap((a) => (a.welcomeBonus === null ? [] : [a.welcomeBonus]))),
     regionComplete:
-      region === undefined || play === null ? null : { wallSeconds: region.reachedAtSec, playSeconds: play },
+      region === undefined || play === null ? null : { wallSeconds: region.durationSec, playSeconds: play },
   }
 }
 
@@ -286,8 +286,10 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   const naturalEnd = (): number =>
     options.endTime ?? (live.state.endOfSlice ? balance.INCOME_CURVE_HORIZON_S : Infinity)
   const finalEnd = (): number => Math.min(naturalEnd(), cap)
-  // A run is cut into sessions at each absence, so the loops below stop where the player leaves.
-  const endAt = (): number => Math.min(finalEnd(), driver.nextAbsenceAt())
+  // A run is cut into sessions at each absence, so the loops below stop where the player leaves. After an early stop no
+  // absence is taken, so the clock closes out to the end of the window and every run covers the same time.
+  const endAt = (): number =>
+    outcome.stoppedEarly === null ? Math.min(finalEnd(), driver.nextAbsenceAt()) : finalEnd()
   const rng = restoreRng(live.state.rng)
   const recorder = createRecorder(core, live, live.state.time)
   const driver = createDriver(core, live, rng, profile, recorder, moveOnDelay)

@@ -29,7 +29,6 @@ export type Profile = {
   // The band this profile claims the before-you-go boost with as it leaves: before each absence, and at the end of its
   // window (Story 6.4). Absent: it never claims.
   readonly beforeYouGoBand?: BandId
-  // Present: the run takes real absences through `settleOffline` and claims the boost before each and the x2 after.
   readonly absence?: Absence
   // Present: the bot buys Night Shift levels by payback (Story 6.5), valuing a level as the Cash the extra rate and cap
   // add to one absence of `awayHours` that follows each `sessionHours` of play. `baseline` has no absence to run, so
@@ -52,8 +51,7 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
     moveOnDelaySeconds: 0,
     nightShift: { sessionHours: 1, awayHours: 12 },
   },
-  // Active play for 20 minutes, 8 hours away, repeated (architecture 13.4); the basis for the "1 to 2 days of mixed play"
-  // check. Claims as `active` does. Report-only (D22).
+  // The basis for the "1 to 2 days of mixed play" check (architecture 13.4).
   mixed: {
     name: 'mixed',
     clicksPerSecond: 8,
@@ -62,7 +60,6 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
     beforeYouGoBand: 'good',
     absence: { sessionSeconds: 20 * SECONDS_PER_MINUTE, awaySeconds: 8 * SECONDS_PER_HOUR, repeat: true },
   },
-  // An active session, three days away once, then active again: what a long break costs in share (D22, report-only).
   longAbsence: {
     name: 'longAbsence',
     clicksPerSecond: 8,

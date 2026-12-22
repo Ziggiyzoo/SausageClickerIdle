@@ -48,8 +48,8 @@ export const createDriver = (
     return core.apply(live.state, action)
   }
 
-  // Held time counts the seconds credited while away (A-6): the settle moves `heldSince` back, so after an absence of at
-  // least the delay Move on is due at once. That is the game's rule for dominance, not a skew of the harness clock.
+  // Held time counts the seconds credited while away (A-6): the settle moves `heldSince` back by them, so after an absence
+  // credited at least the delay Move on is due at once. That is the game's rule for dominance, not a skew of the harness clock.
   // `force`: a wait cut short to land on the due time may be a hair early through float rounding.
   const moveOnAt = (): number | null => {
     const state = live.state
@@ -85,7 +85,6 @@ export const createDriver = (
       throw new Error(`profile ${profile.name}: an absence that repeats needs a session above 0, or it never ends`)
   }
   const records: AbsenceRecord[] = []
-  // Game time at which the current session began; the next absence is due a session later.
   let sessionStart = live.state.time
 
   // A refusal leaves the offer pending. The bonus is attributed to the absence it followed.
@@ -115,7 +114,6 @@ export const createDriver = (
     boosts++
   }
 
-  // Game time of the next absence: Infinity for a profile with none, or one that has taken its single absence.
   const nextAbsenceAt = (): number =>
     absence === undefined || (records.length > 0 && !absence.repeat) ? Infinity : sessionStart + absence.sessionSeconds
   const absenceDue = (): boolean => live.state.time >= nextAbsenceAt()
@@ -127,11 +125,10 @@ export const createDriver = (
     after.conquered.length !== before.conquered.length ||
     after.endOfSlice !== before.endOfSlice ||
     (after.win === null) !== (before.win === null)
-      ? `a location was won while away (region ${before.region + 1}, location ${before.location + 1}); the offline settle must never win one`
+      ? `the offline settle changed the place or the win while away (region ${before.region + 1}, location ${before.location + 1}); it must never move, win or clear one`
       : null
 
-  // The player leaves as a real one does: claims the boost, hides the game (no events run), is away for the time, and comes
-  // back with the game open. Returns a fault message, or null.
+  // Returns a fault message, or null.
   const takeAbsence = (): string | null => {
     if (absence === undefined) return null
     settle()
@@ -162,6 +159,9 @@ export const createDriver = (
       shareLost: summary.shareBefore - summary.shareAfter,
     })
     sessionStart = live.state.time
+    // A session below the clock's resolution at this time would be due at once, again and again.
+    if (absence.repeat && nextAbsenceAt() <= sessionStart)
+      return `profile ${profile.name}: a session of ${absence.sessionSeconds} s is too short for the clock to move at time ${sessionStart}`
     return null
   }
 

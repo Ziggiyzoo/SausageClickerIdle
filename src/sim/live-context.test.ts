@@ -21,6 +21,13 @@ describe('the harness reads the live entitlement context', () => {
         calls.push({ got: ctx.entitlements, want: current })
         return real.derive(state, ctx)
       },
+      rival: {
+        ...real.rival,
+        share: (state: GameState, ctx: Parameters<typeof real.derive>[1]) => {
+          calls.push({ got: ctx.entitlements, want: current })
+          return real.rival.share(state, ctx)
+        },
+      },
       step: (state: GameState, dt: number, rng: Parameters<typeof real.step>[2]) => {
         if (state.time > 40) current = new Set(['late'])
         return real.step(state, dt, rng)

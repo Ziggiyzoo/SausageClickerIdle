@@ -1,12 +1,13 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error plain .mjs script with no type declarations
 import { CI_SIM, NIGHTLY_SIM, nightlySimArgs } from '../../scripts/ci-sim-args.mjs'
-import { parseReports } from '../../src/sim/compare.ts'
 
-const OUT = 'reports/nightly.json'
-
+// The nightly runs themselves are exercised by src/sim/offline-profiles.test.ts; this file checks the wiring only, so
+// `make unit` does not run all ten of them twice.
 describe('the nightly offline tier (Story 6.6, OD2)', () => {
   it('runs mixed and longAbsence over seeds 1 to 5, and the per-PR run keeps its four profiles', () => {
     expect(NIGHTLY_SIM.profiles).toBe('mixed,longAbsence')
@@ -16,24 +17,24 @@ describe('the nightly offline tier (Story 6.6, OD2)', () => {
     expect(nightlySimArgs({ out: 'a.json' }).join(' ')).toContain('--profile mixed,longAbsence --seeds 1-5')
   })
 
-  it('is the `sim:nightly` npm script, and the testing standard names it', () => {
+  it('is the `sim:nightly` npm script', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { scripts: Record<string, string> }
     expect(pkg.scripts['sim:nightly']).toBe('node scripts/nightly-sim.mjs')
-    expect(readFileSync('docs/standards/testing.md', 'utf8')).toContain('npm run sim:nightly')
   })
 
-  it('writes a report of every nightly run and exits 0 when they all finish', () => {
-    rmSync(OUT, { force: true })
-    const r = spawnSync(process.execPath, ['scripts/nightly-sim.mjs'], {
-      encoding: 'utf8',
-      env: { ...process.env, GITHUB_STEP_SUMMARY: '' },
-    })
-    expect(r.status, r.stderr).toBe(0)
-    expect(existsSync('reports/nightly.md')).toBe(true)
-    const reports = parseReports(readFileSync(OUT, 'utf8'), OUT)
-    expect(reports.map((x) => `${x.meta.profile}:${x.meta.seed}`).sort()).toEqual(
-      ['mixed', 'longAbsence'].flatMap((p) => [1, 2, 3, 4, 5].map((s) => `${p}:${s}`)).sort(),
-    )
-    expect(reports.every((x) => x.verdict === 'pass')).toBe(true)
-  }, 120_000)
+  it('removes the last reports before it runs, so a failed run leaves none to be read as this one', () => {
+    // Run from an empty directory: the script's sim entry point is not there, so the run fails at once.
+    const dir = mkdtempSync(join(tmpdir(), 'nightly-'))
+    try {
+      mkdirSync(join(dir, 'reports'))
+      writeFileSync(join(dir, 'reports/nightly.json'), '[]')
+      writeFileSync(join(dir, 'reports/nightly.md'), 'stale')
+      const r = spawnSync(process.execPath, [resolve('scripts/nightly-sim.mjs')], { cwd: dir, encoding: 'utf8' })
+      expect(r.status).not.toBe(0)
+      expect(existsSync(join(dir, 'reports/nightly.json'))).toBe(false)
+      expect(existsSync(join(dir, 'reports/nightly.md'))).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
 })

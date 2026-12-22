@@ -36,7 +36,7 @@ describe('offline settle benchmark (Story 6.1)', () => {
   })
 
   it('does the same work for an hour, 8 hours and a month: a closed form, not a loop over the seconds', () => {
-    // Counts calls, not time, so it cannot flake. A fresh core per measure: derive memoises, so a second settle of
+    // Counts calls, not time, so it cannot flake. A fresh core per measure: derive memoizes, so a second settle of
     // the same state would do less work than the first and hide a difference.
     const work = (away: number): number[] => {
       const fresh = createCore(config)

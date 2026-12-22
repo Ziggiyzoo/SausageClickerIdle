@@ -127,7 +127,10 @@ describe('a mixed run (AC 1, AC 4)', () => {
     expect(run.welcomeBackClaims).toBe(absences.length)
     for (const a of absences) {
       expect(a.welcomeBonus).not.toBeNull()
-      expect(num(a.welcomeBonus!)).toBeCloseTo(num(a.cashEarned) * MINIGAME_REWARD_CAP * 0.8, 6)
+      expect(num(a.welcomeBonus!)).toBeCloseTo(
+        num(a.cashEarned) * MINIGAME_REWARD_CAP * core.bands.fractionOf('good')!,
+        6,
+      )
     }
   })
 
@@ -161,8 +164,9 @@ describe('a mixed run (AC 1, AC 4)', () => {
       sum((a) => num(a.welcomeBonus!)),
       3,
     )
-    expect(run.beforeYouGoClaims).toBeGreaterThanOrEqual(absences.length)
-    expect(run.beforeYouGoClaims).toBeLessThanOrEqual(absences.length + 1)
+    // One boost before each absence and one as the run ends; a missed claim before leaving would show as one fewer.
+    expect(run.beforeYouGoClaims).toBe(absences.length + 1)
+    expect(absences.every((a) => a.boostBand === 'good')).toBe(true)
   })
 
   it('loses share to the rival on every absence, and totals it', () => {
@@ -356,7 +360,21 @@ describe('no location is won while away (AC 3, regression)', () => {
       },
     } as typeof core
     const run = runOne(cheat, atOnce(), 1, { start, endTime: start.time + 60 })
-    expect(run.fault).toMatch(/won while away/)
+    expect(run.fault).toMatch(/changed the place or the win while away/)
+  })
+
+  it('stops the run as a fault when a settle clears the win a player was holding', () => {
+    const start = { ...earning(), win: { heldSince: 0, peakShare: 0.9 } }
+    const cheat = {
+      ...core,
+      settleOffline: (state: GameState, away: number) => {
+        const settled = core.settleOffline(state, away)
+        return { ...settled, state: { ...settled.state, win: null } }
+      },
+    } as typeof core
+    expect(runOne(core, atOnce(), 1, { start, endTime: start.time + 60 }).fault).toBeNull()
+    const run = runOne(cheat, atOnce(), 1, { start, endTime: start.time + 60 })
+    expect(run.fault).toMatch(/changed the place or the win while away/)
   })
 
   it('stops the run as a fault when a settle wins a location', () => {
@@ -373,7 +391,36 @@ describe('no location is won while away (AC 3, regression)', () => {
     const honest = runOne(core, atOnce(), 1, { start, endTime: start.time + 60 })
     expect(honest.fault).toBeNull()
     const run = runOne(cheat, atOnce(), 1, { start, endTime: start.time + 60 })
-    expect(run.fault).toMatch(/won while away/)
+    expect(run.fault).toMatch(/changed the place or the win while away/)
+  })
+})
+
+describe('a run that stops early or cannot leave (review hardening)', () => {
+  it('closes an offline run out to the end of its window after an early stop, not just to its first absence', () => {
+    const run = runOne(core, PROFILES.mixed!, 1, { endTime: 3000, policy: () => null })
+    expect(run.stats.stoppedEarly).not.toBeNull()
+    expect(run.stats.endTime).toBe(3000)
+    expect(run.offline!.absences).toHaveLength(0)
+  })
+
+  it('faults a repeating session too short for the clock to move, rather than looping at the same time', () => {
+    let settles = 0
+    const counting = {
+      ...core,
+      settleOffline: (state: GameState, away: number) => {
+        if (++settles > 50) throw new Error('runaway absences')
+        return core.settleOffline(state, away)
+      },
+    } as typeof core
+    const tiny: Profile = {
+      ...PROFILES.active!,
+      name: 'tiny',
+      absence: { sessionSeconds: 1e-20, awaySeconds: 3600, repeat: true },
+    }
+    const start = { ...earning(), time: 1000 }
+    const run = runOne(counting, tiny, 1, { start, endTime: 5000 })
+    expect(run.fault).toMatch(/session.*too short/)
+    expect(settles).toBeLessThanOrEqual(2)
   })
 })
 
@@ -388,7 +435,7 @@ describe('the claims around an absence, on a state with nothing else going on (A
     expect(a.boostBand).toBe('good')
     expect(p.boostBand).toBeNull()
     expect(num(p.boostCashEarned)).toBe(0)
-    const raise = BEFORE_YOU_GO_RATE * MINIGAME_REWARD_CAP * 0.8
+    const raise = BEFORE_YOU_GO_RATE * MINIGAME_REWARD_CAP * core.bands.fractionOf('good')!
     expect(num(a.cashEarned) / num(p.cashEarned)).toBeCloseTo((OFFLINE_RATE + raise) / OFFLINE_RATE, 9)
     expect(num(a.boostCashEarned)).toBeCloseTo(num(a.cashEarned) - num(p.cashEarned), 6)
   })
@@ -397,7 +444,10 @@ describe('the claims around an absence, on a state with nothing else going on (A
     const claimed = runOne(core, atOnce(), 1, { start, endTime: 120 })
     expect(claimed.welcomeBackClaims).toBe(1)
     const a = claimed.offline!.absences[0]!
-    expect(num(a.welcomeBonus!)).toBeCloseTo(num(a.cashEarned) * MINIGAME_REWARD_CAP * 0.8, 6)
+    expect(num(a.welcomeBonus!)).toBeCloseTo(
+      num(a.cashEarned) * MINIGAME_REWARD_CAP * core.bands.fractionOf('good')!,
+      6,
+    )
     const bandless = runOne(core, { ...atOnce(), miniGameBand: undefined } as Profile, 1, { start, endTime: 120 })
     expect(bandless.welcomeBackClaims).toBe(0)
     expect(bandless.offline!.absences[0]!.welcomeBonus).toBeNull()
