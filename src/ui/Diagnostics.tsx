@@ -5,6 +5,37 @@ export type DiagnosticsProps = {
   readonly onCopy: () => void
 }
 
-export function Diagnostics(_props: DiagnosticsProps) {
-  return null
+const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
+
+// The text includes the player's save, and this says so before it is copied (architecture 9.4).
+export function Diagnostics({ shown, notice, onCopy }: DiagnosticsProps) {
+  return (
+    <section aria-labelledby="diagnostics-heading">
+      <h2 id="diagnostics-heading">Diagnostics</h2>
+      <p>
+        Copy diagnostics gives a text that includes your save, the game version and any recent errors. It holds nothing
+        else about you. Share it only with someone who is helping you with a problem.
+      </p>
+      <button type="button" onClick={onCopy} style={buttonStyle}>
+        Copy diagnostics
+      </button>
+      <p aria-live="polite" aria-atomic="true">
+        {notice}
+      </p>
+      {shown === null ? null : (
+        <div>
+          <label htmlFor="diagnostics-text">Diagnostics text</label>
+          <textarea
+            id="diagnostics-text"
+            readOnly
+            rows={6}
+            value={shown}
+            spellcheck={false}
+            style={{ display: 'block', width: '100%', boxSizing: 'border-box', font: 'inherit' }}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </div>
+      )}
+    </section>
+  )
 }

@@ -30,9 +30,9 @@ export type AppProps = {
   readonly reducedMotion?: boolean
 }
 
-export function App({ failure, notice, transfer, settings, diagnostics, problems }: AppProps = {}) {
+export function App({ failure, notice, transfer, settings, diagnostics, problems, reducedMotion }: AppProps = {}) {
   return (
-    <main>
+    <main class={reducedMotion === true ? 'reduced-motion' : undefined}>
       <h1>Sausage Clicker Idle</h1>
       {notice === undefined ? null : <RestoredNotice {...notice} />}
       {failure === undefined ? <p>The shop is being built.</p> : <LoadFailed {...failure} />}

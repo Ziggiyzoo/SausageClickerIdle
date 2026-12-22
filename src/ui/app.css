@@ -1,0 +1,10 @@
+/* The app root carries the reduced-motion class when the setting is on or the device asks for less motion
+   (prefers-reduced-motion), WCAG 2.2.2 and 2.3.3. The rule is one `!important` list so that no later animation can win. */
+.reduced-motion,
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}

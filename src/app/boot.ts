@@ -46,6 +46,7 @@ export const bootGame = async ({
   gameVersion,
   seed,
   reportError,
+  onSaveResult,
   beforeStart,
 }: BootDeps): Promise<BootResult> => {
   const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion })
@@ -62,7 +63,14 @@ export const bootGame = async ({
       reportError,
       ...(start === null ? {} : { state: start.state, highWater: start.highWater }),
     })
-    const autosave = createAutosave({ runtime, core, store, platform, reportError })
+    const autosave = createAutosave({
+      runtime,
+      core,
+      store,
+      platform,
+      reportError,
+      ...(onSaveResult === undefined ? {} : { onResult: onSaveResult }),
+    })
     autosave.start()
     try {
       beforeStart?.(runtime)

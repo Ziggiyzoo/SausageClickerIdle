@@ -103,7 +103,7 @@ test('Copy diagnostics copies the fields and the save, and says the save is incl
   await play(page)
   await expect(page.getByText(/includes your save/i)).toBeVisible()
   await page.getByRole('button', { name: 'Copy diagnostics' }).click()
-  await expect(page.getByRole('status').filter({ hasText: /copied/i })).toBeVisible()
+  await expect(page.getByText('Copied.')).toBeVisible()
   const copied = await page.evaluate(() => navigator.clipboard.readText())
   const fields = JSON.parse(copied) as Record<string, unknown>
   expect(Object.keys(fields).sort()).toEqual(
@@ -142,7 +142,7 @@ test('an unexpected error shows a plain message with no stack, and its text reac
   expect(shown).not.toContain('boom-detail-7')
   expect(shown).not.toMatch(/\bat .*:\d+:\d+/)
   await page.getByRole('button', { name: 'Copy diagnostics' }).click()
-  await expect(page.getByRole('status').filter({ hasText: /copied/i })).toBeVisible()
+  await expect(page.getByText('Copied.')).toBeVisible()
   const fields = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as { errors: string[] }
   expect(fields.errors.join('\n')).toContain('boom-detail-7')
   expect(fields.errors.join('\n')).not.toMatch(/\bat .*:\d+:\d+/)

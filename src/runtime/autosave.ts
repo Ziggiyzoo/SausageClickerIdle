@@ -45,7 +45,7 @@ export type AutosaveDeps = {
   readonly onResult?: (stored: boolean) => void
 }
 
-export const createAutosave = ({ runtime, core, store, platform, reportError }: AutosaveDeps): Autosave => {
+export const createAutosave = ({ runtime, core, store, platform, reportError, onResult }: AutosaveDeps): Autosave => {
   let off: Unsubscribe[] = []
   let timer: TimerHandle | undefined
 
@@ -67,10 +67,15 @@ export const createAutosave = ({ runtime, core, store, platform, reportError }: 
   const trigger = (reason: SaveReason): void => {
     saveNow(reason).then(
       (outcome) => {
-        if (outcome !== undefined && !outcome.ok)
-          reportError(new Error(`The save could not be written to ${outcome.failedKeys.join(', ')}.`))
+        if (outcome === undefined) return
+        onResult?.(outcome.ok)
+        if (!outcome.ok) reportError(new SaveWriteError(outcome.failedKeys))
       },
-      (error: unknown) => reportError(error),
+      (error: unknown) => {
+        // A state or a clock that cannot be written is also a game that is not being saved.
+        onResult?.(false)
+        reportError(error)
+      },
     )
   }
 
