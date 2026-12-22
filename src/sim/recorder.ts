@@ -6,13 +6,12 @@ import {
   NIGHT_SHIFT_PURCHASE_KEY,
   drainOutbox,
 } from '../core/index.ts'
-import type { Core, DeriveContext, GameState } from '../core/index.ts'
+import type { Core, GameState } from '../core/index.ts'
 import { probeFormulas } from './exercise.ts'
 import type { Formulas, Stage } from './types.ts'
 
 // The run's game state, held where the recorder and the driver both see the latest value.
 export type Live = { state: GameState }
-export type Ctx = DeriveContext
 export type Sample = {
   readonly t: number
   readonly cash: string
@@ -49,8 +48,15 @@ export const hasDividendWindow = (locations: number): boolean => locations - 2 >
 const SAMPLES_PER_DECADE = 20
 
 // What a run writes down as it goes: samples, stages, purchase and event counts, and the income checks.
-// It reads `live.state` and never changes it, except that `drain` empties the outbox.
-export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: number) => {
+// It reads `live.state` and never changes it, except that `drain` empties the outbox. The entitlement context is read
+// from the core at each use, so a set that changes mid-run is the one derive sees (Story 6.5 deferral).
+//
+// Stage times are on the wall clock: the game clock plus the seconds spent away (`noteAway`). The settle leaves `time`
+// alone and moves `arrivedAt` and `win.heldSince` back, so neither is a timestamp after an absence; both are read here
+// before a settle can shift them (`track` runs just before the player leaves) and dated with the away total of that
+// moment. Samples stay on the game clock. With no absence the wall clock is the game clock exactly.
+export const createRecorder = (core: Core, live: Live, startedAt: number) => {
+  const context = () => core.context()
   const stages: Stage[] = []
   const samples: Sample[] = []
   // No prototype: an item id such as `constructor` matches the id pattern and must start at 0.
@@ -63,7 +69,7 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
   const counterTimes: Record<string, { count: number; sum: number; max: number }> = {}
   let milestones = 0
   let nextSample = 1
-  let lastIncome = core.derive(live.state, ctx).incomeBeforeEvents
+  let lastIncome = core.derive(live.state, context()).incomeBeforeEvents
   let incomeNonDecreasing = true
   let incomeFinite = true
   let firstBought = false
@@ -76,23 +82,29 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
   let lastTime = startedAt
   let lastRegion = live.state.region
   let lastLocation = live.state.location
-  const initial = core.derive(live.state, ctx)
+  const initial = core.derive(live.state, context())
   let lastDividend = initial.dividendIncome
   let lastTotal = initial.incomeBeforeEvents
   let windowDividend = ZERO
   let windowTotal = ZERO
   let windowStart: number | null = null
   const dividendDone = new Set<number>()
+  let awayTotal = 0
+  const wall = (gameSeconds: number): number => gameSeconds + awayTotal
+  // The arrival is dated when the location is first seen, before any settle can move `arrivedAt`.
+  let arrivalKey = `${live.state.region}.${live.state.location}`
+  let arrivalWall = live.state.arrivedAt
+  let regionPlaySeconds: number | null = null
 
   const sample = () => {
     const state = live.state
-    const d = core.derive(state, ctx)
+    const d = core.derive(state, context())
     samples.push({
       t: state.time,
       cash: encodeBig(state.cash),
       income: encodeBig(d.incomePerSecond),
       grillMaster: state.grillMaster,
-      share: core.rival.share(state, ctx),
+      share: core.rival.share(state, context()),
       dividendIncome: encodeBig(d.dividendIncome),
       dividendShare: gt(d.incomeBeforeEvents, ZERO) ? toNumber(div(d.dividendIncome, d.incomeBeforeEvents)) : 0,
       shares: encodeBig(state.shares),
@@ -138,7 +150,7 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
       windowTotal = add(windowTotal, mul(lastTotal, dt))
     }
     if (state.region === lastRegion && state.location === first && lastLocation < first && windowStart === null)
-      windowStart = state.arrivedAt
+      windowStart = arrivalWall
     // A region of fewer than three locations has no window.
     if (last >= first && lastLocation === last && (state.region !== lastRegion || state.location > last)) {
       if (!dividendDone.has(lastRegion) && windowStart !== null) {
@@ -150,8 +162,8 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
         stages.push({
           kind: 'dividend',
           id: `${lastRegion + 1}`,
-          reachedAtSec: state.time,
-          durationSec: state.time - closing.start,
+          reachedAtSec: wall(state.time),
+          durationSec: wall(state.time) - closing.start,
           ratioToPrevious: null,
           value: gt(closing.total, ZERO) ? toNumber(div(closing.dividend, closing.total)) : 0,
         })
@@ -169,7 +181,12 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
   const track = () => {
     drain()
     const state = live.state
-    const derived = core.derive(state, ctx)
+    const arrival = `${state.region}.${state.location}`
+    if (arrival !== arrivalKey) {
+      arrivalKey = arrival
+      arrivalWall = wall(state.arrivedAt)
+    }
+    const derived = core.derive(state, context())
     trackDividendWindow(state, derived)
     const income = derived.incomeBeforeEvents
     if (!isFinite(income) || !isFinite(derived.incomePerSecond)) incomeFinite = false
@@ -181,19 +198,20 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
       stages.push({
         kind: 'location',
         id: `${state.region + 1}.${state.location + 1}`,
-        reachedAtSec: state.win.heldSince,
-        durationSec: state.win.heldSince - state.arrivedAt,
+        reachedAtSec: wall(state.win.heldSince),
+        durationSec: wall(state.win.heldSince) - arrivalWall,
         ratioToPrevious: null,
       })
     }
     if (state.endOfSlice && !regionDone) {
       regionDone = true
       const at = state.win?.heldSince ?? state.time
+      regionPlaySeconds = at
       stages.push({
         kind: 'region',
         id: `${state.region + 1}`,
-        reachedAtSec: at,
-        durationSec: at - startedAt,
+        reachedAtSec: wall(at),
+        durationSec: wall(at) - startedAt,
         ratioToPrevious: null,
       })
     }
@@ -201,7 +219,7 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
 
   // After Move on income starts again at 0; that is a new location, not a fall.
   const rebaseIncome = () => {
-    lastIncome = core.derive(live.state, ctx).incomeBeforeEvents
+    lastIncome = core.derive(live.state, context()).incomeBeforeEvents
   }
   // Called after a successful buy, before `track`.
   const notePurchase = (item: string) => {
@@ -211,8 +229,8 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
       stages.push({
         kind: 'firstPurchase',
         id: item,
-        reachedAtSec: live.state.time,
-        durationSec: live.state.time,
+        reachedAtSec: wall(live.state.time),
+        durationSec: wall(live.state.time),
         ratioToPrevious: null,
       })
     }
@@ -224,8 +242,8 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
     stages.push({
       kind: 'incomeCurve',
       id: 'income-curve',
-      reachedAtSec: live.state.time,
-      durationSec: live.state.time,
+      reachedAtSec: wall(live.state.time),
+      durationSec: wall(live.state.time),
       ratioToPrevious: null,
     })
   }
@@ -284,6 +302,11 @@ export const createRecorder = (core: Core, live: Live, ctx: Ctx, startedAt: numb
       byId: eventsStarted,
       counterSeconds: counterSeconds(),
     }),
+    noteAway: (seconds: number) => {
+      awayTotal += seconds
+    },
+    wallNow: () => wall(live.state.time),
+    regionPlaySeconds: () => regionPlaySeconds,
     incomeFlags: () => ({ incomeFinite, incomeNonDecreasing }),
   }
 }

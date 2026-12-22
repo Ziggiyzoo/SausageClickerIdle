@@ -17,3 +17,22 @@ export const ciSimArgs = ({ out, md }) => [
   out,
   ...(md === undefined ? [] : ['--md', md]),
 ]
+
+// The nightly tier of test-design-qa.md: the offline profiles, which have no pass range in Phase 1 (D22) and are not part
+// of the per-PR `integration` run. There is no scheduled workflow yet; the owner adds one that runs `npm run sim:nightly`
+// (Story 6.6, owner decision OD2).
+export const NIGHTLY_SIM = { phase: '1', profiles: 'mixed,longAbsence', seeds: '1-5' }
+
+export const nightlySimArgs = ({ out, md }) => [
+  'src/sim/cli.ts',
+  'run',
+  '--phase',
+  NIGHTLY_SIM.phase,
+  '--profile',
+  NIGHTLY_SIM.profiles,
+  '--seeds',
+  NIGHTLY_SIM.seeds,
+  '--out',
+  out,
+  ...(md === undefined ? [] : ['--md', md]),
+]

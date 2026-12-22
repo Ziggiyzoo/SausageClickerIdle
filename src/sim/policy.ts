@@ -8,10 +8,8 @@ import {
   dividendKey,
 } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
+import { SECONDS_PER_HOUR, nightShiftPattern } from './profiles.ts'
 import type { Profile } from './profiles.ts'
-
-// Not written as a number: src/sim holds no value the targets also use.
-const SECONDS_PER_HOUR = SECONDS_PER_MINUTE * SECONDS_PER_MINUTE
 
 export type Choice = {
   readonly item: string
@@ -20,6 +18,36 @@ export type Choice = {
   // A Franchise upgrade id: `cost` is then in Shares, which are spent apart from Cash.
   readonly franchise?: string
   readonly nightShift?: true
+}
+
+// What the next Night Shift level adds to an absence of the profile's pattern, as Cash per second of the whole cycle
+// (play, then away), so it competes with purchases that add income directly. Income before events and no clicks: nothing
+// is earned by clicking while away. Priced from derive's line, so the bot pays what `apply` charges. Null when the profile
+// has no pattern, the level is the last, or it adds nothing.
+export const nightShiftPayback = (
+  core: Core,
+  profile: Profile,
+  state: GameState,
+): { cost: Big; payback: Big } | null => {
+  const pattern = nightShiftPattern(profile)
+  if (pattern === undefined) return null
+  const line = core.derive(state, core.context()).nightShift
+  if (line.maxed || !gt(line.cost, ZERO)) return null
+  const session = pattern.sessionHours * SECONDS_PER_HOUR
+  const away = pattern.awayHours * SECONDS_PER_HOUR
+  const credit = (s: GameState): Big => {
+    const d = core.derive(s, core.context())
+    return mul(d.incomeBeforeEvents, fromNumber(d.offlineRate * Math.min(away, d.offlineCapSeconds)))
+  }
+  const raised = {
+    ...state,
+    dimensionScope: { ...state.dimensionScope, nightShift: line.level + 1 },
+    revision: state.revision + 1,
+  }
+  const gain = div(sub(credit(raised), credit(state)), fromNumber(session + away))
+  if (!isFinite(gain)) throw new Error('the income gain from the Night Shift is not finite')
+  if (!gt(gain, ZERO)) return null
+  return { cost: line.cost, payback: div(line.cost, gain) }
 }
 
 // Candidates are what `buy` accepts in the state's region, so the bot has no rule of its own about
@@ -90,32 +118,11 @@ export const createPaybackPolicy = (core: Core, profile: Profile) => {
     return best?.choice ?? null
   }
 
-  // What a level adds to an absence of the profile's pattern, as Cash per second of the whole cycle (play, then away), so
-  // it competes with purchases that add income directly. Income before events and no clicks: nothing is earned by
-  // clicking while away. Priced from derive's line, so the bot pays what `apply` charges.
   const nightShiftChoice = (state: GameState): { choice: Choice; payback: Big } | null => {
-    const pattern = profile.nightShift
-    if (pattern === undefined) return null
-    const line = core.derive(state, core.context()).nightShift
-    if (line.maxed || !gt(line.cost, ZERO)) return null
-    const session = pattern.sessionHours * SECONDS_PER_HOUR
-    const away = pattern.awayHours * SECONDS_PER_HOUR
-    const credit = (s: GameState): Big => {
-      const d = core.derive(s, core.context())
-      return mul(d.incomeBeforeEvents, fromNumber(d.offlineRate * Math.min(away, d.offlineCapSeconds)))
-    }
-    const raised = {
-      ...state,
-      dimensionScope: { ...state.dimensionScope, nightShift: line.level + 1 },
-      revision: state.revision + 1,
-    }
-    const gain = div(sub(credit(raised), credit(state)), fromNumber(session + away))
-    if (!isFinite(gain)) throw new Error('the income gain from the Night Shift is not finite')
-    if (!gt(gain, ZERO)) return null
-    return {
-      choice: { item: NIGHT_SHIFT_PURCHASE_KEY, cost: line.cost, nightShift: true },
-      payback: div(line.cost, gain),
-    }
+    const found = nightShiftPayback(core, profile, state)
+    return found === null
+      ? null
+      : { choice: { item: NIGHT_SHIFT_PURCHASE_KEY, cost: found.cost, nightShift: true }, payback: found.payback }
   }
 
   return (state: GameState): Choice | null => {

@@ -5,6 +5,7 @@ import type { Core } from '../core/index.ts'
 import { hasDividendWindow } from './recorder.ts'
 import type { Profile } from './profiles.ts'
 import type { RunResult, Sample, Stage } from './run.ts'
+import type { OfflineStats } from './types.ts'
 import { evaluate } from './targets.ts'
 import type { StageStatus, TargetResult } from './targets.ts'
 
@@ -18,7 +19,10 @@ import type { StageStatus, TargetResult } from './targets.ts'
 // 5: each sample carries `shares` and `sharesPerSecond` (Story 5.3), and the Markdown gains a Shares section.
 // 6: each sample carries `sharesEarned` and `stats.franchise` holds the Franchise levels bought (Story 5.4); the Shares
 // section's columns change, and `shares` now falls when the bot spends.
-export const REPORT_VERSION = 6
+// 7: a run of a profile with absences carries `offline` (Story 6.6): each absence, the share it cost, the boost and x2
+// earnings, and the time to region complete on the wall and game clocks. Stage times are on the wall clock (play plus
+// time away), which is the game clock for every profile without an absence; the Markdown gains an Offline absences section.
+export const REPORT_VERSION = 7
 
 export type Report = {
   readonly reportVersion: typeof REPORT_VERSION
@@ -36,6 +40,8 @@ export type Report = {
   readonly stageStatus: readonly StageStatus[]
   readonly samples: readonly Sample[]
   readonly stats: RunResult['stats']
+  // Only for a profile that takes absences; the key is absent from every other report.
+  readonly offline?: OfflineStats
   readonly targets: readonly TargetResult[]
   // Why the verdict is fail: failed targets and, in an exit run, stages that are not-yet-available.
   readonly reasons: readonly string[]
@@ -91,6 +97,7 @@ export const buildReport = (input: {
     stageStatus: evaluation.stageStatus,
     samples: result.samples,
     stats: result.stats,
+    ...(result.offline === null ? {} : { offline: result.offline }),
     targets: evaluation.targets,
     reasons: evaluation.reasons,
     failures,
@@ -109,6 +116,92 @@ const bounds = (b: Bounds): string => {
 }
 const measured = (t: TargetResult): string =>
   typeof t.actual === 'number' && Number.isFinite(t.actual) ? `${Number(t.actual.toPrecision(6))} ${t.unit}` : 'n/a'
+
+const offlineSection = (reports: readonly Report[]): string[] => {
+  const away = reports.filter((r) => r.offline !== undefined)
+  if (away.length === 0) return []
+  const cash = (encoded: string): string => {
+    const n = toNumber(decodeBig(encoded))
+    return Number.isFinite(n) ? String(Number(n.toPrecision(6))) : encoded
+  }
+  const share = (n: number): string => (Number.isFinite(n) ? n.toFixed(4) : 'n/a')
+  // Whole seconds stay exact: a wall time past 1e6 s must not lose digits to rounding.
+  const seconds = (n: number): string => String(Number(n.toFixed(1)))
+  const lines = [
+    '',
+    '## Offline absences',
+    '',
+    'Report-only (D22): these profiles have no pass range; they must finish without a stall, a non-finite state or a location won while away. Share lost is the share the rival took during the absences at RIVAL_OFFLINE_RATE. Times are on the wall clock (play plus time away); the game clock is play alone.',
+    '',
+    row([
+      'Profile',
+      'Seed',
+      'Absences',
+      'Away (s)',
+      'Share lost',
+      'Cash earned away',
+      'Boost added',
+      'x2 paid',
+      'Region complete, wall (s)',
+      'Region complete, game (s)',
+    ]),
+    row(['---', '---', '---', '---', '---', '---', '---', '---', '---', '---']),
+  ]
+  for (const r of away) {
+    const o = r.offline!
+    lines.push(
+      row([
+        r.meta.profile,
+        r.meta.seed,
+        o.absences.length,
+        seconds(o.awaySeconds),
+        share(o.shareLost),
+        cash(o.cashEarned),
+        cash(o.boostCashEarned),
+        cash(o.welcomeBonus),
+        o.regionComplete === null ? 'not complete' : seconds(o.regionComplete.wallSeconds),
+        o.regionComplete === null ? 'not complete' : seconds(o.regionComplete.playSeconds),
+      ]),
+    )
+  }
+  lines.push(
+    '',
+    row([
+      'Profile',
+      'Seed',
+      'Absence',
+      'Left at (s)',
+      'Away (s)',
+      'Credited (s)',
+      'Share before',
+      'Share after',
+      'Share lost',
+      'Cash earned',
+      'Boost added',
+      'x2 paid',
+    ]),
+    row(['---', '---', '---', '---', '---', '---', '---', '---', '---', '---', '---', '---']),
+  )
+  for (const r of away)
+    for (const [i, a] of r.offline!.absences.entries())
+      lines.push(
+        row([
+          r.meta.profile,
+          r.meta.seed,
+          i + 1,
+          seconds(a.leftAtSec),
+          seconds(a.awaySeconds),
+          seconds(a.creditedSeconds),
+          share(a.shareBefore),
+          share(a.shareAfter),
+          share(a.shareLost),
+          cash(a.cashEarned),
+          cash(a.boostCashEarned),
+          a.welcomeBonus === null ? 'none' : cash(a.welcomeBonus),
+        ]),
+      )
+  return lines
+}
 
 export const toMarkdown = (reports: readonly Report[]): string => {
   const lines = ['# Balance harness report', '']
@@ -295,6 +388,7 @@ export const toMarkdown = (reports: readonly Report[]): string => {
         ]),
       )
   }
+  lines.push(...offlineSection(reports))
   const failing = reports.filter((r) => r.failures.length > 0 || r.reasons.length > 0)
   if (failing.length > 0) {
     lines.push('', '## Failures', '')

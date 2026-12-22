@@ -13,3 +13,35 @@ export type Stage = {
 
 export type FormulaCount = { readonly count: number; readonly of: number }
 export type Formulas = Readonly<Record<string, FormulaCount>>
+
+// One absence of an offline profile (Story 6.6). Cash and Shares are encoded Bigs: they reach past double range.
+export type AbsenceRecord = {
+  // On the wall clock (play plus time away) when the player left.
+  readonly leftAtSec: number
+  readonly awaySeconds: number
+  readonly creditedSeconds: number
+  readonly capped: boolean
+  readonly cashEarned: string
+  readonly sharesEarned: string
+  // The band the boost was claimed with just before leaving; null when no claim was made or it was refused.
+  readonly boostBand: string | null
+  readonly boostCashEarned: string
+  // What the welcome-back x2 paid on return, in Cash; null when it was not claimed.
+  readonly welcomeBonus: string | null
+  readonly shareBefore: number
+  readonly shareAfter: number
+  // Share the rival took while the player was away, so the cost of RIVAL_OFFLINE_RATE at its configured value.
+  readonly shareLost: number
+}
+
+export type OfflineStats = {
+  readonly absences: readonly AbsenceRecord[]
+  readonly awaySeconds: number
+  readonly shareLost: number
+  readonly cashEarned: string
+  readonly boostCashEarned: string
+  readonly welcomeBonus: string
+  // Start to the region's last win, null when the run did not complete the region. The wall clock includes the time
+  // away; the game clock is play alone.
+  readonly regionComplete: { readonly wallSeconds: number; readonly playSeconds: number } | null
+}

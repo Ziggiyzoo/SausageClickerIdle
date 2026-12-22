@@ -4,8 +4,8 @@ import { fromNumber, toNumber } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import type { GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
-import { createPaybackPolicy } from './policy.ts'
-import { PROFILES } from './profiles.ts'
+import { createPaybackPolicy, nightShiftPayback } from './policy.ts'
+import { PROFILES, nightShiftPattern } from './profiles.ts'
 import { buildReport } from './report.ts'
 import { runOne } from './run.ts'
 
@@ -28,10 +28,18 @@ const lateGame = (patch: Partial<GameState> = {}): GameState => {
 }
 
 describe('which profiles buy Night Shift', () => {
-  it('gives it to baseline and to no other profile', () => {
+  it('gives it to baseline by an explicit pattern, to mixed by the lengths of its own absence, and to no other', () => {
     expect(PROFILES.baseline!.nightShift).toEqual({ sessionHours: 1, awayHours: 12 })
-    for (const [name, profile] of Object.entries(PROFILES))
-      if (name !== 'baseline') expect(profile.nightShift, name).toBeUndefined()
+    expect(nightShiftPattern(PROFILES.baseline!)).toEqual({ sessionHours: 1, awayHours: 12 })
+    expect(nightShiftPattern(PROFILES.mixed!)).toEqual({ sessionHours: 20 / 60, awayHours: 8 })
+    for (const [name, profile] of Object.entries(PROFILES)) {
+      expect(profile.nightShift === undefined || name === 'baseline', name).toBe(true)
+      if (name !== 'baseline' && name !== 'mixed') expect(nightShiftPattern(profile), name).toBeUndefined()
+    }
+  })
+
+  it('does not value a level over a single absence: longAbsence never buys one', () => {
+    expect(createPaybackPolicy(core, PROFILES.longAbsence!)(lateGame())?.nightShift).toBeUndefined()
   })
 
   it('leaves a profile without it alone, whatever the state', () => {
@@ -155,5 +163,23 @@ describe('the shipped offline-rate ceiling', () => {
       dimensionScope: { nightShift: NIGHT_SHIFT_MAX_LEVEL },
     }
     expect(core.derive(best, core.context()).offlineRate).toBeLessThanOrEqual(1)
+  })
+})
+
+// The figure the deferred-work entry said was "measured at build, not pinned by a test". It does not depend on income: the
+// price and the gain both scale with it, so it is a function of the config and the pattern alone.
+describe('the payback of the first Night Shift level at the shipped price (Story 6.6)', () => {
+  const states = [lateGame(), { ...core.initialState(1), owned: { 'bun-tray': 30 }, revision: 5 }]
+
+  it('is 98,526 s of a baseline cycle and 150,000 s of a mixed one, whatever the income', () => {
+    for (const state of states) {
+      expect(toNumber(nightShiftPayback(core, PROFILES.baseline!, state)!.payback)).toBeCloseTo(98_526.3158, 3)
+      expect(toNumber(nightShiftPayback(core, PROFILES.mixed!, state)!.payback)).toBeCloseTo(150_000, 6)
+    }
+  })
+
+  it('has none for a profile with no cycle', () => {
+    expect(nightShiftPayback(core, PROFILES.longAbsence!, states[0]!)).toBeNull()
+    expect(nightShiftPayback(core, PROFILES.active!, states[0]!)).toBeNull()
   })
 })

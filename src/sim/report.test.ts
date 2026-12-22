@@ -50,7 +50,7 @@ describe('report dividend guard', () => {
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()
-    expect(r.reportVersion).toBe(6)
+    expect(r.reportVersion).toBe(7)
     expect(r.meta).toEqual({
       gameVersion: '0.0.0',
       configHash: core.configHash,

@@ -1,6 +1,8 @@
-import type { Action, Core, Rng } from '../core/index.ts'
+import { encodeBig } from '../core/big/index.ts'
+import type { Action, Core, GameState, Rng } from '../core/index.ts'
 import type { Live, Recorder } from './recorder.ts'
 import type { Profile } from './profiles.ts'
+import type { AbsenceRecord } from './types.ts'
 
 // One batch is at most MAX_BATCH clicks (core/state/apply.ts); a sub-step keeps well under it.
 const MAX_CLICKS_PER_BATCH = 500_000
@@ -46,6 +48,8 @@ export const createDriver = (
     return core.apply(live.state, action)
   }
 
+  // Held time counts the seconds credited while away (A-6): the settle moves `heldSince` back, so after an absence of at
+  // least the delay Move on is due at once. That is the game's rule for dominance, not a skew of the harness clock.
   // `force`: a wait cut short to land on the due time may be a hair early through float rounding.
   const moveOnAt = (): number | null => {
     const state = live.state
@@ -67,7 +71,24 @@ export const createDriver = (
     }
   }
 
-  // A refusal leaves the offer pending.
+  const absence = profile.absence
+  if (absence !== undefined) {
+    if (!Number.isFinite(absence.awaySeconds) || absence.awaySeconds <= 0)
+      throw new Error(
+        `profile ${profile.name}: an absence needs a finite time away above 0 (got ${absence.awaySeconds})`,
+      )
+    if (!Number.isFinite(absence.sessionSeconds) || absence.sessionSeconds < 0)
+      throw new Error(
+        `profile ${profile.name}: a session needs a finite length of 0 or more (got ${absence.sessionSeconds})`,
+      )
+    if (absence.repeat && absence.sessionSeconds <= 0)
+      throw new Error(`profile ${profile.name}: an absence that repeats needs a session above 0, or it never ends`)
+  }
+  const records: AbsenceRecord[] = []
+  // Game time at which the current session began; the next absence is due a session later.
+  let sessionStart = live.state.time
+
+  // A refusal leaves the offer pending. The bonus is attributed to the absence it followed.
   let claims = 0
   const claimWelcomeBack = (): void => {
     const offer = live.state.welcomeBack
@@ -77,6 +98,10 @@ export const createDriver = (
     if (claimed.result !== 'ok') return
     live.state = claimed.state
     claims++
+    const last = records.at(-1)
+    const bonus = live.state.welcomeBack?.bonus
+    if (last !== undefined && last.welcomeBonus === null && bonus !== undefined && bonus !== null)
+      records[records.length - 1] = { ...last, welcomeBonus: encodeBig(bonus) }
   }
 
   // The player leaves: a refusal (a boost already waiting, or the cooldown) just means no claim.
@@ -88,6 +113,56 @@ export const createDriver = (
     if (claimed.result !== 'ok') return
     live.state = claimed.state
     boosts++
+  }
+
+  // Game time of the next absence: Infinity for a profile with none, or one that has taken its single absence.
+  const nextAbsenceAt = (): number =>
+    absence === undefined || (records.length > 0 && !absence.repeat) ? Infinity : sessionStart + absence.sessionSeconds
+  const absenceDue = (): boolean => live.state.time >= nextAbsenceAt()
+
+  // A settle that wins a location breaks A-1 (nothing is won while away), and no later check would see it.
+  const wonWhileAway = (before: GameState, after: GameState): string | null =>
+    after.region !== before.region ||
+    after.location !== before.location ||
+    after.conquered.length !== before.conquered.length ||
+    after.endOfSlice !== before.endOfSlice ||
+    (after.win === null) !== (before.win === null)
+      ? `a location was won while away (region ${before.region + 1}, location ${before.location + 1}); the offline settle must never win one`
+      : null
+
+  // The player leaves as a real one does: claims the boost, hides the game (no events run), is away for the time, and comes
+  // back with the game open. Returns a fault message, or null.
+  const takeAbsence = (): string | null => {
+    if (absence === undefined) return null
+    settle()
+    // Every figure about the place the player is in is read before the settle moves `heldSince` and `arrivedAt`.
+    recorder.track()
+    const boostedBefore = boosts
+    claimBeforeYouGo()
+    const boostBand = boosts > boostedBefore ? (profile.beforeYouGoBand ?? null) : null
+    const leftAtSec = recorder.wallNow()
+    const hidden = core.apply(live.state, { type: 'setAttention', on: false })
+    const { state, summary } = core.settleOffline(hidden, absence.awaySeconds)
+    const fault = wonWhileAway(hidden, state)
+    if (fault !== null) return fault
+    live.state = core.apply(state, { type: 'setAttention', on: true })
+    recorder.noteAway(absence.awaySeconds)
+    records.push({
+      leftAtSec,
+      awaySeconds: summary.awaySeconds,
+      creditedSeconds: summary.creditedSeconds,
+      capped: summary.capped,
+      cashEarned: encodeBig(summary.cashEarned),
+      sharesEarned: encodeBig(summary.sharesEarned),
+      boostBand,
+      boostCashEarned: encodeBig(summary.boostCashEarned),
+      welcomeBonus: null,
+      shareBefore: summary.shareBefore,
+      shareAfter: summary.shareAfter,
+      shareLost: summary.shareBefore - summary.shareAfter,
+    })
+    sessionStart = live.state.time
+    return null
   }
 
   // How far the next step may go while clicks can counter an event; Infinity when they cannot.
@@ -133,6 +208,10 @@ export const createDriver = (
     moveOnAt,
     claimWelcomeBack,
     claimBeforeYouGo,
+    absenceDue,
+    nextAbsenceAt,
+    takeAbsence,
+    absences: (): readonly AbsenceRecord[] => records,
     claims: () => claims,
     boosts: () => boosts,
     refusedClicks: () => refusedClicks,
