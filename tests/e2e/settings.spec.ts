@@ -1,0 +1,173 @@
+import { test, expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+// Story 7.6 in a real browser: settings that persist on the device in their own key, the reduced-motion class and CSS,
+// the buy amount hidden until Epic 8, Copy diagnostics, the plain message for an unexpected error, a game that is not
+// being saved, and untrusted `sc:settings` text.
+type Probe = { time: number }
+const POLL = { timeout: 15_000 }
+const SETTINGS = 'sc:settings'
+const probe = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __sausageProbe?: () => Probe }).__sausageProbe?.())
+const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key)
+const seed = (page: Page, entries: Record<string, string>) =>
+  page.addInitScript((items: Record<string, string>) => {
+    if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
+    sessionStorage.setItem('sc-e2e-seeded', '1')
+    for (const [key, value] of Object.entries(items)) localStorage.setItem(key, value)
+  }, entries)
+const play = async (page: Page) => {
+  await page.goto('/')
+  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+}
+const reducedMotion = (page: Page) => page.getByRole('checkbox', { name: /Reduced motion/ })
+
+test('the settings open with a labelled control for each, and no buy amount until bulk-buy is unlocked', async ({
+  page,
+}) => {
+  await play(page)
+  await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+  await expect(page.getByLabel('Number format')).toBeVisible()
+  for (const name of [/Reduced motion/, /Sound/, /Relaxed timing/, /Keyboard shortcuts/])
+    await expect(page.getByRole('checkbox', { name })).toBeVisible()
+  await expect(page.getByLabel('Buy amount')).toHaveCount(0)
+  await expect(page.getByText(/buy amount/i)).toHaveCount(0)
+})
+
+test('a change is stored in sc:settings with a version, survives a reload, and is not in an export', async ({
+  page,
+}) => {
+  await play(page)
+  expect(await stored(page, SETTINGS)).toBeNull()
+  await page.getByLabel('Number format').selectOption('scientific')
+  await reducedMotion(page).check()
+  await expect.poll(() => stored(page, SETTINGS)).not.toBeNull()
+  const saved = JSON.parse((await stored(page, SETTINGS))!) as Record<string, unknown>
+  expect(saved).toMatchObject({ version: 1, numberFormat: 'scientific', reducedMotion: true, buyAmount: 1 })
+  await page.getByRole('button', { name: 'Show save text' }).click()
+  const code = await page.getByLabel('Save text').inputValue()
+  const json = Buffer.from(code.slice(4), 'base64url').toString('utf8')
+  for (const word of ['numberFormat', 'reducedMotion', 'sc:settings']) expect(json).not.toContain(word)
+  await page.reload()
+  await expect(reducedMotion(page)).toBeChecked()
+  await expect(page.getByLabel('Number format')).toHaveValue('scientific')
+})
+
+test('the reduced-motion setting puts the class on the app root and CSS animation stops', async ({ page }) => {
+  await play(page)
+  const root = page.locator('main')
+  await expect(root).not.toHaveClass(/reduced-motion/)
+  const animationOf = () =>
+    page.evaluate(() => {
+      let probeEl = document.getElementById('animated-probe')
+      if (probeEl === null) {
+        const style = document.createElement('style')
+        style.textContent =
+          '@keyframes e2e-probe{from{opacity:0}to{opacity:1}} #animated-probe{animation:e2e-probe 1s infinite}'
+        document.head.append(style)
+        probeEl = document.createElement('div')
+        probeEl.id = 'animated-probe'
+        document.querySelector('main')!.append(probeEl)
+      }
+      return getComputedStyle(probeEl).animationName
+    })
+  expect(await animationOf()).toBe('e2e-probe')
+  await reducedMotion(page).check()
+  await expect(root).toHaveClass(/reduced-motion/)
+  expect(await animationOf()).toBe('none')
+})
+
+test('prefers-reduced-motion alone puts the class on the root', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await play(page)
+  await expect(page.locator('main')).toHaveClass(/reduced-motion/)
+  await expect(reducedMotion(page)).not.toBeChecked()
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await expect(page.locator('main')).not.toHaveClass(/reduced-motion/)
+})
+
+test('untrusted sc:settings text gives the defaults, never crashes and is left as it was', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  const junk = '{"version":1,"__proto__":{"sound":false},"numberFormat":"roman"}  '
+  await seed(page, { [SETTINGS]: junk })
+  await play(page)
+  await expect(page.getByLabel('Number format')).toHaveValue('named')
+  await expect(page.getByRole('checkbox', { name: /Sound/ })).toBeChecked()
+  expect(await stored(page, SETTINGS)).toBe(junk)
+  expect(errors).toEqual([])
+})
+
+test('Copy diagnostics copies the fields and the save, and says the save is included', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await play(page)
+  await expect(page.getByText(/includes your save/i)).toBeVisible()
+  await page.getByRole('button', { name: 'Copy diagnostics' }).click()
+  await expect(page.getByRole('status').filter({ hasText: /copied/i })).toBeVisible()
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  const fields = JSON.parse(copied) as Record<string, unknown>
+  expect(Object.keys(fields).sort()).toEqual(
+    [
+      'configHash',
+      'debugUsed',
+      'errors',
+      'gameVersion',
+      'highWater',
+      'saveExport',
+      'savedAt',
+      'schemaVersion',
+      'userAgent',
+    ].sort(),
+  )
+  expect(fields.userAgent).toBe(await page.evaluate(() => navigator.userAgent))
+  expect(String(fields.saveExport).startsWith('SC1:')).toBe(true)
+  expect(fields.schemaVersion).toBe(1)
+  expect(copied).not.toContain('numberFormat')
+})
+
+test('an unexpected error shows a plain message with no stack, and its text reaches the diagnostics', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await play(page)
+  await page.evaluate(() => {
+    setTimeout(() => {
+      throw new Error('boom-detail-7')
+    })
+  })
+  const alert = page.getByRole('alert').filter({ hasText: /something unexpected went wrong/i })
+  await expect(alert).toBeVisible()
+  const shown = (await page.locator('main').innerText()) ?? ''
+  expect(shown).not.toContain('boom-detail-7')
+  expect(shown).not.toMatch(/\bat .*:\d+:\d+/)
+  await page.getByRole('button', { name: 'Copy diagnostics' }).click()
+  await expect(page.getByRole('status').filter({ hasText: /copied/i })).toBeVisible()
+  const fields = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as { errors: string[] }
+  expect(fields.errors.join('\n')).toContain('boom-detail-7')
+  expect(fields.errors.join('\n')).not.toMatch(/\bat .*:\d+:\d+/)
+  await page.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(alert).toHaveCount(0)
+})
+
+test('a game that cannot be saved says so, and stops saying so when a save stores', async ({ page }) => {
+  await play(page)
+  await page.evaluate(() => {
+    const original = Storage.prototype.setItem
+    ;(window as unknown as { __restoreStorage: () => void }).__restoreStorage = () => {
+      Storage.prototype.setItem = original
+    }
+    Storage.prototype.setItem = function (key: string, value: string) {
+      if (key.startsWith('sc:save')) throw new DOMException('full', 'QuotaExceededError')
+      return original.call(this, key, value)
+    }
+    window.dispatchEvent(new Event('pagehide'))
+  })
+  const alert = page.getByRole('alert').filter({ hasText: /could not be saved on this device/i })
+  await expect(alert).toBeVisible()
+  await page.evaluate(() => {
+    ;(window as unknown as { __restoreStorage: () => void }).__restoreStorage()
+    window.dispatchEvent(new Event('pagehide'))
+  })
+  await expect(alert).toHaveCount(0)
+})

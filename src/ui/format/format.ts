@@ -1,8 +1,9 @@
 import { ONE, encodeBig, gt, isFinite as isFiniteBig, lt, neg } from '../../core/big/index.ts'
 import type { Big } from '../../core/big/index.ts'
 
-export type NumberFormat = 'named' | 'scientific' | 'logarithmic'
-// Story 7.6 owns the settings object and its storage; this is the one field the formats read.
+export const NUMBER_FORMATS = ['named', 'scientific', 'logarithmic'] as const
+export type NumberFormat = (typeof NUMBER_FORMATS)[number]
+// The settings object and its storage are `app/settings.ts` (Story 7.6); this is the one field the formats read.
 export type FormatSettings = Readonly<{ numberFormat: NumberFormat }>
 
 // Short-scale names for 10^(3n+3), n = 1 (million) to 100 (centillion). Conway-Wechsler joins (see the Story 7.5 spec,

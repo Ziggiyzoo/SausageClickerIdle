@@ -1,11 +1,17 @@
 import { ExportSave } from './ExportSave.tsx'
 import type { ExportSaveProps } from './ExportSave.tsx'
+import { Diagnostics } from './Diagnostics.tsx'
+import type { DiagnosticsProps } from './Diagnostics.tsx'
 import { ImportSave } from './ImportSave.tsx'
 import type { ImportSaveProps } from './ImportSave.tsx'
 import { LoadFailed } from './LoadFailed.tsx'
 import type { LoadFailedProps } from './LoadFailed.tsx'
+import { Problems } from './Problems.tsx'
+import type { ProblemsProps } from './Problems.tsx'
 import { RestoredNotice } from './RestoredNotice.tsx'
 import type { RestoredNoticeProps } from './RestoredNotice.tsx'
+import { SettingsPanel } from './SettingsPanel.tsx'
+import type { SettingsPanelProps } from './SettingsPanel.tsx'
 
 // Export and import beside the game (Story 7.4), until Epic 10 gives them a settings screen.
 export type TransferProps = ExportSaveProps &
@@ -16,20 +22,29 @@ export type AppProps = {
   readonly failure?: LoadFailedProps
   readonly notice?: RestoredNoticeProps
   readonly transfer?: TransferProps
+  // Story 7.6: settings, diagnostics and the shell's own error messages, until Epic 10 arranges them.
+  readonly settings?: SettingsPanelProps
+  readonly diagnostics?: DiagnosticsProps
+  readonly problems?: ProblemsProps
+  // True when the setting is on or the device asks for it (`prefers-reduced-motion`); the root carries the class.
+  readonly reducedMotion?: boolean
 }
 
-export function App({ failure, notice, transfer }: AppProps = {}) {
+export function App({ failure, notice, transfer, settings, diagnostics, problems }: AppProps = {}) {
   return (
     <main>
       <h1>Sausage Clicker Idle</h1>
       {notice === undefined ? null : <RestoredNotice {...notice} />}
       {failure === undefined ? <p>The shop is being built.</p> : <LoadFailed {...failure} />}
+      {problems === undefined ? null : <Problems {...problems} />}
+      {settings === undefined ? null : <SettingsPanel {...settings} />}
       {transfer === undefined ? null : (
         <>
           <ExportSave {...transfer} />
           <ImportSave {...transfer} view={transfer.importView} />
         </>
       )}
+      {diagnostics === undefined ? null : <Diagnostics {...diagnostics} />}
     </main>
   )
 }

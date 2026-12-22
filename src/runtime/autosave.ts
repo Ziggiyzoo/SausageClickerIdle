@@ -11,6 +11,17 @@ export const AUTOSAVE_INTERVAL_MS = 30_000
 export type SaveReason = 'timer' | 'hidden' | 'pagehide' | 'moveOn' | 'afterMoveOn' | 'import'
 const FORCED: readonly SaveReason[] = ['moveOn', 'import']
 
+// A save that was attempted and not stored: storage refused a key. Distinguished from other errors so the shell can say
+// the game is not being saved.
+export class SaveWriteError extends Error {
+  readonly failedKeys: readonly string[]
+  constructor(failedKeys: readonly string[]) {
+    super(`The save could not be written to ${failedKeys.join(', ')}.`)
+    this.name = 'SaveWriteError'
+    this.failedKeys = failedKeys
+  }
+}
+
 export type Autosave = {
   // Call it before `runtime.start()`: the runtime discards events raised while nobody listens and keeps no buffer
   // (owner decision OD2), and the start itself can raise some.
@@ -30,6 +41,8 @@ export type AutosaveDeps = {
   readonly store: SaveStore
   readonly platform: Pick<Platform, 'clock' | 'timers'>
   readonly reportError: (error: unknown) => void
+  // Told after each autosave trigger that wrote: true when every key stored. Lets the shell show, and then clear, a notice.
+  readonly onResult?: (stored: boolean) => void
 }
 
 export const createAutosave = ({ runtime, core, store, platform, reportError }: AutosaveDeps): Autosave => {

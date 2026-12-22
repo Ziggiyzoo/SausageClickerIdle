@@ -8,7 +8,7 @@ export {
 export type { Checkpoint, DebugHooks, Runtime, RuntimeDeps } from './runtime.ts'
 export { createSnapshotStore } from './store.ts'
 export type { Snapshot, Store } from './store.ts'
-export { AUTOSAVE_INTERVAL_MS, createAutosave } from './autosave.ts'
+export { AUTOSAVE_INTERVAL_MS, SaveWriteError, createAutosave } from './autosave.ts'
 export type { Autosave, SaveReason } from './autosave.ts'
 export { BACKUP_MIN_INTERVAL_MS, SAVE_KEYS, createSaveStore } from './save-store.ts'
 export type { LoadResult, SaveStore, SlotFailure, SlotName, WriteMeta, WriteOutcome } from './save-store.ts'

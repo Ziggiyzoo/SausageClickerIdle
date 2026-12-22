@@ -5,7 +5,14 @@ import { createCore, emit } from '../core/index.ts'
 import type { GameConfig, GameState } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
-import { AUTOSAVE_INTERVAL_MS, SAVE_KEYS, createAutosave, createRuntime, createSaveStore } from '../runtime/index.ts'
+import {
+  AUTOSAVE_INTERVAL_MS,
+  SAVE_KEYS,
+  SaveWriteError,
+  createAutosave,
+  createRuntime,
+  createSaveStore,
+} from '../runtime/index.ts'
 import type { RuntimeDeps } from '../runtime/index.ts'
 
 // Three locations, so a Move on is possible from the first (the same fixture shape as core/rival/win.test.ts).
@@ -183,6 +190,60 @@ describe('every 30 s (AC 1)', () => {
     platform.timers.fire()
     await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
     expect(platform.storage.dump()).toEqual(before)
+  })
+})
+
+// Story 7.6 (the Story 7.2 entry): the shell must be able to tell a game that is not being saved from any other error.
+describe('a save that is not stored (Story 7.6)', () => {
+  const withResult = async () => {
+    const onResult = vi.fn()
+    const platform = createMemoryPlatform()
+    platform.clock.setWall(T0)
+    const reportError = vi.fn()
+    const runtime = createRuntime({ core, platform, seed: 1, reportError })
+    const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion: '0.1.0' })
+    await store.load()
+    createAutosave({ runtime, core, store, platform, reportError, onResult }).start()
+    runtime.start()
+    const tick = (ms: number) => {
+      platform.clock.advance(ms)
+      platform.frames.tick(platform.clock.monotonicNow())
+    }
+    return { platform, reportError, onResult, tick }
+  }
+
+  it('is reported as a SaveWriteError naming the keys, and onResult says false', async () => {
+    const { platform, reportError, onResult, tick } = await withResult()
+    platform.storage.failWrites(new Error('quota'))
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
+    const error = reportError.mock.calls[0]![0]
+    expect(error).toBeInstanceOf(SaveWriteError)
+    expect((error as SaveWriteError).failedKeys).toContain(SAVE_KEYS.current)
+    expect((error as Error).message).toContain(SAVE_KEYS.current)
+    expect(onResult).toHaveBeenCalledWith(false)
+    expect(onResult).not.toHaveBeenCalledWith(true)
+  })
+
+  it('says true when a later save stores, so the notice can clear', async () => {
+    const { platform, onResult, reportError, tick } = await withResult()
+    platform.storage.failWrites(new Error('quota'))
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
+    platform.storage.failWrites(undefined)
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    await vi.waitFor(() => expect(onResult).toHaveBeenLastCalledWith(true))
+  })
+
+  it('says true for an ordinary save, and nothing for a trigger that wrote nothing', async () => {
+    const { platform, onResult, tick } = await withResult()
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    await vi.waitFor(() => expect(onResult).toHaveBeenCalledWith(true))
+    expect(onResult).not.toHaveBeenCalledWith(false)
   })
 })
 

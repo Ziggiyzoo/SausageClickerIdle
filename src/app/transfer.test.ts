@@ -11,6 +11,8 @@ import { createMemoryPlatform } from '../platform/index.ts'
 import { SAVE_KEYS, createSaveStore } from '../runtime/index.ts'
 import { bootGame } from './boot.ts'
 import type { BootFailed, BootReady } from './boot.ts'
+import { readSettings, serializeSettings } from './settings.ts'
+import type { Settings } from './settings.ts'
 import { commitToFailed, commitToGame, createExport, exportFileName, prepareImport } from './transfer.ts'
 
 const config = tinyConfig()
@@ -466,6 +468,37 @@ describe('commit into a running game (AC 3)', () => {
     await failedScreen.storage.write(SETTINGS, SETTINGS_RAW)
     await commitToFailed(await failed(failedScreen), prepared(friend), failedScreen)
     expect(failedScreen.storage.dump()[SETTINGS]).toBe(SETTINGS_RAW)
+  })
+
+  // Owner decision OD3b: Story 7.4 pinned the raw key; with real settings the value must also still read back as chosen.
+  it('leaves real settings byte-identical and still reading as chosen, on both routes (Story 7.6)', async () => {
+    const chosen: Settings = {
+      numberFormat: 'logarithmic',
+      buyAmount: 100,
+      reducedMotion: true,
+      sound: false,
+      relaxedTiming: true,
+      keyboardShortcuts: false,
+    }
+    const raw = serializeSettings(chosen)
+    expect(raw).not.toBe('')
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    await platform.storage.write(SETTINGS, raw)
+    const game = await ready(platform)
+    await expect(commitToGame(game, prepared(friend), platform)).resolves.toEqual({ ok: true })
+    expect(platform.storage.dump()[SETTINGS]).toBe(raw)
+    await expect(readSettings(platform.storage)).resolves.toEqual(chosen)
+    expect(platform.storage.writeKeys().filter((k) => k === SETTINGS)).toHaveLength(1)
+
+    const failedScreen = platformAt()
+    await failedScreen.storage.write(SAVE_KEYS.current, 'not a save')
+    await failedScreen.storage.write(SETTINGS, raw)
+    await expect(commitToFailed(await failed(failedScreen), prepared(friend), failedScreen)).resolves.toEqual({
+      ok: true,
+    })
+    expect(failedScreen.storage.dump()[SETTINGS]).toBe(raw)
+    await expect(readSettings(failedScreen.storage)).resolves.toEqual(chosen)
   })
 
   it('does not read the settings key either', async () => {

@@ -11,7 +11,9 @@ const BASE_URL = 'http://127.0.0.1:4173'
 const CURRENT = 'sc:save:current'
 const BACKUP_1 = 'sc:save:backup:1'
 const SETTINGS = 'sc:settings'
-const SETTINGS_RAW = '{"numberFormat":"scientific",  "reducedMotion":true}\n'
+// Real settings (Story 7.6), written the way no program would, so a rewrite shows as a byte difference.
+const SETTINGS_RAW =
+  '{"version":1,  "numberFormat":"scientific","buyAmount":1,"reducedMotion":true,"sound":false,"relaxedTiming":true,"keyboardShortcuts":true}\n'
 const TEXT_BOX = 'Save code or save file text'
 
 const probe = (page: Page) =>
@@ -128,6 +130,9 @@ test('an import shows a preview, changes nothing until confirmed, then replaces 
   await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThanOrEqual(savedTime)
   expect((await probe(page))!.time).toBeLessThan(savedTime + 60)
   expect(await stored(page, SETTINGS)).toBe(SETTINGS_RAW)
+  // The imported game still plays under my own settings (Story 7.6, owner decision OD3b).
+  await expect(page.getByRole('checkbox', { name: /Reduced motion/ })).toBeChecked()
+  await expect(page.getByLabel('Number format')).toHaveValue('scientific')
   // Backup 1 is the game that was replaced, not the imported one: a different seed (each game draws its own) and a time
   // no earlier than the moment before the confirmation.
   type Stored = { payload: { time: number; seed: number } }

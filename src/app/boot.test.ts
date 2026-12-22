@@ -259,3 +259,25 @@ describe('a save from a newer version (AC 7)', () => {
     expect(result.failures[0]!.message).toContain('42')
   })
 })
+
+// Story 7.6: the shell hears whether each autosave stored.
+describe('onSaveResult (Story 7.6)', () => {
+  it('is told false when an autosave could not be stored, through the booted game', async () => {
+    const platform = platformAt()
+    const onSaveResult = vi.fn()
+    const result = await bootGame({
+      core,
+      platform,
+      gameVersion: '0.1.0',
+      seed: 7,
+      reportError: vi.fn(),
+      onSaveResult,
+    })
+    if (result.status !== 'ready') throw new Error('expected a ready game')
+    platform.storage.failWrites(new Error('quota'))
+    platform.clock.advance(30_000)
+    platform.frames.tick(platform.clock.monotonicNow())
+    platform.timers.fire()
+    await vi.waitFor(() => expect(onSaveResult).toHaveBeenCalledWith(false))
+  })
+})
