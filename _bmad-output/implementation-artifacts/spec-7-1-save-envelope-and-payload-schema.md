@@ -43,15 +43,15 @@ context: []
 - `src/core/state/state.ts` -- `serializeState` (the payload); gains `eventsCountered`. `src/core/state/types.ts`, `apply.ts` (`counterEvent`) -- the new count.
 - `src/core/index.ts` -- `createCore` exposes `save`; `normalizeLoaded` is called by decode. `src/core/state/dividend.ts` -- export `topLevel`.
 - `src/core/big/codec.ts` (`decodeBig`), `src/core/rng` (`STREAM_NAMES`, `restoreRng`), `src/core/config/hash.ts` (canonical form, reused for the checksum).
-- New `src/core/save/`: `crc32.ts`, `error.ts`, `schema.ts`, `index.ts` (`createSave`), tests.
-- `deferred-work.md` -- the 19 entries owned by this story closed or re-owned; epics.md notes.
+- New `src/core/save/`: `crc32.ts`, `error.ts`, `payload.ts` (the strict schemas and the semantic checks), `index.ts` (`createSave`), tests. `src/core/big/codec.ts` (`encodeBig` normalizes), `src/sim/shipped-save.test.ts`.
+- `deferred-work.md` -- the 19 entries owned by this story closed or re-owned. `epics.md` has no change in this story: its note that Story 7.2 builds the screen with a new-game choice and an import slot, and 7.4 wires import into it (OD3a), is added in 7.2.
 
 ## Tasks & Acceptance
 
 **Execution:**
 - [x] Tests first (own `test:` commit): `src/core/save/save.test.ts`, `save-property.test.ts`, `crc32.test.ts`, the events-countered tests.
 - [x] `src/core/save/*`, `GameState.eventsCountered`, `createCore().save`, `topLevel` export.
-- [x] `deferred-work.md`, architecture 9.1, epics.md, spec and `sprint-status.yaml` updated.
+- [x] `deferred-work.md`, architecture 9.1, spec and `sprint-status.yaml` updated (the `epics.md` note belongs to Story 7.2).
 
 **Acceptance Criteria (test):**
 - Envelope fields and CRC32 over canonical payload JSON -- `save.test.ts` ("envelope").
@@ -62,7 +62,9 @@ context: []
 
 ## Implementation Notes
 
-- Payload group names of architecture 9.1 are kept as comments; the payload stays flat, as `serializeState` already is (owner-to-confirm).
+- Payload group names of architecture 9.1 are kept as documentation only; the payload stays flat, as `serializeState` already is (owner-to-confirm).
+- Reversal from the first build: fields a save lacks (`region`, `location`, `arrivedAt`, `endOfSlice`, `debugUsed`, the rest) are refused, not defaulted. No pre-7.1 save exists, and architecture 9.3 puts defaults in migrations. This closed the deferred entries that asked for a default (owner-to-confirm 2 in the PR).
+- A load can carry the events the win check raises (`win`, `regionComplete`): the Always line's "no outbox" means nothing from play. A save that already records its win raises none, so nothing is announced twice.
 - `encodeBig` now normalizes the mantissa before writing: the round-trip property found that `add` can leave `0.999999999999998e5`, which `decodeBig` refuses (regression test in `codec.test.ts`). The value moves by at most a couple of ulps, inside the library's own normalization.
 - The load runs the win check after `normalizeLoaded` (Epic 4 retro F14). `settleOffline` can leave a peak share lower than the live share, so the round-trip property compares against a checked reference.
 - Dividend levels above the current top level and dominance bonuses above `SHARES_DOMINANCE_MAX` are clamped, everything else refused (owner-to-confirm).
@@ -70,6 +72,8 @@ context: []
 - Only `eventsCountered` exists of the `counters` group today; `dimension`, permanent tree and `achievements` arrive with their stories and a migration.
 
 ## Spec Change Log
+
+- Review round 1: the frozen Always line says the transient fields reset to "no outbox"; a load can carry the events its win check raises. The frozen block is not edited; the Implementation Notes and architecture 9.1 state the exact rule, and the test asserts it. The Intent also says over "1 MiB": the limit is 1,048,576 characters (UTF-16 units), per architecture 9.4 as corrected.
 
 ## Review Triage Log
 
@@ -80,7 +84,7 @@ Three reviewers ran (Blind Hunter, Edge Case Hunter, Verification Gap; general-p
 | VG1 | Boundary rules (time order, non-event kind with handler, event kinds in a text) untested | medium | Verified: no test reached `b.at < last` or the accepting branch. patch: three tests added. |
 | VG2 | `owned` at the safe-integer limit not derived | low | Ran `derive` at 9e15: finite, no hang. patch: test added. |
 | VG3 | Property tests match the message, not `SaveError` | low | patch: now `toThrow(SaveError)`. |
-| EC1, B2 | Deeply nested payload overflows the stack in `canonical` | medium | Verified: `JSON.parse` accepts 100k levels. patch: `RangeError` becomes `SaveError('invalid')`, test added. |
+| EC1, B2 | Deeply nested payload overflows the stack in `canonical` | medium | Corrected in review: on V8 `JSON.parse` itself overflows (about 3000 levels) and that is typed `unreadable`; the `RangeError` catch around `canonical` is unreachable on V8 and kept for engines with other stack limits (Safari). The test asserts `unreadable`. |
 | EC3 | `time`, `pending` near `MAX_VALUE` load, then every step throws | medium | patch: time-like fields bounded to the safe-integer range, test added. |
 | EC6 | A conquered record for a place not yet reached | medium | Only existence was checked. patch: a record may not be ahead of the player; the property confirms no reachable state breaks it. |
 | EC7 | `arrivedAt` or `win.heldSince` after `time` | medium | patch: refused; the property confirms Move on, win and settle keep them at or before `time`. |

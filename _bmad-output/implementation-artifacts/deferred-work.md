@@ -5,16 +5,48 @@
   evidence: Story 7.1 saves only what `GameState` holds today; the payload stays flat, as `serializeState` already was.
   owner: epic 8
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
-  summary: The save reader accepts non-event boundaries in time order but does not check that they are not already due, that no more than `MAX_BOUNDARIES_PER_STEP` are due at the loaded time, or that a kind scheduled once is not duplicated. Today no non-event kind is saved, so none is reachable.
+  summary: The save reader accepts non-event boundaries in time order but does not check that they are not already due, that no more than `MAX_BOUNDARIES_PER_STEP` are due at the loaded time, or that a kind scheduled once is not duplicated. Nor does it refuse a saved boundary whose `at` is earlier than the saved `time`. Today no non-event kind is saved, so none is reachable.
   evidence: Story 7.1 Edge Case Hunter finding (unverified: the first saved boundary kind makes it real).
   owner: epic 9
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
-  summary: `core.save.encode` does not check that its text will decode (a non-finite value becomes `null`, a Big past the exponent limit throws, text over 1 MiB would be refused as too large). Autosave must not replace a good `current` with a save it cannot read back: verify with `decode` before writing, or run the shared rules.
+  summary: `core.save.encode` does not check that its text will decode (a non-finite value becomes `null`, a Big past the exponent limit throws, text over 1,048,576 characters would be refused as too large). Specifically: `encode` throws a raw `RangeError` (from `encodeBig`) for a non-finite Big, and writes a negative `cash` or a `NaN` time that `decode` then refuses. Autosave must not replace a good `current` with a save it cannot read back: verify with `decode` before writing, or run the shared rules.
   evidence: Story 7.1 review findings (Blind Hunter and Edge Case Hunter).
   owner: story 7.2
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: `settleOffline` drops a running rival event without running the win check, so the state it returns can hold a share above the recorded `win.peakShare` until the next check. The load runs the check, so a saved-and-loaded state can show a higher peak than the live one had.
   evidence: Found by the save round-trip property (`save-property.test.ts`, which compares against a checked reference); harmless to the economy, but dominance reads the peak.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
+  summary: `decode` never branches on `e.schemaVersion`: any version from 1 to `SCHEMA_VERSION` goes to the current reader. Story 7.3 must add the migration seam (an older version goes through the chain, then the current reader); until a second version exists only 1 is possible.
+  evidence: Story 7.1 review finding 23.
+  owner: story 7.3
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
+  summary: Retune policy for the reader. A Franchise level above a lowered `maxLevel`, and Shares spent that a raised `baseCost` or `costGrowth` prices above Shares earned, are refused, while a dividend level and a dominance bonus are clamped. Recommendation: a retune that lowers a cap ships a migration (architecture 9.3), so refusing is acceptable for Phase 1. Also: a content update that adds a location after a finished region's last one makes `endOfSlice` saves refuse (`p.location !== lastLocation`); a migration must move them.
+  evidence: Story 7.1 review finding 4 and question 2; owner-to-confirm 3 on the pull request.
+  owner: story 7.3
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
+  summary: `metaSchema` in `save/index.ts` takes `configHash` and `gameVersion` as free strings of at most 64 characters and returns them in `meta`. Restrict them by pattern before the import preview shows them.
+  evidence: Story 7.1 review finding 25.
+  owner: story 7.4
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
+  summary: A `SaveError` has a `.stack` as any Error does. The screen that shows a load failure must show `message` only.
+  evidence: Story 7.1 acceptance criterion 5 and owner-to-confirm 7.
+  owner: story 7.2
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
+  summary: Copy diagnostics must include `debugUsed` (split from the Story 3.3 entry that Story 7.2 owns, which keeps Reset highWater).
+  evidence: Story 7.1 review finding 18; the payload now carries `debugUsed`.
+  owner: story 7.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
+  summary: `startDividendPct`, `peakShare` and `dominance` of a conquered record are bounded to 0 to 1 only; they are not cross-checked against the config or each other (as `dominanceBonus` is clamped). A hand-edited save can claim a better dividend than play would have earned.
+  evidence: Story 7.1 review question 3; owner-to-confirm, low priority, no code change now.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
+  summary: Reloading during a rival event drops the event, so a win its share hid is recorded at the load (`heldSince` is the save time) that continuing play would not have recorded (the rival grows, so the share can fall below the threshold before the event ends). This follows from architecture A-5 (events are dropped on reload); the same reload also removes any other event penalty. Pinned by `save.test.ts` ("a reload during a rival event"). Decide whether to accept it, or to save the active event (which reverses A-5).
+  evidence: Reproduced during the Story 7.1 review resolution (review question 1); owner-to-confirm 6 on the pull request.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
+  summary: Property counterexample, now covered by a 1e-12 relative bound: rival base 1, growth 0, cash 999999999.9999975, steps `time dt=4.761904761904762e-9` then `clickBatch count 0`, seed 7. The loaded `cash` was not exactly equal to the live one, because `encodeBig` normalizes an unnormalized mantissa through `fromParts` (an ulp).
+  evidence: Found while tightening `save-property.test.ts` to compare Big fields by value, not through `encodeBig` (review finding 12); an ulp, not a logic error.
   owner: unassigned
 
 ## Deferred from: Story 6.4 (2026-12-22)
@@ -409,9 +441,9 @@ Recorded 2026-12-16, from the owner.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Wire `debugUsed` through the save loader and diagnostics, and enable reset `highWater` (the offline skip was enabled by Story 6.2).
-  evidence: Stories 7.x provide the loader and diagnostics, and `highWater` lives in the runtime only until then; the panel shows Reset highWater disabled until then. An older save without `debugUsed` must load as false (Story 7.1).
+  evidence: Stories 7.x provide the loader and diagnostics, and `highWater` lives in the runtime only until then; the panel shows Reset highWater disabled until then. The save payload carries `debugUsed` (Story 7.1), so what remains is the panel's Reset highWater (Story 7.2) and the diagnostics copy (Story 7.6, its own entry).
   owner: story 7.2
-  note: re-owned from story 7.1 (Story 7.1, 2026-12-22): the payload carries `debugUsed` and a save loads it as written. Enabling the panel's Reset highWater needs the runtime to hold the loaded envelope, which is the save-load wiring of Story 7.2; the diagnostics copy is Story 7.6 (`owner: story 7.6` once that story reads this entry). There is no older save without the field to default: schema version 1 requires it.
+  note: re-owned from story 7.1 (Story 7.1, 2026-12-22): the payload carries `debugUsed` and a save loads it as written. Enabling the panel's Reset highWater needs the runtime to hold the loaded envelope, which is the save-load wiring of Story 7.2; the diagnostics copy is its own entry owned by story 7.6. There is no older save without the field to default: schema version 1 requires it.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Run axe-core through Playwright on the panel and the app.
   evidence: The accessibility standard names axe-core in CI but it is not a dependency; adding one needs the owner's approval.
