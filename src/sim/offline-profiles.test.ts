@@ -403,6 +403,13 @@ describe('a run that stops early or cannot leave (review hardening)', () => {
     expect(run.offline!.absences).toHaveLength(0)
   })
 
+  it('measures the time to region complete from where the run started, not from time 0', () => {
+    const start = { ...earning(), time: 500, endOfSlice: true, win: { heldSince: 500, peakShare: 0.9 } }
+    const run = runOne(core, atOnce(), 1, { start, endTime: 560 })
+    expect(run.fault).toBeNull()
+    expect(run.offline!.regionComplete).toEqual({ wallSeconds: 0, playSeconds: 0 })
+  })
+
   it('faults a repeating session too short for the clock to move, rather than looping at the same time', () => {
     let settles = 0
     const counting = {
