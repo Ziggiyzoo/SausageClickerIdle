@@ -3,7 +3,7 @@ title: 'Story 7.6: Settings and Copy diagnostics'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: '46d98ff99b751b1f364dd914eb6d7b99a499204a'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -54,10 +54,10 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Tests first, own `test:` commit, red for the right reason (assertions, not missing modules).
-- [ ] `settings.ts`, `settings-controller.ts`, `diagnostics.ts`, `problems.ts`, autosave and boot hooks, UI components, CSS, `main.ts`, version.
-- [ ] Real-settings import check (OD3b) in `src/app/transfer.test.ts`; e2e uses a real settings value.
-- [ ] Docs, deferred-work (close and re-own), spec and sprint status to `in-review`.
+- [x] Tests first, own `test:` commit, red for the right reason (assertions, not missing modules).
+- [x] `settings.ts`, `settings-controller.ts`, `diagnostics.ts`, `problems.ts`, autosave and boot hooks, UI components, CSS, `main.ts`, version.
+- [x] Real-settings import check (OD3b) in `src/app/transfer.test.ts`; e2e uses a real settings value.
+- [x] Docs, deferred-work (close and re-own), spec and sprint status to `in-review`.
 
 **Acceptance Criteria:**
 - AC1 Settings open: number format, buy amount only once unlocked, reduced motion, sound, Relaxed timing, keyboard shortcuts each have a labelled control.
@@ -69,6 +69,15 @@ context: []
 - AC7 Untrusted `sc:settings` never crashes and falls back to defaults.
 
 ## Implementation Notes
+
+- Built as specced. Tests came first in their own `test:` commit with inert stubs (the stubs fixed the types and failed every new test on an assertion or a not-implemented error). `app/settings.ts` also exports `serializeSettings`, `readSettings`, `bulkBuyUnlocked`; `SettingsStore` gained `relaxedScale()` (the screen says how much Relaxed timing adds) and `format()`.
+- Owner decisions followed: OD3b (real-settings import check in `src/app/transfer.test.ts` and `tests/e2e/transfer.spec.ts`), OD3c (buy amount stored, control hidden until Epic 8, pinned by tests in `src/ui/settings.test.ts`, `src/app/settings.test.ts` and `tests/e2e/settings.spec.ts`), OD3d (`timeScale`, unit-tested; consumed in Epic 9), OD3e (plain message, text in diagnostics; boot failure stays with Story 10.1).
+- The unknown-key test of valibot's `strictObject` walks the prototype chain, so own property names are checked before the schema (a test with `__proto__` and `constructor`).
+- The data test "never assigns a balance key a numeric literal in src" reads `balance.RELAXED_TIME_SCALE : 1` as an assignment; `timeScale` is written as an early return instead.
+- The notice regions use `aria-live="polite"`, not `role="status"`: `tests/e2e/debug.spec.ts` addresses the debug panel's status as the page's only `getByRole('status')`.
+- `GAME_VERSION` stays a literal; `package.json` (and the lockfile root) gained `version` and `src/app/version.test.ts` pins them equal. No dependency changed.
+- `autosave.ts`: `SaveWriteError` (a refused write) and the optional `onResult`; `boot.ts`: `onSaveResult`. `onResult(false)` is also told when a trigger rejects (a state or clock that cannot be written), because that game is not being saved either.
+- Vacuous or decided criteria: buy amount hidden (OD3c); `timeScale` unconsumed (OD3d); sound and keyboard shortcuts are switches with nothing behind them; CSS has no animations to remove yet (the e2e test injects one). All listed owner-to-confirm in the PR.
 
 ## Spec Change Log
 

@@ -412,6 +412,15 @@ Implemented in `src/core/rival/rival.ts` (Story 4.1) as `BASE * (1 + (RIVAL_LIMI
 
 **Settings are device-level**, in their own key `sc:settings` with their own tiny version, not in the payload, so importing a friend's save never changes your number format, reduced-motion or sound choice.
 
+**As built (Story 7.6, `app/settings.ts`, `app/settings-controller.ts`, `ui/SettingsPanel.tsx`).**
+- **Stored form.** `sc:settings` holds `{ version: 1, numberFormat, buyAmount, reducedMotion, sound, relaxedTiming, keyboardShortcuts }` as JSON, nothing else. It lives in `app/` because it needs `ui/format`'s `NumberFormat` and the storage port. Defaults: Named, x1, reduced motion off, sound on, Relaxed timing off, keyboard shortcuts on.
+- **Untrusted on read (ASVS 14.3.3).** `parseSettings` returns the defaults, whole, for anything that is not exactly that object: text over 4,096 characters, bad JSON, a non-object, an own key outside the seven (checked first because the schema library's unknown-key test walks the prototype chain and would let `__proto__` through), a version other than 1, or a value outside its list (valibot `strictObject`). A failed storage read gives the defaults. A read never writes: an invalid value stays as it is until the player changes a setting, so a newer build's value is not destroyed by an older build that only looked.
+- **Store.** `createSettingsStore` keeps the settings in memory, applies a change at once, then writes the whole object (writes are chained, so the last change is stored last). A refused value changes nothing. A failed write keeps the change for this visit and the screen says it will not last. Import never reads or writes the key (Story 7.4; Story 7.6 tests it with real settings).
+- **`timeScale`.** `timeScale(settings, balance)` is `RELAXED_TIME_SCALE` (2, D19) when Relaxed timing is on and 1 when off; `SettingsStore.timeScale()` exposes it. Nothing multiplies a duration by it before Epic 9.
+- **Number format.** `SettingsStore.format(big)` is `format(big, { numberFormat })` from the stored setting; Epic 10 screens use it.
+- **Reduced motion.** The app root (`<main>`) carries `reduced-motion` when the setting is on or `prefers-reduced-motion: reduce` matches; `ui/app.css` removes animation, transition and smooth scrolling under it.
+- **Buy amount.** Stored; its control is drawn only when `bulkBuyUnlocked()` is true, which is false until Epic 8. **Sound and keyboard shortcuts** are stored and switchable; nothing reads them before Epic 10.
+
 ### 9.2 Keys and write protocol
 
 | Key | Content |
@@ -472,6 +481,8 @@ export const migrations: Record<number, Migration> = { 1: v1ToV2, 2: v2ToV3 } //
   - **Unsafe patterns are lint errors** (`eslint.config.js`, `no-restricted-syntax`, all of `src`): `Object.assign`, `__proto__`, `document.write`, with the existing `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `dangerouslySetInnerHTML`, `eval` and `new Function`. `tests/lint/rules.test.ts` has a case for each. Imported strings reach the screen only as Preact text children.
   - **Where it shows.** Export (show the text, copy it, download `sausage-clicker-<UTC date>.json`) and import sit under the placeholder shell, and the import control is `LoadFailed`'s `importSlot`. The state of both lives in `app/transfer-controller.ts`; the components take it as props (no hooks).
 - **Diagnostics ("Copy diagnostics"):** `{ gameVersion, schemaVersion, configHash, userAgent, debugUsed, highWater, savedAt, saveExport }` as text. It contains no personal data. Players are told in the UI that it includes their save.
+  - **As built (Story 7.6, `app/diagnostics.ts`, `app/problems.ts`).** The text is indented JSON of those eight fields (the user agent cut to 300 characters; `saveExport` is the SC1 export text, from the same snapshot as `savedAt` and `highWater`) plus `errors`, the last ten error messages the shell recorded (a message only, never a stack, each cut to 300 characters, a repeat of the last dropped). The button copies it; if the clipboard refuses, the text is shown in a read-only box. The section says it includes the save. It holds no settings and no other stored key.
+  - **Shell errors (owner decision OD3e).** An error that reaches the shell (an uncaught error, an unhandled rejection, a listener or autosave error from the runtime, a render that throws) shows a fixed plain message with no error text and no stack, and its message goes to `errors`. A refused autosave (`SaveWriteError`) shows its own persistent alert, "your game could not be saved on this device", which clears when a save stores. A render that throws replaces the page with the plain message. Boot failure and fatal-error routing are Story 10.1.
 
 ## 10. Debug panel and build flags
 

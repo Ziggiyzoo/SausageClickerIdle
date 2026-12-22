@@ -1825,6 +1825,8 @@ So that the game fits how I play and I can report problems.
 **When** it is shown
 **Then** the player sees a message with no stack trace, and the error text is added to diagnostics
 
+**As built (not an acceptance criterion; owner decisions OD3b to OD3e, 2026-12-22):** the buy-amount control is stored but hidden until Epic 8 unlocks bulk-buy (a test pins that it is hidden), `timeScale` is exposed and unit-tested but nothing consumes it before Epic 9, sound and keyboard shortcuts are stored switches that nothing reads before Epic 10, the import-leaves-settings-unchanged check runs with real settings, and an unexpected error shows a fixed plain message with its text kept for diagnostics, while boot failure and fatal-error routing stay with Story 10.1. See architecture 9.1 and 9.4 "As built (Story 7.6".
+
 ## Epic 8: Achievements
 
 A player earns permanent bonuses and QoL unlocks, including bulk-buy and the rival-event auto-counter. Serves G1 and G2. Carries NFR9 and NFR10.
