@@ -18,9 +18,15 @@ review_loop_iteration: 0
 
 </frozen-after-approval>
 
+## Requirements and tests
+
+Serves FR46 (the harness's `mixed` and `longAbsence` profiles), goal G2 (the whole economy is modelled by the harness) and NFR10 (balance; no target is loosened, `longAbsence` stays report-only); it changes a report-only profile, not shipped behaviour. Criterion to test, all in `src/sim/offline-profiles.test.ts`: leaves at the first win while it is held ('a longAbsence run', 'leaving at the first win (driver)'); share at departure at least the win threshold and a share lost above 0.02 on every nightly seed ('passes on every nightly seed'); a timed profile never holds Move on ('holds Move on for a first-win absence only'); a driver that never leaves fails within a bounded run; an absence at the first win cannot repeat ('refuses an absence the harness cannot take').
+
+Red-first evidence: the first test commit failed 4 of 41 tests, but its timestamp equals the fix commit's. `bmad-build` was invoked after the change was built, so the commit order was reconstructed and is not a true red-then-green history. Later tests were added after the fix and were checked by mutation instead.
+
 ## Implementation Notes
 
-- Departure rule as built: `Absence.atFirstWin` (profile data, `src/sim/profiles.ts`). The player leaves once, the first time a win is held (`state.win !== null`), before Move on. The driver (`src/sim/driver.ts`, `departureHeld`) holds Move on and stops an advance at that point, because Move on clears the win and share is 0 at the next location. `atFirstWin` cannot repeat; `sessionSeconds` is not read.
+- Departure rule as built: `Absence.atFirstWin` (profile data, `src/sim/profiles.ts`). The player leaves once, at the end of the step in which a win is first held (`state.win !== null`; up to `MAX_CLICKS_PER_BATCH` / 8 s after the win), before Move on. The driver (`src/sim/driver.ts`, `departureHeld`) holds Move on and stops an advance at that point, because Move on clears the win and share is 0 at the next location. `atFirstWin` cannot repeat; `sessionSeconds` is validated but does not time the departure.
 - Result (nightly seeds 1 to 5): departure at 377 to 401 s, share at departure 0.951 to 0.960, share lost 0.025 to 0.033 (was 0.005 to 0.006). `mixed` and the per-PR profiles are unchanged; the golden report is unchanged.
 - Tests: `src/sim/offline-profiles.test.ts` (definition, run, and driver tests). Mutation-checked: removing the Move on hold, the advance stop, the repeat refusal, or the trigger each fails a test.
 - Review: bmad-build's three reviewers ran as subagents (Blind Hunter, Edge Case Hunter, Verification Gap; general-purpose, sonnet, high). Verification Gap mutation-checked 10 mutants: 8 killed or hung, 2 equivalent. As a fix PR the spec is `done` from the start, as `spec-a1-share-rounding.md`.

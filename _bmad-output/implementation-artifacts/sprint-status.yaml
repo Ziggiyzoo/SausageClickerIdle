@@ -466,8 +466,8 @@ action_items:
   - id: "epic-6-retro-item-47-owner-decisions-x2-claim-across-move-on"
     epic: 6
     action: "Owner decisions: x2 claim across Move on, ceiling including the x2, mixed
-      pacing, longAbsence length, Night Shift reachability in region 1, then update
-      the GDD (gds-gdd)"
+      pacing, longAbsence length (answered 2026-12-22: it leaves at the first win;
+      history), Night Shift reachability in region 1, then update the GDD (gds-gdd)"
     owner: "Owner"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"

@@ -69,6 +69,7 @@ Owner to confirm: (1) lengths: `mixed` 20 min / 8 h (architecture 13.4), `longAb
 
 ## Spec Change Log
 
+- 2026-12-22 (fix PR `agent/fix/long-absence-departure`): the frozen Intent text and I/O matrix above were edited under the owner decision on #65 question 2 (the `longAbsence` departure), not renegotiated by an agent.
 - 2026-12-22 (fix PR `agent/fix/long-absence-departure`, owner decision on #65 question 2): `longAbsence` leaves at the first win instead of after a 30 minute session. Rule: the profile's `absence.atFirstWin` is true; the driver leaves once, the first time a win is held (`state.win !== null`), and holds Move on until it has left. Share before the absence is then about 0.95 (the win threshold) and the share lost about 0.03, against 0.007 and 0.005. Still report-only (D22), still out of the per-PR run, still 3 days away.
 
 ## Review Triage Log
