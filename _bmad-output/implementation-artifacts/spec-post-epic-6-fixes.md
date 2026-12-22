@@ -2,7 +2,7 @@
 title: 'Epic 6 post-epic fixes'
 type: 'bugfix'
 created: '2026-12-22'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 baseline_commit: '3994873f706dbdc3641e4a37524782313a54cb18'
 review_loop_iteration: 0
@@ -71,6 +71,24 @@ context:
 ## Spec Change Log
 
 ## Review Triage Log
+
+Three independent reviewers ran as subagents (`general-purpose`, `sonnet`, `high`): Blind Hunter, Edge Case Hunter, Verification Gap. Verification Gap ran 6 of about 15 planned mutants (M1 to M6 all killed) before it was told to report.
+
+| Finding | Verdict | Route and evidence |
+|---|---|---|
+| Zero-cash settle leaves an older record (Blind, Edge) | low | patch: tests pin it in the core (`welcome-back.test.ts`) and the runtime (`welcomeback.test.ts`); same as a too-short absence, and better than the old worthless replacement |
+| Verification Gap: stale-record offer not pinned | medium | patch: runtime test added; mutant `welcomeBack !== null` now fails it |
+| Boundary fractions 0 and 1 not tested (Blind) | low | patch: `derive.test.ts` accepts both |
+| `FrozenSet` bypass via `Set.prototype.add.call` (Blind, Edge) | low | patch: comment says "through its own methods"; no further guard |
+| Band/fraction mismatch not checked in `derive` (Edge) | low | rejected: derive has no band table and the fix list asks only for the fraction |
+| Negative or non-finite pattern hours (Edge) | low | rejected: a profile typo, a guard adds branches for no reachable case |
+| `time-units.test.ts` is a source scan, cwd-relative, misses other names or `3600` literals (Blind, Edge, Verification Gap) | low | deferred in effect: other tests scan `src/...` the same way; the value assertions remain |
+| Resolved entries keep `owner: epic 9`; `owner: TEA test review` (Blind) | false | the file already keeps `owner:` beside `resolved:`; H3 asks for `TEA test review` |
+| Offer decided by object identity (Blind) | false | `welcomeback.test.ts` pins the offered summary is the record's; the comment says so |
+| Spec incomplete, grep scope, unsourced "owner-accepted" (Blind, Edge) | medium | patch: tasks ticked, notes and this log filled, AC4 scoped; the source is PR comments #59 to #64, named in the PR body |
+| "121 s" wording (Edge) | low | patch: deferred entry now says longer than `BACKGROUND_MAX_GAP_SECONDS` |
+| Diff looks truncated, golden missing (Blind) | false | the review diff excluded the golden report and sprint status on purpose |
+| Dated approval text in comments (Blind) | low | rejected: the fix list asks for the decision in the comment |
 
 ## Verification
 
