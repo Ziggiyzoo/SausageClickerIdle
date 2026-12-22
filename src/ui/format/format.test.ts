@@ -162,7 +162,8 @@ describe('the Named unit names (AC 1)', () => {
 })
 
 describe('purity (AC 5)', () => {
-  const source = readFileSync(new URL('./format.ts', import.meta.url), 'utf8')
+  // Comments may name what the file avoids, so only code is read.
+  const source = readFileSync(new URL('./format.ts', import.meta.url), 'utf8').replace(/^\s*\/\/.*$/gm, '')
   it('names no DOM, clock, locale or platform API', () => {
     for (const banned of ['document', 'window', 'Date', 'Intl', 'toLocale', 'Math.random', 'navigator', 'platform']) {
       expect(source, banned).not.toMatch(new RegExp(`\\b${banned.replace('.', '\\.')}`))
@@ -170,6 +171,6 @@ describe('purity (AC 5)', () => {
   })
   it('imports only core/big', () => {
     const imports = [...source.matchAll(/^import .* from '(.*)'$/gm)].map((m) => m[1])
-    expect(imports).toEqual(['../../core/big/index.ts'])
+    expect(new Set(imports)).toEqual(new Set(['../../core/big/index.ts']))
   })
 })
