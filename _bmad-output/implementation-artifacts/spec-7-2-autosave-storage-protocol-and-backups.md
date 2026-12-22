@@ -3,7 +3,7 @@ title: 'Story 7.2: Autosave, storage protocol and backups'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: 'af769a342a7c6952ae87060bf9b2022c222ad3da'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
