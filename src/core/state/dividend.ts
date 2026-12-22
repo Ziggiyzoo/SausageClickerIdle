@@ -8,13 +8,16 @@ import type { DividendLine, GameState } from './types.ts'
 // Float slack: start + k x step lands a hair under the cap after the last whole step.
 const CAP_EPSILON = 1e-12
 
-// The dividend lines of derive, kept in one place as `franchise.ts` keeps its own.
 export const createDividends = (config: GameConfig) => {
   const { DIVIDEND_CAP, DIVIDEND_STEP, DIVIDEND_UPGRADE_SECONDS } = config.balance
   const upgradeGrowth = fromNumber(config.balance.DIVIDEND_UPGRADE_GROWTH)
-  // The last level a purchase can reach from a start of 0: the percentage is at the cap from there on, and a zero
-  // step is never bought. A looser start only lowers it, so this bound never refuses a level the game made.
-  const topLevel = DIVIDEND_STEP > 0 ? Math.ceil(DIVIDEND_CAP / DIVIDEND_STEP) : 0
+  // The last level a purchase can reach from a start of 0 under this config: the percentage is at the cap from
+  // there on, and a zero step is never bought. The bound is relative to the config, so a level saved under a
+  // smaller step or a higher cap throws here; the save loader (story 7.1) decides whether to clamp or migrate.
+  // The epsilon stops a float overshoot (0.07 / 0.01 is 7.000000000000001) adding a level; the safe-integer cap
+  // keeps a tiny step from giving a bound whose price would overflow.
+  const topLevel =
+    DIVIDEND_STEP > 0 ? Math.min(Number.MAX_SAFE_INTEGER, Math.ceil(DIVIDEND_CAP / DIVIDEND_STEP - CAP_EPSILON)) : 0
 
   // The location the player is in pays nothing to itself: the final location's record is made at
   // its win and not refreshed (OD2). `income` is the location's income before events.

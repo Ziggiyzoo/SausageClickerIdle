@@ -207,7 +207,7 @@ describe('review patches (Story 5.2)', () => {
     }
   })
 
-  // Epic 5 retro F10(d): a huge whole level passed, overflowed the price and gave a silent `insufficient`.
+  // A huge whole level passed, overflowed the price and gave a silent `insufficient`.
   it('refuses a level above the last one a purchase can reach, and accepts that level', () => {
     const { DIVIDEND_CAP, DIVIDEND_STEP } = core.config.balance
     const top = Math.ceil(DIVIDEND_CAP / DIVIDEND_STEP)
@@ -223,6 +223,19 @@ describe('review patches (Story 5.2)', () => {
     const odd = createCore(build({ DIVIDEND_STEP: 0.02, DIVIDEND_CAP: 0.15 }))
     expect(() => odd.derive(playing(odd, { dividendLevels: { '0.0': 8 } }), ctx)).not.toThrow()
     expect(() => odd.derive(playing(odd, { dividendLevels: { '0.0': 9 } }), ctx)).toThrow(StateError)
+  })
+
+  // Trap: 0.07 / 0.01 is 7.000000000000001 in floating point, so a bare ceil would allow a level that is not reachable.
+  it('does not let a float overshoot in cap / step add a level', () => {
+    const c = createCore(build({ DIVIDEND_STEP: 0.01, DIVIDEND_CAP: 0.07 }))
+    expect(() => c.derive(playing(c, { dividendLevels: { '0.0': 7 } }), ctx)).not.toThrow()
+    expect(() => c.derive(playing(c, { dividendLevels: { '0.0': 8 } }), ctx)).toThrow(StateError)
+  })
+
+  it('keeps the level bound a safe integer when the step is tiny', () => {
+    const c = createCore(build({ DIVIDEND_STEP: 1e-300, DIVIDEND_CAP: 0.15 }))
+    expect(() => c.derive(playing(c, { dividendLevels: { '0.0': 2 ** 53 } }), ctx)).toThrow(StateError)
+    expect(() => c.derive(playing(c, { dividendLevels: { '0.0': Number.MAX_SAFE_INTEGER } }), ctx)).not.toThrow()
   })
 
   it('allows only level 0 when a zero step could never raise a percentage', () => {

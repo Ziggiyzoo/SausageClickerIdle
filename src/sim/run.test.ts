@@ -225,7 +225,7 @@ describe('runOne market share', () => {
     expect(findFault(withDerive(core, { sharesPerSecond: fromString('NaN') }), state)).toMatch(/shares/)
   })
 
-  // Epic 5 retro F10(c): the rate is only read for the locations conquered so far, so a tier growth that
+  // The rate is only read for the locations conquered so far, so a tier growth that
   // overflows at a later region would first show deep in a run.
   it('faults when the Shares rate would overflow at any region of the config', () => {
     const huge = createCore(applyOverrides(core.config, { SHARES_TIER_GROWTH: 1e200 }))
@@ -602,7 +602,7 @@ describe('runOne dominance', () => {
     }
   })
 
-  it('records a location stage for every location, even when a counter click wins it and Move on follows between steps (retro F15)', () => {
+  it('records a location stage for every location, even when a counter click wins it and Move on follows between steps', () => {
     const r = runOne(core, PROFILES.active!, 1)
     expect(r.stages.filter((s) => s.kind === 'location').map((s) => s.id)).toEqual(['1.1', '1.2', '1.3', '1.4'])
   })
