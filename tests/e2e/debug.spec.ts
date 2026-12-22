@@ -15,6 +15,7 @@ test('a debug build shows the strip and the panel with its controls named', asyn
   await expect(panel).toBeVisible()
   await expect(panel.getByRole('button', { name: 'Skip', exact: true })).toBeEnabled()
   await expect(panel.getByRole('button', { name: 'Grant' })).toBeEnabled()
+  await expect(panel.getByRole('button', { name: 'Claim' })).toBeEnabled()
   await expect(panel.getByRole('button', { name: 'Set level' })).toBeEnabled()
   // The sentinel is what scripts/check-release-bundle.mjs looks for: prove a debug build emits it,
   // or that check could pass for the wrong reason.
@@ -62,6 +63,42 @@ test('the offline skip option goes through settleOffline: Cash rises at the offl
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Skipped 3600 seconds.')
   expect((await probe(page)).time).toBeGreaterThanOrEqual(after.time + 3600)
+})
+
+test('an offline skip past the cap says what the cap credited, not that the whole skip paid', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  await page.getByRole('radio', { name: 'Offline' }).check()
+  await page.getByLabel('Seconds').fill('100000')
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(page.getByRole('status')).toContainText('Skipped 100000 seconds offline; the cap credited')
+})
+
+test('the welcome-back x2 is claimed with a band the panel supplies, once, and a second claim says why not', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  // Nothing to claim before an absence: refused, and the run is not marked.
+  await page.getByRole('button', { name: 'Claim' }).click()
+  await expect(page.getByRole('status')).toHaveText('Not done: Cannot claim: no welcome-back offer is pending')
+  expect((await probe(page)).debugUsed).toBe(false)
+  await page.getByLabel('Item').selectOption({ label: 'Bun Tray' })
+  await page.getByLabel('Level').fill('10')
+  await page.getByRole('button', { name: 'Set level' }).click()
+  await expect(page.getByRole('status')).toHaveText('Set Bun Tray to level 10.')
+  await page.getByRole('radio', { name: 'Offline' }).check()
+  await page.getByLabel('Seconds').fill('3600')
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Skipped 3600 seconds offline.')
+  const before = await probe(page)
+  await page.getByLabel('Band').selectOption('perfect')
+  await page.getByRole('button', { name: 'Claim' }).click()
+  await expect(page.getByRole('status')).toHaveText('Claimed the welcome-back x2 with the perfect band.')
+  // The x2 on an hour at the offline rate is worth far more than the income of the probes' gap.
+  expect((await probe(page)).cash).toBeGreaterThan(before.cash + 100)
+  await page.getByRole('button', { name: 'Claim' }).click()
+  await expect(page.getByRole('status')).toContainText('already claimed')
 })
 
 test('a refused action says what is wrong and changes nothing', async ({ page }) => {
@@ -123,7 +160,7 @@ test('the panel works by keyboard alone', async ({ page }) => {
         outlineWidth: parseFloat(style.outlineWidth),
       }
     })
-  for (const expected of ['Full rate', 'Skip', 'Amount', 'Grant', 'Item', 'Level', 'Set level']) {
+  for (const expected of ['Full rate', 'Skip', 'Amount', 'Grant', 'Item', 'Level', 'Set level', 'Band', 'Claim']) {
     await page.keyboard.press('Tab')
     const now = await focused()
     expect(now.label, expected).toContain(expected)

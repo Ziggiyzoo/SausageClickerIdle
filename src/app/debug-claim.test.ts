@@ -1,0 +1,75 @@
+// Story 6.3: the debug build's way to supply a band (the real mini-game is Epic 9) and the offline skip's summary.
+import { describe, expect, it, vi } from 'vitest'
+import { toNumber } from '../core/big/index.ts'
+import { createCore } from '../core/index.ts'
+import { tinyConfig } from '../core/config/fixture.ts'
+import { createMemoryPlatform } from '../platform/index.ts'
+import { createRuntime } from '../runtime/index.ts'
+
+const config = tinyConfig()
+const core = createCore(config)
+const { MINIGAME_REWARD_CAP, OFFLINE_CAP_HOURS } = config.balance
+
+const setup = () => {
+  const platform = createMemoryPlatform()
+  const runtime = createRuntime({ core, platform, seed: 1, reportError: vi.fn() })
+  runtime.start()
+  runtime.debugHooks!.setLevel('bun-tray', 20)
+  return { runtime, hooks: runtime.debugHooks! }
+}
+
+describe('debug skip returns what the settle credited', () => {
+  it('gives the summary of an offline skip, with the cap showing', () => {
+    const { hooks } = setup()
+    const capped = hooks.skip((OFFLINE_CAP_HOURS + 1) * 3600, 'offline')
+    expect(capped).toMatchObject({ awaySeconds: (OFFLINE_CAP_HOURS + 1) * 3600, capped: true })
+    expect(capped!.creditedSeconds).toBe(OFFLINE_CAP_HOURS * 3600)
+    expect(hooks.skip(60, 'offline')).toMatchObject({ creditedSeconds: 60, capped: false })
+  })
+
+  it('gives nothing for a full-rate skip', () => {
+    const { hooks } = setup()
+    expect(hooks.skip(60)).toBeUndefined()
+  })
+})
+
+describe('debug claimWelcomeBack(band)', () => {
+  it('claims the pending offer with the band, marks the run debug-used and pays the bonus', () => {
+    const { runtime, hooks } = setup()
+    hooks.skip(3600, 'offline')
+    const before = runtime.getSnapshot().state
+    hooks.claimWelcomeBack('perfect')
+    const after = runtime.getSnapshot().state
+    expect(after.welcomeBack?.claimed).toBe(true)
+    expect(toNumber(after.cash) - toNumber(before.cash)).toBeCloseTo(
+      toNumber(before.welcomeBack!.summary.cashEarned) * MINIGAME_REWARD_CAP,
+      4,
+    )
+  })
+
+  it('refuses with the reason and leaves the run unmarked when nothing is claimable', () => {
+    const { runtime, hooks } = setup()
+    const marked = runtime.getSnapshot().state.debugUsed
+    expect(() => hooks.claimWelcomeBack('good')).toThrow(/no welcome-back offer/)
+    expect(runtime.getSnapshot().state.welcomeBack).toBeNull()
+    expect(runtime.getSnapshot().state.debugUsed).toBe(marked)
+  })
+
+  it('refuses a second claim and a band that does not exist', () => {
+    const { hooks } = setup()
+    hooks.skip(3600, 'offline')
+    expect(() => hooks.claimWelcomeBack('great')).toThrow(/band/)
+    hooks.claimWelcomeBack('ok')
+    expect(() => hooks.claimWelcomeBack('ok')).toThrow(/already claimed/)
+  })
+
+  it('refuses during the cooldown, and a stopped runtime', () => {
+    const { runtime, hooks } = setup()
+    hooks.skip(3600, 'offline')
+    hooks.claimWelcomeBack('ok')
+    hooks.skip(60, 'offline')
+    expect(() => hooks.claimWelcomeBack('ok')).toThrow(/cooldown/)
+    runtime.stop()
+    expect(() => hooks.claimWelcomeBack('ok')).toThrow(/running runtime/)
+  })
+})

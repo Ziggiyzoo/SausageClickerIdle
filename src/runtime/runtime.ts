@@ -10,7 +10,15 @@ import type { Store } from './store.ts'
 export type RuntimeDeps = {
   readonly core: Pick<
     Core,
-    'config' | 'derive' | 'step' | 'apply' | 'initialState' | 'checkWin' | 'settleOffline' | 'clockGuard'
+    | 'config'
+    | 'derive'
+    | 'step'
+    | 'apply'
+    | 'applyResult'
+    | 'initialState'
+    | 'checkWin'
+    | 'settleOffline'
+    | 'clockGuard'
   >
   readonly platform: Platform
   readonly seed: number
@@ -29,8 +37,12 @@ export type RuntimeDeps = {
 export type DebugHooks = {
   // Lets scripts/check-release-bundle.mjs prove these hooks are absent from a production build.
   readonly marker: typeof DEBUG_HOOKS_MARKER
-  // 'full' goes through core.step; 'offline' goes through core.settleOffline as an absence of that length.
-  skip(seconds: number, mode?: 'full' | 'offline'): void
+  // 'full' goes through core.step; 'offline' goes through core.settleOffline as an absence of that length and
+  // returns what it credited (so the cap shows); a full skip returns nothing.
+  skip(seconds: number, mode?: 'full' | 'offline'): OfflineSummary | undefined
+  // Claims the pending welcome-back x2 with a band the caller picks: the band comes from here and from tests until
+  // the real mini-game exists (Epic 9). Throws with the reason when the core refuses, leaving the run unmarked.
+  claimWelcomeBack(band: string): void
   grantCash(amount: Big): void
   // An item id from config, or Grill Master's id.
   setLevel(id: string, level: number): void
@@ -44,6 +56,12 @@ export const DEBUG_HOOKS_MARKER = '__SC_DEBUG_HOOKS__'
 // it is refused even while hidden, when no event would run.
 export const MAX_DEBUG_SKIP_SECONDS = 1e6
 export const MAX_DEBUG_LEVEL = 1e6
+const CLAIM_REFUSALS: Readonly<Record<string, string>> = {
+  unknown: 'that is not a band',
+  noOffer: 'no welcome-back offer is pending',
+  claimed: 'the offer is already claimed',
+  cooldown: 'the mini-game cooldown is running',
+}
 
 export type Runtime = Store & {
   debugHooks?: DebugHooks
@@ -216,7 +234,7 @@ export const createRuntime = ({
 
   // Offline credit for an absence: the settle replaces stepping, so the carried monotonic gap is covered by it
   // and dropped (architecture 7.1). `pending` is finished first, as dispatch does, because the settle ignores it.
-  const settleAway = (seconds: number, now: number) => {
+  const settleAway = (seconds: number, now: number): OfflineSummary | undefined => {
     finishPending()
     let summary: OfflineSummary | undefined
     guarded(() => {
@@ -227,6 +245,7 @@ export const createRuntime = ({
     accMs = 0
     lastWake = Math.max(lastWake, now)
     if (summary !== undefined && core.clockGuard.offersWelcomeBack(summary.creditedSeconds)) offers.push(summary)
+    return summary
   }
 
   // Only a wall gap above BACKGROUND_MAX_GAP_SECONDS is an absence; anything within it is stepped at full rate on
@@ -321,13 +340,30 @@ export const createRuntime = ({
       if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_DEBUG_SKIP_SECONDS)
         throw new RangeError(`skip needs a finite number of seconds from 0 to ${MAX_DEBUG_SKIP_SECONDS}`)
       // An offline skip is a simulated absence: it moves neither the clocks nor highWater, only the state.
+      let summary: OfflineSummary | undefined
       debugChange(() => {
-        if (mode === 'offline') settleAway(seconds, lastWake)
+        if (mode === 'offline') summary = settleAway(seconds, lastWake)
         else {
           stepBy(seconds)
           finishPending()
         }
       })
+      return summary
+    },
+    claimWelcomeBack: (band) => {
+      if (!running) throw new Error('debug hooks need a running runtime (it is stopped or has failed)')
+      const now = readClock()
+      let refusal: string | undefined
+      try {
+        catchUp(now, 'exact')
+        finishPending()
+        const tried = core.applyResult(state, { type: 'claimWelcomeBack', band })
+        if (tried.result === 'ok') guarded(() => marked(tried.state))
+        else refusal = CLAIM_REFUSALS[tried.result] ?? `refused (${tried.result})`
+      } finally {
+        settle(now, true)
+      }
+      if (refusal !== undefined) throw new Error(`Cannot claim: ${refusal}`)
     },
     grantCash: (amount) => {
       if (!isFinite(amount) || lt(amount, fromNumber(0)))

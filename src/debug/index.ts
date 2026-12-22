@@ -6,7 +6,12 @@ import type { DebugItem } from './DebugPanel.tsx'
 // Dev builds only: app/main.ts imports this module behind __DEBUG__ (architecture 10). The strip
 // goes above the app and the panel below it, both in normal flow so neither covers the game or a
 // focused control (WCAG 2.4.12).
-export function mountDebugPanel(deps: { hooks: DebugHooks; store: Store; items: readonly DebugItem[] }): void {
+export function mountDebugPanel(deps: {
+  hooks: DebugHooks
+  store: Store
+  items: readonly DebugItem[]
+  bands: readonly string[]
+}): void {
   // A second mount (a hot reload re-running main) would stack a second panel with the same ids.
   if (document.querySelector('[data-sc-debug-mount]')) return
   const strip = document.createElement('div')
