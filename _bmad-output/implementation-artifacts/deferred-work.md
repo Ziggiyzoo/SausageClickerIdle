@@ -1134,12 +1134,13 @@ Recorded 2026-12-16, from the owner.
   summary: Importing from the all-keys-failed screen overwrites the damaged `current` with no copy of its text, as "Start a new game" does at its first save. For a `current` that failed only its migration or came from a newer build, that text is lost. It is the same replacement as the Story 7.3 entry on a failed `current`, on a third route; decide them together (rotate the failed text into a backup first, or make the screen refuse to overwrite it).
   evidence: Story 7.4 owner-to-confirm; `commitToFailed` in `src/app/transfer.ts`; the confirm text says the listed saves are replaced.
   owner: owner decision
+  review (2026-12-22): the build keeps this behaviour and `epics.md` Story 7.4 now says the failed-screen import takes no forced backup. Recommended single policy for all three routes (this one, the Story 7.3 failed-migration `current`, and Story 7.2 "Start a new game"): rotate the damaged `current` text into a backup before overwriting it, in one later fix once the owner answers.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: A player has no control to restore backup 1 to 3 (the replaced game after an import is kept there, as the story asks, but only a manual storage edit gets it back). If a restore control is wanted it belongs with settings or the Epic 10 screens.
   evidence: Story 7.4 AC "a forced backup is written, then it commits" holds; nothing reads a backup on demand.
   owner: epic 10
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
-  summary: The import control inside `LoadFailed` sits in a `role="alert"` section and has its own `role="alert"` error, so a screen reader may read the whole screen again when the error changes; the file input's focus after a failed check, and focus after Cancel or after the import stops (the preview unmounts with the focused button), are not moved; the export `role="status"` notice and the "Importing" status are mounted already holding their text, which a screen reader may not announce. Only tree-shape and Playwright role and focus-on-open checks exist. Add to the Epic 10 screen-reader and keyboard pass.
+  summary: The import control inside `LoadFailed` sits in a `role="alert"` section and has its own `role="alert"` error, so a screen reader may read the whole screen again when the error changes; the file input's focus after a failed check, and focus after Cancel or after the import stops (the preview unmounts with the focused button), are not moved; the export `role="status"` notice and the "Importing" status are mounted already holding their text, which a screen reader may not announce. Only tree-shape and Playwright role and focus-on-open checks exist. Add to the Epic 10 screen-reader and keyboard pass. Review (2026-12-22): an always-mounted, empty live region that is filled later is the cheap fix for the notice and the "Importing" status; focus is lost after Cancel or Replace.
   evidence: Story 7.4 review; `src/ui/ImportSave.tsx`, `src/ui/LoadFailed.tsx`.
   owner: epic 10
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
@@ -1158,3 +1159,7 @@ Recorded 2026-12-16, from the owner.
   summary: A second tab that still runs the old game keeps autosaving, so within 30 s of an import in another tab (or after the reload) its save can overwrite the imported `current`. The retire step stops only this tab's autosave. There is no cross-tab lock or storage-event listener anywhere (Story 7.2 did not add one).
   evidence: Story 7.4 review (Blind Hunter); `commitToGame` in `src/app/transfer.ts` stops `game.autosave` and `game.runtime` of the importing page only.
   owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: The export Blob URL is revoked 10 seconds after the click (`download` in `src/app/main.ts`) and no test covers the revoke, nor that the download starts. The preview shows an absolute date and time (`toLocaleString`), not "saved 3 days ago" (architecture 9.4 gives that as an example); recorded in the 9.4 as-built note, owner-to-confirm (low).
+  evidence: Story 7.4 review (Verification Gap, mutant S15; Acceptance Auditor).
+  owner: epic 10
