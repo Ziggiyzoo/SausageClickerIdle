@@ -260,6 +260,7 @@ export const createApply = (
     const ended = deepFreeze({
       ...state,
       activeEvent: null,
+      eventsCountered: state.eventsCountered + 1,
       boundaries: state.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)),
     })
     return winCheck(emit(bumpRevision(ended), { type: 'eventCountered', at: state.time, id: event.id }), context())

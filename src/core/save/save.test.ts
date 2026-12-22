@@ -83,7 +83,15 @@ const richState = (core: Core): GameState => {
   s = core.apply(s, { type: 'buy', item: 'grill-master' })
   s = core.apply(s, { type: 'clickBatch', count: 5, window: 1 })
   s = core.apply(s, { type: 'moveOn' })
-  s = deepFreeze({ ...s, shares: fromNumber(5e3), sharesEarned: fromNumber(5e3) })
+  // Move on resets Cash and items, so the new location gets some of each, and Shares to spend.
+  s = deepFreeze({
+    ...s,
+    cash: fromNumber(1e9),
+    owned: { 'bun-tray': 20 },
+    shares: fromNumber(5e3),
+    sharesEarned: fromNumber(5e3),
+    revision: s.revision + 1,
+  })
   s = core.apply(s, { type: 'buyFranchise', id: 'franchise-handbook' })
   s = core.apply(s, { type: 'buyFranchise', id: 'sharper-tongs' })
   s = core.apply(s, { type: 'buyDividend', region: 0, location: 0 })
@@ -350,7 +358,6 @@ describe('what a load resets (the dropped fields)', () => {
   })
 
   it('runs the win check: a save that lost its win, at a location the player has already won, records it again', () => {
-    expect(rich.win).toBeNull()
     // Location 0 is conquered and left; build a state sitting in a won location and strip the win from the text.
     let won = core.apply(core.initialState(7), { type: 'setAttention', on: true })
     for (let i = 0; i < 12; i++) won = core.apply(won, { type: 'buy', item: 'bun-tray' })
@@ -398,11 +405,11 @@ describe('semantic checks the loader owns (deferred work from Stories 1.4 to 5.4
     it('refuses an owned id that is not an item, including prototype keys', () => {
       invalid((p) => (p.owned = { 'not-an-item': 1 }), /owned/)
       invalid((p) => (p.owned = { 'grill-master': 1 }), /owned/)
-      const proto = reseal(richText, () => {}).replace('"owned":{', '"owned":{"__proto__":1,')
-      const envelope = JSON.parse(proto) as Json
-      envelope.checksum = checksumOf(envelope.payload)
-      expect(() => core.save.decode(JSON.stringify(envelope))).toThrow(SaveError)
-      invalid((p) => (p.owned = JSON.parse('{"constructor":1}')), /owned/)
+      // The key is swapped in the text itself: assigning `__proto__` in script would not create an own key.
+      const withProto = reseal(richText, (p) => (p.owned = { zzkey: 1 })).replace('zzkey', '__proto__')
+      expect(() => core.save.decode(withProto)).toThrow(/key that is not allowed/)
+      const withConstructor = reseal(richText, (p) => (p.owned = { zzkey: 1 })).replace('zzkey', 'constructor')
+      expect(() => core.save.decode(withConstructor)).toThrow(SaveError)
     })
 
     it('refuses a Grill Master level or click count that is negative, fractional or not a number', () => {
@@ -510,10 +517,16 @@ describe('semantic checks the loader owns (deferred work from Stories 1.4 to 5.4
 
   describe('cooldown and boost (Stories 6.3 and 6.4)', () => {
     it('refuses a cooldown that is not a finite number, and keeps a negative one', () => {
-      for (const bad of [null, 'x', 1e999]) {
+      for (const bad of [null, 'x']) {
         const text = reseal(richText, (p) => (p.minigameReadyAt = bad))
         expect(() => core.save.decode(text), String(bad)).toThrow(SaveError)
       }
+      // 1e999 parses to Infinity, which canonical JSON writes as null, so the checksum of a null still matches.
+      const infinite = reseal(richText, (p) => (p.minigameReadyAt = null)).replace(
+        '"minigameReadyAt":null',
+        '"minigameReadyAt":1e999',
+      )
+      expect(() => core.save.decode(infinite)).toThrow(/minigameReadyAt/)
       expect(core.save.decode(richText).state.minigameReadyAt).toBe(-250)
     })
 

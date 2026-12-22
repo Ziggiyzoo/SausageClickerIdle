@@ -137,6 +137,8 @@ describe('derive memo key covers every state field derive reads', () => {
     'shares',
     'sharesEarned',
     'clicks',
+    // Story 7.1: a count for achievements and the save; it feeds nothing.
+    'eventsCountered',
     'clickTokens',
     'clickTokenAt',
     'boundaries',

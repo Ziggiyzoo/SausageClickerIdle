@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { fromNumber } from '../big/index.ts'
+import { encodeBig, fromNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { EVENT_BOUNDARY_KINDS, createCore } from '../index.ts'
@@ -68,10 +68,17 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 1, arbitrary: fc.constant<Step>({ kind: 'act', action: { type: 'buyNightShift' } }) },
   { weight: 1, arbitrary: band.map((b): Step => ({ kind: 'act', action: { type: 'claimBeforeYouGo', band: b } })) },
   { weight: 1, arbitrary: band.map((b): Step => ({ kind: 'act', action: { type: 'claimWelcomeBack', band: b } })) },
-  { weight: 4, arbitrary: fc.double({ min: 0, max: 400, noNaN: true }).map((dt): Step => ({ kind: 'time', dt })) },
+  {
+    weight: 4,
+    arbitrary: fc
+      .oneof(fc.integer({ min: 0, max: 400 }), fc.double({ min: 0, max: 400, noNaN: true }))
+      .map((dt): Step => ({ kind: 'time', dt })),
+  },
   {
     weight: 2,
-    arbitrary: fc.double({ min: 0, max: 200_000, noNaN: true }).map((s): Step => ({ kind: 'away', seconds: s })),
+    arbitrary: fc
+      .oneof(fc.integer({ min: 0, max: 200_000 }), fc.double({ min: 0, max: 200_000, noNaN: true }))
+      .map((s): Step => ({ kind: 'away', seconds: s })),
   },
 )
 
@@ -89,7 +96,15 @@ const record: Conquered = {
 const minusDropped = (s: GameState) => {
   const { revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, attention, outbox, ...rest } = s
   void [revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, attention, outbox]
-  return { ...rest, boundaries: s.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)) }
+  // Big fields compare by their canonical text: arithmetic can leave a mantissa outside [1, 10), equal in value to the
+  // normalized one a load produces.
+  return {
+    ...rest,
+    cash: encodeBig(s.cash),
+    shares: encodeBig(s.shares),
+    sharesEarned: encodeBig(s.sharesEarned),
+    boundaries: s.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)),
+  }
 }
 
 describe('save round trip over random play (property, AC 4)', () => {
@@ -131,10 +146,9 @@ describe('save round trip over random play (property, AC 4)', () => {
                   : core.apply(state, s.action)
             const text = core.save.encode(state, META)
             const loaded = core.save.decode(text).state
-            // A load drops the running event, which can only help the player's share, so the win check on load
-            // may record a win (or a higher peak) the live state had not: compare against the same check.
-            const expected =
-              state.activeEvent === null ? state : core.checkWin(deepFreeze({ ...state, activeEvent: null }))
+            // A load has no running event, and so does a settle's result: the share can be higher than the peak recorded
+            // while one ran (a settle drops it without a win check). The load runs the check, so the reference does too.
+            const expected = core.checkWin(deepFreeze({ ...state, activeEvent: null }))
             expect(minusDropped(loaded)).toEqual(minusDropped(expected))
             // A second round trip is stable.
             expect(minusDropped(core.save.decode(core.save.encode(loaded, META)).state)).toEqual(minusDropped(loaded))

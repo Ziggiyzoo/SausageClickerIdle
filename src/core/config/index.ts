@@ -1,5 +1,5 @@
 export { ConfigError } from './error.ts'
-export { configHash } from './hash.ts'
+export { canonical, configHash } from './hash.ts'
 export { applyOverrides, parseOverridePairs } from './overrides.ts'
 export type { Overrides } from './overrides.ts'
 export {

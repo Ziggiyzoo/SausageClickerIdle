@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { BigDecodeError, decodeBig, encodeBig } from './codec.ts'
-import { fromNormalizedParts, fromNumber, fromParts, mul, mantissaOf, exponentOf, neg } from './big.ts'
+import { add, fromNormalizedParts, fromNumber, fromParts, mul, mantissaOf, exponentOf, neg, toNumber } from './big.ts'
 
 // Exponents to 1e6 (architecture 4.3); mantissa covers the full double range of [1, 10).
 const finiteBig = fc
@@ -25,6 +25,15 @@ describe('encodeBig and decodeBig', () => {
       }),
       { numRuns: 2000 },
     )
+  })
+
+  // Found by the save round-trip property (Story 7.1): the sum leaves the mantissa at 0.999999999999998 with exponent 5.
+  it('writes an arithmetic result whose mantissa left [1, 10), as a value decodeBig accepts', () => {
+    const sum = add(fromNumber(99999.99999999975), fromNumber(1e-13))
+    expect(mantissaOf(sum)).toBeLessThan(1)
+    const y = decodeBig(encodeBig(sum))
+    expect(mantissaOf(y)).toBeGreaterThanOrEqual(1)
+    expect(Math.abs(toNumber(y) - toNumber(sum)) / toNumber(sum)).toBeLessThan(1e-14)
   })
 
   it('round-trips zero, in both signs, to zero', () => {

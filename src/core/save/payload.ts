@@ -1,0 +1,230 @@
+import * as v from 'valibot'
+import { BigDecodeError, ZERO, add, decodeBig, fromNumber, gte, isFinite, mul, pow, lte } from '../big/index.ts'
+import type { Big } from '../big/index.ts'
+import { FRANCHISE_IDS } from '../config/index.ts'
+import type { GameConfig } from '../config/index.ts'
+import { STREAM_NAMES } from '../rng/index.ts'
+import type { RngSnapshot } from '../rng/index.ts'
+import { createDividends } from '../state/dividend.ts'
+import { EVENT_BOUNDARY_KINDS, dividendKey } from '../state/state.ts'
+import type { BeforeYouGo, Boundary, Conquered, GameState, Win } from '../state/types.ts'
+import { SaveError } from './error.ts'
+
+// The payload of schemaVersion 1 (architecture 9.1), read from untrusted text (ASVS 2.2.1). Two layers: strict valibot
+// schemas for shape, type and range, then the rules that need the config or span fields. Nothing is defaulted here:
+// a field a save lacks is a refusal, and defaults for new fields are set by a migration (architecture 9.3).
+
+const num = v.pipe(v.number(), v.finite())
+const nonNeg = v.pipe(num, v.minValue(0))
+const unit = v.pipe(num, v.minValue(0), v.maxValue(1))
+const whole = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(Number.MAX_SAFE_INTEGER))
+// A level is capped after the read, so a huge whole number is an integer here, not a refusal.
+const level = v.pipe(v.number(), v.integer(), v.minValue(0))
+const word = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2 ** 32 - 1))
+
+// `decodeBig` is the one reader of Big text. The checks name what is wrong, and a Big must be finite and not negative
+// wherever the state holds one.
+const bigText = v.pipe(
+  v.string(),
+  v.check((text) => {
+    try {
+      decodeBig(text)
+      return true
+    } catch (error) {
+      if (error instanceof BigDecodeError) return false
+      throw error
+    }
+  }, 'is not a valid number string'),
+  v.transform(decodeBig),
+  v.check((x) => isFinite(x) && gte(x, ZERO), 'must not be negative'),
+)
+
+const isPlain = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
+
+// A record whose keys are checked on the raw input first: valibot's record schema skips the keys that would pollute
+// a prototype, and an own key that is not in the allowed set is a refusal, never a quiet drop.
+const keyed = <S extends v.GenericSchema>(allowed: (key: string) => boolean, value: S) =>
+  v.pipe(
+    v.custom<Record<string, unknown>>(
+      (x) => isPlain(x) && Object.keys(x).every(allowed),
+      'has a key that is not allowed',
+    ),
+    v.record(v.string(), value),
+  )
+
+const conqueredSchema = v.strictObject({
+  region: whole,
+  location: whole,
+  peakShare: unit,
+  secondsHeld: nonNeg,
+  dominance: unit,
+  startDividendPct: unit,
+  dominanceBonus: nonNeg,
+})
+
+const streamSchema = v.tuple([word, word, word, word])
+const rngSchema = v.strictObject(
+  Object.fromEntries(STREAM_NAMES.map((n) => [n, streamSchema])) as Record<
+    (typeof STREAM_NAMES)[number],
+    typeof streamSchema
+  >,
+)
+
+// What a load carries; everything else in a GameState is transient and `decode` resets it.
+export type SavedState = Omit<
+  GameState,
+  'revision' | 'clickTokens' | 'clickTokenAt' | 'welcomeBack' | 'activeEvent' | 'attention' | 'outbox'
+>
+
+const MAX_RECORDS = 10_000
+// Spent Shares are rebuilt by subtraction while earned Shares are accumulated, so the two agree to Big's precision only.
+const SPENT_SLACK = 1e-9
+
+const issue = (path: string, message: string): never => {
+  throw new SaveError('invalid', `This save failed a check at ${path}: ${message}.`)
+}
+
+const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}...` : text)
+
+// Reads a parsed payload into the saved part of a GameState. `boundaryKinds` are the non-event boundary kinds a
+// handler exists for, so a save cannot schedule a boundary `step` would throw on.
+export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly string[]) => {
+  const itemIds = new Set(config.items.map((i) => i.id))
+  const franchiseIds = new Set<string>(Object.values(FRANCHISE_IDS))
+  const franchiseById = new Map<string, GameConfig['franchise'][number]>(config.franchise.map((f) => [f.id, f]))
+  const topLevel = createDividends(config).topLevel
+  const { SHARES_DOMINANCE_MAX } = config.balance
+  const placeKey = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/
+
+  const schema = v.strictObject({
+    seed: word,
+    time: nonNeg,
+    pending: nonNeg,
+    cash: bigText,
+    shares: bigText,
+    sharesEarned: bigText,
+    owned: keyed((k) => itemIds.has(k), whole),
+    grillMaster: whole,
+    clicks: whole,
+    eventsCountered: whole,
+    region: whole,
+    location: whole,
+    arrivedAt: num,
+    win: v.nullable(v.strictObject({ heldSince: num, peakShare: unit })),
+    conquered: v.pipe(v.array(conqueredSchema), v.maxLength(MAX_RECORDS)),
+    endOfSlice: v.boolean(),
+    dividendLevels: keyed((k) => placeKey.test(k), level),
+    franchiseLevels: keyed((k) => franchiseIds.has(k), level),
+    dimensionScope: v.strictObject({ nightShift: whole }),
+    minigameReadyAt: num,
+    beforeYouGo: v.nullable(v.strictObject({ band: v.pipe(v.string(), v.maxLength(32)), fraction: num })),
+    boundaries: v.pipe(
+      v.array(v.strictObject({ at: num, kind: v.pipe(v.string(), v.maxLength(64)) })),
+      v.maxLength(MAX_RECORDS),
+    ),
+    rng: rngSchema,
+    debugUsed: v.boolean(),
+  })
+
+  const placeExists = (region: number, location: number): boolean =>
+    config.regions[region]?.locations[location] !== undefined
+
+  return (raw: unknown): SavedState => {
+    const parsed = v.safeParse(schema, raw, { abortEarly: true })
+    if (!parsed.success) {
+      const first = parsed.issues[0]!
+      const path = ['payload', ...(first.path ?? []).map((p) => String(p.key))].join('.')
+      return issue(clip(path, 80), clip(first.message, 120))
+    }
+    const p = parsed.output
+
+    if (!placeExists(p.region, p.location))
+      issue('payload.region', 'the place is not in this game (region or location out of range)')
+
+    // Conquered records and their dividend levels (Stories 4.3, 5.1 to 5.3).
+    const seen = new Set<string>()
+    const conquered: Conquered[] = p.conquered.map((c, i) => {
+      const at = `payload.conquered[${i}]`
+      if (!placeExists(c.region, c.location)) return issue(at, 'the place is not in this game')
+      const key = dividendKey(c.region, c.location)
+      if (seen.has(key)) return issue(at, 'two records for one place')
+      seen.add(key)
+      return { ...c, dominanceBonus: Math.min(c.dominanceBonus, SHARES_DOMINANCE_MAX) }
+    })
+    const dividendLevels: Record<string, number> = {}
+    for (const [key, level] of Object.entries(p.dividendLevels)) {
+      const [region, location] = key.split('.').map(Number) as [number, number]
+      if (!placeExists(region, location))
+        issue('payload.dividendLevels', 'a level names a place that is not in this game')
+      if (!seen.has(key)) issue('payload.dividendLevels', 'a level has no conquered record for its place')
+      // A retune can lower the top level; the player paid for what they hold, so the level is capped, not refused.
+      dividendLevels[key] = Math.min(level, topLevel)
+    }
+
+    // The end of the slice implies the win and the record that made it (Story 4.4).
+    if (p.endOfSlice) {
+      const last = config.regions[p.region]!.locations.length - 1
+      if (p.win === null) issue('payload.endOfSlice', 'the slice has ended but no win is recorded')
+      if (p.location !== last) issue('payload.endOfSlice', "the slice can only end in a region's last location")
+      if (!seen.has(dividendKey(p.region, p.location)))
+        issue('payload.endOfSlice', 'the slice has ended but the place has no conquered record')
+    }
+
+    // Franchise levels, and Shares: held plus spent cannot exceed earned (Story 5.4).
+    let spent: Big = ZERO
+    for (const [id, level] of Object.entries(p.franchiseLevels)) {
+      const entry = franchiseById.get(id)!
+      if (level > entry.maxLevel) issue('payload.franchiseLevels', `a level is above its maximum of ${entry.maxLevel}`)
+      for (let l = 0; l < level; l++) {
+        spent = add(spent, mul(fromNumber(entry.baseCost), pow(fromNumber(entry.costGrowth), l)))
+      }
+    }
+    if (!gte(p.sharesEarned, p.shares)) issue('payload.shares', 'held Shares are above the Shares ever earned')
+    if (!lte(add(p.shares, spent), mul(p.sharesEarned, fromNumber(1 + SPENT_SLACK)))) {
+      issue('payload.franchiseLevels', 'more Shares were spent than were ever earned')
+    }
+
+    // Event boundaries are never saved (the next step schedules a fresh gap); any other kind needs a handler.
+    const boundaries: Boundary[] = []
+    let last = -Infinity
+    for (const b of p.boundaries) {
+      if (b.at < last) issue('payload.boundaries', 'boundaries are not in time order')
+      last = b.at
+      if (EVENT_BOUNDARY_KINDS.includes(b.kind)) continue
+      if (!boundaryKinds.includes(b.kind)) issue('payload.boundaries', 'a boundary has a kind this game does not know')
+      boundaries.push({ at: b.at, kind: b.kind })
+    }
+
+    const win: Win | null = p.win === null ? null : { heldSince: p.win.heldSince, peakShare: p.win.peakShare }
+    const beforeYouGo: BeforeYouGo | null =
+      p.beforeYouGo === null ? null : { band: p.beforeYouGo.band, fraction: p.beforeYouGo.fraction }
+    const rng = Object.fromEntries(STREAM_NAMES.map((n) => [n, [...p.rng[n]] as const])) as unknown as RngSnapshot
+
+    return {
+      seed: p.seed,
+      time: p.time,
+      pending: p.pending,
+      cash: p.cash,
+      shares: p.shares,
+      sharesEarned: p.sharesEarned,
+      owned: { ...p.owned },
+      grillMaster: p.grillMaster,
+      clicks: p.clicks,
+      eventsCountered: p.eventsCountered,
+      region: p.region,
+      location: p.location,
+      arrivedAt: p.arrivedAt,
+      win,
+      conquered,
+      endOfSlice: p.endOfSlice,
+      dividendLevels,
+      franchiseLevels: { ...p.franchiseLevels },
+      dimensionScope: { nightShift: p.dimensionScope.nightShift },
+      minigameReadyAt: p.minigameReadyAt,
+      beforeYouGo,
+      boundaries,
+      rng,
+      debugUsed: p.debugUsed,
+    }
+  }
+}

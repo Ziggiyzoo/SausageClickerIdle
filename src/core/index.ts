@@ -10,9 +10,10 @@ import type { DeriveHooks } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
 import { createSettle } from './offline/settle.ts'
 import { createClockGuard } from './offline/guard.ts'
+import { createSave } from './save/index.ts'
 import { createBands } from './rewards/bands.ts'
 import { createMilestones } from './state/milestone.ts'
-import { DIMENSION_SCOPE_KEYS, initialDimensionScope, initialState } from './state/state.ts'
+import { DIMENSION_SCOPE_KEYS, EVENT_BOUNDARY_KINDS, initialDimensionScope, initialState } from './state/state.ts'
 import { createStep } from './state/step.ts'
 import type { BoundaryHandler } from './state/step.ts'
 import type { DeriveContext, DimensionScope, GameState } from './state/types.ts'
@@ -36,6 +37,8 @@ export type { BalanceConfig, GameConfig } from './config/index.ts'
 export type { BandId } from './rewards/bands.ts'
 export type { OfflineSummary } from './offline/settle.ts'
 export type { WallReading } from './offline/guard.ts'
+export { SAVE_FORMAT, SCHEMA_VERSION, SaveError } from './save/index.ts'
+export type { LoadedSave, SaveErrorCode, SaveMeta } from './save/index.ts'
 export { MAX_BATCH } from './state/apply.ts'
 export { SECONDS_PER_HOUR, SECONDS_PER_MINUTE } from './state/time-units.ts'
 export type { Action, ApplyResult } from './state/apply.ts'
@@ -96,8 +99,11 @@ export type Core = {
   readonly settleOffline: ReturnType<typeof createSettle>
   readonly clockGuard: ReturnType<typeof createClockGuard>
   readonly bands: ReturnType<typeof createBands>
-  // Story 7.2 wires the call into the save load.
+  // Run by `save.decode`; exposed for a caller that builds a loaded state some other way.
   readonly normalizeLoaded: (state: GameState) => GameState
+  // The save envelope (Story 7.1): `encode(state, meta)` to JSON text, `decode(text)` to a state or a `SaveError`.
+  // Storage, autosave and backups are Story 7.2.
+  readonly save: ReturnType<typeof createSave>
 }
 
 // Validates once; an invalid config is a boot failure, never a silent default (architecture 6.5).
@@ -126,6 +132,49 @@ export const createCore = (
   const winCheck = createWinCheck(config, rival, dominance.conquer)
   const events = createEvents(config, derive, context)
   const { apply, applyResult, buyable } = createApply(config, derive, winCheck, dominance.conquer, context)
+  // A restored cooldown that is not a finite time would never block (NaN) or block for good (Infinity or a far
+  // future), so it is reset or capped to what a claim could have set.
+  const normalizeLoaded = (state: GameState): GameState => {
+    const latest = state.time + config.balance.MINIGAME_COOLDOWN
+    const ready = Number.isFinite(state.minigameReadyAt) ? Math.min(state.minigameReadyAt, latest) : 0
+    const boost = state.beforeYouGo
+    const boostOk =
+      boost === null ||
+      (typeof boost === 'object' &&
+        !Array.isArray(boost) &&
+        bands.fractionOf(boost.band) !== undefined &&
+        bands.fractionOf(boost.band) === boost.fraction)
+    const boostTidy = boost === null || !boostOk || Object.keys(boost).length === 2
+    // A scope that is missing (a save from before Story 6.5) or malformed is reset, as a bad boost is dropped: a level
+    // that is not a whole number would make every later derive throw. A level above the maximum (a retune lowered
+    // it) is capped, not wiped, since the player paid for it. The scope is rebuilt from the registry so a stray key
+    // is not saved back.
+    const scope = state.dimensionScope as unknown
+    const level = (scope as { nightShift?: unknown } | null)?.nightShift
+    const valid = typeof scope === 'object' && scope !== null && !Array.isArray(scope) && isLevel(level)
+    const rebuilt: DimensionScope = valid
+      ? { nightShift: Math.min(level, config.balance.NIGHT_SHIFT_MAX_LEVEL) }
+      : initialDimensionScope()
+    const scopeOk = valid && Object.keys(scope).length === DIMENSION_SCOPE_KEYS.length && rebuilt.nightShift === level
+    return state.welcomeBack === null && ready === state.minigameReadyAt && boostOk && boostTidy && scopeOk
+      ? state
+      : deepFreeze({
+          ...state,
+          welcomeBack: null,
+          minigameReadyAt: ready,
+          // Only the band and the fraction are copied, so a stray key in a save is not written back.
+          beforeYouGo: boostOk && boost !== null ? { band: boost.band, fraction: boost.fraction } : null,
+          dimensionScope: rebuilt,
+        })
+  }
+  const handlerKinds = Object.keys({ ...events.handlers, ...extraHandlers })
+  const save = createSave(config, {
+    configHash: configHash(config),
+    boundaryKinds: handlerKinds.filter((k) => !EVENT_BOUNDARY_KINDS.includes(k)),
+    // A restored state has no running event, so its share may differ from the one it was saved with: the win check
+    // records a win the save lacks, as `step` would have (Epic 4 retro F14).
+    finish: (state) => winCheck(normalizeLoaded(state), context()),
+  })
   return Object.freeze({
     config,
     configHash: configHash(config),
@@ -143,41 +192,8 @@ export const createCore = (
     settleOffline: createSettle(config, derive, rival, context),
     clockGuard: createClockGuard(config),
     bands,
-    // A restored cooldown that is not a finite time would never block (NaN) or block for good (Infinity or a far
-    // future), so it is reset or capped to what a claim could have set.
-    normalizeLoaded: (state: GameState) => {
-      const latest = state.time + config.balance.MINIGAME_COOLDOWN
-      const ready = Number.isFinite(state.minigameReadyAt) ? Math.min(state.minigameReadyAt, latest) : 0
-      const boost = state.beforeYouGo
-      const boostOk =
-        boost === null ||
-        (typeof boost === 'object' &&
-          !Array.isArray(boost) &&
-          bands.fractionOf(boost.band) !== undefined &&
-          bands.fractionOf(boost.band) === boost.fraction)
-      const boostTidy = boost === null || !boostOk || Object.keys(boost).length === 2
-      // A scope that is missing (a save from before Story 6.5) or malformed is reset, as a bad boost is dropped: a level
-      // that is not a whole number would make every later derive throw. A level above the maximum (a retune lowered
-      // it) is capped, not wiped, since the player paid for it. The scope is rebuilt from the registry so a stray key
-      // is not saved back.
-      const scope = state.dimensionScope as unknown
-      const level = (scope as { nightShift?: unknown } | null)?.nightShift
-      const valid = typeof scope === 'object' && scope !== null && !Array.isArray(scope) && isLevel(level)
-      const rebuilt: DimensionScope = valid
-        ? { nightShift: Math.min(level, config.balance.NIGHT_SHIFT_MAX_LEVEL) }
-        : initialDimensionScope()
-      const scopeOk = valid && Object.keys(scope).length === DIMENSION_SCOPE_KEYS.length && rebuilt.nightShift === level
-      return state.welcomeBack === null && ready === state.minigameReadyAt && boostOk && boostTidy && scopeOk
-        ? state
-        : deepFreeze({
-            ...state,
-            welcomeBack: null,
-            minigameReadyAt: ready,
-            // Only the band and the fraction are copied, so a stray key in a save is not written back.
-            beforeYouGo: boostOk && boost !== null ? { band: boost.band, fraction: boost.fraction } : null,
-            dimensionScope: rebuilt,
-          })
-    },
+    normalizeLoaded,
+    save,
   })
 }
 

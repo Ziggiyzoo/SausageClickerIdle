@@ -1,4 +1,4 @@
-import { exponentOf, fromNormalizedParts, MAX_EXPONENT, mantissaOf } from './big.ts'
+import { exponentOf, fromNormalizedParts, fromParts, MAX_EXPONENT, mantissaOf } from './big.ts'
 import type { Big } from './big.ts'
 
 export class BigDecodeError extends Error {
@@ -19,13 +19,18 @@ const GRAMMAR = /^(-?[1-9](?:\.\d+)?|0)e(-?[1-9]\d*|0)$/
 // Never use toString() for saves: it rounds. Number-to-string is shortest round-trip, so the
 // mantissa survives exactly.
 export function encodeBig(x: Big): string {
-  const mantissa = mantissaOf(x)
-  if (!Number.isFinite(mantissa) || !Number.isFinite(exponentOf(x))) {
+  if (!Number.isFinite(mantissaOf(x)) || !Number.isFinite(exponentOf(x))) {
     throw new RangeError('encodeBig: value is not finite')
   }
-  if (Math.abs(exponentOf(x)) > MAX_EXPONENT) throw new RangeError('encodeBig: exponent out of range')
+  // Arithmetic can leave a mantissa outside [1, 10) (adding 1e-13 to 99999.99999999975 gave 0.999999999999998e5, found
+  // by the save round-trip property), which `decodeBig` refuses. Normalizing here keeps every value the core can hold
+  // writable; for an already normalized value it divides by 1 and changes nothing.
+  const normalized = fromParts(mantissaOf(x), exponentOf(x))
+  const mantissa = mantissaOf(normalized)
+  const exponent = exponentOf(normalized)
+  if (Math.abs(exponent) > MAX_EXPONENT) throw new RangeError('encodeBig: exponent out of range')
   if (mantissa === 0) return '0e0'
-  return `${mantissa}e${exponentOf(x)}`
+  return `${mantissa}e${exponent}`
 }
 
 export function decodeBig(text: string): Big {
