@@ -60,12 +60,16 @@ describe('the profile definitions (AC 1)', () => {
     expect(mixed.absence).toEqual({ sessionSeconds: 20 * 60, awaySeconds: 8 * 3600, repeat: true })
   })
 
-  it('defines longAbsence as an active session, then three days away, once, then active again', () => {
+  it('defines longAbsence as active play until the first win, then three days away, once, then active again', () => {
     const long = findProfile('longAbsence')!
     expect(long.clicksPerSecond).toBe(PROFILES.active!.clicksPerSecond)
     expect(long.absence!.awaySeconds).toBe(3 * DAY)
     expect(long.absence!.repeat).toBe(false)
-    expect(long.absence!.sessionSeconds).toBeGreaterThan(0)
+    expect(long.absence!.atFirstWin).toBe(true)
+  })
+
+  it('leaves mixed on the clock, not on a win', () => {
+    expect(findProfile('mixed')!.absence!.atFirstWin).not.toBe(true)
   })
 
   it('scripts the x2 band and the boost band for both, as active does (owner decision OD1)', () => {
@@ -97,6 +101,8 @@ describe('the profile definitions (AC 1)', () => {
     expect(() => make({ sessionSeconds: 60, awaySeconds: Infinity, repeat: false })).toThrow(/away/)
     expect(() => make({ sessionSeconds: -1, awaySeconds: 60, repeat: false })).toThrow(/session/)
     expect(() => make({ sessionSeconds: 0, awaySeconds: 60, repeat: false })).not.toThrow()
+    expect(() => make({ sessionSeconds: 0, awaySeconds: 60, repeat: false, atFirstWin: true })).not.toThrow()
+    expect(() => make({ sessionSeconds: 0, awaySeconds: 60, repeat: true, atFirstWin: true })).toThrow(/win/)
   })
 })
 
@@ -218,6 +224,23 @@ describe('a longAbsence run (AC 2)', () => {
     expect(a.capped).toBe(true)
     expect(a.creditedSeconds).toBeLessThan(3 * DAY)
     expect(a.creditedSeconds).toBeGreaterThanOrEqual(OFFLINE_CAP_HOURS * 3600)
+  })
+
+  it('leaves at the first win, while it is held, so the share it can lose is measurable', () => {
+    const a = run.offline!.absences[0]!
+    const first = run.stages.find((s) => s.kind === 'location')!
+    expect(a.leftAtSec).toBeCloseTo(first.reachedAtSec, 6)
+    expect(run.stages.filter((s) => s.kind === 'location' && s.reachedAtSec < a.leftAtSec)).toHaveLength(0)
+    expect(a.shareBefore).toBeGreaterThanOrEqual(config.balance.WIN_THRESHOLD)
+    // The 30 minute placeholder left at about 0.007 and lost at most 0.006; leaving at the win loses over three times that.
+    expect(a.shareLost).toBeGreaterThan(0.02)
+  })
+
+  it('moves on only after the return: no second location is won while away', () => {
+    const a = run.offline!.absences[0]!
+    const second = run.stages.filter((s) => s.kind === 'location')[1]
+    expect(second).toBeDefined()
+    expect(second!.reachedAtSec).toBeGreaterThanOrEqual(a.leftAtSec + a.awaySeconds)
   })
 
   it('reports the share before and after the absence and the share it cost', () => {
