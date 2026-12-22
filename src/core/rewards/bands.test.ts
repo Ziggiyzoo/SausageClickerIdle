@@ -9,7 +9,7 @@ const core = createCore(tinyConfig())
 const { bands } = core
 
 describe('the reward band table (Story 6.3)', () => {
-  it('has the four bands of the GDD, the lowest starting at score 0', () => {
+  it("has the GDD's four bands and fractions, the lowest starting at score 0", () => {
     const [game] = core.config.minigames
     expect(game!.bands.map((b) => b.id)).toEqual(['bad', 'ok', 'good', 'perfect'])
     expect(game!.bands[0]!.minScore).toBe(0)

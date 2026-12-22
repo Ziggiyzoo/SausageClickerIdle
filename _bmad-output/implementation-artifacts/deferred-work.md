@@ -5,7 +5,7 @@
   evidence: Owner decision OD3 (2026-12-22): build the core function now, wire it with the real save load. `serializeState` already writes `minigameReadyAt` and never the record.
   owner: story 7.2
 - source_spec: same
-  summary: Architecture 9.1 lists `cooldowns` in the payload. The envelope reader (Story 7.1) must carry `minigameReadyAt` (a simulation time, the same frame as `time`) there and refuse a non-finite one.
+  summary: Architecture 9.1 lists `cooldowns` in the payload. The envelope reader (Story 7.1) must carry `minigameReadyAt` (a simulation time, the same frame as `time`; it can be negative, because a settle moves it back by the absence) there and refuse a non-finite one. `core.normalizeLoaded` resets a non-finite value and caps a far-future one as a second line.
   evidence: Story 6.3 stores the one shared cooldown as `GameState.minigameReadyAt`.
   owner: story 7.1
 - source_spec: same
@@ -17,9 +17,17 @@
   evidence: Story 6.2 owner-to-confirm 8 left the choice to 6.3; both are kept so no caller changes in this story.
   owner: epic 10
 - source_spec: same
+  summary: An absence that ends while the shared cooldown still runs makes a fresh offer that `apply` refuses as `cooldown`. The screen must compare `state.minigameReadyAt` with `state.time` to grey the offer or show the wait; no selector exists.
+  evidence: Story 6.3 review (edge-case hunter, blind hunter): the record does not say it is blocked.
+  owner: epic 10
+- source_spec: same
   summary: A welcome-back record that is never claimed stays in state until a later absence replaces it (Move on keeps it, D16). The screen must dismiss it, which needs an action, because nothing clears it today.
   evidence: Story 6.3 scope: the screen is Epic 10's; the epic says only that a record is held and that Move on keeps it.
   owner: epic 10
+- source_spec: same
+  summary: The claim takes its band from the action, and the release build can dispatch it. No UI calls it yet, but Epic 9 must take the band from a finished session only (never from a client choice) before any screen offers the claim, and add a test that the band source is the game.
+  evidence: Story 6.3 review (blind hunter); owner decision OD6: the band comes from tests and the debug panel until then.
+  owner: epic 9
 - source_spec: same
   summary: The harness has no absences yet, so the `active` claim runs only in tests that start from a returned state (`RunOptions.start`). `mixed` and `longAbsence` must drive real absences and claim, per Story 6.6.
   evidence: Owner decision OD1 (2026-12-22): the `mixed` part of Story 6.3's harness criterion is met in Story 6.6.

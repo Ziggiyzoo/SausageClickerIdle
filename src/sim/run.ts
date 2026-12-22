@@ -94,7 +94,8 @@ export type RunOptions = {
   // Replaces the payback policy; tests use it to prove a broken bot fails the targets.
   readonly policy?: (state: GameState) => Choice | null
   readonly maxDecisions?: number
-  // A state to start from instead of a new game (a test that begins just after an absence). The game is open.
+  // A state to start from instead of a new game (a test that begins just after an absence). The game is open, and
+  // the seed argument then only labels the run: the streams are the state's own.
   readonly start?: GameState
 }
 

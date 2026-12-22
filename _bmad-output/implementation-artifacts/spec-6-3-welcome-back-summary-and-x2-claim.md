@@ -3,7 +3,7 @@ title: 'Story 6.3: Welcome-back summary and x2 claim'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: '2f797b75b8f7abbdba4c6f2c09af694c6e118528'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -48,7 +48,7 @@ context: []
 - `src/core/state/types.ts`, `state.ts` -- `GameState.welcomeBack` and `minigameReadyAt`; `OfflineSummary` moves here; `serializeState` saves `minigameReadyAt` only.
 - `src/core/offline/settle.ts` -- sets the record and moves the cooldown back; keep `createClockGuard` rule via `offersWelcomeBack`.
 - `src/core/state/apply.ts` -- `claimWelcomeBack`; new `ApplyResult` values `noOffer`, `claimed`, `cooldown`.
-- `src/core/rewards/` (new) -- `createBands(config)`: `resolveBand`, `bandFraction`; `dropUnclaimedOffer` load normaliser.
+- `src/core/rewards/` (new) -- `createBands(config)`: `resolveBand`, `fractionOf`. The load normaliser is `core.normalizeLoaded` (in `core/index.ts`; the matrix calls it `dropUnclaimedOffer`).
 - `src/core/config/schema.ts`, `fixture.ts`; `src/data/minigames.ts` (new), `src/data/index.ts` -- `minigames` table.
 - `src/runtime/runtime.ts` -- `onWelcomeBack` kept; record is also in the snapshot.
 - `src/sim/profiles.ts`, `driver.ts`, `run.ts` -- `miniGameBand`, claim hook, `RunOptions.start`.
@@ -85,3 +85,27 @@ Owner-to-confirm assumptions (the epic is silent; simplest reading taken):
 ## Spec Change Log
 
 ## Review Triage Log
+
+Three reviewer subagents ran (general-purpose, sonnet, high): blind hunter, edge-case hunter, verification-gap. Every finding has a row; the status commit to `done` follows the owner-facing review (AGENTS.md).
+
+| Finding | Verdict | Route | Evidence |
+|---|---|---|---|
+| Debug claim tests start from a run already marked by `setLevel`, so the refusal and marking assertions could not fail | medium | patch | New `untouched` runtime tests in `debug-claim.test.ts` assert false before, true after a paid claim, false after a refusal. |
+| `minigameReadyAt` restored as NaN never blocks, as Infinity or far ahead blocks for good | medium | patch | `normalizeLoaded` resets a non-finite value and caps the rest at `time + MINIGAME_COOLDOWN`; tested. |
+| Test titled "GDD bands" asserts placeholder minimums; architecture 11 still names `core/customers` | low | patch | Test renamed, a data test pins the GDD fractions, section 11 updated. |
+| Cooldown-refusal test depends on a 60 s skip reaching the minimum | low | patch | Uses `WELCOME_BACK_MIN_SECONDS`. |
+| No test of a settle replacing an already-claimed record | low | patch | Case added to `welcome-back.test.ts`. |
+| Spec calls the load normaliser `dropUnclaimedOffer`; it is `core.normalizeLoaded` | low | patch | Code Map and note corrected (the frozen matrix wording is left; this log names the mapping). |
+| `RunOptions.start` ignores the seed argument for streams | low | patch | Comment says so; only tests call it. |
+| An offer made while the cooldown runs is unclaimable and the record does not say so | medium | defer | Entry `owner: epic 10` (the screen reads `minigameReadyAt` against `time`). |
+| The release build can dispatch a claim with any band | medium | defer | Entry `owner: epic 9`; no UI calls it yet (OD6). |
+| `minigameReadyAt` drifts negative | low | none | Same frame as `arrivedAt`, which a settle also moves back; the 7.1 entry says it may be negative. |
+| Non-finite `cashEarned` or overflow in the bonus | low | none | The settle only makes finite figures, and the fix adds a branch for an unreachable state. |
+| Two `createClockGuard` and `createBands` instances can drift | low | none | Both are pure functions of the same config; they cannot disagree. |
+| Driver calls `settle()` on every loop while a claim is refused | low | none | `settle()` is a no-op with no pending time; a pre-check adds a branch for a cheap call. |
+| Doubled "Not done: Cannot claim:" prefix | low | none | Reads as a sentence; the e2e pins it. |
+| `CLAIM_REFUSALS` is not exhaustive over `ApplyResult` | low | none | The fallback names the result; an exhaustive map adds a type for four values. |
+| Claim button enabled with no offer | low | none | The refusal is the feedback, as for Set level with a bad value. |
+| Pre-6.3 saves lack the field | false | none | No save exists before Epic 7. |
+| Free-form `resolved:` and `note:` lines in deferred work | low | none | `resolved:` is the existing practice; `note:` is one line for a re-owner. |
+| Sprint status still `in-progress` | false | none | Synced to `review` after the review, as the workflow directs; `done` is the owner-facing status commit. |

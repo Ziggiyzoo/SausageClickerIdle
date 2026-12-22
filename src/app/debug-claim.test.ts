@@ -8,7 +8,7 @@ import { createRuntime } from '../runtime/index.ts'
 
 const config = tinyConfig()
 const core = createCore(config)
-const { MINIGAME_REWARD_CAP, OFFLINE_CAP_HOURS } = config.balance
+const { MINIGAME_REWARD_CAP, OFFLINE_CAP_HOURS, WELCOME_BACK_MIN_SECONDS } = config.balance
 
 const setup = () => {
   const platform = createMemoryPlatform()
@@ -30,6 +30,30 @@ describe('debug skip returns what the settle credited', () => {
   it('gives nothing for a full-rate skip', () => {
     const { hooks } = setup()
     expect(hooks.skip(60)).toBeUndefined()
+  })
+})
+
+// No other hook has run, so debugUsed starts false and the claim hook alone decides it.
+const untouched = (offer: boolean) => {
+  const earning = { ...core.initialState(1), owned: { 'bun-tray': 20 } }
+  const state = offer ? core.settleOffline(earning, 3600).state : earning
+  const runtime = createRuntime({ core, platform: createMemoryPlatform(), seed: 1, state, reportError: vi.fn() })
+  runtime.start()
+  return runtime
+}
+
+describe('debug claimWelcomeBack marks the run only when it pays', () => {
+  it('sets debugUsed on a successful claim', () => {
+    const runtime = untouched(true)
+    expect(runtime.getSnapshot().state.debugUsed).toBe(false)
+    runtime.debugHooks!.claimWelcomeBack('good')
+    expect(runtime.getSnapshot().state.debugUsed).toBe(true)
+  })
+
+  it('leaves debugUsed false when the claim is refused', () => {
+    const runtime = untouched(false)
+    expect(() => runtime.debugHooks!.claimWelcomeBack('good')).toThrow(/no welcome-back offer/)
+    expect(runtime.getSnapshot().state.debugUsed).toBe(false)
   })
 })
 
@@ -67,7 +91,7 @@ describe('debug claimWelcomeBack(band)', () => {
     const { runtime, hooks } = setup()
     hooks.skip(3600, 'offline')
     hooks.claimWelcomeBack('ok')
-    hooks.skip(60, 'offline')
+    hooks.skip(WELCOME_BACK_MIN_SECONDS, 'offline')
     expect(() => hooks.claimWelcomeBack('ok')).toThrow(/cooldown/)
     runtime.stop()
     expect(() => hooks.claimWelcomeBack('ok')).toThrow(/running runtime/)

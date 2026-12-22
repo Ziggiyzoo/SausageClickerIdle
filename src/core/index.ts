@@ -90,7 +90,8 @@ export type Core = {
   readonly clockGuard: ReturnType<typeof createClockGuard>
   // Score tables: `resolveBand(gameId, score)` for a mini-game, `fractionOf(band)` for what a claim pays.
   readonly bands: ReturnType<typeof createBands>
-  // What a save load runs on the state it restored: an unclaimed welcome-back offer is dropped, not kept (Story 6.3).
+  // What a save load runs on the state it restored: the welcome-back record is dropped, not kept, and the cooldown made
+  // sane (Story 6.3).
   // The load that calls it is Story 7.2's.
   readonly normalizeLoaded: (state: GameState) => GameState
 }
@@ -131,8 +132,15 @@ export const createCore = (
     settleOffline: createSettle(config, derive, rival),
     clockGuard: createClockGuard(config),
     bands: createBands(config),
-    normalizeLoaded: (state: GameState) =>
-      state.welcomeBack === null ? state : deepFreeze({ ...state, welcomeBack: null }),
+    // A restored cooldown that is not a finite time would never block (NaN) or block for good (Infinity or a far
+    // future), so it is reset or capped to what a claim could have set.
+    normalizeLoaded: (state: GameState) => {
+      const latest = state.time + config.balance.MINIGAME_COOLDOWN
+      const ready = Number.isFinite(state.minigameReadyAt) ? Math.min(state.minigameReadyAt, latest) : 0
+      return state.welcomeBack === null && ready === state.minigameReadyAt
+        ? state
+        : deepFreeze({ ...state, welcomeBack: null, minigameReadyAt: ready })
+    },
   })
 }
 

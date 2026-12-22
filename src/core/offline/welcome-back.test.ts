@@ -53,6 +53,9 @@ describe('the pending welcome-back record (Story 6.3)', () => {
     const second = core.settleOffline(first, 1800)
     expect(second.state.welcomeBack!.summary).toBe(second.summary)
     expect(second.state.welcomeBack!.claimed).toBe(false)
+    const claimed = claim(first, 'good').state
+    const third = core.settleOffline(claimed, 1800)
+    expect(third.state.welcomeBack).toEqual({ summary: third.summary, claimed: false, bonus: null })
   })
 
   it('is kept by Move on together with the cooldown (D16)', () => {
@@ -184,11 +187,26 @@ describe('the shared cooldown counts time away', () => {
 
 describe('dropping the offer on a load (Story 7.2 wires it)', () => {
   it('drops an unclaimed offer and keeps the cooldown', () => {
-    const s = deepFreeze({ ...returned(), minigameReadyAt: 900 })
+    const s = deepFreeze({ ...returned(), minigameReadyAt: 500 })
     const loaded = core.normalizeLoaded(s)
     expect(loaded.welcomeBack).toBeNull()
     expect(loaded.minigameReadyAt).toBe(s.minigameReadyAt)
     expect(claim(loaded, 'good').result).toBe('noOffer')
+  })
+
+  it.each([Number.NaN, Infinity, -Infinity])(
+    'resets a cooldown time of %s, so it can neither never block nor block for good',
+    (bad) => {
+      const loaded = core.normalizeLoaded(deepFreeze({ ...playing(), minigameReadyAt: bad }))
+      expect(loaded.minigameReadyAt).toBe(0)
+    },
+  )
+
+  it('caps a cooldown time further ahead than a claim could have set', () => {
+    const s = playing({ minigameReadyAt: 1e12 })
+    expect(core.normalizeLoaded(s).minigameReadyAt).toBe(s.time + MINIGAME_COOLDOWN)
+    const fine = playing({ minigameReadyAt: s.time + 5 })
+    expect(core.normalizeLoaded(fine)).toBe(fine)
   })
 
   it('returns the same object when there is nothing to drop', () => {
