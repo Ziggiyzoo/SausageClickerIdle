@@ -166,19 +166,33 @@ const named = (digits: string, exponent: number): string => {
   return name === undefined ? scientific(digits, exponent) : `${scaled(digits, exponent - 3 * group)} ${name}`
 }
 
-// The log is the exponent plus log10 of the mantissa, so only the mantissa's log is cut to hundredths.
+// The log is the exponent plus log10 of the mantissa, so only the mantissa's log is cut to hundredths. A float log can land
+// a few ulps above a hundredth boundary (2.1877616239495525 has log 0.33999..., the float says 0.34), which would read a
+// hundredth high; the 1e-9 pulls the cut down so the text never reads above the value. Only a mantissa of exactly 1 sits on a boundary.
 const logarithmic = (digits: string, exponent: number): string => {
-  const hundredths = Math.floor(Math.log10(Number(digits)) * 100)
+  const hundredths = Math.max(0, Math.floor(Math.log10(Number(digits)) * 100 - 1e-9))
   return `e${exponent}.${String(hundredths).padStart(2, '0')}`
 }
 
-const FORMATS = { named, scientific, logarithmic } as const
+const FORMATS: Readonly<Record<NumberFormat, (digits: string, exponent: number) => string>> = {
+  named,
+  scientific,
+  logarithmic,
+}
 
 // Negative values are not in the design documents: the sign goes before the magnitude's text (owner-to-confirm).
+// A stored setting can be stale or hand-edited, so an unknown format reads as Named rather than throwing.
 export const format = (value: Big, settings: FormatSettings): string => {
   if (!isFinite(value)) return 'NaN'
-  const { negative, digits, exponent } = split(value)
-  const body =
-    exponent < PLAIN_BELOW_EXPONENT ? scaled(digits, exponent) : FORMATS[settings.numberFormat](digits, exponent)
+  let parts: ReturnType<typeof split>
+  try {
+    parts = split(value)
+  } catch {
+    // encodeBig refuses an exponent past the library limit, which arithmetic can overflow to.
+    return 'NaN'
+  }
+  const { negative, digits, exponent } = parts
+  const render = Object.hasOwn(FORMATS, settings.numberFormat) ? FORMATS[settings.numberFormat] : named
+  const body = exponent < PLAIN_BELOW_EXPONENT ? scaled(digits, exponent) : render(digits, exponent)
   return negative && body !== '0' ? `-${body}` : body
 }

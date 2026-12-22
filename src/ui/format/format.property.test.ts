@@ -66,7 +66,8 @@ describe('format properties', () => {
     fc.assert(
       fc.property(largeArb, largeArb, (a, b) => {
         const log = ([mantissa, exponent]: typeof a): number => exponent + Math.log10(mantissa)
-        const [low, high] = [a, b].sort((x, y) => log(x) - log(y)) as [typeof a, typeof b]
+        // Ordered by exponent then mantissa, not by the float log: near a mantissa of 10 two logs tie in a double.
+        const [low, high] = [a, b].sort((x, y) => x[1] - y[1] || x[0] - y[0]) as [typeof a, typeof b]
         const lowText = format(big(...low), { numberFormat: 'logarithmic' })
         expect(lowText).toMatch(/^e\d+\.\d\d$/)
         expect(read(lowText)).toBeLessThanOrEqual(log(low) + TOLERANCE)
@@ -100,7 +101,7 @@ describe('format properties', () => {
     fc.assert(
       fc.property(
         mantissaArb,
-        fc.integer({ min: -6, max: 400 }),
+        fc.integer({ min: -6, max: 4500 }),
         fc.constantFrom(...formats, 'logarithmic' as const),
         (mantissa, exponent, numberFormat) => {
           const positive = format(big(mantissa, exponent), { numberFormat })

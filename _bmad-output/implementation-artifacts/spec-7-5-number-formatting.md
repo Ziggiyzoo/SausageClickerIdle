@@ -59,12 +59,13 @@ context: []
 - Given Scientific and 1.23e45, then `1.23e45`. Given Logarithmic, then `e` and the log to two decimals (`e45.09` for a value whose log is 45.09 to 45.10).
 - Given the boundary values, then a table test covers each for every format.
 - Given the format functions, then they are pure, in `ui/format/`, and import nothing from the DOM, the platform, the clock or `Intl` (a test reads the source and fails on those words).
-- Given any value, then the text never reads above the value (property test), and never below it by more than 1% (Named, Scientific) or one hundredth of a power of ten (Logarithmic).
+- Given any value, then the text never reads above the value (property test). From 1e6 it reads below by less than 1% (Named, Scientific) or 0.01 of a log (Logarithmic); below 1e6 by less than 0.01 in absolute terms (so 0.019 reads `0.01`).
 
 ## Implementation Notes
 
 - Built as specced in `src/ui/format/format.ts` (`format`, `NAMES`, `unitName`, `NumberFormat`, `FormatSettings`) and `index.ts`. The test commit carried a throwing stub so the table failed on assertions; the implementation commit replaced it.
-- Truncation is on the digit string from `encodeBig`; `Math.floor` on the mantissa's log10 is the only float step (Logarithmic), and a mantissa within one ulp of a hundredth boundary could read one hundredth high. Accepted: the log is an approximation of a quantity the player cannot afford-check by.
+- Truncation is on the digit string from `encodeBig`. Logarithmic's float log10 can land above a hundredth boundary (review finding: 61 of 891 probed mantissas), so the cut subtracts 1e-9 hundredths before `Math.floor`; the text then never reads above the true log, and may read one hundredth low within 1e-11 of a boundary.
+- Review patches: an overflowed `Big` (exponent past the library limit) reads `NaN` instead of throwing; an unknown `numberFormat` at runtime reads as Named (Story 7.6 will read it from storage); the Named names 21 to 99 are checked against an independent Conway-Wechsler build in the test; the purity test also reads `index.ts` and strips trailing comments.
 - The shell and debug panel print no `Big`, so nothing is wired. Story 7.6 supplies the setting, Epic 10 the screens (deferred-work entries `owner: story 7.6` and `owner: epic 10`).
 - The purity test reads `format.ts` with comment lines removed, so a comment may name what the file avoids.
 - Mutation checks run (each failed the suite): log rounding, three decimals, ceil for the group, no upper-case letters, `-0`, a `Date` call.
@@ -73,6 +74,26 @@ context: []
 ## Spec Change Log
 
 ## Review Triage Log
+
+Three independent reviewers ran (Blind Hunter, Edge Case Hunter, Verification Gap; general-purpose, sonnet, effort high). Verdicts are mine.
+
+| # | Finding (source) | Verdict | Route and evidence |
+|---|---|---|---|
+| 1 | An overflowed `Big` makes `encodeBig` throw `RangeError` (BH, EC) | medium | patch: probe confirmed `mul(1e9e15, 1e9e15)` threw; now `NaN`, test added |
+| 2 | An unknown `numberFormat` throws `TypeError` from 1e6 (BH, EC, VG) | medium | patch: `Object.hasOwn` fallback to Named; test with `bogus`, `constructor`, `toString`, `undefined` |
+| 3 | Float log can read one hundredth above the true log (EC, BH) | high | patch: exact check in Python showed `2.1877616239495525` has log 0.33999 where the float says 34.0; epsilon plus clamp, table row; mutant without it fails |
+| 4 | `log10` could return 1.0 for a mantissa under 10, giving `e6.100` (BH, EC) | false | the largest mantissa below 10 (9.999999999999998) gives 0.9999999999999999 here; the cut floors to 99 |
+| 5 | Only 36 of 100 names pinned (BH, VG) | medium | patch: test builds 21 to 99 independently; two typo mutants now fail (VG's four survivors included) |
+| 6 | Code Map says `suffixFor` (BH, EC) | low | patch: `unitName` |
+| 7 | AC "never below by 1%" is false below 1e6 (EC) | medium | patch: AC reworded; the matrix rows already showed it (0.125 reads 0.12) |
+| 8 | Infinity prints `1e9000000000000000`; no test (BH, EC, VG) | low | reject: the library saturates at its limit, no game path reaches it; the overflow case is pinned |
+| 9 | Purity test: trailing comments, multi-line imports, `index.ts`, `globalThis` (BH) | low | patch: all four |
+| 10 | Negative property stops at 1e400 (BH) | low | patch: to 1e4500 |
+| 11 | epics.md says "full lowercase words" but `Aa` to `Zz` are not (BH) | low | patch: wording |
+| 12 | Barrel `index.ts` untested (VG) | low | patch: a test reads the barrel |
+| 13 | Accessibility of `1.23e45` read aloud has no check (BH) | low | defer: already `owner: epic 10`; a PR checklist line records it |
+| 14 | Logs: Spec Change Log empty; mutations not reproducible; Verification lists e2e (BH) | low | reject: no loopback happened; e2e is required by the owner for src/ui |
+| 15 | A `make unit` run failed the logarithmic order property: "expected 4500 to be less than or equal to 4499.99" (mine, after widening exponents to 4500) | test fault, not a format bug | the test sorted by the float log; `4499 + log10(9.999999999999998)` and `4500 + log10(1)` are both 4500 in a double, so the pair was ordered the wrong way round. Reproduced with those two inputs; the test now orders by exponent then mantissa; 8 reruns pass. Recorded because the counterexample was a real one |
 
 ## Design Notes
 
