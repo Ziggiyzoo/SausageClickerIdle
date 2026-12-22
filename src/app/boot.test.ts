@@ -1,0 +1,261 @@
+// Story 7.2, AC 5 to 8: the game starts from storage. Against in-memory storage and a fake clock, with no browser.
+import { describe, expect, it, vi } from 'vitest'
+import { fromNumber, toNumber } from '../core/big/index.ts'
+import { createCore } from '../core/index.ts'
+import type { GameState, OfflineSummary } from '../core/index.ts'
+import { tinyConfig } from '../core/config/fixture.ts'
+import { createMemoryPlatform } from '../platform/index.ts'
+import { SAVE_KEYS, createSaveStore } from '../runtime/index.ts'
+import { bootGame } from './boot.ts'
+import type { BootReady } from './boot.ts'
+
+const config = tinyConfig()
+const core = createCore(config)
+const T0 = 1_765_470_000_000
+const SECOND = 1000
+const HOUR = 3600 * SECOND
+
+const earning = (cash = 100): GameState => {
+  const s = core.initialState(1)
+  return { ...s, owned: { 'bun-tray': 5 }, cash: fromNumber(cash), revision: s.revision + 1 }
+}
+
+const platformAt = (wall = T0) => {
+  const platform = createMemoryPlatform()
+  platform.clock.setWall(wall)
+  return platform
+}
+// A save as an earlier session left it.
+const seed = async (platform: ReturnType<typeof platformAt>, state: GameState, savedAt = T0, highWater = T0) => {
+  const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion: '0.1.0' })
+  await store.load()
+  await store.write(state, { savedAt, highWater })
+}
+const boot = (
+  platform: ReturnType<typeof platformAt>,
+  extra: { beforeStart?: (r: BootReady['runtime']) => void } = {},
+) => bootGame({ core, platform, gameVersion: '0.1.0', seed: 7, reportError: vi.fn(), ...extra })
+const ready = async (platform: ReturnType<typeof platformAt>, extra = {}): Promise<BootReady> => {
+  const result = await boot(platform, extra)
+  if (result.status !== 'ready') throw new Error('expected a ready game')
+  return result
+}
+
+describe('first visit', () => {
+  it('starts a new game from the seed, with the autosave armed and nothing stored yet', async () => {
+    const platform = platformAt()
+    const game = await ready(platform)
+    expect(game.newGame).toBe(true)
+    expect(game.restoredFrom).toBeNull()
+    expect(game.runtime.getSnapshot().state.seed).toBe(core.initialState(7).seed)
+    expect(game.runtime.isRunning()).toBe(true)
+    expect(platform.timers.pending()).toBe(1)
+    expect(platform.storage.dump()).toEqual({})
+  })
+})
+
+describe('boot order (OD2)', () => {
+  it('arms the autosave before the runtime starts, so nothing the start raises goes to nobody', async () => {
+    const platform = platformAt()
+    let armed = -1
+    let running = true
+    await ready(platform, {
+      beforeStart: (runtime: BootReady['runtime']) => {
+        armed = platform.timers.pending()
+        running = runtime.isRunning()
+      },
+    })
+    expect(running).toBe(false)
+    expect(armed).toBe(1)
+  })
+})
+
+describe('a saved game', () => {
+  it('loads the state and settles the gap since the save once, then moves highWater on', async () => {
+    const platform = platformAt()
+    await seed(platform, earning(555))
+    platform.clock.setWall(T0 + HOUR)
+    const offered: OfflineSummary[] = []
+    const game = await ready(platform, {
+      beforeStart: (runtime: BootReady['runtime']) => void runtime.onWelcomeBack((s) => offered.push(s)),
+    })
+    expect(game.newGame).toBe(false)
+    expect(offered).toHaveLength(1)
+    expect(offered[0]!.awaySeconds).toBe(3600)
+    expect(toNumber(game.runtime.getSnapshot().state.cash)).toBeGreaterThan(555)
+    expect(game.runtime.getHighWater()).toBe(T0 + HOUR)
+    // Once only: a later wake adds no second absence.
+    platform.clock.advance(SECOND)
+    platform.frames.tick(platform.clock.monotonicNow())
+    expect(offered).toHaveLength(1)
+  })
+
+  it('writes the advanced highWater into the next save, so the same absence is not settled again', async () => {
+    const platform = platformAt()
+    await seed(platform, earning())
+    platform.clock.setWall(T0 + HOUR)
+    await ready(platform)
+    platform.lifecycle.pageHide()
+    expect(core.save.decode(platform.storage.dump()[SAVE_KEYS.current]!).meta.highWater).toBe(T0 + HOUR)
+  })
+
+  it('finishes pending time before it settles the gap', async () => {
+    const platform = platformAt()
+    await seed(platform, { ...earning(), pending: 40 })
+    platform.clock.setWall(T0 + HOUR)
+    const game = await ready(platform)
+    const state = game.runtime.getSnapshot().state
+    expect(state.pending).toBe(0)
+    expect(state.time).toBeCloseTo(40, 3)
+  })
+
+  it('passes a time-based save through the normalizer: a cooldown far in the future is capped', async () => {
+    const platform = platformAt()
+    await seed(platform, { ...earning(), minigameReadyAt: 1e9 })
+    const game = await ready(platform)
+    const state = game.runtime.getSnapshot().state
+    expect(state.minigameReadyAt).toBeLessThanOrEqual(state.time + config.balance.MINIGAME_COOLDOWN + 1)
+  })
+
+  it('carries a waiting before-you-go boost across the load, and drops one whose fraction is not its band', async () => {
+    const band = config.minigames[0]!.bands[1]!
+    const good = await (async () => {
+      const platform = platformAt()
+      await seed(platform, { ...earning(), beforeYouGo: { band: band.id, fraction: band.bandFraction } })
+      return (await ready(platform)).runtime.getSnapshot().state.beforeYouGo
+    })()
+    expect(good).toEqual({ band: band.id, fraction: band.bandFraction })
+    const platform = platformAt()
+    await seed(platform, { ...earning(), beforeYouGo: { band: band.id, fraction: 0.01 } })
+    expect((await ready(platform)).runtime.getSnapshot().state.beforeYouGo).toBeNull()
+  })
+
+  it('keeps a debug flag across a load', async () => {
+    const platform = platformAt()
+    await seed(platform, { ...earning(), debugUsed: true })
+    expect((await ready(platform)).runtime.getSnapshot().state.debugUsed).toBe(true)
+  })
+
+  it('reads a save written by the previous session of this one, whole (round trip through autosave)', async () => {
+    const platform = platformAt()
+    const first = await ready(platform)
+    first.runtime.dispatch({ type: 'click' })
+    platform.lifecycle.pageHide()
+    const saved = first.runtime.getSnapshot().state
+    first.runtime.stop()
+    first.autosave.stop()
+    const second = await ready(platform)
+    expect(second.runtime.getSnapshot().state.clicks).toBe(saved.clicks)
+    expect(second.runtime.getSnapshot().state.rng).toEqual(saved.rng)
+  })
+})
+
+describe('a bad current (AC 5)', () => {
+  it('restores from the first good backup, and says which and when it was saved', async () => {
+    const platform = platformAt()
+    await seed(platform, earning(100), T0)
+    await seed(platform, earning(200), T0 + 11 * 60_000)
+    await platform.storage.write(SAVE_KEYS.current, '{"truncated')
+    const game = await ready(platform)
+    expect(game.restoredFrom).toEqual({ backup: 1, savedAt: T0 })
+    expect(toNumber(game.runtime.getSnapshot().state.cash)).toBe(100)
+  })
+
+  it('the first save after a restore replaces the damaged current', async () => {
+    const platform = platformAt()
+    await seed(platform, earning(100), T0)
+    await seed(platform, earning(200), T0 + 11 * 60_000)
+    await platform.storage.write(SAVE_KEYS.current, 'damaged')
+    await ready(platform)
+    platform.lifecycle.pageHide()
+    expect(() => core.save.decode(platform.storage.dump()[SAVE_KEYS.current]!)).not.toThrow()
+  })
+})
+
+describe('all keys fail (AC 6)', () => {
+  const damaged = async () => {
+    const platform = platformAt()
+    await platform.storage.write(SAVE_KEYS.current, 'garbage')
+    await platform.storage.write(SAVE_KEYS.backups[0], '{"format":"sausage-clicker-save"')
+    return platform
+  }
+
+  it('offers a new game and starts no runtime, no timer and no frame', async () => {
+    const platform = await damaged()
+    const result = await boot(platform)
+    expect(result.status).toBe('failed')
+    if (result.status !== 'failed') return
+    expect(result.failures.map((f) => f.slot)).toEqual(['current', 1])
+    expect(platform.timers.pending()).toBe(0)
+    expect(platform.frames.pending()).toBe(0)
+  })
+
+  it('changes the damaged keys only once the player chooses, and not before whatever the clock does', async () => {
+    const platform = await damaged()
+    const before = platform.storage.dump()
+    const result = await boot(platform)
+    if (result.status !== 'failed') throw new Error('expected a failure')
+    platform.clock.advance(10 * 60_000)
+    platform.timers.fire()
+    platform.lifecycle.hide()
+    platform.lifecycle.pageHide()
+    expect(platform.storage.dump()).toEqual(before)
+    result.startNewGame()
+    platform.lifecycle.pageHide()
+    expect(platform.storage.dump()[SAVE_KEYS.current]).not.toBe(before[SAVE_KEYS.current])
+  })
+
+  it('shows only messages: a failure has a slot, a code and a message and nothing with a stack', async () => {
+    const platform = await damaged()
+    const result = await boot(platform)
+    if (result.status !== 'failed') throw new Error('expected a failure')
+    const text = JSON.stringify(result.failures)
+    expect(text).not.toMatch(/stack|node_modules|\.ts:\d+/)
+    for (const failure of result.failures) expect(typeof failure.message).toBe('string')
+  })
+
+  it('starts a new game when the player chooses, and only then writes', async () => {
+    const platform = await damaged()
+    const result = await boot(platform)
+    if (result.status !== 'failed') throw new Error('expected a failure')
+    const game = result.startNewGame()
+    expect(game.newGame).toBe(true)
+    expect(game.runtime.isRunning()).toBe(true)
+    expect(platform.storage.dump()[SAVE_KEYS.current]).toBe('garbage')
+    platform.lifecycle.pageHide()
+    expect(() => core.save.decode(platform.storage.dump()[SAVE_KEYS.current]!)).not.toThrow()
+  })
+
+  it('starts one game however many times the choice is made', async () => {
+    const platform = await damaged()
+    const result = await boot(platform)
+    if (result.status !== 'failed') throw new Error('expected a failure')
+    const first = result.startNewGame()
+    expect(result.startNewGame()).toBe(first)
+    expect(platform.timers.pending()).toBe(1)
+  })
+
+  it('treats storage that cannot be read as a failure, not as a new game', async () => {
+    const platform = platformAt()
+    await platform.storage.write(SAVE_KEYS.current, 'whatever')
+    platform.storage.failReads(new Error('blocked'))
+    const result = await boot(platform)
+    expect(result.status).toBe('failed')
+  })
+})
+
+describe('a save from a newer version (AC 7)', () => {
+  it('is refused with the version named, and not replaced by an older backup', async () => {
+    const platform = platformAt()
+    await seed(platform, earning(100), T0)
+    await seed(platform, earning(200), T0 + 11 * 60_000)
+    const parsed = JSON.parse(platform.storage.dump()[SAVE_KEYS.current]!) as { schemaVersion: number }
+    parsed.schemaVersion = 42
+    await platform.storage.write(SAVE_KEYS.current, JSON.stringify(parsed))
+    const result = await boot(platform)
+    expect(result.status).toBe('failed')
+    if (result.status !== 'failed') return
+    expect(result.failures).toHaveLength(1)
+    expect(result.failures[0]!.message).toContain('42')
+  })
+})

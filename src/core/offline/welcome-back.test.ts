@@ -222,6 +222,13 @@ describe('the shared cooldown counts time away', () => {
     expect(settled.state.minigameReadyAt).toBe(100_000 - awaySeconds)
   })
 
+  it('stops at 0 instead of drifting negative, absence after absence (deferred: minigameReadyAt clamp)', () => {
+    let s = playing({ minigameReadyAt: 100 })
+    for (let i = 0; i < 5; i++) s = core.settleOffline(s, 3600).state
+    expect(s.minigameReadyAt).toBe(0)
+    expect(Object.is(s.minigameReadyAt, -0)).toBe(false)
+  })
+
   it('keeps part of the cooldown when the absence was shorter than it', () => {
     const claimed = claim(returned(), 'good').state
     const away = core.settleOffline(claimed, 70).state

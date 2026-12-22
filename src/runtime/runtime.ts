@@ -29,7 +29,7 @@ export type RuntimeDeps = {
   // For a loaded save (Epic 7) or a test; defaults to a new game.
   readonly state?: GameState
   // The save's `highWater` (epoch ms), for a loaded game: the first start settles the gap since it offline, whatever
-  // its length (architecture 7.2). The save load that supplies it is Story 7.2. Omitted for a new game.
+  // its length (architecture 7.2). `bootGame` supplies it from the loaded save (Story 7.2). Omitted for a new game.
   readonly highWater?: number
 }
 
@@ -49,6 +49,10 @@ export type DebugHooks = {
   grantCash(amount: Big): void
   // An item id from config, or Grill Master's id.
   setLevel(id: string, level: number): void
+  // Moves highWater to the wall clock now and drops the live-play credit against it, so a clock that was set far back or
+  // forward stops being measured against the old mark. Sets debugUsed. A gap already open is credited first, as for any
+  // hook; the absence after it is measured from now.
+  resetHighWater(): void
 }
 
 export const DEBUG_HOOKS_MARKER = '__SC_DEBUG_HOOKS__'
@@ -71,10 +75,28 @@ const BOOST_REFUSALS: Readonly<Record<string, string>> = {
   cooldown: CLAIM_REFUSALS.cooldown!,
 }
 
+// A moment at which the game should be written (architecture 9.2). `hidden` and `pagehide` fire after the runtime has
+// settled, cleared attention and stamped highWater, so `getSaveInput` gives what to store. `beforeAction` fires on the
+// state settled to now, before the action is applied: a listener that wants the state a Move on is about to leave
+// reads it here, because the `beforeMoveOn` event is only delivered after the move.
+export type Checkpoint =
+  | { readonly reason: 'hidden' }
+  | { readonly reason: 'pagehide' }
+  | { readonly reason: 'beforeAction'; readonly action: Action }
+
 export type Runtime = Store & {
   debugHooks?: DebugHooks
   dispatch(action: Action): void
   onEvents(listener: (events: readonly GameEvent[]) => void): Unsubscribe
+  // Listener errors are reported, never thrown: a failed save must not fail the action or the lifecycle handler.
+  onCheckpoint(listener: (checkpoint: Checkpoint) => void): Unsubscribe
+  // What a save stores: the latest state (not the one the publish throttle may hold back) and the highWater to write.
+  // That is highWater plus the monotonic time played live since it last moved (ADR-9), which only differs after a wall
+  // clock reading that was behind: a load settles the wall gap since this value, so the interval already played
+  // is not credited a second time. Null only if no wall reading was ever taken.
+  getSaveInput(): { readonly state: GameState; readonly highWater: number | null }
+  // False before start, after stop and after a core failure halted the loop: a save must not be written for such a runtime.
+  isRunning(): boolean
   // Called once per absence that credited at least WELCOME_BACK_MIN_SECONDS and earned Cash (the screen is Story 6.3 and Epic 10).
   // A loaded game's absence is settled inside start(), so subscribe before it.
   onWelcomeBack(listener: (summary: OfflineSummary) => void): Unsubscribe
@@ -130,7 +152,7 @@ export const createRuntime = ({
   let pendingLoad = loadedHighWater !== undefined
   // Monotonic ms run live (stepped or carried in accMs) since highWater last moved: wakes whose reading is behind,
   // equal or not finite, and any before a loaded game's first start. It comes off the next wall gap (ADR-9).
-  // Not saved: Story 7.2 decides whether the save carries it.
+  // Saved by folding it into the `highWater` a save stores (`getSaveInput`), so the envelope needs no extra field.
   let steppedSinceAnchorMs = 0
   const moveHighWater = (next: number | null) => {
     if (next !== highWater) steppedSinceAnchorMs = 0
@@ -146,6 +168,7 @@ export const createRuntime = ({
   let queued: GameEvent[] = []
   const welcomeListeners = new Set<(summary: OfflineSummary) => void>()
   let offers: OfflineSummary[] = []
+  const checkpointListeners = new Set<(checkpoint: Checkpoint) => void>()
 
   const snapshotOf = (s: GameState) => ({ state: s, derived: core.derive(s, core.context()) })
   const { store, publish } = createSnapshotStore(snapshotOf(state), reportError)
@@ -292,7 +315,17 @@ export const createRuntime = ({
     settle(now, offers.length > 0)
   }
 
-  // pagehide and hidden stamp highWater (architecture 7.2); the save that goes with it is Epic 7's.
+  const checkpoint = (point: Checkpoint) => {
+    for (const listener of [...checkpointListeners]) {
+      try {
+        listener(point)
+      } catch (error) {
+        reportError(error)
+      }
+    }
+  }
+
+  // pagehide and hidden stamp highWater (architecture 7.2); the autosave subscribes to the checkpoint that follows.
   const stamp = () => {
     const now = readClock()
     catchUp(now, 'exact')
@@ -322,6 +355,7 @@ export const createRuntime = ({
     const now = readClock()
     catchUp(now, 'exact')
     finishPending()
+    checkpoint({ reason: 'beforeAction', action })
     guarded(() => core.apply(state, action))
     settle(now, true)
   }
@@ -405,6 +439,14 @@ export const createRuntime = ({
         guarded(() => marked({ ...state, cash }))
       })
     },
+    resetHighWater: () => {
+      debugChange(() => {
+        const wall = clock.wallNow()
+        if (!Number.isFinite(wall)) throw new RangeError(`the wall clock read ${String(wall)}; it must be finite`)
+        steppedSinceAnchorMs = 0
+        moveHighWater(wall)
+      })
+    },
     setLevel: (id, level) => {
       const known = id === GRILL_MASTER_ID || core.config.items.some((item) => item.id === id)
       if (!known) throw new RangeError(`unknown item id "${id}"`)
@@ -425,6 +467,13 @@ export const createRuntime = ({
     ...store,
     ...(__DEBUG__ ? { debugHooks } : {}),
     dispatch,
+    onCheckpoint: (listener) => {
+      const entry = (point: Checkpoint) => listener(point)
+      checkpointListeners.add(entry)
+      return () => void checkpointListeners.delete(entry)
+    },
+    getSaveInput: () => ({ state, highWater: highWater === null ? null : highWater + steppedSinceAnchorMs }),
+    isRunning: () => running,
     onEvents: (listener) => {
       const entry = (events: readonly GameEvent[]) => listener(events)
       eventListeners.add(entry)
@@ -453,9 +502,12 @@ export const createRuntime = ({
           cancelWakeups()
           timerHandle = timers.after(HIDDEN_WAKE_MS, onTimer)
           dispatch({ type: 'setAttention', on: false })
+          checkpoint({ reason: 'hidden' })
         }),
         lifecycle.onPageHide(() => {
-          if (running) stamp()
+          if (!running) return
+          stamp()
+          checkpoint({ reason: 'pagehide' })
         }),
         lifecycle.onVisible(() => {
           if (!hidden) return

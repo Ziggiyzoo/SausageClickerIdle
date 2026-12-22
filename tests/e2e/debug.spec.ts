@@ -21,8 +21,19 @@ test('a debug build shows the strip and the panel with its controls named', asyn
   // or that check could pass for the wrong reason.
   await expect(page.locator('[data-sc-debug-panel="__SC_DEBUG_PANEL__"]')).toHaveCount(1)
   await expect(panel.getByRole('radio', { name: 'Offline' })).toBeEnabled()
-  await expect(panel.getByRole('button', { name: 'Reset highWater' })).toBeDisabled()
-  await expect(panel.getByRole('button', { name: 'Reset highWater' })).toHaveAccessibleDescription(/Unavailable until/)
+  await expect(panel.getByRole('button', { name: 'Reset highWater' })).toBeEnabled()
+  await expect(panel.getByRole('button', { name: 'Reset highWater' })).toHaveAccessibleDescription(
+    /saved with the game/,
+  )
+})
+
+test('Reset highWater reports the reset and marks the run as debug-used (Story 7.2)', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  expect((await probe(page)).debugUsed).toBe(false)
+  await page.getByRole('button', { name: 'Reset highWater' }).click()
+  await expect(page.getByRole('status')).toContainText('Reset highWater to the current time')
+  expect((await probe(page)).debugUsed).toBe(true)
 })
 
 test('skipping time moves the game clock and marks the run as debug-used', async ({ page }) => {
@@ -198,6 +209,7 @@ test('the panel works by keyboard alone', async ({ page }) => {
     'Band',
     'Claim',
     'Boost',
+    'Reset highWater',
   ]) {
     await page.keyboard.press('Tab')
     const now = await focused()
@@ -205,8 +217,7 @@ test('the panel works by keyboard alone', async ({ page }) => {
     expect(now.outlineStyle, expected).not.toBe('none')
     expect(now.outlineWidth, expected).toBeGreaterThanOrEqual(2)
   }
-  // Reset highWater is disabled, so Tab leaves it out of the order.
-  await expect(page.getByRole('button', { name: 'Reset highWater' })).toBeDisabled()
+  // Reset highWater is the last stop; the next Tab leaves the panel.
   await page.keyboard.press('Tab')
   expect(await page.evaluate(() => document.activeElement?.closest('[data-sc-debug-panel]') ?? null)).toBeNull()
 })

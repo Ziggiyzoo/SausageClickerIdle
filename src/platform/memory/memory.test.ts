@@ -55,6 +55,57 @@ describe('memory storage', () => {
     await expect(storage.write('k', 'v')).rejects.toThrow('quota')
     expect(storage.dump()).toEqual({})
   })
+
+  // Story 7.2: the crash test needs a store that stops working part-way through a save.
+  it('failAfter(n) stores the next n writes and rejects every later one without storing it', async () => {
+    const storage = createMemoryStorage()
+    storage.failAfter(2)
+    await storage.write('a', '1')
+    await storage.write('b', '2')
+    await expect(storage.write('c', '3')).rejects.toThrow('storage failed')
+    await expect(storage.write('a', 'changed')).rejects.toThrow('storage failed')
+    expect(storage.dump()).toEqual({ a: '1', b: '2' })
+    expect(storage.writeKeys()).toEqual(['a', 'b'])
+  })
+
+  it('failAfter(0) rejects the first write, and failAfter(undefined) restores normal writes', async () => {
+    const storage = createMemoryStorage()
+    storage.failAfter(0)
+    await expect(storage.write('a', '1')).rejects.toThrow()
+    storage.failAfter(undefined)
+    await storage.write('a', '1')
+    expect(storage.dump()).toEqual({ a: '1' })
+  })
+
+  it('failAfter counts from the call, not from the start of the store', async () => {
+    const storage = createMemoryStorage()
+    await storage.write('a', '1')
+    storage.failAfter(1)
+    await storage.write('b', '2')
+    await expect(storage.write('c', '3')).rejects.toThrow()
+    expect(storage.writeKeys()).toEqual(['a', 'b'])
+  })
+
+  it('can fail reads and removes, and stores nothing for a failed remove', async () => {
+    const storage = createMemoryStorage()
+    await storage.write('k', 'v')
+    storage.failReads(new Error('unreadable'))
+    await expect(storage.read('k')).rejects.toThrow('unreadable')
+    storage.failReads(undefined)
+    storage.failRemoves(new Error('locked'))
+    await expect(storage.remove('k')).rejects.toThrow('locked')
+    expect(storage.dump()).toEqual({ k: 'v' })
+    storage.failRemoves(undefined)
+    await storage.remove('k')
+    expect(storage.dump()).toEqual({})
+  })
+
+  it('failWrites still applies after failAfter has not run out', async () => {
+    const storage = createMemoryStorage()
+    storage.failAfter(5)
+    storage.failWrites(new Error('quota'))
+    await expect(storage.write('k', 'v')).rejects.toThrow('quota')
+  })
 })
 
 describe('fake lifecycle', () => {

@@ -248,10 +248,20 @@ export function DebugPanel({ hooks, store, items, bands }: Props) {
       </form>
 
       <div style={row}>
-        <button type="button" disabled aria-describedby={`${id}-hw`} style={control}>
+        <button
+          type="button"
+          aria-describedby={`${id}-hw`}
+          onClick={attempt(() => {
+            hooks.resetHighWater()
+            return 'Reset highWater to the current time.'
+          })}
+          style={control}
+        >
           Reset highWater
         </button>
-        <span id={`${id}-hw`}>Unavailable until saves exist (Epic 7): highWater is only held in the runtime.</span>
+        <span id={`${id}-hw`}>
+          Moves the mark that is saved with the game to now, so the next load credits no absence before it.
+        </span>
       </div>
 
       <p role="status">

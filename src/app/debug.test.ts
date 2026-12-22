@@ -303,3 +303,58 @@ describe('runtime debug hooks', () => {
     expect(seen).toContain(true)
   })
 })
+
+describe('reset highWater (Story 7.2)', () => {
+  it('moves highWater to the wall clock now, so a clock that was set far back stops being measured against the old mark', () => {
+    const { runtime, platform } = setup()
+    platform.clock.setWall(1_000_000)
+    platform.clock.advance(10_000)
+    const before = runtime.getHighWater()
+    hooksOf(runtime).resetHighWater()
+    expect(runtime.getHighWater()).toBe(platform.clock.wallNow())
+    expect(runtime.getHighWater()).not.toBe(before)
+    expect(runtime.getSaveInput().highWater).toBe(platform.clock.wallNow())
+  })
+
+  it('marks the run as debug-used', () => {
+    const { runtime } = setup()
+    hooksOf(runtime).resetHighWater()
+    expect(runtime.getSnapshot().state.debugUsed).toBe(true)
+  })
+
+  // An earning game, so an absence that is credited produces an offer.
+  const earningRuntime = () => {
+    const platform = createMemoryPlatform()
+    const base = core.initialState(1)
+    const state = { ...base, owned: { 'bun-tray': 5 }, revision: base.revision + 1 }
+    const runtime = createRuntime({ core, platform, seed: 1, state, reportError: vi.fn() })
+    const offered = vi.fn()
+    runtime.onWelcomeBack(offered)
+    runtime.start()
+    return { runtime, platform, offered }
+  }
+  const FIVE_HOURS = 5 * 3600 * 1000
+
+  // A clock set five hours back leaves highWater ahead of every reading, so no absence below five hours can be credited
+  // until highWater moves. Only the re-anchor moves it; without it the one-hour absence below credits nothing.
+  it('credits an absence after the re-anchor, which it would not without it', () => {
+    const run = (reanchor: boolean) => {
+      const { runtime, platform, offered } = earningRuntime()
+      platform.clock.setWall(platform.clock.wallNow() - FIVE_HOURS)
+      platform.clock.advance(1000)
+      platform.frames.tick(platform.clock.monotonicNow())
+      if (reanchor) hooksOf(runtime).resetHighWater()
+      platform.clock.advance(1 * 3600 * 1000)
+      platform.frames.tick(platform.clock.monotonicNow())
+      return offered.mock.calls.length
+    }
+    expect(run(false)).toBe(0)
+    expect(run(true)).toBe(1)
+  })
+
+  it('refuses on a stopped runtime, like the other hooks', () => {
+    const { runtime } = setup()
+    runtime.stop()
+    expect(() => hooksOf(runtime).resetHighWater()).toThrow(/running/)
+  })
+})
