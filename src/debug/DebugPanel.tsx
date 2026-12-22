@@ -217,7 +217,7 @@ export function DebugPanel({ hooks, store, items, bands }: Props) {
         })}
       >
         <fieldset style={{ minWidth: 0 }}>
-          <legend>Claim welcome-back x2</legend>
+          <legend>Claim with a band</legend>
           <div style={row}>
             <label for={`${id}-b`}>Band</label>
             <select id={`${id}-b`} value={band} onChange={(e) => setBand(e.currentTarget.value)} style={control}>
@@ -230,6 +230,19 @@ export function DebugPanel({ hooks, store, items, bands }: Props) {
             <button type="submit" disabled={band === ''} style={control}>
               Claim
             </button>
+            <button
+              type="button"
+              disabled={band === ''}
+              aria-describedby={`${id}-bb`}
+              onClick={attempt(() => {
+                hooks.claimBeforeYouGo(band)
+                return `Claimed the before-you-go boost with the ${band} band.`
+              })}
+              style={control}
+            >
+              Boost
+            </button>
+            <span id={`${id}-bb`}>Claim takes the welcome-back x2; Boost is for the next absence.</span>
           </div>
         </fieldset>
       </form>

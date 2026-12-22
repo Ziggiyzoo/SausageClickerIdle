@@ -105,6 +105,30 @@ test('the welcome-back x2 is claimed with a band the panel supplies, once, and a
   await expect(page.getByRole('status')).toContainText('already claimed')
 })
 
+test('the before-you-go boost is claimed with a panel band, once, and the next absence uses it and clears it', async ({
+  page,
+}) => {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  await expect(page.getByRole('button', { name: 'Boost' })).toHaveAccessibleDescription(/next absence/)
+  await page.getByLabel('Band').selectOption('perfect')
+  await page.getByRole('button', { name: 'Boost' }).click()
+  await expect(page.getByRole('status')).toHaveText('Claimed the before-you-go boost with the perfect band.')
+  expect((await probe(page)).debugUsed).toBe(true)
+  await page.getByRole('button', { name: 'Boost' }).click()
+  await expect(page.getByRole('status')).toContainText(
+    'Not done: Cannot claim: a before-you-go boost is already waiting',
+  )
+  await page.getByRole('radio', { name: 'Offline' }).check()
+  await page.getByLabel('Seconds').fill('100000')
+  // OFFLINE_CAP_HOURS 8 plus BEFORE_YOU_GO_CAP_HOURS 4 x MINIGAME_REWARD_CAP 0.8 x the perfect fraction 1: 11.2 hours.
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Skipped 100000 seconds offline; the cap credited 40320 seconds.')
+  // Used once: the next absence is back at 8 hours.
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Skipped 100000 seconds offline; the cap credited 28800 seconds.')
+})
+
 test('a refused action says what is wrong and changes nothing', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
@@ -164,7 +188,18 @@ test('the panel works by keyboard alone', async ({ page }) => {
         outlineWidth: parseFloat(style.outlineWidth),
       }
     })
-  for (const expected of ['Full rate', 'Skip', 'Amount', 'Grant', 'Item', 'Level', 'Set level', 'Band', 'Claim']) {
+  for (const expected of [
+    'Full rate',
+    'Skip',
+    'Amount',
+    'Grant',
+    'Item',
+    'Level',
+    'Set level',
+    'Band',
+    'Claim',
+    'Boost',
+  ]) {
     await page.keyboard.press('Tab')
     const now = await focused()
     expect(now.label, expected).toContain(expected)
