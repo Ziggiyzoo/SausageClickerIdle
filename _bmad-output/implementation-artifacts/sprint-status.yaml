@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-22-2026 12:21
+last_updated: 12-22-2026 12:30
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -76,7 +76,7 @@ development_status:
   5-4-franchise-tree: done
   epic-5-retrospective: done
 
-  epic-6: in-progress
+  epic-6: done
   6-1-offline-settle-in-closed-form: done
   6-2-away-detection-hidden-tabs-and-the-clock-guard: done
   6-3-welcome-back-summary-and-x2-claim: done
@@ -216,7 +216,7 @@ action_items:
     action: "With the first story that reads entitlements, thread one context through
       apply, step and the runtime, and make apply and derive agree on cost"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md"
   - id: "epic-2-retro-item-14-story-3-2-the-harness-must-exercise-ever"
     epic: 2
@@ -408,7 +408,7 @@ action_items:
       validation and win check on load, 6.1 offline Shares, 6.5 entitlement context
       and Float previous income, Epic 8 sharesEarned, Epic 9 Open Late"
     owner: "Owner"
-    status: open
+    status: in-progress
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
   - id: "epic-5-retro-item-40-set-a-test-time-budget-or-a-smaller-gold"
     epic: 5
@@ -421,7 +421,7 @@ action_items:
     epic: 6
     action: "Close epic-6 in sprint-status.yaml once the retro is merged"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-42-write-the-owner-answers-back-remove-owne"
     epic: 6
@@ -430,7 +430,7 @@ action_items:
       317/331, D16, epics 6.4/6.5; reword the Story 6.5 vacuous criterion; resolve
       answered deferred entries; fix the stale runtime.ts:92 comment"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-43-one-fix-branch-for-small-items-one-secon"
     epic: 6
@@ -439,14 +439,14 @@ action_items:
       zero Night Shift pattern, freeze EMPTY_ENTITLEMENTS, one source for the offer
       decision"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-44-do-not-spend-a-waiting-boost-on-a-wake-p"
     epic: 6
     action: "Do not spend a waiting boost on a wake-path absence shorter than the
       wake threshold; add the cap-below-minimum test and a schema relation"
     owner: "Agent"
-    status: open
+    status: in-progress
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-45-tea-test-review-pin-the-settle-test-ts-a"
     epic: 6

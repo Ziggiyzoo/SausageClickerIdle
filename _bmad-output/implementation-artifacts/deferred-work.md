@@ -45,6 +45,7 @@
   summary: The reward bands' `minScore` values (0, 25, 50, 75 on a 0 to 100 score) are placeholders, and differ from the GDD's Sausage Catch figures (0, 10, 16, 22). The real table belongs to the game, tuned by playtest.
   evidence: Owner decision OD5 (2026-12-22): placeholders to confirm; `data/minigames.ts`.
   owner: epic 9
+  resolved: owner, 2026-12-22, all recommended: `data/minigames.ts` carries the GDD's Sausage Catch scores 0 / 10 / 16 / 22 (`data.test.ts`); the golden report's config hash moved. Story 9.4 reads them as an input and may retune by playtest.
 - source_spec: same
   summary: The runtime still offers a welcome-back through `onWelcomeBack` as well as holding the record in `GameState.welcomeBack`. The screen should read the state (it survives a missed listener) and the listener can then go.
   evidence: Story 6.2 owner-to-confirm 8 left the choice to 6.3; both are kept so no caller changes in this story.
@@ -74,6 +75,7 @@
   summary: An offer whose `cashEarned` is 0 can be claimed, pays 0 and still starts the shared cooldown. Either `settle` skips the record when `cashEarned` is 0, or the claim refuses it; the owner decides.
   evidence: Story 6.3 review finding 16 and question 2.
   owner: epic 9
+  resolved: owner, 2026-12-22, all recommended: `settle` skips the record when `cashEarned` is 0, and the runtime queues no offer for it (`welcome-back.test.ts`, `src/app/welcomeback.test.ts`; spec-post-epic-6-fixes.md).
 
 ## Deferred from: Story 6.2 (2026-12-22)
 
@@ -115,7 +117,8 @@
 - source_spec: same
   summary: A property test in `src/core/offline/settle.test.ts` (the "never raises share ... (A-1, property)" block near line 199) failed once in a full `make unit` run during the Story 6.2 fixes and passed on eight isolated reruns; the failing counterexample was not captured. `settle.ts` is unchanged by 6.2. Treat as a flake: TEA test review to read it, pin the counterexample and fix the test or the settle.
   evidence: Story 6.2 resolve run; one failure in `make unit`, none in isolation.
-  owner: epic 6
+  owner: TEA test review
+  note: re-owned from `epic 6` at the Epic 6 close (post-epic fixes, 2026-12-22); the property test runs unseeded at 200 runs, so the counterexample is to be pinned (retro action item 45).
 
 ## Deferred from: Story 6.1 (2026-12-22)
 
@@ -934,3 +937,18 @@ Recorded 2026-12-16, from the owner.
   summary: `offline-benchmark.test.ts` counts Big operations, so a settle that looped per second over plain numbers would pass it; add a time bound on the month case. `nightShiftPattern` (`src/sim/profiles.ts`) prefers a profile's own `nightShift` to its repeating absence, and no test pins that precedence.
   evidence: Story 6.6 review, finding 18 (mutant M24 survived).
   owner: unassigned
+
+## Deferred from: Epic 6 post-epic fixes (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
+  summary: A waiting boost is spent by any wake-path absence of at least 121 seconds (the wake threshold is `BACKGROUND_MAX_GAP_SECONDS` 120), so the "a brief tab-hide keeps the boost" rule of `WELCOME_BACK_MIN_SECONDS` 60 bites only on the load path. Moving the threshold is a design decision, not applied here.
+  evidence: Epic 6 retro F8 and action item 44 (behaviour part); the F4 test part is done.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
+  summary: The schema has no relation between `WELCOME_BACK_MIN_SECONDS` and `OFFLINE_CAP_HOURS`, so a config can cap every absence below the minimum and never offer a welcome-back (the new test builds such a config). Add a rule, or say it is allowed.
+  evidence: Epic 6 retro F14 and action item 44 (schema part); not part of the post-epic fix list.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
+  summary: PR #60 answers recommended and not yet built (owner "all recommended", 2026-12-22): subtract monotonic seconds stepped since `highWater` last moved from the wall gap (finding 1); settle the monotonic gap as away when the wall gap is 0 and it exceeds `BACKGROUND_MAX_GAP_SECONDS`, after measuring `performance.now` through sleep on the target browsers (finding 2, Q1); adopt a far-future reading without credit in production (build item 2). The three entries above on the clock guard stay open until a story builds them.
+  evidence: Fix list "Not applied" item 8 (gds-game-architecture 8.3, before Story 7.2).
+  owner: owner decision

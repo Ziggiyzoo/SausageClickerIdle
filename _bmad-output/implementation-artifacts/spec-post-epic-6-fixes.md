@@ -1,0 +1,72 @@
+---
+title: 'Epic 6 post-epic fixes'
+type: 'bugfix'
+created: '2026-12-22'
+status: 'in-progress'
+route: 'dispatch'
+baseline_commit: '3994873f706dbdc3641e4a37524782313a54cb18'
+review_loop_iteration: 0
+context:
+  - '{project-root}/_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md'
+  - '{project-root}/.orchestrator/post-epic-6-fixlist.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Epic 6 closed with the owner answering "all recommended" on PRs #59-#64, but docs and comments still say "owner to confirm", two recommended answers are not in the code, the retro found five small defects and one test gap, and the tracking files lag.
+
+**Approach:** One branch, serving no PRD goal of its own (post-epic upkeep of Epic 6, serving G1 and G2 through it): housekeeping H1-H3, then F1 (wording), F2 (a: Sausage Catch band scores 0/10/16/22; b: no welcome-back record for a zero-cash settle), F3 (small fixes), F4 (test gap). The orchestrator's "Not applied" items are PR proposals, not built.
+
+## Boundaries & Constraints
+
+**Always:** Tests first for F2, F3 and F4, seen failing before the code. No dependency or lockfile change. No change to harness targets, tolerances or e2e assertions. Regenerate the golden report only if its config hash changes, and say why.
+
+**Never:** Change the boost-spending threshold (retro F8); build the clock-guard answers of PR #60 (not applied, measurement first); touch `.github/workflows/`; retune balance.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Zero-cash settle | absence above the minimum, income 0 | summary returned, no `welcomeBack` record, runtime queues no offer | N/A |
+| Cap below minimum | `OFFLINE_CAP_HOURS` credits < `WELCOME_BACK_MIN_SECONDS`, absence above it | boost kept and no record | N/A |
+| Bad boost fraction | `beforeYouGo.fraction` not finite or outside 0..1 | derive throws `StateError` | `StateError` |
+| Zero Night Shift pattern | `sessionHours + awayHours = 0` | `nightShiftPayback` returns null | N/A |
+| EMPTY_ENTITLEMENTS | `.add`, `.delete`, `.clear` | throws | `TypeError` |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/core/offline/settle.ts` -- record only when credited and cash > 0 (F2b); `Math.min(awaySeconds, cap)` at line 39 (F4).
+- `src/runtime/runtime.ts` -- `settleAway` queues an offer by its own test; take it from `state.welcomeBack`; stale comment at ~92 (F1).
+- `src/data/minigames.ts` -- band `minScore` values (F2a).
+- `src/core/state/derive.ts` -- `SECONDS_PER_HOUR` (F3), boost fraction check.
+- `src/core/state/night-shift.ts`, `src/sim/profiles.ts`, `src/sim/policy.ts` -- other `SECONDS_PER_HOUR` copies; zero pattern.
+- `src/core/index.ts` -- `normalizeLoaded` boost copy; `src/core/state/context.ts` -- `EMPTY_ENTITLEMENTS`.
+- Docs: GDD (lines 317, 331, 727), decision-log D16, epics 6.4/6.5, game-architecture, `docs/standards/testing.md`, `deferred-work.md`, `sprint-status.yaml`, `AGENTS.md`.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] H1-H3 -- sprint status, command table, deferred-work re-owning
+- [ ] F2a, F2b, F3, F4 -- test then code, as the matrix says
+- [ ] F1 -- replace "owner to confirm" wording with the decisions; fix runtime.ts comment
+
+**Acceptance Criteria:**
+- Given the shipped data, when bands are read, then scores are 0/10/16/22.
+- Given a zero-cash settle, when it runs, then no record exists and no offer is queued.
+- Given the cap-below-minimum config, when `Math.min(..., cap)` is removed, then a test fails.
+- Given `grep -rni "owner to confirm\|pending owner\|owner-to-confirm"`, then no Epic 6 item is left.
+
+## Implementation Notes
+
+## Spec Change Log
+
+## Review Triage Log
+
+## Verification
+
+**Commands:**
+- `scripts/toolchain-check.sh`, `make lint unit`, `npm run test:e2e`, `make integration`, `npm run sim -- --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5`, `npm run sim:nightly`
