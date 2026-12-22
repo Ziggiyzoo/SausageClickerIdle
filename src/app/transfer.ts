@@ -69,6 +69,8 @@ type Commit = {
   readonly backUp?: () => Promise<WriteOutcome | undefined>
   // Stops whatever would save over the imported game. Runs after the backup and before the write.
   readonly retire?: () => void
+  // Told of a rejection that the result's message cannot carry (the cause), so it reaches the diagnostics.
+  readonly reportError: (error: unknown) => void
 }
 
 // The three ways the copy of the game being replaced fails, each with its own cause and next step. None says the stored
@@ -81,14 +83,22 @@ const backupMessage = (rejected: boolean, kept: WriteOutcome | undefined): strin
   return 'A copy of your current game could not be stored first, so nothing was imported and your game is still running. Free some space on this device and try again.'
 }
 
-const commitImport = async ({ store, prepared, platform, backUp, retire }: Commit): Promise<CommitResult> => {
+const commitImport = async ({
+  store,
+  prepared,
+  platform,
+  backUp,
+  retire,
+  reportError,
+}: Commit): Promise<CommitResult> => {
   if (backUp !== undefined) {
     let kept: WriteOutcome | undefined
     let rejected = false
     try {
       kept = await backUp()
-    } catch {
+    } catch (error) {
       rejected = true
+      reportError(error)
     }
     if (kept?.ok !== true) return { ok: false, stage: 'backup', retired: false, message: backupMessage(rejected, kept) }
   }
@@ -100,8 +110,9 @@ const commitImport = async ({ store, prepared, platform, backUp, retire }: Commi
     // `savedAt` is now, because it is when this envelope is written: the backups are spaced by it, and an old stamp would
     // make the next two autosaves shift the replaced game down from backup 1 to backup 3.
     outcome = await store.write(loaded.state, { savedAt: platform.clock.wallNow(), highWater: loaded.meta.highWater })
-  } catch {
+  } catch (error) {
     outcome = undefined
+    reportError(error)
   }
   if (outcome?.ok === true) return { ok: true }
   return {
@@ -121,11 +132,17 @@ type Clocked = Pick<Platform, 'clock'>
 // A running game is saved first as a forced save, which puts it in backup 1, then the autosave and the runtime are
 // stopped so nothing writes the old game over the imported one, then the imported game is written to `current`. The caller
 // reloads the page so the imported game boots through the ordinary load path. `sc:settings` is never read or written here.
-export const commitToGame = (game: RunningGame, prepared: PreparedImport, platform: Clocked): Promise<CommitResult> =>
+export const commitToGame = (
+  game: RunningGame,
+  prepared: PreparedImport,
+  platform: Clocked,
+  reportError: (error: unknown) => void,
+): Promise<CommitResult> =>
   commitImport({
     store: game.store,
     prepared,
     platform,
+    reportError,
     backUp: () => game.autosave.saveNow('import'),
     retire: () => {
       game.autosave.stop()
@@ -139,7 +156,8 @@ export const commitToFailed = (
   screen: { readonly store: SaveStore },
   prepared: PreparedImport,
   platform: Clocked,
-): Promise<CommitResult> => commitImport({ store: screen.store, prepared, platform })
+  reportError: (error: unknown) => void,
+): Promise<CommitResult> => commitImport({ store: screen.store, prepared, platform, reportError })
 
 // `toISOString` writes a signed six-digit year outside 0 to 9999, which is no date for a file name.
 export const exportFileName = (wallMs: number): string => {

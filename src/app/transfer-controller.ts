@@ -16,6 +16,8 @@ export type TransferDeps = {
   // Boots the imported game through the ordinary load path.
   readonly reload: () => void
   readonly redraw: () => void
+  // Where an error nobody can act on goes (the problems log, so Copy diagnostics holds it).
+  readonly reportError: (error: unknown) => void
 }
 
 // A file of 1,048,576 characters is at most three bytes a character; more than that cannot be a save and is not read.
@@ -95,11 +97,13 @@ export const createTransferController = (deps: TransferDeps) => {
           else if (result.retired) show({ stage: 'stopped', message: result.message })
           else show({ stage: 'form', error: result.message, text: lastText })
         },
-        () =>
+        (error: unknown) => {
           show({
             stage: 'stopped',
             message: 'The import stopped unexpectedly. Reload the page to carry on with your saved game.',
-          }),
+          })
+          deps.reportError(error)
+        },
       )
     },
     onCancel: () => {
@@ -172,12 +176,13 @@ export const createTransferController = (deps: TransferDeps) => {
   }
 
   // Leaves this screen for a game, unless busy: a file still being read must not draw the screen over the game, nor a later
-  // confirmation write over it.
+  // confirmation write over it. The screen is disposed only once `act` has returned: if starting the game throws, the player
+  // is still on this screen and its import must still work.
   const leave = (act: () => void): boolean =>
     unlessBusy(() => {
+      act()
       disposed = true
       taken++
-      act()
     })
 
   return { importProps, exportProps, shellProps, busy, unlessBusy, leave }
