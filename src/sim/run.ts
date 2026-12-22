@@ -44,8 +44,6 @@ export type RunResult = {
   }
   // Not in `stats`, so the report is unchanged.
   readonly welcomeBackClaims: number
-  // 1 when the profile claimed the before-you-go boost as the run ended, and the state it left in, which a test settles an
-  // absence from (no profile has one until Story 6.6).
   readonly beforeYouGoClaims: number
   readonly finalState: GameState
   // The run covered its whole window inside the sim-time cap.
@@ -274,15 +272,13 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
   let decisions = decisionLoop(parts, policy, maxDecisions)
   if (outcome.fault === null && live.state.time < endAt()) decisions = closeOut(parts, decisions, maxDecisions)
   recorder.finishSamples()
-  // Leaving comes after the last sample, so the claim cannot touch a measured figure.
-  if (outcome.fault === null) driver.claimBeforeYouGo()
 
   const state = live.state
   // Reached its own end, not the cap's.
   const reachedEnd = state.time >= naturalEnd()
   if (outcome.fault === null && reachedEnd) recorder.noteIncomeCurve()
   const { incomeFinite, incomeNonDecreasing } = recorder.incomeFlags()
-  return {
+  const result: RunResult = {
     stages: recorder.stages,
     samples: recorder.samples,
     stats: {
@@ -300,10 +296,18 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     // An early stop is a failed run (Story 3.1), so it never counts as finished.
     finished: reachedEnd && outcome.stoppedEarly === null,
     welcomeBackClaims: driver.claims(),
-    beforeYouGoClaims: driver.boosts(),
+    beforeYouGoClaims: 0,
     finalState: state,
     incomeFinite,
     incomeNonDecreasing,
     fault: outcome.fault,
   }
+  // Trap: the claim settles, which can step the clock, so every measured figure above is read first.
+  if (outcome.fault !== null || outcome.stoppedEarly !== null) return result
+  try {
+    driver.claimBeforeYouGo()
+  } catch (error) {
+    return { ...result, fault: error instanceof Error ? error.message : String(error) }
+  }
+  return { ...result, beforeYouGoClaims: driver.boosts(), finalState: live.state }
 }

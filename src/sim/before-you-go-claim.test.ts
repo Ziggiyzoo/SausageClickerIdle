@@ -12,7 +12,7 @@ import { runOne } from './run.ts'
 vi.setConfig({ testTimeout: 30_000 })
 
 const core = createCore(config)
-const { BEFORE_YOU_GO_RATE, MINIGAME_REWARD_CAP, OFFLINE_RATE } = config.balance
+const { BEFORE_YOU_GO_RATE, MINIGAME_COOLDOWN, MINIGAME_REWARD_CAP, OFFLINE_RATE } = config.balance
 const leaving: Profile = { ...PROFILES.active!, name: 'leaving', beforeYouGoBand: 'perfect' }
 
 describe('the harness boost', () => {
@@ -36,6 +36,9 @@ describe('the harness boost', () => {
     expect(run.finished).toBe(true)
     expect(run.beforeYouGoClaims).toBe(1)
     expect(run.finalState.beforeYouGo).toEqual({ band: 'perfect', fraction: 1 })
+    // The claim comes after the run's last step: the cooldown starts at the time the run ended.
+    expect(run.finalState.minigameReadyAt).toBe(run.finalState.time + MINIGAME_COOLDOWN)
+    expect(run.stats.endTime).toBe(run.finalState.time)
     const plain = runOne(core, { ...leaving, beforeYouGoBand: undefined } as Profile, 1, { endTime: 300 })
     expect(plain.beforeYouGoClaims).toBe(0)
     expect(plain.finalState.beforeYouGo).toBeNull()
@@ -80,5 +83,30 @@ describe('the harness boost', () => {
   it('claims nothing for a profile with no band, which leaves a run as it was', () => {
     const run = runOne(core, PROFILES.idle!, 1, { endTime: 120 })
     expect(run.beforeYouGoClaims).toBe(0)
+  })
+
+  it('does not claim after a fault, and a claim that throws is a fault, not a crash', () => {
+    const faulted = runOne(core, leaving, 1, { endTime: 300, maxDecisions: 1 })
+    expect(faulted.fault).not.toBeNull()
+    expect(faulted.beforeYouGoClaims).toBe(0)
+    expect(faulted.finalState.beforeYouGo).toBeNull()
+
+    const throwing = {
+      ...core,
+      applyResult: (state: GameState, action: Parameters<typeof core.applyResult>[1]) => {
+        if (action.type === 'claimBeforeYouGo') throw new Error('claim blew up')
+        return core.applyResult(state, action)
+      },
+    } as typeof core
+    const run = runOne(throwing, leaving, 1, { endTime: 120 })
+    expect(run.fault).toMatch(/claim blew up/)
+    expect(run.beforeYouGoClaims).toBe(0)
+  })
+
+  it('does not claim when the run stopped early', () => {
+    const run = runOne(core, leaving, 1, { endTime: 300, policy: () => null })
+    expect(run.stats.stoppedEarly).not.toBeNull()
+    expect(run.beforeYouGoClaims).toBe(0)
+    expect(run.finalState.beforeYouGo).toBeNull()
   })
 })
