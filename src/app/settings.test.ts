@@ -179,6 +179,40 @@ describe('the settings store (AC 2)', () => {
     expect(store.get().reducedMotion).toBe(true)
   })
 
+  it('writes an unchanged value again after a failed write, so memory and storage meet', async () => {
+    const { platform, store } = setup()
+    platform.storage.failWrites(new Error('quota'))
+    await expect(store.set({ sound: false })).resolves.toBe(false)
+    platform.storage.failWrites(undefined)
+    await expect(store.set({ sound: false })).resolves.toBe(true)
+    expect(JSON.parse(platform.storage.dump()[SETTINGS_KEY]!).sound).toBe(false)
+  })
+
+  it('writes in the order of the changes even when the adapter finishes them out of order', async () => {
+    const calls: { value: string; done: () => void }[] = []
+    const store = createSettingsStore({
+      storage: {
+        write: (_key, value) =>
+          new Promise<void>((resolve) => {
+            calls.push({ value, done: resolve })
+          }),
+      },
+      initial: DEFAULT_SETTINGS,
+      balance: { RELAXED_TIME_SCALE: 2 },
+      reportError: vi.fn(),
+    })
+    const first = store.set({ sound: false })
+    const second = store.set({ reducedMotion: true })
+    await Promise.resolve()
+    expect(calls).toHaveLength(1)
+    calls[0]!.done()
+    await first
+    await vi.waitFor(() => expect(calls).toHaveLength(2))
+    expect(JSON.parse(calls[1]!.value)).toMatchObject({ sound: false, reducedMotion: true })
+    calls[1]!.done()
+    await second
+  })
+
   it('tells each subscriber of a change, once, and stops when one unsubscribes', async () => {
     const { store } = setup()
     const a = vi.fn()

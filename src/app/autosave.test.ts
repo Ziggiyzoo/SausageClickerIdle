@@ -7,6 +7,7 @@ import { tinyConfig } from '../core/config/fixture.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
 import {
   AUTOSAVE_INTERVAL_MS,
+  BACKUP_MIN_INTERVAL_MS,
   SAVE_KEYS,
   SaveWriteError,
   createAutosave,
@@ -236,6 +237,55 @@ describe('a save that is not stored (Story 7.6)', () => {
     tick(AUTOSAVE_INTERVAL_MS)
     platform.timers.fire()
     await vi.waitFor(() => expect(onResult).toHaveBeenLastCalledWith(true))
+  })
+
+  it('says false and reports the error when the save cannot be prepared at all (a bad clock)', async () => {
+    const { platform, onResult, reportError, tick } = await withResult()
+    vi.spyOn(platform.clock, 'wallNow').mockReturnValue(Number.NaN)
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    await vi.waitFor(() => expect(onResult).toHaveBeenCalledWith(false))
+    expect(reportError).toHaveBeenCalled()
+  })
+
+  it('says true when only a backup key failed, because the game itself is saved, and still reports the key', async () => {
+    const { platform, onResult, reportError, tick } = await withResult()
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    await vi.waitFor(() => expect(platform.storage.dump()[SAVE_KEYS.current]).toBeDefined())
+    const write = platform.storage.write
+    platform.storage.write = (key, value) =>
+      key === SAVE_KEYS.backups[0] ? Promise.reject(new Error('quota')) : write(key, value)
+    // A backup is due once the newest is ten minutes older than the save.
+    tick(BACKUP_MIN_INTERVAL_MS + AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
+    expect(reportError.mock.calls[0]![0]).toBeInstanceOf(SaveWriteError)
+    expect((reportError.mock.calls[0]![0] as SaveWriteError).failedKeys).toEqual([SAVE_KEYS.backups[0]])
+    expect(onResult).toHaveBeenCalledWith(true)
+    expect(onResult).not.toHaveBeenCalledWith(false)
+  })
+
+  it('reports a listener that throws, and still reports the failed save', async () => {
+    const { platform, reportError, tick } = await withResult()
+    const boom = new Error('listener')
+    const onResult = vi.fn(() => {
+      throw boom
+    })
+    const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion: '0.1.0' })
+    await store.load()
+    const runtime = createRuntime({ core, platform, seed: 2, reportError })
+    createAutosave({ runtime, core, store, platform, reportError, onResult }).start()
+    runtime.start()
+    platform.storage.failWrites(new Error('quota'))
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    await vi.waitFor(() => expect(reportError.mock.calls.some(([e]) => e instanceof SaveWriteError)).toBe(true))
+    expect(reportError).toHaveBeenCalledWith(boom)
+  })
+
+  it('names the cause when no key was tried because the game is not running', () => {
+    expect(new SaveWriteError([]).message).toMatch(/not running/)
   })
 
   it('says true for an ordinary save, and nothing for a trigger that wrote nothing', async () => {

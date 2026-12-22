@@ -41,7 +41,7 @@ const show = (props: AppProps) => {
       h(App, {
         ...props,
         reducedMotion: reducedSetting() || motionQuery?.matches === true,
-        problems: problems.props(),
+        problems: { ...problems.props(), canReport: props.diagnostics !== undefined },
         ...(settings === undefined ? {} : { settings: settings.props() }),
       }),
       mountPoint,
@@ -52,15 +52,19 @@ const show = (props: AppProps) => {
     problems.record(error)
     const message = document.createElement('p')
     message.setAttribute('role', 'alert')
-    message.textContent = 'Something unexpected went wrong. Reload the page to carry on. Your saved game is kept.'
+    message.textContent = 'Something unexpected went wrong. Reload the page to carry on. Your last saved game is kept.'
     mountPoint.replaceChildren(message)
   } finally {
     drawing = false
   }
 }
-motionQuery?.addEventListener('change', () => redraw())
+// Safari before 14 has `matchMedia` but a `MediaQueryList` that only has `addListener`.
+if (typeof motionQuery?.addEventListener === 'function') motionQuery.addEventListener('change', () => redraw())
 // An error nobody caught still reaches the player as the plain message, and the diagnostics.
-window.addEventListener('error', (event) => problems.record(event.error ?? event.message))
+// An event with no error object is browser noise (a cross-origin "Script error.", a ResizeObserver notice), not ours.
+window.addEventListener('error', (event) => {
+  if (event.error !== null && event.error !== undefined) problems.record(event.error)
+})
 window.addEventListener('unhandledrejection', (event) => problems.record(event.reason))
 
 const core = createCore(config)
@@ -246,4 +250,4 @@ readSettings(platform.storage)
     if (result.status === 'ready') mount(result)
     else showFailure(result)
   })
-  .catch((error: unknown) => console.error(error))
+  .catch(reportError)

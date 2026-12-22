@@ -64,6 +64,14 @@ describe('an unexpected error', () => {
     expect(problems.errors()[0]).toContain('error 5')
   })
 
+  it('keeps no address from a message', () => {
+    const { problems } = setup()
+    problems.record(new Error('Failed to fetch https://example.test/some/path?name=private from file:///home/x/y.js'))
+    const kept = problems.errors().join('\n')
+    expect(kept).toContain('Failed to fetch')
+    expect(kept).not.toMatch(/example\.test|private|\/home\//)
+  })
+
   it('does not fill the log with the same message again and again', () => {
     const { problems } = setup()
     for (let i = 0; i < 5; i++) problems.record(new Error('same'))

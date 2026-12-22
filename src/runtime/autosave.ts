@@ -1,6 +1,7 @@
 import type { Core, GameEvent } from '../core/index.ts'
 import type { Platform, TimerHandle, Unsubscribe } from '../core/ports/index.ts'
 import type { Runtime } from './runtime.ts'
+import { SAVE_KEYS } from './save-store.ts'
 import type { SaveStore, WriteOutcome } from './save-store.ts'
 
 // Every 30 s (architecture 9.2). A constant here, not a balance key (owner decision OD1).
@@ -16,7 +17,11 @@ const FORCED: readonly SaveReason[] = ['moveOn', 'import']
 export class SaveWriteError extends Error {
   readonly failedKeys: readonly string[]
   constructor(failedKeys: readonly string[]) {
-    super(`The save could not be written to ${failedKeys.join(', ')}.`)
+    super(
+      failedKeys.length === 0
+        ? 'The save was not written because the game is not running.'
+        : `The save could not be written to ${failedKeys.join(', ')}.`,
+    )
     this.name = 'SaveWriteError'
     this.failedKeys = failedKeys
   }
@@ -63,17 +68,27 @@ export const createAutosave = ({ runtime, core, store, platform, reportError, on
     })
   }
 
+  // A listener that throws must not stop the error report that follows it.
+  const tell = (stored: boolean): void => {
+    try {
+      onResult?.(stored)
+    } catch (error) {
+      reportError(error)
+    }
+  }
+
   // A trigger has nobody to tell but the error report: the game goes on, and the next trigger tries again.
   const trigger = (reason: SaveReason): void => {
     saveNow(reason).then(
       (outcome) => {
         if (outcome === undefined) return
-        onResult?.(outcome.ok)
+        // Only a backup that failed leaves the game saved: the notice is about the game, the error report about every key.
+        tell(outcome.ok || (outcome.failedKeys.length > 0 && !outcome.failedKeys.includes(SAVE_KEYS.current)))
         if (!outcome.ok) reportError(new SaveWriteError(outcome.failedKeys))
       },
       (error: unknown) => {
         // A state or a clock that cannot be written is also a game that is not being saved.
-        onResult?.(false)
+        tell(false)
         reportError(error)
       },
     )

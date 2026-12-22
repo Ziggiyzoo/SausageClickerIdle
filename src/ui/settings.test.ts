@@ -215,6 +215,12 @@ describe('Problems (AC 6, owner decision OD3e)', () => {
     expect(all(tree).some((e) => e.props.role === 'alert')).toBe(true)
   })
 
+  it('does not point at a Copy diagnostics button the screen does not have', () => {
+    const words = text(expand(h(Problems, props({ unexpected: true, canReport: false }))))
+    expect(words).toMatch(/something unexpected went wrong/i)
+    expect(words).not.toMatch(/copy diagnostics/i)
+  })
+
   it('can be dismissed', () => {
     const on = props({ unexpected: true })
     const tree = expand(h(Problems, on))

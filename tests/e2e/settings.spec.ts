@@ -171,3 +171,54 @@ test('a game that cannot be saved says so, and stops saying so when a save store
   })
   await expect(alert).toHaveCount(0)
 })
+
+test('an unhandled promise rejection is recorded and shown the same way, and browser noise is not', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await play(page)
+  await page.evaluate(() => {
+    window.dispatchEvent(
+      new ErrorEvent('error', { message: 'ResizeObserver loop completed with undelivered notifications.' }),
+    )
+  })
+  await page.waitForTimeout(200)
+  await expect(page.getByRole('alert')).toHaveCount(0)
+  await page.evaluate(() => {
+    void Promise.reject(new Error('rejected-detail-9'))
+  })
+  await expect(page.getByRole('alert').filter({ hasText: /something unexpected went wrong/i })).toBeVisible()
+  await page.getByRole('button', { name: 'Copy diagnostics' }).click()
+  await expect(page.getByText('Copied.')).toBeVisible()
+  const fields = JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as { errors: string[] }
+  expect(fields.errors.join('\n')).toContain('rejected-detail-9')
+})
+
+test('a render that throws replaces the page with a plain message and no stack, and does not loop', async ({
+  page,
+}) => {
+  await play(page)
+  await page.evaluate(() => {
+    const original = Element.prototype.setAttribute
+    Element.prototype.setAttribute = function (name: string, value: string) {
+      if (name === 'class') throw new Error('render-detail-3')
+      return original.call(this, name, value)
+    }
+    Object.defineProperty(Element.prototype, 'className', {
+      configurable: true,
+      get: () => '',
+      set: () => {
+        throw new Error('render-detail-3')
+      },
+    })
+  })
+  // `click`, not `check`: the page is replaced by the fault, so there is no checkbox left to verify.
+  await reducedMotion(page).click()
+  const message = page.getByRole('alert').filter({ hasText: /something unexpected went wrong/i })
+  await expect(message).toBeVisible()
+  const shown = await page.locator('body').innerText()
+  expect(shown).not.toContain('render-detail-3')
+  expect(shown).not.toMatch(/\bat .*:\d+:\d+/)
+  expect(shown).toContain('Reload the page')
+})

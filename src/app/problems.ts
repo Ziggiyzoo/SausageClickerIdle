@@ -13,7 +13,12 @@ const describe = (error: unknown): string => {
   } catch {
     text = 'An error that could not be described'
   }
-  return text.replace(/\s+/g, ' ').trim().slice(0, MAX_ERROR_CHARS)
+  // An address can carry a path, a query or a name that is the player's own, so the diagnostics keep none.
+  return text
+    .replace(/\b[a-z][a-z0-9+.-]*:\/\/\S+/gi, '[address]')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_ERROR_CHARS)
 }
 
 // What the shell knows has gone wrong. An unexpected error is shown as a fixed plain message (owner decision OD3e); a game

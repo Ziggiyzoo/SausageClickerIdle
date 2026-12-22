@@ -107,6 +107,8 @@ export type SettingsStoreDeps = {
 
 export const createSettingsStore = ({ storage, initial, balance, reportError }: SettingsStoreDeps): SettingsStore => {
   let current = initial
+  // True after a write failed: memory is then ahead of storage, so even an unchanged value is written again.
+  let unsaved = false
   const listeners = new Set<() => void>()
   // One write after another, so that the last change is the one stored whatever order an adapter finishes in.
   let writing: Promise<unknown> = Promise.resolve()
@@ -129,16 +131,19 @@ export const createSettingsStore = ({ storage, initial, balance, reportError }: 
       const checked = v.safeParse(Stored, { version: SETTINGS_VERSION, ...next })
       if (!checked.success) return false
       const settings = fromStored(checked.output)
-      if (FIELDS.every((field) => settings[field] === current[field])) return true
+      const unchanged = FIELDS.every((field) => settings[field] === current[field])
+      if (unchanged && !unsaved) return true
       current = settings
-      notify()
+      if (!unchanged) notify()
       const text = serializeSettings(settings)
       const stored = writing.then(() => storage.write(SETTINGS_KEY, text))
       writing = stored.catch(() => undefined)
       try {
         await stored
+        unsaved = false
         return true
       } catch {
+        unsaved = true
         return false
       }
     },
