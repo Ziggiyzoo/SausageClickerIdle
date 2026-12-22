@@ -197,6 +197,16 @@ describe('settleOffline rival and share (Story 6.1)', () => {
     expect(summary.shareAfter).toBeLessThan(summary.shareBefore)
   })
 
+  // Pinned counterexample from CI (A-1): the share before rounded to 1 - 1 ulp and the share after to 1.
+  it.each([false, true])('does not raise share by a rounding step (A-1, pinned, won %s)', (won) => {
+    const s = playing({
+      owned: { 'bun-tray': 1260 },
+      win: won ? { heldSince: 350, peakShare: 0.96 } : null,
+    })
+    const { summary } = core.settleOffline(s, 22617.768424810703)
+    expect(summary.shareAfter).toBeLessThanOrEqual(summary.shareBefore)
+  })
+
   it('never raises share, and leaves the place, the win and the records alone (A-1, property)', () => {
     fc.assert(
       fc.property(
