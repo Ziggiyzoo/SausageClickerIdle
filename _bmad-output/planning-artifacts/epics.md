@@ -77,7 +77,7 @@ Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Sourc
 - FR31: Export and import as `SC1:` text and as a file; import validates untrusted input and previews before replacing. [Architecture 9.4] (G1)
 - FR32: Three rolling backups spaced by `BACKUP_MIN_INTERVAL`; load falls back through them and never overwrites corrupt keys silently. [Architecture 9.2] (G1)
 - FR33: Number formats Named, Scientific and Logarithmic are a player setting. [Number Balancing] (G1)
-- FR34: Settings: number format, buy amount (once unlocked), reduced motion, sound on/off, Relaxed timing; stored per device, not in the save. [Art Style; Architecture A-4] (G1)
+- FR34: Settings: number format, buy amount (once unlocked), reduced motion, sound on/off, Relaxed timing, keyboard shortcuts on/off (D20); stored per device, not in the save. [Art Style; Architecture A-4] (G1)
 - FR35: A Copy diagnostics button copies game version, schema version, config hash and the save. [Platform-Specific Details] (G1)
 
 **Achievements**

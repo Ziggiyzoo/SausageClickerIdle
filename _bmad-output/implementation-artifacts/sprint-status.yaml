@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-22-2026 22:44
+last_updated: 12-22-2026 22:47
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -85,7 +85,7 @@ development_status:
   6-6-offline-harness-profiles: done
   epic-6-retrospective: done
 
-  epic-7: in-progress
+  epic-7: done
   7-1-save-envelope-and-payload-schema: done
   7-2-autosave-storage-protocol-and-backups: done
   7-3-migration-chain-and-fixtures: done
@@ -484,7 +484,7 @@ action_items:
       7.2 with a hostile-save acceptance test; note Stories 7.1 and 7.2 own 30 open
       entries"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-50-carry-the-gdd-sausage-catch-band-scores"
     epic: 6
@@ -506,7 +506,7 @@ action_items:
     action: "Add .github/workflows/nightly.yaml as proposed in PR 64 and teach sim
       compare the offline section"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-53-triage-the-31-owner-decision-entries-in"
     epic: 6
@@ -519,14 +519,14 @@ action_items:
     epic: 7
     action: "Close Epic 7: set epic-7 to done after this retro merges"
     owner: "Owner decides; agent applies"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
   - id: "epic-7-retro-item-55-fix-document-drift-agents-md-nightly-row"
     epic: 7
     action: "Fix document drift: AGENTS.md nightly row, architecture 9.2 rotation
       text, epics.md FR34 keyboard-shortcuts switch, deferred-work headings"
     owner: "Agent (docs branch); AGENTS.md is an owner edit"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
   - id: "epic-7-retro-item-56-split-runtime-ts-wake-up-and-highwater-l"
     epic: 7
@@ -601,5 +601,5 @@ action_items:
       startNewGame succeeds; send import errors to reportError so they reach Copy
       diagnostics"
     owner: "Agent (fix branch)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"

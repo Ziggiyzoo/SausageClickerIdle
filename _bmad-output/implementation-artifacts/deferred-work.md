@@ -1,3 +1,100 @@
+## Deferred from: Story 7.6 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
+  summary: The buy-amount setting is stored and its control is built, but `bulkBuyUnlocked()` in `src/app/settings.ts` returns false because nothing can unlock bulk-buy yet. When the Epic 8 achievement unlocks it, supply the real value (from the achievements state) and update the test that pins the control hidden ("hides the buy amount while bulk-buy is locked", `src/ui/settings.test.ts`; "is locked until Epic 8 unlocks it", `src/app/settings.test.ts`).
+  evidence: Owner decision OD3c; the acceptance criterion "shown only once bulk-buy is unlocked in Epic 8" is met vacuously until then.
+  owner: epic 8
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
+  summary: Relaxed timing exposes `timeScale` (`SettingsStore.timeScale()`, `timeScale` in `src/app/settings.ts`: `RELAXED_TIME_SCALE` when on, else 1) and nothing multiplies customer stay or mini-game time by it yet. Epic 9 must read it where customers and mini-games set their durations, with a test that the stay and the time limit follow it, and pass the store (or the value) into them.
+  evidence: Owner decision OD3d; no customers or mini-games exist before Epic 9, so the criterion "exposed to customers and mini-games" is met by the exposure and its unit tests only.
+  owner: epic 9
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
+  summary: The `sound` and `keyboardShortcuts` settings are stored and switchable but nothing reads them: there is no audio and no keyboard map before Story 10.4. Story 10.4 must make the digit and `B` shortcuts honour `keyboardShortcuts` (D20, WCAG 2.1.4) and whatever plays sound must honour `sound`, each with a test.
+  evidence: Story 7.6 acceptance criterion 1 asks only for the switches; the switches change nothing today.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
+  summary: `SettingsPanel`, `Diagnostics` and `Problems` sit under the placeholder shell as plain sections; Epic 10 arranges them into the Settings tab. The screen-reader and keyboard pass should cover: the always-mounted polite regions (settings notice, copy result), the `role="alert"` messages (mounted with their text), focus after Dismiss (the focused button leaves the page), the read-only diagnostics box shown after a refused copy, and the 24 px checkboxes inside 44 px label rows.
+  evidence: Story 7.6 build; only tree-shape and Playwright role checks exist, which cannot check announcement or focus.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
+  summary: The boot-failure and all-keys-failed screens show the plain unexpected-error message and the settings but no Copy diagnostics, because the diagnostics hold the save of a running game and there is none; a boot that throws still leaves a blank page with only the console message (`main.ts`). Story 10.1 decides how a failed boot reaches the player and whether it offers the diagnostics (without a save) and the recorded error text (`app/problems.ts`).
+  evidence: Owner decision OD3e leaves boot failure and fatal-error routing with Story 10.1.
+  owner: story 10.1
+  note: Story 7.6 review (findings 11, 12): when a render throws, the plain message replaces the page but the runtime and autosave keep running, so the saved game can be overwritten by the state that broke the render; Story 10.1 decides whether to stop them. A redraw requested while a draw is in progress is dropped, not queued. A boot that rejects before the first draw (`readSettings`, `createSettingsStore`, `bootGame`) leaves a blank page, because `redraw` is still a no-op; 10.1 should render the plain `role="alert"` message there.
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
+  summary: Settings are read once at start. A change made in another open tab is not seen here until a reload, and this tab's next change writes all six values and so overwrites it. A stored value from a newer build (unknown `version`) reads as the defaults and is replaced at the next change. Owner-to-confirm, recommended: accept for Phase 1 (one device, one tab); a `storage` event listener or a per-field merge would be the fix.
+  evidence: Story 7.6 design (`readSettings` once, `createSettingsStore.set` writes the whole object).
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
+  summary: The forced import backup goes through `saveNow` (`src/app/transfer.ts`, `backUp: autosave.saveNow('import')`), not `trigger`, so its failure never raises or clears the "not being saved" alert; the import reports its own backup failure through its import error. Epic 10 decides whether `saveNow` should tell `onResult` too.
+  evidence: Story 7.6 review finding 4. Owner-to-confirm, low (recommended: the import flow's own error is enough).
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
+  summary: The `reduced-motion` class is only on `<main>` (`src/ui/App.tsx`); the debug panel, `html { scroll-behavior }` and any future overlay or portal outside `main` are not covered. Move the class to `document.documentElement`, or require overlays to live inside `main`. Also, a settings notice with identical text on a second failed write is not re-announced by a screen reader (`SettingsPanel`'s polite region).
+  evidence: Story 7.6 review findings 9 and 16.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
+  summary: New live regions use `aria-live="polite" aria-atomic="true"` and not `role="status"` because the unscoped `page.getByRole('status')` in `tests/e2e/debug.spec.ts` assumes the debug panel's status is the page's only one. Scope those locators to the debug panel, then move the notices to `role="status"`. A locator change, not a weaker check.
+  evidence: Story 7.6 review finding 25.
+  owner: epic 10
+
+## Deferred from: Story 7.5 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
+  summary: Story 7.6 must pass `{ numberFormat }` (default `'named'`) to `format` from the stored setting; the settings type there should reuse `NumberFormat` from `src/ui/format`.
+  evidence: Story 7.5 defines the formats and the one setting field they read; settings storage is Story 7.6.
+  owner: story 7.6
+  resolved: `createSettingsStore` (`src/app/settings.ts`) holds the stored `numberFormat` (type `NumberFormat` from `src/ui/format`, default `'named'`) and its `format(value)` passes `{ numberFormat }` to `ui/format` `format`; the settings screen's examples use the same function. Tests "passes the stored number format to format, and Named by default" in `src/app/settings.test.ts` and "carry the stored values, the relaxed multiplier and one example per format" in `src/app/settings-controller.test.ts`. No screen prints a `Big` yet, so Epic 10 screens call `settings.format` (entry below, `owner: epic 10`). (Story 7.6, 2026-12-22)
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
+  summary: The formatter is not used by any screen yet (the shell prints no `Big`). Every cost, income, Cash and Shares figure in the Epic 10 screens must go through `format`, and its a11y text (a screen reader reads `1.23e45` and `e45.09` letter by letter) is worth a check in the Epic 10 screen-reader pass.
+  evidence: Story 7.5 scope; epics.md Story 10.2 already says "costs and levels formatted by Story 7.5".
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
+  summary: Number format choices the documents left open, taken as the simplest reading and to be confirmed: trailing zeros dropped above 1e6 in Named and Scientific (`1 million`, not `1.00 million`) while Logarithmic keeps two decimals; negatives print `-` before the magnitude's text (`-e6.17` in Logarithmic); a nonzero value under 0.01 reads `0`; the 100 unit names (Conway-Wechsler with `quindecillion`, `sexdecillion`, `novemdecillion` as the dictionary spells them; the others from the systematic rule, for example `tresvigintillion`).
+  evidence: Story 7.5 spec Design Notes; OD4 states only the two-decimal, grouping, truncation and zero rules.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
+  summary: Story 7.5 review questions the documents leave open (owner-to-confirm, all low): Logarithmic truncates, so `1.23e45` reads `e45.08` while the seed and GDD example says `e45.09` (OD4 c wins); a value within 1e-11 above a hundredth boundary reads one hundredth low (about 297 doubles); a saturated Infinity reads `1e9000000000000000` (Epic 10 may choose friendlier text; unreachable in play); typed decimals stored just under the true value can read one hundredth low (`fromString('0.57')` reads `0.56`); Logarithmic keeps `e6.00` while Named and Scientific drop trailing zeros.
+  evidence: Story 7.5 review report and resolve-and-fix notes, PR 76.
+  owner: owner decision
+
+## Deferred from: Story 7.4 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: Importing from the all-keys-failed screen overwrites the damaged `current` with no copy of its text, as "Start a new game" does at its first save. For a `current` that failed only its migration or came from a newer build, that text is lost. It is the same replacement as the Story 7.3 entry on a failed `current`, on a third route; decide them together (rotate the failed text into a backup first, or make the screen refuse to overwrite it).
+  evidence: Story 7.4 owner-to-confirm; `commitToFailed` in `src/app/transfer.ts`; the confirm text says the listed saves are replaced.
+  owner: owner decision
+  review (2026-12-22): the build keeps this behaviour and `epics.md` Story 7.4 now says the failed-screen import takes no forced backup. Recommended single policy for all three routes (this one, the Story 7.3 failed-migration `current`, and Story 7.2 "Start a new game"): rotate the damaged `current` text into a backup before overwriting it, in one later fix once the owner answers.
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: A player has no control to restore backup 1 to 3 (the replaced game after an import is kept there, as the story asks, but only a manual storage edit gets it back). If a restore control is wanted it belongs with settings or the Epic 10 screens.
+  evidence: Story 7.4 AC "a forced backup is written, then it commits" holds; nothing reads a backup on demand.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: The import control inside `LoadFailed` sits in a `role="alert"` section and has its own `role="alert"` error, so a screen reader may read the whole screen again when the error changes; the file input's focus after a failed check, and focus after Cancel or after the import stops (the preview unmounts with the focused button), are not moved; the export `role="status"` notice and the "Importing" status are mounted already holding their text, which a screen reader may not announce. Only tree-shape and Playwright role and focus-on-open checks exist. Add to the Epic 10 screen-reader and keyboard pass. Review (2026-12-22): an always-mounted, empty live region that is filled later is the cheap fix for the notice and the "Importing" status; focus is lost after Cancel or Replace.
+  evidence: Story 7.4 review; `src/ui/ImportSave.tsx`, `src/ui/LoadFailed.tsx`.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: Story 7.6 adds the settings, so repeat the byte-identical `sc:settings` check of Story 7.4 with real settings values, on both import routes (`src/app/transfer.test.ts`, "leaves the raw settings value byte-identical").
+  evidence: Owner decision OD3b; Story 7.4 asserts the raw key only.
+  owner: story 7.6
+  resolved: `src/app/transfer.test.ts` "leaves real settings byte-identical and still reading as chosen, on both routes (Story 7.6)" writes `serializeSettings` of non-default settings, commits an import into a game and onto the all-keys-failed screen, and checks the raw value is unchanged and `readSettings` returns the chosen settings; `tests/e2e/transfer.spec.ts` now seeds a real, oddly spaced settings value and checks it byte-identical and in force after the import. (Story 7.6, 2026-12-22)
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: The import preview shows "Dimension 1" from a constant (`DIMENSION` in `src/app/transfer.ts`) because the payload has no dimension before Phase 2. When the dimension reset adds a payload field, its migration story must make the preview read it.
+  evidence: Story 7.4 AC "a preview shows dimension, location and saved time".
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: An import into a game whose runtime has halted (a core failure) stops at the backup step, because a forced save refuses a runtime that is not running; the message tells the player to reload, after which the import works from the all-keys or running screen. Fatal-error routing is Story 10.1's, which may offer import directly.
+  evidence: Story 7.4 matrix row "Runtime not running"; `commitToGame` in `src/app/transfer.ts`.
+  owner: story 10.1
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: A second tab that still runs the old game keeps autosaving, so within 30 s of an import in another tab (or after the reload) its save can overwrite the imported `current`. The retire step stops only this tab's autosave. There is no cross-tab lock or storage-event listener anywhere (Story 7.2 did not add one).
+  evidence: Story 7.4 review (Blind Hunter); `commitToGame` in `src/app/transfer.ts` stops `game.autosave` and `game.runtime` of the importing page only.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
+  summary: The export Blob URL is revoked 10 seconds after the click (`download` in `src/app/main.ts`) and no test covers the revoke, nor that the download starts. The preview shows an absolute date and time (`toLocaleString`), not "saved 3 days ago" (architecture 9.4 gives that as an example); recorded in the 9.4 as-built note, owner-to-confirm (low).
+  evidence: Story 7.4 review (Verification Gap, mutant S15; Acceptance Auditor).
+  owner: epic 10
+
 ## Deferred from: Story 7.3 (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-3-migration-chain-and-fixtures.md`
@@ -1088,6 +1185,7 @@ Recorded 2026-12-16, from the owner.
   summary: There is no scheduled workflow for `npm run sim:nightly`; the owner adds the nightly job proposed in the Story 6.6 PR (the other nightly items of test-design-qa.md, fast-check at 10x and the performance proxy, have no job either).
   evidence: Owner decision OD2; agents cannot edit `.github/workflows/`.
   owner: owner decision
+  resolved: `.github/workflows/nightly.yaml` now runs `npm run sim:nightly` on a schedule (Epic 7 retro, Previous-retro follow-through, `epic-6-retro-item-52`). The fast-check at 10x and the performance proxy still have no job.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
   summary: `offline-benchmark.test.ts` counts Big operations, so a settle that looped per second over plain numbers would pass it; add a time bound on the month case. `nightShiftPattern` (`src/sim/profiles.ts`) prefers a profile's own `nightShift` to its repeating absence, and no test pins that precedence.
   evidence: Story 6.6 review, finding 18 (mutant M24 survived).
@@ -1128,99 +1226,11 @@ Recorded 2026-12-16, from the owner.
   summary: Mutants of the `longAbsence` run (never departs, the records guard dropped, departure one second late, the hold kept after the absence) end in a vitest timeout in the shared full-run `beforeAll`, not an assertion failure. A bounded-run test now fails cleanly for "never departs"; the others stay as timeouts.
   evidence: Review of the fix PR, question 3.
   owner: unassigned
+
+## Deferred from: fix/clock-guard (2026-12-22)
+
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-clock-guard.md`
   summary: The runtime's live count since `highWater` last moved (`steppedSinceAnchorMs`) is not saved, so a clock set back, played on, saved and closed, then corrected before a reload is still credited twice: the load settles the whole wall gap, including the interval played live. Save the count beside `highWater` (and validate it as finite, 0 or more), or record the limitation as accepted.
   evidence: Clock-guard fix review (blind hunter); `createRuntime` starts the count at 0 and only `highWater` is handed to the save.
   owner: story 7.2
   resolved: The count is folded into the `highWater` a save stores (`Runtime.getSaveInput`), so a load settles only the gap that was not played live, with no new envelope field. Tests "adds the seconds played live while the wall clock read behind" and "a load from that save credits only the gap that was not played live" in `src/app/checkpoint.test.ts`. (Story 7.2, 2026-12-22)
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
-  summary: Importing from the all-keys-failed screen overwrites the damaged `current` with no copy of its text, as "Start a new game" does at its first save. For a `current` that failed only its migration or came from a newer build, that text is lost. It is the same replacement as the Story 7.3 entry on a failed `current`, on a third route; decide them together (rotate the failed text into a backup first, or make the screen refuse to overwrite it).
-  evidence: Story 7.4 owner-to-confirm; `commitToFailed` in `src/app/transfer.ts`; the confirm text says the listed saves are replaced.
-  owner: owner decision
-  review (2026-12-22): the build keeps this behaviour and `epics.md` Story 7.4 now says the failed-screen import takes no forced backup. Recommended single policy for all three routes (this one, the Story 7.3 failed-migration `current`, and Story 7.2 "Start a new game"): rotate the damaged `current` text into a backup before overwriting it, in one later fix once the owner answers.
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
-  summary: A player has no control to restore backup 1 to 3 (the replaced game after an import is kept there, as the story asks, but only a manual storage edit gets it back). If a restore control is wanted it belongs with settings or the Epic 10 screens.
-  evidence: Story 7.4 AC "a forced backup is written, then it commits" holds; nothing reads a backup on demand.
-  owner: epic 10
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
-  summary: The import control inside `LoadFailed` sits in a `role="alert"` section and has its own `role="alert"` error, so a screen reader may read the whole screen again when the error changes; the file input's focus after a failed check, and focus after Cancel or after the import stops (the preview unmounts with the focused button), are not moved; the export `role="status"` notice and the "Importing" status are mounted already holding their text, which a screen reader may not announce. Only tree-shape and Playwright role and focus-on-open checks exist. Add to the Epic 10 screen-reader and keyboard pass. Review (2026-12-22): an always-mounted, empty live region that is filled later is the cheap fix for the notice and the "Importing" status; focus is lost after Cancel or Replace.
-  evidence: Story 7.4 review; `src/ui/ImportSave.tsx`, `src/ui/LoadFailed.tsx`.
-  owner: epic 10
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
-  summary: Story 7.6 adds the settings, so repeat the byte-identical `sc:settings` check of Story 7.4 with real settings values, on both import routes (`src/app/transfer.test.ts`, "leaves the raw settings value byte-identical").
-  evidence: Owner decision OD3b; Story 7.4 asserts the raw key only.
-  owner: story 7.6
-  resolved: `src/app/transfer.test.ts` "leaves real settings byte-identical and still reading as chosen, on both routes (Story 7.6)" writes `serializeSettings` of non-default settings, commits an import into a game and onto the all-keys-failed screen, and checks the raw value is unchanged and `readSettings` returns the chosen settings; `tests/e2e/transfer.spec.ts` now seeds a real, oddly spaced settings value and checks it byte-identical and in force after the import. (Story 7.6, 2026-12-22)
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
-  summary: The import preview shows "Dimension 1" from a constant (`DIMENSION` in `src/app/transfer.ts`) because the payload has no dimension before Phase 2. When the dimension reset adds a payload field, its migration story must make the preview read it.
-  evidence: Story 7.4 AC "a preview shows dimension, location and saved time".
-  owner: unassigned
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
-  summary: An import into a game whose runtime has halted (a core failure) stops at the backup step, because a forced save refuses a runtime that is not running; the message tells the player to reload, after which the import works from the all-keys or running screen. Fatal-error routing is Story 10.1's, which may offer import directly.
-  evidence: Story 7.4 matrix row "Runtime not running"; `commitToGame` in `src/app/transfer.ts`.
-  owner: story 10.1
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
-  summary: A second tab that still runs the old game keeps autosaving, so within 30 s of an import in another tab (or after the reload) its save can overwrite the imported `current`. The retire step stops only this tab's autosave. There is no cross-tab lock or storage-event listener anywhere (Story 7.2 did not add one).
-  evidence: Story 7.4 review (Blind Hunter); `commitToGame` in `src/app/transfer.ts` stops `game.autosave` and `game.runtime` of the importing page only.
-  owner: unassigned
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
-  summary: The export Blob URL is revoked 10 seconds after the click (`download` in `src/app/main.ts`) and no test covers the revoke, nor that the download starts. The preview shows an absolute date and time (`toLocaleString`), not "saved 3 days ago" (architecture 9.4 gives that as an example); recorded in the 9.4 as-built note, owner-to-confirm (low).
-  evidence: Story 7.4 review (Verification Gap, mutant S15; Acceptance Auditor).
-  owner: epic 10
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
-  summary: Story 7.6 must pass `{ numberFormat }` (default `'named'`) to `format` from the stored setting; the settings type there should reuse `NumberFormat` from `src/ui/format`.
-  evidence: Story 7.5 defines the formats and the one setting field they read; settings storage is Story 7.6.
-  owner: story 7.6
-  resolved: `createSettingsStore` (`src/app/settings.ts`) holds the stored `numberFormat` (type `NumberFormat` from `src/ui/format`, default `'named'`) and its `format(value)` passes `{ numberFormat }` to `ui/format` `format`; the settings screen's examples use the same function. Tests "passes the stored number format to format, and Named by default" in `src/app/settings.test.ts` and "carry the stored values, the relaxed multiplier and one example per format" in `src/app/settings-controller.test.ts`. No screen prints a `Big` yet, so Epic 10 screens call `settings.format` (entry below, `owner: epic 10`). (Story 7.6, 2026-12-22)
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
-  summary: The formatter is not used by any screen yet (the shell prints no `Big`). Every cost, income, Cash and Shares figure in the Epic 10 screens must go through `format`, and its a11y text (a screen reader reads `1.23e45` and `e45.09` letter by letter) is worth a check in the Epic 10 screen-reader pass.
-  evidence: Story 7.5 scope; epics.md Story 10.2 already says "costs and levels formatted by Story 7.5".
-  owner: epic 10
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
-  summary: Number format choices the documents left open, taken as the simplest reading and to be confirmed: trailing zeros dropped above 1e6 in Named and Scientific (`1 million`, not `1.00 million`) while Logarithmic keeps two decimals; negatives print `-` before the magnitude's text (`-e6.17` in Logarithmic); a nonzero value under 0.01 reads `0`; the 100 unit names (Conway-Wechsler with `quindecillion`, `sexdecillion`, `novemdecillion` as the dictionary spells them; the others from the systematic rule, for example `tresvigintillion`).
-  evidence: Story 7.5 spec Design Notes; OD4 states only the two-decimal, grouping, truncation and zero rules.
-  owner: owner decision
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
-  summary: Story 7.5 review questions the documents leave open (owner-to-confirm, all low): Logarithmic truncates, so `1.23e45` reads `e45.08` while the seed and GDD example says `e45.09` (OD4 c wins); a value within 1e-11 above a hundredth boundary reads one hundredth low (about 297 doubles); a saturated Infinity reads `1e9000000000000000` (Epic 10 may choose friendlier text; unreachable in play); typed decimals stored just under the true value can read one hundredth low (`fromString('0.57')` reads `0.56`); Logarithmic keeps `e6.00` while Named and Scientific drop trailing zeros.
-  evidence: Story 7.5 review report and resolve-and-fix notes, PR 76.
-  owner: owner decision
-
-## Deferred from: Story 7.6 (2026-12-22)
-
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
-  summary: The buy-amount setting is stored and its control is built, but `bulkBuyUnlocked()` in `src/app/settings.ts` returns false because nothing can unlock bulk-buy yet. When the Epic 8 achievement unlocks it, supply the real value (from the achievements state) and update the test that pins the control hidden ("hides the buy amount while bulk-buy is locked", `src/ui/settings.test.ts`; "is locked until Epic 8 unlocks it", `src/app/settings.test.ts`).
-  evidence: Owner decision OD3c; the acceptance criterion "shown only once bulk-buy is unlocked in Epic 8" is met vacuously until then.
-  owner: epic 8
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
-  summary: Relaxed timing exposes `timeScale` (`SettingsStore.timeScale()`, `timeScale` in `src/app/settings.ts`: `RELAXED_TIME_SCALE` when on, else 1) and nothing multiplies customer stay or mini-game time by it yet. Epic 9 must read it where customers and mini-games set their durations, with a test that the stay and the time limit follow it, and pass the store (or the value) into them.
-  evidence: Owner decision OD3d; no customers or mini-games exist before Epic 9, so the criterion "exposed to customers and mini-games" is met by the exposure and its unit tests only.
-  owner: epic 9
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
-  summary: The `sound` and `keyboardShortcuts` settings are stored and switchable but nothing reads them: there is no audio and no keyboard map before Story 10.4. Story 10.4 must make the digit and `B` shortcuts honour `keyboardShortcuts` (D20, WCAG 2.1.4) and whatever plays sound must honour `sound`, each with a test.
-  evidence: Story 7.6 acceptance criterion 1 asks only for the switches; the switches change nothing today.
-  owner: epic 10
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
-  summary: `SettingsPanel`, `Diagnostics` and `Problems` sit under the placeholder shell as plain sections; Epic 10 arranges them into the Settings tab. The screen-reader and keyboard pass should cover: the always-mounted polite regions (settings notice, copy result), the `role="alert"` messages (mounted with their text), focus after Dismiss (the focused button leaves the page), the read-only diagnostics box shown after a refused copy, and the 24 px checkboxes inside 44 px label rows.
-  evidence: Story 7.6 build; only tree-shape and Playwright role checks exist, which cannot check announcement or focus.
-  owner: epic 10
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
-  summary: The boot-failure and all-keys-failed screens show the plain unexpected-error message and the settings but no Copy diagnostics, because the diagnostics hold the save of a running game and there is none; a boot that throws still leaves a blank page with only the console message (`main.ts`). Story 10.1 decides how a failed boot reaches the player and whether it offers the diagnostics (without a save) and the recorded error text (`app/problems.ts`).
-  evidence: Owner decision OD3e leaves boot failure and fatal-error routing with Story 10.1.
-  owner: story 10.1
-  note: Story 7.6 review (findings 11, 12): when a render throws, the plain message replaces the page but the runtime and autosave keep running, so the saved game can be overwritten by the state that broke the render; Story 10.1 decides whether to stop them. A redraw requested while a draw is in progress is dropped, not queued. A boot that rejects before the first draw (`readSettings`, `createSettingsStore`, `bootGame`) leaves a blank page, because `redraw` is still a no-op; 10.1 should render the plain `role="alert"` message there.
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
-  summary: Settings are read once at start. A change made in another open tab is not seen here until a reload, and this tab's next change writes all six values and so overwrites it. A stored value from a newer build (unknown `version`) reads as the defaults and is replaced at the next change. Owner-to-confirm, recommended: accept for Phase 1 (one device, one tab); a `storage` event listener or a per-field merge would be the fix.
-  evidence: Story 7.6 design (`readSettings` once, `createSettingsStore.set` writes the whole object).
-  owner: unassigned
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
-  summary: The forced import backup goes through `saveNow` (`src/app/transfer.ts`, `backUp: autosave.saveNow('import')`), not `trigger`, so its failure never raises or clears the "not being saved" alert; the import reports its own backup failure through its import error. Epic 10 decides whether `saveNow` should tell `onResult` too.
-  evidence: Story 7.6 review finding 4. Owner-to-confirm, low (recommended: the import flow's own error is enough).
-  owner: epic 10
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
-  summary: The `reduced-motion` class is only on `<main>` (`src/ui/App.tsx`); the debug panel, `html { scroll-behavior }` and any future overlay or portal outside `main` are not covered. Move the class to `document.documentElement`, or require overlays to live inside `main`. Also, a settings notice with identical text on a second failed write is not re-announced by a screen reader (`SettingsPanel`'s polite region).
-  evidence: Story 7.6 review findings 9 and 16.
-  owner: epic 10
-- source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
-  summary: New live regions use `aria-live="polite" aria-atomic="true"` and not `role="status"` because the unscoped `page.getByRole('status')` in `tests/e2e/debug.spec.ts` assumes the debug panel's status is the page's only one. Scope those locators to the debug panel, then move the notices to `role="status"`. A locator change, not a weaker check.
-  evidence: Story 7.6 review finding 25.
-  owner: epic 10
