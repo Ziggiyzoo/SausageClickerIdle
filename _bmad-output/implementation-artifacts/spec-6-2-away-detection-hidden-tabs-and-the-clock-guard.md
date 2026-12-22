@@ -3,7 +3,7 @@ title: 'Story 6.2: Away detection, hidden tabs and the clock guard'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: '27fd615a94a4cfba420ba65cbe7663f625829bf3'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
