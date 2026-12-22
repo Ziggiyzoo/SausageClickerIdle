@@ -155,6 +155,7 @@ describe('time advances only through step', () => {
       'franchiseLevels',
       'grillMaster',
       'location',
+      'minigameReadyAt',
       'owned',
       'pending',
       'region',

@@ -47,8 +47,9 @@ render(h(App, null), root)
 if (__DEBUG__ && runtime.debugHooks) {
   const hooks = runtime.debugHooks
   const items = [{ id: GRILL_MASTER_ID, name: 'Grill Master' }, ...config.items.map(({ id, name }) => ({ id, name }))]
+  const bands = config.minigames[0]!.bands.map((b) => b.id)
   import('../debug/index.ts')
-    .then(({ mountDebugPanel }) => mountDebugPanel({ hooks, store: runtime, items }))
+    .then(({ mountDebugPanel }) => mountDebugPanel({ hooks, store: runtime, items, bands }))
     .catch((error: unknown) => {
       console.error(error)
       // A dev who sees no panel would otherwise not know why.

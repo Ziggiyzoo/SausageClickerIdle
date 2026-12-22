@@ -8,6 +8,7 @@ import type { DeriveHooks } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
 import { createSettle } from './offline/settle.ts'
 import { createClockGuard } from './offline/guard.ts'
+import { createBands } from './rewards/bands.ts'
 import { createMilestones } from './state/milestone.ts'
 import { initialState } from './state/state.ts'
 import { createStep } from './state/step.ts'
@@ -29,6 +30,7 @@ export {
 } from './config/index.ts'
 export type { BalanceConfig, GameConfig } from './config/index.ts'
 
+export type { BandId } from './rewards/bands.ts'
 export type { OfflineSummary } from './offline/settle.ts'
 export type { WallReading } from './offline/guard.ts'
 export { MAX_BATCH } from './state/apply.ts'
@@ -58,6 +60,7 @@ export type {
   GameEvent,
   GameState,
   ShareLine,
+  WelcomeBack,
   Win,
 } from './state/types.ts'
 
@@ -85,6 +88,9 @@ export type Core = {
   // `awaySeconds` has already passed the clock guard.
   readonly settleOffline: ReturnType<typeof createSettle>
   readonly clockGuard: ReturnType<typeof createClockGuard>
+  readonly bands: ReturnType<typeof createBands>
+  // Story 7.2 wires the call into the save load.
+  readonly normalizeLoaded: (state: GameState) => GameState
 }
 
 // Validates once; an invalid config is a boot failure, never a silent default (architecture 6.5).
@@ -122,6 +128,16 @@ export const createCore = (
     checkWin: (state: GameState) => winCheck(state, { entitlements: new Set() }),
     settleOffline: createSettle(config, derive, rival),
     clockGuard: createClockGuard(config),
+    bands: createBands(config),
+    // A restored cooldown that is not a finite time would never block (NaN) or block for good (Infinity or a far
+    // future), so it is reset or capped to what a claim could have set.
+    normalizeLoaded: (state: GameState) => {
+      const latest = state.time + config.balance.MINIGAME_COOLDOWN
+      const ready = Number.isFinite(state.minigameReadyAt) ? Math.min(state.minigameReadyAt, latest) : 0
+      return state.welcomeBack === null && ready === state.minigameReadyAt
+        ? state
+        : deepFreeze({ ...state, welcomeBack: null, minigameReadyAt: ready })
+    },
   })
 }
 

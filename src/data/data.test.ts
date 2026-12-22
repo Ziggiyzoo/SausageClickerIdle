@@ -175,3 +175,17 @@ describe('no tunable literals outside data', () => {
     expect(files.some((f) => f.startsWith(join('src', 'data')))).toBe(false)
   })
 })
+
+describe('reward bands (Story 6.3)', () => {
+  it("carries the GDD's band fractions, and a lowest band that starts at 0 so it is always paid", () => {
+    for (const game of config.minigames) {
+      expect(game.bands.map((b) => [b.id, b.bandFraction])).toEqual([
+        ['bad', 0.4],
+        ['ok', 0.6],
+        ['good', 0.8],
+        ['perfect', 1],
+      ])
+      expect(game.bands[0]!.minScore).toBe(0)
+    }
+  })
+})

@@ -53,6 +53,26 @@ export type ActiveEvent = {
   readonly endsAt: number
 }
 
+// What a settle returns for the welcome-back screen (architecture 8.1).
+export type OfflineSummary = {
+  readonly awaySeconds: number
+  readonly creditedSeconds: number
+  readonly cashEarned: Big
+  readonly sharesEarned: Big
+  readonly capped: boolean
+  readonly rate: number
+  readonly shareBefore: number
+  readonly shareAfter: number
+}
+
+// The pending welcome-back record (Story 6.3): the last absence that credited enough to welcome the player back, and
+// its one-time x2 offer. `bonus` is what the claim paid, null while unclaimed. Never saved: a load starts with none.
+export type WelcomeBack = {
+  readonly summary: OfflineSummary
+  readonly claimed: boolean
+  readonly bonus: Big | null
+}
+
 export type WinCheck = (state: GameState, ctx: DeriveContext) => GameState
 
 // Plain data. Nothing derivable lives here (architecture 6.1): income and costs come from derive.
@@ -101,6 +121,12 @@ export type GameState = {
   readonly dividendLevels: Readonly<Record<string, number>>
   // By id, bought with `shares`. Move on keeps them; only dimension prestige (not in Phase 1) wipes them.
   readonly franchiseLevels: Readonly<Record<string, number>>
+  // null until a settle offers a welcome-back, and again after a load. Move on keeps it (D16). Not part of derive's
+  // memo key.
+  readonly welcomeBack: WelcomeBack | null
+  // Simulation time at which the shared mini-game cooldown ends (one for the x2 claim and the before-you-go boost,
+  // owner decision OD5). Time away counts towards it. Saved.
+  readonly minigameReadyAt: number
   // null when no rival event is running. Read by derive (your income) and core.rival (the rival's),
   // so it is part of derive's memo key. Not saved.
   readonly activeEvent: ActiveEvent | null

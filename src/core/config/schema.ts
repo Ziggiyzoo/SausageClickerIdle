@@ -188,6 +188,18 @@ const FranchiseSchema = v.strictObject({
   effect: num,
 })
 
+// Reward bands of a mini-game score (GDD "Mini-games"), lowest first. A claim names a band, so the four ids are fixed.
+export const BAND_IDS = ['bad', 'ok', 'good', 'perfect'] as const
+
+const BandSchema = v.strictObject({ id: v.picklist(BAND_IDS), minScore: nonNeg, bandFraction: unitInterval })
+
+// A claim names a band and no game, so every game must agree on a band's fraction.
+const MinigameSchema = v.strictObject({
+  id,
+  name: v.string(),
+  bands: v.pipe(v.array(BandSchema), v.length(BAND_IDS.length)),
+})
+
 const TierSchema = v.strictObject({ id, every: v.pipe(num, v.integer(), v.minValue(1)) })
 
 type Step = { key: string | number; value: unknown }
@@ -212,10 +224,11 @@ export const ConfigSchema = v.pipe(
     regions: v.pipe(v.array(RegionSchema), v.minLength(1)),
     events: v.pipe(v.array(EventSchema), v.minLength(1)),
     franchise: v.pipe(v.array(FranchiseSchema), v.length(FRANCHISE_ID_LIST.length)),
+    minigames: v.pipe(v.array(MinigameSchema), v.minLength(1)),
   }),
   v.rawCheck(({ dataset, addIssue }) => {
     if (!dataset.typed) return
-    const { milestoneTiers, items, regions, events, franchise } = dataset.value
+    const { milestoneTiers, items, regions, events, franchise, minigames } = dataset.value
     milestoneTiers.forEach((tier, i) => {
       const prev = milestoneTiers[i - 1]
       if (prev !== undefined && (tier.every <= prev.every || tier.every % prev.every !== 0)) {
@@ -235,6 +248,7 @@ export const ConfigSchema = v.pipe(
       ['milestoneTiers', milestoneTiers],
       ['events', events],
       ['franchise', franchise],
+      ['minigames', minigames],
       ...regions.map((r, i) => [`regions.${i}.locations`, r.locations] as const),
     ]
     for (const [kind, list] of lists) {
@@ -324,6 +338,33 @@ export const ConfigSchema = v.pipe(
         addIssue({ message: 'is too large at maxLevel: the cost would overflow', path: at('costGrowth') })
       if (entry.id === FRANCHISE_IDS.openLate && entry.effect ** entry.maxLevel === 0)
         addIssue({ message: 'is too small at maxLevel: the interval factor would reach 0', path: at('effect') })
+    })
+    // A claim names a band and no game, so a band must mean the same fraction in every game.
+    minigames.forEach((game, g) => {
+      const at = (i: number, key: 'id' | 'minScore' | 'bandFraction') =>
+        pathOf([
+          { key: 'minigames', value: minigames },
+          { key: g, value: game },
+          { key: 'bands', value: game.bands },
+          { key: i, value: game.bands[i] },
+          { key, value: game.bands[i]![key] },
+        ])
+      game.bands.forEach((band, i) => {
+        const prev = game.bands[i - 1]
+        if (band.id !== BAND_IDS[i]) addIssue({ message: `band ${i} must be "${BAND_IDS[i]}"`, path: at(i, 'id') })
+        if (i === 0 && band.minScore !== 0)
+          addIssue({ message: 'the lowest band must start at 0, so it is always paid', path: at(i, 'minScore') })
+        if (prev !== undefined && band.minScore <= prev.minScore)
+          addIssue({ message: 'must be above the band before it', path: at(i, 'minScore') })
+        if (prev !== undefined && band.bandFraction < prev.bandFraction)
+          addIssue({ message: 'must not be below the band before it', path: at(i, 'bandFraction') })
+        const first = minigames[0]!.bands[i]
+        if (g > 0 && first !== undefined && band.bandFraction !== first.bandFraction)
+          addIssue({
+            message: `must equal the fraction of the first game's ${band.id} band`,
+            path: at(i, 'bandFraction'),
+          })
+      })
     })
     const known = new Set(items.map((item) => item.id))
     const listed = new Set(regions.flatMap((r) => r.itemIds))

@@ -244,6 +244,12 @@ describe('range classes', () => {
 })
 
 describe('structure rules', () => {
+  it('rejects a mini-game that does not have exactly the four bands', () => {
+    const c = tinyConfig()
+    c.minigames[0]!.bands.pop()
+    expect(failure(c).path).toBe('minigames.0.bands')
+  })
+
   it('rejects a tier that is not a multiple of the one before', () => {
     const c = tinyConfig()
     c.milestoneTiers = [
@@ -574,7 +580,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('16272298f2eb898f')
+    expect(configHash(tinyConfig())).toBe('1df023b97623e1e8')
   })
 
   it('changes when any value changes', () => {

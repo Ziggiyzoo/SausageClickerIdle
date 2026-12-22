@@ -1484,9 +1484,10 @@ So that returning feels like a reward and tells me what the rival did.
 **When** the save loads
 **Then** the offer is dropped
 
-**Given** the harness `mixed` and `active` profiles
-**When** they claim with their scripted `miniGameBand`
-**Then** the runs pass
+**Given** the harness `active` profile
+**When** it claims with its scripted `miniGameBand`
+**Then** the run passes
+**And** the `mixed` profile's claim is met in Story 6.6, where that profile is built (owner decision OD1, 2026-12-22)
 
 ### Story 6.4: Before-you-go boost ⚖
 
@@ -1560,6 +1561,7 @@ So that I can see how absences change pacing and how much share a long break cos
 **When** the harness loads
 **Then** `mixed` is active play for a configured session length, an absence of a configured length, repeated
 **And** `longAbsence` is an active session, then three days away, then active again, with lengths held as profile data
+**And** `mixed` claims a returned welcome-back x2 with a scripted band, as `active` does in Story 6.3 (owner decision OD1)
 
 **Given** a `longAbsence` run
 **When** it finishes

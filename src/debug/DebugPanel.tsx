@@ -7,7 +7,8 @@ import type { DebugHooks, Store } from '../runtime/index.ts'
 export const SENTINEL = '__SC_DEBUG_PANEL__'
 
 export type DebugItem = { readonly id: string; readonly name: string }
-type Props = { hooks: DebugHooks; store: Store; items: readonly DebugItem[] }
+// `bands` are the reward band ids, lowest first: the claim's band comes from here until the real mini-game (Epic 9).
+type Props = { hooks: DebugHooks; store: Store; items: readonly DebugItem[]; bands: readonly string[] }
 
 // 44 CSS px high targets (WCAG 2.5.5) that wrap rather than scroll at 320 px (1.4.10).
 const control = {
@@ -43,7 +44,7 @@ export function DebugStrip() {
   )
 }
 
-export function DebugPanel({ hooks, store, items }: Props) {
+export function DebugPanel({ hooks, store, items, bands }: Props) {
   const id = useId()
   const [message, setMessage] = useState('')
   const [used, setUsed] = useState(store.getSnapshot().state.debugUsed)
@@ -56,6 +57,7 @@ export function DebugPanel({ hooks, store, items }: Props) {
   const [cash, setCash] = useState('1e6')
   const [itemId, setItemId] = useState(items[0]?.id ?? '')
   const [level, setLevel] = useState('10')
+  const [band, setBand] = useState(bands[0] ?? '')
 
   useEffect(() => {
     // The value may have changed between render and subscribe.
@@ -89,8 +91,12 @@ export function DebugPanel({ hooks, store, items }: Props) {
         noValidate
         onSubmit={attempt(() => {
           const amount = parseNumber(seconds, 'seconds', secondsField.current?.validity.badInput)
-          hooks.skip(amount, mode)
-          return mode === 'offline' ? `Skipped ${amount} seconds offline.` : `Skipped ${amount} seconds.`
+          const summary = hooks.skip(amount, mode)
+          if (mode !== 'offline') return `Skipped ${amount} seconds.`
+          // The cap clips what is credited, so say so rather than imply the whole skip paid.
+          return summary?.capped
+            ? `Skipped ${amount} seconds offline; the cap credited ${summary.creditedSeconds} seconds.`
+            : `Skipped ${amount} seconds offline.`
         })}
       >
         <fieldset style={{ minWidth: 0 }}>
@@ -198,6 +204,31 @@ export function DebugPanel({ hooks, store, items }: Props) {
             />
             <button type="submit" disabled={itemId === ''} style={control}>
               Set level
+            </button>
+          </div>
+        </fieldset>
+      </form>
+
+      <form
+        noValidate
+        onSubmit={attempt(() => {
+          hooks.claimWelcomeBack(band)
+          return `Claimed the welcome-back x2 with the ${band} band.`
+        })}
+      >
+        <fieldset style={{ minWidth: 0 }}>
+          <legend>Claim welcome-back x2</legend>
+          <div style={row}>
+            <label for={`${id}-b`}>Band</label>
+            <select id={`${id}-b`} value={band} onChange={(e) => setBand(e.currentTarget.value)} style={control}>
+              {bands.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+            <button type="submit" disabled={band === ''} style={control}>
+              Claim
             </button>
           </div>
         </fieldset>

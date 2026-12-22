@@ -124,6 +124,9 @@ describe('derive memo key covers every state field derive reads', () => {
   // Not read by derive: changing any of these must not change what derive returns.
   const NOT_AN_INPUT = [
     'seed',
+    // Story 6.3: a pending offer and a cooldown time; neither feeds income.
+    'welcomeBack',
+    'minigameReadyAt',
     'time',
     'pending',
     'cash',

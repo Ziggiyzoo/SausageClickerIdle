@@ -1,22 +1,13 @@
 import { ZERO, add, fromNumber, mul } from '../big/index.ts'
-import type { Big } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import type { createRival } from '../rival/index.ts'
 import { StateError } from '../state/error.ts'
 import { deepFreeze } from '../state/freeze.ts'
 import { EVENT_BOUNDARY_KINDS, bumpRevision } from '../state/state.ts'
-import type { Derived, DeriveContext, GameState } from '../state/types.ts'
+import type { Derived, DeriveContext, GameState, OfflineSummary } from '../state/types.ts'
+import { createClockGuard } from './guard.ts'
 
-export type OfflineSummary = {
-  readonly awaySeconds: number
-  readonly creditedSeconds: number
-  readonly cashEarned: Big
-  readonly sharesEarned: Big
-  readonly capped: boolean
-  readonly rate: number
-  readonly shareBefore: number
-  readonly shareAfter: number
-}
+export type { OfflineSummary }
 
 const CONTEXT: DeriveContext = { entitlements: new Set() }
 
@@ -27,6 +18,7 @@ export const createSettle = (
   rival: Pick<ReturnType<typeof createRival>, 'share'>,
 ) => {
   const { RIVAL_OFFLINE_RATE } = config.balance
+  const { offersWelcomeBack } = createClockGuard(config)
 
   return (state: GameState, awaySeconds: number): { state: GameState; summary: OfflineSummary } => {
     if (typeof awaySeconds !== 'number' || !Number.isFinite(awaySeconds) || awaySeconds < 0)
@@ -83,6 +75,8 @@ export const createSettle = (
         boundaries: state.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)),
         // Credited seconds count as time held for dominance (A-6); the record is made from `time - heldSince`.
         win: state.win === null ? null : { ...state.win, heldSince },
+        // Time away counts towards the shared mini-game cooldown: its end is a sim time and `time` did not move.
+        minigameReadyAt: state.minigameReadyAt - awaySeconds,
       }),
     )
     const summary: OfflineSummary = deepFreeze({
@@ -95,6 +89,10 @@ export const createSettle = (
       shareBefore,
       shareAfter: rival.share(settled, CONTEXT),
     })
-    return { state: settled, summary }
+    // A later worthwhile absence replaces a claimed record because time away reopens the cooldown.
+    const welcomed = offersWelcomeBack(credited)
+      ? deepFreeze({ ...settled, welcomeBack: { summary, claimed: false, bonus: null } })
+      : settled
+    return { state: welcomed, summary }
   }
 }

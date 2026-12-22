@@ -1,3 +1,46 @@
+## Deferred from: Story 6.3 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-3-welcome-back-summary-and-x2-claim.md`
+  summary: The save load must call `core.normalizeLoaded(state)` on the restored state (it drops an unclaimed welcome-back offer, "unclaimed offer + reload = dropped") and restore `minigameReadyAt` from the payload's `cooldowns`. The function and its tests exist; nothing calls it yet.
+  evidence: Owner decision OD3 (2026-12-22): build the core function now, wire it with the real save load. `serializeState` already writes `minigameReadyAt` and never the record.
+  owner: story 7.2
+- source_spec: same
+  summary: Architecture 9.1 lists `cooldowns` in the payload. The envelope reader (Story 7.1) must carry `minigameReadyAt` (a simulation time, the same frame as `time`; it can be negative, because a settle moves it back by the absence) there and refuse a non-finite one. `core.normalizeLoaded` resets a non-finite value and caps a far-future one as a second line.
+  evidence: Story 6.3 stores the one shared cooldown as `GameState.minigameReadyAt`.
+  owner: story 7.1
+- source_spec: same
+  summary: The reward bands' `minScore` values (0, 25, 50, 75 on a 0 to 100 score) are placeholders, and differ from the GDD's Sausage Catch figures (0, 10, 16, 22). The real table belongs to the game, tuned by playtest.
+  evidence: Owner decision OD5 (2026-12-22): placeholders to confirm; `data/minigames.ts`.
+  owner: epic 9
+- source_spec: same
+  summary: The runtime still offers a welcome-back through `onWelcomeBack` as well as holding the record in `GameState.welcomeBack`. The screen should read the state (it survives a missed listener) and the listener can then go.
+  evidence: Story 6.2 owner-to-confirm 8 left the choice to 6.3; both are kept so no caller changes in this story.
+  owner: epic 10
+- source_spec: same
+  summary: An absence that ends while the shared cooldown still runs makes a fresh offer that `apply` refuses as `cooldown`. The screen must compare `state.minigameReadyAt` with `state.time` to grey the offer or show the wait; no selector exists.
+  evidence: Story 6.3 review (edge-case hunter, blind hunter): the record does not say it is blocked.
+  owner: epic 10
+- source_spec: same
+  summary: A welcome-back record that is never claimed stays in state until a later absence replaces it (Move on keeps it, D16). The screen must dismiss it, which needs an action, because nothing clears it today.
+  evidence: Story 6.3 scope: the screen is Epic 10's; the epic says only that a record is held and that Move on keeps it.
+  owner: epic 10
+- source_spec: same
+  summary: The claim takes its band from the action, and the release build can dispatch it. No UI calls it yet, but Epic 9 must take the band from a finished session only (never from a client choice) before any screen offers the claim, and add a test that the band source is the game.
+  evidence: Story 6.3 review (blind hunter); owner decision OD6: the band comes from tests and the debug panel until then.
+  owner: epic 9
+- source_spec: same
+  summary: The harness has no absences yet, so the `active` claim runs only in tests that start from a returned state (`RunOptions.start`). `mixed` and `longAbsence` must drive real absences and claim, per Story 6.6.
+  evidence: Owner decision OD1 (2026-12-22): the `mixed` part of Story 6.3's harness criterion is met in Story 6.6.
+  owner: story 6.6
+- source_spec: same
+  summary: `settle` moves `minigameReadyAt` back by every absence and nothing clamps it, so it drifts negative without bound; near 1e308 it could reach -Infinity, which serialises as null. Clamp at 0 on settle or on load.
+  evidence: Story 6.3 review finding 14; real exposure nil (the clock guard bounds absences).
+  owner: story 7.2
+- source_spec: same
+  summary: An offer whose `cashEarned` is 0 can be claimed, pays 0 and still starts the shared cooldown. Either `settle` skips the record when `cashEarned` is 0, or the claim refuses it; the owner decides.
+  evidence: Story 6.3 review finding 16 and question 2.
+  owner: epic 9
+
 ## Deferred from: Story 6.2 (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-2-away-detection-hidden-tabs-and-the-clock-guard.md`
@@ -24,6 +67,7 @@
   summary: Three runtime behaviours are not pinned by a unit test: removing `accMs = 0` in `settleAway`; the debug skip passing `lastWake` rather than `lastWake + 1000` to `settleAway`; `pagehide` calling the wake path rather than only stamping. The debug panel's mode wiring is covered by e2e only.
   evidence: Story 6.2 review (finding 10).
   owner: story 6.3
+  resolved: closed by Story 6.3: `src/app/welcomeback.test.ts` pins each (the `accMs` reset, the debug skip's `lastWake`, `pagehide` stepping the carried gap exactly), each seen failing against a mutant. The panel's mode wiring stays e2e-only.
 - source_spec: same
   summary: `dispatch` and the debug changes on a stopped or halted runtime still go through `catchUp`, so a long wall gap is settled offline, which contradicts "a restart drops the stopped gap"; after a failed settle a restart moves `highWater` and drops that absence. Either refuse `dispatch` when the runtime is not running, or record it as a consequence of the spec's assumption 4.
   evidence: Story 6.2 review (finding 12).
@@ -32,6 +76,7 @@
   summary: The debug panel's offline skip message says "Skipped N seconds offline" even when `OFFLINE_CAP_HOURS` clipped the credit. Show the credited seconds, or a "capped" note; needs the skip to return the summary.
   evidence: Story 6.2 review (finding 13, optional).
   owner: story 6.3
+  resolved: closed by Story 6.3: `hooks.skip(seconds, 'offline')` returns the settle's summary and the panel says "Skipped N seconds offline; the cap credited M seconds." when `capped` (`debug-claim.test.ts`, `tests/e2e/debug.spec.ts`). An uncapped skip keeps its old message.
 
 - source_spec: same
   summary: A property test in `src/core/offline/settle.test.ts` (the "never raises share ... (A-1, property)" block near line 199) failed once in a full `make unit` run during the Story 6.2 fixes and passed on eight isolated reruns; the failing counterexample was not captured. `settle.ts` is unchanged by 6.2. Treat as a flake: TEA test review to read it, pin the counterexample and fix the test or the settle.
@@ -47,7 +92,8 @@
 - source_spec: same
   summary: `summary.shareBefore` is measured without a running rival event (so `shareAfter <= shareBefore` holds for any event), which can differ from the share the player last saw. The welcome-back screen should show it as "before you left" knowing that.
   evidence: Raised by the Story 6.1 review; owner-to-confirm 2 in the spec.
-  owner: story 6.3
+  owner: epic 10
+  note: Story 6.3 is the data side only (UX-DR7); the welcome-back screen that shows "before you left" is Epic 10's, so the entry moves there.
 - source_spec: same
   summary: `settleOffline` is not idempotent for an interval: settling the same absence twice credits it twice. The wake-up and load paths must call it once per absence and advance `highWater`.
   evidence: Raised by the Story 6.1 review; the clock guard and wake-up are Story 6.2, the save load is Story 7.2.
@@ -131,7 +177,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-6-platform-ports-and-adapters.md`
   summary: Add a controllable fake `AdProvider` to `platform/memory`.
   evidence: The memory platform has no `ads`, so a test cannot reach the available, rewarded, dismissed or failed paths. Add it with the first story that consumes ads (Epic 6 or 9).
-  owner: epic 6 or epic 9
+  owner: epic 9
+  note: re-owned by Story 6.3 (owner decision OD6, 2026-12-22): Epic 6 claims take a band from tests and the debug panel only, so no fake ad provider is built there.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-6-platform-ports-and-adapters.md`
   summary: Test the default browser-global wiring of the web adapters.
   evidence: Every web test injects its dependencies, so a wrong default (wall clock as monotonic, unbound `requestAnimationFrame`) would pass `make unit`. Story 1.7 is the first caller; add a `globalThis`-stub test or a Playwright check there.
