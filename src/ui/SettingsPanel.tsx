@@ -61,7 +61,6 @@ function Switch({ id, label, hint, checked, onChange }: SwitchProps) {
   )
 }
 
-// Epic 10 arranges this into the Settings tab (Story 7.6).
 export function SettingsPanel({
   settings,
   bulkBuyUnlocked,
@@ -121,7 +120,7 @@ export function SettingsPanel({
       <Switch
         id="setting-sound"
         label="Sound"
-        hint="Sound effects on or off."
+        hint="Sound effects on or off. There are no sounds in this version yet."
         checked={settings.sound}
         onChange={onSound}
       />
@@ -135,7 +134,7 @@ export function SettingsPanel({
       <Switch
         id="setting-keyboard-shortcuts"
         label="Keyboard shortcuts"
-        hint="Digit and letter keys that play the game. They work only while the play area has focus."
+        hint="Digit and letter keys that play the game. They work only while the play area has focus. There are no keyboard shortcuts in this version yet."
         checked={settings.keyboardShortcuts}
         onChange={onKeyboardShortcuts}
       />

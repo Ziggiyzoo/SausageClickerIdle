@@ -16,7 +16,6 @@ export type SettingsControllerDeps = {
 const NOT_SAVED =
   'This setting could not be saved on this device, so it lasts only until you close or reload the page. Storage may be full or blocked.'
 
-// One number shown in each format, so the choice can be seen before it is made.
 const SAMPLE: Big = fromNumber(1_234_567)
 const examples = (): Record<NumberFormat, string> =>
   Object.fromEntries(NUMBER_FORMATS.map((numberFormat) => [numberFormat, format(SAMPLE, { numberFormat })])) as Record<
@@ -35,8 +34,10 @@ export const createSettingsController = ({ store, bulkBuyUnlocked, redraw }: Set
 
   store.subscribe(redraw)
   const change = (patch: Partial<Settings>) => {
-    void store.set(patch).then((stored) => {
-      const next = stored ? null : NOT_SAVED
+    void store.set(patch).then((outcome) => {
+      // A refused value was never written, so it says nothing about storage.
+      if (outcome === 'refused') return
+      const next = outcome === 'stored' ? null : NOT_SAVED
       if (next !== notice) {
         notice = next
         redraw()

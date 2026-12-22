@@ -33,10 +33,12 @@ let reducedSetting = () => false
 // (owner decision OD3e). `drawing` stops the error report from drawing again from inside the failed draw.
 let drawing = false
 let broken = false
-const show = (props: AppProps) => {
+// `build` runs inside the guard, so a screen whose props cannot be made is the plain message too.
+const show = (build: () => AppProps) => {
   if (drawing || broken) return
   drawing = true
   try {
+    const props = build()
     render(
       h(App, {
         ...props,
@@ -52,7 +54,7 @@ const show = (props: AppProps) => {
     problems.record(error)
     const message = document.createElement('p')
     message.setAttribute('role', 'alert')
-    message.textContent = 'Something unexpected went wrong. Reload the page to carry on. Your last saved game is kept.'
+    message.textContent = 'Something unexpected went wrong. Reload the page to carry on.'
     mountPoint.replaceChildren(message)
   } finally {
     drawing = false
@@ -60,12 +62,16 @@ const show = (props: AppProps) => {
 }
 // Safari before 14 has `matchMedia` but a `MediaQueryList` that only has `addListener`.
 if (typeof motionQuery?.addEventListener === 'function') motionQuery.addEventListener('change', () => redraw())
+else if (typeof motionQuery?.addListener === 'function') motionQuery.addListener(() => redraw())
 // An error nobody caught still reaches the player as the plain message, and the diagnostics.
 // An event with no error object is browser noise (a cross-origin "Script error.", a ResizeObserver notice), not ours.
 window.addEventListener('error', (event) => {
   if (event.error !== null && event.error !== undefined) problems.record(event.error)
 })
-window.addEventListener('unhandledrejection', (event) => problems.record(event.reason))
+// A rejection with no reason is noise for the same reason.
+window.addEventListener('unhandledrejection', (event) => {
+  if (event.reason !== null && event.reason !== undefined) problems.record(event.reason)
+})
 
 const core = createCore(config)
 const platform = createWebPlatform()
@@ -140,24 +146,25 @@ function mount(game: BootReady) {
     copy,
     redraw: () => draw(),
   })
-  const draw = () => {
-    const transfer = controller.shellProps()
-    show({
-      diagnostics: diagnostics.props(),
-      ...(notice === null
-        ? {}
-        : {
-            notice: {
-              ...notice,
-              onDismiss: () => {
-                notice = null
-                draw()
+  const draw = () =>
+    show(() => {
+      const transfer = controller.shellProps()
+      return {
+        diagnostics: diagnostics.props(),
+        ...(notice === null
+          ? {}
+          : {
+              notice: {
+                ...notice,
+                onDismiss: () => {
+                  notice = null
+                  draw()
+                },
               },
-            },
-          }),
-      ...(transfer === undefined ? {} : { transfer }),
+            }),
+        ...(transfer === undefined ? {} : { transfer }),
+      }
     })
-  }
   redraw = draw
   draw()
 
@@ -194,7 +201,7 @@ function showFailure(result: BootFailed) {
     redraw: () => draw(),
   })
   const draw = (): void =>
-    show({
+    show(() => ({
       failure: {
         failures: result.failures,
         confirming,
@@ -214,7 +221,7 @@ function showFailure(result: BootFailed) {
         },
         importSlot: h(ImportSave, controller.importProps()),
       },
-    })
+    }))
   redraw = draw
   draw()
 }
@@ -225,7 +232,7 @@ const reportError = (error: unknown) => {
 }
 
 // An invalid config is a boot failure, never a silent default (architecture 6.5). Boot failures are shown by Story 10.1;
-// until then a failed boot is logged.
+// until then a failed boot is logged and, with no screen drawn yet, the page stays blank (Story 10.1).
 // Settings first, so the first draw already has the player's reduced-motion choice. A read that fails gives the defaults.
 readSettings(platform.storage)
   .then((initial) => {

@@ -17,10 +17,8 @@ export type DiagnosticsDeps = {
 
 const MAX_USER_AGENT_CHARS = 300
 
-// The text "Copy diagnostics" gives (architecture 9.4): the game and schema versions, the config hash, the browser's own
-// user-agent string, whether the debug panel was used, the clock marks, the save as the export text, and the recent error
-// messages. Nothing about the player: no settings, no other storage, no address. It is the player's to read before sending,
-// and the interface says it includes the save. Fixed fields from one snapshot, so the save and the marks agree.
+// The text "Copy diagnostics" gives (architecture 9.4). Nothing about the player: no settings, no other storage, no address.
+// Fixed fields from one snapshot, so the save and the marks agree.
 export const createDiagnostics = ({ core, runtime, platform, gameVersion, userAgent, errors }: DiagnosticsDeps) => ({
   text: (): string => {
     const { state, meta } = saveInput({ runtime, platform, gameVersion })
@@ -69,6 +67,9 @@ export const createDiagnosticsController = ({ diagnostics, copy, redraw }: Diagn
           say('The diagnostics could not be prepared. Reload the page and try again.', null)
           return
         }
+        // Emptied first, so the same words after a second press are a change a screen reader announces.
+        notice = null
+        redraw()
         copy(text).then(
           () => say('Copied.', null),
           () => say('Could not copy. Select the text in the box and copy it yourself.', text),

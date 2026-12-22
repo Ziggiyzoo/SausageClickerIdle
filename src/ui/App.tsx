@@ -26,7 +26,6 @@ export type AppProps = {
   readonly settings?: SettingsPanelProps
   readonly diagnostics?: DiagnosticsProps
   readonly problems?: ProblemsProps
-  // True when the setting is on or the device asks for it (`prefers-reduced-motion`); the root carries the class.
   readonly reducedMotion?: boolean
 }
 

@@ -31,7 +31,6 @@ export type BootDeps = {
   // Starts a new game; a loaded save carries its own streams.
   readonly seed: number
   readonly reportError: (error: unknown) => void
-  // Told whether each autosave stored (Story 7.6: the shell's "your game is not being saved" notice).
   readonly onSaveResult?: (stored: boolean) => void
   // Runs before the runtime starts, for what must subscribe first: a loaded game's absence is settled inside `start()`,
   // so a welcome-back listener registered after it would miss the offer.

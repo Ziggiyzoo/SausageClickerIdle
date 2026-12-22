@@ -84,9 +84,21 @@ describe('untrusted stored text falls back to the defaults and never throws (AC 
     ['a flag as text', stored({ sound: 'true' })],
     ['a flag as a number', stored({ reducedMotion: 1 })],
     ['a null flag', stored({ relaxedTiming: null })],
-    ['more than 4,096 characters', stored({ pad: 'x'.repeat(5000) })],
+    ['more than 4,096 characters of whitespace around valid settings', `${stored()}${' '.repeat(5000)}`],
   ]
   it.each(bad)('%s', (_name, text) => {
+    expect(parseSettings(text)).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('accepts valid settings padded with whitespace to just under the size limit', () => {
+    const text = stored()
+    expect(parseSettings(text + ' '.repeat(4096 - text.length))).toEqual(CHOSEN)
+    expect(parseSettings(text + ' '.repeat(4097 - text.length))).toEqual(DEFAULT_SETTINGS)
+  })
+
+  it('refuses otherwise valid settings that carry an own __proto__ key', () => {
+    const text = stored().replace('{', '{"__proto__":{"sound":true},')
+    expect(Object.getOwnPropertyNames(JSON.parse(text))).toContain('__proto__')
     expect(parseSettings(text)).toEqual(DEFAULT_SETTINGS)
   })
 
@@ -138,7 +150,7 @@ describe('the settings store (AC 2)', () => {
 
   it('stores a change at sc:settings, whole and versioned, and only there', async () => {
     const { platform, store } = setup()
-    await expect(store.set({ numberFormat: 'logarithmic', sound: false })).resolves.toBe(true)
+    await expect(store.set({ numberFormat: 'logarithmic', sound: false })).resolves.toBe('stored')
     expect(store.get()).toEqual({ ...DEFAULT_SETTINGS, numberFormat: 'logarithmic', sound: false })
     expect(platform.storage.writeKeys()).toEqual([SETTINGS_KEY])
     expect(JSON.parse(platform.storage.dump()[SETTINGS_KEY]!)).toEqual({
@@ -157,9 +169,9 @@ describe('the settings store (AC 2)', () => {
 
   it('refuses a value outside the schema and changes nothing', async () => {
     const { platform, store } = setup()
-    await expect(store.set({ numberFormat: 'roman' as never })).resolves.toBe(false)
-    await expect(store.set({ buyAmount: 7 as never })).resolves.toBe(false)
-    await expect(store.set({ sound: 'yes' as never })).resolves.toBe(false)
+    await expect(store.set({ numberFormat: 'roman' as never })).resolves.toBe('refused')
+    await expect(store.set({ buyAmount: 7 as never })).resolves.toBe('refused')
+    await expect(store.set({ sound: 'yes' as never })).resolves.toBe('refused')
     expect(store.get()).toEqual(DEFAULT_SETTINGS)
     expect(platform.storage.writeKeys()).toEqual([])
   })
@@ -175,16 +187,16 @@ describe('the settings store (AC 2)', () => {
   it('keeps a change in memory when it cannot be stored, and says it was not stored', async () => {
     const { platform, store } = setup()
     platform.storage.failWrites(new Error('quota'))
-    await expect(store.set({ reducedMotion: true })).resolves.toBe(false)
+    await expect(store.set({ reducedMotion: true })).resolves.toBe('failed')
     expect(store.get().reducedMotion).toBe(true)
   })
 
   it('writes an unchanged value again after a failed write, so memory and storage meet', async () => {
     const { platform, store } = setup()
     platform.storage.failWrites(new Error('quota'))
-    await expect(store.set({ sound: false })).resolves.toBe(false)
+    await expect(store.set({ sound: false })).resolves.toBe('failed')
     platform.storage.failWrites(undefined)
-    await expect(store.set({ sound: false })).resolves.toBe(true)
+    await expect(store.set({ sound: false })).resolves.toBe('stored')
     expect(JSON.parse(platform.storage.dump()[SETTINGS_KEY]!).sound).toBe(false)
   })
 

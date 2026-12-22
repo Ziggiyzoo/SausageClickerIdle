@@ -22,7 +22,7 @@ const play = async (page: Page) => {
 }
 const reducedMotion = (page: Page) => page.getByRole('checkbox', { name: /Reduced motion/ })
 
-test('the settings open with a labelled control for each, and no buy amount until bulk-buy is unlocked', async ({
+test('the settings open with a labeled control for each, and no buy amount until bulk-buy is unlocked', async ({
   page,
 }) => {
   await play(page)
@@ -172,19 +172,28 @@ test('a game that cannot be saved says so, and stops saying so when a save store
   await expect(alert).toHaveCount(0)
 })
 
-test('an unhandled promise rejection is recorded and shown the same way, and browser noise is not', async ({
+test('browser noise raises no alert: an error event without an error object, and a rejection without a reason', async ({
   page,
-  context,
 }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
   await play(page)
+  // The sentinel listener is added after the app's own, so its event arrives after the app has handled the rejection.
+  const handled = page.evaluate(
+    () =>
+      new Promise<void>((resolve) => window.addEventListener('unhandledrejection', () => resolve(), { once: true })),
+  )
   await page.evaluate(() => {
     window.dispatchEvent(
       new ErrorEvent('error', { message: 'ResizeObserver loop completed with undelivered notifications.' }),
     )
+    void Promise.reject(undefined)
   })
-  await page.waitForTimeout(200)
+  await handled
   await expect(page.getByRole('alert')).toHaveCount(0)
+})
+
+test('an unhandled promise rejection is recorded and shown the same way', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await play(page)
   await page.evaluate(() => {
     void Promise.reject(new Error('rejected-detail-9'))
   })

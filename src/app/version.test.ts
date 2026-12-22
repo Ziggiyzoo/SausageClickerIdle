@@ -2,6 +2,8 @@
 // there is one number to change and a test that fails when the two differ.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { tinyConfig } from '../core/config/fixture.ts'
+import { createCore } from '../core/index.ts'
 import { GAME_VERSION } from './version.ts'
 
 describe('GAME_VERSION', () => {
@@ -14,6 +16,9 @@ describe('GAME_VERSION', () => {
   })
 
   it('is one the save envelope accepts', () => {
-    expect(GAME_VERSION).toMatch(/^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/)
+    const core = createCore(tinyConfig())
+    const state = core.initialState(1)
+    const text = core.save.encode(state, { gameVersion: GAME_VERSION, savedAt: 1, highWater: 1 })
+    expect(core.save.decode(text).meta.gameVersion).toBe(GAME_VERSION)
   })
 })

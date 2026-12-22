@@ -72,6 +72,57 @@ describe('an unexpected error', () => {
     expect(kept).not.toMatch(/example\.test|private|\/home\//)
   })
 
+  it('keeps no path, e-mail address or scheme-less host from a message', () => {
+    const { problems } = setup()
+    for (const message of [
+      'Cannot load C:\\Users\\Jo\\x.js',
+      'Cannot load /home/jo/x.ts',
+      'Mail a@b.c about it',
+      'Cannot reach www.example.test now',
+      'Cannot open data:text/plain,secret and blob:null/abc',
+      'Mail to mailto:jo@example.test',
+    ]) {
+      problems.record(new Error(message))
+    }
+    const kept = problems.errors().join('\n')
+    expect(kept).not.toMatch(/Jo\\|jo\/|\/home|a@b|www\.|example\.test|secret|blob:null|mailto:jo/)
+    expect(kept).toContain('Cannot load')
+  })
+
+  it('drops the message of a SyntaxError, which can quote text the player pasted', () => {
+    const { problems } = setup()
+    try {
+      JSON.parse('{"my diary": pasted text')
+    } catch (error) {
+      problems.record(error)
+    }
+    const kept = problems.errors().join('\n')
+    expect(kept).toContain('SyntaxError')
+    expect(kept).not.toMatch(/diary|pasted/)
+  })
+
+  it('bounds the work for a very long message', () => {
+    const { problems } = setup()
+    const started = Date.now()
+    problems.record(new Error('a.'.repeat(50_000)))
+    problems.record(new Error('a.a.a.'.repeat(100_000)))
+    expect(Date.now() - started).toBeLessThan(250)
+    expect(problems.errors()[0]!.length).toBeLessThanOrEqual(MAX_ERROR_CHARS)
+  })
+
+  it('redraws only when what the player sees changes', () => {
+    const { problems, redraw } = setup()
+    problems.record(new Error('same'))
+    redraw.mockClear()
+    problems.record(new Error('same'))
+    problems.record(new Error('same'))
+    expect(redraw).not.toHaveBeenCalled()
+    problems.props().onDismiss()
+    redraw.mockClear()
+    problems.record(new Error('same'))
+    expect(redraw).toHaveBeenCalledTimes(1)
+  })
+
   it('does not fill the log with the same message again and again', () => {
     const { problems } = setup()
     for (let i = 0; i < 5; i++) problems.record(new Error('same'))

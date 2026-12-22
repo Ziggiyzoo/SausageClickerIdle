@@ -13,8 +13,9 @@ export function Diagnostics({ shown, notice, onCopy }: DiagnosticsProps) {
     <section aria-labelledby="diagnostics-heading">
       <h2 id="diagnostics-heading">Diagnostics</h2>
       <p>
-        Copy diagnostics gives a text that includes your save, the game version and any recent errors. It holds nothing
-        else about you. Share it only with someone who is helping you with a problem.
+        Copy diagnostics gives a text that includes your save, the game and browser version, and recent errors. Web
+        addresses, file paths and e-mail addresses are taken out of the errors, but the text is not checked for anything
+        else. Share it only with someone who is helping you with a problem.
       </p>
       <button type="button" onClick={onCopy} style={buttonStyle}>
         Copy diagnostics

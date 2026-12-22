@@ -46,7 +46,8 @@ export type AutosaveDeps = {
   readonly store: SaveStore
   readonly platform: Pick<Platform, 'clock' | 'timers'>
   readonly reportError: (error: unknown) => void
-  // Told after each autosave trigger that wrote: true when every key stored. Lets the shell show, and then clear, a notice.
+  // Told after each autosave trigger that tried to write: true when the current save stored (a failed backup alone still
+  // says true), false when it did not. Lets the shell show, and then clear, a notice.
   readonly onResult?: (stored: boolean) => void
 }
 
@@ -82,8 +83,12 @@ export const createAutosave = ({ runtime, core, store, platform, reportError, on
     saveNow(reason).then(
       (outcome) => {
         if (outcome === undefined) return
-        // Only a backup that failed leaves the game saved: the notice is about the game, the error report about every key.
-        tell(outcome.ok || (outcome.failedKeys.length > 0 && !outcome.failedKeys.includes(SAVE_KEYS.current)))
+        // No failed key means nothing was attempted (a forced save with the runtime stopped): that is not a storage failure,
+        // so the notice stays as it was. Only a backup that failed leaves the game saved: the notice is about the game,
+        // the error report about every key.
+        if (outcome.ok || outcome.failedKeys.length > 0) {
+          tell(outcome.ok || !outcome.failedKeys.includes(SAVE_KEYS.current))
+        }
         if (!outcome.ok) reportError(new SaveWriteError(outcome.failedKeys))
       },
       (error: unknown) => {

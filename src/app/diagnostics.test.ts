@@ -7,6 +7,7 @@ import { SCHEMA_VERSION, createCore } from '../core/index.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
 import { createRuntime } from '../runtime/index.ts'
 import { createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
+import { createProblems } from './problems.ts'
 import { DEFAULT_SETTINGS, SETTINGS_KEY, serializeSettings } from './settings.ts'
 
 const core = createCore(tinyConfig())
@@ -31,7 +32,7 @@ const setup = (errors: readonly string[] = []) => {
 const parsed = (text: string) => JSON.parse(text) as Record<string, unknown>
 
 describe('the diagnostics text (AC 5)', () => {
-  it('holds exactly the nine fields', () => {
+  it('holds exactly the nine fields: the eight of architecture 9.4 and the recent errors', () => {
     const { diagnostics } = setup()
     expect(Object.keys(parsed(diagnostics.text())).sort()).toEqual(
       [
@@ -81,15 +82,24 @@ describe('the diagnostics text (AC 5)', () => {
     expect(parsed(diagnostics.text()).errors).toEqual(['Error: kaboom'])
   })
 
-  it('holds no personal data: no settings, no storage keys, no URL, no clock zone', () => {
+  it('holds no personal data: no settings, no storage keys, no URL, no clock zone', async () => {
     const { diagnostics, platform } = setup()
-    void platform.storage.write(SETTINGS_KEY, serializeSettings({ ...DEFAULT_SETTINGS, numberFormat: 'logarithmic' }))
+    await platform.storage.write(SETTINGS_KEY, serializeSettings({ ...DEFAULT_SETTINGS, numberFormat: 'logarithmic' }))
     const text = diagnostics.text()
     expect(text).not.toContain('logarithmic')
     expect(text).not.toContain('numberFormat')
     expect(text).not.toContain('sc:settings')
     expect(text).not.toMatch(/https?:\/\//)
     expect(text).not.toMatch(/timezone|locale|language/i)
+  })
+
+  it('holds errors scrubbed of addresses, paths and e-mail addresses when fed from the real log', () => {
+    const problems = createProblems({ redraw: vi.fn() })
+    problems.record(new Error('Failed https://example.test/a?name=jo at /home/jo/x.ts for jo@example.test'))
+    const { diagnostics } = setup(problems.errors())
+    const text = diagnostics.text()
+    expect(text).toContain('Failed')
+    expect(text).not.toMatch(/example\.test|\/home\/jo|name=jo/)
   })
 
   it('bounds the user agent', () => {
@@ -139,6 +149,33 @@ describe('the Copy diagnostics button (AC 5)', () => {
     await flush()
     expect(controller.props().notice).toMatch(/could not copy/i)
     expect(controller.props().shown).toBe('{"gameVersion":"0.1.0"}')
+  })
+
+  it('clears the hand-copy text once a later copy works', async () => {
+    const copy = vi.fn().mockRejectedValueOnce(new Error('denied')).mockResolvedValueOnce(undefined)
+    const { controller } = build(copy)
+    controller.props().onCopy()
+    await flush()
+    expect(controller.props().shown).not.toBeNull()
+    controller.props().onCopy()
+    await flush()
+    expect(controller.props().shown).toBeNull()
+    expect(controller.props().notice).toBe('Copied.')
+  })
+
+  it('empties the notice when pressed again, so the same words are announced a second time', async () => {
+    const { controller, redraw } = build(() => Promise.resolve())
+    controller.props().onCopy()
+    await flush()
+    redraw.mockClear()
+    let noticeAtFirstRedraw: string | null | undefined
+    redraw.mockImplementationOnce(() => {
+      noticeAtFirstRedraw = controller.props().notice
+    })
+    controller.props().onCopy()
+    expect(noticeAtFirstRedraw).toBeNull()
+    await flush()
+    expect(controller.props().notice).toBe('Copied.')
   })
 
   it('says it could not be prepared when the text cannot be made', async () => {

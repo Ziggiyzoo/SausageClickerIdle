@@ -47,8 +47,8 @@ const fromStored = (value: v.InferOutput<typeof Stored>): Settings => ({
 })
 
 // Strict on read (ASVS 14.3.3: this text is client-side storage and may be anything). The own property names are checked
-// first because the schema library's unknown-key test walks the prototype chain, which would let `__proto__` or
-// `constructor` through.
+// before the schema as defense in depth: the schema's strict object refuses an unknown key too, but this check does not
+// depend on how that library walks a prototype chain.
 export const parseSettings = (text: string | null): Settings => {
   if (text === null || text.length > MAX_STORED_CHARS) return DEFAULT_SETTINGS
   let raw: unknown
@@ -86,11 +86,13 @@ export const timeScale = (settings: Settings, balance: { readonly RELAXED_TIME_S
 // Bulk-buy is unlocked by an Epic 8 achievement that does not exist yet, so nothing can unlock it (owner decision OD3c).
 export const bulkBuyUnlocked = (): boolean => false
 
+export type SetOutcome = 'stored' | 'refused' | 'failed'
+
 export type SettingsStore = {
   get(): Settings
-  // Resolves true when the settings are stored. False when the change was refused (not a setting, or a value outside the
-  // schema: nothing changes) or could not be stored (the in-memory settings do change, for this visit).
-  set(patch: Partial<Settings>): Promise<boolean>
+  // 'stored' when the settings are stored; 'refused' for a value outside the schema (nothing changes); 'failed' when the
+  // write did not succeed (the in-memory settings do change, for this visit).
+  set(patch: Partial<Settings>): Promise<SetOutcome>
   subscribe(listener: () => void): () => void
   timeScale(): number
   // The multiplier Relaxed timing applies, whether or not it is on: the settings screen says how much it adds.
@@ -129,10 +131,10 @@ export const createSettingsStore = ({ storage, initial, balance, reportError }: 
       const next: Record<string, unknown> = { ...current }
       for (const field of FIELDS) if (Object.hasOwn(patch, field)) next[field] = patch[field]
       const checked = v.safeParse(Stored, { version: SETTINGS_VERSION, ...next })
-      if (!checked.success) return false
+      if (!checked.success) return 'refused'
       const settings = fromStored(checked.output)
       const unchanged = FIELDS.every((field) => settings[field] === current[field])
-      if (unchanged && !unsaved) return true
+      if (unchanged && !unsaved) return 'stored'
       current = settings
       if (!unchanged) notify()
       const text = serializeSettings(settings)
@@ -141,10 +143,10 @@ export const createSettingsStore = ({ storage, initial, balance, reportError }: 
       try {
         await stored
         unsaved = false
-        return true
+        return 'stored'
       } catch {
         unsaved = true
-        return false
+        return 'failed'
       }
     },
     subscribe: (listener) => {

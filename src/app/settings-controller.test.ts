@@ -87,3 +87,13 @@ describe('changing a setting (AC 2)', () => {
     expect(controller.props().notice).toBeNull()
   })
 })
+
+describe('a refused value', () => {
+  it('does not say storage is full or blocked', async () => {
+    const { store, controller } = setup()
+    vi.spyOn(store, 'set').mockResolvedValue('refused')
+    controller.props().onSound(false)
+    await flush()
+    expect(controller.props().notice).toBeNull()
+  })
+})

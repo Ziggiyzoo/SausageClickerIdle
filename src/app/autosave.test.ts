@@ -266,6 +266,52 @@ describe('a save that is not stored (Story 7.6)', () => {
     expect(onResult).not.toHaveBeenCalledWith(false)
   })
 
+  describe('with the runtime stopped', () => {
+    const stopped = () => {
+      const platform = createMemoryPlatform()
+      platform.clock.setWall(T0)
+      const reportError = vi.fn()
+      const onResult = vi.fn()
+      let checkpoint: (c: never) => void = () => undefined
+      const runtime = {
+        getSaveInput: () => ({ state: {} }),
+        isRunning: () => false,
+        onCheckpoint: (listener: (c: never) => void) => {
+          checkpoint = listener
+          return () => undefined
+        },
+        onEvents: () => () => undefined,
+      }
+      const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion: '0.1.0' })
+      const autosave = createAutosave({
+        runtime: runtime as never,
+        core: { apply: () => ({}) as never },
+        store,
+        platform,
+        reportError,
+        onResult,
+      })
+      autosave.start()
+      return { reportError, onResult, fire: (c: object) => checkpoint(c as never) }
+    }
+
+    it('does not say storage failed for a forced save that was never attempted, but still reports it', async () => {
+      const { reportError, onResult, fire } = stopped()
+      fire({ reason: 'action', action: { type: 'moveOn' } })
+      await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
+      expect((reportError.mock.calls[0]![0] as SaveWriteError).failedKeys).toEqual([])
+      expect(onResult).not.toHaveBeenCalled()
+    })
+
+    it('says nothing and reports nothing for a save that is not forced', async () => {
+      const { reportError, onResult, fire } = stopped()
+      fire({ reason: 'hidden' })
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(onResult).not.toHaveBeenCalled()
+      expect(reportError).not.toHaveBeenCalled()
+    })
+  })
+
   it('reports a listener that throws, and still reports the failed save', async () => {
     const { platform, reportError, tick } = await withResult()
     const boom = new Error('listener')
@@ -288,7 +334,7 @@ describe('a save that is not stored (Story 7.6)', () => {
     expect(new SaveWriteError([]).message).toMatch(/not running/)
   })
 
-  it('says true for an ordinary save, and nothing for a trigger that wrote nothing', async () => {
+  it('says true for an ordinary save', async () => {
     const { platform, onResult, tick } = await withResult()
     tick(AUTOSAVE_INTERVAL_MS)
     platform.timers.fire()
