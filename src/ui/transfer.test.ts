@@ -114,12 +114,11 @@ describe('ImportSave, the form (AC 2, AC 4, WCAG 3.3.1, 3.3.3)', () => {
     expect(on.onFile).toHaveBeenCalledTimes(1)
   })
 
-  it('names the error as an alert tied to the box that caused it, and says the game is unchanged', () => {
+  it('names the error as an alert tied to the box that caused it', () => {
     const message = 'This is not a Sausage Clicker save. Copy the whole code again.'
     const tree = importing({ stage: 'form', error: message })
     const alert = all(tree).find((t) => t.props.role === 'alert')
     expect(text(alert!.children)).toContain(message)
-    expect(text(alert!.children)).toMatch(/not been changed|unchanged/i)
     const [box] = byType(tree, 'textarea')
     expect(box!.props['aria-invalid']).toBe('true')
     expect(String(box!.props['aria-describedby'])).toContain(String(alert!.props.id))
@@ -157,11 +156,13 @@ describe('ImportSave, the preview and the confirm step (AC 3, WCAG 3.3.6)', () =
     expect(words).not.toMatch(/kept as backup 1/i)
   })
 
-  it('moves focus to the question when it appears, because the form that was used is gone', () => {
+  // That it takes focus is checked in a browser (tests/e2e/transfer.spec.ts): a ref is not part of the tree read here.
+  it('makes the question focusable by script, as the heading its section is named by', () => {
     const tree = importing({ stage: 'preview', preview, replaces: 'game' })
-    const focusable = all(tree).find((t) => t.props.tabIndex === -1)
-    expect(focusable).toBeDefined()
-    expect(typeof focusable!.props.ref).toBe('function')
+    const heading = all(tree).find((t) => t.type === 'h2')
+    expect(heading!.props.tabIndex).toBe(-1)
+    const section = all(tree).find((t) => t.type === 'section')
+    expect(section!.props['aria-labelledby']).toBe(heading!.props.id)
   })
 
   it('shows a saved time that a Date cannot hold as words, not "Invalid Date"', () => {

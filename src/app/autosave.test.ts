@@ -338,7 +338,7 @@ describe('before Move on, import and a migration (AC 1, AC 4)', () => {
     const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion: '0.1.0' })
     await store.load()
     const autosave = createAutosave({ runtime, core, store, platform, reportError: vi.fn() })
-    await autosave.saveNow('migration')
+    await autosave.saveNow('import')
     expect(core.save.decode(platform.storage.dump()[SAVE_KEYS.current]!).meta.highWater).toBe(T0)
   })
 })

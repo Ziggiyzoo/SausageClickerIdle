@@ -14,10 +14,12 @@ export type BootReady = {
   readonly restoredFrom: { readonly backup: 1 | 2 | 3; readonly savedAt: number } | null
 }
 // Every key that is present failed to load. Nothing runs and nothing is written until the player chooses: the damaged
-// keys stay in storage (architecture 9.2). `startNewGame` is that choice; Story 7.4 adds import.
+// keys stay in storage (architecture 9.2). `startNewGame` is that choice, and importing a save (Story 7.4) is the other: it
+// writes through `store`, which has loaded and so knows what each key holds.
 export type BootFailed = {
   readonly status: 'failed'
   readonly failures: readonly SlotFailure[]
+  readonly store: SaveStore
   startNewGame(): BootReady
 }
 export type BootResult = BootReady | BootFailed
@@ -73,7 +75,7 @@ export const bootGame = async ({
   if (result.kind === 'failed') {
     // A second activation of the button must not start a second game on the same keys.
     let started: BootReady | undefined
-    return { status: 'failed', failures: result.failures, startNewGame: () => (started ??= launch(null, null)) }
+    return { status: 'failed', failures: result.failures, store, startNewGame: () => (started ??= launch(null, null)) }
   }
   if (result.kind === 'empty') return launch(null, null)
   const { state, meta } = result.loaded

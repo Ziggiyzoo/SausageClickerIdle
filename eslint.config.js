@@ -121,6 +121,27 @@ export default tseslint.config(
           selector: "Property[key.name='dangerouslySetInnerHTML']",
           message: 'dangerouslySetInnerHTML is banned (ASVS V1).',
         },
+        // Imported data is untrusted (ASVS 1.5.2, 2.2.1, 5.2.1): it is never merged into a live object, never given a
+        // prototype, and never written into the page as markup. Build a new object field by field from checked values.
+        {
+          selector: "CallExpression[callee.object.name='Object'][callee.property.name='assign']",
+          message:
+            'Object.assign is banned (ASVS 1.5.2): copy checked fields into a new object, never merge parsed data.',
+        },
+        {
+          selector: "CallExpression[callee.object.name='Object'][callee.property.value='assign']",
+          message:
+            'Object.assign is banned (ASVS 1.5.2): copy checked fields into a new object, never merge parsed data.',
+        },
+        {
+          selector:
+            "MemberExpression[property.name='__proto__'], Property[key.name='__proto__'], Property[key.value='__proto__']",
+          message: '__proto__ is banned (ASVS 1.5.2): it is how a parsed save would pollute a prototype.',
+        },
+        {
+          selector: "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/]",
+          message: 'document.write is banned (ASVS V1): render through Preact.',
+        },
         { selector: 'TSEnumDeclaration', message: 'Enums are not erasable: use a const object (src/AGENTS.md).' },
       ],
     },

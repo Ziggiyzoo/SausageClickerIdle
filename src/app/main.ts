@@ -6,8 +6,11 @@ import { config } from '../data/index.ts'
 import { createWebPlatform } from '../platform/index.ts'
 import { App } from '../ui/App.tsx'
 import type { AppProps } from '../ui/App.tsx'
+import { ImportSave } from '../ui/ImportSave.tsx'
 import { bootGame } from './boot.ts'
-import type { BootReady } from './boot.ts'
+import type { BootFailed, BootReady } from './boot.ts'
+import { commitToFailed, commitToGame, createExport, prepareImport } from './transfer.ts'
+import { createTransferController } from './transfer-controller.ts'
 import { GAME_VERSION } from './version.ts'
 
 const root = document.getElementById('app')
@@ -16,7 +19,28 @@ const mountPoint = root
 
 const show = (props: AppProps) => render(h(App, props), mountPoint)
 
-function mount({ runtime, autosave, restoredFrom }: BootReady) {
+const core = createCore(config)
+const platform = createWebPlatform()
+
+// The file goes through a link that the page clicks, so no markup is built from it.
+const download = (name: string, content: string) => {
+  const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 0)
+}
+// `async` so that a missing clipboard (an insecure page) rejects instead of throwing out of the button's handler.
+const copy = async (text: string) => navigator.clipboard.writeText(text)
+// The imported game is stored; a reload boots it through the ordinary load path (offline settling, welcome back, debug
+// panel), which a second boot in this page would have to repeat.
+const reload = () => window.location.reload()
+
+function mount(game: BootReady) {
+  const { runtime, autosave } = game
   // Without this a hot reload leaves the old runtime's frame loop, timer and lifecycle listeners running.
   import.meta.hot?.dispose(() => {
     autosave.stop()
@@ -42,12 +66,35 @@ function mount({ runtime, autosave, restoredFrom }: BootReady) {
     })
   }
 
-  // The runtime is not wired to the rest of the UI yet (Epic 10); only the restore notice shows.
-  const draw = (notice: BootReady['restoredFrom']) =>
+  // The runtime is not wired to the rest of the UI yet (Epic 10); only the restore notice and save export and import show.
+  let notice = game.restoredFrom
+  const controller = createTransferController({
+    prepare: (text) => prepareImport(core, config, text),
+    commit: (prepared) => commitToGame(game, prepared, platform),
+    replaces: 'game',
+    exporter: createExport({ core, runtime, platform, gameVersion: GAME_VERSION }),
+    readFile: (file) => file.text(),
+    copy,
+    download,
+    reload,
+    redraw: () => draw(),
+  })
+  const draw = () =>
     show({
-      ...(notice === null ? {} : { notice: { ...notice, onDismiss: () => draw(null) } }),
+      ...(notice === null
+        ? {}
+        : {
+            notice: {
+              ...notice,
+              onDismiss: () => {
+                notice = null
+                draw()
+              },
+            },
+          }),
+      ...(controller.shellProps() === undefined ? {} : { transfer: controller.shellProps()! }),
     })
-  draw(restoredFrom)
+  draw()
 
   // A release build has __DEBUG__ false, so this branch and the whole of src/debug are dropped.
   if (__DEBUG__ && runtime.debugHooks) {
@@ -68,29 +115,50 @@ function mount({ runtime, autosave, restoredFrom }: BootReady) {
   }
 }
 
+// Every key failed: the player starts a new game or imports a save (Story 7.4, owner decision OD3a).
+function showFailure(result: BootFailed) {
+  let confirming = false
+  const controller = createTransferController({
+    prepare: (text) => prepareImport(core, config, text),
+    commit: (prepared) => commitToFailed(result, prepared, platform),
+    replaces: 'saves',
+    readFile: (file) => file.text(),
+    copy,
+    download,
+    reload,
+    redraw: () => draw(),
+  })
+  const draw = (): void =>
+    show({
+      failure: {
+        failures: result.failures,
+        confirming,
+        onAskNewGame: () => {
+          confirming = true
+          draw()
+        },
+        onCancel: () => {
+          confirming = false
+          draw()
+        },
+        onNewGame: () => mount(result.startNewGame()),
+        importSlot: h(ImportSave, controller.importProps()),
+      },
+    })
+  draw()
+}
+
 // An invalid config is a boot failure, never a silent default (architecture 6.5). Boot failures are shown by Story 10.1;
 // until then a failed boot is logged.
 bootGame({
-  core: createCore(config),
-  platform: createWebPlatform(),
+  core,
+  platform,
   gameVersion: GAME_VERSION,
   seed: Date.now() >>> 0,
   reportError: (error) => console.error(error),
 })
   .then((result) => {
     if (result.status === 'ready') mount(result)
-    else {
-      const draw = (confirming: boolean): void =>
-        show({
-          failure: {
-            failures: result.failures,
-            confirming,
-            onAskNewGame: () => draw(true),
-            onCancel: () => draw(false),
-            onNewGame: () => mount(result.startNewGame()),
-          },
-        })
-      draw(false)
-    }
+    else showFailure(result)
   })
   .catch((error: unknown) => console.error(error))

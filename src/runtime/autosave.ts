@@ -6,9 +6,10 @@ import type { SaveStore, WriteOutcome } from './save-store.ts'
 // Every 30 s (architecture 9.2). A constant here, not a balance key (owner decision OD1).
 export const AUTOSAVE_INTERVAL_MS = 30_000
 
-// Why a save is written. `moveOn`, `import` and `migration` are the forced rotations of architecture 9.2.
-export type SaveReason = 'timer' | 'hidden' | 'pagehide' | 'moveOn' | 'afterMoveOn' | 'import' | 'migration'
-const FORCED: readonly SaveReason[] = ['moveOn', 'import', 'migration']
+// Why a save is written. `moveOn` and `import` are the forced rotations of architecture 9.2. A migration is not one: it runs
+// on load before any runtime exists, so `store.load()` writes its backup (Story 7.3).
+export type SaveReason = 'timer' | 'hidden' | 'pagehide' | 'moveOn' | 'afterMoveOn' | 'import'
+const FORCED: readonly SaveReason[] = ['moveOn', 'import']
 
 export type Autosave = {
   // Call it before `runtime.start()`: the runtime discards events raised while nobody listens and keeps no buffer
@@ -18,7 +19,7 @@ export type Autosave = {
   // A forced reason also moves the new save into backup 1 and shifts the older backups. A runtime that is not running
   // (halted or stopped) must not overwrite a good save: a forced reason then resolves `{ ok: false, failedKeys: [] }`
   // so a caller cannot read it as stored, and any other reason resolves with nothing. Rejects for a state that cannot
-  // be written. Stories 7.3 and 7.4 call it before a migration and before an import commits.
+  // be written. Story 7.4 calls it with `import` before an import commits.
   saveNow(reason: SaveReason): Promise<WriteOutcome | undefined>
 }
 

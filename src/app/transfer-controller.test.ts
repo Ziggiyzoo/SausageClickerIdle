@@ -1,0 +1,193 @@
+// Story 7.4: the state behind the export and import controls, with fake dependencies and no DOM. What each button does,
+// in the order a player presses them (AC 1, AC 3, AC 4, AC 6; WCAG 3.3.1, 3.3.3, 3.3.6).
+import { describe, expect, it, vi } from 'vitest'
+import type { CommitResult, PrepareResult, PreparedImport } from './transfer.ts'
+import { createTransferController } from './transfer-controller.ts'
+
+const prepared = {
+  preview: { dimension: 1, region: 'R', location: 'L', savedAt: 5, gameVersion: '0.1.0' },
+} as PreparedImport
+
+const setup = (
+  over: {
+    prepare?: (text: string) => PrepareResult
+    commit?: (p: PreparedImport) => Promise<CommitResult>
+    replaces?: 'game' | 'saves'
+    exporter?: boolean
+    copy?: (text: string) => Promise<void>
+    readFile?: (file: File) => Promise<string>
+  } = {},
+) => {
+  const deps = {
+    prepare: vi.fn(over.prepare ?? ((): PrepareResult => ({ ok: true, prepared }))),
+    commit: vi.fn(over.commit ?? (() => Promise.resolve<CommitResult>({ ok: true }))),
+    replaces: over.replaces ?? ('game' as const),
+    exporter:
+      over.exporter === false
+        ? undefined
+        : {
+            text: vi.fn(() => 'SC1:abc'),
+            file: vi.fn(() => ({ name: 'sausage-clicker-2026-12-22.json', content: '{}' })),
+          },
+    readFile: vi.fn(over.readFile ?? (() => Promise.resolve('file text'))),
+    copy: vi.fn(over.copy ?? (() => Promise.resolve())),
+    download: vi.fn(),
+    reload: vi.fn(),
+    redraw: vi.fn(),
+  }
+  return { deps, controller: createTransferController(deps) }
+}
+const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+describe('export', () => {
+  it('shows the text only when asked, and downloads the file by its name', () => {
+    const { controller, deps } = setup()
+    expect(controller.exportProps()!.exported).toBeNull()
+    controller.exportProps()!.onShow()
+    expect(controller.exportProps()!.exported).toBe('SC1:abc')
+    expect(deps.redraw).toHaveBeenCalled()
+    controller.exportProps()!.onDownload()
+    expect(deps.download).toHaveBeenCalledWith('sausage-clicker-2026-12-22.json', '{}')
+  })
+
+  it('says whether the copy worked, and what to do when it did not', async () => {
+    const ok = setup()
+    ok.controller.exportProps()!.onShow()
+    ok.controller.exportProps()!.onCopy()
+    await flush()
+    expect(ok.deps.copy).toHaveBeenCalledWith('SC1:abc')
+    expect(ok.controller.exportProps()!.notice).toMatch(/copied/i)
+
+    const bad = setup({ copy: () => Promise.reject(new Error('denied')) })
+    bad.controller.exportProps()!.onShow()
+    bad.controller.exportProps()!.onCopy()
+    await flush()
+    expect(bad.controller.exportProps()!.notice).toMatch(/could not copy.*select/i)
+  })
+
+  it('has no export when there is no running game', () => {
+    expect(setup({ exporter: false }).controller.exportProps()).toBeUndefined()
+  })
+})
+
+describe('import', () => {
+  it('a valid save goes to the preview, with what it replaces, and nothing is committed', () => {
+    const { controller, deps } = setup({ replaces: 'saves' })
+    controller.importProps().onCheck('SC1:abc')
+    expect(deps.prepare).toHaveBeenCalledWith('SC1:abc')
+    expect(controller.importProps().view).toEqual({ stage: 'preview', preview: prepared.preview, replaces: 'saves' })
+    expect(deps.commit).not.toHaveBeenCalled()
+  })
+
+  it('an invalid save shows its message in the form and commits nothing', () => {
+    const { controller, deps } = setup({
+      prepare: () => ({ ok: false, message: 'Bad. Your game has not been changed.' }),
+    })
+    controller.importProps().onCheck('x')
+    expect(controller.importProps().view).toEqual({ stage: 'form', error: 'Bad. Your game has not been changed.' })
+    expect(deps.commit).not.toHaveBeenCalled()
+  })
+
+  it('cancel goes back to an empty form', () => {
+    const { controller } = setup()
+    controller.importProps().onCheck('x')
+    controller.importProps().onCancel()
+    expect(controller.importProps().view).toEqual({ stage: 'form', error: null })
+  })
+
+  it('confirm commits what was previewed, once, and reloads when it worked', async () => {
+    const { controller, deps } = setup()
+    controller.importProps().onCheck('x')
+    controller.importProps().onConfirm()
+    controller.importProps().onConfirm()
+    expect(controller.importProps().view).toEqual({ stage: 'working' })
+    await flush()
+    expect(deps.commit).toHaveBeenCalledTimes(1)
+    expect(deps.commit).toHaveBeenCalledWith(prepared)
+    expect(deps.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('confirm with nothing previewed does nothing', async () => {
+    const { controller, deps } = setup()
+    controller.importProps().onConfirm()
+    await flush()
+    expect(deps.commit).not.toHaveBeenCalled()
+  })
+
+  it('a backup that failed leaves the game running and the form with the reason', async () => {
+    const message = 'A copy of your game could not be stored.'
+    const { controller, deps } = setup({
+      commit: () => Promise.resolve({ ok: false, stage: 'backup', retired: false, message }),
+    })
+    controller.importProps().onCheck('x')
+    controller.importProps().onConfirm()
+    await flush()
+    expect(controller.importProps().view).toEqual({ stage: 'form', error: message })
+    expect(deps.reload).not.toHaveBeenCalled()
+  })
+
+  it('a write that failed after the game was stopped offers only the reload', async () => {
+    const message = 'Could not be stored. Reload the page.'
+    const { controller, deps } = setup({
+      commit: () => Promise.resolve({ ok: false, stage: 'write', retired: true, message }),
+    })
+    controller.importProps().onCheck('x')
+    controller.importProps().onConfirm()
+    await flush()
+    expect(controller.importProps().view).toEqual({ stage: 'stopped', message })
+    expect(deps.reload).not.toHaveBeenCalled()
+    controller.importProps().onReload()
+    expect(deps.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('a write that failed with no game to stop returns to the form', async () => {
+    const message = 'Could not be stored.'
+    const { controller } = setup({
+      commit: () => Promise.resolve({ ok: false, stage: 'write', retired: false, message }),
+    })
+    controller.importProps().onCheck('x')
+    controller.importProps().onConfirm()
+    await flush()
+    expect(controller.importProps().view).toEqual({ stage: 'form', error: message })
+  })
+
+  it('a commit that throws is reported plainly, with no internals', async () => {
+    const { controller } = setup({ commit: () => Promise.reject(new Error('secret at x.ts:1:2')) })
+    controller.importProps().onCheck('x')
+    controller.importProps().onConfirm()
+    await flush()
+    const view = controller.importProps().view
+    expect(view.stage).toBe('stopped')
+    expect(JSON.stringify(view)).not.toMatch(/secret|x\.ts/)
+  })
+})
+
+describe('import from a file', () => {
+  it('checks the text of the file like pasted text', async () => {
+    const { controller, deps } = setup()
+    controller.importProps().onFile({ size: 10 } as File)
+    await flush()
+    expect(deps.prepare).toHaveBeenCalledWith('file text')
+    expect(controller.importProps().view.stage).toBe('preview')
+  })
+
+  it('refuses a file far over the limit without reading it', async () => {
+    const { controller, deps } = setup()
+    controller.importProps().onFile({ size: 5 * 1024 * 1024 } as File)
+    await flush()
+    expect(deps.readFile).not.toHaveBeenCalled()
+    const view = controller.importProps().view
+    expect(view).toMatchObject({ stage: 'form' })
+    expect((view as { error: string }).error).toMatch(/1,048,576/)
+  })
+
+  it('says so when a file cannot be read', async () => {
+    const { controller } = setup({ readFile: () => Promise.reject(new Error('io')) })
+    controller.importProps().onFile({ size: 10 } as File)
+    await flush()
+    expect(controller.importProps().view).toMatchObject({
+      stage: 'form',
+      error: expect.stringMatching(/could not be read/i),
+    })
+  })
+})

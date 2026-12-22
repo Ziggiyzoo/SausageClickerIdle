@@ -87,7 +87,11 @@ const BANNED_EVERYWHERE: [name: string, file: string, code: string][] = [
   ['Object.assign', 'src/app/a.ts', 'export const f = (a: object, b: object) => Object.assign(a, b)'],
   ['Object.assign', 'src/core/a.ts', 'export const f = (b: object) => Object.assign({}, b)'],
   ['Object.assign', 'src/ui/a.ts', 'export const f = (a: object, b: object) => { Object["assign"](a, b) }'],
-  ['__proto__', 'src/app/a.ts', 'export const f = (a: object, v: object) => { (a as { __proto__: object }).__proto__ = v }'],
+  [
+    '__proto__',
+    'src/app/a.ts',
+    'export const f = (a: object, v: object) => { (a as { __proto__: object }).__proto__ = v }',
+  ],
   ['__proto__', 'src/app/a.ts', 'export const o = { __proto__: { admin: true } }'],
   ['document.write', 'src/ui/a.ts', 'export const f = () => document.write("x")'],
   ['document.write', 'src/ui/a.ts', 'export const f = () => document.writeln("x")'],
