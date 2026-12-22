@@ -2,7 +2,8 @@ import type { Lifecycle } from '../../core/ports/index.ts'
 
 export type FakeLifecycle = Lifecycle & { hide(): void; show(): void; pageHide(): void }
 
-export const createFakeLifecycle = (): FakeLifecycle => {
+export const createFakeLifecycle = ({ hidden = false }: { hidden?: boolean } = {}): FakeLifecycle => {
+  let isHidden = hidden
   const sets = { hidden: new Set<() => void>(), visible: new Set<() => void>(), pageHide: new Set<() => void>() }
   const subscribe = (set: Set<() => void>, cb: () => void) => {
     // Wrapped so subscribing one function twice gives two independent subscriptions.
@@ -28,8 +29,15 @@ export const createFakeLifecycle = (): FakeLifecycle => {
     onHidden: (cb) => subscribe(sets.hidden, cb),
     onVisible: (cb) => subscribe(sets.visible, cb),
     onPageHide: (cb) => subscribe(sets.pageHide, cb),
-    hide: () => fire(sets.hidden),
-    show: () => fire(sets.visible),
+    isHidden: () => isHidden,
+    hide: () => {
+      isHidden = true
+      fire(sets.hidden)
+    },
+    show: () => {
+      isHidden = false
+      fire(sets.visible)
+    },
     pageHide: () => fire(sets.pageHide),
   }
 }

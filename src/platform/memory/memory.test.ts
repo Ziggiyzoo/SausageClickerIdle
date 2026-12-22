@@ -74,6 +74,19 @@ describe('fake lifecycle', () => {
     lifecycle.hide()
     expect(hidden).toHaveBeenCalledTimes(1)
   })
+
+  it('reports whether the page is hidden: visible at first, then as hide and show last left it', () => {
+    const lifecycle = createFakeLifecycle()
+    expect(lifecycle.isHidden()).toBe(false)
+    lifecycle.hide()
+    expect(lifecycle.isHidden()).toBe(true)
+    lifecycle.show()
+    expect(lifecycle.isHidden()).toBe(false)
+  })
+
+  it('can start hidden, as a tab opened in the background does', () => {
+    expect(createFakeLifecycle({ hidden: true }).isHidden()).toBe(true)
+  })
 })
 
 describe('manual frame scheduler', () => {

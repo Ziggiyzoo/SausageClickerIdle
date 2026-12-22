@@ -33,6 +33,9 @@ const BALANCE_SPEC = {
   MAX_STEPS_PER_FRAME: count,
   PUBLISH_MS: count,
   BACKGROUND_MAX_GAP_SECONDS: count,
+  // Wake-up and clock guard (architecture 7.2, 8.3)
+  WELCOME_BACK_MIN_SECONDS: nonNeg,
+  CLOCK_JUMP_MAX_DAYS: positive,
   MAX_BOUNDARIES_PER_STEP: count,
   // Clicks and items
   CLICK_CAP: positive,

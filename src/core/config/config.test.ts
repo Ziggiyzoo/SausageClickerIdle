@@ -196,6 +196,9 @@ describe('range classes', () => {
     ['MAX_BOUNDARIES_PER_STEP', 1.5],
     ['PUBLISH_MS', -1],
     ['BACKGROUND_MAX_GAP_SECONDS', 0],
+    ['WELCOME_BACK_MIN_SECONDS', -1],
+    ['CLOCK_JUMP_MAX_DAYS', 0],
+    ['CLOCK_JUMP_MAX_DAYS', -365],
     ['CLICK_CAP', 0],
     ['CLICK_BURST', 0.5],
     ['COUNTER_STRENGTH_BASE', 0],
@@ -548,7 +551,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('8d7cc9066be00222')
+    expect(configHash(tinyConfig())).toBe('16272298f2eb898f')
   })
 
   it('changes when any value changes', () => {
