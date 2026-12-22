@@ -17,6 +17,15 @@
   evidence: Story 7.2 acceptance criterion 1 ("Move on, import or a migration is about to run"); only Move on exists today.
   owner: story 7.3
 
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
+  summary: `LoadFailed` and `RestoredNotice` need a screen-reader and keyboard pass: `role="alert"` is on the whole section (a heading, a list and a button), `role="status"` is mounted with its content (a live region announces reliably when it already exists and its text changes), and focus is not moved after Dismiss or Start a new game (the focused button leaves the page). Epic 10 arranges the screens, so decide there.
+  evidence: Story 7.2 review (Blind Hunter); only tree-shape and role tests exist, which cannot check announcement or focus.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
+  summary: `GAME_VERSION` (`src/app/version.ts`) is a literal `'0.1.0'` that nothing ties to a release; the `gameVersion` in every envelope and in the diagnostics will go stale at the first release.
+  evidence: Story 7.2 review (Blind Hunter); `package.json` has no `version` and no build define exists.
+  owner: story 7.6
+
 ## Deferred from: Story 7.1 (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
@@ -103,9 +112,10 @@
   summary: A boost saved before a band-fraction change is dropped on load, because `normalizeLoaded` keeps it only when its fraction equals the band's own. Rebuilding the fraction from the band id would keep it.
   evidence: Story 6.4 review finding 14.
   owner: story 7.3
+  note: re-owned from story 7.2 (Story 7.2, 2026-12-22): a band-fraction retune is a retune of a saved value, so it follows the policy of the Story 7.1 retune entry (a retune ships a migration, architecture 9.3); rebuilding the fraction from the band id is one option for that migration. Nothing in the autosave or load wiring depends on it.
 
 ## Deferred from: Story 6.3 (2026-12-22)
-  note: re-owned from story 7.2 (Story 7.2, 2026-12-22): a band-fraction retune is a retune of a saved value, so it follows the policy of the Story 7.1 retune entry (a retune ships a migration, architecture 9.3); rebuilding the fraction from the band id is one option for that migration. Nothing in the autosave or load wiring depends on it.
+
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-3-welcome-back-summary-and-x2-claim.md`
   summary: The save load must call `core.normalizeLoaded(state)` on the restored state (it drops an unclaimed welcome-back offer, "unclaimed offer + reload = dropped") and restore `minigameReadyAt` from the payload's `cooldowns`. The function and its tests exist; nothing calls it yet.
   evidence: Owner decision OD3 (2026-12-22): build the core function now, wire it with the real save load. `serializeState` already writes `minigameReadyAt` and never the record.
@@ -322,9 +332,10 @@
 - bfcache restore signal (`pageshow`) and `persist` retry after denial, if the shell needs them. `pageshow` is still open after the Epic 2 retro fixes.
   owner: epic 10
   note: re-owned from epic 7 (Story 7.1, 2026-12-22): `pageshow` and the `persist` retry are storage and lifecycle wiring, which Story 7.2 builds.
+  note: re-owned from story 7.2 (Story 7.2, 2026-12-22): not needed yet. After a bfcache restore the runtime's next wake-up reads the wall gap since the `highWater` stamped at `pagehide` and settles it, so no `pageshow` signal is required; a `persist` retry matters only once the shell can tell the player that storage may be cleared, which is a shell screen.
 
 ## From Story 1.7
-  note: re-owned from story 7.2 (Story 7.2, 2026-12-22): not needed yet. After a bfcache restore the runtime's next wake-up reads the wall gap since the `highWater` stamped at `pagehide` and settles it, so no `pageshow` signal is required; a `persist` retry matters only once the shell can tell the player that storage may be cleared, which is a shell screen.
+
 - Resolved here: the outbox is drained by the runtime (`onEvents`); the Vite-bundle check of `core/big` runs through the Playwright shell test; frame time is ignored in favour of `Clock.monotonicNow`; the default web wiring is exercised by the shell test in a real browser.
 - Still open from 1.6: memory storage failure hooks for `read` and `remove` (Epic 7); `pageshow` bfcache signal.
   resolved: duplicate of the two Story 1.6 second-review bullets above, which carry the owners (agent/fix/epic-4-decisions, 2026-12-21).
@@ -641,7 +652,6 @@ Recorded 2026-12-16, from the owner.
   summary: `activeHeld` and `longRun` still do not run in CI (`CI_SIM.profiles` is `idle,active,baseline`).
   evidence: Which profiles CI runs is the owner's call; the region run now costs about 0.3 s a profile and seed, so adding them is cheap.
   resolved: `activeHeld` runs in CI since this change; `longRun` has no targets of its own and stays out (agent/fix/epic-4-owner-answers, 2026-12-18)
-
 
 ## Deferred from: code review of spec-4-4-region-1-progression-and-end-of-slice (2026-12-18)
 
@@ -1071,9 +1081,10 @@ Recorded 2026-12-16, from the owner.
   summary: `derive` checks the boost fraction only when its memo misses, and a pre-6.4 save whose `beforeYouGo` is undefined (not null) reaches it as a `TypeError`, not a `StateError`. The loader must treat a missing `beforeYouGo` as no boost; add it to the Story 7.2 `normalizeLoaded` entry above.
   evidence: Post-epic 6 review finding 12; `derive.ts` fraction check.
   owner: story 7.2
+  resolved: The Story 7.1 payload schema requires `beforeYouGo` to be `null` or a strict object and refuses a save that lacks it, so `undefined` never reaches `derive` from a load; `src/core/save/save.test.ts` (missing fields are refused). (Story 7.2, 2026-12-22)
 
 ## Deferred from: fix/long-absence-departure (2026-12-22)
-  resolved: The Story 7.1 payload schema requires `beforeYouGo` to be `null` or a strict object and refuses a save that lacks it, so `undefined` never reaches `derive` from a load; `src/core/save/save.test.ts` (missing fields are refused). (Story 7.2, 2026-12-22)
+
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-long-absence-departure.md`
   summary: If `endTime` or the 14 day cap is reached before the first win, a `longAbsence` run passes with no absence and no fault (`src/sim/run.ts`, near the cap check). Only nightly seeds 1 to 5 are guarded, by test; a changed economy or other seeds are not.
   evidence: Review of the fix PR, finding 10.

@@ -233,6 +233,51 @@ describe('a storage failure (failure paths)', () => {
   })
 })
 
+describe('writes after a failure and from a throwing adapter (review)', () => {
+  it('an urgent write (hidden, pagehide) is stored before it returns even when an earlier write failed', async () => {
+    const { storage, store } = await setup()
+    await save(store, 100, 0)
+    storage.failAfter(0)
+    await save(store, 101, 30_000)
+    storage.failAfter(undefined)
+    void store.write(stateWith(102), { savedAt: T0 + 60_000, highWater: T0, urgent: true })
+    expect(slots(storage).current).toBe(102)
+  })
+
+  it('a write that is not urgent reads the keys first after a failure, so it lands a moment later', async () => {
+    const { storage, store } = await setup()
+    await save(store, 100, 0)
+    storage.failAfter(0)
+    await save(store, 101, 30_000)
+    storage.failAfter(undefined)
+    const pending = save(store, 102, 60_000)
+    expect(slots(storage).current).toBe(100)
+    await pending
+    expect(slots(storage).current).toBe(102)
+  })
+
+  it('an adapter that throws instead of rejecting is reported as a failed key, and the picture is marked stale', async () => {
+    const storage = createMemoryStorage()
+    let throwing = false
+    const wrapped = {
+      ...storage,
+      write: (key: string, value: string) => {
+        if (throwing) throw new Error('sync failure')
+        return storage.write(key, value)
+      },
+    }
+    const store = createSaveStore({ storage: wrapped, save: core.save, gameVersion: '0.1.0' })
+    await store.load()
+    await save(store, 100, 0)
+    throwing = true
+    const outcome = await save(store, 101, 30_000)
+    expect(outcome).toEqual({ ok: false, failedKeys: expect.arrayContaining([SAVE_KEYS.current]) })
+    throwing = false
+    await save(store, 102, 12 * MINUTE)
+    expect(slots(storage).current).toBe(102)
+  })
+})
+
 describe('loading (AC 5, AC 6, AC 7)', () => {
   it('finds nothing on a first visit', async () => {
     const { store } = await setup()
@@ -326,7 +371,7 @@ describe('loading (AC 5, AC 6, AC 7)', () => {
     expect(result.failures[0]!.message).toContain('99')
   })
 
-  it('reports a key that cannot be read as a storage failure, and still tries the others', async () => {
+  it('stops at a current that cannot be read instead of restoring an older backup over it (review: transient read error)', async () => {
     const { storage, store } = await setup()
     await save(store, 100, 0)
     await save(store, 101, 30_000)
@@ -335,7 +380,9 @@ describe('loading (AC 5, AC 6, AC 7)', () => {
       read: (key: string) => (key === SAVE_KEYS.current ? Promise.reject(new Error('locked')) : storage.read(key)),
     }
     const result = await createSaveStore({ storage: flaky, save: core.save, gameVersion: '0.1.0' }).load()
-    expect(result.kind === 'loaded' && result.restoredFrom).toBe(1)
+    expect(result.kind).toBe('failed')
+    if (result.kind === 'failed')
+      expect(result.failures).toEqual([expect.objectContaining({ slot: 'current', code: 'storage' })])
   })
 
   it('fails, rather than starting a new game, when every key throws on read', async () => {

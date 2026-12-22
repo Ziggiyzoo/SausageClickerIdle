@@ -54,6 +54,22 @@ describe('first visit', () => {
   })
 })
 
+describe('boot order (OD2)', () => {
+  it('arms the autosave before the runtime starts, so nothing the start raises goes to nobody', async () => {
+    const platform = platformAt()
+    let armed = -1
+    let running = true
+    await ready(platform, {
+      beforeStart: (runtime: BootReady['runtime']) => {
+        armed = platform.timers.pending()
+        running = runtime.isRunning()
+      },
+    })
+    expect(running).toBe(false)
+    expect(armed).toBe(1)
+  })
+})
+
 describe('a saved game', () => {
   it('loads the state and settles the gap since the save once, then moves highWater on', async () => {
     const platform = platformAt()
@@ -207,6 +223,15 @@ describe('all keys fail (AC 6)', () => {
     expect(platform.storage.dump()[SAVE_KEYS.current]).toBe('garbage')
     platform.lifecycle.pageHide()
     expect(() => core.save.decode(platform.storage.dump()[SAVE_KEYS.current]!)).not.toThrow()
+  })
+
+  it('starts one game however many times the choice is made', async () => {
+    const platform = await damaged()
+    const result = await boot(platform)
+    if (result.status !== 'failed') throw new Error('expected a failure')
+    const first = result.startNewGame()
+    expect(result.startNewGame()).toBe(first)
+    expect(platform.timers.pending()).toBe(1)
   })
 
   it('treats storage that cannot be read as a failure, not as a new game', async () => {

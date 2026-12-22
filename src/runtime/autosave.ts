@@ -42,6 +42,7 @@ export const createAutosave = ({ runtime, core, store, platform, reportError }: 
       savedAt,
       highWater: input.highWater ?? savedAt,
       force: FORCED.includes(reason),
+      urgent: reason === 'hidden' || reason === 'pagehide',
     })
   }
 

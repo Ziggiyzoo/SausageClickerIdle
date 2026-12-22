@@ -70,8 +70,11 @@ export const bootGame = async ({
     return { status: 'ready', runtime, autosave, store, newGame: start === null, restoredFrom }
   }
 
-  if (result.kind === 'failed')
-    return { status: 'failed', failures: result.failures, startNewGame: () => launch(null, null) }
+  if (result.kind === 'failed') {
+    // A second activation of the button must not start a second game on the same keys.
+    let started: BootReady | undefined
+    return { status: 'failed', failures: result.failures, startNewGame: () => (started ??= launch(null, null)) }
+  }
   if (result.kind === 'empty') return launch(null, null)
   const { state, meta } = result.loaded
   return launch(

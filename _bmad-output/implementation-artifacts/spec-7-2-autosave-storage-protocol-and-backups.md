@@ -43,13 +43,13 @@ context: []
 
 ## Code Map
 
-- `src/core/save/index.ts` -- `core.save.encode`/`decode`, `SaveError`; reused, not changed. `src/core/index.ts` -- `normalizeLoaded` (called by `decode`); gains `minigameReadyAt` floor at 0. `src/core/offline/settle.ts` -- clamps `minigameReadyAt` at 0.
+- `src/core/save/index.ts` -- `core.save.encode`/`decode`, `SaveError`; reused, not changed. `src/core/index.ts` -- `normalizeLoaded` (called by `decode`), not changed. `src/core/offline/settle.ts` -- floors `minigameReadyAt` at 0.
 - `src/runtime/runtime.ts` -- `createRuntime`: gains `onCheckpoint` (hidden, pagehide, before an action), `getSaveInput`, `isRunning`, debug `resetHighWater`; `steppedSinceAnchorMs` is folded into the saved `highWater`.
 - New `src/runtime/save-store.ts` (keys, plan, write, load), `src/runtime/autosave.ts` (triggers), tests under `src/app/` (they need `platform/memory`).
-- `src/platform/memory/storage.ts` -- `failAfter(n)`, `failReads`, `failRemoves`, `writeCount`.
+- `src/platform/memory/storage.ts` -- `failAfter(n)`, `failReads`, `failRemoves`, `writeKeys`.
 - New `src/app/boot.ts`, `src/app/main.ts` -- load, runtime, autosave, screens. New `src/ui/LoadFailed.tsx`, `src/ui/RestoredNotice.tsx`, `src/ui/App.tsx`.
 - `src/debug/DebugPanel.tsx`, `tests/e2e/debug.spec.ts` -- Reset highWater enabled.
-- `deferred-work.md` (18 entries owned here), architecture 7.2 and 9.2 "As built", `epics.md` (OD3a, OD2 notes), `sprint-status.yaml`.
+- `deferred-work.md` (18 entries owned here), architecture 9.2 "As built", `epics.md` (OD3a, OD2 notes), `sprint-status.yaml`.
 
 ## Tasks & Acceptance
 
@@ -64,7 +64,7 @@ context: []
 - Autosave on 30 s, hidden, `pagehide`, and before Move on, import, migration -- `autosave.test.ts`.
 - Keys, shift before `current`, crash after each write leaves a valid slot -- `save-store.test.ts`, `crash.test.ts`.
 - Rotation spacing and forced rotation -- `save-store.test.ts`.
-- Backup fallback and notice; all-fail screen and no overwrite; newer version refused -- `boot.test.ts`, `load-failed.test.ts`, e2e.
+- Backup fallback and notice; all-fail screen and no overwrite; newer version refused -- `boot.test.ts`, `src/ui/screens.test.ts`, `tests/e2e/saves.spec.ts`.
 - In-memory storage, fake clock, no browser -- every one of the above.
 
 ## Implementation Notes
@@ -83,6 +83,31 @@ context: []
 ## Spec Change Log
 
 ## Review Triage Log
+
+Three reviewers ran (Blind Hunter, Edge Case Hunter, Verification Gap; general-purpose, sonnet, high). Verdict, then route.
+
+| # | Finding | Verdict | Evidence and route |
+|---|---|---|---|
+| E1, B6 | `startNewGame` run twice starts two games on one store | medium | Real (double activation). patch: idempotent, test added. |
+| E3, B3 | After a failed write the next `hidden`/`pagehide` save waits on an async re-read | medium | Real: `write` chained `readAll().then(issue)`. patch: `urgent` writes skip the re-read; test fails without it. |
+| E5, B4 | A transient read error on `current` falls back to a backup that the next autosave then writes over it | medium | Real data-loss path. patch: a key that cannot be read ends the search (failure screen), test fails without it; my earlier test asserting the fall-back replaced. |
+| E4 | An adapter whose `write` throws synchronously leaves the picture unchecked | low | Port returns a promise; the guard is four lines and the case reaches `write`'s catch otherwise. patch, test added. |
+| B1, V2 | `resolved`/`note` lines landed under section headings in `deferred-work.md` | medium | Real, from my split script. patch: moved to their entries, blank lines restored. |
+| B5 | New-game copy says "damaged save" for a newer-version or unreadable save | low | Real wording. patch: "replaces the saves listed here the next time the game saves". |
+| V1 | Boot order (autosave before start) not verified through `bootGame` | low | Real gap. patch: `beforeStart` test asserts the timer is armed and the runtime not running. |
+| E2, B8 | Half-started runtime leaks when `start` throws | false | `runtime.start` reads both clocks before subscribing or scheduling (test "a wall clock that throws in start() leaves nothing running"); `beforeStart` throws before `start`. |
+| E6 | `core.apply` could throw in the Move on pre-check | false | A refused Move on returns the same state (architecture 4.2; tested "does not save for a Move on the core refuses"); a throw there is reported by the checkpoint and `apply` would throw next. |
+| E7 | The timer chain ends if a tick finds the runtime not running | low | Known and recorded (deferred entry, `owner: epic 10`). carried |
+| E8, E9 | `main.ts` swallows a failed `startNewGame` or failed boot | low | Boot failure and fatal-error routing stay with Story 10.1 (OD3e). defer, no new entry |
+| E10, E11, E12, B2, V3 | Spec Code Map names `core/index.ts`, `writeCount`, `load-failed.test.ts`, architecture 7.2 | low | Agent-owned Code Map text corrected; the build notes already said the floor is in `settleOffline`. |
+| B7 | `role="alert"` on a whole section, no focus management, status region announced on mount | medium (unverified) | Real accessibility question that needs a screen reader. defer: `owner: epic 10`, PR checklist entry. |
+| B9 | Forced saves bypass the 10 minute spacing | false | The criterion makes forced rotations unconditional ("forced rotations happen before a migration, an import and any Move on"). |
+| B10 | Move on check relies on `apply` returning the same object when refused | low | Core contract (architecture 4.2) and the refused-Move-on test pins it. |
+| B11 | `GAME_VERSION` is a literal | low | Informational field. defer: `owner: story 7.6`. |
+| B12 | A full decode on every save | low | A save is a few kilobytes (architecture 9.4); rejected as a guard adding complexity. |
+| B13 | The e2e negative check uses a fixed 500 ms wait | low | No write can be observed except by waiting; the unit test (`boot.test.ts`, no writes through timers and lifecycle) is the exact check. |
+| B14 | No player-visible signal for a failing save | medium | Already recorded, `owner: story 7.6` (new entry). carried |
+| V4 | Golden report unchanged not confirmed | false | `make integration` ran green and the golden comparison in `make unit` passed; no file under `tests/fixtures` or `reports` changed. |
 
 ## Verification
 

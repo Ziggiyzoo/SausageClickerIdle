@@ -30,7 +30,10 @@ export function LoadFailed({ failures, onNewGame, importSlot }: LoadFailedProps)
           ))}
         </ul>
       ) : null}
-      <p>Starting a new game replaces the damaged save. Until you choose, nothing is written over it.</p>
+      <p>
+        Starting a new game replaces the saves listed here the next time the game saves. Until you choose, nothing is
+        written over them.
+      </p>
       <button type="button" onClick={onNewGame} style={{ minHeight: '44px', minWidth: '44px', font: 'inherit' }}>
         Start a new game
       </button>

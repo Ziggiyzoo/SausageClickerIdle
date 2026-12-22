@@ -42,6 +42,10 @@ export type WriteMeta = {
   // A rotation the caller wants before a migration, an import or a Move on: the new save goes to backup 1 as well as to
   // current, and the older backups shift down.
   readonly force?: boolean
+  // For `hidden` and `pagehide`: write at once from what the store believes is stored, even after a failed write. The
+  // re-read that a failure calls for is asynchronous and the page may be gone before it ends. What is written is a whole
+  // valid envelope either way, so only which backups survive can differ.
+  readonly urgent?: boolean
 }
 export type WriteOutcome = { readonly ok: boolean; readonly failedKeys: readonly string[] }
 
@@ -86,6 +90,8 @@ export const createSaveStore = ({
   // Set when a write was rejected: the picture above may be wrong, so the next save reads the keys first.
   let stale = false
   let reading: Promise<void> | null = null
+  // Counts the writes issued, so a re-read that began before one is not allowed to overwrite the picture it updated.
+  let issued = 0
 
   // Reads all four keys. A key that rejects is a failure of that key, so a flaky store never looks like an empty one.
   const readAll = (): Promise<Read[]> =>
@@ -127,8 +133,9 @@ export const createSaveStore = ({
       }
       if (r.failure === null) continue
       failures.push(r.failure)
-      // A save from a newer build stops the search: an older backup would silently throw that progress away.
-      if (r.failure.code === 'newer-version') return { kind: 'failed', failures }
+      // A save from a newer build stops the search: an older backup would silently throw that progress away. So does a key
+      // that could not be read: it may be sound, and the next save would write an older backup over it.
+      if (r.failure.code === 'newer-version' || r.failure.code === 'storage') return { kind: 'failed', failures }
     }
     return read.some((r) => r.present) ? { kind: 'failed', failures } : { kind: 'empty' }
   }
@@ -165,12 +172,20 @@ export const createSaveStore = ({
     // Each write is a whole valid envelope to one key and the backups go first, so however far this gets, a load finds a
     // valid current or backup. Not awaited in turn: a pagehide handler cannot wait, and a store that has stored a write
     // before it returns (architecture 5.2) keeps the order.
-    const results = writes.map(([key, value]) =>
-      storage.write(key, value).then(
+    issued++
+    const results = writes.map(([key, value]) => {
+      // The port returns a promise, but an adapter that throws instead must not leave the picture above unchecked.
+      let pending: Promise<void>
+      try {
+        pending = storage.write(key, value)
+      } catch (error) {
+        pending = Promise.reject(error instanceof Error ? error : new Error(String(error)))
+      }
+      return pending.then(
         () => null,
         () => key,
-      ),
-    )
+      )
+    })
     return Promise.all(results).then((failed) => {
       const failedKeys = failed.filter((k): k is string => k !== null)
       if (failedKeys.length > 0) stale = true
@@ -181,9 +196,12 @@ export const createSaveStore = ({
   const write = (state: GameState, meta: WriteMeta): Promise<WriteOutcome> => {
     if (!loaded) return Promise.reject(new Error('The save store must load before it writes.'))
     try {
+      if (meta.urgent === true) return issue(state, meta)
       if (stale && reading === null) {
+        const before = issued
         reading = readAll()
           .then((read) => {
+            if (issued !== before) return
             slots = read.map((r) => r.slot)
             stale = false
           })
