@@ -1,4 +1,19 @@
 
+## Deferred from: Story 6.1 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-1-offline-settle-in-closed-form.md`
+  summary: `settleOffline` derives with an empty entitlement set, like `step` and `checkWin`. When an entitlement changes income, the offline rate or the cap, the settle must take the live set.
+  evidence: Raised by the Story 6.1 review; no entitlement affects those figures yet.
+  owner: story 6.5
+- source_spec: same
+  summary: `summary.shareBefore` is measured without a running rival event (so `shareAfter <= shareBefore` holds for any event), which can differ from the share the player last saw. The welcome-back screen should show it as "before you left" knowing that.
+  evidence: Raised by the Story 6.1 review; owner-to-confirm 2 in the spec.
+  owner: story 6.3
+- source_spec: same
+  summary: `settleOffline` is not idempotent for an interval: settling the same absence twice credits it twice. The wake-up and load paths must call it once per absence and advance `highWater`.
+  evidence: Raised by the Story 6.1 review; the clock guard and wake-up are Story 6.2, the save load is Story 7.2.
+  owner: story 6.2
+
 ## Deferred from: code review of spec-1-1-project-scaffold (2026-12-12)
 
 - Resolved: the `AGENTS.md` Project commands row no longer mentions a database.

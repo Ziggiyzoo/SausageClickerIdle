@@ -11,11 +11,11 @@ import { createShares } from './shares.ts'
 import { createSignatures } from './signature.ts'
 import type { Derived, DeriveContext, GameState } from './types.ts'
 
+const SECONDS_PER_HOUR = 3600
+
 // Values other systems fold into derived figures. `counterStrength` is a multiplier for the state,
 // neutral 1; `createCore` supplies Sharper Tongs through it (Story 4.6's hook). It is memoised with
 // the rest, so whatever it reads must bump the revision (a Franchise purchase does).
-export const SECONDS_PER_HOUR = 3600
-
 export type DeriveHooks = { readonly counterStrength?: (state: GameState) => number }
 
 // Memoised on the revision counter, as the architecture says. The owned map's identity is part

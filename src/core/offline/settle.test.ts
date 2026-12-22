@@ -70,7 +70,7 @@ const near = (a: number, b: number, rel = 1e-9): void => {
 const gain = (after: GameState, before: GameState, key: 'cash' | 'shares' | 'sharesEarned'): number =>
   toNumber(sub(after[key], before[key]))
 
-describe('settleOffline credit (Story 6.1, AC 1)', () => {
+describe('settleOffline credit (Story 6.1)', () => {
   it('credits Cash by income x offlineRate x credited, dividends counted in income', () => {
     const s = playing()
     const d = core.derive(s, ctx)
@@ -138,7 +138,7 @@ describe('settleOffline credit (Story 6.1, AC 1)', () => {
   })
 })
 
-describe('settleOffline equivalence with step (Story 6.1, AC 2 and 7)', () => {
+describe('settleOffline equivalence with step (Story 6.1)', () => {
   // Purchases off and attention off: `step` with no boundaries is the same game, at full rate and with the rival's
   // growth scaled. Cash is compared over the credited seconds and scaled by the offline rate.
   const compare = (s: GameState, away: number): void => {
@@ -178,7 +178,7 @@ describe('settleOffline equivalence with step (Story 6.1, AC 2 and 7)', () => {
   })
 })
 
-describe('settleOffline rival and share (Story 6.1, AC 2 and 3)', () => {
+describe('settleOffline rival and share (Story 6.1)', () => {
   it('advances the rival by RIVAL_OFFLINE_RATE x the whole absence, capped or not', () => {
     const s = playing({ arrivedAt: 100 })
     const away = CAP_SECONDS * 2
@@ -222,7 +222,7 @@ describe('settleOffline rival and share (Story 6.1, AC 2 and 3)', () => {
   })
 })
 
-describe('settleOffline does nothing else (Story 6.1, AC 4)', () => {
+describe('settleOffline does nothing else (Story 6.1)', () => {
   it('runs no win check: a share above the threshold that was never checked does not win', () => {
     const s = playing({ owned: { 'bun-tray': 100_000 }, conquered: [] })
     expect(core.rival.share(s, ctx)).toBeGreaterThanOrEqual(config.balance.WIN_THRESHOLD)
@@ -280,7 +280,7 @@ describe('settleOffline does nothing else (Story 6.1, AC 4)', () => {
   })
 })
 
-describe('settleOffline timed effects (Story 6.1, AC 5)', () => {
+describe('settleOffline timed effects (Story 6.1)', () => {
   it('applies a yours event as (duration, multiplier) then 1, and agrees with step', () => {
     const s = withEvent(playing(), yoursEvent({ endsAt: 430, multiplier: 0.5 }))
     const base = toNumber(core.derive(deepFreeze({ ...s, activeEvent: null }), ctx).incomePerSecond)
@@ -304,10 +304,20 @@ describe('settleOffline timed effects (Story 6.1, AC 5)', () => {
     near(gain(state, s, 'cash'), base * OFFLINE_RATE * 36 * 0.5)
   })
 
-  it('credits an event that ended before the settle at the plain rate, and one with no time left too', () => {
+  it('credits an event with no time left, or already past its end, at the plain rate', () => {
     const base = toNumber(core.derive(playing(), ctx).incomePerSecond)
-    const over = withEvent(playing(), yoursEvent({ startedAt: 300, endsAt: 400 }))
-    near(gain(core.settleOffline(over, 100).state, over, 'cash'), base * OFFLINE_RATE * 100)
+    for (const endsAt of [400, 350]) {
+      const over = withEvent(playing(), yoursEvent({ startedAt: 300, endsAt }))
+      near(gain(core.settleOffline(over, 100).state, over, 'cash'), base * OFFLINE_RATE * 100)
+    }
+  })
+
+  it('leaves the next step with attention on to start a fresh event chain', () => {
+    const s = withEvent(playing({ attention: true }), yoursEvent())
+    const { state } = core.settleOffline(s, 100)
+    expect(state.boundaries).toEqual([])
+    const next = core.step(state, 1, createRng(7))
+    expect(next.boundaries.map((b) => b.kind)).toEqual(['eventStart'])
   })
 
   it('a rival event changes no Cash and is dropped; share reads the curve alone', () => {
@@ -337,7 +347,7 @@ describe('settleOffline timed effects (Story 6.1, AC 5)', () => {
   })
 })
 
-describe('settleOffline summary (Story 6.1, AC 6)', () => {
+describe('settleOffline summary (Story 6.1)', () => {
   it('carries the eight fields, and the Big ones decode', () => {
     const s = playing()
     const { summary } = core.settleOffline(s, 4321)
@@ -369,6 +379,13 @@ describe('settleOffline summary (Story 6.1, AC 6)', () => {
     expect(state.revision).toBeGreaterThan(s.revision)
   })
 
+  it('a zero absence is a no-op even with an event running', () => {
+    const s = withEvent(playing({ attention: true }), yoursEvent())
+    const { state, summary } = core.settleOffline(s, 0)
+    expect(state).toBe(s)
+    expect(summary.shareAfter).toBe(summary.shareBefore)
+  })
+
   it('a zero absence changes no figure', () => {
     const s = playing()
     const { state, summary } = core.settleOffline(s, 0)
@@ -381,7 +398,7 @@ describe('settleOffline summary (Story 6.1, AC 6)', () => {
   })
 })
 
-describe('settleOffline randomness (Story 6.1, AC 9; the 8 hour benchmark, AC 8, is src/sim/offline-benchmark.test.ts)', () => {
+describe('settleOffline randomness (Story 6.1; the 8 hour benchmark is src/sim/offline-benchmark.test.ts)', () => {
   it('uses no randomness: the rng snapshot is untouched and Math.random is never called', () => {
     const s = playing({ attention: true })
     const spy = vi.spyOn(Math, 'random')

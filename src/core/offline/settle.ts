@@ -1,4 +1,4 @@
-import { add, fromNumber, mul } from '../big/index.ts'
+import { ZERO, add, fromNumber, mul } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import type { createRival } from '../rival/index.ts'
@@ -39,6 +39,22 @@ export const createSettle = (
     const quiet = event === null ? state : deepFreeze({ ...state, activeEvent: null })
     const d = derive(quiet, CONTEXT)
     const shareBefore = rival.share(quiet, CONTEXT)
+
+    // Nothing was missed, so nothing is settled: the running event keeps running.
+    if (awaySeconds === 0)
+      return {
+        state,
+        summary: deepFreeze({
+          awaySeconds: 0,
+          creditedSeconds: 0,
+          cashEarned: ZERO,
+          sharesEarned: ZERO,
+          capped: false,
+          rate: d.offlineRate,
+          shareBefore,
+          shareAfter: shareBefore,
+        }),
+      }
 
     const credited = Math.min(awaySeconds, d.offlineCapSeconds)
     // Only a `yours` event changes what is earned; a rival one acts on the share, which is read once from the curve.

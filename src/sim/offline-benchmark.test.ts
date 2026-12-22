@@ -29,9 +29,8 @@ describe('offline settle benchmark (Story 6.1)', () => {
   it('settles an 8 hour absence in under a second on the shipped config', () => {
     const s = mid()
     const start = performance.now()
-    const { summary } = core.settleOffline(s, 8 * 3600)
+    core.settleOffline(s, 8 * 3600)
     expect(performance.now() - start).toBeLessThan(1000)
-    expect(summary.capped).toBe(false)
   })
 
   it('costs the same for a month as for 8 hours: 200 month-long settles fit in a second', () => {

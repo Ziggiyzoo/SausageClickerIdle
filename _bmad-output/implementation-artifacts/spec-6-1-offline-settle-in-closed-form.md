@@ -79,3 +79,25 @@ Owner-to-confirm assumptions (the epic is silent; simplest reading taken):
 7. The runtime's debug `skip(..., 'offline')` still throws; wiring is Story 6.2.
 
 ## Review Triage Log
+
+Three reviewer subagents ran (general-purpose, sonnet, high): blind hunter, edge-case hunter, verification-gap. The spec stays `in-review`; the `done` status commit follows the owner-facing review (AGENTS.md).
+
+| Finding | Verdict | Route | Evidence |
+|---|---|---|---|
+| Settle derives with an empty entitlement set | low | defer | Same as `step` and `checkWin`; no entitlement changes offline figures yet. Deferred to story 6.5. |
+| `SECONDS_PER_HOUR` exported and wedged under `DeriveHooks`' comment | low | patch | Made private and moved above the comment. |
+| `shareBefore` excludes a running event, so it can differ from the share last shown | medium | defer | Owner-to-confirm 2; Story 6.3 shows it. |
+| Event-with-no-time-left test promised two cases, checked one | low | patch | Test now covers `endsAt` equal to and below `time`. |
+| Equivalence reference shifts `arrivedAt` | false | none | Architecture §8.1 "As built" states it; the shift is exact arithmetic (growth x rate x t0/rate). |
+| Benchmark asserts `capped` false and a wall-clock budget | low | patch | `capped` assertion dropped (it would break on an OD4 retune of the cap); the 1 s budget is the AC. |
+| Spec status and sprint-status disagree | low | patch | Sprint key set to `review` by the sync. |
+| Non-finite config-derived rate or cap | false | none | Config validation rejects non-finite and out-of-range values; the later folds are those stories' to guard. |
+| Dropped event chain has no re-arm test | low | patch | Test: step with attention on after the settle schedules `eventStart`. |
+| AC numbers in test titles do not match the spec | low | patch | Titles say "Story 6.1"; the AC mapping is in the PR. |
+| NaN `endsAt` or multiplier on an event | false | none | The event is never saved, so only a hand-built state can carry it; `derive` already yields NaN there. |
+| `endOfSlice` should earn nothing | false | none | `step` keeps earning in the final location; the settle is the same game. |
+| Zero-length settle drops the running event | medium | patch | Zero returns the state unchanged; tested with an event running. |
+| `pending` above 0 is not added to the event's time left | low | none | Rejected: needs a branch for a state `step` will drain first; pending is kept as is (matrix row). |
+| `heldSince` moved before arrival | false | none | A-6 counts credited seconds as held; dominance clamps held time. |
+| Settling the same interval twice double-credits | medium | defer | Story 6.2's wake-up must call once per absence. |
+| "Share evaluated once" read as one call | false | none | AC means the closed form, not a stepped loop. |
