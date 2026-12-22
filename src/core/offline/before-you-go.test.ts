@@ -258,6 +258,49 @@ describe('the next settle (AC 3)', () => {
     expect(gt(next.summary.boostCashEarned, ZERO)).toBe(true)
   })
 
+  it('judges the minimum on the credited seconds, so a cap below it keeps the boost for a long absence', () => {
+    // Capped credit 30 s (under the minimum), whole absence an hour (over it): the cap decides, not the absence.
+    const tight = createCore({
+      ...config,
+      balance: { ...config.balance, OFFLINE_CAP_HOURS: 30 / HOUR, BEFORE_YOU_GO_CAP_HOURS: 0 },
+    })
+    const base = tight.initialState(7)
+    const waiting = tight.applyResult(
+      deepFreeze({ ...base, time: 400, owned: { 'bun-tray': 50 }, revision: base.revision + 1 }),
+      { type: 'claimBeforeYouGo', band: 'perfect' },
+    ).state
+    const settled = tight.settleOffline(waiting, HOUR)
+    expect(settled.summary.creditedSeconds).toBeLessThan(WELCOME_BACK_MIN_SECONDS)
+    expect(settled.state.beforeYouGo).toBe(waiting.beforeYouGo)
+    expect(settled.state.welcomeBack).toBeNull()
+  })
+
+  it('judges the minimum on the boost-extended cap: a boost that lifts the credit over it is spent', () => {
+    // Plain credit 30 s and boosted credit 150 s straddle the minimum, so only the lifted cap can decide.
+    const tight = createCore({
+      ...config,
+      balance: { ...config.balance, OFFLINE_CAP_HOURS: 30 / HOUR, BEFORE_YOU_GO_CAP_HOURS: 120 / HOUR },
+    })
+    const base = tight.initialState(7)
+    const waiting = tight.applyResult(
+      deepFreeze({ ...base, time: 400, owned: { 'bun-tray': 50 }, revision: base.revision + 1 }),
+      { type: 'claimBeforeYouGo', band: 'perfect' },
+    ).state
+    const settled = tight.settleOffline(waiting, HOUR)
+    expect(settled.summary.creditedSeconds).toBeGreaterThanOrEqual(WELCOME_BACK_MIN_SECONDS)
+    expect(settled.state.beforeYouGo).toBeNull()
+    expect(settled.state.welcomeBack).not.toBeNull()
+  })
+
+  it('spends the boost on an absence that earned no Cash, and offers no welcome-back for it', () => {
+    // Accepted behaviour (PR #62 Q4): the credit reached the minimum, so the claim is used even with no income to lift.
+    const state = boosted('perfect', { owned: {} })
+    const settled = core.settleOffline(state, HOUR)
+    expect(eq(settled.summary.cashEarned, ZERO)).toBe(true)
+    expect(settled.state.beforeYouGo).toBeNull()
+    expect(settled.state.welcomeBack).toBeNull()
+  })
+
   it('uses and clears the boost at exactly the welcome-back minimum', () => {
     const settled = core.settleOffline(boosted('good'), WELCOME_BACK_MIN_SECONDS)
     expect(settled.state.beforeYouGo).toBeNull()
@@ -355,7 +398,7 @@ describe('the shared cooldown with the x2 claim (OD5)', () => {
   })
 })
 
-describe('Move on keeps a pending boost (D16, owner to confirm)', () => {
+describe('Move on keeps a pending boost (D16)', () => {
   it('keeps the boost and the cooldown', () => {
     const won = deepFreeze({
       ...boosted('good'),
@@ -399,6 +442,13 @@ describe('saving and loading a pending boost', () => {
     const saved = serializeState(boosted('good'))
     expect(saved.beforeYouGo).toEqual({ band: 'good', fraction: 0.8 })
     expect(serializeState(playing()).beforeYouGo).toBeNull()
+  })
+
+  it('copies only the band and the fraction of a boost, so a stray key is not saved back', () => {
+    const s = deepFreeze({ ...boosted('good'), beforeYouGo: { ...kept, extra: 'x' } as never })
+    const loaded = core.normalizeLoaded(s)
+    expect(loaded.beforeYouGo).toEqual(kept)
+    expect(Object.keys(loaded.beforeYouGo!)).toEqual(['band', 'fraction'])
   })
 
   it('keeps a valid boost on load, and the same object', () => {

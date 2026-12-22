@@ -45,6 +45,7 @@
   summary: The reward bands' `minScore` values (0, 25, 50, 75 on a 0 to 100 score) are placeholders, and differ from the GDD's Sausage Catch figures (0, 10, 16, 22). The real table belongs to the game, tuned by playtest.
   evidence: Owner decision OD5 (2026-12-22): placeholders to confirm; `data/minigames.ts`.
   owner: epic 9
+  resolved: owner, 2026-12-22, all recommended: `data/minigames.ts` carries the GDD's Sausage Catch scores 0 / 10 / 16 / 22 (`data.test.ts`); the golden report's config hash moved. Story 9.4 reads them as an input and may retune by playtest.
 - source_spec: same
   summary: The runtime still offers a welcome-back through `onWelcomeBack` as well as holding the record in `GameState.welcomeBack`. The screen should read the state (it survives a missed listener) and the listener can then go.
   evidence: Story 6.2 owner-to-confirm 8 left the choice to 6.3; both are kept so no caller changes in this story.
@@ -74,6 +75,7 @@
   summary: An offer whose `cashEarned` is 0 can be claimed, pays 0 and still starts the shared cooldown. Either `settle` skips the record when `cashEarned` is 0, or the claim refuses it; the owner decides.
   evidence: Story 6.3 review finding 16 and question 2.
   owner: epic 9
+  resolved: owner, 2026-12-22, all recommended: `settle` skips the record when `cashEarned` is 0, and the runtime queues no offer for it (`welcome-back.test.ts`, `src/app/welcomeback.test.ts`; spec-post-epic-6-fixes.md).
 
 ## Deferred from: Story 6.2 (2026-12-22)
 
@@ -113,9 +115,9 @@
   resolved: closed by Story 6.3: `hooks.skip(seconds, 'offline')` returns the settle's summary and the panel says "Skipped N seconds offline; the cap credited M seconds." when `capped` (`debug-claim.test.ts`, `tests/e2e/debug.spec.ts`). An uncapped skip keeps its old message.
 
 - source_spec: same
-  summary: A property test in `src/core/offline/settle.test.ts` (the "never raises share ... (A-1, property)" block near line 199) failed once in a full `make unit` run during the Story 6.2 fixes and passed on eight isolated reruns; the failing counterexample was not captured. `settle.ts` is unchanged by 6.2. Treat as a flake: TEA test review to read it, pin the counterexample and fix the test or the settle.
+  summary: A property test in `src/core/offline/settle.test.ts` (the "never raises share ... (A-1, property)" block near line 199) failed once in a full `make unit` run during the Story 6.2 fixes and passed on eight isolated reruns; the first failing counterexample was not captured. It failed twice more in the PR #65 CI runs (once on `test-windows`, once on `test`), both times with the counterexample `[1260, 22617.768424810703, false]` (count, away, won), and it is deterministic: `settleOffline` on `owned: { 'bun-tray': 1260 }`, no win, away 22617.768424810703 s returns `shareBefore` 0.9999999999999999 and `shareAfter` 1, so the property `shareAfter <= shareBefore` fails by one rounding step. Replaying the CI seeds does not reproduce it because fast-check shrinks to that input only when it generates a neighbouring one; a test with the three constants does. The cause is rounding in the share curve (`rival.share`) near 1, not in this PR (settle's share maths is unchanged); pin the counterexample as a fixed case, then fix the rounding or state the tolerance. It is a real defect, found by chance, so it is not only a flake. `settle.ts` is unchanged by 6.2. Treat as a flake: TEA test review to read it, pin the counterexample and fix the test or the settle (the property test runs unseeded at 200 runs; retro action item 5, sprint-status id 45; re-owned from `epic 6` at the Epic 6 close).
   evidence: Story 6.2 resolve run; one failure in `make unit`, none in isolation.
-  owner: epic 6
+  owner: unassigned
 
 ## Deferred from: Story 6.1 (2026-12-22)
 
@@ -574,6 +576,7 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-5-rival-events.md`
   summary: Closed by Story 4.5 (owner decisions OD2 and OD3(c), 2026-12-18): the harness finishes carried `pending` time before every action; `core.step` throws when a whole `MAX_BOUNDARIES_PER_STEP` fires with the clock unmoved and the harness closing loop throws after 100 hops that do not advance it; the income-curve check reads income before event effects; `MAX_DEBUG_SKIP_SECONDS` is 1e6.
   evidence: These close the Story 1.5 reschedule entry, Story 3.1 review item 15, the Epic 2 retro note on `MAX_BOUNDARIES_PER_STEP`, the Epic 3 code review `finishPending` entry, the `track()` entries from Story 3.2 and PR 34 review item (a), and the `MAX_DEBUG_SKIP_SECONDS` note from Story 3.3. Story 3.1 item 14 (a zero-income early stop ignores pending boundaries) needs no change: an event scales income and cannot lift it from zero.
+  resolved: closed by Story 4.5 (agent/fix/epic-4-decisions, 2026-12-21); the entry records the closure.
 - source_spec: same
   summary: The harness closing loop and main waits hop in `HARNESS_MAX_JUMP` (5 s) steps whenever the game is open, so a run that can never end costs about 240,000 hops (3 s locally) for 14 days.
   evidence: Architecture 13.2 asks for the cap while events are possible, and nothing reacts to an event yet. Story 4.6 gives `active` a reason to hop; until then the closing loop could take one long hop, but "bounds the closing loop by decisions too" relies on the capped hop. Revisit if CI time matters.
@@ -898,7 +901,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Epic 10 (UI shell) lists Night Shift on the location screen.
   owner: story 10.2
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
-  summary: The Night Shift price follows income before events, so a level is cheapest when income is low (just after a Move on or early in a location), and a player can buy the dearer levels cheaply then. The GDD says "hours of current income"; a price floor, or pricing from peak income, would change it.
+  summary: The Night Shift price follows income before events (the reading itself, level `k` as levels already bought, is kept: owner, 2026-12-22, all recommended), so a level is cheapest when income is low (just after a Move on or early in a location), and a player can buy the dearer levels cheaply then. The GDD says "hours of current income"; a price floor, or pricing from peak income, would change it.
   evidence: Raised by the Story 6.5 blind review; the harness cannot see it because its bot values a level by the same income.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
@@ -915,7 +918,7 @@ Recorded 2026-12-16, from the owner.
 ## Deferred from: Story 6.6 (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
-  summary: The session and away lengths of `mixed` (20 min, 8 h, repeated), `longAbsence` (30 min, 3 days) and `baseline`'s Night Shift pattern (1 h, 12 h) are placeholders. At the shipped price none buys a Night Shift level in region 1 (payback 98,526 to 150,000 s of a cycle against under 40,000 s for an item); whether a level should be reachable in Phase 1 is a balance decision for the owner.
+  summary: Keeping the session and away lengths of `mixed` (20 min, 8 h, repeated), `longAbsence` (30 min, 3 days) and `baseline`'s Night Shift pattern (1 h, 12 h) as they are is answered (owner, 2026-12-22, all recommended); what remains is the balance question below, and which departure time `longAbsence` should be judged at (#64 item 8, unanswered). At the shipped price none buys a Night Shift level in region 1 (payback 98,526 to 150,000 s of a cycle against under 40,000 s for an item); whether a level should be reachable in Phase 1 is a balance decision for the owner.
   evidence: Story 6.6 nightly run; the report-only profiles have no pass range (D22).
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
@@ -934,3 +937,26 @@ Recorded 2026-12-16, from the owner.
   summary: `offline-benchmark.test.ts` counts Big operations, so a settle that looped per second over plain numbers would pass it; add a time bound on the month case. `nightShiftPattern` (`src/sim/profiles.ts`) prefers a profile's own `nightShift` to its repeating absence, and no test pins that precedence.
   evidence: Story 6.6 review, finding 18 (mutant M24 survived).
   owner: unassigned
+
+## Deferred from: Epic 6 post-epic fixes (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
+  summary: A waiting boost is spent by any wake-path absence longer than `BACKGROUND_MAX_GAP_SECONDS` (120 s, so 121 s for whole seconds), so the "a brief tab-hide keeps the boost" rule of `WELCOME_BACK_MIN_SECONDS` 60 bites only on the load path. Moving the threshold is a design decision, not applied here.
+  evidence: Epic 6 retro F8 and retro action item 4 (sprint-status id 44), behaviour part; the F4 test part is done.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
+  summary: The schema has no relation between `WELCOME_BACK_MIN_SECONDS` and `OFFLINE_CAP_HOURS`, so a config can cap every absence below the minimum and never offer a welcome-back (the new test builds such a config). Add a rule, or say it is allowed.
+  evidence: Epic 6 retro F14 and retro action item 4 (sprint-status id 44), schema part; not part of the post-epic fix list.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
+  summary: PR #60 answers recommended and not yet built (owner "all recommended", 2026-12-22): subtract monotonic seconds stepped since `highWater` last moved from the wall gap (finding 1); settle the monotonic gap as away when the wall gap is 0 and it exceeds `BACKGROUND_MAX_GAP_SECONDS`, after measuring `performance.now` through sleep on the target browsers (finding 2, Q1); adopt a far-future reading without credit in production (build item 2). The three clock-guard entries of Story 6.2 above (the load path's `highWater`, the permanent far-future bound, the set-back double count) stay open until a story builds them.
+  evidence: Fix list "Not applied" item 8 (gds-game-architecture 8.3, before Story 7.2).
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
+  summary: An absence that earns no Cash but earns Shares, or loses share, shows no welcome-back summary, because `settle` records one only when `cashEarned` is above 0. PR #61 Q3 recommended skipping the record when nothing was earned; a shares-only gain goes slightly beyond that. The Epic 10 welcome-back screen should decide whether such an absence is worth a summary.
+  evidence: Post-epic 6 review finding 3 and question 2; `settle.ts` zero-cash rule.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
+  summary: `derive` checks the boost fraction only when its memo misses, and a pre-6.4 save whose `beforeYouGo` is undefined (not null) reaches it as a `TypeError`, not a `StateError`. The loader must treat a missing `beforeYouGo` as no boost; add it to the Story 7.2 `normalizeLoaded` entry above.
+  evidence: Post-epic 6 review finding 12; `derive.ts` fraction check.
+  owner: story 7.2

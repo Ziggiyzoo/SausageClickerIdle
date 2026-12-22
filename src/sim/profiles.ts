@@ -1,11 +1,8 @@
-import { SECONDS_PER_MINUTE } from '../core/index.ts'
+import { SECONDS_PER_HOUR, SECONDS_PER_MINUTE } from '../core/index.ts'
 import type { BandId } from '../core/index.ts'
 
-// Not written as a number: src/sim holds no value the targets also use.
-export const SECONDS_PER_HOUR = SECONDS_PER_MINUTE * SECONDS_PER_MINUTE
-
-// The player leaves after `sessionSeconds` of play and is away `awaySeconds` (Story 6.6). Both are placeholder lengths for
-// the owner to confirm. A session counts game seconds, so absences never lengthen a run's window. Without `repeat` the
+// The player leaves after `sessionSeconds` of play and is away `awaySeconds` (Story 6.6). Both are placeholder lengths the
+// owner accepted on 2026-12-22. A session counts game seconds, so absences never lengthen a run's window. Without `repeat` the
 // player leaves once; with it, after every return. A repeating profile needs a session above 0, or it would leave forever
 // without the clock moving.
 export type Absence = {

@@ -10,9 +10,8 @@ import { createMilestones } from './milestone.ts'
 import { createNightShift } from './night-shift.ts'
 import { createShares } from './shares.ts'
 import { createSignatures } from './signature.ts'
+import { SECONDS_PER_HOUR } from './time-units.ts'
 import type { Derived, DeriveContext, GameState } from './types.ts'
-
-const SECONDS_PER_HOUR = 3600
 
 // Values other systems fold into derived figures. `counterStrength` is a multiplier for the state,
 // neutral 1; `createCore` supplies Sharper Tongs through it (Story 4.6's hook). It is memoised with
@@ -78,6 +77,11 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     // Checked on every miss: a corrupt level must not reach the multipliers below.
     const held = franchise.levels(state)
     const night = nightShift.level(state)
+    // The fraction scales the offline rate and cap, so a load that bypasses `normalizeLoaded` must not reach them with
+    // one the bands could not have set (the rate ceiling in the schema assumes at most 1).
+    const pending = state.beforeYouGo
+    if (pending !== null && !(Number.isFinite(pending.fraction) && pending.fraction >= 0 && pending.fraction <= 1))
+      throw new StateError(`a before-you-go fraction must be from 0 to 1, got ${String(pending.fraction)}`)
     let income: Big = ZERO
     let bigReached = milestones.bigCount(state.grillMaster)
     const itemCosts: Record<string, Big> = {}

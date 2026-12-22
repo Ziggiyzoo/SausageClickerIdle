@@ -11,6 +11,7 @@ import { createEvents } from '../rival/events.ts'
 import { createSettle } from '../offline/settle.ts'
 import { restoreRng } from '../rng/index.ts'
 import { createApply } from './apply.ts'
+import { EMPTY_ENTITLEMENTS } from './context.ts'
 import type { Action } from './apply.ts'
 import { createDerive } from './derive.ts'
 import { deepFreeze } from './freeze.ts'
@@ -79,6 +80,21 @@ describe('createCore takes the entitlement set once and exposes the context', ()
   it('refuses a supplier that does not return a Set', () => {
     const core = createCore(config, {}, {}, () => ['a'] as never)
     expect(() => core.context()).toThrow(/entitlements/)
+  })
+})
+
+describe('the default entitlement set', () => {
+  it('cannot be changed by a caller, so one shell cannot grant every other test an entitlement', () => {
+    expect(() => (EMPTY_ENTITLEMENTS as Set<string>).add('sku-x')).toThrow(TypeError)
+    expect(() => (EMPTY_ENTITLEMENTS as Set<string>).delete('sku-x')).toThrow(TypeError)
+    expect(() => (EMPTY_ENTITLEMENTS as Set<string>).clear()).toThrow(TypeError)
+    expect(EMPTY_ENTITLEMENTS.size).toBe(0)
+    expect(createCore(config).context().entitlements.size).toBe(0)
+  })
+
+  it('is still a Set, which the context source requires of a supplier', () => {
+    expect(EMPTY_ENTITLEMENTS).toBeInstanceOf(Set)
+    expect(createCore(config, {}, {}, () => EMPTY_ENTITLEMENTS).context().entitlements).toBe(EMPTY_ENTITLEMENTS)
   })
 })
 

@@ -146,6 +146,9 @@ phase defines them. That failure is expected; do not stub it out.
 | Version files match `toolchain.env` (local and CI) | `scripts/toolchain-check.sh` |
 | Lint and unit tests (local and CI) | `make lint unit` |
 | Integration tests (CI and locally) | `make migrate seed integration` |
+| Browser end-to-end tests (no `make e2e` target) | `npm run test:e2e` |
+| Balance harness, per-PR profiles (no harness make target; part of `make integration`) | `npm run sim -- --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5` |
+| Nightly offline profiles `mixed` and `longAbsence` (report-only; no scheduled workflow yet) | `npm run sim:nightly` |
 | Install dependencies | `npm ci` |
 | Build | `npm run build` |
 | Deploy | Merge to `main`; `deploy.yaml` waits for the owner's approval |

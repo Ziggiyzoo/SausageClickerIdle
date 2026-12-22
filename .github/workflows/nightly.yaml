@@ -1,0 +1,42 @@
+name: nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *' # 03:17 UTC daily; off the hour to avoid the scheduler's peak
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nightly
+  cancel-in-progress: false
+
+jobs:
+  offline-profiles:
+    # Report-only (D22): mixed and longAbsence over seeds 1-5. Fails only on a stall,
+    # a non-finite state or a location won while away (exit 1 or 3 from the harness).
+    name: offline-profiles
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/toolchain-check.sh
+      - id: node
+        run: echo "version=$(scripts/toolchain-check.sh --get NODE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+      - run: npm ci
+      - run: npm run sim:nightly
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nightly-report
+          path: |
+            reports/nightly.json
+            reports/nightly.md
+          if-no-files-found: ignore

@@ -62,6 +62,11 @@ describe('the payback policy with a Night Shift pattern (AC 4)', () => {
     expect(policy(early)?.nightShift).toBeUndefined()
   })
 
+  it('has no payback for a pattern of no time at all (a pin: Big divides by zero to zero, so the gain is not positive)', () => {
+    const empty = { ...PROFILES.baseline!, nightShift: { sessionHours: 0, awayHours: 0 } }
+    expect(nightShiftPayback(core, empty, lateGame())).toBeNull()
+  })
+
   it('stops at the maximum level', () => {
     const maxed = lateGame({ dimensionScope: { nightShift: NIGHT_SHIFT_MAX_LEVEL } })
     expect(policy(maxed)?.nightShift).toBeUndefined()

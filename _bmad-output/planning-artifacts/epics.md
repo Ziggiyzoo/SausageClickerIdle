@@ -964,7 +964,7 @@ So that I always have a clear goal and progress at my own pace.
 **Given** `apply({type:'moveOn'})` on a won location
 **When** it runs
 **Then** the next location loads, the rival timer resets to `t = 0`, and Cash, items and Grill Master reset
-**And** the active rival event, active customer, timed boosts and click tokens are cleared, while counters, achievements, the mini-game cooldown, a waiting before-you-go boost (Story 6.4 assumption, pending owner confirmation) and an unclaimed welcome-back record are kept (D16)
+**And** the active rival event, active customer, timed boosts and click tokens are cleared, while counters, achievements, the mini-game cooldown, a waiting before-you-go boost (Story 6.4 reading, owner-accepted 2026-12-22) and an unclaimed welcome-back record are kept (D16)
 **And** `moveOn` on a location not yet won is rejected
 **And** tier-up item persistence is a Phase 2 concern, because Phase 1 has no tier-up
 
@@ -1458,6 +1458,7 @@ So that returning feels like a reward and tells me what the rival did.
 **Given** a settle that credited at least `WELCOME_BACK_MIN_SECONDS`
 **When** it returns
 **Then** a pending welcome-back record is held in state with the summary and an unclaimed x2 offer
+**And** a settle that earned no Cash makes no record, since a claim would pay nothing and still start the cooldown (owner, 2026-12-22, all recommended)
 
 **Given** `apply({type:'claimWelcomeBack', band})` and the cooldown has passed
 **When** it runs
@@ -1522,10 +1523,10 @@ So that a long break is more rewarding.
 **And** the added earnings (`boostCashEarned` on the next settle's summary) are asserted from the returned state in tests
 **And** the `mixed` profile's use of the boost, with the added earnings in the report, is met in Story 6.6, where that profile is built (owner decision OD1, 2026-12-22)
 
-**Given** a boost waiting and an absence that credits less than `WELCOME_BACK_MIN_SECONDS` (assumption of Story 6.4, pending owner confirmation, not an owner-agreed criterion)
+**Given** a boost waiting and an absence that credits less than `WELCOME_BACK_MIN_SECONDS` (Story 6.4 reading, owner-accepted 2026-12-22)
 **When** the settle runs
 **Then** the boost is neither used nor cleared (a brief tab-hide does not waste it)
-**And** Move on keeps a waiting boost, as it keeps the cooldown (D16; assumption, pending owner confirmation)
+**And** Move on keeps a waiting boost, as it keeps the cooldown (D16; owner-accepted 2026-12-22)
 
 ### Story 6.5: Night Shift purchase ⚖
 
@@ -1554,9 +1555,9 @@ So that I can invest in earning while away.
 **When** it buys Night Shift by payback
 **Then** the run passes
 
-**Given** the Night Shift and the offline rate (assumptions of Story 6.5, pending owner confirmation, not owner-agreed criteria)
+**Given** the Night Shift and the offline rate (Story 6.5 readings, owner-accepted 2026-12-22)
 **When** the config is validated and a level is priced
-**Then** `OFFLINE_RATE` plus the best before-you-go raise plus every Night Shift level must not exceed 1 (a schema rule, 0.95 shipped), the first level costs `NIGHT_SHIFT_BASE_HOURS` hours of income before events, and the shipped `baseline` buys none in region 1 because a level repays more slowly than an item (the bot buys one once every item is near level 400). The baseline criterion above ('buys Night Shift by payback, then the run passes') is therefore met only vacuously at the shipped price, and is pending owner confirmation: the evidence is the policy test (a late-game state where the policy buys a level) and a run at `NIGHT_SHIFT_BASE_HOURS` 0.02 that buys one and passes; Story 6.6 found that neither `mixed` nor `longAbsence` buys a level in region 1 (payback 150,000 s of the `mixed` cycle against 98,526 s for `baseline`'s), so the criterion is still met only vacuously and still pending owner confirmation
+**Then** `OFFLINE_RATE` plus the best before-you-go raise plus every Night Shift level must not exceed 1 (a schema rule, 0.95 shipped), the first level costs `NIGHT_SHIFT_BASE_HOURS` hours of income before events, and the shipped `baseline` buys none in region 1 because a level repays more slowly than an item (the bot buys one once every item is near level 400). The baseline criterion above ('buys Night Shift by payback, then the run passes') is owner-accepted (2026-12-22) as met by the policy test (a late-game state where the policy buys a level) and a run at `NIGHT_SHIFT_BASE_HOURS` 0.02 that buys one and passes: no profile buys a level in region 1 at the shipped price, since a level repays more slowly than an item (Story 6.6: payback 150,000 s of the `mixed` cycle against 98,526 s for `baseline`'s, and under 40,000 s for an item), so the shipped `baseline` report equals `active` row for row. Whether a level should be reachable in region 1 stays an owner decision (`deferred-work.md`)
 **And** one entitlement context reaches every derive call in the core, the runtime and the harness (Epic 2 retro F3, assigned to this story by the owner on 2026-12-21)
 
 ### Story 6.6: Offline harness profiles ⚖
