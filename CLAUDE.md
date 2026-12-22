@@ -14,4 +14,8 @@
   so report it rather than working around it.
 - Work serially. Spawn subagents only where a BMAD review step requires an
   independent reviewer, or when asked.
+- To wait for subagents, rely on their completion notifications. Never poll
+  their output files with `until`/`sleep` loops, and stop any background
+  process you start before you finish: in Epic 6 two review agents left such
+  loops running for about 10 hours after their work was done.
 - Read `AGENTS.md` again before marking a PR ready.
