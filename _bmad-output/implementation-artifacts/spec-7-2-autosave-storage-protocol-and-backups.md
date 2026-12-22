@@ -109,6 +109,24 @@ Three reviewers ran (Blind Hunter, Edge Case Hunter, Verification Gap; general-p
 | B14 | No player-visible signal for a failing save | medium | Already recorded, `owner: story 7.6` (new entry). carried |
 | V4 | Golden report unchanged not confirmed | false | `make integration` ran green and the golden comparison in `make unit` passed; no file under `tests/fixtures` or `reports` changed. |
 
+### Second pass (independent review of PR #73, then resolve and fix, 2026-12-22)
+
+Four reviewers ran (Blind Hunter, Edge Case Hunter, Verification Gap with 32 mutants, Acceptance Auditor). 26 findings.
+
+| # | Finding | Route |
+|---|---|---|
+| 1, 5, 6 | Mutants M13-M16 survived (`import`/`migration` not forced, `urgent` dropped, `highWater` replaced by `savedAt`) | patch: tests that fail for each mutant (`autosave.test.ts`) |
+| 2 | A save queued behind a re-read overwrote a later urgent save | patch: `urgentIssued` guard in `save-store.ts` `write`; test fails without it |
+| 3 | Forced save does not back up the pre-migration `current` (architecture 9.3) | defer: `owner: story 7.3` (and 7.4 split out) |
+| 4 | New game with no confirmation (WCAG 3.3.6) and untrue copy | patch: confirm step in `LoadFailed`, copy reworded; "Try again" not built, owner-to-confirm |
+| 7, 8 | `arm()` after a throwing trigger; forced `saveNow` on a stopped runtime read as success | patch: `saveNow` is `async`, `arm()` first; forced stopped resolves `{ ok: false, failedKeys: [] }` |
+| 9 | Debug test passed without the hook | patch: test that fails without it. The premise "no offer for the gap it skips" does not hold: the hook catches up first, which credits an open gap. The hook comment is corrected. |
+| 10-14 | Vacuous or over-claiming tests (checkpoint, crash, boot, hidden then pagehide, e2e title) | patch: strengthened or retitled; crash test now pins the write order and compares storage to each prefix of it |
+| 15-19, 22 | Comment, `resetHighWater` zeroing, `savedAt` Invalid Date, prop types | patch |
+| 20, 21 | Architecture 8.3 and 10 text, deferred entry owners | patch |
+| 23-25 | Unreadable backup behind a good `current`; focus and announcements; two tabs and re-arm | defer: `owner: unassigned`, `epic 10`, `owner decision` |
+| 26 | Repeated forced rotations evict spaced backups | dismissed: follows the AC |
+
 ## Verification
 
 **Commands:**
