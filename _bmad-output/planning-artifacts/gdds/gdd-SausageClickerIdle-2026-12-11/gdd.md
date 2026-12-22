@@ -314,7 +314,7 @@ Two trees with no overlap.
 |---|---|---|---|
 | Permanent tree | Raises rate and cap (main route) | Forever | Dimension currency |
 | Night Shift purchase | Expensive extra rate and cap levels, priced as hours of current income | Dimension reset | Cash |
-| Before-you-go boost | Next absence only: cap +4 h, rate +25% (placeholder) | Next return | Ad or mini-game (cooldown applies) |
+| Before-you-go boost | Next absence only: cap +4 h, rate +25% (placeholder; additive on the rate, scaled by D18; a brief absence below the welcome-back minimum does not use it; Move on keeps it) | Next return | Ad or mini-game (cooldown applies) |
 | Real-money boost | Permanent offline boost; survives dimension resets | Forever | £, mobile only (Phase 4) |
 
 *Traceability: seed §3.3, §6.*

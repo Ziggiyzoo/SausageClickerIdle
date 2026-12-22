@@ -1516,9 +1516,16 @@ So that a long break is more rewarding.
 **When** the second claim runs
 **Then** it is rejected
 
-**Given** the harness `mixed` profile uses the boost
-**When** it runs
-**Then** the report shows the added earnings and the run passes
+**Given** the harness profile `active` with its scripted `beforeYouGoBand`
+**When** it leaves at the end of its window
+**Then** it claims the boost once, a refusal is not a fault, and the run passes
+**And** the added earnings (`boostCashEarned` on the next settle's summary) are asserted from the returned state in tests
+**And** the `mixed` profile's use of the boost, with the added earnings in the report, is met in Story 6.6, where that profile is built (owner decision OD1, 2026-12-22)
+
+**Given** a boost waiting and an absence that credits less than `WELCOME_BACK_MIN_SECONDS`
+**When** the settle runs
+**Then** the boost is neither used nor cleared (a brief tab-hide does not waste it)
+**And** Move on keeps a waiting boost, as it keeps the cooldown (D16)
 
 ### Story 6.5: Night Shift purchase ⚖
 
@@ -1562,6 +1569,7 @@ So that I can see how absences change pacing and how much share a long break cos
 **Then** `mixed` is active play for a configured session length, an absence of a configured length, repeated
 **And** `longAbsence` is an active session, then three days away, then active again, with lengths held as profile data
 **And** `mixed` claims a returned welcome-back x2 with a scripted band, as `active` does in Story 6.3 (owner decision OD1)
+**And** `mixed` claims the before-you-go boost before each absence, as `active` does at the end of its window in Story 6.4, and the report shows the added earnings (owner decision OD1)
 
 **Given** a `longAbsence` run
 **When** it finishes

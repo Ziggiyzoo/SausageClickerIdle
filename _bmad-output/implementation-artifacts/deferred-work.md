@@ -1,3 +1,26 @@
+## Deferred from: Story 6.4 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-4-before-you-go-boost.md`
+  summary: The offline rate is `OFFLINE_RATE + BEFORE_YOU_GO_RATE * CAP * fraction` plus, in Story 6.5, the Night Shift steps, and nothing caps it at 1. At the shipped values the boost alone reaches 0.7 and the schema allows a config above 1 (offline earning faster than playing). Decide whether to clamp in `derive` or to add a schema rule once the Night Shift is built.
+  evidence: Story 6.4 owner-to-confirm 1 (the rate raise is additive, as the epic words it).
+  owner: story 6.5
+- source_spec: same
+  summary: `core.normalizeLoaded` also validates a pending boost (a band id and that band's own fraction, else dropped), and `serializeState` writes `beforeYouGo`. The save envelope reader and the load must carry it and call the normaliser.
+  evidence: Story 6.4 saves the boost so closing the tab to leave keeps it; OD3 puts the wiring with the real save load.
+  owner: story 7.2
+- source_spec: same
+  summary: `claimBeforeYouGo` takes its band from the action and the release build can dispatch it, as the x2 claim can. Epic 9 must take the band from a finished session only before any screen offers it, and replaces the stub for the boost (Story 9.6).
+  evidence: Story 6.4 scope: band from tests and the debug panel (OD6).
+  owner: epic 9
+- source_spec: same
+  summary: The welcome-back screen should show `summary.boostCashEarned` ("your boost added ..."), and a "boost waiting" state with a claim control before the player leaves. Nothing outside the debug panel shows or claims it.
+  evidence: Story 6.4 is data and core only (UX-DR7); the screen is Epic 10's.
+  owner: epic 10
+- source_spec: same
+  summary: No harness run has an absence, so the boost's added earnings never appear in a report: `active` claims at the end of its window and `RunResult.finalState` is settled only in tests. `mixed` and `longAbsence` must claim before leaving, return, and show the added earnings (`boostCashEarned`) in the report.
+  evidence: Owner decision OD1 (2026-12-22): the `mixed` part of Story 6.4's harness criterion is met in Story 6.6.
+  owner: story 6.6
+
 ## Deferred from: Story 6.3 (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-3-welcome-back-summary-and-x2-claim.md`
