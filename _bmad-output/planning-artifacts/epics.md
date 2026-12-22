@@ -1711,6 +1711,8 @@ So that no future change can break a player's save without a failing test.
 **When** it throws
 **Then** the original save is untouched and the player is offered the backup
 
+**As built (not an acceptance criterion):** the forced backup is written by `store.load()` and is the raw text of `current`, not a `saveNow('migration')` (a migration runs before any runtime exists); "offered the backup" is the Story 7.2 "Restored from backup N" notice; the fixture comparison is of shape (keys and kinds of values), because the committed fixture is a longer run than one second. See architecture 9.3 "As built (Story 7.3".
+
 ### Story 7.4: Export and import
 
 As a player,

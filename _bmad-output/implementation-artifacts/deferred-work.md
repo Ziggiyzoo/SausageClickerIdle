@@ -1,3 +1,14 @@
+## Deferred from: Story 7.3 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-3-migration-chain-and-fixtures.md`
+  summary: When `current` fails (a broken migration, or damage) and a backup loads, the first autosave writes `current` over the failed text, which is then lost. For damage that is nothing; for a save that failed only its migration, a fixed build could have read it. Keeping such a `current` (a diagnostics copy, or a fifth key) was not asked for.
+  evidence: Story 7.3 AC "the original save is untouched and the player is offered the backup" holds at load; the store's rule "a save made while `current` is damaged rotates nothing" (Story 7.2) then lets the next write replace it.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-3-migration-chain-and-fixtures.md`
+  summary: The game has no real migration yet (`migrations` is empty) and the v1 fixture comes from a four-minute run with no conquered place, boundary, win or boost. The story that first bumps `SCHEMA_VERSION` must freeze the v1 payload schema as that step's input (`v1.schema.ts` beside it, architecture 9.3), commit `v2.json`, and widen the recipe in `src/sim/save-fixture.ts` (or add a second fixture) if its step touches a field the v1 run leaves at its default.
+  evidence: Story 7.3 built the machinery against a synthetic chain (H-2) and the one real version.
+  owner: unassigned
+
 ## Deferred from: Story 7.2 (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
@@ -16,8 +27,9 @@
   summary: Story 7.3 calls `autosave.saveNow('migration')` before a migration commits, and must meet architecture 9.3 ("the pre-migration envelope is backed up first"). `saveNow` does NOT do that today: a forced save writes the NEW state to backup 1 and `current`, so the old on-disk `current` is never kept, and migration runs on load before any runtime exists (`saveNow` then resolves `{ ok: false, failedKeys: [] }`). Story 7.3 needs a forced mode (or a store method) that shifts the existing raw `current` text into backup 1 before writing, so the raw pre-migration text ends in backup 1. Story 7.3's AC "a forced backup was written first" is the home. It must also refresh the store's picture of the keys (a `load()`) if it writes by another route.
   evidence: Story 7.2 review finding 3 (`save-store.ts` `issue`, `meta.force` branch); Story 7.2 acceptance criterion 1 ("Move on, import or a migration is about to run"); only Move on exists today and is sound, because its `beforeAction` checkpoint passes the pre-move state.
   owner: story 7.3
+  resolved: `createSaveStore.load()` keeps the raw text of a `current` that needs migrating in backup 1, older backups shifted down first and `current` never written, before it returns the migrated save; it skips the copy when backup 1 already holds the text, and fails the load with a `storage` failure (the old save stays) when the copy cannot be stored. No `saveNow` call and no new forced mode: a migration runs before any runtime exists. Tests under "a migrated current is kept first" in `src/app/migration-backup.test.ts`; architecture 9.3 "As built (Story 7.3". (Story 7.3, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
-  summary: Story 7.4 calls `autosave.saveNow('import')` before an import commits, then writes the imported state; the forced rotation puts the imported state in backup 1, so check that the replaced game is recoverable as the story's AC requires. If it writes by another route it must refresh the store's picture of the keys (a `load()`). The 7.3 entry about migration backups applies if the same mode is reused.
+  summary: Story 7.4 calls `autosave.saveNow('import')` before an import commits, then writes the imported state; the forced rotation puts the imported state in backup 1, so check that the replaced game is recoverable as the story's AC requires. If it writes by another route it must refresh the store's picture of the keys (a `load()`). Story 7.3 did not add a forced mode to `saveNow` (its migration backup is written by `store.load()`), so this entry stands alone; `SaveReason` still lists `'migration'`, which nothing calls, and Story 7.4 may drop it.
   evidence: Story 7.2 acceptance criterion 1 and review finding 21 (the entry was owned only by story 7.3).
   owner: story 7.4
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
@@ -64,10 +76,12 @@
   summary: `decode` never branches on `e.schemaVersion`: any version from 1 to `SCHEMA_VERSION` goes to the current reader. Story 7.3 must add the migration seam (an older version goes through the chain, then the current reader); until a second version exists only 1 is possible.
   evidence: Story 7.1 review finding 23.
   owner: story 7.3
+  resolved: `decode` runs `migratePayload(chain, e.schemaVersion, payload)` after the checksum and before the current reader (`src/core/save/index.ts`, `src/core/save/migrations/index.ts`); tests in `src/core/save/migration-seam.test.ts`. (Story 7.3, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: Retune policy for the reader. A Franchise level above a lowered `maxLevel`, and Shares spent that a raised `baseCost` or `costGrowth` prices above Shares earned, are refused, while a dividend level and a dominance bonus are clamped. Recommendation: a retune that lowers a cap ships a migration (architecture 9.3), so refusing is acceptable for Phase 1. Also: a content update that adds a location after a finished region's last one makes `endOfSlice` saves refuse (`p.location !== lastLocation`); a migration must move them.
   evidence: Story 7.1 review finding 4 and question 2; owner-to-confirm 3 on the pull request.
   owner: story 7.3
+  resolved: policy, not code. A retune that a saved value could break (a lowered `maxLevel`, a raised `baseCost` or `costGrowth`, a location added after a finished region's last one) bumps `SCHEMA_VERSION` and ships a step that rewrites the value, with a new fixture; the reader keeps refusing what is not clamped, and the clamps stay (a player paid for a level or a bonus). Recorded in architecture 9.3 "As built (Story 7.3"; owner-to-confirm on the Story 7.3 pull request. (Story 7.3, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: `metaSchema` in `save/index.ts` takes `configHash` and `gameVersion` as free strings of at most 64 characters and returns them in `meta`. Restrict them by pattern before the import preview shows them.
   evidence: Story 7.1 review finding 25.
@@ -127,6 +141,7 @@
   summary: A boost saved before a band-fraction change is dropped on load, because `normalizeLoaded` keeps it only when its fraction equals the band's own. Rebuilding the fraction from the band id would keep it.
   evidence: Story 6.4 review finding 14.
   owner: story 7.3
+  resolved: policy, as the retune entry above: a change to a band's fraction bumps `SCHEMA_VERSION` and its step rebuilds the saved boost's fraction from its band id, so the boost is kept instead of dropped by `normalizeLoaded`. No step is written now, because no fraction has changed. (Story 7.3, 2026-12-22)
   note: re-owned from story 7.2 (Story 7.2, 2026-12-22): a band-fraction retune is a retune of a saved value, so it follows the policy of the Story 7.1 retune entry (a retune ships a migration, architecture 9.3); rebuilding the fraction from the band id is one option for that migration. Nothing in the autosave or load wiring depends on it.
 
 ## Deferred from: Story 6.3 (2026-12-22)

@@ -3,7 +3,7 @@ title: 'Story 7.3: Migration chain and fixtures'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: 'ea62de6fee880c4b2716c3049482995fa251f733'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -49,11 +49,11 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Tests first, own `test:` commit -- the four files above, failing for the right reason.
-- [ ] `migrations/index.ts`, `save/index.ts`, `error.ts`, `core/index.ts` -- chain, seam, error code, injection.
-- [ ] `save-store.ts` -- raw backup before a migrated `current` is returned.
-- [ ] `save-fixture.ts`, script, `v1.json`, synthetic fixtures.
-- [ ] Docs and deferred-work closures; spec and sprint status to `review`.
+- [x] Tests first, own `test:` commit -- the four files above, failing for the right reason.
+- [x] `migrations/index.ts`, `save/index.ts`, `error.ts`, `core/index.ts` -- chain, seam, error code, injection.
+- [x] `save-store.ts` -- raw backup before a migrated `current` is returned.
+- [x] `save-fixture.ts`, script, `v1.json`, synthetic fixtures.
+- [x] Docs and deferred-work closures; spec and sprint status to `review`.
 
 **Acceptance Criteria:**
 - Given the chain, when it runs, then each step is pure, runs in order, has its own input schema, and the result is validated by the current reader.
@@ -63,6 +63,12 @@ context: []
 - Given a migration, when `load()` runs, then the raw `current` is in backup 1 first; given a broken one, then the original is untouched and a backup is offered.
 
 ## Implementation Notes
+
+- Built as specced; the migrations module also exports the `migration(schema, up)` helper that types a step's input. `SCHEMA_VERSION` moved into `migrations/index.ts` (re-exported from `core/save` and `core`) so the chain and its version cannot drift apart.
+- `core.save.schemaVersion` (new) is the version a build writes; the store compares it with `meta.schemaVersion` to see that a load migrated, so `LoadedSave.meta` is unchanged.
+- The v1 fixture is `node scripts/make-save-fixture.mjs` over `src/sim/save-fixture.ts`: seed 20261222, 250 s of one-second steps, a click batch every 10 s, the dearest affordable item bought each second. The length is 250, not 300, because `targets.test.ts` bans harness target values as literals in `src/sim`.
+- AC 4 was shown by mutation: a field added to `serializeState` failed the shape test and the fixture decode (reverted).
+- Assumptions, to confirm: the real chain is empty, so AC 1 and AC 3 are met for the machinery and the one real version only (H-2); a failed pre-migration backup stops the load; a retune bumps `SCHEMA_VERSION` (policy, no code).
 
 ## Spec Change Log
 
