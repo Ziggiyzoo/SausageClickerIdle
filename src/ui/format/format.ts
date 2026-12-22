@@ -1,4 +1,4 @@
-import { encodeBig, isFinite } from '../../core/big/index.ts'
+import { ONE, encodeBig, gt, isFinite as isFiniteBig, lt, neg } from '../../core/big/index.ts'
 import type { Big } from '../../core/big/index.ts'
 
 export type NumberFormat = 'named' | 'scientific' | 'logarithmic'
@@ -6,7 +6,7 @@ export type NumberFormat = 'named' | 'scientific' | 'logarithmic'
 export type FormatSettings = Readonly<{ numberFormat: NumberFormat }>
 
 // Short-scale names for 10^(3n+3), n = 1 (million) to 100 (centillion). Conway-Wechsler joins (see the Story 7.5 spec,
-// Design Notes) except 15, 16 and 19, which keep the common dictionary spellings. Pinned by format.test.ts.
+// Design Notes) except 15, 16 and 19, which keep the common dictionary spellings.
 export const NAMES: readonly string[] = [
   'million',
   'billion',
@@ -118,7 +118,7 @@ const LAST_INDEX = NAMES.length + 2 * LETTERS_PER_RANGE
 // Below this exponent every format is the grouped number (owner decision OD4 b).
 const PLAIN_BELOW_EXPONENT = 6
 
-// The name of 10^(3n+3): the dictionary names, then aa to zz, then Aa to Zz, then nothing.
+// n is the index of 10^(3n+3).
 export const unitName = (n: number): string | undefined => {
   if (!Number.isInteger(n) || n < 1 || n > LAST_INDEX) return undefined
   if (n < FIRST_LETTER_INDEX) return NAMES[n - 1]
@@ -128,8 +128,7 @@ export const unitName = (n: number): string | undefined => {
   return letters[0]![Math.floor(j / 26)]! + letters[1]![j % 26]!
 }
 
-// Mantissa digits (one digit, then a fraction) times 10^shift, cut to two decimals with trailing zeros dropped. The cut
-// is on the digit string, never a float product, so a mantissa of 9.999999999999999 cannot round up to 10.
+// A float product would cut 1.15 * 100 to 114 and read 1.14, or round 9.999999999999999 up to 10; shift the digit string.
 const scaled = (digits: string, shift: number): string => {
   const [whole = '', fraction = ''] = digits.split('.')
   const all = whole + fraction
@@ -166,9 +165,9 @@ const named = (digits: string, exponent: number): string => {
   return name === undefined ? scientific(digits, exponent) : `${scaled(digits, exponent - 3 * group)} ${name}`
 }
 
-// The log is the exponent plus log10 of the mantissa, so only the mantissa's log is cut to hundredths. A float log can land
-// a few ulps above a hundredth boundary (2.1877616239495525 has log 0.33999..., the float says 0.34), which would read a
-// hundredth high; the 1e-9 pulls the cut down so the text never reads above the value. Only a mantissa of exactly 1 sits on a boundary.
+// A float log can land a few ulps above a hundredth boundary (2.1877616239495525 has log 0.33999..., the float says 0.34),
+// which would read a hundredth high; the 1e-9 (hundredths) pulls the cut down so the text never reads above the value. The
+// price is a reading one hundredth low for a value within 1e-11 above a boundary (1.0232929922807543 reads .00, true .01).
 const logarithmic = (digits: string, exponent: number): string => {
   const hundredths = Math.max(0, Math.floor(Math.log10(Number(digits)) * 100 - 1e-9))
   return `e${exponent}.${String(hundredths).padStart(2, '0')}`
@@ -183,13 +182,15 @@ const FORMATS: Readonly<Record<NumberFormat, (digits: string, exponent: number) 
 // Negative values are not in the design documents: the sign goes before the magnitude's text (owner-to-confirm).
 // A stored setting can be stale or hand-edited, so an unknown format reads as Named rather than throwing.
 export const format = (value: Big, settings: FormatSettings): string => {
-  if (!isFinite(value)) return 'NaN'
+  if (!isFiniteBig(value)) return 'NaN'
   let parts: ReturnType<typeof split>
   try {
     parts = split(value)
-  } catch {
-    // encodeBig refuses an exponent past the library limit, which arithmetic can overflow to.
-    return 'NaN'
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    // encodeBig refuses an exponent past the library limit, which arithmetic can overflow (not representable: NaN) or
+    // underflow (a nonzero magnitude under 1 reads 0, as every tiny value does).
+    return lt(value, ONE) && gt(value, neg(ONE)) ? '0' : 'NaN'
   }
   const { negative, digits, exponent } = parts
   const render = Object.hasOwn(FORMATS, settings.numberFormat) ? FORMATS[settings.numberFormat] : named

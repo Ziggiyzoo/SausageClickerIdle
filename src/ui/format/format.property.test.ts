@@ -11,7 +11,6 @@ const TOLERANCE = 1e-9
 const indexOfName = new Map<string, number>()
 for (let n = 1; n <= 1452; n++) indexOfName.set(unitName(n) ?? '', n)
 
-// A value at or above 1e6 as a decimal exponent and a mantissa in [1, 10). The text's own digits are the only input.
 type Key = { exponent: number; mantissa: number }
 const keyOfMantissaText = (digits: string, scale: number): Key => {
   const integerDigits = digits.split('.')[0]!.length
@@ -32,6 +31,26 @@ const mantissaArb = fc.double({ min: 1, max: 9.999999999999998, noNaN: true })
 const largeExponentArb = fc.integer({ min: 6, max: 4500 })
 const largeArb = fc.tuple(mantissaArb, largeExponentArb)
 const big = (mantissa: number, exponent: number) => fromString(`${mantissa}e${exponent}`)
+// The same exponent, or exponents one apart, where an ordering bug shows; two random exponents rarely meet.
+const nearArb = fc
+  .tuple(mantissaArb, mantissaArb, largeExponentArb, fc.constantFrom(0, 0, 1))
+  .map(([m1, m2, e, gap]): [[number, number], [number, number]] => [
+    [m1, e],
+    [m2, e + gap],
+  ])
+// A decimal string of up to 15 significant digits: the exact input, so the oracle is a string cut, not a float.
+const digitsArb = fc
+  .tuple(fc.integer({ min: 1, max: 9 }), fc.stringMatching(/^[0-9]{0,14}$/))
+  .map(([first, rest]) => (rest === '' ? String(first) : `${first}.${rest}`))
+// Shift the point `shift` places right of the first digit, keep two decimals, drop trailing zeros, no grouping needed
+// (callers use shifts of 0 to 2, so the integer part has at most three digits).
+const cut = (digits: string, shift: number): string => {
+  const all = digits.replace('.', '')
+  const padded = all.padEnd(shift + 1 + 2, '0')
+  const integer = padded.slice(0, shift + 1)
+  const decimals = padded.slice(shift + 1, shift + 3).replace(/0+$/, '')
+  return decimals === '' ? integer : `${integer}.${decimals}`
+}
 const formats: readonly NumberFormat[] = ['named', 'scientific']
 
 describe('format properties', () => {
@@ -48,9 +67,25 @@ describe('format properties', () => {
       )
     })
 
+    it(`${numberFormat}: the text is the input digits cut to two decimals, exactly`, () => {
+      fc.assert(
+        fc.property(digitsArb, largeExponentArb, (digits, exponent) => {
+          const text = format(fromString(`${digits}e${exponent}`), { numberFormat })
+          const group = Math.floor(exponent / 3)
+          const name = unitName(group - 1)
+          const expected =
+            numberFormat === 'scientific' || name === undefined
+              ? `${cut(digits, 0)}e${exponent}`
+              : `${cut(digits, exponent - 3 * group)} ${name}`
+          expect(text).toBe(expected)
+        }),
+        { numRuns: 2000 },
+      )
+    })
+
     it(`${numberFormat}: a larger value never reads smaller`, () => {
       fc.assert(
-        fc.property(largeArb, largeArb, (a, b) => {
+        fc.property(nearArb, ([a, b]) => {
           const [low, high] = [a, b].sort((x, y) => x[1] - y[1] || x[0] - y[0]) as [typeof a, typeof b]
           const lowKey = decodeLarge(format(big(...low), { numberFormat }))
           const highKey = decodeLarge(format(big(...high), { numberFormat }))
@@ -64,7 +99,7 @@ describe('format properties', () => {
   it('logarithmic: never reads above the log, loses under 0.01, and keeps order', () => {
     const read = (text: string): number => Number(text.slice(1))
     fc.assert(
-      fc.property(largeArb, largeArb, (a, b) => {
+      fc.property(nearArb, ([a, b]) => {
         const log = ([mantissa, exponent]: typeof a): number => exponent + Math.log10(mantissa)
         // Ordered by exponent then mantissa, not by the float log: near a mantissa of 10 two logs tie in a double.
         const [low, high] = [a, b].sort((x, y) => x[1] - y[1] || x[0] - y[0]) as [typeof a, typeof b]
