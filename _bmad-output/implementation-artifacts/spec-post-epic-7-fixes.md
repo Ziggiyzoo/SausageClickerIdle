@@ -2,7 +2,7 @@
 title: 'Epic 7 post-epic fixes'
 type: 'bugfix'
 created: '2026-12-22'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '3d73f12bbb778fce39030773c1138daad4ec7ce9'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -51,10 +51,10 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `sprint-status.yaml` -- `epic-7: done`; Epic 6 retro items 49 and 52 and Epic 7 retro items 54, 55 and 65 to `done`; `last_updated` from `date` -- H1
-- [ ] `AGENTS.md`, `docs/standards/testing.md`, `game-architecture.md`, `epics.md`, `deferred-work.md` -- the drift fixes -- H2
-- [ ] `src/app/transfer-controller.test.ts`, `src/app/transfer.test.ts` -- failing tests for the matrix rows, in their own `test:` commit -- F3, F4
-- [ ] `src/app/transfer-controller.ts`, `src/app/transfer.ts`, `src/app/main.ts` -- the code that makes them pass -- F3, F4
+- [x] `sprint-status.yaml` -- `epic-7: done`; Epic 6 retro items 49 and 52 and Epic 7 retro items 54, 55 and 65 to `done`; `last_updated` from `date` -- H1
+- [x] `AGENTS.md`, `docs/standards/testing.md`, `game-architecture.md`, `epics.md`, `deferred-work.md` -- the drift fixes -- H2
+- [x] `src/app/transfer-controller.test.ts`, `src/app/transfer.test.ts` -- failing tests for the matrix rows, in their own `test:` commit -- F3, F4
+- [x] `src/app/transfer-controller.ts`, `src/app/transfer.ts`, `src/app/main.ts` -- the code that makes them pass -- F3, F4
 
 **Acceptance Criteria:**
 - Given a `leave` whose action throws, when the player then pastes a save and confirms, then the controller still checks and commits.
@@ -64,9 +64,31 @@ context:
 
 ## Implementation Notes
 
+- F3 and F4 tests were seen failing first (commit `c581616`: six failures, 61 passing), then the code (`9deaa9e`). `reportError` is a required argument of `commitToGame`, `commitToFailed` and `TransferDeps`, so a caller cannot forget it; `main.ts` passes its existing `reportError` (console plus `problems.record`, whose `describe` scrubs and drops the stack).
+- `leave` now runs `act` and then disposes. If `act` throws, the error propagates and the screen stays live. If `startNewGame` succeeds and `mount` then throws, the screen is still live beside a running game; deferred (owner story 10.1).
+- H2 also fixed the same stale "no scheduled workflow yet" text in `docs/standards/testing.md`, `scripts/ci-sim-args.mjs` (a comment) and the Story 6.6 deferred entry (`resolved:`), because they say the same wrong thing as the AGENTS.md row. The `deferred-work.md` change is a pure move: Story 7.6, 7.5 and 7.4 sections now sit newest first at the top, with their own headings; the `fix-clock-guard` entry gets its own heading.
+- Epic 7 retro items 54, 55 and 65 are set `done` with Epic 6 items 49 and 52, because this branch carries them out. Architecture 9.2 is corrected; the `epics.md` Story 7.2 criterion ("older than") keeps its "As built" note, as the fix list names the architecture only.
+- Command check (AGENTS.md "Project commands"): every named command exists (`make migrate` and `make seed` are one grouped rule, `Makefile:12`).
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+Three independent reviewers ran as subagents (`general-purpose`, `sonnet`, `high`): Blind Hunter, Edge Case Hunter, Verification Gap (8 mutants, all caught, plus 2 that survived). The Acceptance Auditor is not part of this build's review; the owner's second review covers it.
+
+| Finding | Verdict | Route and evidence |
+|---|---|---|
+| Stale nightly text left in deferred-work.md (Blind) | false | the entry now carries a `resolved:` line (commit `docs: close Epic 7`); the file was left out of the review diff because most of it is a move |
+| Rotation text has no code change (Blind) | false | the code already is the absolute difference (`save-store.ts` `Math.abs(...) >= BACKUP_MIN_INTERVAL_MS`, pinned in Story 7.2 tests); the fix is to the document |
+| `leave` runs `act` before disposing: reentrancy (Blind) | low | no path calls the old screen's handlers during `act` (single thread, `startNewGame` is synchronous); a reentrant click comes after `act` returned; rejected |
+| `reportError` throws inside the catch blocks (Blind, Edge x2) | low | the shell's `reportError` is `console.error` and `problems.record`, whose redraw is inside the render guard; a guard adds branches for no reachable case; rejected |
+| 16 call sites pass `vi.fn()`; non-Error and `undefined` rejections untested (Blind, Edge) | low | the new block asserts the reports; `describe` turns any value into text; rejected |
+| Sprint items closed with no evidence in the diff (Blind) | false | the fix list names items 49 and 52; the retro's follow-through table gives the evidence (`boot.test.ts`, `nightly.yaml`); 54, 55 and 65 are this branch's own work |
+| AGENTS.md edited by an agent (Blind) | low | the fix list names the row; the PR body lists it for the owner to check |
+| `mount` throws after `startNewGame` succeeded: screen live beside a running game (Edge) | medium | real but narrow: `mount` guards its render, so only a throw in runtime or settings wiring reaches it; deferred, owner story 10.1 (boot failure and fatal-error routing) |
+| The all-keys-failed screen has no Copy diagnostics, so an import error logged there is lost on reload (Edge) | medium | real; the failure screen has no diagnostics controller; deferred, owner story 10.1 |
+| Duplicate lines for a backup rejection (Edge) | low | `problems.record` already drops a consecutive identical line; rejected |
+| `main.ts` wiring of `reportError` unverified: mutants M9 and M10 survive (Verification Gap) | medium | real; no test drives `main.ts`; deferred, owner story 10.1 (with the `main.ts` split, retro action 3) |
 
 ## Verification
 

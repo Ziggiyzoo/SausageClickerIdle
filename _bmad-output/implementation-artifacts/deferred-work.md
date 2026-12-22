@@ -1,3 +1,18 @@
+## Deferred from: Epic 7 post-epic fixes (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
+  summary: If `startNewGame()` succeeds on the all-keys-failed screen and `mount` then throws, the failed screen stays live (its import form works) beside a running game with an armed autosave, and an import would write under it. `leave` in `src/app/transfer-controller.ts` disposes only after its action returns.
+  evidence: Edge Case Hunter, post-epic 7 build review; `controller.leave(() => mount(result.startNewGame()))` in `showFailure`, `src/app/main.ts`.
+  owner: story 10.1
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
+  summary: The all-keys-failed screen has no Copy diagnostics, so an import error reported there reaches `problems.errors()` and the console but cannot be copied, and the reload that follows discards it. Story 10.1 should give the failure screen the diagnostics control.
+  evidence: Edge Case Hunter, post-epic 7 build review; `showFailure` in `src/app/main.ts` builds no diagnostics controller.
+  owner: story 10.1
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
+  summary: Nothing tests the `reportError` wiring in `src/app/main.ts`: replacing it with a no-op at either `createTransferController` or either `commitToGame` and `commitToFailed` call leaves every test green (mutants M9 and M10). Extract the wiring into a testable factory with the `main.ts` split (Epic 7 retro action 3), or add an e2e test with a rejecting import that checks the Copy diagnostics text.
+  evidence: Verification Gap reviewer, post-epic 7 build review.
+  owner: story 10.1
+
 ## Deferred from: Story 7.6 (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
