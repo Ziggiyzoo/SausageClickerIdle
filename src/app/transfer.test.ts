@@ -11,6 +11,7 @@ import { createMemoryPlatform } from '../platform/index.ts'
 import { SAVE_KEYS, createSaveStore } from '../runtime/index.ts'
 import { bootGame } from './boot.ts'
 import type { BootFailed, BootReady } from './boot.ts'
+import { createProblems } from './problems.ts'
 import { readSettings, serializeSettings } from './settings.ts'
 import type { Settings } from './settings.ts'
 import { commitToFailed, commitToGame, createExport, exportFileName, prepareImport } from './transfer.ts'
@@ -291,7 +292,7 @@ describe('commit into a running game (AC 3)', () => {
     const live = toNumber(game.runtime.getSnapshot().state.cash)
     const keysBefore = platform.storage.writeKeys().length
 
-    const result = await commitToGame(game, prepared(friend), platform)
+    const result = await commitToGame(game, prepared(friend), platform, vi.fn())
 
     expect(result).toEqual({ ok: true })
     const keys = platform.storage.writeKeys().slice(keysBefore)
@@ -318,7 +319,7 @@ describe('commit into a running game (AC 3)', () => {
     platform.clock.setWall(T0 + 12 * 60_000)
     const game = await ready(platform)
     const live = toNumber(game.runtime.getSnapshot().state.cash)
-    await commitToGame(game, prepared(friend), platform)
+    await commitToGame(game, prepared(friend), platform, vi.fn())
     expect(cashIn(platform, SAVE_KEYS.backups[0])).toBeCloseTo(live, 6)
     expect(cashIn(platform, SAVE_KEYS.backups[1])).toBe(100)
     expect(cashIn(platform, SAVE_KEYS.current)).toBe(777)
@@ -328,7 +329,7 @@ describe('commit into a running game (AC 3)', () => {
     const platform = platformAt()
     const odd = core.save.exportText(stateWith(777, 9), { gameVersion: '0.1.0', savedAt: 1, highWater: 1 })
     const game = await ready(platform)
-    await commitToGame(game, prepared(odd), platform)
+    await commitToGame(game, prepared(odd), platform, vi.fn())
     const offered: unknown[] = []
     const next = await bootGame({
       core,
@@ -346,7 +347,7 @@ describe('commit into a running game (AC 3)', () => {
     const platform = platformAt()
     await seed(platform, stateWith(100))
     const game = await ready(platform)
-    await commitToGame(game, prepared(friend), platform)
+    await commitToGame(game, prepared(friend), platform, vi.fn())
     const next = await ready(platform)
     expect(next.restoredFrom).toBeNull()
     expect(next.runtime.getSnapshot().state.owned['bun-tray']).toBe(9)
@@ -358,7 +359,7 @@ describe('commit into a running game (AC 3)', () => {
     await seed(platform, stateWith(100))
     const game = await ready(platform)
     const live = toNumber(game.runtime.getSnapshot().state.cash)
-    await commitToGame(game, prepared(friend), platform)
+    await commitToGame(game, prepared(friend), platform, vi.fn())
     const next = await ready(platform)
     for (let i = 0; i < 8; i++) {
       platform.clock.advance(30_000)
@@ -377,7 +378,7 @@ describe('commit into a running game (AC 3)', () => {
     const game = await ready(platform)
     const before = platform.storage.dump()
     platform.storage.failWrites(new Error('quota'))
-    const result = await commitToGame(game, prepared(friend), platform)
+    const result = await commitToGame(game, prepared(friend), platform, vi.fn())
     platform.storage.failWrites(undefined)
     expect(result).toMatchObject({ ok: false, stage: 'backup', retired: false })
     if (!result.ok) expect(result.message).toMatch(/free some space/i)
@@ -391,7 +392,7 @@ describe('commit into a running game (AC 3)', () => {
     const game = await ready(platform)
     game.runtime.stop()
     const before = platform.storage.dump()
-    const result = await commitToGame(game, prepared(friend), platform)
+    const result = await commitToGame(game, prepared(friend), platform, vi.fn())
     expect(result).toMatchObject({ ok: false, stage: 'backup', retired: false })
     if (!result.ok) expect(result.message).toMatch(/reload/i)
     expect(platform.storage.dump()).toEqual(before)
@@ -402,7 +403,7 @@ describe('commit into a running game (AC 3)', () => {
     await seed(platform, stateWith(100))
     const game = await ready(platform)
     platform.storage.failAfter(2)
-    const result = await commitToGame(game, prepared(friend), platform)
+    const result = await commitToGame(game, prepared(friend), platform, vi.fn())
     platform.storage.failAfter(undefined)
     expect(result).toMatchObject({ ok: false, stage: 'write', retired: true })
     if (!result.ok) expect(result.message).toMatch(/reload/i)
@@ -420,6 +421,7 @@ describe('commit into a running game (AC 3)', () => {
         { ...game, autosave: { ...game.autosave, ...over } },
         prepared(friend),
         platform,
+        vi.fn(),
       )
       expect(result).toMatchObject({ ok: false, stage: 'backup', retired: false })
       return result.ok ? '' : result.message
@@ -443,7 +445,7 @@ describe('commit into a running game (AC 3)', () => {
     await seed(platform, stateWith(100))
     const game = await ready(platform)
     expect(platform.timers.pending()).toBeGreaterThan(0)
-    await commitToGame(game, prepared(friend), platform)
+    await commitToGame(game, prepared(friend), platform, vi.fn())
     expect(platform.timers.pending()).toBe(0)
     const written = platform.storage.writeKeys().length
     const imported = platform.storage.dump()[SAVE_KEYS.current]
@@ -460,13 +462,13 @@ describe('commit into a running game (AC 3)', () => {
     await seed(platform, stateWith(100))
     await platform.storage.write(SETTINGS, SETTINGS_RAW)
     const game = await ready(platform)
-    await commitToGame(game, prepared(friend), platform)
+    await commitToGame(game, prepared(friend), platform, vi.fn())
     expect(platform.storage.dump()[SETTINGS]).toBe(SETTINGS_RAW)
     expect(platform.storage.writeKeys().filter((k) => k === SETTINGS)).toHaveLength(1)
     const failedScreen = platformAt()
     await failedScreen.storage.write(SAVE_KEYS.current, 'not a save')
     await failedScreen.storage.write(SETTINGS, SETTINGS_RAW)
-    await commitToFailed(await failed(failedScreen), prepared(friend), failedScreen)
+    await commitToFailed(await failed(failedScreen), prepared(friend), failedScreen, vi.fn())
     expect(failedScreen.storage.dump()[SETTINGS]).toBe(SETTINGS_RAW)
   })
 
@@ -486,7 +488,7 @@ describe('commit into a running game (AC 3)', () => {
     await seed(platform, stateWith(100))
     await platform.storage.write(SETTINGS, raw)
     const game = await ready(platform)
-    await expect(commitToGame(game, prepared(friend), platform)).resolves.toEqual({ ok: true })
+    await expect(commitToGame(game, prepared(friend), platform, vi.fn())).resolves.toEqual({ ok: true })
     expect(platform.storage.dump()[SETTINGS]).toBe(raw)
     await expect(readSettings(platform.storage)).resolves.toEqual(chosen)
     expect(platform.storage.writeKeys().filter((k) => k === SETTINGS)).toHaveLength(1)
@@ -494,7 +496,7 @@ describe('commit into a running game (AC 3)', () => {
     const failedScreen = platformAt()
     await failedScreen.storage.write(SAVE_KEYS.current, 'not a save')
     await failedScreen.storage.write(SETTINGS, raw)
-    await expect(commitToFailed(await failed(failedScreen), prepared(friend), failedScreen)).resolves.toEqual({
+    await expect(commitToFailed(await failed(failedScreen), prepared(friend), failedScreen, vi.fn())).resolves.toEqual({
       ok: true,
     })
     expect(failedScreen.storage.dump()[SETTINGS]).toBe(raw)
@@ -512,7 +514,7 @@ describe('commit into a running game (AC 3)', () => {
     }
     const game = await ready(platform)
     reads.length = 0
-    await commitToGame(game, prepared(friend), platform)
+    await commitToGame(game, prepared(friend), platform, vi.fn())
     expect(reads).not.toContain(SETTINGS)
   })
 })
@@ -524,7 +526,7 @@ describe('the all-keys-failed screen (AC 6)', () => {
     await platform.storage.write(SAVE_KEYS.backups[1], '{"format":"sausage-clicker-sa')
     const screen = await failed(platform)
     expect(screen.store).toBeDefined()
-    const result = await commitToFailed(screen, prepared(friend), platform)
+    const result = await commitToFailed(screen, prepared(friend), platform, vi.fn())
     expect(result).toEqual({ ok: true })
     expect(cashIn(platform, SAVE_KEYS.current)).toBe(777)
     const next = await ready(platform)
@@ -550,9 +552,78 @@ describe('the all-keys-failed screen (AC 6)', () => {
     await platform.storage.write(SAVE_KEYS.current, 'not a save')
     const screen = await failed(platform)
     platform.storage.failWrites(new Error('quota'))
-    const result = await commitToFailed(screen, prepared(friend), platform)
+    const result = await commitToFailed(screen, prepared(friend), platform, vi.fn())
     platform.storage.failWrites(undefined)
     expect(result).toMatchObject({ ok: false, stage: 'write', retired: false })
     expect(platform.storage.dump()[SAVE_KEYS.current]).toBe('not a save')
+  })
+})
+
+// Retro 7 action 12: a rejection inside the commit was swallowed by a bare `catch`, so Copy diagnostics never held it.
+describe('import errors reach the problems log (retro 7 action 12)', () => {
+  const problemsLog = () => {
+    const problems = createProblems({ redraw: () => undefined })
+    return { problems, report: (error: unknown) => problems.record(error) }
+  }
+
+  it('a backup that rejects is reported, with the result unchanged', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const game = await ready(platform)
+    const { problems, report } = problemsLog()
+    const result = await commitToGame(
+      { ...game, autosave: { ...game.autosave, saveNow: () => Promise.reject(new TypeError('cannot encode')) } },
+      prepared(friend),
+      platform,
+      report,
+    )
+    expect(result).toMatchObject({ ok: false, stage: 'backup', retired: false })
+    expect(problems.errors()).toEqual(['TypeError: cannot encode'])
+  })
+
+  it('a write that rejects after the game was stopped is reported, with the result unchanged', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const game = await ready(platform)
+    const { problems, report } = problemsLog()
+    const result = await commitToGame(
+      { ...game, store: { ...game.store, write: () => Promise.reject(new RangeError('state is not finite')) } },
+      prepared(friend),
+      platform,
+      report,
+    )
+    expect(result).toMatchObject({ ok: false, stage: 'write', retired: true })
+    expect(problems.errors()).toEqual(['RangeError: state is not finite'])
+  })
+
+  it('a write that rejects on the all-keys-failed screen is reported too, scrubbed and with no stack', async () => {
+    const platform = platformAt()
+    await platform.storage.write(SAVE_KEYS.current, 'not a save')
+    const screen = await failed(platform)
+    const { problems, report } = problemsLog()
+    const error = new Error('cannot write /home/someone/save.json for someone@example.test')
+    const result = await commitToFailed(
+      { store: { ...screen.store, write: () => Promise.reject(error) } },
+      prepared(friend),
+      platform,
+      report,
+    )
+    expect(result).toMatchObject({ ok: false, stage: 'write', retired: false })
+    expect(problems.errors()).toEqual(['Error: cannot write [path] for [address]'])
+    expect(problems.errors().join('\n')).not.toMatch(/\bat \S+:\d+/)
+  })
+
+  it('a commit that works, and one that fails in the ordinary way, report nothing', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(100))
+    const game = await ready(platform)
+    const report = vi.fn()
+    await commitToGame(game, prepared(friend), platform, report)
+    const other = platformAt()
+    await other.storage.write(SAVE_KEYS.current, 'not a save')
+    const screen = await failed(other)
+    other.storage.failWrites(new Error('quota'))
+    await commitToFailed(screen, prepared(friend), other, report)
+    expect(report).not.toHaveBeenCalled()
   })
 })

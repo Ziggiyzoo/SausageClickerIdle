@@ -34,6 +34,7 @@ const setup = (
     download: vi.fn(),
     reload: vi.fn(),
     redraw: vi.fn(),
+    reportError: vi.fn(),
   }
   return { deps, controller: createTransferController(deps) }
 }
@@ -184,6 +185,28 @@ describe('import', () => {
     expect(view.stage).toBe('stopped')
     expect(JSON.stringify(view)).not.toMatch(/secret|x\.ts/)
   })
+
+  it('a commit that throws is passed to reportError, so Copy diagnostics can hold it (retro 7 action 12)', async () => {
+    const error = new Error('write blew up')
+    const { controller, deps } = setup({ commit: () => Promise.reject(error) })
+    controller.importProps().onCheck('x')
+    controller.importProps().onConfirm()
+    await flush()
+    expect(deps.reportError).toHaveBeenCalledTimes(1)
+    expect(deps.reportError).toHaveBeenCalledWith(error)
+    expect(controller.importProps().view.stage).toBe('stopped')
+  })
+
+  it('a commit that fails in the ordinary way reports nothing: its message is the report', async () => {
+    const { controller, deps } = setup({
+      commit: () =>
+        Promise.resolve<CommitResult>({ ok: false, stage: 'write', retired: false, message: 'Free some space.' }),
+    })
+    controller.importProps().onCheck('x')
+    controller.importProps().onConfirm()
+    await flush()
+    expect(deps.reportError).not.toHaveBeenCalled()
+  })
 })
 
 describe('busy', () => {
@@ -210,6 +233,39 @@ describe('leave and unlessBusy', () => {
     await flush()
     expect(deps.prepare).not.toHaveBeenCalled()
     expect(deps.redraw).not.toHaveBeenCalled()
+  })
+
+  it('a leave whose action throws propagates the error and leaves the screen live (retro 7 action 12)', async () => {
+    const { controller, deps } = setup()
+    const boom = new Error('startNewGame failed')
+    expect(() =>
+      controller.leave(() => {
+        throw boom
+      }),
+    ).toThrow(boom)
+    expect(controller.busy()).toBe(false)
+    deps.redraw.mockClear()
+    controller.importProps().onCheck('x')
+    expect(deps.prepare).toHaveBeenCalledWith('x')
+    expect(deps.redraw).toHaveBeenCalled()
+    controller.importProps().onConfirm()
+    await flush()
+    expect(deps.commit).toHaveBeenCalledTimes(1)
+    expect(deps.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('a leave whose action throws still accepts a file that was being read', async () => {
+    let finish: (text: string) => void = () => undefined
+    const { controller, deps } = setup({ readFile: () => new Promise<string>((resolve) => (finish = resolve)) })
+    controller.importProps().onFile({ size: 10 } as File)
+    expect(() =>
+      controller.leave(() => {
+        throw new Error('startNewGame failed')
+      }),
+    ).toThrow()
+    finish('file text')
+    await flush()
+    expect(deps.prepare).toHaveBeenCalledWith('file text')
   })
 
   it('after leave, a confirmation, a check and a file do nothing', async () => {
