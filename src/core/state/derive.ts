@@ -22,7 +22,7 @@ export type DeriveHooks = { readonly counterStrength?: (state: GameState) => num
 // Memoised on the revision counter, as the architecture says. The owned map's identity is part
 // of the key too: two states forked from one parent can reach the same revision with different
 // holdings, and structural sharing keeps `owned` identical whenever it has not changed. One entry
-// per entitlements set, so step's internal context and the UI's do not evict each other.
+// per entitlements set, so a changed set does not evict the other's entry.
 export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
   const growth = fromNumber(config.balance.ITEM_COST_GROWTH)
   const milestones = createMilestones(config)

@@ -880,7 +880,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 6.5 AC 3 asks only that Night Shift levels live in the registry; the existing Franchise entry above already names the wipe.
   owner: P2-E2 (dimension prestige)
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
-  summary: At the GDD price (2 hours of income at level 0) a Night Shift level repays in about 85,000 s of the `baseline` pattern (one hour of play, 12 hours away), so the payback bot never buys one in region 1; it first picks one with every item near level 400. The pattern lengths are placeholders. Story 6.6's `mixed` and `longAbsence` carry real session and absence lengths; revisit the pattern and whether a Night Shift level should be bought in a Phase 1 run at all.
+  summary: At the GDD price (2 hours of income at level 0) a Night Shift level repays in about 85,000 s (a figure measured at build, not pinned by a test) of the `baseline` pattern (one hour of play, 12 hours away), so the payback bot never buys one in region 1; it first picks one with every item near level 400. The pattern lengths are placeholders. Story 6.6's `mixed` and `longAbsence` carry real session and absence lengths; revisit the pattern and whether a Night Shift level should be bought in a Phase 1 run at all.
   evidence: Story 6.5 harness probe; a purchase in region 1 needed `NIGHT_SHIFT_BASE_HOURS` near 0.02 (a 100x cut), which OD4 does not call for because no target failed.
   owner: story 6.6
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
@@ -898,4 +898,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: `runOne` and the recorder take `core.context()` once per run; the policy reads it per call. When an entitlement can change during a harness run the two must read the live context.
   evidence: Raised by the Story 6.5 reviews; no harness profile has an entitlement.
+  owner: story 6.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
+  summary: A settle that called the context source once per derive instead of once per settle is not caught: the test supplier always returns the same Set. Give a test supplier that flips Sets between calls and assert one settle sees one Set. The harness also needs a behavioural test with a non-empty supplier.
+  evidence: Raised by the Story 6.5 review (Verification Gap, mutation run).
   owner: story 6.6

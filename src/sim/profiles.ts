@@ -30,8 +30,8 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
   // `active` that waits the full dominance time cap at each win: the other end of the delay test
   // (architecture 13.4). Its Move on is late, so the run reaches fewer locations in the same horizon.
   activeHeld: { name: 'activeHeld', clicksPerSecond: 8, moveOnDelaySeconds: 'dominanceCap', pairedWith: 'active' },
-  // The non-paying, ad-free profile: `active` with no ads and no entitlements, so today identical
-  // to it. It exists so CI can name it (NFR9); it uses the active targets.
+  // The non-paying, ad-free profile (NFR9): `active` plus a Night Shift pattern. It matches `active` only because the
+  // shipped price buys no level in region 1; it uses the active targets.
   baseline: {
     name: 'baseline',
     clicksPerSecond: 8,

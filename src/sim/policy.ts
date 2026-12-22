@@ -1,10 +1,16 @@
 import { ZERO, add, div, fromNumber, gt, gte, isFinite, lt, mul, pow, sub } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
-import { FRANCHISE_IDS, GRILL_MASTER_ID, SECONDS_PER_MINUTE, dividendKey } from '../core/index.ts'
+import {
+  FRANCHISE_IDS,
+  GRILL_MASTER_ID,
+  NIGHT_SHIFT_PURCHASE_KEY,
+  SECONDS_PER_MINUTE,
+  dividendKey,
+} from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import type { Profile } from './profiles.ts'
 
-// An hour is sixty minutes of sixty seconds. Not written as a number: src/sim holds no value the targets also use.
+// Not written as a number: src/sim holds no value the targets also use.
 const SECONDS_PER_HOUR = SECONDS_PER_MINUTE * SECONDS_PER_MINUTE
 
 export type Choice = {
@@ -13,7 +19,6 @@ export type Choice = {
   readonly dividend?: { readonly region: number; readonly location: number }
   // A Franchise upgrade id: `cost` is then in Shares, which are spent apart from Cash.
   readonly franchise?: string
-  // A Night Shift level: `cost` is in Cash.
   readonly nightShift?: true
 }
 
@@ -107,7 +112,10 @@ export const createPaybackPolicy = (core: Core, profile: Profile) => {
     const gain = div(sub(credit(raised), credit(state)), fromNumber(session + away))
     if (!isFinite(gain)) throw new Error('the income gain from the Night Shift is not finite')
     if (!gt(gain, ZERO)) return null
-    return { choice: { item: 'night-shift', cost: line.cost, nightShift: true }, payback: div(line.cost, gain) }
+    return {
+      choice: { item: NIGHT_SHIFT_PURCHASE_KEY, cost: line.cost, nightShift: true },
+      payback: div(line.cost, gain),
+    }
   }
 
   return (state: GameState): Choice | null => {

@@ -34,7 +34,6 @@ export type Action =
 // location is not won yet, or it is the region's last (D17). A dividend upgrade is `unknown` for a place
 // outside the config or a payload that is not two integers, `notConquered` for a place that pays no
 // dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while income is 0 (an unpriced upgrade).
-// A Night Shift purchase is `maxed` at NIGHT_SHIFT_MAX_LEVEL and `insufficient` for too little Cash or no income to price from.
 // A welcome-back claim is `unknown` for a band that is not one of the four, `noOffer` with no pending record, `claimed`
 // when the offer was taken, and `cooldown` while the shared mini-game cooldown runs. A before-you-go claim is `unknown`
 // for the same bands, `claimed` while a boost already waits for the next absence, and `cooldown` as above.
@@ -154,9 +153,7 @@ export const createApply = (
     return { state: winCheck(next, context()), result: 'ok' }
   }
 
-  // Cash only. Derive's line prices it and says when it is maxed; a price of 0 (no income to price from) is refused
-  // rather than given away, as for a dividend upgrade. The action carries no payload: nothing outside picks a level or
-  // a price. A failed purchase returns the same state object. Income does not change, so no win check runs.
+  // A price of 0 (no income to price from) is refused, not given away. Income does not change, so no win check runs.
   const buyNightShift = (state: GameState): { state: GameState; result: ApplyResult } => {
     const line = derive(state, context()).nightShift
     if (line.maxed) return { state, result: 'maxed' }

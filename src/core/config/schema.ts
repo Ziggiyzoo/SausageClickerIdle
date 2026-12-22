@@ -438,7 +438,7 @@ export const ConfigSchema = v.pipe(
       'OFFLINE_RATE',
       'plus the best before-you-go boost and every Night Shift level must not exceed 1, or being away would out-earn playing',
     )
-    // A free level would be refused for ever (a price of 0 is never sold), so the config could not mean it.
+    // A free level would be refused forever (a price of 0 is never sold), so the config could not mean it.
     relation(
       b.NIGHT_SHIFT_MAX_LEVEL === 0 || b.NIGHT_SHIFT_BASE_HOURS > 0,
       'NIGHT_SHIFT_BASE_HOURS',

@@ -1,8 +1,9 @@
 // Story 6.5: the Night Shift purchase.
 import { describe, expect, it } from 'vitest'
-import { ZERO, fromNumber, gte, sub, toNumber } from '../big/index.ts'
+import { ZERO, fromNumber, sub, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { ConfigError } from '../config/index.ts'
+import { StateError } from '../state/error.ts'
 import { createCore } from '../index.ts'
 import type { GameState } from '../index.ts'
 import { deepFreeze } from '../state/freeze.ts'
@@ -56,8 +57,47 @@ describe('the cost (AC 1)', () => {
   it('follows income, so it rises with it', () => {
     const small = core.derive(rich(0), ctx).nightShift.cost
     const large = core.derive(rich(0, { owned: { 'bun-tray': 90 } }), ctx).nightShift.cost
-    expect(gte(large, small)).toBe(true)
     expect(toNumber(large)).toBeGreaterThan(toNumber(small))
+  })
+
+  it('counts dividends: it is priced on income before events, not on the location alone', () => {
+    const three = createCore({
+      ...config,
+      regions: [
+        {
+          ...config.regions[0]!,
+          locations: ['a', 'b', 'c'].map((id) => ({
+            id,
+            name: id,
+            rivalName: `Batterside ${id}`,
+            rivalGrowthScale: 1,
+          })),
+        },
+      ],
+    })
+    const conquered = {
+      region: 0,
+      location: 0,
+      peakShare: 0.96,
+      secondsHeld: 0,
+      dominance: 0,
+      startDividendPct: 0.5,
+      dominanceBonus: 0,
+    }
+    const base = three.initialState(7)
+    const state = deepFreeze({
+      ...base,
+      location: 1,
+      conquered: [conquered],
+      owned: { 'bun-tray': 50 },
+      cash: fromNumber(1e9),
+      revision: base.revision + 1,
+    })
+    const d = three.derive(state, three.context())
+    expect(toNumber(d.dividendIncome)).toBeGreaterThan(0)
+    const hours = NIGHT_SHIFT_BASE_HOURS * HOUR
+    expect(toNumber(d.nightShift.cost)).toBeCloseTo(toNumber(d.incomeBeforeEvents) * hours, -2)
+    expect(toNumber(d.nightShift.cost)).toBeGreaterThan(toNumber(d.locationIncomeBeforeEvents) * hours * 1.01)
   })
 
   it('reads the hours and the growth from config, not from the code', () => {
@@ -155,11 +195,6 @@ describe('buying a level (AC 2)', () => {
   })
 
   it('is kept by Move on, which is not a dimension reset', () => {
-    const bought = buy(rich(0)).state
-    const won = deepFreeze({ ...bought, win: { heldSince: 1, peakShare: 0.96 }, region: 0, location: 0 })
-    const moved = core.applyResult(won, { type: 'moveOn' })
-    // The tiny config's region has one location, so build one that can move on.
-    expect(['ok', 'noNext']).toContain(moved.result)
     const roomy = createCore({
       ...config,
       regions: [
@@ -216,7 +251,11 @@ describe('buying a level (AC 2)', () => {
 
   it('refuses a stored level that is not a whole number within the maximum', () => {
     for (const bad of [-1, 1.5, NIGHT_SHIFT_MAX_LEVEL + 1, Number.NaN, Infinity])
-      expect(() => core.derive(rich(bad), ctx)).toThrow(/Night Shift level/)
+      expect(() => core.derive(rich(bad), ctx)).toThrow(StateError)
+  })
+
+  it('refuses a state with no dimensionScope at all', () => {
+    expect(() => core.derive(rich(0, { dimensionScope: undefined as never }), ctx)).toThrow(StateError)
   })
 })
 
@@ -231,7 +270,7 @@ describe('the dimensionScope key (AC 3)', () => {
     expect([...DIMENSION_SCOPE_KEYS].sort()).toEqual(Object.keys(buy(rich(0)).state.dimensionScope).sort())
   })
 
-  it.each([[null], [{}], [[]], [{ nightShift: 'x' }], [{ nightShift: 99 }], [{ nightShift: 1.5 }]])(
+  it.each([[null], [{}], [[]], [{ nightShift: 'x' }], [{ nightShift: -1 }], [{ nightShift: 1.5 }]])(
     'repairs a malformed scope %j on load to level 0, so a bad save cannot stop derive',
     (bad) => {
       const loaded = core.normalizeLoaded(deepFreeze({ ...rich(0), dimensionScope: bad as never }))
@@ -239,6 +278,20 @@ describe('the dimensionScope key (AC 3)', () => {
       expect(() => core.derive(loaded, ctx)).not.toThrow()
     },
   )
+
+  it('rebuilds a scope that carries extra keys, so an unknown key is not saved back', () => {
+    const loaded = core.normalizeLoaded(
+      deepFreeze({ ...rich(0), dimensionScope: { nightShift: 2, extra: 9 } as never }),
+    )
+    expect(loaded.dimensionScope).toEqual({ nightShift: 2 })
+    expect(serializeState(loaded).dimensionScope).toEqual({ nightShift: 2 })
+  })
+
+  it('keeps the paid levels when a retune lowers the maximum: the level is capped, not reset', () => {
+    const lowered = createCore({ ...config, balance: { ...config.balance, NIGHT_SHIFT_MAX_LEVEL: 2 } })
+    const loaded = lowered.normalizeLoaded(deepFreeze({ ...rich(0), dimensionScope: { nightShift: 4 } }))
+    expect(loaded.dimensionScope).toEqual({ nightShift: 2 })
+  })
 
   it('is saved with the run, and a load that has none gets level 0', () => {
     const bought = buy(rich(0)).state
@@ -286,11 +339,6 @@ describe('the offline-rate ceiling', () => {
     expect(failure(withBalance({ NIGHT_SHIFT_RATE_STEP: 0.07 })).path).toBe('balance.OFFLINE_RATE')
     expect(failure(withBalance({ BEFORE_YOU_GO_RATE: 1 })).path).toBe('balance.OFFLINE_RATE')
     expect(failure(withBalance({ OFFLINE_RATE: 0.9 })).path).toBe('balance.OFFLINE_RATE')
-  })
-
-  it('accepts the shipped values, which top out below 1', () => {
-    const top = OFFLINE_RATE + BEFORE_YOU_GO_RATE * MINIGAME_REWARD_CAP + NIGHT_SHIFT_RATE_STEP * NIGHT_SHIFT_MAX_LEVEL
-    expect(top).toBeLessThanOrEqual(1)
   })
 
   it('rejects a zero base price while levels exist, since a price of 0 is never sold', () => {

@@ -1,11 +1,12 @@
 import type { DeriveContext } from './types.ts'
 
 // One source of the entitlement context for every derive call the core makes (Epic 2 retro F3). `createCore` builds it
-// from the shell's supplier; the default is for a test of one part alone. Derive memoises on the Set's identity, so a
+// from the shell's supplier; the default is for a test of one part alone. Derive memoizes on the Set's identity, so a
 // source returns the same context object for as long as its supplier returns the same set.
 export type ContextSource = () => DeriveContext
 
-const NONE: DeriveContext = Object.freeze({ entitlements: new Set<string>() })
+export const EMPTY_ENTITLEMENTS: ReadonlySet<string> = new Set<string>()
+const NONE: DeriveContext = Object.freeze({ entitlements: EMPTY_ENTITLEMENTS })
 export const NO_CONTEXT: ContextSource = () => NONE
 
 export const createContextSource = (supplier: () => ReadonlySet<string>): ContextSource => {

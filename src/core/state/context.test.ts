@@ -37,7 +37,6 @@ const config = {
 }
 const live = new Set(['sku-test'])
 
-// A derive that records the set of every call, then answers as the real one does.
 const spied = () => {
   const real = createDerive(config)
   const seen: ReadonlySet<string>[] = []
@@ -214,13 +213,25 @@ describe('createCore hands the supplier to every path', () => {
     expect(reads((c) => void run(c))).toBeGreaterThan(0)
   })
 
-  it('a rival event start reads the supplier (steps to the first start)', () => {
-    expect(
-      reads((c) => {
-        const s = c.apply(c.initialState(3), { type: 'setAttention', on: true })
-        c.step(s, config.balance.EVENT_INTERVAL * 3, restoreRng(s.rng))
-      }),
-    ).toBeGreaterThan(0)
+  // The event handler is the only difference between the two runs: with an event already running it returns before it
+  // derives, so any extra read is the start's own.
+  it('a rival event start reads the supplier itself', () => {
+    const open = (c: ReturnType<typeof createCore>, running: boolean): GameState => {
+      const s = c.apply(c.initialState(3), { type: 'setAttention', on: true })
+      const event = {
+        id: 'rain-shower',
+        target: 'yours' as const,
+        multiplier: 0.5,
+        counterFactor: 0.3,
+        counter: fromNumber(0),
+        startedAt: 0,
+        endsAt: 1e9,
+      }
+      return deepFreeze({ ...s, activeEvent: running ? event : null, boundaries: [{ at: 5, kind: 'eventStart' }] })
+    }
+    const starting = reads((c) => void c.step(open(c, false), 10, restoreRng(open(c, false).rng)))
+    const running = reads((c) => void c.step(open(c, true), 10, restoreRng(open(c, true).rng)))
+    expect(starting).toBeGreaterThan(running)
   })
 })
 
@@ -277,11 +288,14 @@ describe('no module builds a context of its own', () => {
     })
   const sources = ['src/core', 'src/runtime', 'src/sim', 'src/app', 'src/ui', 'src/debug']
     .flatMap(walk)
-    // Paths use the platform's separator, so normalise before comparing.
+    // Paths use the platform's separator, so normalize before comparing.
     .filter((path) => !/core\/state\/context\.ts$/.test(path.replaceAll('\\', '/')))
 
-  it('no source under src/ builds an empty entitlement set of its own', () => {
-    const offenders = sources.filter((path) => /entitlements:\s*new Set\b/.test(readFileSync(path, 'utf8')))
+  it('no source under src/ that handles entitlements builds a Set of its own', () => {
+    const offenders = sources.filter((path) => {
+      const text = readFileSync(path, 'utf8')
+      return /entitlements/i.test(text) && /new Set\b/.test(text)
+    })
     expect(offenders).toEqual([])
   })
 })

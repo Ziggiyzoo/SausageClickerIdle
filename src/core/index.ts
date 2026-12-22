@@ -2,7 +2,8 @@ import { configHash, validateConfig } from './config/index.ts'
 import type { GameConfig } from './config/index.ts'
 import { createDominance, createEvents, createRival, createWinCheck } from './rival/index.ts'
 import { createApply } from './state/apply.ts'
-import { createContextSource } from './state/context.ts'
+import { EMPTY_ENTITLEMENTS, createContextSource } from './state/context.ts'
+import { isLevel } from './state/night-shift.ts'
 import { createDerive } from './state/derive.ts'
 import { createFranchise } from './state/franchise.ts'
 import type { DeriveHooks } from './state/derive.ts'
@@ -11,10 +12,10 @@ import { createSettle } from './offline/settle.ts'
 import { createClockGuard } from './offline/guard.ts'
 import { createBands } from './rewards/bands.ts'
 import { createMilestones } from './state/milestone.ts'
-import { initialDimensionScope, initialState } from './state/state.ts'
+import { DIMENSION_SCOPE_KEYS, initialDimensionScope, initialState } from './state/state.ts'
 import { createStep } from './state/step.ts'
 import type { BoundaryHandler } from './state/step.ts'
-import type { DeriveContext, GameState } from './state/types.ts'
+import type { DeriveContext, DimensionScope, GameState } from './state/types.ts'
 
 export {
   ConfigError,
@@ -82,8 +83,6 @@ export type Core = {
   readonly buyable: ReturnType<typeof createApply>['buyable']
   readonly step: ReturnType<typeof createStep>
   readonly derive: ReturnType<typeof createDerive>
-  // The entitlement context every derive call inside the core uses (Epic 2 retro F3). A caller that derives for the UI or
-  // the harness passes this, so its figures are the ones `apply` charges.
   readonly context: () => DeriveContext
   // Tier and multiplier rules, for UI and harness; derive applies them.
   readonly milestones: ReturnType<typeof createMilestones>
@@ -105,14 +104,13 @@ export type Core = {
 // `extraHandlers` lets a test register a boundary kind before a story ships one.
 // `hooks` lets a caller fold more into derived values; the Franchise tree's own are built in.
 // `entitlements` is the shell's current set of owned skus (architecture 8): it is read at every derive call, and must
-// return the same Set object until an entitlement changes, because derive memoises on its identity. Nothing in Phase 1
+// return the same Set object until an entitlement changes, because derive memoizes on its identity. Nothing in Phase 1
 // reads it, so the default is an empty set.
-const NO_SKUS: ReadonlySet<string> = new Set()
 export const createCore = (
   input: unknown,
   extraHandlers: Readonly<Record<string, BoundaryHandler>> = {},
   hooks: DeriveHooks = {},
-  entitlements: () => ReadonlySet<string> = () => NO_SKUS,
+  entitlements: () => ReadonlySet<string> = () => EMPTY_ENTITLEMENTS,
 ): Core => {
   const config = deepFreeze(validateConfig(input))
   // A caller's counterStrength hook multiplies on top of Sharper Tongs.
@@ -157,26 +155,25 @@ export const createCore = (
           !Array.isArray(boost) &&
           bands.fractionOf(boost.band) !== undefined &&
           bands.fractionOf(boost.band) === boost.fraction)
-      // A scope that is missing (a save from before Story 6.5) or malformed is reset, as a bad boost is dropped: a
-      // level outside 0 to the maximum would make every later derive throw and the game could not start.
+      // A scope that is missing (a save from before Story 6.5) or malformed is reset, as a bad boost is dropped: a level
+      // that is not a whole number would make every later derive throw. A level above the maximum (a retune lowered
+      // it) is capped, not wiped, since the player paid for it. The scope is rebuilt from the registry so a stray key
+      // is not saved back.
       const scope = state.dimensionScope as unknown
       const level = (scope as { nightShift?: unknown } | null)?.nightShift
-      const scoped =
-        typeof scope === 'object' &&
-        scope !== null &&
-        !Array.isArray(scope) &&
-        typeof level === 'number' &&
-        Number.isInteger(level) &&
-        level >= 0 &&
-        level <= config.balance.NIGHT_SHIFT_MAX_LEVEL
-      return state.welcomeBack === null && ready === state.minigameReadyAt && boostOk && scoped
+      const valid = typeof scope === 'object' && scope !== null && !Array.isArray(scope) && isLevel(level)
+      const rebuilt: DimensionScope = valid
+        ? { nightShift: Math.min(level, config.balance.NIGHT_SHIFT_MAX_LEVEL) }
+        : initialDimensionScope()
+      const scopeOk = valid && Object.keys(scope).length === DIMENSION_SCOPE_KEYS.length && rebuilt.nightShift === level
+      return state.welcomeBack === null && ready === state.minigameReadyAt && boostOk && scopeOk
         ? state
         : deepFreeze({
             ...state,
             welcomeBack: null,
             minigameReadyAt: ready,
             beforeYouGo: boostOk ? boost : null,
-            dimensionScope: scoped ? state.dimensionScope : initialDimensionScope(),
+            dimensionScope: rebuilt,
           })
     },
   })

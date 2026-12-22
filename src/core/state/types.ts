@@ -131,7 +131,7 @@ export type GameState = {
   readonly dividendLevels: Readonly<Record<string, number>>
   // By id, bought with `shares`. Move on keeps them; only dimension prestige (not in Phase 1) wipes them.
   readonly franchiseLevels: Readonly<Record<string, number>>
-  // Per-dimension purchases (Story 6.5), cleared by Phase 2's dimension reset. Saved with the run. Part of derive's memo key.
+  // Per-dimension purchases (Story 6.5), cleared by Phase 2's dimension reset. Part of derive's memo key.
   readonly dimensionScope: DimensionScope
   // null until a settle offers a welcome-back, and again after a load. Move on keeps it (D16). Not part of derive's
   // memo key.
@@ -187,7 +187,6 @@ export type FranchiseLine = {
   readonly cost: Big
 }
 
-// The Night Shift (Story 6.5): the level, its limit and what the next level costs in Cash.
 export type NightShiftLine = {
   readonly level: number
   readonly maxLevel: number
@@ -212,7 +211,6 @@ export type Derived = {
   readonly sharesPerSecond: Big
   // The four Franchise upgrades in config order, so the core, the UI and the harness agree on cost and limit.
   readonly franchise: readonly FranchiseLine[]
-  // Priced from income before events, as hours of it.
   readonly nightShift: NightShiftLine
   // Scales the bucket's refill rate; effects that raise the cap (later epics) change it.
   readonly clickCapMultiplier: number

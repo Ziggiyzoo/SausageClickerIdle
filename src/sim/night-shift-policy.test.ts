@@ -70,6 +70,9 @@ describe('the payback policy with a Night Shift pattern (AC 4)', () => {
     }
     const daily = firstLevel({ ...PROFILES.baseline!, nightShift: { sessionHours: 1, awayHours: 24 } })
     expect(daily).toBeGreaterThan(firstLevel(PROFILES.baseline))
+    // The cycle is play plus away, so a longer session spreads the same credit over more seconds.
+    const longSession = firstLevel({ ...PROFILES.baseline!, nightShift: { sessionHours: 12, awayHours: 12 } })
+    expect(longSession).toBeGreaterThan(firstLevel(PROFILES.baseline))
   })
 
   it('never prices a level at 0: with no income there is nothing to buy', () => {
@@ -85,7 +88,6 @@ describe('a run that buys it', () => {
     expect(run.stats.stoppedEarly).toBeNull()
     expect(run.stats.purchases['night-shift']).toBeGreaterThan(0)
     expect(run.finalState.dimensionScope.nightShift).toBe(run.stats.purchases['night-shift'])
-    // Night Shift levels are not items.
     expect(run.stats.formulas.items.count).toBe(
       Object.entries(run.stats.purchases)
         .filter(([id]) => !['grill-master', 'dividend', 'franchise', 'night-shift'].includes(id))
@@ -117,8 +119,8 @@ describe('the shipped baseline run passes with Night Shift in its policy (AC 4)'
   })
 
   it('does not buy one in region 1 at the GDD price: a level costs hours of income and pays back in days', () => {
-    // At 2 hours of income a level repays in about 85,000 s of the baseline's pattern, and a region 1 item repays in
-    // under 40,000 s, so by payback the bot spends on items. Pinned so a retune that changes this is noticed.
+    // At 2 hours of income a level repays in about 85,000 s of the baseline pattern and a region 1 item in under
+    // 40,000 s (figures measured at build, not asserted). Only the outcome is pinned, so a retune that changes it shows.
     expect(result.stats.purchases['night-shift'] ?? 0).toBe(0)
   })
 
@@ -138,5 +140,20 @@ describe('the shipped baseline run passes with Night Shift in its policy (AC 4)'
       maxSimDays: 14,
     })
     expect(cheapReport.verdict).toBe('pass')
+  })
+})
+
+describe('the shipped offline-rate ceiling', () => {
+  it('accepts the shipped values, which top out at 0.95, and no state derives a rate above 1', () => {
+    const b = config.balance
+    expect(
+      b.OFFLINE_RATE + b.BEFORE_YOU_GO_RATE * b.MINIGAME_REWARD_CAP + b.NIGHT_SHIFT_RATE_STEP * NIGHT_SHIFT_MAX_LEVEL,
+    ).toBeCloseTo(0.95, 12)
+    const best: GameState = {
+      ...core.initialState(1),
+      beforeYouGo: { band: 'perfect', fraction: 1 },
+      dimensionScope: { nightShift: NIGHT_SHIFT_MAX_LEVEL },
+    }
+    expect(core.derive(best, core.context()).offlineRate).toBeLessThanOrEqual(1)
   })
 })

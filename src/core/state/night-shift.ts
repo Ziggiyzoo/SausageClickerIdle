@@ -6,8 +6,9 @@ import type { GameState, NightShiftLine } from './types.ts'
 
 const SECONDS_PER_HOUR = 3600
 
-// The Night Shift's arithmetic in one place, so `derive` and `apply` agree on it. The level lives in
-// `state.dimensionScope.nightShift`.
+// Shared with the save loader, so a stored level means the same to both.
+export const isLevel = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0
+
 export const createNightShift = (config: GameConfig) => {
   const { NIGHT_SHIFT_MAX_LEVEL, NIGHT_SHIFT_BASE_HOURS, NIGHT_SHIFT_GROWTH, NIGHT_SHIFT_RATE_STEP } = config.balance
   const { NIGHT_SHIFT_CAP_STEP_HOURS } = config.balance
@@ -17,7 +18,7 @@ export const createNightShift = (config: GameConfig) => {
     const scope = state.dimensionScope as unknown
     if (typeof scope !== 'object' || scope === null) throw new StateError('the state has no dimensionScope')
     const stored = (scope as GameState['dimensionScope']).nightShift
-    if (!Number.isInteger(stored) || stored < 0 || stored > NIGHT_SHIFT_MAX_LEVEL)
+    if (!isLevel(stored) || stored > NIGHT_SHIFT_MAX_LEVEL)
       throw new StateError(
         `a Night Shift level must be a whole number from 0 to ${NIGHT_SHIFT_MAX_LEVEL}, got ${String(stored)}`,
       )
@@ -38,4 +39,3 @@ export const createNightShift = (config: GameConfig) => {
     }),
   }
 }
-export type NightShift = ReturnType<typeof createNightShift>

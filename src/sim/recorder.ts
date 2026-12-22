@@ -40,7 +40,6 @@ export type CounterSeconds = {
 export const DIVIDEND_PURCHASE = DIVIDEND_PURCHASE_KEY
 // Likewise for Franchise upgrades, which are bought with Shares and are not items either.
 export const FRANCHISE_PURCHASE = FRANCHISE_PURCHASE_KEY
-// And for Night Shift levels, which are bought with Cash but are not items.
 export const NIGHT_SHIFT_PURCHASE = NIGHT_SHIFT_PURCHASE_KEY
 
 // The window skips a region's first and last location, so it needs a location between them.
