@@ -80,7 +80,7 @@ export type Core = {
   readonly dominance: ReturnType<typeof createDominance>
   // The win check apply and step run after an income change, for a caller that changes income itself.
   readonly checkWin: (state: GameState) => GameState
-  // The closed-form offline credit (architecture 8.1); `awaySeconds` has already passed the clock guard.
+  // `awaySeconds` has already passed the clock guard.
   readonly settleOffline: ReturnType<typeof createSettle>
 }
 

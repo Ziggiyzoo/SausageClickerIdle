@@ -91,7 +91,6 @@ describe('settleOffline credit (Story 6.1)', () => {
     near(gain(state, s, 'shares'), want)
     near(gain(state, s, 'sharesEarned'), want)
     near(toNumber(summary.sharesEarned), want)
-    // Held and earned differ (some were spent); both grow by the same amount.
     near(toNumber(state.shares) - 4, toNumber(state.sharesEarned) - 9)
   })
 
@@ -188,7 +187,7 @@ describe('settleOffline rival and share (Story 6.1)', () => {
     expect(state.time).toBe(s.time)
   })
 
-  it('reports share before and after, evaluated once from the closed form', () => {
+  it('reports the share before and after, with after below before', () => {
     const s = playing()
     const { state, summary } = core.settleOffline(s, 3000)
     expect(summary.shareBefore).toBe(core.rival.share(s, ctx))
@@ -285,7 +284,6 @@ describe('settleOffline timed effects (Story 6.1)', () => {
     const s = withEvent(playing(), yoursEvent({ endsAt: 430, multiplier: 0.5 }))
     const base = toNumber(core.derive(deepFreeze({ ...s, activeEvent: null }), ctx).incomePerSecond)
     const { state } = core.settleOffline(s, 100)
-    // 30 s left at half income, then 70 s at full, all at the offline rate.
     near(gain(state, s, 'cash'), base * OFFLINE_RATE * (30 * 0.5 + 70))
     // The reference steps the same event through its eventEnd boundary (attention off, so none restarts).
     const run = reference.step(s, 100, createRng(7))
@@ -300,7 +298,6 @@ describe('settleOffline timed effects (Story 6.1)', () => {
     const base = toNumber(tuned.derive(s0, ctx).incomePerSecond)
     const { state, summary } = tuned.settleOffline(s, 1000)
     expect(summary.creditedSeconds).toBe(36)
-    // 80 s left of the event but only 36 credited: all of it at the multiplier.
     near(gain(state, s, 'cash'), base * OFFLINE_RATE * 36 * 0.5)
   })
 
@@ -326,6 +323,8 @@ describe('settleOffline timed effects (Story 6.1)', () => {
     const a = core.settleOffline(s, 100)
     const b = core.settleOffline(plain, 100)
     near(gain(a.state, s, 'cash'), gain(b.state, plain, 'cash'))
+    const odd = withEvent(plain, yoursEvent({ target: 'rival', multiplier: Number.NaN, endsAt: 430 }))
+    near(gain(core.settleOffline(odd, 100).state, odd, 'cash'), gain(b.state, plain, 'cash'))
     expect(a.state.activeEvent).toBeNull()
     expect(a.state.boundaries).toEqual([])
     expect(a.summary.shareAfter).toBe(b.summary.shareAfter)
@@ -392,7 +391,7 @@ describe('settleOffline summary (Story 6.1)', () => {
     expect(state.cash).toEqual(s.cash)
     expect(state.shares).toEqual(s.shares)
     expect(state.arrivedAt).toBe(s.arrivedAt)
-    expect(summary).toMatchObject({ awaySeconds: 0, creditedSeconds: 0, capped: false })
+    expect(summary).toMatchObject({ awaySeconds: 0, creditedSeconds: 0, capped: false, rate: OFFLINE_RATE })
     expect(toNumber(summary.cashEarned)).toBe(0)
     expect(summary.shareAfter).toBe(summary.shareBefore)
   })
@@ -437,6 +436,11 @@ describe('settleOffline bad input (failure paths, ASVS 2.2.1)', () => {
   it('refuses an absence the rival clock cannot hold, instead of writing a non-finite arrival time', () => {
     const s = playing({ arrivedAt: -1.7e308 })
     expect(() => core.settleOffline(s, 1e308)).toThrow(StateError)
+  })
+
+  it('refuses a won location whose held time cannot move back', () => {
+    const s = playing({ win: { heldSince: Number.NEGATIVE_INFINITY, peakShare: 0.96 } })
+    expect(() => core.settleOffline(s, 100)).toThrow(StateError)
   })
 
   it('refuses a state whose location is not in the config rather than guessing', () => {

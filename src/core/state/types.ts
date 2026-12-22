@@ -82,7 +82,7 @@ export type GameState = {
   readonly clickTokenAt: number
   // The location being played, as 0-based indexes into config.regions and its locations, and the
   // simulation time of arrival. The rival's curve runs from `arrivedAt` (core.rival); Move on
-  // sets `location` and `arrivedAt`, and Epic 6 moves `arrivedAt` back to credit the rival's offline time.
+  // sets `location` and `arrivedAt`, and `core.settleOffline` moves `arrivedAt` back to credit the rival's offline time.
   readonly region: number
   readonly location: number
   readonly arrivedAt: number

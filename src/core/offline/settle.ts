@@ -20,8 +20,7 @@ export type OfflineSummary = {
 
 const CONTEXT: DeriveContext = { entitlements: new Set() }
 
-// Architecture 8.1: a closed form with no iteration and no RNG. Nothing is bought, won or spawned while away (A-1), so
-// the win check never runs here, and time, boundaries and `pending` are left for `step` to carry on from.
+// Nothing is bought, won or spawned while away (A-1), so the win check never runs here.
 export const createSettle = (
   config: GameConfig,
   derive: (state: GameState, ctx: DeriveContext) => Derived,
@@ -40,7 +39,7 @@ export const createSettle = (
     const d = derive(quiet, CONTEXT)
     const shareBefore = rival.share(quiet, CONTEXT)
 
-    // Nothing was missed, so nothing is settled: the running event keeps running.
+    // The running event keeps running: no time was missed, so there is nothing to drop it for.
     if (awaySeconds === 0)
       return {
         state,
@@ -58,10 +57,10 @@ export const createSettle = (
 
     const credited = Math.min(awaySeconds, d.offlineCapSeconds)
     // Only a `yours` event changes what is earned; a rival one acts on the share, which is read once from the curve.
-    const segment =
-      event !== null && event.target === 'yours' ? Math.min(credited, Math.max(0, event.endsAt - state.time)) : 0
-    const multiplier = event === null ? 1 : event.multiplier
-    // Income is paid at `offlineRate`; the segment is the part of the credit under the event's multiplier.
+    const yours = event !== null && event.target === 'yours'
+    // The segment is capped by the credited seconds, not by the whole absence.
+    const segment = yours ? Math.min(credited, Math.max(0, event.endsAt - state.time)) : 0
+    const multiplier = yours ? event.multiplier : 1
     const effective = segment * multiplier + (credited - segment)
     const cashEarned = mul(d.incomeBeforeEvents, fromNumber(d.offlineRate * effective))
     const sharesEarned = mul(d.sharesPerSecond, fromNumber(d.offlineRate * credited))
@@ -69,7 +68,8 @@ export const createSettle = (
     // The rival gets a tenth of the whole absence, however little of it was credited (A-3). Moving `arrivedAt` back
     // is the same as adding to its seconds, and keeps `time` where step left it.
     const arrivedAt = state.arrivedAt - RIVAL_OFFLINE_RATE * awaySeconds
-    if (!Number.isFinite(arrivedAt) || !Number.isFinite(state.time - arrivedAt))
+    const heldSince = state.win === null ? 0 : state.win.heldSince - credited
+    if (!Number.isFinite(arrivedAt) || !Number.isFinite(state.time - arrivedAt) || !Number.isFinite(heldSince))
       throw new StateError('the rival clock cannot hold this absence')
 
     const settled = bumpRevision(
@@ -82,7 +82,7 @@ export const createSettle = (
         activeEvent: null,
         boundaries: state.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)),
         // Credited seconds count as time held for dominance (A-6); the record is made from `time - heldSince`.
-        win: state.win === null ? null : { ...state.win, heldSince: state.win.heldSince - credited },
+        win: state.win === null ? null : { ...state.win, heldSince },
       }),
     )
     const summary: OfflineSummary = deepFreeze({
