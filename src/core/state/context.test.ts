@@ -277,7 +277,8 @@ describe('no module builds a context of its own', () => {
     })
   const sources = ['src/core', 'src/runtime', 'src/sim', 'src/app', 'src/ui', 'src/debug']
     .flatMap(walk)
-    .filter((path) => !path.endsWith('core/state/context.ts') && !path.endsWith('core/config/fixture.ts'))
+    // Paths use the platform's separator, so normalise before comparing.
+    .filter((path) => !/core\/state\/context\.ts$/.test(path.replaceAll('\\', '/')))
 
   it('no source under src/ builds an empty entitlement set of its own', () => {
     const offenders = sources.filter((path) => /entitlements:\s*new Set\b/.test(readFileSync(path, 'utf8')))
