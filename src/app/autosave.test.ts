@@ -1,0 +1,310 @@
+// Story 7.2, AC 1 and 8: what triggers a save, against in-memory storage and a fake clock. Lives in app/ because runtime
+// may not import platform.
+import { describe, expect, it, vi } from 'vitest'
+import { createCore, emit } from '../core/index.ts'
+import type { GameConfig, GameState } from '../core/index.ts'
+import { tinyConfig } from '../core/config/fixture.ts'
+import { createMemoryPlatform } from '../platform/index.ts'
+import { AUTOSAVE_INTERVAL_MS, SAVE_KEYS, createAutosave, createRuntime, createSaveStore } from '../runtime/index.ts'
+import type { RuntimeDeps } from '../runtime/index.ts'
+
+// Three locations, so a Move on is possible from the first (the same fixture shape as core/rival/win.test.ts).
+const build = (): GameConfig => {
+  const base = tinyConfig()
+  return {
+    ...base,
+    balance: {
+      ...base.balance,
+      START_CASH: 1000,
+      RIVAL_REGION_BASE: 0.1,
+      RIVAL_LOCATION_STEP: 2,
+      RIVAL_LIMIT_RATIO: 100,
+      RIVAL_GROWTH: 0.01,
+      WIN_THRESHOLD: 0.95,
+    },
+    regions: [
+      {
+        ...base.regions[0]!,
+        locations: [
+          { id: 'a', name: 'A', rivalName: 'Batterside A', rivalGrowthScale: 1 },
+          { id: 'b', name: 'B', rivalName: 'Batterside B', rivalGrowthScale: 1 },
+          { id: 'c', name: 'C', rivalName: 'Batterside C', rivalGrowthScale: 1 },
+        ],
+      },
+    ],
+  }
+}
+const core = createCore(build())
+const T0 = 1_765_470_000_000
+const SECOND = 1000
+const MINUTE = 60 * SECOND
+
+const won = (): GameState => {
+  let s = core.initialState(1)
+  for (let i = 0; i < 100 && s.win === null; i++) s = core.apply(s, { type: 'buy', item: 'bun-tray' })
+  expect(s.win).not.toBeNull()
+  return s
+}
+
+const setup = (options: { state?: GameState; startAutosave?: boolean; startRuntime?: boolean } = {}) => {
+  const platform = createMemoryPlatform()
+  platform.clock.setWall(T0)
+  const reportError = vi.fn()
+  const runtime = createRuntime({
+    core,
+    platform,
+    seed: 1,
+    ...(options.state === undefined ? {} : { state: options.state }),
+    reportError,
+  })
+  const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion: '0.1.0' })
+  const autosave = createAutosave({ runtime, core, store, platform, reportError })
+  if (options.startAutosave !== false) autosave.start()
+  if (options.startRuntime !== false) runtime.start()
+  const saved = (key: string) => {
+    const text = platform.storage.dump()[key]
+    return text === undefined ? undefined : core.save.decode(text)
+  }
+  const tick = (ms: number) => {
+    platform.clock.advance(ms)
+    platform.frames.tick(platform.clock.monotonicNow())
+  }
+  return { platform, runtime, autosave, store, reportError, saved, tick }
+}
+
+describe('constants (OD1)', () => {
+  it('autosaves every 30 s, and neither it nor BACKUP_MIN_INTERVAL is a balance key', () => {
+    expect(AUTOSAVE_INTERVAL_MS).toBe(30_000)
+    expect(Object.keys(core.config.balance)).not.toContain('BACKUP_MIN_INTERVAL')
+    expect(Object.keys(core.config.balance)).not.toContain('AUTOSAVE_INTERVAL')
+  })
+})
+
+describe('every 30 s (AC 1)', () => {
+  it('writes nothing until the interval has passed, then writes current and arms the next', () => {
+    const { platform, saved, tick } = setup()
+    expect(platform.timers.delays()).toEqual([AUTOSAVE_INTERVAL_MS])
+    expect(platform.storage.dump()).toEqual({})
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    const first = saved(SAVE_KEYS.current)
+    expect(first?.meta.savedAt).toBe(T0 + AUTOSAVE_INTERVAL_MS)
+    expect(first?.state.time).toBeCloseTo(30, 3)
+    expect(platform.timers.delays()).toEqual([AUTOSAVE_INTERVAL_MS, AUTOSAVE_INTERVAL_MS])
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    expect(saved(SAVE_KEYS.current)?.meta.savedAt).toBe(T0 + 2 * AUTOSAVE_INTERVAL_MS)
+  })
+
+  it("stores the runtime's highWater in the envelope", () => {
+    const { runtime, saved, tick, platform } = setup()
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    expect(saved(SAVE_KEYS.current)?.meta.highWater).toBe(runtime.getSaveInput().highWater)
+  })
+
+  it('does not save a runtime that has stopped, and arms nothing more', () => {
+    const { runtime, platform, tick } = setup()
+    runtime.stop()
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    expect(platform.storage.dump()).toEqual({})
+    expect(platform.timers.pending()).toBe(0)
+  })
+
+  it('does not save a runtime that a core failure halted', () => {
+    const platform = createMemoryPlatform()
+    platform.clock.setWall(T0)
+    const failing = {
+      ...core,
+      step: () => {
+        throw new Error('core failed')
+      },
+    } as unknown as RuntimeDeps['core']
+    const reportError = vi.fn()
+    const runtime = createRuntime({ core: failing, platform, seed: 1, reportError })
+    const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion: '0.1.0' })
+    createAutosave({ runtime, core, store, platform, reportError }).start()
+    runtime.start()
+    platform.clock.advance(500)
+    expect(() => platform.frames.tick(platform.clock.monotonicNow())).toThrow('core failed')
+    platform.clock.advance(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    expect(platform.storage.dump()).toEqual({})
+  })
+
+  it('reports a failed write and keeps autosaving', async () => {
+    const { platform, reportError, tick } = setup()
+    platform.storage.failWrites(new Error('quota'))
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
+    expect(platform.timers.pending()).toBe(1)
+    platform.storage.failWrites(undefined)
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    expect(platform.storage.dump()[SAVE_KEYS.current]).toBeDefined()
+  })
+
+  it('reports a state that cannot be written, writes nothing, and keeps the old keys', async () => {
+    const { platform, reportError, tick, runtime } = setup()
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    const before = platform.storage.dump()
+    vi.spyOn(runtime, 'getSaveInput').mockReturnValue({
+      state: { ...runtime.getSnapshot().state, time: Number.NaN },
+      highWater: T0,
+    })
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    await vi.waitFor(() => expect(reportError).toHaveBeenCalled())
+    expect(platform.storage.dump()).toEqual(before)
+  })
+})
+
+describe('hidden and pagehide (AC 1)', () => {
+  it('writes when the tab hides, with attention already cleared, and not before', () => {
+    const { platform, saved } = setup()
+    expect(platform.storage.dump()).toEqual({})
+    platform.clock.advance(2 * SECOND)
+    platform.lifecycle.hide()
+    const hidden = saved(SAVE_KEYS.current)
+    expect(hidden?.state.time).toBeCloseTo(2, 3)
+    expect(hidden?.meta.highWater).toBe(T0 + 2 * SECOND)
+  })
+
+  it('writes on pagehide, synchronously, because the handler cannot wait', () => {
+    const { platform, saved } = setup()
+    platform.clock.advance(4 * SECOND)
+    platform.lifecycle.pageHide()
+    expect(saved(SAVE_KEYS.current)?.state.time).toBeCloseTo(4, 3)
+  })
+
+  it('hidden then pagehide in one tick leaves two valid saves and a backup of the first', () => {
+    const { platform, saved } = setup()
+    platform.clock.advance(4 * SECOND)
+    platform.lifecycle.hide()
+    platform.lifecycle.pageHide()
+    expect(saved(SAVE_KEYS.current)).toBeDefined()
+    expect(saved(SAVE_KEYS.backups[0])).toBeDefined()
+  })
+
+  it('writes nothing after stop', () => {
+    const { platform, autosave } = setup()
+    autosave.stop()
+    platform.lifecycle.hide()
+    platform.lifecycle.pageHide()
+    expect(platform.storage.dump()).toEqual({})
+  })
+})
+
+describe('before Move on, import and a migration (AC 1, AC 4)', () => {
+  it('saves the won state to backup 1 and current before Move on applies, then the new location to current', () => {
+    const { runtime, saved } = setup({ state: won() })
+    runtime.dispatch({ type: 'moveOn' })
+    expect(runtime.getSnapshot().state.location).toBe(1)
+    expect(saved(SAVE_KEYS.backups[0])?.state.location).toBe(0)
+    expect(saved(SAVE_KEYS.backups[0])?.state.win).not.toBeNull()
+    expect(saved(SAVE_KEYS.current)?.state.location).toBe(1)
+  })
+
+  it('writes the backup shift before current: the backup is in storage ahead of the new current', () => {
+    const { runtime, platform } = setup({ state: won() })
+    runtime.dispatch({ type: 'moveOn' })
+    const keys = platform.storage.writeKeys()
+    expect(keys.indexOf(SAVE_KEYS.backups[0])).toBeLessThan(keys.lastIndexOf(SAVE_KEYS.current))
+  })
+
+  it('does not save for a Move on the core refuses (not won)', () => {
+    const { runtime, platform } = setup()
+    runtime.dispatch({ type: 'moveOn' })
+    expect(platform.storage.dump()).toEqual({})
+  })
+
+  it('does not save for an action that is not a Move on', () => {
+    const { runtime, platform } = setup()
+    runtime.dispatch({ type: 'click' })
+    runtime.dispatch({ type: 'buy', item: 'bun-tray' })
+    expect(platform.storage.dump()).toEqual({})
+  })
+
+  it.each(['import', 'migration'] as const)('saveNow(%s) writes a forced rotation', async (reason) => {
+    const { autosave, saved, platform, tick } = setup()
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    const outcome = await autosave.saveNow(reason)
+    expect(outcome?.ok).toBe(true)
+    expect(saved(SAVE_KEYS.backups[0])?.meta.savedAt).toBe(saved(SAVE_KEYS.current)?.meta.savedAt)
+  })
+
+  it('saveNow does nothing for a runtime that is not running', async () => {
+    const { autosave, platform } = setup({ startRuntime: false })
+    await expect(autosave.saveNow('import')).resolves.toBeUndefined()
+    expect(platform.storage.dump()).toEqual({})
+  })
+
+  it('saveNow takes highWater from the save input, and falls back to the time of the save when there is none', async () => {
+    const platform = createMemoryPlatform()
+    platform.clock.setWall(T0)
+    const state = core.initialState(1)
+    const runtime = {
+      isRunning: () => true,
+      getSaveInput: () => ({ state, highWater: null }),
+      onCheckpoint: () => () => undefined,
+      onEvents: () => () => undefined,
+    }
+    const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion: '0.1.0' })
+    const autosave = createAutosave({ runtime, core, store, platform, reportError: vi.fn() })
+    await autosave.saveNow('migration')
+    expect(core.save.decode(platform.storage.dump()[SAVE_KEYS.current]!).meta.highWater).toBe(T0)
+  })
+})
+
+describe('the listener is registered before start, with no buffer (OD2)', () => {
+  const withEvent = (): GameState => emit(core.initialState(1), { type: 'beforeMoveOn', at: 0 })
+
+  it('sees an event the start itself drains, and saves the state it left', () => {
+    const { platform } = setup({ state: withEvent() })
+    expect(platform.storage.dump()[SAVE_KEYS.current]).toBeDefined()
+  })
+
+  it('misses that event when it is registered after start: nothing is buffered for a late listener', () => {
+    const { platform } = setup({ state: withEvent(), startAutosave: false })
+    expect(platform.storage.dump()).toEqual({})
+  })
+
+  it('does not save for other events', () => {
+    const { platform } = setup({ state: emit(core.initialState(1), { type: 'toast', message: 'hello', at: 0 }) })
+    expect(platform.storage.dump()).toEqual({})
+  })
+})
+
+describe('stop', () => {
+  it('cancels the timer and can be called twice', () => {
+    const { autosave, platform } = setup()
+    expect(platform.timers.pending()).toBe(1)
+    autosave.stop()
+    autosave.stop()
+    expect(platform.timers.pending()).toBe(0)
+  })
+
+  it('start twice arms one timer', () => {
+    const { autosave, platform } = setup()
+    autosave.start()
+    expect(platform.timers.pending()).toBe(1)
+  })
+})
+
+describe('minutes of play', () => {
+  it('keeps backups spaced by BACKUP_MIN_INTERVAL: an hour of 30 s autosaves leaves backups 10 or more minutes apart', () => {
+    const { platform, tick } = setup()
+    for (let t = 0; t < 60 * MINUTE; t += AUTOSAVE_INTERVAL_MS) {
+      tick(AUTOSAVE_INTERVAL_MS)
+      platform.timers.fire()
+    }
+    const savedAt = SAVE_KEYS.backups.map((key) => core.save.decode(platform.storage.dump()[key]!).meta.savedAt)
+    expect(savedAt).toHaveLength(3)
+    expect(savedAt[0]! - savedAt[1]!).toBeGreaterThanOrEqual(10 * MINUTE)
+    expect(savedAt[1]! - savedAt[2]!).toBeGreaterThanOrEqual(10 * MINUTE)
+  })
+})

@@ -303,3 +303,39 @@ describe('runtime debug hooks', () => {
     expect(seen).toContain(true)
   })
 })
+
+describe('reset highWater (Story 7.2)', () => {
+  it('moves highWater to the wall clock now, so a clock that was set far back stops being measured against the old mark', () => {
+    const { runtime, platform } = setup()
+    platform.clock.setWall(1_000_000)
+    platform.clock.advance(10_000)
+    const before = runtime.getHighWater()
+    hooksOf(runtime).resetHighWater()
+    expect(runtime.getHighWater()).toBe(platform.clock.wallNow())
+    expect(runtime.getHighWater()).not.toBe(before)
+    expect(runtime.getSaveInput().highWater).toBe(platform.clock.wallNow())
+  })
+
+  it('marks the run as debug-used', () => {
+    const { runtime } = setup()
+    hooksOf(runtime).resetHighWater()
+    expect(runtime.getSnapshot().state.debugUsed).toBe(true)
+  })
+
+  it('credits no offline time for the gap it re-anchors over', () => {
+    const { runtime, platform } = setup()
+    const offered = vi.fn()
+    runtime.onWelcomeBack(offered)
+    platform.clock.setWall(platform.clock.wallNow() - 5 * 3600 * 1000)
+    hooksOf(runtime).resetHighWater()
+    platform.clock.advance(1000)
+    platform.frames.tick(platform.clock.monotonicNow())
+    expect(offered).not.toHaveBeenCalled()
+  })
+
+  it('refuses on a stopped runtime, like the other hooks', () => {
+    const { runtime } = setup()
+    runtime.stop()
+    expect(() => hooksOf(runtime).resetHighWater()).toThrow(/running/)
+  })
+})

@@ -1,0 +1,108 @@
+import { test, expect } from '@playwright/test'
+import type { Browser, Page } from '@playwright/test'
+
+// Story 7.2 in a real browser: the save is written when the page hides, a reload continues from it, a bad current falls
+// back to a backup with a notice, and when every key fails the player is offered a new game and nothing is overwritten.
+// The e2e build exposes the read-only probe (see playwright.config.ts).
+type Probe = { time: number; revision: number; attention: boolean; debugUsed: boolean }
+const POLL = { timeout: 15_000 }
+const BASE_URL = 'http://127.0.0.1:4173'
+const CURRENT = 'sc:save:current'
+const BACKUP_1 = 'sc:save:backup:1'
+
+const probe = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __sausageProbe?: () => Probe }).__sausageProbe?.())
+const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key)
+const hide = (page: Page) =>
+  page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+
+// Plays for a moment in a throwaway browser context and returns the text the game saved when the page hid.
+const makeSave = async (browser: Browser): Promise<string> => {
+  const context = await browser.newContext({ baseURL: BASE_URL })
+  try {
+    const page = await context.newPage()
+    await page.goto('/')
+    await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(1.2)
+    await hide(page)
+    await expect.poll(() => stored(page, CURRENT), POLL).not.toBeNull()
+    return (await stored(page, CURRENT))!
+  } finally {
+    await context.close()
+  }
+}
+
+// Fills storage before the page's own scripts run, on the first navigation only.
+const seed = (page: Page, entries: Record<string, string>) =>
+  page.addInitScript((items: Record<string, string>) => {
+    if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
+    sessionStorage.setItem('sc-e2e-seeded', '1')
+    for (const [key, value] of Object.entries(items)) localStorage.setItem(key, value)
+  }, entries)
+
+test('hiding the page writes a checked save', async ({ page }) => {
+  await page.goto('/')
+  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+  expect(await stored(page, CURRENT)).toBeNull()
+  await hide(page)
+  await expect.poll(() => stored(page, CURRENT), POLL).not.toBeNull()
+  const envelope = JSON.parse((await stored(page, CURRENT))!) as Record<string, unknown>
+  expect(envelope.format).toBe('sausage-clicker-save')
+  expect(envelope.checksum).toMatch(/^crc32:[0-9a-f]{8}$/)
+})
+
+test('a new page continues from the save instead of starting again', async ({ page, browser }) => {
+  const text = await makeSave(browser)
+  const savedTime = (JSON.parse(text) as { payload: { time: number } }).payload.time
+  expect(savedTime).toBeGreaterThan(1)
+  await seed(page, { [CURRENT]: text })
+  await page.goto('/')
+  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThanOrEqual(savedTime)
+  await expect(page.getByText('could not be loaded')).toHaveCount(0)
+  await expect(page.getByText(/Restored from backup/)).toHaveCount(0)
+})
+
+test('a damaged current is replaced by backup 1 and the notice says so', async ({ page, browser }) => {
+  const text = await makeSave(browser)
+  await seed(page, { [CURRENT]: '{"format": "sausage-clicker-sa', [BACKUP_1]: text })
+  await page.goto('/')
+  const notice = page.getByRole('status').filter({ hasText: 'Restored from backup 1' })
+  await expect(notice).toBeVisible(POLL)
+  await expect(notice).toContainText('saved')
+  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(1)
+  await notice.getByRole('button', { name: 'Dismiss' }).click()
+  await expect(notice).toHaveCount(0)
+})
+
+test('when every key fails the player is offered a new game and nothing is overwritten until they choose', async ({
+  page,
+}) => {
+  await seed(page, { [CURRENT]: 'not a save' })
+  await page.goto('/')
+  const alert = page.getByRole('alert')
+  await expect(alert).toContainText('could not be loaded', POLL)
+  await expect(alert).not.toContainText(/\bat .*:\d+:\d+/)
+  // No game runs behind the screen, so there is nothing that could save over the damaged key.
+  expect(await probe(page)).toBeUndefined()
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('pagehide'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  await page.waitForTimeout(500)
+  expect(await stored(page, CURRENT)).toBe('not a save')
+  await page.getByRole('button', { name: /new game/i }).click()
+  await expect.poll(async () => (await probe(page))?.time ?? -1, POLL).toBeGreaterThanOrEqual(0)
+  await expect(page.getByRole('alert').filter({ hasText: 'could not be loaded' })).toHaveCount(0)
+  await hide(page)
+  await expect.poll(async () => (await stored(page, CURRENT))?.startsWith('{'), POLL).toBe(true)
+})
+
+test('a save from a newer version is refused and the message names the version', async ({ page, browser }) => {
+  const text = JSON.parse(await makeSave(browser)) as Record<string, unknown>
+  text.schemaVersion = 99
+  await seed(page, { [CURRENT]: JSON.stringify(text) })
+  await page.goto('/')
+  await expect(page.getByRole('alert')).toContainText('99', POLL)
+})
