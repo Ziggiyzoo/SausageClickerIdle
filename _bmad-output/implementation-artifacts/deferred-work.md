@@ -1,3 +1,14 @@
+## Deferred from: Story 7.1 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
+  summary: Architecture 9.1 lists payload groups that have no state yet (`dimension`, the permanent tree levels, `achievements` and the `counters` other than clicks and events countered). Each story that adds one adds its field to the payload schema, bumps `schemaVersion` and ships a migration with its fixture (Story 7.3's machinery).
+  evidence: Story 7.1 saves only what `GameState` holds today; the payload stays flat, as `serializeState` already was.
+  owner: epic 8
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
+  summary: `settleOffline` drops a running rival event without running the win check, so the state it returns can hold a share above the recorded `win.peakShare` until the next check. The load runs the check, so a saved-and-loaded state can show a higher peak than the live one had.
+  evidence: Found by the save round-trip property (`save-property.test.ts`, which compares against a checked reference); harmless to the economy, but dominance reads the peak.
+  owner: unassigned
+
 ## Deferred from: Story 6.4 (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-4-before-you-go-boost.md`
@@ -41,6 +52,7 @@
   summary: Architecture 9.1 lists `cooldowns` in the payload. The envelope reader (Story 7.1) must carry `minigameReadyAt` (a simulation time, the same frame as `time`; it can be negative, because a settle moves it back by the absence) there and refuse a non-finite one. `core.normalizeLoaded` resets a non-finite value and caps a far-future one as a second line.
   evidence: Story 6.3 stores the one shared cooldown as `GameState.minigameReadyAt`.
   owner: story 7.1
+  resolved: `payload.ts` requires a finite `minigameReadyAt` (a negative one is kept) and `save.decode` runs `normalizeLoaded`, which resets or caps it; tests under "cooldown and boost" in `src/core/save/save.test.ts`. (Story 7.1, 2026-12-22)
 - source_spec: same
   summary: The reward bands' `minScore` values (0, 25, 50, 75 on a 0 to 100 score) are placeholders, and differ from the GDD's Sausage Catch figures (0, 10, 16, 22). The real table belongs to the game, tuned by playtest.
   evidence: Owner decision OD5 (2026-12-22): placeholders to confirm; `data/minigames.ts`.
@@ -200,6 +212,7 @@
   summary: Decide how a save from before a new RNG stream was added restores it.
   evidence: `restoreRng` requires exactly the five known streams and throws on a missing or extra one, and the snapshot carries no version. Story 7.1 (save envelope) and 7.3 (migrations) own the policy, for example deriving a missing stream from the seed. Unverified until a stream is added.
   owner: story 7.1
+  resolved: owner decision OD5. Schema version 1 requires exactly the five streams (`rngSchema` is strict, so a missing or extra stream is a refusal); a future added stream bumps `schemaVersion` and its migration derives the stream from the saved seed, as architecture 9.3 puts defaults in migrations. Tests under "RNG streams" in `save.test.ts`. (Story 7.1, 2026-12-22)
 
 ## Deferred from: code review of spec-1-5-game-state-and-exact-stepping (2026-12-14)
 
@@ -215,6 +228,7 @@
   summary: Write the reader for `serializeState` and validate `owned` counts and ids.
   evidence: `derive` trusts `owned` (negative, fractional or unknown ids give wrong income). Story 7.1 owns the envelope and validation of untrusted saves (ASVS V2.2.1).
   owner: story 7.1
+  resolved: `owned` keys must be config item ids (prototype keys and `grill-master` refused) and counts whole numbers from 0 to the safe-integer limit (`payload.ts`; tests under "items, Grill Master and clicks"). (Story 7.1, 2026-12-22)
 
 ## Deferred from: code review of spec-1-6-platform-ports-and-adapters (2026-12-14)
 
@@ -232,11 +246,13 @@
 
 - Done in the Epic 1 cleanup: `cancel` releases the fallback frame timer; `createWebPlatform({ storage })` writes through the injected store. Widen overrides (clock, frames, lifecycle) only when a story needs them.
 - Memory storage hooks to fail `read` and `remove`, with the first load-failure test (1.7 or Epic 7).
-  owner: epic 7
+  owner: story 7.2
+  note: re-owned from epic 7 (Story 7.1, 2026-12-22): storage failure paths belong to the autosave and load wiring of Story 7.2.
 - Decide whether frame time and `Clock.monotonicNow` share an origin in the fake platform (1.7).
   resolved: frame time is ignored in favour of `Clock.monotonicNow` (Story 1.7, recorded under "From Story 1.7") (agent/fix/epic-4-decisions, 2026-12-21).
 - bfcache restore signal (`pageshow`) and `persist` retry after denial, if the shell needs them. `pageshow` is still open after the Epic 2 retro fixes.
-  owner: epic 7
+  owner: story 7.2
+  note: re-owned from epic 7 (Story 7.1, 2026-12-22): `pageshow` and the `persist` retry are storage and lifecycle wiring, which Story 7.2 builds.
 
 ## From Story 1.7
 
@@ -265,6 +281,7 @@
   owner: story 10.1
 - Homes in `epics.md`: fatal-error routing, boot failure and silent `reportError` are proposed notes at the end of Story 10.1 (before 10.2); events with no listener is a proposed note at the end of Story 7.2 (before 7.3). Both wait for the owner to confirm. Still without a home: `owned` count validation (Story 7.1) and action payload validation (Epic 2).
   owner: story 7.1
+  resolved: `owned` count validation is in the save reader (`payload.ts`). Action payload validation stays with Epic 2, which this note already named. (Story 7.1, 2026-12-22)
 
 ## Deferred from: code review of spec-2-1-buy-items-and-earn-cash (2026-12-16)
 
@@ -288,6 +305,7 @@
   summary: Validate `grillMaster` and `clicks` when saves load.
   evidence: A negative, fractional or NaN level gives a NaN cost; Story 7.1 owns untrusted save validation.
   owner: story 7.1
+  resolved: `grillMaster`, `clicks` and `eventsCountered` must be whole numbers from 0 (`payload.ts`; "items, Grill Master and clicks"). (Story 7.1, 2026-12-22)
 
 ## Deferred from: Story 2.3 (2026-12-16)
 
@@ -295,6 +313,7 @@
   summary: Story 7.1 must reset `clickTokenAt` to the loaded `time` and start a full bucket when loading a save.
   evidence: The bucket is not saved; a stale `clickTokenAt` of 0 would only over-fill to `CLICK_BURST`, but should be explicit.
   owner: story 7.1
+  resolved: `save.decode` starts a loaded state with `clickTokens` at `CLICK_BURST` and `clickTokenAt` at the loaded `time` ("what a load resets" in `save.test.ts`). (Story 7.1, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-3-core-enforced-click-cap.md`
   summary: The `clickBatch` window direction (ends at `state.time`) and the 1,000,000 count bound.
   evidence: The epic does not say which side of `state.time` the window lies on.
@@ -383,7 +402,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Wire `debugUsed` through the save loader and diagnostics, and enable reset `highWater` (the offline skip was enabled by Story 6.2).
   evidence: Stories 7.x provide the loader and diagnostics, and `highWater` lives in the runtime only until then; the panel shows Reset highWater disabled until then. An older save without `debugUsed` must load as false (Story 7.1).
-  owner: story 7.1
+  owner: story 7.2
+  note: re-owned from story 7.1 (Story 7.1, 2026-12-22): the payload carries `debugUsed` and a save loads it as written. Enabling the panel's Reset highWater needs the runtime to hold the loaded envelope, which is the save-load wiring of Story 7.2; the diagnostics copy is Story 7.6 (`owner: story 7.6` once that story reads this entry). There is no older save without the field to default: schema version 1 requires it.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Run axe-core through Playwright on the panel and the app.
   evidence: The accessibility standard names axe-core in CI but it is not a dependency; adding one needs the owner's approval.
@@ -470,6 +490,7 @@ Recorded 2026-12-16, from the owner.
   evidence: `serializeState` now writes the three fields; no loader or save version exists yet, so an older save would restore them as undefined and `core.rival.income` would throw.
   Also validate on load: range-check `region` and `location` against `config.regions` and check `arrivedAt` is finite (ASVS 2.2.1), or the first `core.rival.share` call throws.
   owner: story 7.1
+  resolved: `payload.ts` range-checks `region` and `location` against `config.regions` and requires a finite `arrivedAt` (a negative one is kept, as a settle makes one). It defaults nothing: no save from before Story 7.1 exists, and defaults for a later new field are set by its migration (architecture 9.3), so a save without these fields is refused. (Story 7.1, 2026-12-22)
 
 ## Deferred from: code review of spec-4-1-rival-income-and-market-share (2026-12-18)
 
@@ -533,6 +554,7 @@ Recorded 2026-12-16, from the owner.
   summary: Story 7.1's save reader must default `endOfSlice` to false for a save that lacks it, and check that a save with `endOfSlice` has `win` set and a conquered record for the final location.
   evidence: `serializeState` now writes `endOfSlice`; no loader or save version exists. The win check leaves a state with `endOfSlice` and no `win` alone (no event, no record), so an inconsistent save is not repaired by play.
   owner: story 7.1
+  resolved: `endOfSlice` is a required boolean, and a save with it set needs a `win`, the region's last location and a conquered record for the place (`payload.ts`; "run, place and win"). Nothing is defaulted, as for the entry above. (Story 7.1, 2026-12-22)
 - source_spec: same
   summary: Build the `move-on-delay` measurement with Epic 5: pair an `active` run with an `activeHeld` run for the region time ratio and emit the `moveOn` stage with its `value`; then switch `--phase-exit` on in `scripts/ci-sim-args.mjs` once `dividend` and `moveOn` exist (CI workflow args are the owner's).
   evidence: The region stage now exists, but until dividends pay, waiting cannot finish a run sooner, so the ratio would pass for no reason. An exit run fails on `dividend` and `moveOn` today.
@@ -593,6 +615,7 @@ Recorded 2026-12-16, from the owner.
   summary: Story 7.1's loader should expect saves with no event boundaries (`serializeState` filters `eventStart` and `eventEnd`) and rely on the next `step` to schedule a fresh gap once `attention` is on.
   evidence: Nothing loads saves yet.
   owner: story 7.1
+  resolved: the reader drops `eventStart` and `eventEnd` boundaries if a text carries them, refuses any other kind no handler owns, and `save.test.ts` checks that the next `step` after a load with `attention` on schedules a fresh gap. (Story 7.1, 2026-12-22)
 - source_spec: same
   summary: No outbox event marks the end of an event; `eventStart` carries the config `id`, but a UI or audio consumer learns of the end only by reading `state.activeEvent`.
   evidence: Story 4.6 raises `eventCountered`; add an end event there or with Epic 10's event banner if one is needed. Outbox order is not relied on (F11 stays open).
@@ -617,6 +640,7 @@ Recorded 2026-12-16, from the owner.
   summary: The core keeps no running total of events countered; `eventCountered` is raised in the outbox only, which is drained.
   evidence: Epic 5's counters, Epic 7's save payload (`counters`) and Epic 8's Not Today, Chippy and Fry Day Feeling achievements need a persisted count, so the story that first reads it adds a `GameState` field and its save entry.
   owner: story 7.1
+  resolved: `GameState.eventsCountered` is raised when clicks end an event (`apply.ts`, `counterEvent`), saved in the payload, and tested in `src/core/rival/counter.test.ts`. Epic 8 reads it. (Story 7.1, 2026-12-22)
   note: re-owned from epic 5, owner decision 2026-12-21: Story 7.1 adds the persisted events-countered count with the save payload (`counters`).
 - source_spec: same
   summary: `stats.events.countered` is required in `src/sim/report.ts` while `REPORT_VERSION` stays at 2, as for `started` (see the Story 4.5 entry above).
@@ -683,6 +707,7 @@ Recorded 2026-12-16, from the owner.
   summary: Story 7.1's loader must run the win check on load: a save written at or past a location's win threshold, or restored with a changed rival, should record the win (or not) as `step` would, not leave `won` stale.
   evidence: No loader exists yet. The win check runs in `apply` and `step` only (`src/core/state/apply.ts`, `step.ts`).
   owner: story 7.1
+  resolved: `core.save.decode` ends with `normalizeLoaded` and then the win check (`createCore`, `finish`), so a save at or past a threshold, or restored with a dropped event, records its win as `step` would ("runs the win check" in `save.test.ts`). (Story 7.1, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md` (item 28)
   summary: Add a property test for `winCheck`: for random income, rival and cash sequences the recorded win never precedes the share reaching `WIN_THRESHOLD` and never un-sets once recorded.
   evidence: Unit tests pin examples only. Epic 5 changes win and departure handling, so the property test belongs with it.
@@ -700,6 +725,7 @@ Recorded 2026-12-16, from the owner.
   summary: The save loader must validate every `conquered` record's `startDividendPct` (a number from 0 to 1) and its place, and that region/location pairs are unique (two records for one place would pay twice), so a corrupt save fails at load rather than in `derive`.
   evidence: `derive` throws a `StateError` on a bad percentage as a backstop; a throw in the render path is the wrong place to find a corrupt save.
   owner: story 7.1
+  resolved: every `conquered` record is range-checked (place in the config, shares 0 to 1, hold time not negative, dominance and `startDividendPct` 0 to 1), a duplicate place is refused, and a bonus above `SHARES_DOMINANCE_MAX` is clamped (`payload.ts`; "conquered records"). (Story 7.1, 2026-12-22)
 - source_spec: same
   summary: The end dividend share of income after Story 5.1 is idle 0.057 and active 0.058 (activeHeld 0.133), below the GDD's 10 to 40% mid-game band.
   evidence: The `dividend-band` target is not measured yet, so no 5.1 target fails; Story 5.2 builds the target and the dividend upgrades. Recorded so 5.2 sees the starting point before it measures. Any retune is limited to the OD1 constants and is owner-to-confirm.
@@ -721,6 +747,7 @@ Recorded 2026-12-16, from the owner.
   summary: The save loader must validate `dividendLevels`: every key `region.location` names a place in the config, every value is a non-negative integer, and no level exists for a place with no conquered record.
   evidence: `derive` reads a level as a number for the price and percentage; a corrupt level (NaN, negative, huge) would give a NaN price or a percentage below its start. `derive` now throws for a level that is not a whole number from 0 up (any stored key, including the played place's and a key with no record), so the loader's job is the key set, the unknown places and an upper bound: a huge whole level such as 1e300 passes, overflows the price and gives a silent `insufficient`.
   owner: story 7.1
+  resolved: `dividendLevels` keys must be places in the config that have a conquered record and levels whole numbers from 0; a level above `createDividends().topLevel` is clamped, not refused, so a retune that lowers the cap does not make `derive` throw on a level the player paid for ("dividend levels"). Owner-to-confirm: clamp rather than refuse. (Story 7.1, 2026-12-22)
   note: agent/post-epic-5: `derive` now also refuses a level above `ceil(DIVIDEND_CAP / DIVIDEND_STEP)` (0 for a zero step), so the upper bound named here is covered; the loader still owns the key set and the unknown places.
   note: agent/post-epic-5 review: the `derive` bound comes from the current `DIVIDEND_CAP` and `DIVIDEND_STEP`, so a save made under a different cap or step (for example the Story 5.2 retune, step 0.01 to 0.02) can hold a level above it and make `derive` throw. The loader must migrate or clamp such levels before `derive` runs.
 - source_spec: same
@@ -778,7 +805,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-epic-5-post-epic-fixes.md`
   summary: Stored-value validation in `derive` (dividend level bound, Shares fields) depends on the current config, so a retune that lowers the cap or raises the step makes `derive` throw on saved levels. The Shares-rate finiteness check exists only in the harness (`findFault`); the shipped game has no schema equivalent.
   evidence: Latent: there is no persistence before Story 7.1. The loader clamps or migrates saved levels (see the Story 5.2 `dividendLevels` entry). A schema rule that the Shares rate stays finite at every region needs an owner.
-  owner: story 7.1
+  owner: unassigned
+  note: re-owned from story 7.1 (Story 7.1, 2026-12-22): the loader half is done (a loaded dividend level above the current top level is clamped, `payload.ts`). What remains is a config schema rule that the Shares rate stays finite at every region, which is config validation, not the save format; the owner decides whether to add it.
 - source_spec: `_bmad-output/implementation-artifacts/spec-epic-5-post-epic-fixes.md`
   summary: The Franchise cost-overflow message in `schema.ts` names `costGrowth` even when `baseCost` or `maxLevel` is the cause.
   evidence: Low; the path points at `costGrowth` and the detail says the cost overflows at the level limit.
@@ -795,6 +823,7 @@ Recorded 2026-12-16, from the owner.
   summary: The save loader must validate `shares` and `sharesEarned` (decodable `Big`, finite, not negative, `sharesEarned` at least `shares`) and every record's `dominanceBonus` (finite, 0 up to `SHARES_DOMINANCE_MAX`).
   evidence: `derive` throws a `StateError` for a bonus that is not a finite number from 0 up as a backstop, but it has no upper bound; a hand-edited huge bonus pays a huge rate. Held Shares are not read by `derive`, so a corrupt figure would first show in the UI.
   owner: story 7.1
+  resolved: `shares` and `sharesEarned` decode through `decodeBig` and must be finite and not negative; held Shares above earned Shares are refused, and the bonus is clamped as above (`payload.ts`; "Shares and the Franchise tree"). (Story 7.1, 2026-12-22)
 - source_spec: same
   summary: Story 5.4 spends from `shares` only and must leave `sharesEarned` alone. Its Franchise purchase must also update the report Markdown's Shares section, whose "(they feed no income yet)" wording goes stale, and may extend `compare` (`src/sim/compare.ts`), which reads only end income and end share, so a Shares change between two reports is invisible.
   evidence: The two fields exist since Story 5.3 and nothing spends or reads them yet. Whether `compare` tracks Shares is not in 5.3's criteria (review question 2).
@@ -813,6 +842,7 @@ Recorded 2026-12-16, from the owner.
   summary: A stored record's `region` that is not a whole number from 0 up, or a bonus huge enough to overflow the rate, is not refused by `derive`.
   evidence: Raised by the Story 5.3 review. Only the loader sees a corrupt save; covered by the loader entry above (add the region check, a finite-rate check, an upper bound of `SHARES_DOMINANCE_MAX` on the bonus, and a refusal of duplicate (region, location) records, which `derive` would pay twice, there).
   owner: story 7.1
+  resolved: the place check (a region that is not a whole number or is out of range is refused), the duplicate refusal and the `SHARES_DOMINANCE_MAX` clamp cover this; the bonus cannot overflow the rate. (Story 7.1, 2026-12-22)
 
 ## Deferred from: Story 5.4 (2026-12-21)
 
@@ -838,6 +868,7 @@ Recorded 2026-12-16, from the owner.
   summary: The save loader must validate `franchiseLevels` (an object of the four ids with whole levels from 0 to each `maxLevel`) and reject Shares spent beyond `sharesEarned`.
   evidence: `derive` throws a `StateError` for an unknown id or an out-of-range level as a backstop, but only the loader sees a corrupt save.
   owner: story 7.1
+  resolved: `franchiseLevels` keys must be the four ids, levels whole numbers from 0 to each `maxLevel`, and held plus spent Shares may not exceed Shares earned (to 1e-9, because Big arithmetic rounds) (`payload.ts`). (Story 7.1, 2026-12-22)
 - source_spec: same
   summary: Dimension prestige (Phase 2) wipes `franchiseLevels` with `shares`; Move on keeps them.
   evidence: GDD Prestige and Reset Mechanics; no prestige action exists in Phase 1.
@@ -858,7 +889,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: `win-property.test.ts` (around line 593) asserts, for a win recorded in a time step, only `peakShare >= THRESHOLD`, a figure set by the code under test. The independent share check covers actions only.
   evidence: Raised by the Story 5.4 review.
-  owner: story 7.1
+  owner: unassigned
+  note: re-owned from story 7.1 (Story 7.1, 2026-12-22): a gap in the Epic 4 win property test, with no link to the save format. A candidate for TEA test review.
 - source_spec: same
   summary: Float in the Till derives with an empty entitlement set at Move on (`src/core/state/moveon.ts` around line 34), so an entitlement that raises income is not in the previous income.
   evidence: Raised by the Story 5.4 review; no entitlement affects income in Phase 1.

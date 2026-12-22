@@ -3,7 +3,7 @@ title: 'Story 7.1: Save envelope and payload schema'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: '90f15a04a608a807b9809bac7331c39935d14c8d'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -49,9 +49,9 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Tests first (own `test:` commit): `src/core/save/save.test.ts`, `save-property.test.ts`, `crc32.test.ts`, the events-countered tests.
-- [ ] `src/core/save/*`, `GameState.eventsCountered`, `createCore().save`, `topLevel` export.
-- [ ] `deferred-work.md`, architecture 9.1, epics.md, spec and `sprint-status.yaml` updated.
+- [x] Tests first (own `test:` commit): `src/core/save/save.test.ts`, `save-property.test.ts`, `crc32.test.ts`, the events-countered tests.
+- [x] `src/core/save/*`, `GameState.eventsCountered`, `createCore().save`, `topLevel` export.
+- [x] `deferred-work.md`, architecture 9.1, epics.md, spec and `sprint-status.yaml` updated.
 
 **Acceptance Criteria (test):**
 - Envelope fields and CRC32 over canonical payload JSON -- `save.test.ts` ("envelope").
@@ -63,6 +63,10 @@ context: []
 ## Implementation Notes
 
 - Payload group names of architecture 9.1 are kept as comments; the payload stays flat, as `serializeState` already is (owner-to-confirm).
+- `encodeBig` now normalizes the mantissa before writing: the round-trip property found that `add` can leave `0.999999999999998e5`, which `decodeBig` refuses (regression test in `codec.test.ts`). The value moves by at most a couple of ulps, inside the library's own normalization.
+- The load runs the win check after `normalizeLoaded` (Epic 4 retro F14). `settleOffline` can leave a peak share lower than the live share, so the round-trip property compares against a checked reference.
+- Dividend levels above the current top level and dominance bonuses above `SHARES_DOMINANCE_MAX` are clamped, everything else refused (owner-to-confirm).
+- A new `eventsCountered` field on `GameState` (not a derive input) carries the `counters` entry; the derive memo-key test lists it as not an input.
 - Only `eventsCountered` exists of the `counters` group today; `dimension`, permanent tree and `achievements` arrive with their stories and a migration.
 
 ## Spec Change Log
