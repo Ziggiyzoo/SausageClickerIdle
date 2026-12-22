@@ -1,15 +1,21 @@
-import { ZERO, add, div, fromNumber, lte, min, mul, pow, toNumber } from '../big/index.ts'
+import { ZERO, div, fromNumber, lte, min, mul, pow, toNumber } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from '../state/error.ts'
 import type { Derived, DeriveContext, GameState } from '../state/types.ts'
 
-// A zero total would divide by zero. Trap: break_infinity turns NaN into 0 in `add`, and `lte(NaN, 0)`
-// is true, so a NaN income would read as share 0; it is passed on as NaN for the harness fault to see.
+// Trap: break_infinity turns NaN into 0 in `add`, and `lte(NaN, 0)` is true, so a NaN income would read as
+// share 0; it is passed on as NaN for the harness fault to see.
 export const shareOf = (yours: Big, rival: Big): number => {
   if (Number.isNaN(toNumber(yours)) || Number.isNaN(toNumber(rival))) return Number.NaN
-  const total = add(yours, rival)
-  return lte(total, ZERO) ? 0 : toNumber(div(yours, total))
+  // The library's division by zero returns zero, so a zero `yours` must not reach `div`.
+  if (lte(yours, ZERO)) return 0
+  // A negative rival is out of contract (config keeps it positive); read it as no rival so share stays in [0, 1].
+  if (lte(rival, ZERO)) return 1
+  // Trap (A-1): `yours / (yours + rival)` is not monotone in the rival. The library divides by multiplying with a
+  // rounded reciprocal, so yours / yours can read 1 - 1 ulp while yours / (yours + a little) reads 1, and an absence
+  // could raise share by an ulp. Each step of 1 / (1 + rival / yours) rounds monotonically.
+  return 1 / (1 + toNumber(div(rival, yours)))
 }
 
 // Indexes are 0-based into config.regions and their locations; the GDD formula counts from 1,

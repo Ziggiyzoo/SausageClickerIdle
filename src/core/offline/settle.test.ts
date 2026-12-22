@@ -197,6 +197,13 @@ describe('settleOffline rival and share (Story 6.1)', () => {
     expect(summary.shareAfter).toBeLessThan(summary.shareBefore)
   })
 
+  // Pinned from the CI failure on PR #65 (A-1): shareBefore read 1 - 1 ulp and shareAfter 1.
+  it('does not raise share by a rounding step (A-1, pinned)', () => {
+    const s = playing({ owned: { 'bun-tray': 1260 } })
+    const { summary } = core.settleOffline(s, 22617.768424810703)
+    expect(summary.shareAfter).toBeLessThanOrEqual(summary.shareBefore)
+  })
+
   it('never raises share, and leaves the place, the win and the records alone (A-1, property)', () => {
     fc.assert(
       fc.property(

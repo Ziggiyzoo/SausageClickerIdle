@@ -196,7 +196,7 @@ core.applyResult(state, action): { state, result }   // same, plus why an action
 core.buyable(state): readonly string[]      // item ids the current region allows (the region gate for `buy`)
 core.derive(state, ctx): Derived            // income/s, costs; pure, memoised
 core.rival.income(state): Big               // rival income now, closed form of state.time - state.arrivedAt
-core.rival.share(state, ctx): number        // yours / (yours + rival), 0 when both are 0; pure, not memoised
+core.rival.share(state, ctx): number        // yours / (yours + rival), computed as 1 / (1 + rival / yours) so it cannot rise when only the rival grows (A-1); 0 when yours is not above 0; pure, not memoised
 core.settleOffline(state, away): { state, summary }   // closed form, no RNG
 ```
 
@@ -361,7 +361,7 @@ The GDD targets (D14: 60 fps over 10 minutes active on a mid-range phone browser
 
 Implemented in `src/core/rival/rival.ts` (Story 4.1) as `BASE * (1 + (RIVAL_LIMIT_RATIO - 1) * -expm1(-GROWTH * t))`, clamped to `RIVAL_LIMIT`, which is the formula below with `GROWTH = RIVAL_GROWTH * rivalGrowthScale` and `t = max(0, time - arrivedAt)`.
 
-`rivalIncome(t) = RIVAL_BASE + (RIVAL_LIMIT - RIVAL_BASE) * (1 - exp(-RIVAL_GROWTH * t))` with `t` in rival seconds, a closed form that levels off at `RIVAL_LIMIT` (D23). Scaling `t` by `RIVAL_OFFLINE_RATE` equals scaling `RIVAL_GROWTH`, so the equivalence test in B-1 still holds. Offline, `t += rivalDt` and `share = I / (I + rivalIncome(t))` is evaluated once. With income constant, `share` can only fall, which is why offline wins cannot occur (A-1). Online, the win condition is checked at each income change (§6.2).
+`rivalIncome(t) = RIVAL_BASE + (RIVAL_LIMIT - RIVAL_BASE) * (1 - exp(-RIVAL_GROWTH * t))` with `t` in rival seconds, a closed form that levels off at `RIVAL_LIMIT` (D23). Scaling `t` by `RIVAL_OFFLINE_RATE` equals scaling `RIVAL_GROWTH`, so the equivalence test in B-1 still holds. Offline, `t += rivalDt` and `share = I / (I + rivalIncome(t))` (computed as `1 / (1 + rival / I)`, which rounds monotonically) is evaluated once. With income constant, `share` can only fall, which is why offline wins cannot occur (A-1). Online, the win condition is checked at each income change (§6.2).
 
 ### 8.3 Clock-backwards guard (the seed's rule)
 

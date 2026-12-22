@@ -223,6 +223,7 @@ describe('share (AC 3)', () => {
 
   it('is NaN, not 0, when the player income is NaN, so the harness fault can see it', () => {
     expect(shareOf(fromString('NaN'), fromNumber(5))).toBeNaN()
+    expect(shareOf(ZERO, fromString('NaN'))).toBeNaN()
   })
 
   it('is 0 when both incomes are 0', () => {
@@ -254,6 +255,53 @@ describe('share (AC 3)', () => {
         const v = shareOf(fromString(`${am}e${ae}`), fromString(`${bm}e${be}`))
         return Number.isFinite(v) && v >= 0 && v <= 1
       }),
+    )
+  })
+
+  // Pinned from the A-1 counterexample in settle.test.ts (rival income 26.44 to its ceiling of 100).
+  it('does not rise when only the rival grows, at the A-1 counterexample (pinned)', () => {
+    const mine = fromString('1.022260686352241e19')
+    expect(shareOf(mine, fromNumber(100))).toBeLessThanOrEqual(shareOf(mine, fromNumber(26.43915059989936)))
+  })
+
+  it('reads a negative rival as no rival, so share stays in [0, 1]', () => {
+    expect(shareOf(fromNumber(5), fromNumber(-5))).toBe(1)
+    expect(shareOf(fromNumber(5), fromNumber(-10))).toBe(1)
+    expect(shareOf(fromNumber(5), fromNumber(-2))).toBe(1)
+  })
+
+  it('never rises as the rival grows, for any income (A-1, property)', () => {
+    const mantissa = fc.double({ min: 1, max: 9.99, noNaN: true })
+    fc.assert(
+      fc.property(
+        mantissa,
+        fc.integer({ min: 0, max: 40 }),
+        fc.double({ min: 0.1, max: 1e4, noNaN: true }),
+        fc.double({ min: 1, max: 1e3, noNaN: true }),
+        (ym, ye, small, growth) => {
+          const yours = fromString(`${ym}e${ye}`)
+          expect(shareOf(yours, fromNumber(small * growth))).toBeLessThanOrEqual(shareOf(yours, fromNumber(small)))
+        },
+      ),
+      { numRuns: 1000 },
+    )
+  })
+
+  it('never falls as income grows, for any rival (property)', () => {
+    const mantissa = fc.double({ min: 1, max: 9.99, noNaN: true })
+    fc.assert(
+      fc.property(
+        mantissa,
+        fc.integer({ min: 0, max: 40 }),
+        fc.double({ min: 1, max: 1e3, noNaN: true }),
+        fc.double({ min: 0.1, max: 1e4, noNaN: true }),
+        (ym, ye, growth, rival) => {
+          const small = fromString(`${ym}e${ye}`)
+          const grown = fromString(`${ym * growth}e${ye}`)
+          expect(shareOf(grown, fromNumber(rival))).toBeGreaterThanOrEqual(shareOf(small, fromNumber(rival)))
+        },
+      ),
+      { numRuns: 1000 },
     )
   })
 

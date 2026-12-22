@@ -454,7 +454,7 @@ action_items:
     action: "TEA test review: pin the settle.test.ts A-1 flake counterexample and
       close the owner: epic 6 entry"
     owner: "TEA"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-46-tea-test-review-drive-one-longabsence-ru"
     epic: 6
