@@ -103,7 +103,7 @@ describe('phase 1 targets as data', () => {
         else expect(values.has(n), `${file} holds ${n}`).toBe(false)
       }
     }
-    // An exemption nothing uses is stale and would hide a copied target later (Epic 5 retro F13).
+    // An exemption nothing uses is stale and would hide a copied target later.
     const listed = Object.entries(innocent).flatMap(([file, ns]) => ns.map((n) => `${file}:${n}`))
     expect([...used].sort()).toEqual(listed.sort())
   })
@@ -166,8 +166,8 @@ describe('tolerance and reporting', () => {
   })
 })
 
-// Epic 5 retro F12, action item 5: with --phase-exit off in CI (owner decision OD4(d)) a producer that stopped
-// producing would leave its target not-yet-available and the verdict green.
+// With --phase-exit off in CI (owner decision OD4(d)) a producer that stopped producing would leave its
+// target not-yet-available and the verdict green.
 describe('a stage that has a producer is not allowed to vanish from a normal run', () => {
   // A run that completed region 1, which is when the stages below are owed.
   const done = facts({ stages: [...facts().stages, stage('region', 5000)] })
@@ -196,13 +196,28 @@ describe('a stage that has a producer is not allowed to vanish from a normal run
     const plus = (...extra: Stage[]) => facts({ stages: [...done.stages, ...extra] })
     expect(reasons('idle', plus(stage('dividend', 600, 600, 0.2)))).toBe('')
     expect(reasons('activeHeld', plus(stage('moveOn', 5000, 5000, 1.2)))).toBe('')
-    // milestone-1000-reachable stays a row that never fails.
     expect(result(run('idle', done), 'milestone-1000-reachable').status).toBe('not-yet-available')
     expect(reasons('idle', plus(stage('dividend', 600, 600, 0.2)))).not.toMatch(/milestone/)
   })
 
   it('does not ask a run that never completed region 1, which had no reason to make them', () => {
     for (const profile of ['idle', 'active', 'baseline', 'activeHeld']) expect(reasons(profile, facts())).toBe('')
+  })
+
+  it('exempts a region of fewer than three locations, which has no dividend window to measure', () => {
+    for (const profile of ['idle', 'active', 'baseline'])
+      expect(reasons(profile, { ...done, regionHasDividendWindow: false }), profile).toBe('')
+    // The exemption is for the dividend stage only: the held profile is still asked for its move-on stage.
+    expect(reasons('activeHeld', { ...done, regionHasDividendWindow: false })).toMatch(/move-on-delay.*moveOn/)
+  })
+
+  it('says the partner is at fault, not the producer, when the paired run never completed region 1', () => {
+    const r = run('activeHeld', { ...done, partnerCompletedRegion: false })
+    expect(r.verdict).toBe('fail')
+    expect(reasons('activeHeld', { ...done, partnerCompletedRegion: false })).toMatch(
+      /move-on-delay cannot be measured: the paired run did not complete region 1/,
+    )
+    expect(reasons('activeHeld', { ...done, partnerCompletedRegion: false })).not.toMatch(/made none/)
   })
 
   it('does not repeat itself in an exit run, which already asks for the stage', () => {

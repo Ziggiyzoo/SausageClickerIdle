@@ -72,17 +72,24 @@ describe('sim cli move-on pairing', () => {
     const [held] = JSON.parse(readFileSync(out, 'utf8')) as Report[]
     expect(held!.stages.some((s) => s.kind === 'moveOn')).toBe(false)
     expect(held!.targets.find((t) => t.id === 'move-on-delay')!.status).toBe('not-yet-available')
-    // Without --phase-exit the move-on stage must still be there for the held run (Epic 5 retro F12).
+    // Without --phase-exit the move-on stage must still be there for the held run.
     expect(held!.verdict).toBe('fail')
-    expect(held!.reasons?.join('\n')).toMatch(/move-on-delay/)
+    expect(held!.reasons?.join('\n')).toMatch(
+      /move-on-delay cannot be measured: the paired run did not complete region 1/,
+    )
   })
 
-  // The partner's run is the evidence for the ratio, so a partner that gave up early cannot stand in for one
-  // that ran to the end of region 1 (Epic 5 retro F12).
-  it('refuses a partner run that stopped early, as a harness fault', () => {
+  // The partner's run is the evidence for the ratio: one that gave up before completing region 1 has none.
+  it('refuses a partner run that stopped before completing region 1, as a harness fault', () => {
     const partnerStops: typeof runOne = (core, profile, seed, options) => {
       const r = staged(core, profile, seed, options)
-      return profile.name === 'active' ? { ...r, stats: { ...r.stats, stoppedEarly: 'no eligible purchase' } } : r
+      return profile.name === 'active'
+        ? {
+            ...r,
+            stages: r.stages.filter((s) => s.kind !== 'region'),
+            stats: { ...r.stats, stoppedEarly: 'no eligible purchase' },
+          }
+        : r
     }
     const r = main(['run', '--profile', 'activeHeld', '--seeds', '1', ...SHORT], { runner: partnerStops })
     expect(r.code).toBe(3)
@@ -90,7 +97,32 @@ describe('sim cli move-on pairing', () => {
     expect(r.stderr).toMatch(/activeHeld/)
   })
 
-  // F4a: the profile table is static, so the guard is reached by adding a profile for the test.
+  it('pairs with a partner that stopped early after completing region 1', () => {
+    const lateStop: typeof runOne = (core, profile, seed, options) => {
+      const r = staged(core, profile, seed, options)
+      return profile.name === 'active' ? { ...r, stats: { ...r.stats, stoppedEarly: 'no eligible purchase' } } : r
+    }
+    const out = join(dir(), 'r.json')
+    const r = main(['run', '--profile', 'activeHeld', '--seeds', '1', '--out', out, ...SHORT], { runner: lateStop })
+    expect(r.code).not.toBe(3)
+    const [held] = JSON.parse(readFileSync(out, 'utf8')) as Report[]
+    expect(held!.stages.some((s) => s.kind === 'moveOn')).toBe(true)
+  })
+
+  it('keeps the failure lines of runs that finished when a later run is refused', () => {
+    const runner: typeof runOne = (core, profile, seed, options) => {
+      const r = staged(core, profile, seed, options)
+      const stats = { ...r.stats, stoppedEarly: 'no eligible purchase' }
+      if (profile.name === 'idle') return { ...r, stats }
+      return profile.name === 'active' ? { ...r, stats, stages: r.stages.filter((s) => s.kind !== 'region') } : r
+    }
+    const r = main(['run', '--profile', 'idle,activeHeld', '--seeds', '1', ...SHORT], { runner })
+    expect(r.code).toBe(3)
+    expect(r.stderr).toMatch(/sim: fail: idle seed 1 stopped early: no eligible purchase/)
+    expect(r.stderr).toMatch(/harness fault/)
+  })
+
+  // The profile table is static, so the guard is reached by adding a profile for the test.
   it('refuses a profile paired with an unknown profile, as a harness fault', () => {
     const table = PROFILES as Record<string, Profile>
     table.ghost = { name: 'ghost', clicksPerSecond: 0, moveOnDelaySeconds: 0, pairedWith: 'nobody' }
@@ -217,7 +249,7 @@ describe('sim cli exit codes', () => {
   })
 
   // Without --phase-exit, which CI leaves off (owner decision OD4(d)), a producer that stops producing must
-  // still fail the run for the profiles that carry the target (Epic 5 retro F12).
+  // still fail the run for the profiles that carry the target.
   it('fails a normal run when the dividend stage vanishes, naming the target', () => {
     // A whole region, so the dividend stage is owed; only the stage is taken away.
     const whole: typeof runOne = (core, profile, seed, options) => {
