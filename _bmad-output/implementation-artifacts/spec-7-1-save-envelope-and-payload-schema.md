@@ -1,0 +1,77 @@
+---
+title: 'Story 7.1: Save envelope and payload schema'
+type: 'feature'
+created: '2026-12-22'
+baseline_commit: '90f15a04a608a807b9809bac7331c39935d14c8d'
+status: 'in-progress'
+route: 'dispatch'
+review_loop_iteration: 0
+context: []
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** `serializeState` writes a flat JSON-clean object, but nothing wraps it, checks it, or reads it back, so a corrupt, truncated or hand-edited save cannot be told from a good one. Serves FR30, AR9, NFR7 (ASVS 2.2.1, 15.3.5; epics.md, Story 7.1). Not balance-affecting.
+
+**Approach:** A pure `core/save` module encodes a state into the architecture 9.1 envelope (CRC32 over canonical payload JSON) and decodes text back through strict valibot schemas, `decodeBig` and the semantic checks that earlier stories deferred to the loader. Failures are a typed `SaveError` naming the cause. Storage, autosave and backups are Story 7.2; migrations 7.3; import 7.4.
+
+## Boundaries & Constraints
+
+**Always:** The payload is the flat shape `serializeState` returns plus the persisted events-countered count (`counters`). Unknown keys are refused at every level. A decode returns a frozen `GameState` with the transient fields reset (full click bucket at the loaded time, no event, no outbox, no welcome-back, revision 0), runs `normalizeLoaded`, then the win check. `schemaVersion` 1 requires exactly the five RNG streams (OD5). Core stays free of `Date` and DOM: the caller passes `savedAt`, `highWater`, `gameVersion`.
+
+**Never:** Storage, keys, backups, autosave, migrations, import or export text, settings, any `src/ui`, `src/runtime` or `src/app` change, balance or config keys, `.github/workflows/`, a new dependency.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Output / Behavior | Error Handling |
+|----------|--------------|---------------------------|----------------|
+| Round trip | any reachable state | deep-equal to the original minus the dropped fields | N/A |
+| Truncated or damaged JSON | text cut short | `SaveError` code `unreadable` | message names the cause, no stack |
+| Bad checksum | payload edited after encode | `SaveError` code `checksum` | as above |
+| Newer version | `schemaVersion` above the build's | `SaveError` code `newer-version`, message names the version | never downgraded |
+| Wrong format or extra key | other `format`, unknown envelope or payload key | `SaveError` code `format` or `invalid` | as above |
+| Corrupt value | negative Cash, fractional level, unknown item, bad place, missing stream | `SaveError` code `invalid`, message names the field | as above |
+| Retuned cap | dividend level above the current top level, bonus above `SHARES_DOMINANCE_MAX` | clamped, not refused | N/A |
+| Oversized text | over 1 MiB | `SaveError` code `too-large` | before parsing |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/core/state/state.ts` -- `serializeState` (the payload); gains `eventsCountered`. `src/core/state/types.ts`, `apply.ts` (`counterEvent`) -- the new count.
+- `src/core/index.ts` -- `createCore` exposes `save`; `normalizeLoaded` is called by decode. `src/core/state/dividend.ts` -- export `topLevel`.
+- `src/core/big/codec.ts` (`decodeBig`), `src/core/rng` (`STREAM_NAMES`, `restoreRng`), `src/core/config/hash.ts` (canonical form, reused for the checksum).
+- New `src/core/save/`: `crc32.ts`, `error.ts`, `schema.ts`, `index.ts` (`createSave`), tests.
+- `deferred-work.md` -- the 19 entries owned by this story closed or re-owned; epics.md notes.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] Tests first (own `test:` commit): `src/core/save/save.test.ts`, `save-property.test.ts`, `crc32.test.ts`, the events-countered tests.
+- [ ] `src/core/save/*`, `GameState.eventsCountered`, `createCore().save`, `topLevel` export.
+- [ ] `deferred-work.md`, architecture 9.1, epics.md, spec and `sprint-status.yaml` updated.
+
+**Acceptance Criteria (test):**
+- Envelope fields and CRC32 over canonical payload JSON -- `save.test.ts` ("envelope").
+- Payload holds only the 9.1 fields; each excluded item asserted -- `save.test.ts` ("payload").
+- Strict schema, `decodeBig` for Big fields -- `save.test.ts` ("decode").
+- Round trip over reachable states (property) -- `save-property.test.ts`.
+- Corrupt checksum or truncated JSON gives a typed error with no stack -- `save.test.ts` ("failures").
+
+## Implementation Notes
+
+- Payload group names of architecture 9.1 are kept as comments; the payload stays flat, as `serializeState` already is (owner-to-confirm).
+- Only `eventsCountered` exists of the `counters` group today; `dimension`, permanent tree and `achievements` arrive with their stories and a migration.
+
+## Spec Change Log
+
+## Review Triage Log
+
+## Verification
+
+**Commands:**
+- `scripts/toolchain-check.sh` -- expected: passes
+- `make lint unit` -- expected: passes
+- `make integration` -- expected: passes, golden harness report unchanged
