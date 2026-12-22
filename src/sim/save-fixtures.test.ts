@@ -148,6 +148,8 @@ describe('a payload shape change needs a migration and a new fixture (AC 4)', ()
     const changed = clone(committed())
     ;(levelOf(changed, 'rng').events as number[]).push(0)
     expect(sameShape(fixtureShape(), shapeOf(changed))).toBe(false)
+    // A longer list is refused on its own, not only through the reverse comparison that `sameShape` adds.
+    expect(covers(fixtureShape(), shapeOf(changed))).toBe(false)
   })
 
   it('fails for a field that was a record and is null, or was null and is set, or turned into a list', () => {
