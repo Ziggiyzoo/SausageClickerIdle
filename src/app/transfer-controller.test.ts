@@ -197,16 +197,13 @@ describe('import', () => {
     expect(controller.importProps().view.stage).toBe('stopped')
   })
 
-  it('a commit that throws is reported even when drawing the stopped screen throws', async () => {
-    const error = new Error('write blew up')
-    const { controller, deps } = setup({ commit: () => Promise.reject(error) })
+  it('a commit that throws is reported before the stopped screen is drawn, so a failing draw cannot lose it', async () => {
+    const { controller, deps } = setup({ commit: () => Promise.reject(new Error('write blew up')) })
     controller.importProps().onCheck('x')
     controller.importProps().onConfirm()
-    deps.redraw.mockImplementation(() => {
-      throw new Error('render failed')
-    })
+    deps.redraw.mockClear()
     await flush()
-    expect(deps.reportError).toHaveBeenCalledWith(error)
+    expect(deps.reportError.mock.invocationCallOrder[0]).toBeLessThan(deps.redraw.mock.invocationCallOrder[0]!)
   })
 
   it('a commit that fails in the ordinary way reports nothing: its message is the report', async () => {

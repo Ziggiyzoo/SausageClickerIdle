@@ -74,14 +74,14 @@ context:
 
 ## Review Triage Log
 
-Three independent reviewers ran as subagents (`general-purpose`, `sonnet`, `high`): Blind Hunter, Edge Case Hunter, Verification Gap (8 mutants, all caught, plus 2 that survived). The Acceptance Auditor is not part of this build's review; the owner's second review covers it.
+Three independent reviewers ran as subagents (`general-purpose`, `sonnet`, `high`): Blind Hunter, Edge Case Hunter, Verification Gap (8 mutants, all caught, plus 2 that survived). The Acceptance Auditor was not part of this build's review; the independent post-epic review (Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor, `general-purpose`, `sonnet`, `high`) covers it below.
 
 | Finding | Verdict | Route and evidence |
 |---|---|---|
 | Stale nightly text left in deferred-work.md (Blind) | false | the entry now carries a `resolved:` line (commit `docs: close Epic 7`); the file was left out of the review diff because most of it is a move |
 | Rotation text has no code change (Blind) | false | the code already is the absolute difference (`save-store.ts` `Math.abs(...) >= BACKUP_MIN_INTERVAL_MS`, pinned in Story 7.2 tests); the fix is to the document |
 | `leave` runs `act` before disposing: reentrancy (Blind) | low | no path calls the old screen's handlers during `act` (single thread, `startNewGame` is synchronous); a reentrant click comes after `act` returned; rejected |
-| `reportError` throws inside the catch blocks (Blind, Edge x2) | low | the shell's `reportError` is `console.error` and `problems.record`, whose redraw is inside the render guard; a guard adds branches for no reachable case; rejected |
+| `reportError` throws inside the catch blocks (Blind, Edge x2) | low | the shell's `reportError` is `console.error` and `problems.record`, whose redraw is inside the render guard; a guard adds branches for no reachable case; rejected, and the contract ("must not throw") is now in the doc comments on `TransferDeps` and `Commit` |
 | 16 call sites pass `vi.fn()`; non-Error and `undefined` rejections untested (Blind, Edge) | low | the new block asserts the reports; `describe` turns any value into text; rejected |
 | Sprint items closed with no evidence in the diff (Blind) | false | the fix list names items 49 and 52; the retro's follow-through table gives the evidence (`boot.test.ts`, `nightly.yaml`); 54, 55 and 65 are this branch's own work |
 | AGENTS.md edited by an agent (Blind) | low | the fix list names the row; the PR body lists it for the owner to check |
@@ -90,7 +90,26 @@ Three independent reviewers ran as subagents (`general-purpose`, `sonnet`, `high
 | Duplicate lines for a backup rejection (Edge) | low | `problems.record` already drops a consecutive identical line; rejected |
 | `main.ts` wiring of `reportError` unverified: mutants M9 and M10 survive (Verification Gap) | medium | real; no test drives `main.ts`; deferred, owner story 10.1 (with the `main.ts` split, retro action 3) |
 
+Independent post-epic review (four reviewers, all ran): 16 findings.
+
+| Finding | Verdict | Route and evidence |
+|---|---|---|
+| 1 item 52 closed though `sim compare` was not taught `offline` | patched | item 52 reworded to the workflow half; new open item `epic-6-retro-item-52b`; retro row and Story 6.6 `resolved:` line corrected |
+| 2 epics.md Story 7.2 "As built" note stale | patched | reworded; the AC and test-design P0-33 wording is a deferred entry, owner unassigned |
+| 3 rejection handler calls `show` before `reportError` | patched | test "reported even when drawing the stopped screen throws" failed first (commit `test: report an import error even when drawing...`), then `reportError` moved first |
+| 4 `reportError` unguarded in catch blocks | dismissed | "must not throw" added to the doc comments |
+| 5, 6, 7 shell wiring untested; failed screen has no diagnostics; mount throw after `startNewGame` | deferred | existing entries owned by story 10.1; item 65 reworded |
+| 8 history comment and retro IDs in test titles | patched | comment deleted, titles name behaviour |
+| 9 redundant weak `not.toMatch` stack check | patched | deleted; the exact `toEqual` already pins the scrubbed text |
+| 10 "reports nothing" tests never failed first | dismissed | they guard against over-reporting |
+| 11 scope extras not in the owner-to-confirm list; `resolved:` suffix | patched | listed in the PR body; suffix added; item-52 citation corrected |
+| 12 triage log and `make integration` missing | patched | this table; Verification below |
+| 13 no entries for retro action-12 dispositions | patched | size-limit export entry (owner unassigned); the `Date.now()` seed is accepted by the retro and has no entry; every open entry already carries an `owner:` line (checked by script, none missing) |
+| 14 "report-only" wording | dismissed | the established label |
+| 15, 16 `prepareImport`, `onFile` and `exportProps.attempt` swallow errors | deferred | new entries, owner story 10.1 |
+
 ## Verification
 
 **Commands:**
 - `scripts/toolchain-check.sh`, `make lint unit`, `npm run test:e2e` -- expected: pass
+- `make integration` -- pass at the post-review head: build, smoke, Playwright (106 passed) and the harness; the golden report did not move (config `b459f4d74355b996`, all 280 compared figures equal to the committed golden)
