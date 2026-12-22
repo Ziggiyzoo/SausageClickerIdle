@@ -257,6 +257,18 @@ describe('invalid input is refused with its own typed message (AC 4)', () => {
       expect(message.length).toBeLessThan(200)
     }
     expect(messageOf(inputs[2]!)).toMatch(/cash/)
+    const missing = messageOf(wrap(reseal((p) => delete p.clicks)))
+    expect(missing).toMatch(/payload\.clicks is missing/)
+    const range = messageOf(
+      wrap(
+        reseal(
+          () => {},
+          (e) => (e.savedAt = -1),
+        ),
+      ),
+    )
+    expect(range).toMatch(/savedAt is outside what this game allows/)
+    expect(range).not.toMatch(/-1/)
   })
 
   it('a code copied with zero-width characters in it still reads', () => {
