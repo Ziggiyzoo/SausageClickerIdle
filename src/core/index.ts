@@ -37,7 +37,7 @@ export type { BandId } from './rewards/bands.ts'
 export type { OfflineSummary } from './offline/settle.ts'
 export type { WallReading } from './offline/guard.ts'
 export { MAX_BATCH } from './state/apply.ts'
-export { SECONDS_PER_MINUTE } from './state/franchise.ts'
+export { SECONDS_PER_HOUR, SECONDS_PER_MINUTE } from './state/franchise.ts'
 export type { Action, ApplyResult } from './state/apply.ts'
 export { StateError } from './state/error.ts'
 export {
@@ -155,6 +155,8 @@ export const createCore = (
           !Array.isArray(boost) &&
           bands.fractionOf(boost.band) !== undefined &&
           bands.fractionOf(boost.band) === boost.fraction)
+      // Only the band and the fraction are copied, so a stray key in a save is not written back.
+      const boostTidy = boost === null || !boostOk || Object.keys(boost).length === 2
       // A scope that is missing (a save from before Story 6.5) or malformed is reset, as a bad boost is dropped: a level
       // that is not a whole number would make every later derive throw. A level above the maximum (a retune lowered
       // it) is capped, not wiped, since the player paid for it. The scope is rebuilt from the registry so a stray key
@@ -166,13 +168,13 @@ export const createCore = (
         ? { nightShift: Math.min(level, config.balance.NIGHT_SHIFT_MAX_LEVEL) }
         : initialDimensionScope()
       const scopeOk = valid && Object.keys(scope).length === DIMENSION_SCOPE_KEYS.length && rebuilt.nightShift === level
-      return state.welcomeBack === null && ready === state.minigameReadyAt && boostOk && scopeOk
+      return state.welcomeBack === null && ready === state.minigameReadyAt && boostOk && boostTidy && scopeOk
         ? state
         : deepFreeze({
             ...state,
             welcomeBack: null,
             minigameReadyAt: ready,
-            beforeYouGo: boostOk ? boost : null,
+            beforeYouGo: boostOk && boost !== null ? { band: boost.band, fraction: boost.fraction } : null,
             dimensionScope: rebuilt,
           })
     },

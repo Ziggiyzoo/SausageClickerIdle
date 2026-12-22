@@ -4,11 +4,12 @@ import {
   FRANCHISE_IDS,
   GRILL_MASTER_ID,
   NIGHT_SHIFT_PURCHASE_KEY,
+  SECONDS_PER_HOUR,
   SECONDS_PER_MINUTE,
   dividendKey,
 } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
-import { SECONDS_PER_HOUR, nightShiftPattern } from './profiles.ts'
+import { nightShiftPattern } from './profiles.ts'
 import type { Profile } from './profiles.ts'
 
 export type Choice = {
@@ -36,6 +37,8 @@ export const nightShiftPayback = (
   if (line.maxed || !gt(line.cost, ZERO)) return null
   const session = pattern.sessionHours * SECONDS_PER_HOUR
   const away = pattern.awayHours * SECONDS_PER_HOUR
+  // A cycle of no time has nothing to divide the gain by, and Big's 0 / 0 is not a result to rely on.
+  if (!(session + away > 0)) return null
   const credit = (s: GameState): Big => {
     const d = core.derive(s, context)
     return mul(d.incomeBeforeEvents, fromNumber(d.offlineRate * Math.min(away, d.offlineCapSeconds)))

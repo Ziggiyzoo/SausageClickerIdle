@@ -5,6 +5,8 @@ import { StateError } from './error.ts'
 import type { FranchiseLine, GameState } from './types.ts'
 
 export const SECONDS_PER_MINUTE = 60
+// The one definition: the core's offline cap and Night Shift price and the harness's hours all read it.
+export const SECONDS_PER_HOUR = SECONDS_PER_MINUTE * 60
 
 // The Franchise tree's arithmetic, kept in one place so `derive`, `apply` and Move on agree on it.
 export const createFranchise = (config: GameConfig) => {

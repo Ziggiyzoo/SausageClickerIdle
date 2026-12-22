@@ -1,8 +1,5 @@
-import { SECONDS_PER_MINUTE } from '../core/index.ts'
+import { SECONDS_PER_HOUR, SECONDS_PER_MINUTE } from '../core/index.ts'
 import type { BandId } from '../core/index.ts'
-
-// Not written as a number: src/sim holds no value the targets also use.
-export const SECONDS_PER_HOUR = SECONDS_PER_MINUTE * SECONDS_PER_MINUTE
 
 // The player leaves after `sessionSeconds` of play and is away `awaySeconds` (Story 6.6). Both are placeholder lengths for
 // the owner to confirm. A session counts game seconds, so absences never lengthen a run's window. Without `repeat` the
