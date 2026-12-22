@@ -631,6 +631,7 @@ Recorded 2026-12-16, from the owner.
   summary: Epic 6's `settleOffline` is a closed-form path separate from `step`; it must credit Shares (and `sharesEarned`) from `Derived.sharesPerSecond` as it credits Cash, or offline play earns Cash and no Shares.
   evidence: Raised by the Story 5.3 review. Nothing in `core` stops it; the architecture (offline settle, step 2) already says Shares accrue from the conquered locations' yield.
   owner: story 6.1
+  resolved: closed by Story 6.1: `settleOffline` credits `shares` and `sharesEarned` by `Derived.sharesPerSecond` x `offlineRate` x credited seconds, as it credits Cash (tests in `src/core/offline/settle.test.ts`).
 - source_spec: same
   summary: A stored record's `region` that is not a whole number from 0 up, or a bonus huge enough to overflow the rate, is not refused by `derive`.
   evidence: Raised by the Story 5.3 review. Only the loader sees a corrupt save; covered by the loader entry above (add the region check, a finite-rate check, an upper bound of `SHARES_DOMINANCE_MAX` on the bonus, and a refusal of duplicate (region, location) records, which `derive` would pay twice, there).

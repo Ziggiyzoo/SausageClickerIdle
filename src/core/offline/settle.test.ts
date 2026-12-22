@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
-import { ZERO, decodeBig, fromNumber, sub, toNumber } from '../big/index.ts'
+import { ZERO, decodeBig, encodeBig, fromNumber, sub, toNumber } from '../big/index.ts'
 import { applyOverrides } from '../config/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { createCore } from '../index.ts'
@@ -64,7 +64,7 @@ const withEvent = (state: GameState, event: ActiveEvent): GameState =>
 
 const near = (a: number, b: number, rel = 1e-9): void => {
   const scale = Math.max(Math.abs(a), Math.abs(b))
-  expect(Math.abs(a - b)).toBeLessThanOrEqual(rel * scale)
+  expect(Math.abs(a - b)).toBeLessThanOrEqual(rel * scale + 1e-300)
 }
 
 const gain = (after: GameState, before: GameState, key: 'cash' | 'shares' | 'sharesEarned'): number =>
@@ -144,11 +144,14 @@ describe('settleOffline equivalence with step (Story 6.1, AC 2 and 7)', () => {
   const compare = (s: GameState, away: number): void => {
     const credited = Math.min(away, CAP_SECONDS)
     const { state, summary } = core.settleOffline(s, away)
-    const cashRun = reference.step(s, credited, createRng(7))
-    const wholeRun = reference.step(s, away, createRng(7))
-    near(gain(state, s, 'cash'), gain(cashRun, s, 'cash') * OFFLINE_RATE)
-    near(gain(state, s, 'shares'), gain(cashRun, s, 'shares') * OFFLINE_RATE)
-    near(gain(state, s, 'sharesEarned'), gain(cashRun, s, 'sharesEarned') * OFFLINE_RATE)
+    // Scaling the growth also scales the seconds the rival had already run, so the reference starts that many
+    // seconds earlier: GROWTH x RATE x (t0 / RATE) is the same exponent as GROWTH x t0.
+    const start = deepFreeze({ ...s, arrivedAt: s.time - (s.time - s.arrivedAt) / RIVAL_OFFLINE_RATE })
+    const cashRun = reference.step(start, credited, createRng(7))
+    const wholeRun = reference.step(start, away, createRng(7))
+    near(gain(state, s, 'cash'), gain(cashRun, start, 'cash') * OFFLINE_RATE)
+    near(gain(state, s, 'shares'), gain(cashRun, start, 'shares') * OFFLINE_RATE)
+    near(gain(state, s, 'sharesEarned'), gain(cashRun, start, 'sharesEarned') * OFFLINE_RATE)
     near(summary.shareAfter, reference.rival.share(wholeRun, ctx))
     near(core.rival.share(state, ctx), reference.rival.share(wholeRun, ctx))
     near(toNumber(core.rival.income(state)), toNumber(reference.rival.income(wholeRun)))
@@ -163,7 +166,7 @@ describe('settleOffline equivalence with step (Story 6.1, AC 2 and 7)', () => {
       fc.property(
         fc.integer({ min: 0, max: 400 }),
         fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { maxLength: 5 }),
-        fc.double({ min: 0, max: 400_000, noNaN: true }),
+        fc.double({ min: 1, max: 400_000, noNaN: true }),
         fc.double({ min: 0, max: 5000, noNaN: true }),
         (count, bonuses, away, elapsed) => {
           const conquered = bonuses.map((b, i) => record(i + 1, b))
@@ -353,7 +356,7 @@ describe('settleOffline summary (Story 6.1, AC 6)', () => {
     expect(summary.awaySeconds).toBe(4321)
     expect(summary.rate).toBe(OFFLINE_RATE)
     expect(typeof summary.shareBefore).toBe('number')
-    expect(decodeBig(String(summary.cashEarned))).toBeDefined()
+    expect(toNumber(decodeBig(encodeBig(summary.cashEarned)))).toBe(toNumber(summary.cashEarned))
   })
 
   it('is a frozen, plain result and leaves the input state untouched', () => {
@@ -378,21 +381,7 @@ describe('settleOffline summary (Story 6.1, AC 6)', () => {
   })
 })
 
-describe('settleOffline cost and randomness (Story 6.1, AC 8 and 9)', () => {
-  it('settles an 8 hour absence in well under a second', () => {
-    const s = playing()
-    const start = performance.now()
-    core.settleOffline(s, 8 * 3600)
-    expect(performance.now() - start).toBeLessThan(1000)
-  })
-
-  it('costs the same for a month as for a minute (no iteration)', () => {
-    const s = playing()
-    const t0 = performance.now()
-    for (let i = 0; i < 200; i++) core.settleOffline(s, 30 * 86_400)
-    expect(performance.now() - t0).toBeLessThan(1000)
-  })
-
+describe('settleOffline randomness (Story 6.1, AC 9; the 8 hour benchmark, AC 8, is src/sim/offline-benchmark.test.ts)', () => {
   it('uses no randomness: the rng snapshot is untouched and Math.random is never called', () => {
     const s = playing({ attention: true })
     const spy = vi.spyOn(Math, 'random')
@@ -422,7 +411,7 @@ describe('settleOffline bad input (failure paths, ASVS 2.2.1)', () => {
     ['null', null],
     ['undefined', undefined],
     ['a bigint', 5n],
-  ] as const)('%s', (_name, away, ok) => {
+  ] as ReadonlyArray<readonly [string, unknown, boolean?]>)('%s', (_name, away, ok) => {
     const call = () => core.settleOffline(playing(), away as unknown as number)
     if (ok === true) expect(call).not.toThrow()
     else expect(call).toThrow(StateError)

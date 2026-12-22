@@ -3,7 +3,7 @@ title: 'Story 6.1: Offline settle in closed form'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: '2e4f9209dec33a810b1676159275a0835d4e840e'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -53,10 +53,10 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/core/offline/settle.test.ts` -- tests first for every AC and matrix row, seen failing -- ATDD
-- [ ] `src/core/state/types.ts`, `derive.ts` -- `offlineRate`, `offlineCapSeconds` -- config through derive
-- [ ] `src/core/offline/settle.ts`, `src/core/index.ts` -- the settle and its core entry -- the story
-- [ ] `deferred-work.md`, `game-architecture.md` -- close the entry, record the decisions -- same-PR docs rule
+- [x] `src/core/offline/settle.test.ts` -- tests first for every AC and matrix row, seen failing -- ATDD
+- [x] `src/core/state/types.ts`, `derive.ts` -- `offlineRate`, `offlineCapSeconds` -- config through derive
+- [x] `src/core/offline/settle.ts`, `src/core/index.ts` -- the settle and its core entry -- the story
+- [x] `deferred-work.md`, `game-architecture.md` -- close the entry, record the decisions -- same-PR docs rule
 
 **Acceptance Criteria:**
 - Given an absence, when settled, then `credited = min(away, cap)` and Cash and Shares rise by rate x `offlineRate` x credited, dividends counted in income, with both figures read through `derive`.
@@ -66,3 +66,16 @@ context: []
 - Given the result, then `summary` carries `awaySeconds`, `creditedSeconds`, `cashEarned`, `sharesEarned`, `capped`, `rate`, `shareBefore`, `shareAfter`.
 
 ## Implementation Notes
+
+Files: `src/core/offline/settle.ts` (new), `settle.test.ts`, `src/sim/offline-benchmark.test.ts` (the 8 h budget lives in `sim` because core may not read a clock), `Derived.offlineRate` and `offlineCapSeconds` (`types.ts`, `derive.ts`), `Core.settleOffline` (`index.ts`). The harness report is identical before and after (no profile calls the settle until Story 6.6).
+
+Owner-to-confirm assumptions (the epic is silent; simplest reading taken):
+1. A running rival event is applied as a segment and then dropped with its boundaries (no events run offline; sim time does not move, so keeping it would replay it).
+2. `shareBefore` and `shareAfter` are both measured without the running event, so `shareAfter <= shareBefore` holds for any event.
+3. The rival moves by shifting `arrivedAt` back, and dominance time by shifting `win.heldSince` back by the credited seconds (A-6); `time` stays put.
+4. `pending` and non-event boundaries are left for `step`; the settle revision bumps once.
+5. "Total-earned counters advance" (architecture 8.1) covers `sharesEarned` only; no cash-total counter exists until Epic 8.
+6. Bad input (NaN, negative, infinite, non-number, or an absence the rival clock cannot hold) throws `StateError`, like `step`.
+7. The runtime's debug `skip(..., 'offline')` still throws; wiring is Story 6.2.
+
+## Review Triage Log

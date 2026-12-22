@@ -173,5 +173,9 @@ export type Derived = {
   readonly eventDurationMultiplier: number
   readonly eventImpactMultiplier: number
   readonly counterStrength: number
+  // What `settleOffline` earns at and up to (architecture 8.1). Constant per config today; the permanent tree,
+  // Night Shift, the before-you-go boost and the twist fold into these two, so the settle never reads config itself.
+  readonly offlineRate: number
+  readonly offlineCapSeconds: number
   readonly itemCosts: Readonly<Record<string, Big>>
 }

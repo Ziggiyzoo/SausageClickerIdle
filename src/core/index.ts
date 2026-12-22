@@ -6,6 +6,7 @@ import { createDerive } from './state/derive.ts'
 import { createFranchise } from './state/franchise.ts'
 import type { DeriveHooks } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
+import { createSettle } from './offline/settle.ts'
 import { createMilestones } from './state/milestone.ts'
 import { initialState } from './state/state.ts'
 import { createStep } from './state/step.ts'
@@ -27,6 +28,7 @@ export {
 } from './config/index.ts'
 export type { BalanceConfig, GameConfig } from './config/index.ts'
 
+export type { OfflineSummary } from './offline/settle.ts'
 export { MAX_BATCH } from './state/apply.ts'
 export { SECONDS_PER_MINUTE } from './state/franchise.ts'
 export type { Action, ApplyResult } from './state/apply.ts'
@@ -78,12 +80,13 @@ export type Core = {
   readonly dominance: ReturnType<typeof createDominance>
   // The win check apply and step run after an income change, for a caller that changes income itself.
   readonly checkWin: (state: GameState) => GameState
+  // The closed-form offline credit (architecture 8.1); `awaySeconds` has already passed the clock guard.
+  readonly settleOffline: ReturnType<typeof createSettle>
 }
 
 // Validates once; an invalid config is a boot failure, never a silent default (architecture 6.5).
 // `extraHandlers` lets a test register a boundary kind before a story ships one.
 // `hooks` lets a caller fold more into derived values; the Franchise tree's own are built in.
-// Later stories add settleOffline to this object.
 export const createCore = (
   input: unknown,
   extraHandlers: Readonly<Record<string, BoundaryHandler>> = {},
@@ -114,6 +117,7 @@ export const createCore = (
     rival,
     dominance,
     checkWin: (state: GameState) => winCheck(state, { entitlements: new Set() }),
+    settleOffline: createSettle(config, derive, rival),
   })
 }
 
