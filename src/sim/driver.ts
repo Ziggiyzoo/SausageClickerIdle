@@ -53,7 +53,9 @@ export const createDriver = (
   // `force`: a wait cut short to land on the due time may be a hair early through float rounding.
   const moveOnAt = (): number | null => {
     const state = live.state
-    return state.win === null || stayed || state.endOfSlice || departureHeld() ? null : state.win.heldSince + moveOnDelay
+    return state.win === null || stayed || state.endOfSlice || departureHeld()
+      ? null
+      : state.win.heldSince + moveOnDelay
   }
   const pressMoveOn = (force = false) => {
     const due = moveOnAt()
@@ -72,10 +74,9 @@ export const createDriver = (
   }
 
   const absence = profile.absence
-  // Trap: Move on would clear the win before the player leaves, and share is 0 at the next location. Declared before
-  // `records` is read, so it only closes over them.
-  const departureHeld = (): boolean =>
-    absence?.atFirstWin === true && records.length === 0 && live.state.win !== null
+  // A profile that leaves at its first win holds Move on until it has left: Move on clears the win, and share is 0 at the
+  // next location, so leaving after it would measure nothing. Reads `records`, declared below, only when called.
+  const departureHeld = (): boolean => absence?.atFirstWin === true && records.length === 0 && live.state.win !== null
   if (absence !== undefined) {
     if (!Number.isFinite(absence.awaySeconds) || absence.awaySeconds <= 0)
       throw new Error(

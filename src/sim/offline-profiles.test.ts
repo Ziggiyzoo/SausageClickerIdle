@@ -110,7 +110,10 @@ describe('leaving at the first win (driver)', () => {
   const winning = () => ({ ...earning(), owned: { 'bun-tray': 400, 'condiment-station': 400 } })
   const driverOn = (atFirstWin: boolean) => {
     const live = { state: winning() }
-    const profile = { ...PROFILES.active!, absence: { sessionSeconds: 0, awaySeconds: 3600, repeat: false, atFirstWin } }
+    const profile = {
+      ...PROFILES.active!,
+      absence: { sessionSeconds: 0, awaySeconds: 3600, repeat: false, atFirstWin },
+    }
     const driver = createDriver(core, live, restoreRng(live.state.rng), profile, createRecorder(core, live, 0), 0)
     return { live, driver }
   }
