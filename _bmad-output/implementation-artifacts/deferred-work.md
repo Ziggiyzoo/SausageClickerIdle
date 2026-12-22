@@ -1,3 +1,21 @@
+## Deferred from: Story 6.2 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-2-away-detection-hidden-tabs-and-the-clock-guard.md`
+  summary: The save load must pass the save's `highWater` to `createRuntime({ highWater })` (the first start then settles the gap since it, whatever its length), validate it before (a non-finite value throws), and write `runtime.getHighWater()` (null only if no finite wall reading was ever seen; store the loader's choice for that) into the envelope on autosave, hidden and `pagehide`; range-check it as well (the runtime only refuses a non-finite one). The core and runtime sides are built and unit-tested; no save exists yet (owner decision OD3).
+  evidence: Story 6.2 criterion "a load of a saved game settles the gap since highWater"; the runtime stamps `highWater` on hidden and `pagehide` but there is no autosave to write it to.
+  owner: story 7.2
+- source_spec: same
+  summary: Customers must not spawn while `state.attention` is false (the tab is hidden), as rival events already do; no customer code exists yet, so Story 6.2 could only test events.
+  evidence: Story 6.2 criterion "customers and events stay paused while hidden"; `customerArrived` is a GameEvent type but nothing raises it.
+  owner: epic 8
+- source_spec: same
+  summary: The jump bound is permanent: a reading more than `CLOCK_JUMP_MAX_DAYS` past `highWater` is ignored and `highWater` never moves to it, so a real player who returns after more than a year (or loads a save that old), and a new game whose first wall reading is far from the true time, gets no offline credit at all and every later wake is measured from the stale `highWater`. Architecture 8.3 says "ignored"; it names the debug panel's Reset highWater as the recovery, but that control is dev-only and disabled. Decide whether a production re-anchor is wanted (adopt the far reading without credit, or credit the cap).
+  evidence: Story 6.2 review (edge-case and blind hunters); `wakeup.test.ts` pins the current behaviour.
+  owner: owner decision
+- source_spec: same
+  summary: A wall clock moved back before a long sleep gives wall gap 0, so the wake-up steps the whole monotonic gap at full rate (architecture 7.2 table: within the limit means running). Where the browser's monotonic clock keeps counting through sleep, that earns an absence at 100% instead of the offline rate. The guard stops the wall clock minting credit, not the monotonic one. Consider settling a monotonic gap above the limit offline too when the wall gap is refused.
+  evidence: Story 6.2 review (edge-case hunter); the architecture accepts live play on the monotonic clock (7.1, 8.3), and browsers differ on whether `performance.now` advances in sleep.
+  owner: owner decision
 
 ## Deferred from: Story 6.1 (2026-12-22)
 
@@ -13,6 +31,7 @@
   summary: `settleOffline` is not idempotent for an interval: settling the same absence twice credits it twice. The wake-up and load paths must call it once per absence and advance `highWater`.
   evidence: Raised by the Story 6.1 review; the clock guard and wake-up are Story 6.2, the save load is Story 7.2.
   owner: story 6.2
+  resolved: closed by Story 6.2 for the wake-up path: `catchUp` in `runtime.ts` settles a wall gap above `BACKGROUND_MAX_GAP_SECONDS` once, drops the monotonic gap it covers and moves `highWater` to the reading, so a second wake or an action credits nothing more (`wakeup.test.ts`). The load path is the second owner, story 7.2.
 - source_spec: same
   summary: The save load (Story 7.2) must also settle each absence once and advance `highWater`; this is the second owner of the settle-once entry above.
   evidence: Raised by the Story 6.1 review (finding 10).
@@ -22,13 +41,14 @@
   evidence: Raised by the Story 6.1 review (finding 1); no profile calls the settle until Story 6.6.
   owner: story 6.6
 - source_spec: same
-  summary: `settleOffline` ignores `pending` when working out a `yours` event's time left, so an event that ended inside `pending` time is credited at its multiplier for too long. Either state it in the architecture 8.1 "As built" paragraph or have the wake-up drain `pending` first.
+  summary: `settleOffline` ignores `pending` when working out a `yours` event's time left, so an event that ended inside `pending` time is credited at its multiplier for too long. Either state it in the architecture 8.1 "As built" paragraph or have the wake-up drain `pending` first. The runtime wake-up now drains `pending` first (Story 6.2, `settleAway`); the save load must do the same, or state it.
   evidence: Raised by the Story 6.1 review (finding 9, question 4); the spec rejected the branch as `step` drains `pending` first.
   owner: story 7.2
 - source_spec: same
   summary: The settle drops a running rival event without raising an `eventEnd` on the outbox, so a banner built from the outbox would not clear. Decide in the wake-up whether the UI reads `state.activeEvent` or the outbox.
   evidence: Raised by the Story 6.1 review (question 3); the architecture says an event is dropped, never saved, and no event runs offline.
   owner: story 6.2
+  resolved: closed by Story 6.2: the outbox has no `eventEnd` event type at all (the end is a boundary, not an outbox event), so a banner reads `state.activeEvent` from the snapshot, which the settle sets to null. Pinned in `wakeup.test.ts`; stated in architecture 7.2 "As built".
 - source_spec: same
   summary: `src/sim/offline-benchmark.test.ts` cannot tell a closed form from a per-second loop (a looped cash mutant passed), and its second test calls the capped 8 h path 200 times inside 1 s, a possible CI flake. Assert derive and add call counts equal for 8 h and a month, or drop the second test.
   evidence: Raised by the Story 6.1 review (finding 11).
@@ -113,6 +133,7 @@
   resolved: duplicate of the two Story 1.6 second-review bullets above, which carry the owners (agent/fix/epic-4-decisions, 2026-12-21).
 - The `Lifecycle` port cannot report current visibility, so `start()` assumes visible. Add a query if the shell can start in a background tab (Epic 6.2).
   owner: story 6.2
+  resolved: closed by Story 6.2: `Lifecycle.isHidden()` (web reads `document.visibilityState`, the fake tracks `hide`/`show` and can start hidden); `start()` takes the 1 s timer and attention off when the page is already hidden.
 - `Action` has one member. Click and buy (Epic 2) widen it, and `apply` then needs the `rng` parameter back if they draw.
   resolved: `Action` now has click, clickBatch, buy, moveOn and setAttention members (`src/core/state/apply.ts:16`) (agent/fix/epic-4-decisions, 2026-12-21).
 
@@ -246,8 +267,8 @@ Recorded 2026-12-16, from the owner.
 ## Deferred from: Story 3.3 (2026-12-16)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
-  summary: Wire `debugUsed` through the save loader and diagnostics, enable offline skip and reset `highWater`.
-  evidence: Stories 6.x and 7.x provide `settleOffline`, `highWater`, the loader and diagnostics; the panel shows those controls disabled until then. An older save without `debugUsed` must load as false (Story 7.1).
+  summary: Wire `debugUsed` through the save loader and diagnostics, and enable reset `highWater` (the offline skip was enabled by Story 6.2).
+  evidence: Stories 7.x provide the loader and diagnostics, and `highWater` lives in the runtime only until then; the panel shows Reset highWater disabled until then. An older save without `debugUsed` must load as false (Story 7.1).
   owner: story 7.1
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Run axe-core through Playwright on the panel and the app.
