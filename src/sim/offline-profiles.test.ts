@@ -102,18 +102,24 @@ describe('the profile definitions (AC 1)', () => {
     expect(() => make({ sessionSeconds: -1, awaySeconds: 60, repeat: false })).toThrow(/session/)
     expect(() => make({ sessionSeconds: 0, awaySeconds: 60, repeat: false })).not.toThrow()
     expect(() => make({ sessionSeconds: 0, awaySeconds: 60, repeat: false, atFirstWin: true })).not.toThrow()
-    expect(() => make({ sessionSeconds: 0, awaySeconds: 60, repeat: true, atFirstWin: true })).toThrow(/win/)
+    expect(() => make({ sessionSeconds: 0, awaySeconds: 60, repeat: true, atFirstWin: true })).toThrow(
+      /first win.*cannot repeat/,
+    )
   })
 })
 
 describe('leaving at the first win (driver)', () => {
   const winning = () => ({ ...earning(), owned: { 'bun-tray': 400, 'condiment-station': 400 } })
-  const driverOn = () => {
+  const driverOn = (
+    absence: NonNullable<Profile['absence']> = {
+      sessionSeconds: 0,
+      awaySeconds: 3600,
+      repeat: false,
+      atFirstWin: true,
+    },
+  ) => {
     const live = { state: winning() }
-    const profile = {
-      ...PROFILES.active!,
-      absence: { sessionSeconds: 0, awaySeconds: 3600, repeat: false, atFirstWin: true },
-    }
+    const profile = { ...PROFILES.active!, absence }
     const driver = createDriver(core, live, restoreRng(live.state.rng), profile, createRecorder(core, live, 0), 0)
     return { live, driver }
   }
@@ -131,6 +137,15 @@ describe('leaving at the first win (driver)', () => {
     expect(driver.moveOnAt()).toBeNull()
     driver.pressMoveOn(true)
     expect(live.state.location).toBe(0)
+  })
+
+  it('holds Move on for a first-win absence only: a timed profile moves on from a held win', () => {
+    const { live, driver } = driverOn({ sessionSeconds: 1200, awaySeconds: 3600, repeat: true })
+    driver.advance(250_000)
+    // It moved on from the win straight away and runs to its own timed departure, not to a stop at the held win.
+    expect(live.state.location).toBeGreaterThan(0)
+    expect(driver.absences()).toHaveLength(0)
+    expect(driver.nextAbsenceAt()).toBe(1200)
   })
 
   it('takes the absence once, then moves on and never leaves again', () => {
@@ -271,8 +286,12 @@ describe('a longAbsence run (AC 2)', () => {
     expect(a.leftAtSec).toBeCloseTo(first.reachedAtSec, 6)
     expect(run.stages.filter((s) => s.kind === 'location' && s.reachedAtSec < a.leftAtSec)).toHaveLength(0)
     expect(a.shareBefore).toBeGreaterThanOrEqual(config.balance.WIN_THRESHOLD)
-    // The 30 minute placeholder left at about 0.007 and lost at most 0.006; leaving at the win loses over three times that.
     expect(a.shareLost).toBeGreaterThan(0.02)
+  })
+
+  it('takes its absence within a bounded run, so a driver that never leaves fails here and not by timeout', () => {
+    const bounded = runOne(core, PROFILES.longAbsence!, 1, { maxSimSeconds: 1800 })
+    expect(bounded.offline!.absences).toHaveLength(1)
   })
 
   it('moves on only after the return: no second location is won while away', () => {
@@ -376,6 +395,9 @@ describe('the report of an offline profile (AC 4, D22)', () => {
         // A longAbsence that never reached its first win would pass with no absence at all.
         if (profile.name === 'longAbsence') {
           expect(result.offline!.absences, `${profile.name} ${seed}`).toHaveLength(1)
+          expect(result.offline!.absences[0]!.shareBefore, `${profile.name} ${seed}`).toBeGreaterThanOrEqual(
+            config.balance.WIN_THRESHOLD,
+          )
           expect(result.offline!.shareLost, `${profile.name} ${seed}`).toBeGreaterThan(0.02)
         }
       }

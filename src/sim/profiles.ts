@@ -7,8 +7,7 @@ import type { BandId } from '../core/index.ts'
 // without the clock moving.
 // `atFirstWin` replaces the session with a trigger: the player leaves once, at the end of the step in which the first
 // location's win is held and before Move on, because share is only worth measuring once it is high (owner decision
-// 2026-12-22: a run that leaves at 30 minutes holds about 0.007). It is a single departure, so it excludes `repeat`;
-// `sessionSeconds` is validated but unused.
+// 2026-12-22). `sessionSeconds` is validated but not used for timing.
 export type Absence = {
   readonly sessionSeconds: number
   readonly awaySeconds: number
