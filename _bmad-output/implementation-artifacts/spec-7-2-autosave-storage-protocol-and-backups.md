@@ -56,7 +56,7 @@ context: []
 **Execution:**
 - [x] Tests first, own `test:` commit -- save-store, autosave, crash, boot, load-failed UI, runtime hooks, memory storage, e2e.
 - [x] `src/platform/memory/storage.ts` -- fault injection.
-- [x] `src/runtime/save-store.ts`, `autosave.ts`, `runtime.ts`, `settle.ts` and `core/index.ts` clamp.
+- [x] `src/runtime/save-store.ts`, `autosave.ts`, `runtime.ts` (checkpoints, `getSaveInput`, `resetHighWater`) and `core/offline/settle.ts` (floors `minigameReadyAt` at 0, the one core change).
 - [x] `src/app/boot.ts`, `main.ts`, `src/ui/*`, debug panel.
 - [x] Docs, deferred-work, sprint status.
 

@@ -1663,6 +1663,7 @@ So that a crash or a bad save does not cost me my progress.
 **When** the game starts
 **Then** it offers import or a new game and never overwrites the corrupt keys until the player chooses
 **And** (owner decision OD3a, 2026-12-22) Story 7.2 builds the screen with the new-game choice and an import slot, a plain Preact component in the placeholder shell that Epic 10 arranges; Story 7.4 wires import into the slot
+**And** (as built) choosing a new game asks for a second, explicit confirmation first, because it cannot be undone (WCAG 3.3.6, `docs/standards/accessibility-web.md`)
 
 **Given** a save with a `schemaVersion` newer than the build
 **When** it loads
@@ -1671,6 +1672,8 @@ So that a crash or a bad save does not cost me my progress.
 **Given** these behaviours
 **When** they are tested
 **Then** they run against the in-memory storage adapter with a fake clock, with no browser
+
+**As built (not an acceptance criterion):** the rotation check is the absolute difference between `current` and `backup:1` being at least `BACKUP_MIN_INTERVAL`, so a clock set back cannot freeze the backups; the AC wording "older than" and architecture 9.2 read one way only. See the "As built (Story 7.2" bullets in `_bmad-output/planning-artifacts/game-architecture.md` (Rotation).
 
 **Decided from the Epic 1 retro (owner decision OD2, 2026-12-22; not an acceptance criterion):** this is the earliest story that consumes core events (`beforeMoveOn`, raised by Epic 4, through `runtime.onEvents`); Epic 8 achievements come later. The runtime discards events raised while no listener is attached, and Story 7.2 adds no buffer: the autosave registers its listener before `runtime.start()`. Source: `_bmad-output/implementation-artifacts/deferred-work.md`, Stories 1.7 and 2.1.
 

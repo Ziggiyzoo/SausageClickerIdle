@@ -13,10 +13,13 @@
   evidence: Story 7.2 `autosave.ts` (`arm` stops at the first tick that finds the runtime not running).
   owner: epic 10
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
-  summary: Story 7.3 calls `autosave.saveNow('migration')` before a migration commits and Story 7.4 calls `saveNow('import')` before an import commits; both then write the migrated or imported state with `createSaveStore().write` and must refresh the store's picture of the keys (a `load()`) if they write by another route.
-  evidence: Story 7.2 acceptance criterion 1 ("Move on, import or a migration is about to run"); only Move on exists today.
+  summary: Story 7.3 calls `autosave.saveNow('migration')` before a migration commits, and must meet architecture 9.3 ("the pre-migration envelope is backed up first"). `saveNow` does NOT do that today: a forced save writes the NEW state to backup 1 and `current`, so the old on-disk `current` is never kept, and migration runs on load before any runtime exists (`saveNow` then resolves `{ ok: false, failedKeys: [] }`). Story 7.3 needs a forced mode (or a store method) that shifts the existing raw `current` text into backup 1 before writing, so the raw pre-migration text ends in backup 1. Story 7.3's AC "a forced backup was written first" is the home. It must also refresh the store's picture of the keys (a `load()`) if it writes by another route.
+  evidence: Story 7.2 review finding 3 (`save-store.ts` `issue`, `meta.force` branch); Story 7.2 acceptance criterion 1 ("Move on, import or a migration is about to run"); only Move on exists today and is sound, because its `beforeAction` checkpoint passes the pre-move state.
   owner: story 7.3
-
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
+  summary: Story 7.4 calls `autosave.saveNow('import')` before an import commits, then writes the imported state; the forced rotation puts the imported state in backup 1, so check that the replaced game is recoverable as the story's AC requires. If it writes by another route it must refresh the store's picture of the keys (a `load()`). The 7.3 entry about migration backups applies if the same mode is reused.
+  evidence: Story 7.2 acceptance criterion 1 and review finding 21 (the entry was owned only by story 7.3).
+  owner: story 7.4
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
   summary: `LoadFailed` and `RestoredNotice` need a screen-reader and keyboard pass: `role="alert"` is on the whole section (a heading, a list and a button), `role="status"` is mounted with its content (a live region announces reliably when it already exists and its text changes), and focus is not moved after Dismiss or Start a new game (the focused button leaves the page). Epic 10 arranges the screens, so decide there.
   evidence: Story 7.2 review (Blind Hunter); only tree-shape and role tests exist, which cannot check announcement or focus.
@@ -25,6 +28,18 @@
   summary: `GAME_VERSION` (`src/app/version.ts`) is a literal `'0.1.0'` that nothing ties to a release; the `gameVersion` in every envelope and in the diagnostics will go stale at the first release.
   evidence: Story 7.2 review (Blind Hunter); `package.json` has no `version` and no build define exists.
   owner: story 7.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
+  summary: A backup that cannot be read (a `storage` error) behind a good `current` leaves a null slot in the store's picture, so the next rotation can overwrite a possibly sound backup; the "an unreadable key stops the load" protection covers only `current` and the slots before the first good one. If wanted: a per-slot "unreadable" flag that `put` skips until a re-read succeeds. Recommended for Phase 1: acceptable as is.
+  evidence: Story 7.2 review finding 23 (`save-store.ts` `issue`, `shiftDown`, `put(1, ...)`).
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
+  summary: Two tabs sharing the keys each keep their own picture of the slots, and one tab's rotation can overwrite the other's newer backups; nothing listens to the `storage` event. Also, `LoadFailed` has no "Try again" (a reload retries), and the documents do not ask for one.
+  evidence: Story 7.2 review findings 4 and 25; architecture 9.2 names no multi-tab rule.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
+  summary: Focus and announcement gaps on the load screens beyond the existing Epic 10 entry: focus is lost after Dismiss on the restore notice; `onNewGame` has no try/catch, so a throw while starting the game leaves the confirm step on screen with nothing said; and a `role="status"` region mounted already populated may not be announced.
+  evidence: Story 7.2 review finding 24; the confirm step moves focus to its prompt (`LoadFailed.tsx`), the rest is open.
+  owner: epic 10
 
 ## Deferred from: Story 7.1 (2026-12-22)
 
