@@ -2,13 +2,16 @@ import { add, fromNumber, isFinite, lt } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
 import { GRILL_MASTER_ID, drainOutbox, restoreRng } from '../core/index.ts'
 import { deepFreeze } from '../core/state/freeze.ts'
-import type { Action, Core, DeriveContext, GameEvent, GameState } from '../core/index.ts'
+import type { Action, Core, DeriveContext, GameEvent, GameState, OfflineSummary } from '../core/index.ts'
 import type { Platform, Unsubscribe } from '../core/ports/index.ts'
 import { createSnapshotStore } from './store.ts'
 import type { Store } from './store.ts'
 
 export type RuntimeDeps = {
-  readonly core: Pick<Core, 'config' | 'derive' | 'step' | 'apply' | 'initialState' | 'checkWin'>
+  readonly core: Pick<
+    Core,
+    'config' | 'derive' | 'step' | 'apply' | 'initialState' | 'checkWin' | 'settleOffline' | 'clockGuard'
+  >
   readonly platform: Platform
   readonly seed: number
   // Receives errors thrown by store and onEvents listeners. It must not throw. Listener errors are
@@ -16,6 +19,9 @@ export type RuntimeDeps = {
   readonly reportError: (error: unknown) => void
   // For a loaded save (Epic 7) or a test; defaults to a new game.
   readonly state?: GameState
+  // The save's `highWater` (epoch ms), for a loaded game: the first start settles the gap since it offline, whatever
+  // its length (architecture 7.2). The save load that supplies it is Story 7.2. Omitted for a new game.
+  readonly highWater?: number
 }
 
 // Dev builds only (architecture 10): none of this exists in core, and the runtime has it only when
@@ -23,7 +29,7 @@ export type RuntimeDeps = {
 export type DebugHooks = {
   // Lets scripts/check-release-bundle.mjs prove these hooks are absent from a production build.
   readonly marker: typeof DEBUG_HOOKS_MARKER
-  // 'full' goes through core.step; 'offline' needs settleOffline (Epic 6) and throws until then.
+  // 'full' goes through core.step; 'offline' goes through core.settleOffline as an absence of that length.
   skip(seconds: number, mode?: 'full' | 'offline'): void
   grantCash(amount: Big): void
   // An item id from config, or Grill Master's id.
@@ -43,6 +49,11 @@ export type Runtime = Store & {
   debugHooks?: DebugHooks
   dispatch(action: Action): void
   onEvents(listener: (events: readonly GameEvent[]) => void): Unsubscribe
+  // Called once per absence that credited at least WELCOME_BACK_MIN_SECONDS (the screen is Story 6.3 and Epic 10).
+  // A loaded game's absence is settled inside start(), so subscribe before it.
+  onWelcomeBack(listener: (summary: OfflineSummary) => void): Unsubscribe
+  // The largest wall reading accepted so far, epoch ms; what a save stores. Never decreases (architecture 8.3).
+  getHighWater(): number | null
   start(): void
   stop(): void
 }
@@ -56,7 +67,16 @@ const DERIVE_CONTEXT: DeriveContext = { entitlements: new Set() }
 
 // Time comes from Clock.monotonicNow only, never from the frame callback's timestamp or the wall
 // clock, so a clock edit moves nothing and frame time needs no shared origin (architecture 7.1).
-export const createRuntime = ({ core, platform, seed, state: initial, reportError }: RuntimeDeps): Runtime => {
+export const createRuntime = ({
+  core,
+  platform,
+  seed,
+  state: initial,
+  highWater: loadedHighWater,
+  reportError,
+}: RuntimeDeps): Runtime => {
+  if (loadedHighWater !== undefined && !Number.isFinite(loadedHighWater))
+    throw new RangeError(`highWater must be a finite number, got ${String(loadedHighWater)}`)
   const { TICK_MS, MAX_STEPS_PER_FRAME, PUBLISH_MS } = core.config.balance
   const { clock, frames, timers, lifecycle } = platform
 
@@ -80,6 +100,9 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     }
   }
   let lastWake = finiteNow()
+  // A loaded game's gap is settled once, at its first start; a restart of the same runtime drops its stopped gap.
+  let highWater: number | null = loadedHighWater ?? null
+  let pendingLoad = loadedHighWater !== undefined
   let lastPublish = lastWake
   let running = false
   let hidden = false
@@ -88,6 +111,8 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
   let unsubscribe: Unsubscribe[] = []
   const eventListeners = new Set<(events: readonly GameEvent[]) => void>()
   let queued: GameEvent[] = []
+  const welcomeListeners = new Set<(summary: OfflineSummary) => void>()
+  let offers: OfflineSummary[] = []
 
   const snapshotOf = (s: GameState) => ({ state: s, derived: core.derive(s, DERIVE_CONTEXT) })
   const { store, publish } = createSnapshotStore(snapshotOf(state), reportError)
@@ -141,6 +166,20 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     }
   }
 
+  const flushOffers = () => {
+    if (offers.length === 0) return
+    const summaries = offers
+    offers = []
+    for (const summary of summaries)
+      for (const listener of [...welcomeListeners]) {
+        try {
+          listener(summary)
+        } catch (error) {
+          reportError(error)
+        }
+      }
+  }
+
   const publishIfDue = (now: number, force: boolean) => {
     if (state === published) return
     if (!force && now - lastPublish < PUBLISH_MS) return
@@ -155,14 +194,66 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     try {
       publishIfDue(now, force)
     } finally {
-      flushEvents()
+      try {
+        flushEvents()
+      } finally {
+        flushOffers()
+      }
     }
+  }
+
+  // The core carries `pending` time when a step stopped at the boundary cap; an action must see
+  // the state at the end of that time, so finish it first (architecture 7.1).
+  const finishPending = () => {
+    for (let pass = 0; state.pending > 0; pass++) {
+      if (pass === MAX_PENDING_PASSES) {
+        halt()
+        throw new Error(`pending time did not clear after ${MAX_PENDING_PASSES} steps; no action applied`)
+      }
+      stepBy(0)
+    }
+  }
+
+  // Offline credit for an absence: the settle replaces stepping, so the carried monotonic gap is covered by it
+  // and dropped (architecture 7.1). `pending` is finished first, as dispatch does, because the settle ignores it.
+  const settleAway = (seconds: number, now: number) => {
+    finishPending()
+    let summary: OfflineSummary | undefined
+    guarded(() => {
+      const settled = core.settleOffline(state, seconds)
+      summary = settled.summary
+      return settled.state
+    })
+    accMs = 0
+    lastWake = Math.max(lastWake, now)
+    if (summary !== undefined && core.clockGuard.offersWelcomeBack(summary.creditedSeconds)) offers.push(summary)
+  }
+
+  // Every path that moves time (frame, timer, action, hide, pagehide) comes through here, so highWater moves with
+  // each wake-up and an open tab never looks away, however long it has been hidden. Only a wall gap above
+  // BACKGROUND_MAX_GAP_SECONDS is an absence; anything within it is stepped at full rate on the monotonic clock.
+  // highWater moves after the settle succeeds, so a failed settle does not swallow the absence.
+  const catchUp = (now: number, mode: 'ticks' | 'exact') => {
+    // Before the first start of a loaded game its gap since highWater belongs to start(); moving highWater here
+    // would swallow it.
+    if (pendingLoad) return advance(now, mode)
+    const reading = core.clockGuard.read(highWater, clock.wallNow())
+    if (core.clockGuard.isAway(reading.wallGapSeconds)) settleAway(reading.wallGapSeconds, now)
+    else advance(now, mode)
+    highWater = reading.highWater
   }
 
   const wake = () => {
     const now = readClock()
-    advance(now, 'ticks')
+    catchUp(now, 'ticks')
     settle(now, false)
+  }
+
+  // pagehide and hidden stamp highWater (architecture 7.2); the save that goes with it is Epic 7's.
+  const stamp = () => {
+    const now = readClock()
+    catchUp(now, 'exact')
+    settle(now, true)
   }
 
   const onFrame = () => {
@@ -184,21 +275,9 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     }
   }
 
-  // The core carries `pending` time when a step stopped at the boundary cap; an action must see
-  // the state at the end of that time, so finish it first (architecture 7.1).
-  const finishPending = () => {
-    for (let pass = 0; state.pending > 0; pass++) {
-      if (pass === MAX_PENDING_PASSES) {
-        halt()
-        throw new Error(`pending time did not clear after ${MAX_PENDING_PASSES} steps; no action applied`)
-      }
-      stepBy(0)
-    }
-  }
-
   const dispatch = (action: Action) => {
     const now = readClock()
-    advance(now, 'exact')
+    catchUp(now, 'exact')
     finishPending()
     guarded(() => core.apply(state, action))
     settle(now, true)
@@ -226,7 +305,7 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     const now = readClock()
     try {
       guarded(() => marked(state))
-      advance(now, 'exact')
+      catchUp(now, 'exact')
       finishPending()
       change()
     } finally {
@@ -239,12 +318,15 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
     marker: DEBUG_HOOKS_MARKER,
     skip: (seconds, mode = 'full') => {
       if (mode !== 'full' && mode !== 'offline') throw new RangeError(`unknown skip mode "${String(mode)}"`)
-      if (mode === 'offline') throw new Error('offline skip needs settleOffline, which arrives with Epic 6')
       if (!Number.isFinite(seconds) || seconds < 0 || seconds > MAX_DEBUG_SKIP_SECONDS)
         throw new RangeError(`skip needs a finite number of seconds from 0 to ${MAX_DEBUG_SKIP_SECONDS}`)
+      // An offline skip is a simulated absence: it moves neither the clocks nor highWater, only the state.
       debugChange(() => {
-        stepBy(seconds)
-        finishPending()
+        if (mode === 'offline') settleAway(seconds, lastWake)
+        else {
+          stepBy(seconds)
+          finishPending()
+        }
       })
     },
     grantCash: (amount) => {
@@ -281,12 +363,19 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
       eventListeners.add(entry)
       return () => void eventListeners.delete(entry)
     },
+    onWelcomeBack: (listener) => {
+      const entry = (summary: OfflineSummary) => listener(summary)
+      welcomeListeners.add(entry)
+      return () => void welcomeListeners.delete(entry)
+    },
+    getHighWater: () => highWater,
     start: () => {
       if (running) return
       // Read first so a bad clock leaves nothing to unwind.
       lastWake = readClock()
+      // The page may already be hidden (a tab opened in the background), and then no onHidden will come.
+      hidden = lifecycle.isHidden()
       running = true
-      hidden = false
       lastPublish = lastWake
       accMs = 0
       unsubscribe = [
@@ -297,6 +386,9 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
           timerHandle = timers.after(HIDDEN_WAKE_MS, onTimer)
           dispatch({ type: 'setAttention', on: false })
         }),
+        lifecycle.onPageHide(() => {
+          if (running) stamp()
+        }),
         lifecycle.onVisible(() => {
           if (!hidden) return
           hidden = false
@@ -305,9 +397,15 @@ export const createRuntime = ({ core, platform, seed, state: initial, reportErro
           dispatch({ type: 'setAttention', on: true })
         }),
       ]
-      frameHandle = frames.request(onFrame)
-      // Visible at start: the Lifecycle port has no visibility query, so the shell assumes it.
-      guarded(() => core.apply(state, { type: 'setAttention', on: true }))
+      if (hidden) timerHandle = timers.after(HIDDEN_WAKE_MS, onTimer)
+      else frameHandle = frames.request(onFrame)
+      guarded(() => core.apply(state, { type: 'setAttention', on: !hidden }))
+      // A loaded game's gap since its highWater is always an absence, whatever its length; a restart
+      // only stamps highWater, dropping the stopped gap as it drops the monotonic one.
+      const reading = core.clockGuard.read(highWater, clock.wallNow())
+      if (pendingLoad && reading.wallGapSeconds > 0) settleAway(reading.wallGapSeconds, lastWake)
+      pendingLoad = false
+      highWater = reading.highWater
       settle(lastWake, true)
     },
     // Publishes what the throttle held back, so a stopped runtime does not leave the UI behind its

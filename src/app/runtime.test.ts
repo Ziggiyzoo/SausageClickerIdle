@@ -82,9 +82,10 @@ describe('runtime frame loop', () => {
     expect(dts()).toHaveLength(1)
   })
 
+  // Since Story 6.2 the clock guard reads the wall clock on every wake; what stays true is that an edit the guard
+  // refuses (backwards, or past CLOCK_JUMP_MAX_DAYS) moves nothing, and live stepping never uses it.
   it('does not move when the wall clock is edited', () => {
     const { platform, runtime, frame, dts } = setup()
-    const wall = vi.spyOn(platform.clock, 'wallNow')
     const before = runtime.getSnapshot()
     platform.clock.setWall(-1e12)
     platform.frames.tick(0)
@@ -94,7 +95,6 @@ describe('runtime frame loop', () => {
     expect(runtime.getSnapshot()).toBe(before)
     frame(TICK_MS)
     expect(dts()).toHaveLength(1)
-    expect(wall).not.toHaveBeenCalled()
   })
 })
 
@@ -438,10 +438,11 @@ describe('runtime lifecycle', () => {
     expect(runtime.getSnapshot().state.attention).toBe(true)
   })
 
-  it('start() after stop() drops the stopped gap and assumes visible', () => {
+  it('start() after stop() drops the stopped gap and follows the page, here visible again', () => {
     const { platform, runtime } = setup()
     platform.lifecycle.hide()
     runtime.stop()
+    platform.lifecycle.show()
     platform.clock.advance(5000)
     runtime.start()
     expect(platform.timers.pending()).toBe(0)
