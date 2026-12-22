@@ -108,18 +108,18 @@ describe('the profile definitions (AC 1)', () => {
 
 describe('leaving at the first win (driver)', () => {
   const winning = () => ({ ...earning(), owned: { 'bun-tray': 400, 'condiment-station': 400 } })
-  const driverOn = (atFirstWin: boolean) => {
+  const driverOn = () => {
     const live = { state: winning() }
     const profile = {
       ...PROFILES.active!,
-      absence: { sessionSeconds: 0, awaySeconds: 3600, repeat: false, atFirstWin },
+      absence: { sessionSeconds: 0, awaySeconds: 3600, repeat: false, atFirstWin: true },
     }
     const driver = createDriver(core, live, restoreRng(live.state.rng), profile, createRecorder(core, live, 0), 0)
     return { live, driver }
   }
 
   it('stops a long advance where the win is held, and does not move on before the player leaves', () => {
-    const { live, driver } = driverOn(true)
+    const { live, driver } = driverOn()
     const start = live.state.time
     expect(driver.nextAbsenceAt()).toBe(Infinity)
     // Several click slices: a win in the first would be moved on from in the second without the stop.
@@ -134,7 +134,7 @@ describe('leaving at the first win (driver)', () => {
   })
 
   it('takes the absence once, then moves on and never leaves again', () => {
-    const { live, driver } = driverOn(true)
+    const { live, driver } = driverOn()
     driver.advance(250_000)
     expect(driver.takeAbsence()).toBeNull()
     expect(driver.absences()).toHaveLength(1)
@@ -373,6 +373,11 @@ describe('the report of an offline profile (AC 4, D22)', () => {
         const r = report(profile, result, seed)
         expect(r.verdict, `${profile.name} ${seed}`).toBe('pass')
         expect(r.offline!.regionComplete, `${profile.name} ${seed}`).not.toBeNull()
+        // A longAbsence that never reached its first win would pass with no absence at all.
+        if (profile.name === 'longAbsence') {
+          expect(result.offline!.absences, `${profile.name} ${seed}`).toHaveLength(1)
+          expect(result.offline!.shareLost, `${profile.name} ${seed}`).toBeGreaterThan(0.02)
+        }
       }
   })
 })
