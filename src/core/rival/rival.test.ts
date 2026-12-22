@@ -223,6 +223,7 @@ describe('share (AC 3)', () => {
 
   it('is NaN, not 0, when the player income is NaN, so the harness fault can see it', () => {
     expect(shareOf(fromString('NaN'), fromNumber(5))).toBeNaN()
+    expect(shareOf(ZERO, fromString('NaN'))).toBeNaN()
   })
 
   it('is 0 when both incomes are 0', () => {
