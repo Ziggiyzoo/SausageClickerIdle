@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-22-2026 13:00
+last_updated: 12-22-2026 12:21
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -83,7 +83,7 @@ development_status:
   6-4-before-you-go-boost: done
   6-5-night-shift-purchase: done
   6-6-offline-harness-profiles: done
-  epic-6-retrospective: optional
+  epic-6-retrospective: done
 
   epic-7: backlog
   7-1-save-envelope-and-payload-schema: backlog
@@ -417,3 +417,99 @@ action_items:
     owner: "Owner"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
+  - id: "epic-6-retro-item-41-close-epic-6-in-sprint-status-yaml-once"
+    epic: 6
+    action: "Close epic-6 in sprint-status.yaml once the retro is merged"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-42-write-the-owner-answers-back-remove-owne"
+    epic: 6
+    action: "Write the owner answers back: remove owner-to-confirm wording in moveon.ts,
+      types.ts, schema.ts, minigames.ts, profiles.ts, testing.md, architecture, GDD
+      317/331, D16, epics 6.4/6.5; reword the Story 6.5 vacuous criterion; resolve
+      answered deferred entries; fix the stale runtime.ts:92 comment"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-43-one-fix-branch-for-small-items-one-secon"
+    epic: 6
+    action: "One fix branch for small items: one SECONDS_PER_HOUR, derive validates
+      beforeYouGo.fraction, normalizeLoaded copies band and fraction only, guard a
+      zero Night Shift pattern, freeze EMPTY_ENTITLEMENTS, one source for the offer
+      decision"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-44-do-not-spend-a-waiting-boost-on-a-wake-p"
+    epic: 6
+    action: "Do not spend a waiting boost on a wake-path absence shorter than the
+      wake threshold; add the cap-below-minimum test and a schema relation"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-45-tea-test-review-pin-the-settle-test-ts-a"
+    epic: 6
+    action: "TEA test review: pin the settle.test.ts A-1 flake counterexample and
+      close the owner: epic 6 entry"
+    owner: "TEA"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-46-tea-test-review-drive-one-longabsence-ru"
+    epic: 6
+    action: "TEA test review: drive one longAbsence run through createRuntime, add
+      the benchmark month time bound and the nightShiftPattern precedence test"
+    owner: "TEA"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-47-owner-decisions-x2-claim-across-move-on"
+    epic: 6
+    action: "Owner decisions: x2 claim across Move on, ceiling including the x2, mixed
+      pacing, longAbsence length, Night Shift reachability in region 1, then update
+      the GDD (gds-gdd)"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-48-decide-the-clock-guard-weaknesses-perman"
+    epic: 6
+    action: "Decide the clock guard weaknesses (permanent bound, backdated clock at
+      full rate, forward edits) before Story 7.2, then update architecture 8.3"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-49-add-normalizeloaded-and-createruntime-hi"
+    epic: 6
+    action: "Add normalizeLoaded and createRuntime highWater as named inputs of Story
+      7.2 with a hostile-save acceptance test; note Stories 7.1 and 7.2 own 30 open
+      entries"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-50-carry-the-gdd-sausage-catch-band-scores"
+    epic: 6
+    action: "Carry the GDD Sausage Catch band scores 0/10/16/22 into Story 9.4 as
+      an explicit input"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-51-split-runtime-ts-wake-up-and-highwater-l"
+    epic: 6
+    action: "Split runtime.ts wake-up and highWater logic before Story 7.2, no behaviour
+      change"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-52-add-github-workflows-nightly-yaml-as-pro"
+    epic: 6
+    action: "Add .github/workflows/nightly.yaml as proposed in PR 64 and teach sim
+      compare the offline section"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-53-triage-the-31-owner-decision-entries-in"
+    epic: 6
+    action: "Triage the 31 owner-decision entries in deferred-work.md before Epic
+      7"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
