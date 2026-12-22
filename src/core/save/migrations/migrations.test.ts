@@ -55,8 +55,8 @@ describe('the synthetic chain v0, v1, v2 (AC 2)', () => {
     expect(calls).toEqual([0, 1])
   })
 
-  it('sets the default of a new field in the migration', () => {
-    expect(readSynthetic(0)).not.toHaveProperty('label')
+  it('sets the default of a new field in the migration, not in the version that lacks it', () => {
+    expect(readSynthetic(0)).not.toHaveProperty('labels')
     expect(migratePayload(syntheticChain(), 0, readSynthetic(0))).toHaveProperty('labels', ['plain'])
   })
 
@@ -67,7 +67,6 @@ describe('the synthetic chain v0, v1, v2 (AC 2)', () => {
     const second = migratePayload(syntheticChain(), 0, input)
     expect(input).toEqual(before)
     expect(second).toEqual(first)
-    expect(second).not.toBe(first)
   })
 
   it('does not freeze the caller payload, even through a loose input schema', () => {
@@ -131,13 +130,37 @@ describe('the synthetic chain v0, v1, v2 (AC 2)', () => {
     expect(error.message).toMatch(/format 1/)
   })
 
-  it('refuses a version that is not a whole number', () => {
-    expect(failure(() => migratePayload(syntheticChain(), Number.NaN, {})).code).toBe('migration')
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 1.5, -1])(
+    'refuses %s as a version',
+    (from) => {
+      const chain = syntheticChain()
+      const error = failure(() => migratePayload(chain, from, readSynthetic(0)))
+      expect(error.code).toBe('migration')
+      expect(error.message).not.toMatch(/newer version/)
+    },
+  )
+
+  it('turns an input check that throws into a typed error when called directly, with no raw error', () => {
+    const chain: MigrationChain = {
+      current: 1,
+      steps: {
+        0: migration(
+          v.custom(() => {
+            throw new Error('internal detail')
+          }),
+          (old) => old,
+        ),
+      },
+    }
+    const error = failure(() => migratePayload(chain, 0, {}))
+    expect(error.code).toBe('migration')
+    expect(error.message).not.toMatch(/internal detail/)
   })
 
   it('refuses a payload from a newer version than the chain ends at', () => {
     const error = failure(() => migratePayload(syntheticChain(), 3, {}))
     expect(error.code).toBe('newer-version')
-    expect(error.message).toMatch(/3/)
+    expect(error.message).toMatch(/format 3/)
+    expect(error.message).toMatch(/up to 2/)
   })
 })

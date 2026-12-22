@@ -1698,20 +1698,21 @@ So that no future change can break a player's save without a failing test.
 **Given** `tests/fixtures/saves/v1.json` produced by a real run
 **When** CI runs
 **Then** the fixture migrates, validates, loads and `step`s a minute without throwing
+**And** (as built) the real chain is empty at version 1, so "migrates" holds for the machinery and the one real version only
 
 **Given** a payload shape change with no migration and no new fixture
 **When** `make unit` runs
-**Then** the test comparing the current fixture with `initialState` plus 1 s of play fails
+**Then** the test comparing the current fixture with `initialState` plus 1 s of play fails (as built: it compares shape, and the fixture is a 7,000 s real run holding a win, conquests, a boost and levels; see the note below)
 
 **Given** a migration
 **When** it runs
-**Then** a forced backup was written first, and new-field defaults are set in the migration, never by a read-site default
+**Then** a forced backup was written first (as built: the raw text of `current`, written by `store.load()` and not `saveNow('migration')`), and new-field defaults are set in the migration, never by a read-site default
 
 **Given** a deliberately broken migration in a test
 **When** it throws
-**Then** the original save is untouched and the player is offered the backup
+**Then** the original save is untouched and the player is offered the backup (as built: the Story 7.2 "Restored from backup N" notice, which is an automatic restore; the original stays untouched until the next autosave, an owner decision still open)
 
-**As built (not an acceptance criterion):** the forced backup is written by `store.load()` and is the raw text of `current`, not a `saveNow('migration')` (a migration runs before any runtime exists); "offered the backup" is the Story 7.2 "Restored from backup N" notice; the fixture comparison is of shape (keys and kinds of values), because the committed fixture is a longer run than one second. See architecture 9.3 "As built (Story 7.3".
+**As built:** the forced backup is written by `store.load()` and is the raw text of `current`, not a `saveNow('migration')` (a migration runs before any runtime exists); "offered the backup" is the Story 7.2 "Restored from backup N" notice; the fixture comparison is of shape (keys and kinds of values, tuple lengths), because the committed fixture is a longer run than one second. AC 1 and AC 3 are met for the machinery and the one real version only: the real chain is empty. See architecture 9.3 "As built (Story 7.3".
 
 ### Story 7.4: Export and import
 

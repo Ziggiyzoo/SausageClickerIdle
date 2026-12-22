@@ -141,8 +141,7 @@ export const createSave = (
     if (e.checksum !== sum) {
       throw new SaveError('checksum', 'This save failed its checksum; it is truncated or damaged.')
     }
-    // The checksum above covers the payload as it was saved; the chain then brings it to the current version, and the
-    // current reader checks the result as strictly as a save written today.
+    // The checksum is on the payload as saved, before migration.
     let migrated: unknown
     try {
       migrated = migratePayload(chain, e.schemaVersion, e.payload)

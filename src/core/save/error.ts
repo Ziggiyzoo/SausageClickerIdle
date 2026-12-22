@@ -9,7 +9,6 @@ export type SaveErrorCode =
   // Saved by a newer build; never downgraded.
   | 'newer-version'
   | 'checksum'
-  // An older save that a step of the migration chain could not carry to this version.
   | 'migration'
   // The envelope is sound but the payload fails its schema or a rule of the game.
   | 'invalid'

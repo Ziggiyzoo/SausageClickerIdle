@@ -1,6 +1,5 @@
-// Writes tests/fixtures/saves/v<SCHEMA_VERSION>.json from a real run of the core over the shipped config
-// (src/sim/save-fixture.ts). `npm run fixture:save`. It refuses to replace a file: the fixture of a released schema
-// version is frozen, and a new version adds its own. `--overwrite` is for a version that has not shipped.
+// `npm run fixture:save` writes tests/fixtures/saves/v<SCHEMA_VERSION>.json (recipe: src/sim/save-fixture.ts). It refuses to
+// replace a file: a released version's fixture is frozen. `--overwrite` is for a version that has not shipped.
 import { existsSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import * as prettier from 'prettier'

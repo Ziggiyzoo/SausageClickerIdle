@@ -29,14 +29,12 @@ const broken = createCore(
   }),
 )
 
-// The clicks tell the saves apart.
 const stateWith = (core: typeof v1, clicks: number): GameState => ({ ...core.initialState(1), clicks })
 const text = (core: typeof v1, clicks: number, atMs = 0): string =>
   core.save.encode(stateWith(core, clicks), { gameVersion: '0.1.0', savedAt: T0 + atMs, highWater: T0 + atMs })
 const clicksIn = (core: typeof v1, raw: string | undefined): number | undefined =>
   raw === undefined ? undefined : core.save.decode(raw).state.clicks
 
-// Keys written straight to storage, as an earlier session left them (version 1 by `v1`).
 const seeded = async (slots: Partial<Record<(typeof KEYS)[number], string>>): Promise<MemoryStorage> => {
   const storage = createMemoryStorage()
   for (const [key, value] of Object.entries(slots)) await storage.write(key, value)
@@ -44,6 +42,10 @@ const seeded = async (slots: Partial<Record<(typeof KEYS)[number], string>>): Pr
 }
 const storeOver = (storage: MemoryStorage, core: typeof v1) =>
   createSaveStore({ storage, save: core.save, gameVersion: '0.1.0' })
+const failuresOf = (result: LoadResult) => {
+  if (result.kind !== 'failed') throw new Error(`expected a failed load, got ${result.kind}`)
+  return result.failures
+}
 const loadedOf = (result: LoadResult) => {
   if (result.kind !== 'loaded') throw new Error(`expected a loaded save, got ${result.kind}`)
   return result
@@ -99,6 +101,9 @@ describe('a migrated current is kept first (AC 5)', () => {
     await store.write(result.loaded.state, { savedAt: T0 + MINUTE, highWater: T0 + MINUTE })
     expect(v2.save.decode(storage.dump()[KEYS[0]]!).meta.schemaVersion).toBe(2)
     expect(storage.dump()[KEYS[1]]).toBe(RAW)
+    // Backup 1 is dated as `current` was, so that first save is not a full interval on and pushes nothing down.
+    expect(v1.save.decode(storage.dump()[KEYS[1]]!).meta.savedAt).toBe(v1.save.decode(RAW).meta.savedAt)
+    expect(storage.dump()[KEYS[2]]).toBeUndefined()
   })
 
   it('needs no backup for a save already at the current version', async () => {
@@ -136,7 +141,7 @@ describe('a migrated current is kept first (AC 5)', () => {
     expect(storage.dump()[KEYS[2]]).toBe(OLDER)
   })
 
-  it('does not push an older backup out when a half-finished shift is retried', async () => {
+  it('keeps OLDEST on a retry of a shift that stopped half way', async () => {
     const OLDEST2 = text(v1, 3, -90 * MINUTE)
     const storage = await seeded({ [KEYS[0]]: RAW, [KEYS[1]]: OLDER, [KEYS[2]]: OLDEST, [KEYS[3]]: OLDEST2 })
     storage.failAfter(2)
@@ -147,7 +152,17 @@ describe('a migrated current is kept first (AC 5)', () => {
     expect([keys[KEYS[1]], keys[KEYS[2]], keys[KEYS[3]]]).toEqual([RAW, OLDER, OLDEST])
   })
 
-  // Storage that dies after n writes: current is never among them, and every key left is a whole valid save.
+  it('leaves backup 3 alone in an ordinary forced write when backups 1 and 2 hold one text', async () => {
+    const storage = await seeded({ [KEYS[0]]: RAW, [KEYS[1]]: OLDER, [KEYS[2]]: OLDER, [KEYS[3]]: OLDEST })
+    const store = storeOver(storage, v1)
+    loadedOf(await store.load())
+    await store.write(stateWith(v1, 50), { savedAt: T0 + MINUTE, highWater: T0 + MINUTE, force: true })
+    const keys = storage.dump()
+    expect(clicksIn(v1, keys[KEYS[1]])).toBe(50)
+    expect(keys[KEYS[2]]).toBe(OLDER)
+    expect(keys[KEYS[3]]).toBe(OLDEST)
+  })
+
   it.each([0, 1, 2, 3])('after %i writes of storage, current is as it was and every key still loads', async (n) => {
     const storage = await seeded({ [KEYS[0]]: RAW, [KEYS[1]]: OLDER, [KEYS[2]]: OLDEST })
     storage.failAfter(n)
@@ -157,11 +172,13 @@ describe('a migrated current is kept first (AC 5)', () => {
     for (const stored of Object.values(keys)) expect(() => v2.save.decode(stored)).not.toThrow()
     if (n < 3) {
       // The migration is not allowed to go ahead without its backup: the old save stays on disk and the player is told.
-      expect(result.kind).toBe('failed')
-      if (result.kind === 'failed') {
-        expect(result.failures[0]).toMatchObject({ slot: 'current', code: 'storage' })
-        expect(result.failures[0]!.message).not.toMatch(/\n\s+at /)
-      }
+      const failures = failuresOf(result)
+      expect(failures[0]).toMatchObject({ slot: 'current', code: 'storage' })
+      expect(failures[0]!.message).not.toMatch(/\n\s+at /)
+      // WCAG 3.3.3: it says what happened, that the save is safe and what to try.
+      expect(failures[0]!.message).toMatch(/storage may be full or unavailable/i)
+      expect(failures[0]!.message).toMatch(/save is unchanged/i)
+      expect(failures[0]!.message).toMatch(/free (some )?space|reload/i)
     } else {
       expect(result.kind).toBe('loaded')
     }
@@ -185,12 +202,48 @@ describe('a broken migration (AC 6)', () => {
     const storage = await seeded({ [KEYS[0]]: RAW, [KEYS[1]]: OLDER })
     const before = storage.dump()
     const result = await storeOver(storage, broken).load()
-    expect(result.kind).toBe('failed')
-    if (result.kind === 'failed') {
-      expect(result.failures.map((f) => f.code)).toEqual(['migration', 'migration'])
-      expect(result.failures[0]!.message).not.toMatch(/a broken migration|\n\s+at /)
-    }
+    const failures = failuresOf(result)
+    expect(failures.map((f) => f.code)).toEqual(['migration', 'migration'])
+    expect(failures[0]!.message).not.toMatch(/a broken migration|\n\s+at /)
     expect(storage.dump()).toEqual(before)
+  })
+})
+
+describe('a current that failed only its migration, and the first autosave (owner decision pending)', () => {
+  // Pins what the code does today: nothing keeps the text, so the first save replaces it. Whether it should be rotated into
+  // a backup first is the owner's call (deferred-work.md, "first autosave overwrites ...").
+  const platformWith = async (slots: Parameters<typeof seeded>[0]) => {
+    const platform = createMemoryPlatform()
+    platform.clock.setWall(T0 + 5 * MINUTE)
+    for (const [key, value] of Object.entries(slots)) await platform.storage.write(key, value)
+    return platform
+  }
+  const holds = (platform: Awaited<ReturnType<typeof platformWith>>, raw: string) =>
+    Object.values(platform.storage.dump()).includes(raw)
+
+  it('after a backup loads, the first autosave replaces current and no key holds its text', async () => {
+    const platform = await platformWith({ [KEYS[0]]: RAW, [KEYS[1]]: text(v2, 7, -5 * MINUTE) })
+    const game = await bootGame({ core: broken, platform, gameVersion: '0.1.0', seed: 7, reportError: vi.fn() })
+    if (game.status !== 'ready') throw new Error('expected a ready game')
+    expect(platform.storage.dump()[KEYS[0]]).toBe(RAW)
+    await game.autosave.saveNow('timer')
+    expect(platform.storage.dump()[KEYS[0]]).not.toBe(RAW)
+    expect(holds(platform, RAW)).toBe(false)
+  })
+
+  it('after every key fails with the migration and the player starts a new game, the first autosave does the same', async () => {
+    const platform = await platformWith({ [KEYS[0]]: RAW, [KEYS[1]]: OLDER })
+    const game = await bootGame({ core: broken, platform, gameVersion: '0.1.0', seed: 7, reportError: vi.fn() })
+    if (game.status !== 'failed') throw new Error('expected the load to fail')
+    expect(failuresOf({ kind: 'failed', failures: game.failures }).map((f) => f.code)).toEqual([
+      'migration',
+      'migration',
+    ])
+    const started = game.startNewGame()
+    expect(platform.storage.dump()[KEYS[0]]).toBe(RAW)
+    await started.autosave.saveNow('timer')
+    expect(platform.storage.dump()[KEYS[0]]).not.toBe(RAW)
+    expect(holds(platform, RAW)).toBe(false)
   })
 })
 

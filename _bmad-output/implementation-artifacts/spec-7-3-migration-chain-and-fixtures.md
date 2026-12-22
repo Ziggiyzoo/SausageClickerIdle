@@ -66,7 +66,7 @@ context: []
 
 - Built as specced; the migrations module also exports the `migration(schema, up)` helper that types a step's input. `SCHEMA_VERSION` moved into `migrations/index.ts` (re-exported from `core/save` and `core`) so the chain and its version cannot drift apart.
 - `core.save.schemaVersion` (new) is the version a build writes; the store compares it with `meta.schemaVersion` to see that a load migrated, so `LoadedSave.meta` is unchanged.
-- The v1 fixture is `node scripts/make-save-fixture.mjs` over `src/sim/save-fixture.ts`: seed 20261222, 250 s of one-second steps, a click batch every 10 s, the dearest affordable item bought each second. The length is 250, not 300, because `targets.test.ts` bans harness target values as literals in `src/sim`.
+- The v1 fixture is `node scripts/make-save-fixture.mjs` over `src/sim/save-fixture.ts`: seed 20261222, the harness's `active` bot (`runOne`) over the shipped config for 7,000 s, so the run holds a win, conquests, a boost and levels (review finding 1; regenerated, no v1 save having been released). The length is 7,000, not a figure in the harness targets, because `targets.test.ts` bans those as literals in `src/sim`.
 - AC 4 was shown by mutation: a field added to `serializeState` failed the shape test and the fixture decode (reverted).
 - Assumptions, to confirm: the real chain is empty, so AC 1 and AC 3 are met for the machinery and the one real version only (H-2); a failed pre-migration backup stops the load; a retune bumps `SCHEMA_VERSION` (policy, no code).
 

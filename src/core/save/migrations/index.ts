@@ -7,20 +7,20 @@ import { SaveError } from '../error.ts'
 // bump commits the fixture of the new version beside the one it leaves (architecture 9.3).
 export const SCHEMA_VERSION = 1
 
-// One step, from the payload of version N to that of N+1. `input` describes version N only (it is the schema of that
-// version, frozen with it), so a later change to the current schema cannot loosen what an old save must look like.
+// `input` is the schema of version N, frozen with it: a later change to the current schema must not loosen what an old
+// save has to look like.
 export type Migration = {
   readonly input: v.GenericSchema
   readonly up: (old: unknown) => unknown
 }
 export type MigrationChain = {
-  // The version the chain ends at; the current reader validates what it returns.
   readonly current: number
-  // `steps[N]` carries version N to N + 1.
   readonly steps: Readonly<Record<number, Migration>>
 }
 
-// Typed `old`, so a step reads the version it was written for with the types its own schema gives.
+// Trap: `input` must be a strict schema (`v.strictObject`). A loose `v.object` strips the keys it does not list before
+// `up` runs, which silently loses those fields, and `v.optional(..., default)` would put a default at the wrong layer:
+// a new field's default is set in `up`.
 export const migration = <S extends v.GenericSchema>(input: S, up: (old: v.InferOutput<S>) => unknown): Migration => ({
   input,
   up: up as (old: unknown) => unknown,
@@ -38,33 +38,34 @@ const clip = (text: string, max: number): string => (text.length > max ? `${text
 // what the caller still holds. Every failure is a `SaveError('migration')` whose message names the step and carries no
 // stack and nothing the step threw; a failed input check adds valibot's own short message and the key path, clipped.
 export const migratePayload = (chain: MigrationChain, from: number, payload: unknown): unknown => {
+  if (!Number.isInteger(from)) throw new SaveError('migration', 'This save has no usable format number.')
   if (from > chain.current) {
     throw new SaveError(
       'newer-version',
       `This save was made by a newer version of the game (save format ${from}; this build reads up to ${chain.current}).`,
     )
   }
-  if (!Number.isInteger(from)) throw new SaveError('migration', 'This save has no usable format number.')
   let value = payload
   for (let n = from; n < chain.current; n++) {
     const step = chain.steps[n] as Migration | undefined
     if (step === undefined) {
       throw new SaveError('migration', `This save is in save format ${n}, and this build has no step to upgrade it.`)
     }
-    const parsed = v.safeParse(step.input, value, { abortEarly: true })
-    if (!parsed.success) {
-      const first = parsed.issues[0]!
-      const path = (first.path ?? []).map((p) => String(p.key)).join('.')
-      const where = path === '' ? '' : ` at ${clip(path, 60)}`
-      throw new SaveError(
-        'migration',
-        `This save does not match save format ${n}${where}: ${clip(first.message, 100)}.`,
-      )
-    }
     try {
+      const parsed = v.safeParse(step.input, value, { abortEarly: true })
+      if (!parsed.success) {
+        const first = parsed.issues[0]!
+        const path = (first.path ?? []).map((p) => String(p.key)).join('.')
+        const where = path === '' ? '' : ` at ${clip(path, 60)}`
+        throw new SaveError(
+          'migration',
+          `This save does not match save format ${n}${where}: ${clip(first.message, 100)}.`,
+        )
+      }
       // A copy: a loose input schema (`v.unknown()`) returns the caller's own object, which freezing would change.
       value = step.up(deepFreeze(structuredClone(parsed.output)))
-    } catch {
+    } catch (error) {
+      if (error instanceof SaveError) throw error
       throw new SaveError('migration', `This save could not be upgraded from save format ${n} to ${n + 1}.`)
     }
   }

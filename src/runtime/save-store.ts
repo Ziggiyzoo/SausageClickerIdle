@@ -131,7 +131,8 @@ export const createSaveStore = ({
         if (slot === 'current' && r.decoded.meta.schemaVersion < save.schemaVersion) {
           const kept = await keepBeforeMigration(r.slot!.text, r.slot!.savedAt)
           if (!kept.ok) {
-            const message = 'This save needs to be upgraded, but a copy of it could not be stored first.'
+            const message =
+              'This save needs to be upgraded, but a copy of it could not be stored first. Storage may be full or unavailable. Your save is unchanged: free some space, then reload this page to try again.'
             return { kind: 'failed', failures: [{ slot, code: 'storage', message }] }
           }
         }
@@ -151,8 +152,7 @@ export const createSaveStore = ({
     return read.some((r) => r.present) ? { kind: 'failed', failures } : { kind: 'empty' }
   }
 
-  // A batch of writes against the picture of the slots: `put` records a write and what the slot will hold, `shiftDown`
-  // moves down only what is displaced, and only text that decodes, so a damaged slot is never copied over a good one.
+  // A damaged slot is never copied over a good one: `shiftDown` moves only text that decodes.
   const plan = () => {
     const next: (Slot | null)[] = [...slots]
     const writes: [string, string][] = []
@@ -163,8 +163,7 @@ export const createSaveStore = ({
     const shiftDown = () => {
       const [, b1, b2] = slots
       if (b1 === null) return
-      // Two backups with one text (a shift that stopped half way and was retried) need no shift: it would only push the
-      // older, different backup out for a copy.
+      // Two backups with one text (a shift that stopped half way, retried): shifting would push the older one out for a copy.
       if (b2 !== null && b2.text === b1.text) return
       if (b2 !== null) put(3, b2)
       put(2, b1)
@@ -218,9 +217,8 @@ export const createSaveStore = ({
     return send(next, writes)
   }
 
-  // The forced rotation before a migration (architecture 9.3): the text of `current` as it is on disk goes to backup 1,
-  // so a migration that damages the player's progress can be undone. It cannot be `write`, which saves a new state and
-  // runs only with a runtime: a migration runs on load, before there is one. `current` is not touched.
+  // The forced rotation before a migration (architecture 9.3). It cannot be `write`: that saves a new state and needs a
+  // runtime, and a migration runs on load before there is one. `current` is not touched.
   const keepBeforeMigration = (raw: string, savedAt: number): Promise<WriteOutcome> => {
     // Already there, as after a reload before the first autosave: backups must not fill with copies of one save.
     if (slots[1]?.text === raw) return Promise.resolve({ ok: true, failedKeys: [] })
