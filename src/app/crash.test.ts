@@ -104,6 +104,12 @@ describe('a crash after each write step leaves a valid current or a valid backup
       const order = clean.writeKeys().slice(before)
       const steps = order.length
       expect(steps).toBeGreaterThan(0)
+      // Current last, and the deeper backup before the shallower one it makes room for.
+      expect(order.at(-1)).toBe(SAVE_KEYS.current)
+      const depth = order
+        .filter((key) => key !== SAVE_KEYS.current)
+        .map((key) => SAVE_KEYS.backups.indexOf(key as never))
+      expect(depth, 'backups are written deepest first').toEqual([...depth].sort((a, b) => b - a))
 
       for (let crashAfter = 0; crashAfter <= steps; crashAfter++) {
         const storage = await restore(prior)
