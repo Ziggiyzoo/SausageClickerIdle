@@ -3,7 +3,7 @@ title: 'Story 7.1: Save envelope and payload schema'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: '90f15a04a608a807b9809bac7331c39935d14c8d'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
