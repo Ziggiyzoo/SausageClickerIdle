@@ -4,11 +4,12 @@ import {
   FRANCHISE_IDS,
   GRILL_MASTER_ID,
   NIGHT_SHIFT_PURCHASE_KEY,
+  SECONDS_PER_HOUR,
   SECONDS_PER_MINUTE,
   dividendKey,
 } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
-import { SECONDS_PER_HOUR, nightShiftPattern } from './profiles.ts'
+import { nightShiftPattern } from './profiles.ts'
 import type { Profile } from './profiles.ts'
 
 export type Choice = {

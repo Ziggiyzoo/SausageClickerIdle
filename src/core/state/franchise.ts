@@ -2,9 +2,8 @@ import { fromNumber, mul, pow } from '../big/index.ts'
 import { FRANCHISE_IDS } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
+import { SECONDS_PER_MINUTE } from './time-units.ts'
 import type { FranchiseLine, GameState } from './types.ts'
-
-export const SECONDS_PER_MINUTE = 60
 
 // The Franchise tree's arithmetic, kept in one place so `derive`, `apply` and Move on agree on it.
 export const createFranchise = (config: GameConfig) => {

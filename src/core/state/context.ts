@@ -5,7 +5,21 @@ import type { DeriveContext } from './types.ts'
 // source returns the same context object for as long as its supplier returns the same set.
 export type ContextSource = () => DeriveContext
 
-export const EMPTY_ENTITLEMENTS: ReadonlySet<string> = new Set<string>()
+// A Set that refuses every change made through its own methods: `ReadonlySet` is a type only, and `Object.freeze` does
+// not stop `add` on a Set, so the shared default would otherwise be one caller's grant to every core built without a
+// supplier. It stays a `Set` because the context source requires one of a supplier.
+class FrozenSet extends Set<string> {
+  override add(): never {
+    throw new TypeError('the empty entitlement set cannot be changed')
+  }
+  override delete(): never {
+    throw new TypeError('the empty entitlement set cannot be changed')
+  }
+  override clear(): never {
+    throw new TypeError('the empty entitlement set cannot be changed')
+  }
+}
+export const EMPTY_ENTITLEMENTS: ReadonlySet<string> = Object.freeze(new FrozenSet())
 const NONE: DeriveContext = Object.freeze({ entitlements: EMPTY_ENTITLEMENTS })
 export const NO_CONTEXT: ContextSource = () => NONE
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ZERO, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { createDerive } from './derive.ts'
+import { StateError } from './error.ts'
 import { bumpRevision, initialState } from './state.ts'
 import { deepFreeze } from './freeze.ts'
 
@@ -185,6 +186,22 @@ describe('derive memo key covers every state field derive reads', () => {
     expect(boosted.offlineRate).toBeGreaterThan(plain.offlineRate)
     expect(boosted.offlineCapSeconds).toBeGreaterThan(plain.offlineCapSeconds)
     expect(derive(base, ctx).offlineRate).toBe(plain.offlineRate)
+  })
+
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, -0.1, 1.5, '0.8'])(
+    'refuses a pending boost whose fraction is %s, as a corrupt Night Shift level is refused',
+    (fraction) => {
+      const derive = createDerive(config)
+      const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })
+      const bad = deepFreeze({ ...base, beforeYouGo: { band: 'perfect', fraction: fraction as number } })
+      expect(() => derive(bad, ctx)).toThrow(StateError)
+    },
+  )
+
+  it.each([0, 1])('accepts a pending boost whose fraction is exactly %s', (fraction) => {
+    const derive = createDerive(config)
+    const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })
+    expect(() => derive(deepFreeze({ ...base, beforeYouGo: { band: 'bad', fraction } }), ctx)).not.toThrow()
   })
 
   it('every GameState field is either in the key or documented as not an input', () => {

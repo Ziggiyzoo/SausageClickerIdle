@@ -60,6 +60,47 @@ describe('the welcome-back record in the runtime snapshot (AC 1)', () => {
   })
 })
 
+describe('an absence that earned no Cash', () => {
+  it('queues no offer and holds no record, though the settle ran', () => {
+    const platform = createMemoryPlatform()
+    platform.clock.setWall(T0)
+    const runtime = createRuntime({ core, platform, seed: 1, reportError: vi.fn() })
+    const offered: OfflineSummary[] = []
+    runtime.onWelcomeBack((summary) => offered.push(summary))
+    runtime.start()
+    const before = state(runtime).arrivedAt
+    platform.clock.advance((BACKGROUND_MAX_GAP_SECONDS + 1) * SECOND)
+    platform.frames.tick(platform.clock.monotonicNow())
+    expect(state(runtime).arrivedAt).toBeLessThan(before)
+    expect(state(runtime).welcomeBack).toBeNull()
+    expect(offered).toEqual([])
+  })
+})
+
+describe('an older record and an absence that earned no Cash', () => {
+  it('queues nothing and keeps the older record, rather than offering it again', () => {
+    const older = core.settleOffline(earning(), 3600).state.welcomeBack
+    expect(older).not.toBeNull()
+    const platform = createMemoryPlatform()
+    platform.clock.setWall(T0)
+    const idle = core.initialState(1)
+    const runtime = createRuntime({
+      core,
+      platform,
+      seed: 1,
+      state: { ...idle, welcomeBack: older, revision: idle.revision + 1 },
+      reportError: vi.fn(),
+    })
+    const offered: OfflineSummary[] = []
+    runtime.onWelcomeBack((summary) => offered.push(summary))
+    runtime.start()
+    platform.clock.advance((BACKGROUND_MAX_GAP_SECONDS + 1) * SECOND)
+    platform.frames.tick(platform.clock.monotonicNow())
+    expect(offered).toEqual([])
+    expect(state(runtime).welcomeBack).toBe(older)
+  })
+})
+
 describe('claiming through dispatch (AC 2, 4)', () => {
   it('pays the bonus, marks the offer claimed and starts the cooldown, once', () => {
     const { runtime, wake } = setup()

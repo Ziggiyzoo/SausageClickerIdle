@@ -54,12 +54,12 @@ Workspace: `_bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-
 
 ## v0.3 Readiness cleanup (2026-12-12)
 
-The owner asked the agent to fix every finding from the Phase 1 readiness check and to give the reason for each choice. These are the agent's proposals, so each is an **[ASSUMPTION] awaiting owner** like D4 to D14. A later change request overrides any of them.
+The owner asked the agent to fix every finding from the Phase 1 readiness check and to give the reason for each choice. These are the agent's proposals, so each is an **[ASSUMPTION] awaiting owner** like D4 to D14. A later change request overrides any of them. D16 is the exception: the owner accepted its Story 6.4 reading on 2026-12-22.
 
 | # | Decision | Why |
 |---|---|---|
 | D15 | After a win the rival keeps growing and share keeps being derived. `peakShare` and the time held run from the win until Move on. | The GDD said "the rival leaves" but also scores dominance from share. If the rival stopped, share would be 100% and `shareScore` constant. This keeps both dominance terms meaningful without changing a formula. |
-| D16 | Move on clears the active event, customer, timed boosts and click tokens. It keeps counters, achievements, the mini-game cooldown, a waiting before-you-go boost (Story 6.4 assumption, pending owner confirmation) and the welcome-back record. | These are all short-lived effects of the old location. The cooldown is a fairness limit and must not reset by moving. |
+| D16 | Move on clears the active event, customer, timed boosts and click tokens. It keeps counters, achievements, the mini-game cooldown, a waiting before-you-go boost (Story 6.4 reading, owner-accepted 2026-12-22) and the welcome-back record. | These are all short-lived effects of the old location. The cooldown is a fairness limit and must not reset by moving. |
 | D17 | The final location of region 1 is conquered at the win, and the player stays in it. | Move on is blocked there, so otherwise the last location would never pay dividends or Shares. Staying put is the owner's "keep playing" decision. |
 | D18 | Band fraction scales a reward's size: Cash lumps linearly, multipliers as `1 + (m - 1) * cap * fraction`, the before-you-go boost by its increases. A mini-game reward never falls below the free reward. | `adEquivalent * cap * bandFraction` was undefined for multipliers, and the lowest band could pay less than the free reward. |
 | D19 | Placeholders for `START_CASH` (10), Night Shift, `RELAXED_TIME_SCALE` (2), `CUSTOMER_STAY_SECONDS` (15) and Sausage Catch. | Stories named these keys with no values. `START_CASH` must afford one Bun Tray, or an idle player can never start. All are tuned later. |

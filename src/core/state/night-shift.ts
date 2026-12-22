@@ -2,9 +2,8 @@ import { fromNumber, mul } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from './error.ts'
+import { SECONDS_PER_HOUR } from './time-units.ts'
 import type { GameState, NightShiftLine } from './types.ts'
-
-const SECONDS_PER_HOUR = 3600
 
 // Shared with the save loader, so a stored level means the same to both.
 export const isLevel = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0

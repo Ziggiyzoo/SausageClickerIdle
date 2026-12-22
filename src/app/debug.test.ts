@@ -100,7 +100,17 @@ describe('runtime debug hooks', () => {
   })
 
   it('skip offline offers the welcome-back summary like a real absence', () => {
-    const { runtime } = setup()
+    // A game that earns: an absence that earned no Cash offers nothing.
+    const platform = createMemoryPlatform()
+    const first = core.initialState(1)
+    const runtime = createRuntime({
+      core,
+      platform,
+      seed: 1,
+      state: { ...first, owned: { 'bun-tray': 5 }, revision: first.revision + 1 },
+      reportError: vi.fn(),
+    })
+    runtime.start()
     const offered: unknown[] = []
     runtime.onWelcomeBack((summary) => offered.push(summary))
     hooksOf(runtime).skip(3600, 'offline')
