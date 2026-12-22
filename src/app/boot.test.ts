@@ -114,6 +114,12 @@ describe('a saved game', () => {
     expect((await ready(platform)).runtime.getSnapshot().state.beforeYouGo).toBeNull()
   })
 
+  it('keeps a debug flag across a load', async () => {
+    const platform = platformAt()
+    await seed(platform, { ...earning(), debugUsed: true })
+    expect((await ready(platform)).runtime.getSnapshot().state.debugUsed).toBe(true)
+  })
+
   it('reads a save written by the previous session of this one, whole (round trip through autosave)', async () => {
     const platform = platformAt()
     const first = await ready(platform)

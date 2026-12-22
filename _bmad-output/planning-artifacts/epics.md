@@ -1662,6 +1662,7 @@ So that a crash or a bad save does not cost me my progress.
 **Given** all keys fail to load
 **When** the game starts
 **Then** it offers import or a new game and never overwrites the corrupt keys until the player chooses
+**And** (owner decision OD3a, 2026-12-22) Story 7.2 builds the screen with the new-game choice and an import slot, a plain Preact component in the placeholder shell that Epic 10 arranges; Story 7.4 wires import into the slot
 
 **Given** a save with a `schemaVersion` newer than the build
 **When** it loads
@@ -1671,7 +1672,7 @@ So that a crash or a bad save does not cost me my progress.
 **When** they are tested
 **Then** they run against the in-memory storage adapter with a fake clock, with no browser
 
-**Carries from the Epic 1 retro (proposed, for the owner to confirm; not an acceptance criterion):** this is the earliest story that consumes core events (`beforeMoveOn`, raised by Epic 4, through `runtime.onEvents`); Epic 8 achievements come later. The runtime discards events raised while no listener is attached. Decide here whether to buffer them until the first listener subscribes, and register the listener before `runtime.start()` if not. Source: `_bmad-output/implementation-artifacts/deferred-work.md`, Stories 1.7 and 2.1.
+**Decided from the Epic 1 retro (owner decision OD2, 2026-12-22; not an acceptance criterion):** this is the earliest story that consumes core events (`beforeMoveOn`, raised by Epic 4, through `runtime.onEvents`); Epic 8 achievements come later. The runtime discards events raised while no listener is attached, and Story 7.2 adds no buffer: the autosave registers its listener before `runtime.start()`. Source: `_bmad-output/implementation-artifacts/deferred-work.md`, Stories 1.7 and 2.1.
 
 ### Story 7.3: Migration chain and fixtures
 
@@ -1739,6 +1740,11 @@ So that I can move between devices and keep my own backups.
 **Given** imported strings
 **When** they are shown
 **Then** they are rendered as text and never as HTML, no `Object.assign` of parsed data into live objects occurs, and a lint rule bans the unsafe patterns
+
+**Given** the all-keys-failed screen from Story 7.2 (owner decision OD3a, 2026-12-22)
+**When** it is shown
+**Then** this story renders the import control in that screen's import slot (`LoadFailed`'s `importSlot`), which Story 7.2 leaves empty
+**And** importing from it goes through the same pipeline and forced backup as any other import
 
 **Given** the settings from Story 7.6
 **When** I import a friend's save

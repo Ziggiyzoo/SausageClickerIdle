@@ -1,3 +1,22 @@
+## Deferred from: Story 7.2 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
+  summary: A failed autosave is reported to the error handler (the console) only, so a player whose storage is full or blocked plays on with no saves and is not told. The same holds when storage cannot be read at start: the load offers a new game, and the game then runs unsaved.
+  evidence: Story 7.2 `autosave.ts` `trigger` and `boot.test.ts` ("treats storage that cannot be read as a failure"); OD3e puts the plain unexpected-error message and the diagnostics text in Story 7.6.
+  owner: story 7.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
+  summary: `createSaveStore.write` issues its writes in order and does not await between them (a `pagehide` handler cannot), so it relies on the adapter applying calls in call order. `localStorage` does; a Capacitor Preferences or SQLite adapter (Phase 4) may not, and would need the store to serialise the writes (losing the pagehide guarantee) or the adapter to queue.
+  evidence: Story 7.2 write protocol; `StorageAdapter` documents only that a `pagehide` write has stored before it returns.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
+  summary: `Autosave` does not re-arm its timer after the runtime has stopped and started again (only a hot reload does that, and it rebuilds both). When Epic 10's shell can pause and resume the runtime, call `autosave.start()` again or arm the timer from `Runtime.start`.
+  evidence: Story 7.2 `autosave.ts` (`arm` stops at the first tick that finds the runtime not running).
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
+  summary: Story 7.3 calls `autosave.saveNow('migration')` before a migration commits and Story 7.4 calls `saveNow('import')` before an import commits; both then write the migrated or imported state with `createSaveStore().write` and must refresh the store's picture of the keys (a `load()`) if they write by another route.
+  evidence: Story 7.2 acceptance criterion 1 ("Move on, import or a migration is about to run"); only Move on exists today.
+  owner: story 7.3
+
 ## Deferred from: Story 7.1 (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
@@ -12,6 +31,7 @@
   summary: `core.save.encode` does not check that its text will decode (a non-finite value becomes `null`, a Big past the exponent limit throws, text over 1,048,576 characters would be refused as too large). Specifically: `encode` throws a raw `RangeError` (from `encodeBig`) for a non-finite Big, and writes a negative `cash` or a `NaN` time that `decode` then refuses. Autosave must not replace a good `current` with a save it cannot read back: verify with `decode` before writing, or run the shared rules.
   evidence: Story 7.1 review findings (Blind Hunter and Edge Case Hunter).
   owner: story 7.2
+  resolved: `createSaveStore` runs `decode` on what `encode` produced before any write, and rejects with nothing written when either throws (a non-finite Big, a negative Cash, a non-finite time); the autosave reports it and the old keys stay. Tests under "what is written is checked first" in `src/app/save-store.test.ts`, and "reports a state that cannot be written" in `src/app/autosave.test.ts`. (Story 7.2, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: `settleOffline` drops a running rival event without running the win check, so the state it returns can hold a share above the recorded `win.peakShare` until the next check. The load runs the check, so a saved-and-loaded state can show a higher peak than the live one had.
   evidence: Found by the save round-trip property (`save-property.test.ts`, which compares against a checked reference); harmless to the economy, but dominance reads the peak.
@@ -32,6 +52,7 @@
   summary: A `SaveError` has a `.stack` as any Error does. The screen that shows a load failure must show `message` only.
   evidence: Story 7.1 acceptance criterion 5 and owner-to-confirm 7.
   owner: story 7.2
+  resolved: A slot failure leaves `save-store.ts` (`failureOf`) as `{ slot, code, message }` only, and `LoadFailed` takes plain messages, so no stack can reach the screen. Tests: "shows only messages" in `src/app/boot.test.ts`, "shows messages only" in `src/ui/screens.test.ts`, the alert text in `tests/e2e/saves.spec.ts`. (Story 7.2, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: Copy diagnostics must include `debugUsed` (split from the Story 3.3 entry that Story 7.2 owns, which keeps Reset highWater).
   evidence: Story 7.1 review finding 18; the payload now carries `debugUsed`.
@@ -60,6 +81,7 @@
   summary: `core.normalizeLoaded` also validates a pending boost (a band id and that band's own fraction, else dropped), and `serializeState` writes `beforeYouGo`. The save envelope reader and the load must carry it and call the normaliser.
   evidence: Story 6.4 saves the boost so closing the tab to leave keeps it; OD3 puts the wiring with the real save load.
   owner: story 7.2
+  resolved: `bootGame` loads through `core.save.decode`, which runs `normalizeLoaded` and carries `beforeYouGo` (Story 7.1); the save-load test is "carries a waiting before-you-go boost across the load" in `src/app/boot.test.ts`. (Story 7.2, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-4-before-you-go-boost.md`
   summary: `claimBeforeYouGo` takes its band from the action and the release build can dispatch it, as the x2 claim can. Epic 9 must take the band from a finished session only before any screen offers it, and replaces the stub for the boost (Story 9.6).
   evidence: Story 6.4 scope: band from tests and the debug panel (OD6).
@@ -80,14 +102,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-4-before-you-go-boost.md`
   summary: A boost saved before a band-fraction change is dropped on load, because `normalizeLoaded` keeps it only when its fraction equals the band's own. Rebuilding the fraction from the band id would keep it.
   evidence: Story 6.4 review finding 14.
-  owner: story 7.2
+  owner: story 7.3
 
 ## Deferred from: Story 6.3 (2026-12-22)
-
+  note: re-owned from story 7.2 (Story 7.2, 2026-12-22): a band-fraction retune is a retune of a saved value, so it follows the policy of the Story 7.1 retune entry (a retune ships a migration, architecture 9.3); rebuilding the fraction from the band id is one option for that migration. Nothing in the autosave or load wiring depends on it.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-3-welcome-back-summary-and-x2-claim.md`
   summary: The save load must call `core.normalizeLoaded(state)` on the restored state (it drops an unclaimed welcome-back offer, "unclaimed offer + reload = dropped") and restore `minigameReadyAt` from the payload's `cooldowns`. The function and its tests exist; nothing calls it yet.
   evidence: Owner decision OD3 (2026-12-22): build the core function now, wire it with the real save load. `serializeState` already writes `minigameReadyAt` and never the record.
   owner: story 7.2
+  resolved: `save.decode` calls `normalizeLoaded` (Story 7.1) and `bootGame` loads only through it, so an unclaimed welcome-back never survives a load and `minigameReadyAt` is restored and capped; tested in `src/app/boot.test.ts` ("passes a time-based save through the normalizer") and `src/core/save/save.test.ts`. (Story 7.2, 2026-12-22)
 - source_spec: same
   summary: Architecture 9.1 lists `cooldowns` in the payload. The envelope reader (Story 7.1) must carry `minigameReadyAt` (a simulation time, the same frame as `time`; it can be negative, because a settle moves it back by the absence) there and refuse a non-finite one. `core.normalizeLoaded` resets a non-finite value and caps a far-future one as a second line.
   evidence: Story 6.3 stores the one shared cooldown as `GameState.minigameReadyAt`.
@@ -123,6 +146,7 @@
   summary: `settle` moves `minigameReadyAt` back by every absence and nothing clamps it, so it drifts negative without bound; near 1e308 it could reach -Infinity, which serialises as null. Clamp at 0 on settle or on load.
   evidence: Story 6.3 review finding 14; real exposure nil (the clock guard bounds absences).
   owner: story 7.2
+  resolved: `settleOffline` floors `minigameReadyAt` at 0 (`src/core/offline/settle.ts`); test "stops at 0 instead of drifting negative" in `src/core/offline/welcome-back.test.ts`. A negative value in a save is still read and kept (Story 7.1 test), which is harmless. (Story 7.2, 2026-12-22)
 - source_spec: same
   summary: An offer whose `cashEarned` is 0 can be claimed, pays 0 and still starts the shared cooldown. Either `settle` skips the record when `cashEarned` is 0, or the claim refuses it; the owner decides.
   evidence: Story 6.3 review finding 16 and question 2.
@@ -135,6 +159,7 @@
   summary: The save load must pass the save's `highWater` to `createRuntime({ highWater })`; the first start then settles the gap since it, whatever its length. It must validate `highWater` first: the runtime throws `RangeError` for a non-finite one and does not range-check it, and `clockGuard.read` throws `StateError` for the same fault, so settle one error type and reject negative or absurdly far-future values in the loader. (Amended by agent/fix/clock-guard, ADR-9: the guard now re-anchors a `highWater` more than `CLOCK_JUMP_MAX_DAYS` from the first reading, either way, with no credit, so the loader rejects only what the runtime cannot take, a non-finite value, and need not range-check it; the first start settles the gap "whatever its length" only within that bound.) It must also write `runtime.getHighWater()` into the envelope on autosave, hidden and `pagehide` (null only if no finite wall reading was ever seen; the loader chooses what to store then). The core and runtime sides are built and unit-tested; no save exists yet (owner decision OD3).
   evidence: Story 6.2 criterion "a load of a saved game settles the gap since highWater"; the runtime stamps `highWater` on hidden and `pagehide` but there is no autosave to write it to.
   owner: story 7.2
+  resolved: `bootGame` passes `meta.highWater` (finite and 0 or more, by the envelope schema) to `createRuntime`, so the runtime's `RangeError` cannot happen and one error type is settled; the runtime's `getSaveInput().highWater` is written on the 30 s timer, hidden and pagehide, with the save time when no wall reading was ever taken. Tests: `src/app/boot.test.ts` ("loads the state and settles the gap since the save once"), `src/app/autosave.test.ts` ("stores the runtime's highWater", the null fallback). (Story 7.2, 2026-12-22)
 - source_spec: same
   summary: Customers must not spawn while `state.attention` is false (the tab is hidden), as rival events already do; no customer code exists yet, so Story 6.2 could only test events.
   evidence: Story 6.2 criterion "customers and events stay paused while hidden"; `customerArrived` is a GameEvent type but nothing raises it.
@@ -163,6 +188,7 @@
   summary: `dispatch` and the debug changes on a stopped or halted runtime still go through `catchUp`, so a long wall gap is settled offline, which contradicts "a restart drops the stopped gap"; after a failed settle a restart moves `highWater` and drops that absence. Either refuse `dispatch` when the runtime is not running, or record it as a consequence of the spec's assumption 4.
   evidence: Story 6.2 review (finding 12).
   owner: story 7.2
+  resolved: Recorded as a consequence of the Story 6.2 assumption 4, not changed (the existing test "dispatch on a stopped runtime steps to now" pins it): architecture 9.2 "As built (Story 7.2)" says so. What 7.2 adds is that the autosave never saves for a runtime that is not running (`Runtime.isRunning`); tests "stopped dispatch" in `src/app/checkpoint.test.ts` and "does not save a runtime that has stopped" / "a core failure halted" in `src/app/autosave.test.ts`. (Story 7.2, 2026-12-22)
 - source_spec: same
   summary: The debug panel's offline skip message says "Skipped N seconds offline" even when `OFFLINE_CAP_HOURS` clipped the credit. Show the credited seconds, or a "capped" note; needs the skip to return the summary.
   evidence: Story 6.2 review (finding 13, optional).
@@ -196,6 +222,7 @@
   summary: The save load (Story 7.2) must also settle each absence once and advance `highWater`; this is the second owner of the settle-once entry above.
   evidence: Raised by the Story 6.1 review (finding 10).
   owner: story 7.2
+  resolved: The load starts the runtime with the save's `highWater`; `start()` settles the gap once and moves `highWater`, and the next save writes it. Tests "settles the gap since the save once" and "writes the advanced highWater into the next save" in `src/app/boot.test.ts`. (Story 7.2, 2026-12-22)
 - source_spec: same
   summary: The settle shifts `arrivedAt` and `win.heldSince` back while `time` stays put, but the sim reads both as real timestamps: `src/sim/driver.ts` line 52 (`heldSince + moveOnDelay`, so the bot moves on early after a settle) and `src/sim/recorder.ts` around lines 134, 177-178 and 184 (`windowStart`, `reachedAtSec`, `durationSec` skew). The `mixed` and `longAbsence` profiles must account for the shifts (an offline-held offset or clamping).
   evidence: Raised by the Story 6.1 review (finding 1); no profile calls the settle until Story 6.6.
@@ -205,6 +232,7 @@
   summary: `settleOffline` ignores `pending` when working out a `yours` event's time left, so an event that ended inside `pending` time is credited at its multiplier for too long. Either state it in the architecture 8.1 "As built" paragraph or have the wake-up drain `pending` first. The runtime wake-up now drains `pending` first (Story 6.2, `settleAway`); the save load must do the same, or state it.
   evidence: Raised by the Story 6.1 review (finding 9, question 4); the spec rejected the branch as `step` drains `pending` first.
   owner: story 7.2
+  resolved: The load settles through `runtime.start()`, whose `settleAway` finishes `pending` first; test "finishes pending time before it settles the gap" in `src/app/boot.test.ts` (a save with `pending` 40 and a one-hour gap ends with `pending` 0 and `time` 40). (Story 7.2, 2026-12-22)
 - source_spec: same
   summary: The settle drops a running rival event without raising an `eventEnd` on the outbox, so a banner built from the outbox would not clear. Decide in the wake-up whether the UI reads `state.activeEvent` or the outbox.
   evidence: Raised by the Story 6.1 review (question 3); the architecture says an event is dropped, never saved, and no event runs offline.
@@ -288,14 +316,15 @@
 - Memory storage hooks to fail `read` and `remove`, with the first load-failure test (1.7 or Epic 7).
   owner: story 7.2
   note: re-owned from epic 7 (Story 7.1, 2026-12-22): storage failure paths belong to the autosave and load wiring of Story 7.2.
+  resolved: `createMemoryStorage()` has `failReads`, `failRemoves`, `failAfter(n)` and `writeKeys()`; used by the first load-failure tests ("treats storage that cannot be read as a failure" in `src/app/boot.test.ts`, the crash test in `src/app/crash.test.ts`); `src/platform/memory/memory.test.ts`. (Story 7.2, 2026-12-22)
 - Decide whether frame time and `Clock.monotonicNow` share an origin in the fake platform (1.7).
   resolved: frame time is ignored in favour of `Clock.monotonicNow` (Story 1.7, recorded under "From Story 1.7") (agent/fix/epic-4-decisions, 2026-12-21).
 - bfcache restore signal (`pageshow`) and `persist` retry after denial, if the shell needs them. `pageshow` is still open after the Epic 2 retro fixes.
-  owner: story 7.2
+  owner: epic 10
   note: re-owned from epic 7 (Story 7.1, 2026-12-22): `pageshow` and the `persist` retry are storage and lifecycle wiring, which Story 7.2 builds.
 
 ## From Story 1.7
-
+  note: re-owned from story 7.2 (Story 7.2, 2026-12-22): not needed yet. After a bfcache restore the runtime's next wake-up reads the wall gap since the `highWater` stamped at `pagehide` and settles it, so no `pageshow` signal is required; a `persist` retry matters only once the shell can tell the player that storage may be cleared, which is a shell screen.
 - Resolved here: the outbox is drained by the runtime (`onEvents`); the Vite-bundle check of `core/big` runs through the Playwright shell test; frame time is ignored in favour of `Clock.monotonicNow`; the default web wiring is exercised by the shell test in a real browser.
 - Still open from 1.6: memory storage failure hooks for `read` and `remove` (Epic 7); `pageshow` bfcache signal.
   resolved: duplicate of the two Story 1.6 second-review bullets above, which carry the owners (agent/fix/epic-4-decisions, 2026-12-21).
@@ -313,6 +342,7 @@
 - Done in the Epic 1 cleanup: `stop()` publishes pending throttled state (not after a failure).
 - Events emitted while no `onEvents` listener exists are discarded; settle with Story 7.2, the first story to subscribe to `onEvents` (proposed note in `epics.md`; Epic 2 raises events but adds no consumer).
   owner: story 7.2
+  resolved: Owner decision OD2 (2026-12-22): no buffer. The autosave registers its `onEvents` listener before `runtime.start()` (`bootGame`), tested in `src/app/autosave.test.ts` ("sees an event the start itself drains", "misses that event when it is registered after start"). `epics.md` Story 7.2 says so. (Story 7.2, 2026-12-22)
 - Done in the Epic 1 cleanup: subscriber and `onEvents` listener errors go to the `reportError` dependency, so `dispatch` no longer throws for an applied action.
 - Done in the Epic 1 cleanup: tests for hide/show from inside a subscriber during a wake, `start()` after `stop()` (drops the gap, assumes visible) and `dispatch` on a stopped runtime (steps to now, applies, schedules nothing); `main.ts` stops the runtime on hot reload.
 - `main.ts`: blank page on boot failure (Story 10.1, per the Epic 1 retro).
@@ -329,6 +359,7 @@
   summary: Events raised with no `onEvents` listener are still discarded and the core outbox is only drained by the runtime.
   evidence: Story 2.1 raises `buy` events but the first event consumer is Story 7.2 (`beforeMoveOn` autosave trigger; proposed note in `epics.md`), ahead of audio (Phase 5); decide there whether to buffer.
   owner: story 7.2
+  resolved: Owner decision OD2 (2026-12-22): no buffer, listener registered before start; see the Story 1.7 entry above. The first consumer is the autosave's `beforeMoveOn` listener. (Story 7.2, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-2-1-buy-items-and-earn-cash.md`
   summary: `core.applyResult` has no production caller; the runtime's `dispatch` returns void, so the UI cannot yet see `insufficient` or `unknown`.
   evidence: Epic 10 UI should use `applyResult` or derive affordability from `derive`.
@@ -444,6 +475,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Stories 7.x provide the loader and diagnostics, and `highWater` lives in the runtime only until then; the panel shows Reset highWater disabled until then. The save payload carries `debugUsed` (Story 7.1), so what remains is the panel's Reset highWater (Story 7.2) and the diagnostics copy (Story 7.6, its own entry).
   owner: story 7.2
   note: re-owned from story 7.1 (Story 7.1, 2026-12-22): the payload carries `debugUsed` and a save loads it as written. Enabling the panel's Reset highWater needs the runtime to hold the loaded envelope, which is the save-load wiring of Story 7.2; the diagnostics copy is its own entry owned by story 7.6. There is no older save without the field to default: schema version 1 requires it.
+  resolved: `debugUsed` loads as saved (Story 7.1; "keeps a debug flag across a load" in `src/app/boot.test.ts`), and the debug panel's Reset highWater is enabled: `debugHooks.resetHighWater()` (`src/runtime/runtime.ts`), tests in `src/app/debug.test.ts` and `tests/e2e/debug.spec.ts`. The diagnostics copy is the Story 7.6 entry. (Story 7.2, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Run axe-core through Playwright on the panel and the app.
   evidence: The accessibility standard names axe-core in CI but it is not a dependency; adding one needs the owner's approval.
@@ -553,6 +585,7 @@ Recorded 2026-12-16, from the owner.
   summary: `beforeMoveOn` is emitted on the state Move on returns, so a consumer draining the outbox sees the post-move state, not the won one an autosave "before Move on" would want to keep.
   evidence: Unverified, medium if real. Epic 7 can save the state it passed to `apply` when it sees the event; settle it in Story 7.x (autosave) or change the event to carry what it needs.
   owner: story 7.2
+  resolved: The state Move on leaves is saved from `Runtime.onCheckpoint({ reason: 'beforeAction' })`, which fires on the state settled to now before `apply`, as a forced rotation; the `beforeMoveOn` event then saves the new location. Tests "saves the won state to backup 1 and current before Move on applies" and "does not save for a Move on the core refuses" in `src/app/autosave.test.ts`; architecture 9.2 "As built (Story 7.2)". (Story 7.2, 2026-12-22)
 - source_spec: same
   summary: The win check runs with an empty entitlement set in `apply` and `step`, so a future entitlement that changes income could make the recorded win differ from the share the UI derives with the real set.
   evidence: No entitlement changes income today. When one does, pass the real context into `apply` and `step` (as `derive` already takes it) and add a test.
@@ -1040,7 +1073,7 @@ Recorded 2026-12-16, from the owner.
   owner: story 7.2
 
 ## Deferred from: fix/long-absence-departure (2026-12-22)
-
+  resolved: The Story 7.1 payload schema requires `beforeYouGo` to be `null` or a strict object and refuses a save that lacks it, so `undefined` never reaches `derive` from a load; `src/core/save/save.test.ts` (missing fields are refused). (Story 7.2, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-long-absence-departure.md`
   summary: If `endTime` or the 14 day cap is reached before the first win, a `longAbsence` run passes with no absence and no fault (`src/sim/run.ts`, near the cap check). Only nightly seeds 1 to 5 are guarded, by test; a changed economy or other seeds are not.
   evidence: Review of the fix PR, finding 10.
@@ -1053,3 +1086,4 @@ Recorded 2026-12-16, from the owner.
   summary: The runtime's live count since `highWater` last moved (`steppedSinceAnchorMs`) is not saved, so a clock set back, played on, saved and closed, then corrected before a reload is still credited twice: the load settles the whole wall gap, including the interval played live. Save the count beside `highWater` (and validate it as finite, 0 or more), or record the limitation as accepted.
   evidence: Clock-guard fix review (blind hunter); `createRuntime` starts the count at 0 and only `highWater` is handed to the save.
   owner: story 7.2
+  resolved: The count is folded into the `highWater` a save stores (`Runtime.getSaveInput`), so a load settles only the gap that was not played live, with no new envelope field. Tests "adds the seconds played live while the wall clock read behind" and "a load from that save credits only the gap that was not played live" in `src/app/checkpoint.test.ts`. (Story 7.2, 2026-12-22)
