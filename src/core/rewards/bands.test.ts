@@ -31,10 +31,16 @@ describe('the reward band table (Story 6.3)', () => {
     const id = core.config.minigames[0]!.id
     const order = ['bad', 'ok', 'good', 'perfect']
     fc.assert(
-      fc.property(fc.double({ min: 0, max: 1e6, noNaN: true }), fc.double({ min: 0, max: 1e6, noNaN: true }), (a, b) => {
-        const [lo, hi] = a <= b ? [a, b] : [b, a]
-        expect(order.indexOf(bands.resolveBand(id, hi))).toBeGreaterThanOrEqual(order.indexOf(bands.resolveBand(id, lo)))
-      }),
+      fc.property(
+        fc.double({ min: 0, max: 1e6, noNaN: true }),
+        fc.double({ min: 0, max: 1e6, noNaN: true }),
+        (a, b) => {
+          const [lo, hi] = a <= b ? [a, b] : [b, a]
+          expect(order.indexOf(bands.resolveBand(id, hi))).toBeGreaterThanOrEqual(
+            order.indexOf(bands.resolveBand(id, lo)),
+          )
+        },
+      ),
     )
   })
 
@@ -69,7 +75,7 @@ describe('minigames config validation', () => {
     const c = tinyConfig()
     const copy = c.minigames[0]!.bands.map((b) => ({ ...b }))
     edit(copy)
-    c.minigames = [{ ...c.minigames[0]!, bands: copy as typeof c.minigames[0]['bands'] }]
+    c.minigames = [{ ...c.minigames[0]!, bands: copy as (typeof c.minigames)[0]['bands'] }]
     return c
   }
 
@@ -96,7 +102,11 @@ describe('minigames config validation', () => {
     const c = tinyConfig()
     c.minigames = [
       c.minigames[0]!,
-      { ...c.minigames[0]!, id: 'condiment-timing', bands: c.minigames[0]!.bands.map((b) => ({ ...b, bandFraction: b.id === 'bad' ? 0.3 : b.bandFraction })) },
+      {
+        ...c.minigames[0]!,
+        id: 'condiment-timing',
+        bands: c.minigames[0]!.bands.map((b) => ({ ...b, bandFraction: b.id === 'bad' ? 0.3 : b.bandFraction })),
+      },
     ]
     expect(failure(c).path).toBe('minigames.1.bands.0.bandFraction')
   })

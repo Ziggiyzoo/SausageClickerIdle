@@ -1,5 +1,4 @@
 import { ZERO, add, fromNumber, mul } from '../big/index.ts'
-import type { Big } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import type { createRival } from '../rival/index.ts'
 import { StateError } from '../state/error.ts'

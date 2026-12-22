@@ -1,4 +1,4 @@
-import { BAND_IDS } from '../config/index.ts'
+import type { BAND_IDS } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { StateError } from '../state/error.ts'
 

@@ -24,7 +24,8 @@ const returned = (): GameState => {
 describe('the harness claim', () => {
   it('scripts a band for active, and for no other profile (the mixed claim is Story 6.6)', () => {
     expect(PROFILES.active!.miniGameBand).toBe('good')
-    for (const [name, profile] of Object.entries(PROFILES)) if (name !== 'active') expect(profile.miniGameBand).toBeUndefined()
+    for (const [name, profile] of Object.entries(PROFILES))
+      if (name !== 'active') expect(profile.miniGameBand).toBeUndefined()
     expect(core.bands.fractionOf(PROFILES.active!.miniGameBand)).toBeGreaterThan(0)
   })
 

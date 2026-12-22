@@ -68,7 +68,10 @@ describe('the pending welcome-back record (Story 6.3)', () => {
       regions: [
         {
           ...config.regions[0]!,
-          locations: [config.regions[0]!.locations[0]!, { ...config.regions[0]!.locations[0]!, id: 'second', name: 'S' }],
+          locations: [
+            config.regions[0]!.locations[0]!,
+            { ...config.regions[0]!.locations[0]!, id: 'second', name: 'S' },
+          ],
         },
       ],
     })
@@ -105,7 +108,9 @@ describe('apply claimWelcomeBack', () => {
   it('never pays more than MINIGAME_REWARD_CAP of the ad-equivalent x2, even on the top band', () => {
     const before = returned()
     const paid = toNumber(claim(before, 'perfect').state.cash) - toNumber(before.cash)
-    expect(paid).toBeLessThanOrEqual(toNumber(before.welcomeBack!.summary.cashEarned) * MINIGAME_REWARD_CAP * (1 + 1e-12))
+    expect(paid).toBeLessThanOrEqual(
+      toNumber(before.welcomeBack!.summary.cashEarned) * MINIGAME_REWARD_CAP * (1 + 1e-12),
+    )
   })
 
   it('pays the lowest band always: the bad band is more than nothing', () => {

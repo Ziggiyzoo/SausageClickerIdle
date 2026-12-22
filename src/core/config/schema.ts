@@ -352,8 +352,7 @@ export const ConfigSchema = v.pipe(
         ])
       game.bands.forEach((band, i) => {
         const prev = game.bands[i - 1]
-        if (band.id !== BAND_IDS[i])
-          addIssue({ message: `band ${i} must be "${BAND_IDS[i]}"`, path: at(i, 'id') })
+        if (band.id !== BAND_IDS[i]) addIssue({ message: `band ${i} must be "${BAND_IDS[i]}"`, path: at(i, 'id') })
         if (i === 0 && band.minScore !== 0)
           addIssue({ message: 'the lowest band must start at 0, so it is always paid', path: at(i, 'minScore') })
         if (prev !== undefined && band.minScore <= prev.minScore)
@@ -362,7 +361,10 @@ export const ConfigSchema = v.pipe(
           addIssue({ message: 'must not be below the band before it', path: at(i, 'bandFraction') })
         const first = minigames[0]!.bands[i]
         if (g > 0 && first !== undefined && band.bandFraction !== first.bandFraction)
-          addIssue({ message: `must equal the fraction of the first game's ${band.id} band`, path: at(i, 'bandFraction') })
+          addIssue({
+            message: `must equal the fraction of the first game's ${band.id} band`,
+            path: at(i, 'bandFraction'),
+          })
       })
     })
     const known = new Set(items.map((item) => item.id))
