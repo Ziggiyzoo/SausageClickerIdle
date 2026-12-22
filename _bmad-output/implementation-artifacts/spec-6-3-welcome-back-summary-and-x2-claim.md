@@ -48,7 +48,7 @@ context: []
 - `src/core/state/types.ts`, `state.ts` -- `GameState.welcomeBack` and `minigameReadyAt`; `OfflineSummary` moves here; `serializeState` saves `minigameReadyAt` only.
 - `src/core/offline/settle.ts` -- sets the record and moves the cooldown back; keep `createClockGuard` rule via `offersWelcomeBack`.
 - `src/core/state/apply.ts` -- `claimWelcomeBack`; new `ApplyResult` values `noOffer`, `claimed`, `cooldown`.
-- `src/core/minigames/` (new) -- `createBands(config)`: `resolveBand`, `bandFraction`; `dropUnclaimedOffer` load normaliser.
+- `src/core/rewards/` (new) -- `createBands(config)`: `resolveBand`, `bandFraction`; `dropUnclaimedOffer` load normaliser.
 - `src/core/config/schema.ts`, `fixture.ts`; `src/data/minigames.ts` (new), `src/data/index.ts` -- `minigames` table.
 - `src/runtime/runtime.ts` -- `onWelcomeBack` kept; record is also in the snapshot.
 - `src/sim/profiles.ts`, `driver.ts`, `run.ts` -- `miniGameBand`, claim hook, `RunOptions.start`.
@@ -58,18 +58,29 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Config `minigames` table, `data/minigames.ts`, `resolveBand`, with tests seen failing first
-- [ ] State fields, settle record and cooldown shift, `dropUnclaimedOffer`
-- [ ] `claimWelcomeBack` in `apply` with the matrix
-- [ ] Harness: `active` claims with a scripted band
-- [ ] Debug panel claim and capped note; e2e
-- [ ] Docs, deferred work, golden report
+- [x] Config `minigames` table, `data/minigames.ts`, `resolveBand`, with tests seen failing first
+- [x] State fields, settle record and cooldown shift, `dropUnclaimedOffer`
+- [x] `claimWelcomeBack` in `apply` with the matrix
+- [x] Harness: `active` claims with a scripted band
+- [x] Debug panel claim and capped note; e2e
+- [x] Docs, deferred work, golden report
 
 **Acceptance Criteria:** the eight criteria of Story 6.3 in `epics.md`; the PR carries the mapping to tests.
 
 ## Implementation Notes
 
-Owner-to-confirm assumptions (the epic is silent; simplest reading taken) are recorded in the PR.
+Owner-to-confirm assumptions (the epic is silent; simplest reading taken):
+1. Reward bands are a `minigames` config table. `minScore` placeholders 0 / 25 / 50 / 75 on a 0 to 100 score (OD5), not the GDD's Sausage Catch 0 / 10 / 16 / 22; `bandFraction` is the GDD's 0.4 / 0.6 / 0.8 / 1.0.
+2. A claim names a band id, not a game, so every game must agree on a band's fraction (a schema rule).
+3. The cooldown is `GameState.minigameReadyAt` in simulation time; a settle moves it back by the whole absence (OD5). It is saved; the record is not.
+4. A later absence of at least the minimum replaces the record, claimed or not; a shorter one leaves it. An unclaimed record never expires on its own.
+5. Check order of a refusal: unknown band, no offer, already claimed, cooldown.
+6. Claiming adds Cash only; it adds nothing to `sharesEarned` and does not bump `revision`.
+7. `resolveBand` and the band lookups live in `core/rewards` (a `core/minigames` path is barred by the import rules), not `core/customers`.
+8. The debug panel gets a claim control and the offline skip's capped note, so the band has a debug input. The existing keyboard e2e gains two expected tab stops (Band, Claim); no assertion was loosened.
+9. The harness `active` profile claims `good`; `baseline` and the rest do not. The claim has no effect on any run today (no absences), so the golden changes by config hash alone.
+10. The runtime keeps `onWelcomeBack` beside the state record.
+11. The epic-6 context file (`epic-6-context.md`) was not compiled: this story used the epic, GDD and architecture directly.
 
 ## Spec Change Log
 

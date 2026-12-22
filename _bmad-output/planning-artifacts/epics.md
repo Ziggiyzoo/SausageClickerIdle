@@ -1484,9 +1484,10 @@ So that returning feels like a reward and tells me what the rival did.
 **When** the save loads
 **Then** the offer is dropped
 
-**Given** the harness `mixed` and `active` profiles
-**When** they claim with their scripted `miniGameBand`
-**Then** the runs pass
+**Given** the harness `active` profile
+**When** it claims with its scripted `miniGameBand`
+**Then** the run passes
+**And** the `mixed` profile's claim is met in Story 6.6, where that profile is built (owner decision OD1, 2026-12-22)
 
 ### Story 6.4: Before-you-go boost ⚖
 
