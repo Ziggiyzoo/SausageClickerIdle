@@ -3,11 +3,14 @@
 // current one (`npm run fixture:save`).
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { SCHEMA_VERSION, createCore, serializeState } from '../core/index.ts'
 import { restoreRng } from '../core/rng/index.ts'
 import { config } from '../data/index.ts'
 import { SAVE_FIXTURE_SEED, buildSaveFixture, covers, sameShape, shapeOf, unsetFields } from './save-fixture.ts'
+
+// The recipe is a 7,000 s harness run, a second or so locally and several times that on a hosted runner.
+vi.setConfig({ testTimeout: 30_000 })
 
 const core = createCore(config)
 const dir = fileURLToPath(new URL('../../tests/fixtures/saves/', import.meta.url))
@@ -62,10 +65,11 @@ describe('the current fixture is a real run, not a stub (AC 3)', () => {
   })
 
   it('is what the recipe in sim/save-fixture.ts makes, up to the values play can change', () => {
-    const made = JSON.parse(buildSaveFixture(core)) as Envelope
-    expect(core.save.decode(JSON.stringify(made)).meta.schemaVersion).toBe(SCHEMA_VERSION)
+    const text = buildSaveFixture(core)
+    const made = JSON.parse(text) as Envelope
+    expect(core.save.decode(text).meta.schemaVersion).toBe(SCHEMA_VERSION)
     expect(sameShape(shapeOf(made.payload), shapeOf(payload))).toBe(true)
-    expect(buildSaveFixture(core)).toBe(buildSaveFixture(core))
+    expect(buildSaveFixture(core)).toBe(text)
   })
 
   // The strict reader refuses a field the payload lost, gained or renamed anywhere inside, and writing what it read gives
