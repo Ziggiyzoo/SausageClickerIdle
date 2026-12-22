@@ -52,7 +52,7 @@ export const unwrapTransfer = (input: unknown, maxChars: number): string => {
   if (input.length > maxChars)
     throw new SaveError(
       'too-large',
-      `This save is longer than the limit of ${maxChars.toLocaleString('en-GB')} characters.`,
+      `This save is longer than the limit of ${String(maxChars).replace(/\B(?=(\d{3})+$)/g, ',')} characters.`,
     )
   const text = input.trim()
   if (text.startsWith('{')) return text

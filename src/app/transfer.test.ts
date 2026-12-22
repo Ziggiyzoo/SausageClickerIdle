@@ -17,7 +17,7 @@ const core = createCore(config)
 const T0 = 1_765_470_000_000
 const DAY = 86_400_000
 const SETTINGS = 'sc:settings'
-// Bytes a real settings value might hold, including ones JSON would normalise: the value must come through untouched.
+// Bytes a real settings value might hold, including ones JSON would normalize: the value must come through untouched.
 const SETTINGS_RAW = '{"numberFormat":"scientific",  "reducedMotion":true,"x":"é"}\n'
 
 type Json = Record<string, unknown>
@@ -104,6 +104,24 @@ describe('export (AC 1)', () => {
     const back = core.save.importText(text)
     expect(toNumber(back.state.cash)).toBe(toNumber(game.runtime.getSnapshot().state.cash))
     expect(core.save.decode(file.content).state).toEqual(back.state)
+  })
+
+  it('carries the clock now as savedAt and the runtime highWater, read once, after time has passed', async () => {
+    const platform = platformAt()
+    await seed(platform, stateWith(321))
+    const game = await ready(platform)
+    platform.clock.advance(90_000)
+    platform.frames.tick(platform.clock.monotonicNow())
+    // The wall clock now reads behind the high-water mark, so a mix-up of the two shows.
+    platform.clock.setWall(platform.clock.wallNow() - 30_000)
+    const highWater = game.runtime.getSaveInput().highWater
+    expect(highWater).not.toBeNull()
+    expect(highWater).toBeGreaterThan(platform.clock.wallNow())
+    const out = createExport({ core, runtime: game.runtime, platform, gameVersion: '0.1.0' })
+    for (const meta of [core.save.importText(out.text()).meta, core.save.decode(out.file().content).meta]) {
+      expect(meta.savedAt).toBe(platform.clock.wallNow())
+      expect(meta.highWater).toBe(highWater)
+    }
   })
 
   it('names the file by the UTC date, and survives a clock that is not a date', () => {
@@ -240,15 +258,39 @@ describe('commit into a running game (AC 3)', () => {
     expect(game.runtime.isRunning()).toBe(false)
   })
 
-  it('leaves the game from before the import in backup 1 even when a save already sat there', async () => {
+  it('shifts a backup that already sat in backup 1 down to backup 2, so two games are kept', async () => {
     const platform = platformAt()
     await seed(platform, stateWith(100))
+    const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion: '0.1.0' })
+    await store.load()
+    // Eleven minutes on: current moves into backup 1 at this write.
+    await store.write(stateWith(200), { savedAt: T0 + 11 * 60_000, highWater: T0 + 11 * 60_000 })
+    expect([cashIn(platform, SAVE_KEYS.backups[0]), cashIn(platform, SAVE_KEYS.current)]).toEqual([100, 200])
+    platform.clock.setWall(T0 + 12 * 60_000)
     const game = await ready(platform)
-    platform.clock.advance(1000)
+    const live = toNumber(game.runtime.getSnapshot().state.cash)
     await commitToGame(game, prepared(friend), platform)
-    const again = await ready(platform)
-    expect(toNumber(again.runtime.getSnapshot().state.cash)).toBeGreaterThanOrEqual(777)
-    expect(again.runtime.getSnapshot().state.owned['bun-tray']).toBe(9)
+    expect(cashIn(platform, SAVE_KEYS.backups[0])).toBeCloseTo(live, 6)
+    expect(cashIn(platform, SAVE_KEYS.backups[1])).toBe(100)
+    expect(cashIn(platform, SAVE_KEYS.current)).toBe(777)
+  })
+
+  it('credits no offline time for an imported highWater that is not believable, as for any save (the clock guard)', async () => {
+    const platform = platformAt()
+    const odd = core.save.exportText(stateWith(777, 9), { gameVersion: '0.1.0', savedAt: 1, highWater: 1 })
+    const game = await ready(platform)
+    await commitToGame(game, prepared(odd), platform)
+    const offered: unknown[] = []
+    const next = await bootGame({
+      core,
+      platform,
+      gameVersion: '0.1.0',
+      seed: 7,
+      reportError: vi.fn(),
+      beforeStart: (runtime) => void runtime.onWelcomeBack((summary) => offered.push(summary)),
+    })
+    expect(next.status).toBe('ready')
+    expect(offered).toHaveLength(0)
   })
 
   it('a later boot loads the imported game, with its absence settled by the normal load path', async () => {

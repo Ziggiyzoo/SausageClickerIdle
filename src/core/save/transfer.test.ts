@@ -5,6 +5,7 @@ import { tinyConfig } from '../config/fixture.ts'
 import { SaveError, createCore } from '../index.ts'
 import type { SaveErrorCode } from '../index.ts'
 import { MAX_SAVE_CHARS } from './index.ts'
+import { fromBase64Url, toBase64Url } from './transfer.ts'
 
 // Story 7.4, AC 1 to 5 at the core: the `SC1:` text, the file text, and the import pipeline up to a loaded state. The
 // oracle for the encoding is Node's own base64url, and for the checksum a local copy of the canonical form, so a wrong
@@ -79,6 +80,26 @@ describe('export (AC 1)', () => {
   })
 })
 
+describe('the codec agrees with Node on every length (AC 1)', () => {
+  it('encodes and decodes byte strings of 0 to 64 bytes the way base64url does', () => {
+    for (let n = 0; n <= 64; n++) {
+      const bytes = Uint8Array.from({ length: n }, (_, i) => (i * 37 + n * 11 + 5) & 255)
+      const text = toBase64Url(bytes)
+      expect(text, `length ${n}`).toBe(Buffer.from(bytes).toString('base64url'))
+      expect(fromBase64Url(text), `length ${n}`).toEqual(bytes)
+    }
+  })
+
+  it('refuses a non-alphabet character at any position', () => {
+    const text = toBase64Url(Uint8Array.from([1, 2, 3, 4, 5, 6, 7]))
+    for (let i = 0; i < text.length; i++) {
+      for (const bad of ['+', '/', '=', ' ', '.', '\u00e9']) {
+        expect(fromBase64Url(text.slice(0, i) + bad + text.slice(i + 1))).toBeNull()
+      }
+    }
+  })
+})
+
 describe('import accepts both spellings (AC 1, AC 2)', () => {
   it('reads the SC1 text, the file text, and either with surrounding or inner whitespace', () => {
     const want = core.save.decode(envelopeText)
@@ -121,6 +142,18 @@ describe('invalid input is refused with its own typed message (AC 4)', () => {
     const notUtf8 = `SC1:${Buffer.from([0xff, 0xfe, 0xfd, 0xc0, 0x80]).toString('base64url')}`
     expect(codeOf(notUtf8)).toBe('unreadable')
     expect(messageOf('SC1:!!!!')).toMatch(/copied|damaged|code/i)
+  })
+
+  it('malformed base64: a code that is not canonical (leftover bits set) is refused, though it would decode to the same bytes', () => {
+    // `e30` is `{}` (2 bytes, 4 spare bits zero); `e31` has the same alphabet and length but a spare bit set.
+    expect(Buffer.from('e30', 'base64url').toString()).toBe('{}')
+    expect(codeOf('SC1:e31')).toBe('unreadable')
+    expect(codeOf('SC1:e30')).not.toBe('unreadable')
+  })
+
+  it('invalid UTF-8 inside otherwise valid JSON is refused, not repaired into a replacement character', () => {
+    const bytes = Buffer.concat([Buffer.from('{"format":"'), Buffer.from([0xff]), Buffer.from('"}')])
+    expect(codeOf(`SC1:${bytes.toString('base64url')}`)).toBe('unreadable')
   })
 
   it('malformed base64: well-formed base64 of text that is not JSON', () => {

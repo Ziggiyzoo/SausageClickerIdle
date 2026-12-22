@@ -88,6 +88,32 @@ Subscribers: not applicable (no listener added; autosave and runtime are stopped
 
 ## Review Triage Log
 
+Three independent reviewers ran (Blind Hunter, Edge Case Hunter, Verification Gap; general-purpose, sonnet, effort high). Verdicts are mine; reviewers' severities were disregarded.
+
+| # | Finding (source) | Verdict | Route and evidence |
+|---|---|---|---|
+| 1 | `createExport.text` read the state and the meta in two calls (BH) | low | patch: one `input()`; the export test now reads `savedAt` and `highWater` after time has passed and fails if `highWater` is replaced by `savedAt` (mutation shown) |
+| 2 | The preview heading's inline `ref` refocused it at every redraw (BH, EC) | medium | patch: a module-level ref; e2e "does not pull focus back" fails with the inline ref (shown) |
+| 3 | Export and Importing live regions mounted already holding text (BH) | low | defer: folded into the Epic 10 entry (`owner: epic 10`) |
+| 4 | Focus lost after Cancel (BH) | low | defer: same entry |
+| 5 | A test named for a backup shift never read backup 1; a forced save part-way (BH) | medium | patch: "shifts a backup that already sat in backup 1 down to backup 2"; partial rotation: wording of the resolved entry corrected, no code change (each key is a whole valid save) |
+| 6 | `revokeObjectURL` after 0 ms (BH) | low | patch: 10 s |
+| 7 | New meta patterns reject stored saves; reused code `format` (BH) | false | every build that wrote a save wrote `0.1.0` and a lower-case hex hash; `v1.json` and all 7.1 to 7.3 tests load under it; the code is the envelope schema's |
+| 8 | Failed-screen confirm text says replaced "the next time the game saves", but `current` is replaced at once (BH) | medium | patch: text corrected; the overwrite itself is the deferred entry `owner: owner decision` |
+| 9 | "Start a new game" stays live while a failed-screen import writes; a slow file read replaces a later paste (BH, EC) | medium | patch: `controller.busy()` guards both new-game buttons in `main.ts`; a `taken` counter drops a stale file; two controller tests |
+| 10 | Lint bans bypassed by `a["__proto__"]`, `globalThis.Object.assign`, `setPrototypeOf` (BH, EC, VG) | medium | patch: three selectors and three rule-test cases; `{ __proto__: null }` stays banned (use `Object.create(null)`) |
+| 11 | No sweep test for the hand-written codec; the "no stray bits" rule and fatal UTF-8 not pinned (BH, VG) | medium | patch: lengths 0 to 64 against Node, `e31`, a non-alphabet character at every position, invalid UTF-8 inside JSON; the last two shown by mutation |
+| 12 | "normalise" in a comment (BH) | low | patch |
+| 13 | Preview shows an absolute date and a constant dimension (BH) | low | reject: the AC asks for a saved time, not its form; the constant is an owner-to-confirm and a deferred entry |
+| 14 | Crafted `highWater`; a second tab (BH, EC) | low / medium | `highWater`: reject, the load path's clock guard already ignores a reading over a year away and a test imports `highWater` 1 and shows no offer; second tab: defer (`owner: unassigned`), nothing in the app locks tabs today |
+| 15 | Choosing the same file twice does nothing (BH) | low | patch: the input is cleared; unit test |
+| 16 | The export test never read `highWater` (VG) | medium | patch, with finding 1 |
+| 17 | Export throws and the click does nothing (EC) | low | patch: `attempt` shows a notice; controller test |
+| 18 | Reload does nothing after a stored import (EC) | low | reject: a reload in a page always navigates; no guard worth its branch |
+| 19 | `toLocaleString('en-GB')` in core (EC) | low | patch: a plain comma grouping |
+| 20 | `onFocus` select-all untested (VG) | low | reject: cosmetic |
+
+
 ## Verification
 
 **Commands:**

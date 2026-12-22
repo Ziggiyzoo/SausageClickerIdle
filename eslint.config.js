@@ -129,13 +129,22 @@ export default tseslint.config(
             'Object.assign is banned (ASVS 1.5.2): copy checked fields into a new object, never merge parsed data.',
         },
         {
+          selector: "CallExpression[callee.object.property.name='Object'][callee.property.name='assign']",
+          message:
+            'Object.assign is banned (ASVS 1.5.2): copy checked fields into a new object, never merge parsed data.',
+        },
+        {
+          selector: "CallExpression[callee.property.name='setPrototypeOf']",
+          message: 'setPrototypeOf is banned (ASVS 1.5.2): a parsed save never chooses a prototype.',
+        },
+        {
           selector: "CallExpression[callee.object.name='Object'][callee.property.value='assign']",
           message:
             'Object.assign is banned (ASVS 1.5.2): copy checked fields into a new object, never merge parsed data.',
         },
         {
           selector:
-            "MemberExpression[property.name='__proto__'], Property[key.name='__proto__'], Property[key.value='__proto__']",
+            "MemberExpression[property.name='__proto__'], MemberExpression[property.value='__proto__'], Property[key.name='__proto__'], Property[key.value='__proto__']",
           message: '__proto__ is banned (ASVS 1.5.2): it is how a parsed save would pollute a prototype.',
         },
         {

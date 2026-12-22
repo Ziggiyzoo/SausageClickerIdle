@@ -162,6 +162,35 @@ describe('import', () => {
   })
 })
 
+describe('busy', () => {
+  it('is true only from the confirmation, so a screen can refuse to start a game meanwhile', async () => {
+    const { controller } = setup({ commit: () => new Promise<CommitResult>(() => undefined) })
+    expect(controller.busy()).toBe(false)
+    controller.importProps().onCheck('x')
+    expect(controller.busy()).toBe(false)
+    controller.importProps().onConfirm()
+    expect(controller.busy()).toBe(true)
+  })
+})
+
+describe('export that cannot be prepared', () => {
+  it('says so instead of doing nothing, for each button', () => {
+    const { controller, deps } = setup()
+    deps.exporter!.text.mockImplementation(() => {
+      throw new Error('clock')
+    })
+    deps.exporter!.file.mockImplementation(() => {
+      throw new Error('clock')
+    })
+    for (const press of ['onShow', 'onCopy', 'onDownload'] as const) {
+      controller.exportProps()![press]()
+      expect(controller.exportProps()!.notice, press).toMatch(/could not be prepared/i)
+    }
+    expect(deps.copy).not.toHaveBeenCalled()
+    expect(deps.download).not.toHaveBeenCalled()
+  })
+})
+
 describe('import from a file', () => {
   it('checks the text of the file like pasted text', async () => {
     const { controller, deps } = setup()
@@ -179,6 +208,34 @@ describe('import from a file', () => {
     const view = controller.importProps().view
     expect(view).toMatchObject({ stage: 'form' })
     expect((view as { error: string }).error).toMatch(/1,048,576/)
+  })
+
+  it('drops a file that arrives after something else was taken in', async () => {
+    let finish: (text: string) => void = () => undefined
+    const { controller, deps } = setup({ readFile: () => new Promise<string>((resolve) => (finish = resolve)) })
+    controller.importProps().onFile({ size: 10 } as File)
+    controller.importProps().onCheck('pasted')
+    controller.importProps().onCancel()
+    finish('file text')
+    await flush()
+    expect(deps.prepare).toHaveBeenCalledTimes(1)
+    expect(deps.prepare).toHaveBeenCalledWith('pasted')
+    expect(controller.importProps().view).toEqual({ stage: 'form', error: null })
+  })
+
+  it('drops a file that arrives while the import is already being written', async () => {
+    let finish: (text: string) => void = () => undefined
+    const { controller, deps } = setup({
+      readFile: () => new Promise<string>((resolve) => (finish = resolve)),
+      commit: () => new Promise<CommitResult>(() => undefined),
+    })
+    controller.importProps().onFile({ size: 10 } as File)
+    controller.importProps().onCheck('pasted')
+    controller.importProps().onConfirm()
+    finish('file text')
+    await flush()
+    expect(deps.prepare).toHaveBeenCalledTimes(1)
+    expect(controller.importProps().view).toEqual({ stage: 'working' })
   })
 
   it('says so when a file cannot be read', async () => {

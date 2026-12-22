@@ -29,12 +29,15 @@ export const createTransferController = (deps: TransferDeps) => {
   let notice: string | null = null
   let view: ImportView = { stage: 'form', error: null }
   let prepared: PreparedImport | null = null
+  // Counts the texts taken in, so a file that is slow to read cannot replace what was pasted or confirmed since.
+  let taken = 0
 
   const show = (next: ImportView) => {
     view = next
     deps.redraw()
   }
   const check = (text: string) => {
+    taken++
     const result = deps.prepare(text)
     if (!result.ok) {
       prepared = null
@@ -56,11 +59,20 @@ export const createTransferController = (deps: TransferDeps) => {
         })
         return
       }
-      deps.readFile(file).then(check, () =>
-        show({
-          stage: 'form',
-          error: `That file could not be read. Try copying its text into the box instead. ${NOT_CHANGED}`,
-        }),
+      const mine = ++taken
+      // A result that arrives after anything else was taken in, or after the form was left, is dropped.
+      const current = () => mine === taken && view.stage === 'form'
+      deps.readFile(file).then(
+        (text) => {
+          if (current()) check(text)
+        },
+        () => {
+          if (current())
+            show({
+              stage: 'form',
+              error: `That file could not be read. Try copying its text into the box instead. ${NOT_CHANGED}`,
+            })
+        },
       )
     },
     onConfirm: () => {
@@ -92,31 +104,43 @@ export const createTransferController = (deps: TransferDeps) => {
   const exportProps = (): ExportSaveProps | undefined => {
     const exporter = deps.exporter
     if (exporter === undefined) return undefined
+    // The save is encoded and checked each time, so a clock or state that cannot be written is a message, not a silent click.
+    const attempt = (act: () => void) => {
+      try {
+        act()
+      } catch {
+        notice = 'The save could not be prepared for export. Reload the page and try again.'
+        deps.redraw()
+      }
+    }
     return {
       exported,
       notice,
-      onShow: () => {
-        exported = exporter.text()
-        notice = null
-        deps.redraw()
-      },
-      onCopy: () => {
-        const text = exported ?? exporter.text()
-        deps.copy(text).then(
-          () => {
-            notice = 'Copied.'
-            deps.redraw()
-          },
-          () => {
-            notice = 'Could not copy. Select the text in the box and copy it yourself.'
-            deps.redraw()
-          },
-        )
-      },
-      onDownload: () => {
-        const { name, content } = exporter.file()
-        deps.download(name, content)
-      },
+      onShow: () =>
+        attempt(() => {
+          exported = exporter.text()
+          notice = null
+          deps.redraw()
+        }),
+      onCopy: () =>
+        attempt(() => {
+          const text = exported ?? exporter.text()
+          deps.copy(text).then(
+            () => {
+              notice = 'Copied.'
+              deps.redraw()
+            },
+            () => {
+              notice = 'Could not copy. Select the text in the box and copy it yourself.'
+              deps.redraw()
+            },
+          )
+        }),
+      onDownload: () =>
+        attempt(() => {
+          const { name, content } = exporter.file()
+          deps.download(name, content)
+        }),
     }
   }
 
@@ -128,5 +152,8 @@ export const createTransferController = (deps: TransferDeps) => {
     return { ...out, ...rest, importView }
   }
 
-  return { importProps, exportProps, shellProps }
+  // True from the confirmation until the import has stopped or the page reloads: nothing else may start a game or a write.
+  const busy = (): boolean => view.stage === 'working'
+
+  return { importProps, exportProps, shellProps, busy }
 }

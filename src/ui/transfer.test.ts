@@ -108,8 +108,11 @@ describe('ImportSave, the form (AC 2, AC 4, WCAG 3.3.1, 3.3.3)', () => {
     const tree = importing({ stage: 'form', error: null }, on)
     const [file] = byType(tree, 'input')
     const picked = { name: 'save.json' }
-    ;(file!.props.onChange as (e: unknown) => void)({ currentTarget: { files: [picked] } })
+    const input = { files: [picked], value: 'C:\\fakepath\\save.json' }
+    ;(file!.props.onChange as (e: unknown) => void)({ currentTarget: input })
     expect(on.onFile).toHaveBeenCalledWith(picked)
+    // Cleared, so choosing the same file again fires another change.
+    expect(input.value).toBe('')
     ;(file!.props.onChange as (e: unknown) => void)({ currentTarget: { files: [] } })
     expect(on.onFile).toHaveBeenCalledTimes(1)
   })

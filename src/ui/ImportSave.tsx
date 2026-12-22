@@ -31,6 +31,10 @@ export type ImportSaveProps = {
   readonly onReload: () => void
 }
 
+// A module-level function, so Preact calls it when the heading mounts and not again at each redraw: a press on the Copy
+// button beside it redraws the shell and must not pull focus back here.
+const focusOnMount = (element: HTMLElement | null) => element?.focus()
+
 const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
 
 type Readable = { readonly value: string }
@@ -43,7 +47,7 @@ export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReloa
     return (
       <section aria-labelledby="import-preview-heading">
         {/* Focus moves here because the form the player used is gone (WCAG 3.3.6: a step to confirm before it is final). */}
-        <h2 id="import-preview-heading" tabIndex={-1} ref={(element) => element?.focus()}>
+        <h2 id="import-preview-heading" tabIndex={-1} ref={focusOnMount}>
           {view.replaces === 'game' ? 'Replace your current game with this save?' : 'Use this save?'}
         </h2>
         <dl>
@@ -61,7 +65,7 @@ export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReloa
         <p>
           {view.replaces === 'game'
             ? 'This replaces your current game. A copy of your current game is kept as backup 1 first.'
-            : 'This replaces the saves listed above, and any other saves in storage, the next time the game saves. There is no current game to keep.'}
+            : 'This replaces the saves listed above: the current save at once, and any older backups as the game saves later. There is no current game to keep.'}
         </p>
         <button type="button" onClick={onConfirm} style={buttonStyle}>
           Replace my game with this save
@@ -133,7 +137,10 @@ export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReloa
           type="file"
           accept=".json,application/json,text/plain"
           onChange={(event) => {
-            const file = event.currentTarget.files?.[0]
+            const input = event.currentTarget
+            const file = input.files?.[0]
+            // Cleared so that choosing the same file again, after fixing it, fires another change.
+            input.value = ''
             if (file !== undefined) onFile(file)
           }}
         />

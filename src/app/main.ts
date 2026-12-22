@@ -31,7 +31,8 @@ const download = (name: string, content: string) => {
   document.body.append(link)
   link.click()
   link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 0)
+  // Revoked late: some browsers and WebViews start the download after the click returns.
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 // `async` so that a missing clipboard (an insecure page) rejects instead of throwing out of the button's handler.
 const copy = async (text: string) => navigator.clipboard.writeText(text)
@@ -134,6 +135,7 @@ function showFailure(result: BootFailed) {
         failures: result.failures,
         confirming,
         onAskNewGame: () => {
+          if (controller.busy()) return
           confirming = true
           draw()
         },
@@ -141,7 +143,10 @@ function showFailure(result: BootFailed) {
           confirming = false
           draw()
         },
-        onNewGame: () => mount(result.startNewGame()),
+        // A game started while the import is writing would autosave over it.
+        onNewGame: () => {
+          if (!controller.busy()) mount(result.startNewGame())
+        },
         importSlot: h(ImportSave, controller.importProps()),
       },
     })

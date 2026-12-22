@@ -164,7 +164,10 @@ export const createExport = ({
     return { state, meta: { gameVersion, savedAt, highWater: highWater ?? savedAt } }
   }
   return {
-    text: (): string => core.save.exportText(input().state, input().meta),
+    text: (): string => {
+      const { state, meta } = input()
+      return core.save.exportText(state, meta)
+    },
     file: (): { readonly name: string; readonly content: string } => {
       const { state, meta } = input()
       return { name: exportFileName(meta.savedAt), content: core.save.encode(state, meta) }

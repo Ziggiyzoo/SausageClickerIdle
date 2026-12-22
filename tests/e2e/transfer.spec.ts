@@ -241,3 +241,14 @@ test('the controls reflow at 320 CSS px without horizontal scrolling (WCAG 1.4.1
   await expect(page.getByRole('heading', { name: /Replace your current game/ })).toBeVisible()
   expect(await overflow()).toBeLessThanOrEqual(0)
 })
+
+test('pressing another button while the preview is open does not pull focus back to it', async ({ page, browser }) => {
+  const code = await exportFromGame(browser)
+  await page.goto('/')
+  await check(page, code)
+  await expect(page.getByRole('heading', { name: /Replace your current game/ })).toBeFocused()
+  const show = page.getByRole('button', { name: 'Show save text' })
+  await show.click()
+  await expect(page.getByLabel('Save text')).toBeVisible()
+  await expect(show).toBeFocused()
+})
