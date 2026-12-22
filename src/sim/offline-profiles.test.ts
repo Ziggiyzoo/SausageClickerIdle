@@ -60,12 +60,16 @@ describe('the profile definitions (AC 1)', () => {
     expect(mixed.absence).toEqual({ sessionSeconds: 20 * 60, awaySeconds: 8 * 3600, repeat: true })
   })
 
-  it('defines longAbsence as an active session, then three days away, once, then active again', () => {
+  it('defines longAbsence as active play until the first win, then three days away, once, then active again', () => {
     const long = findProfile('longAbsence')!
     expect(long.clicksPerSecond).toBe(PROFILES.active!.clicksPerSecond)
     expect(long.absence!.awaySeconds).toBe(3 * DAY)
     expect(long.absence!.repeat).toBe(false)
-    expect(long.absence!.sessionSeconds).toBeGreaterThan(0)
+    expect(long.absence!.atFirstWin).toBe(true)
+  })
+
+  it('leaves mixed on the clock, not on a win', () => {
+    expect(findProfile('mixed')!.absence!.atFirstWin).not.toBe(true)
   })
 
   it('scripts the x2 band and the boost band for both, as active does (owner decision OD1)', () => {
@@ -97,6 +101,62 @@ describe('the profile definitions (AC 1)', () => {
     expect(() => make({ sessionSeconds: 60, awaySeconds: Infinity, repeat: false })).toThrow(/away/)
     expect(() => make({ sessionSeconds: -1, awaySeconds: 60, repeat: false })).toThrow(/session/)
     expect(() => make({ sessionSeconds: 0, awaySeconds: 60, repeat: false })).not.toThrow()
+    expect(() => make({ sessionSeconds: 0, awaySeconds: 60, repeat: false, atFirstWin: true })).not.toThrow()
+    expect(() => make({ sessionSeconds: 0, awaySeconds: 60, repeat: true, atFirstWin: true })).toThrow(
+      /first win.*cannot repeat/,
+    )
+  })
+})
+
+describe('leaving at the first win (driver)', () => {
+  const winning = () => ({ ...earning(), owned: { 'bun-tray': 400, 'condiment-station': 400 } })
+  const driverOn = (
+    absence: NonNullable<Profile['absence']> = {
+      sessionSeconds: 0,
+      awaySeconds: 3600,
+      repeat: false,
+      atFirstWin: true,
+    },
+  ) => {
+    const live = { state: winning() }
+    const profile = { ...PROFILES.active!, absence }
+    const driver = createDriver(core, live, restoreRng(live.state.rng), profile, createRecorder(core, live, 0), 0)
+    return { live, driver }
+  }
+
+  it('stops a long advance where the win is held, and does not move on before the player leaves', () => {
+    const { live, driver } = driverOn()
+    const start = live.state.time
+    expect(driver.nextAbsenceAt()).toBe(Infinity)
+    // Several click slices: a win in the first would be moved on from in the second without the stop.
+    driver.advance(250_000)
+    expect(live.state.win).not.toBeNull()
+    expect(live.state.location).toBe(0)
+    expect(live.state.time).toBeLessThan(start + 250_000)
+    expect(driver.absenceDue()).toBe(true)
+    expect(driver.moveOnAt()).toBeNull()
+    driver.pressMoveOn(true)
+    expect(live.state.location).toBe(0)
+  })
+
+  it('holds Move on for a first-win absence only: a timed profile moves on from a held win', () => {
+    const { live, driver } = driverOn({ sessionSeconds: 1200, awaySeconds: 3600, repeat: true })
+    driver.advance(250_000)
+    // It moved on from the win straight away and runs to its own timed departure, not to a stop at the held win.
+    expect(live.state.location).toBeGreaterThan(0)
+    expect(driver.absences()).toHaveLength(0)
+    expect(driver.nextAbsenceAt()).toBe(1200)
+  })
+
+  it('takes the absence once, then moves on and never leaves again', () => {
+    const { live, driver } = driverOn()
+    driver.advance(250_000)
+    expect(driver.takeAbsence()).toBeNull()
+    expect(driver.absences()).toHaveLength(1)
+    expect(driver.nextAbsenceAt()).toBe(Infinity)
+    expect(driver.moveOnAt()).not.toBeNull()
+    driver.pressMoveOn(true)
+    expect(live.state.location).toBe(1)
   })
 })
 
@@ -199,6 +259,13 @@ describe('a mixed run (AC 1, AC 4)', () => {
   })
 })
 
+describe('a longAbsence run, bounded', () => {
+  it('takes its absence within a bounded run, so a driver that never leaves fails here and not by timeout', () => {
+    const bounded = runOne(core, PROFILES.longAbsence!, 1, { maxSimSeconds: 1800 })
+    expect(bounded.offline!.absences).toHaveLength(1)
+  })
+})
+
 describe('a longAbsence run (AC 2)', () => {
   let run: RunResult
   beforeAll(() => {
@@ -218,6 +285,22 @@ describe('a longAbsence run (AC 2)', () => {
     expect(a.capped).toBe(true)
     expect(a.creditedSeconds).toBeLessThan(3 * DAY)
     expect(a.creditedSeconds).toBeGreaterThanOrEqual(OFFLINE_CAP_HOURS * 3600)
+  })
+
+  it('leaves at the first win, while it is held, so the share it can lose is measurable', () => {
+    const a = run.offline!.absences[0]!
+    const first = run.stages.find((s) => s.kind === 'location')!
+    expect(a.leftAtSec).toBeCloseTo(first.reachedAtSec, 6)
+    expect(run.stages.filter((s) => s.kind === 'location' && s.reachedAtSec < a.leftAtSec)).toHaveLength(0)
+    expect(a.shareBefore).toBeGreaterThanOrEqual(config.balance.WIN_THRESHOLD)
+    expect(a.shareLost).toBeGreaterThan(0.02)
+  })
+
+  it('moves on only after the return: no second location is won while away', () => {
+    const a = run.offline!.absences[0]!
+    const second = run.stages.filter((s) => s.kind === 'location')[1]
+    expect(second).toBeDefined()
+    expect(second!.reachedAtSec).toBeGreaterThanOrEqual(a.leftAtSec + a.awaySeconds)
   })
 
   it('reports the share before and after the absence and the share it cost', () => {
@@ -311,6 +394,14 @@ describe('the report of an offline profile (AC 4, D22)', () => {
         const r = report(profile, result, seed)
         expect(r.verdict, `${profile.name} ${seed}`).toBe('pass')
         expect(r.offline!.regionComplete, `${profile.name} ${seed}`).not.toBeNull()
+        // A longAbsence that never reached its first win would pass with no absence at all.
+        if (profile.name === 'longAbsence') {
+          expect(result.offline!.absences, `${profile.name} ${seed}`).toHaveLength(1)
+          expect(result.offline!.absences[0]!.shareBefore, `${profile.name} ${seed}`).toBeGreaterThanOrEqual(
+            config.balance.WIN_THRESHOLD,
+          )
+          expect(result.offline!.shareLost, `${profile.name} ${seed}`).toBeGreaterThan(0.02)
+        }
       }
   })
 })

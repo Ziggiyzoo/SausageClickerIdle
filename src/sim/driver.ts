@@ -53,7 +53,9 @@ export const createDriver = (
   // `force`: a wait cut short to land on the due time may be a hair early through float rounding.
   const moveOnAt = (): number | null => {
     const state = live.state
-    return state.win === null || stayed || state.endOfSlice ? null : state.win.heldSince + moveOnDelay
+    return state.win === null || stayed || state.endOfSlice || departureHeld()
+      ? null
+      : state.win.heldSince + moveOnDelay
   }
   const pressMoveOn = (force = false) => {
     const due = moveOnAt()
@@ -72,6 +74,9 @@ export const createDriver = (
   }
 
   const absence = profile.absence
+  // A profile that leaves at its first win holds Move on until it has left: Move on clears the win, and share is 0 at the
+  // next location, so leaving after it would measure nothing. Reads `records`, declared below, only when called.
+  const departureHeld = (): boolean => absence?.atFirstWin === true && records.length === 0 && live.state.win !== null
   if (absence !== undefined) {
     if (!Number.isFinite(absence.awaySeconds) || absence.awaySeconds <= 0)
       throw new Error(
@@ -81,6 +86,8 @@ export const createDriver = (
       throw new Error(
         `profile ${profile.name}: a session needs a finite length of 0 or more (got ${absence.sessionSeconds})`,
       )
+    if (absence.atFirstWin === true && absence.repeat)
+      throw new Error(`profile ${profile.name}: an absence at the first win happens once, so it cannot repeat`)
     if (absence.repeat && absence.sessionSeconds <= 0)
       throw new Error(`profile ${profile.name}: an absence that repeats needs a session above 0, or it never ends`)
   }
@@ -115,7 +122,13 @@ export const createDriver = (
   }
 
   const nextAbsenceAt = (): number =>
-    absence === undefined || (records.length > 0 && !absence.repeat) ? Infinity : sessionStart + absence.sessionSeconds
+    absence === undefined || (records.length > 0 && !absence.repeat)
+      ? Infinity
+      : absence.atFirstWin === true
+        ? departureHeld()
+          ? live.state.time
+          : Infinity
+        : sessionStart + absence.sessionSeconds
   const absenceDue = (): boolean => live.state.time >= nextAbsenceAt()
 
   // A settle that wins a location breaks A-1 (nothing is won while away), and no later check would see it.
@@ -194,6 +207,7 @@ export const createDriver = (
       }
       recorder.drain()
       left -= part
+      if (departureHeld()) break
       // A win that a counter's click made between slices is pressed at once, not after the hop.
       if (left > 0) pressMoveOn()
     }

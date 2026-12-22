@@ -919,11 +919,12 @@ Recorded 2026-12-16, from the owner.
 ## Deferred from: Story 6.6 (2026-12-22)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
-  summary: Keeping the session and away lengths of `mixed` (20 min, 8 h, repeated), `longAbsence` (30 min, 3 days) and `baseline`'s Night Shift pattern (1 h, 12 h) as they are is answered (owner, 2026-12-22, all recommended); what remains is the balance question below, and which departure time `longAbsence` should be judged at (#64 item 8, unanswered). At the shipped price none buys a Night Shift level in region 1 (payback 98,526 to 150,000 s of a cycle against under 40,000 s for an item); whether a level should be reachable in Phase 1 is a balance decision for the owner.
+  summary: Keeping the session and away lengths of `mixed` (20 min, 8 h, repeated), `longAbsence` (3 days away) and `baseline`'s Night Shift pattern (1 h, 12 h) as they are is answered (owner, 2026-12-22, all recommended); what remains is the balance question below, and the `longAbsence` departure time, which is answered (owner, 2026-12-22): it leaves at the first win (`atFirstWin`), so its placeholder session length no longer exists. At the shipped price none buys a Night Shift level in region 1 (payback 98,526 to 150,000 s of a cycle against under 40,000 s for an item); whether a level should be reachable in Phase 1 is a balance decision for the owner.
   evidence: Story 6.6 nightly run; the report-only profiles have no pass range (D22).
+  note (not a closure; this entry stays open for the balance question): the `longAbsence` departure part is answered and built, the `fix/long-absence-departure` PR makes it leave at the first win, where share is about 0.95 and the absence costs about 0.03 (`src/sim/offline-profiles.test.ts`); the Night Shift balance question stays open.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
-  summary: `mixed` finishes region 1 in about 2,100 s of play (against about 3,860 s for `active`) because one 8 hour absence credits far more than the play before it (the first, after 20 minutes of play, pays about 84 million Cash and the x2 about 54 million). No target judges it (D22); if the owner reads this as too generous, OFFLINE_RATE, OFFLINE_CAP_HOURS, BEFORE_YOU_GO_* and MINIGAME_REWARD_CAP are the levers.
+  summary: `mixed` finishes region 1 in about 2,100 s of play (against about 3,860 s for `active`) because one 8 hour absence credits far more than the play before it (the first, after 20 minutes of play, pays about 84 million Cash and the x2 about 54 million). No target judges it (D22); if the owner reads this as too generous (`longAbsence` shows it too: on return location 1.2 is won at the return instant with zero duration from the credited Cash and x2 alone, which is this generosity, not the departure rule), OFFLINE_RATE, OFFLINE_CAP_HOURS, BEFORE_YOU_GO_* and MINIGAME_REWARD_CAP are the levers.
   evidence: `npm run sim:nightly` seeds 1 to 5.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
@@ -961,3 +962,14 @@ Recorded 2026-12-16, from the owner.
   summary: `derive` checks the boost fraction only when its memo misses, and a pre-6.4 save whose `beforeYouGo` is undefined (not null) reaches it as a `TypeError`, not a `StateError`. The loader must treat a missing `beforeYouGo` as no boost; add it to the Story 7.2 `normalizeLoaded` entry above.
   evidence: Post-epic 6 review finding 12; `derive.ts` fraction check.
   owner: story 7.2
+
+## Deferred from: fix/long-absence-departure (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-long-absence-departure.md`
+  summary: If `endTime` or the 14 day cap is reached before the first win, a `longAbsence` run passes with no absence and no fault (`src/sim/run.ts`, near the cap check). Only nightly seeds 1 to 5 are guarded, by test; a changed economy or other seeds are not.
+  evidence: Review of the fix PR, finding 10.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-long-absence-departure.md`
+  summary: Mutants of the `longAbsence` run (never departs, the records guard dropped, departure one second late, the hold kept after the absence) end in a vitest timeout in the shared full-run `beforeAll`, not an assertion failure. A bounded-run test now fails cleanly for "never departs"; the others stay as timeouts.
+  evidence: Review of the fix PR, question 3.
+  owner: unassigned
