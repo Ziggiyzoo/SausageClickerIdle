@@ -435,7 +435,7 @@ describe('overrides', () => {
   })
 })
 
-describe('signature items and SIG_* bounds (retro F14)', () => {
+describe('signature items and SIG_* bounds', () => {
   const SIGNATURE_IDS = ['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn']
 
   it('the fixture has every signature item', () => {
@@ -472,8 +472,8 @@ describe('signature items and SIG_* bounds (retro F14)', () => {
   })
 })
 
-// Epic 5 retro F10 and F13: bounds the shipped data never hits, so only a test sees them.
-describe('Franchise cost, dividend price and reserved purchase keys (Epic 5 retro, action item 3)', () => {
+// Bounds the shipped data never hits, so only a test sees them.
+describe('Franchise cost, dividend price and reserved purchase keys', () => {
   const franchiseWith = (id: string, patch: object) => {
     const c = tinyConfig()
     c.franchise = c.franchise.map((f) => (f.id === id ? { ...f, ...patch } : f))
@@ -527,6 +527,14 @@ describe('Franchise cost, dividend price and reserved purchase keys (Epic 5 retr
     const e = failure(c)
     expect(e.path).toBe(`items.${c.items.length - 1}.id`)
     expect(e.detail).toContain('reserved')
+  })
+
+  // Trap: the reserved-id lookup must not see Object.prototype names, or `constructor` would be refused.
+  it.each(['constructor', 'to-string'])('accepts the item id "%s", which is not reserved', (name) => {
+    const c = tinyConfig()
+    c.items.push({ id: name, name: 'Plain', baseCost: 50, baseOutput: 1 })
+    c.regions[0]!.itemIds = [...c.regions[0]!.itemIds, name]
+    expect(() => createCore(c)).not.toThrow()
   })
 })
 

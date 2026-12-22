@@ -15,7 +15,7 @@ const openUnit = v.pipe(num, v.gtValue(0), v.ltValue(1))
 // Grill Master is bought through the item purchase action under this id, so no item may take it.
 export const GRILL_MASTER_ID = 'grill-master'
 // The balance harness counts dividend and Franchise purchases under these keys, beside item ids, so no item may
-// take them (Epic 5 retro F13).
+// take them.
 export const DIVIDEND_PURCHASE_KEY = 'dividend'
 export const FRANCHISE_PURCHASE_KEY = 'franchise'
 const RESERVED_ITEM_IDS: Readonly<Record<string, string>> = {
@@ -179,7 +179,6 @@ const FranchiseSchema = v.strictObject({
   name: v.string(),
   maxLevel: count,
   baseCost: positive,
-  // Under 1 a later level would cost less than an earlier one.
   costGrowth: v.pipe(num, v.minValue(1)),
   effect: num,
 })

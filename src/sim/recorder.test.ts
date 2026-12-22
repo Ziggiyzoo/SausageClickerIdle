@@ -209,3 +209,14 @@ describe('recorder dividend stage (Story 5.2, D21)', () => {
     expect(v).toBeCloseTo((a.div + b.div) / (a.total + b.total), 12)
   })
 })
+
+describe('recorder purchase counts', () => {
+  it('counts an item whose id is an Object.prototype name as its own, from 1', () => {
+    const rec = createRecorder(core, { state: playing({}) }, ctx, 0)
+    rec.notePurchase('constructor')
+    rec.notePurchase('constructor')
+    expect(Object.hasOwn(rec.purchases, 'constructor')).toBe(true)
+    expect(rec.purchases['constructor']).toBe(2)
+    expect(rec.formulas().items.count).toBe(2)
+  })
+})

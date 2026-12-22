@@ -67,7 +67,7 @@ describe('compareReports', () => {
     expect(text).toContain('| active | 1 | Franchise levels bought | 0 | 3 | +3 |')
   })
 
-  // Epic 5 retro F4b: the total alone showed +0 for a Handbook level swapped for a Float level.
+  // The total alone showed +0 for a Handbook level swapped for a Float level.
   it('shows the Franchise level of each upgrade, so a swap between two shows', () => {
     const a = make('active', 1)
     const withLevels = (franchise: Record<string, number>): Report => ({ ...a, stats: { ...a.stats, franchise } })
@@ -75,6 +75,34 @@ describe('compareReports', () => {
     expect(text).toContain('| active | 1 | Franchise levels bought | 1 | 1 | 0 |')
     expect(text).toContain('| active | 1 | Franchise level of franchise-handbook | 1 | 0 | -1 |')
     expect(text).toContain('| active | 1 | Franchise level of float-in-the-till | 0 | 1 | +1 |')
+  })
+
+  it('shows n/a, not a phantom 0 -> 1, for the old side of a report from before the field existed', () => {
+    const a = make('active', 1)
+    const oldStats: Record<string, unknown> = { ...a.stats }
+    delete oldStats.franchise
+    const old = { ...a, stats: oldStats } as unknown as Report
+    const text = compareReports([old], [{ ...a, stats: { ...a.stats, franchise: { 'float-in-the-till': 1 } } }])
+    expect(text).toContain('| active | 1 | Franchise level of float-in-the-till | n/a | 1 | n/a |')
+    expect(text).toContain('| active | 1 | Franchise levels bought | n/a | 1 | n/a |')
+  })
+
+  it('counts only numeric levels: a non-number entry adds nothing and gets no row', () => {
+    const a = make('active', 1)
+    const odd = { ...a, stats: { ...a.stats, franchise: { a: 'x', b: 2 } } } as unknown as Report
+    const text = compareReports([odd], [odd])
+    expect(text).toContain('| active | 1 | Franchise levels bought | 2 | 2 | 0 |')
+    expect(text).toContain('Franchise level of b |')
+    expect(text).not.toContain('Franchise level of a |')
+  })
+
+  it('lists the per-upgrade rows in id order', () => {
+    const a = make('active', 1)
+    const withLevels = (franchise: Record<string, number>): Report => ({ ...a, stats: { ...a.stats, franchise } })
+    const text = compareReports([withLevels({ zed: 1, alpha: 1 })], [withLevels({ mid: 1 })])
+    const order = ['alpha', 'mid', 'zed'].map((id) => text.indexOf(`Franchise level of ${id} |`))
+    expect(order.every((i) => i >= 0)).toBe(true)
+    expect(order).toEqual([...order].sort((x, y) => x - y))
   })
 
   it('lists no per-upgrade Franchise row when neither report bought one', () => {

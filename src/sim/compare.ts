@@ -134,7 +134,6 @@ const metrics = (a: Report, b: Report): string[] => {
   numeric('end Shares held', endShares(a, 'shares'), endShares(b, 'shares'))
   numeric('end Shares earned', endShares(a, 'sharesEarned'), endShares(b, 'sharesEarned'))
   numeric('Franchise levels bought', franchiseLevels(a), franchiseLevels(b))
-  // The total alone hides one upgrade traded for another.
   const byIdA = franchiseById(a)
   const byIdB = franchiseById(b)
   const levelOf = (by: Record<string, number> | null, id: string): number | null =>
