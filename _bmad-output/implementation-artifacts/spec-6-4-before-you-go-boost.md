@@ -3,7 +3,7 @@ title: 'Story 6.4: Before-you-go boost'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: 'c68c2dd744ac3373d7c9f5722ece6d73f1c7f13d'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 1
 context: []
