@@ -3,7 +3,7 @@ title: 'Story 7.3: Migration chain and fixtures'
 type: 'feature'
 created: '2026-12-22'
 baseline_commit: 'ea62de6fee880c4b2716c3049482995fa251f733'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
