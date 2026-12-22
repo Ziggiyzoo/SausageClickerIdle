@@ -1,4 +1,43 @@
 
+## Deferred from: Story 6.1 (2026-12-22)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-6-1-offline-settle-in-closed-form.md`
+  summary: `settleOffline` derives with an empty entitlement set, like `step` and `checkWin`. When an entitlement changes income, the offline rate or the cap, the settle must take the live set.
+  evidence: Raised by the Story 6.1 review; no entitlement affects those figures yet.
+  owner: story 6.5
+- source_spec: same
+  summary: `summary.shareBefore` is measured without a running rival event (so `shareAfter <= shareBefore` holds for any event), which can differ from the share the player last saw. The welcome-back screen should show it as "before you left" knowing that.
+  evidence: Raised by the Story 6.1 review; owner-to-confirm 2 in the spec.
+  owner: story 6.3
+- source_spec: same
+  summary: `settleOffline` is not idempotent for an interval: settling the same absence twice credits it twice. The wake-up and load paths must call it once per absence and advance `highWater`.
+  evidence: Raised by the Story 6.1 review; the clock guard and wake-up are Story 6.2, the save load is Story 7.2.
+  owner: story 6.2
+- source_spec: same
+  summary: The save load (Story 7.2) must also settle each absence once and advance `highWater`; this is the second owner of the settle-once entry above.
+  evidence: Raised by the Story 6.1 review (finding 10).
+  owner: story 7.2
+- source_spec: same
+  summary: The settle shifts `arrivedAt` and `win.heldSince` back while `time` stays put, but the sim reads both as real timestamps: `src/sim/driver.ts` line 52 (`heldSince + moveOnDelay`, so the bot moves on early after a settle) and `src/sim/recorder.ts` around lines 134, 177-178 and 184 (`windowStart`, `reachedAtSec`, `durationSec` skew). The `mixed` and `longAbsence` profiles must account for the shifts (an offline-held offset or clamping).
+  evidence: Raised by the Story 6.1 review (finding 1); no profile calls the settle until Story 6.6.
+  owner: story 6.6
+- source_spec: same
+  summary: `settleOffline` ignores `pending` when working out a `yours` event's time left, so an event that ended inside `pending` time is credited at its multiplier for too long. Either state it in the architecture 8.1 "As built" paragraph or have the wake-up drain `pending` first.
+  evidence: Raised by the Story 6.1 review (finding 9, question 4); the spec rejected the branch as `step` drains `pending` first.
+  owner: story 7.2
+- source_spec: same
+  summary: The settle drops a running rival event without raising an `eventEnd` on the outbox, so a banner built from the outbox would not clear. Decide in the wake-up whether the UI reads `state.activeEvent` or the outbox.
+  evidence: Raised by the Story 6.1 review (question 3); the architecture says an event is dropped, never saved, and no event runs offline.
+  owner: story 6.2
+- source_spec: same
+  summary: `src/sim/offline-benchmark.test.ts` cannot tell a closed form from a per-second loop (a looped cash mutant passed), and its second test calls the capped 8 h path 200 times inside 1 s, a possible CI flake. Assert derive and add call counts equal for 8 h and a month, or drop the second test.
+  evidence: Raised by the Story 6.1 review (finding 11).
+  owner: story 6.6
+- source_spec: same
+  summary: The equivalence test runs `reference.step` with no boundaries, so Cash and Shares reduce to rate x seconds on both sides. A property varying event multiplier, `endsAt` and absence would cover the segment arithmetic; there is no test for `endOfSlice: true`, a zero cap (`OFFLINE_CAP_HOURS` 0), or `heldSince` after the cap bites past the clamp.
+  evidence: Raised by the Story 6.1 review (finding 12); TEA test-review follow-up.
+  owner: story 6.6
+
 ## Deferred from: code review of spec-1-1-project-scaffold (2026-12-12)
 
 - Resolved: the `AGENTS.md` Project commands row no longer mentions a database.
@@ -631,6 +670,7 @@ Recorded 2026-12-16, from the owner.
   summary: Epic 6's `settleOffline` is a closed-form path separate from `step`; it must credit Shares (and `sharesEarned`) from `Derived.sharesPerSecond` as it credits Cash, or offline play earns Cash and no Shares.
   evidence: Raised by the Story 5.3 review. Nothing in `core` stops it; the architecture (offline settle, step 2) already says Shares accrue from the conquered locations' yield.
   owner: story 6.1
+  resolved: closed by Story 6.1: `settleOffline` credits `shares` and `sharesEarned` by `Derived.sharesPerSecond` x `offlineRate` x credited seconds, as it credits Cash (tests in `src/core/offline/settle.test.ts`).
 - source_spec: same
   summary: A stored record's `region` that is not a whole number from 0 up, or a bonus huge enough to overflow the rate, is not refused by `derive`.
   evidence: Raised by the Story 5.3 review. Only the loader sees a corrupt save; covered by the loader entry above (add the region check, a finite-rate check, an upper bound of `SHARES_DOMINANCE_MAX` on the bonus, and a refusal of duplicate (region, location) records, which `derive` would pay twice, there).

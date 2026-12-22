@@ -82,7 +82,7 @@ export type GameState = {
   readonly clickTokenAt: number
   // The location being played, as 0-based indexes into config.regions and its locations, and the
   // simulation time of arrival. The rival's curve runs from `arrivedAt` (core.rival); Move on
-  // sets `location` and `arrivedAt`, and Epic 6 moves `arrivedAt` back to credit the rival's offline time.
+  // sets `location` and `arrivedAt`, and `core.settleOffline` moves `arrivedAt` back to credit the rival's offline time.
   readonly region: number
   readonly location: number
   readonly arrivedAt: number
@@ -173,5 +173,9 @@ export type Derived = {
   readonly eventDurationMultiplier: number
   readonly eventImpactMultiplier: number
   readonly counterStrength: number
+  // What `settleOffline` earns at and up to (architecture 8.1). Constant per config today; the permanent tree,
+  // Night Shift, the before-you-go boost and the twist fold into these two, so the settle never reads config itself.
+  readonly offlineRate: number
+  readonly offlineCapSeconds: number
   readonly itemCosts: Readonly<Record<string, Big>>
 }

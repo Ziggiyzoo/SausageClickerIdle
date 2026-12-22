@@ -54,7 +54,7 @@ export const createRival = (config: GameConfig, derive: (state: GameState, ctx: 
   }
 
   // Rival seconds since arriving. Derived from state.time so step needs no accumulator and any dt is
-  // exact; Epic 6 moves `arrivedAt` back to credit the rival's offline time.
+  // exact; `core.settleOffline` moves `arrivedAt` back to credit the rival's offline time.
   const income = (state: GameState): Big => {
     if (!Number.isFinite(state.time) || !Number.isFinite(state.arrivedAt))
       throw new StateError('rival time needs a finite time and arrival time')

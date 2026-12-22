@@ -11,6 +11,8 @@ import { createShares } from './shares.ts'
 import { createSignatures } from './signature.ts'
 import type { Derived, DeriveContext, GameState } from './types.ts'
 
+const SECONDS_PER_HOUR = 3600
+
 // Values other systems fold into derived figures. `counterStrength` is a multiplier for the state,
 // neutral 1; `createCore` supplies Sharper Tongs through it (Story 4.6's hook). It is memoised with
 // the rest, so whatever it reads must bump the revision (a Franchise purchase does).
@@ -125,6 +127,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       eventDurationMultiplier: sig.eventDurationMultiplier,
       eventImpactMultiplier: sig.eventImpactMultiplier,
       counterStrength: config.balance.COUNTER_STRENGTH_BASE * sig.counterStrength * hook,
+      offlineRate: config.balance.OFFLINE_RATE,
+      offlineCapSeconds: config.balance.OFFLINE_CAP_HOURS * SECONDS_PER_HOUR,
       itemCosts,
     })
     cache.set(ctx.entitlements, {
