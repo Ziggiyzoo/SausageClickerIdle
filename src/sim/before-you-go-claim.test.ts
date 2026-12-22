@@ -23,6 +23,13 @@ describe('the harness boost', () => {
     expect(core.bands.fractionOf(PROFILES.active!.beforeYouGoBand)).toBeGreaterThan(0)
   })
 
+  it('claims through the shipped active profile, so a shipped run exercises it', () => {
+    const run = runOne(core, PROFILES.active!, 1, { endTime: 120 })
+    expect(run.fault).toBeNull()
+    expect(run.beforeYouGoClaims).toBe(1)
+    expect(run.finalState.beforeYouGo!.band).toBe('good')
+  })
+
   it('claims once when the run ends, and the next absence earns more for it', () => {
     const run = runOne(core, leaving, 1, { endTime: 300 })
     expect(run.fault).toBeNull()

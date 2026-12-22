@@ -199,6 +199,51 @@ describe('the next settle (AC 3)', () => {
     )
   })
 
+  describe('with a running event on your income', () => {
+    // The event segment is clipped to each figure's own credited seconds, so the plain and boosted ends differ.
+    const eventOf = (endsAt: number) => ({
+      id: 'rain-shower',
+      target: 'yours' as const,
+      multiplier: 0.5,
+      counterFactor: 0.15,
+      counter: ZERO,
+      startedAt: 390,
+      endsAt,
+    })
+    const running = (endsAt: number, patch: Partial<GameState> = {}): GameState =>
+      deepFreeze({ ...playing(patch), activeEvent: eventOf(endsAt) })
+    const incomeOf = (state: GameState) =>
+      toNumber(core.derive(deepFreeze({ ...state, activeEvent: null }), { entitlements: new Set() }).incomePerSecond)
+    const strength = MINIGAME_REWARD_CAP
+    const boostedRate = OFFLINE_RATE + BEFORE_YOU_GO_RATE * strength
+    const boostedCap = (OFFLINE_CAP_HOURS + BEFORE_YOU_GO_CAP_HOURS * strength) * HOUR
+
+    it('credits the event inside a short absence and adds exactly the rate gain', () => {
+      const base = running(430)
+      const lifted = core.settleOffline(boost(base, 'perfect').state, 100)
+      const per = incomeOf(base)
+      const effective = 30 * 0.5 + 70
+      expect(toNumber(lifted.summary.cashEarned)).toBeCloseTo(per * boostedRate * effective, 6)
+      expect(toNumber(lifted.summary.boostCashEarned)).toBeCloseTo(per * (boostedRate - OFFLINE_RATE) * effective, 6)
+    })
+
+    it('adds the cap gain when the event ends between the plain and the boosted cap', () => {
+      const base = running(400 + 9 * HOUR)
+      const away = 20 * HOUR
+      const lifted = core.settleOffline(boost(base, 'perfect').state, away)
+      const plain = core.settleOffline(base, away)
+      const per = incomeOf(base)
+      const boostedEffective = 9 * HOUR * 0.5 + (boostedCap - 9 * HOUR)
+      const plainEffective = OFFLINE_CAP_HOURS * HOUR * 0.5
+      expect(toNumber(lifted.summary.cashEarned)).toBeCloseTo(per * boostedRate * boostedEffective, 3)
+      expect(toNumber(plain.summary.cashEarned)).toBeCloseTo(per * OFFLINE_RATE * plainEffective, 3)
+      expect(toNumber(lifted.summary.boostCashEarned)).toBeCloseTo(
+        toNumber(lifted.summary.cashEarned) - toNumber(plain.summary.cashEarned),
+        3,
+      )
+    })
+  })
+
   it('leaves the boost pending for an absence that credits less than the welcome-back minimum', () => {
     const state = boosted('perfect')
     const brief = core.settleOffline(state, WELCOME_BACK_MIN_SECONDS - 1)
@@ -340,6 +385,7 @@ describe('saving and loading a pending boost', () => {
     ["a fraction that is not the band's", { band: 'good', fraction: 5 }],
     ['a non-finite fraction', { band: 'good', fraction: Number.NaN }],
     ['an empty object', {}],
+    ['a save with no such field', undefined],
     ['a non-object', 'good'],
     ['an array', ['good', 0.8]],
   ])('drops a boost with %s', (_name, bad) => {
