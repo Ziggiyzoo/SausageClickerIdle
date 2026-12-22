@@ -55,9 +55,10 @@ describe('the current fixture is a real run, not a stub (AC 3)', () => {
     expect(state.rng).not.toEqual(core.initialState(state.seed).rng)
   })
 
-  // A field that is null or empty is a field whose shape nothing compares, so none may be.
-  it('has no field that is null or empty, so every nested shape is in it', () => {
-    expect(unsetFields(payload)).toEqual([])
+  // A field that is null or empty is a field whose shape nothing compares, so none may be, bar the one a real run cannot
+  // fill: no handler owns a saved boundary kind yet (the reader refuses one), so a boundary has its own test below.
+  it('has no field that is null or empty, so every nested shape is in it, bar boundaries', () => {
+    expect(unsetFields(payload)).toEqual(['boundaries'])
   })
 
   it('is what the recipe in sim/save-fixture.ts makes, up to the values play can change', () => {
@@ -102,7 +103,7 @@ describe('a payload shape change needs a migration and a new fixture (AC 4)', ()
     }
   })
 
-  it.each(['win', 'conquered', 'beforeYouGo', 'boundaries'])('fails for a key renamed inside %s', (field) => {
+  it.each(['win', 'conquered', 'beforeYouGo'])('fails for a key renamed inside %s', (field) => {
     const changed = clone(committed())
     const record = nested(changed, field)
     const [key] = Object.keys(record)
@@ -111,10 +112,27 @@ describe('a payload shape change needs a migration and a new fixture (AC 4)', ()
     expect(sameShape(fixtureShape(), shapeOf(changed))).toBe(false)
   })
 
-  it.each(['win', 'conquered', 'beforeYouGo', 'boundaries'])('fails for a key added inside %s', (field) => {
+  it.each(['win', 'conquered', 'beforeYouGo'])('fails for a key added inside %s', (field) => {
     const changed = clone(committed())
     nested(changed, field).extra = 0
     expect(sameShape(fixtureShape(), shapeOf(changed))).toBe(false)
+  })
+
+  it('saves a boundary as exactly its time and kind (no real run holds one yet)', () => {
+    const withHandler = createCore(config, { 'fixture-kind': (state) => state })
+    const state = withHandler.initialState(1)
+    const saved = serializeState({ ...state, boundaries: [{ at: 5, kind: 'fixture-kind' }] })
+    expect(saved.boundaries).toEqual([{ at: 5, kind: 'fixture-kind' }])
+    expect(Object.keys(saved.boundaries[0]!).sort()).toEqual(['at', 'kind'])
+    const text = withHandler.save.encode(
+      { ...state, boundaries: [{ at: 5, kind: 'fixture-kind' }] },
+      {
+        gameVersion: '0.0.0',
+        savedAt: 1,
+        highWater: 1,
+      },
+    )
+    expect(withHandler.save.decode(text).state.boundaries).toEqual([{ at: 5, kind: 'fixture-kind' }])
   })
 
   it('fails for a level retyped inside dividendLevels or franchiseLevels', () => {
