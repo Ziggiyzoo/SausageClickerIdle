@@ -5,10 +5,14 @@ import type { BandId } from '../core/index.ts'
 // owner accepted on 2026-12-22. A session counts game seconds, so absences never lengthen a run's window. Without `repeat` the
 // player leaves once; with it, after every return. A repeating profile needs a session above 0, or it would leave forever
 // without the clock moving.
+// `atFirstWin` replaces the session with a trigger: the player leaves once, the moment the first location's win is held and
+// before Move on, because share is only worth measuring once it is high (owner decision 2026-12-22: a run that leaves at 30
+// minutes holds about 0.007). It is a single departure, so it excludes `repeat`; `sessionSeconds` is not read.
 export type Absence = {
   readonly sessionSeconds: number
   readonly awaySeconds: number
   readonly repeat: boolean
+  readonly atFirstWin?: boolean
 }
 
 // Play styles the bot imitates (architecture 13.4).
@@ -63,7 +67,7 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
     moveOnDelaySeconds: 0,
     miniGameBand: 'good',
     beforeYouGoBand: 'good',
-    absence: { sessionSeconds: 30 * SECONDS_PER_MINUTE, awaySeconds: 72 * SECONDS_PER_HOUR, repeat: false },
+    absence: { sessionSeconds: 0, awaySeconds: 72 * SECONDS_PER_HOUR, repeat: false, atFirstWin: true },
   },
   // `active` with no targets today. It is for later regions: no later location exists yet, so
   // the milestone-1000-reachable row (on idle and active) is not-yet-available.
