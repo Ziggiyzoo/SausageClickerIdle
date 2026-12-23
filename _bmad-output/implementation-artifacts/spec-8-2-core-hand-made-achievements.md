@@ -3,7 +3,7 @@ title: 'Story 8.2: Core hand-made achievements'
 type: 'feature'
 created: '2026-12-23'
 baseline_commit: '9f76ccbfa47014c1c1f98bb9a8ceec8e1a959080'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
