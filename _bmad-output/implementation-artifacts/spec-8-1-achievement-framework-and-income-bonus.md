@@ -3,7 +3,7 @@ title: 'Story 8.1: Achievement framework and income bonus'
 type: 'feature'
 created: '2026-12-23'
 baseline_commit: 'd5130671bb49ecc6ebf6ef8aa512641c22148078'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
