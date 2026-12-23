@@ -614,6 +614,10 @@ describe('sim cli compare', () => {
 })
 
 describe('--auto-counter (Story 8.5)', () => {
+  it('is in the usage text', () => {
+    expect(main(['nonsense']).stderr).toContain('[--auto-counter]')
+  })
+
   const optionsSeen = (argv: string[]): (boolean | undefined)[] => {
     const seen: (boolean | undefined)[] = []
     const runner: typeof runOne = (core, profile, seed, options) => {
@@ -635,7 +639,9 @@ describe('--auto-counter (Story 8.5)', () => {
       main(['run', '--profile', 'idle', '--seeds', '1', ...argv, '--out', out, ...SHORT], WINDOW)
       return (JSON.parse(readFileSync(out, 'utf8')) as Report[]).map((r) => r.meta)
     }
-    expect(metaOf(['--auto-counter']).every((m) => (m as { autoCounter?: boolean }).autoCounter === true)).toBe(true)
+    const marked = metaOf(['--auto-counter'])
+    expect(marked.length).toBeGreaterThan(0)
+    expect(marked.every((m) => (m as { autoCounter?: boolean }).autoCounter === true)).toBe(true)
     expect(metaOf([]).some((m) => 'autoCounter' in m)).toBe(false)
   })
 })

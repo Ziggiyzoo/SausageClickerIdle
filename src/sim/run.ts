@@ -1,5 +1,6 @@
 import { ZERO, add, decodeBig, encodeBig, gte, isFinite, sub, toNumber } from '../core/big/index.ts'
 import { restoreRng } from '../core/index.ts'
+import { deepFreeze } from '../core/state/freeze.ts'
 import type { Conquered, Core, GameState } from '../core/index.ts'
 import { createDriver } from './driver.ts'
 import type { Driver } from './driver.ts'
@@ -124,9 +125,9 @@ export type RunOptions = {
   // A state to start from instead of a new game (a test that begins just after an absence). The game is open, and
   // the seed argument then only labels the run: the streams are the state's own.
   readonly start?: GameState
-  // Start with Not Today, Chippy held, so the auto-counter runs from the first event (Story 8.5, owner decision OD7). The
-  // achievement needs 50 countered events, which Phase 1 does not reach at the placeholder EVENT_INTERVAL, so this is test
-  // setup. The unlock is the real one: it also adds the achievement's 1% income bonus.
+  // Start with Not Today, Chippy held, so the auto-counter runs from the first event (Story 8.5, owner decision OD7).
+  // The achievement needs 50 countered events, which Phase 1 does not reach at the placeholder EVENT_INTERVAL, so this
+  // is test setup. The unlock is the real one: it also adds the achievement's 1% income bonus.
   readonly autoCounter?: boolean
 }
 
@@ -299,10 +300,13 @@ const offlineStats = (
 
 const withAutoCounter = (core: Core, state: GameState): GameState => {
   const ids = core.config.achievements.filter((a) => a.unlock === 'auto-counter').map((a) => a.id)
+  // A report marked autoCounter must come from a run that had it.
+  if (ids.length === 0)
+    throw new Error('--auto-counter needs an achievement that unlocks the auto-counter in the config')
   const fresh = ids.filter((id) => !state.achievements.includes(id))
   return fresh.length === 0
     ? state
-    : { ...state, achievements: [...state.achievements, ...fresh], revision: state.revision + 1 }
+    : deepFreeze({ ...state, achievements: [...state.achievements, ...fresh], revision: state.revision + 1 })
 }
 
 export const runOne = (core: Core, profile: Profile, seed: number, options: RunOptions = {}): RunResult => {

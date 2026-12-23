@@ -20,6 +20,38 @@ describe('the sim option that unlocks the auto-counter from the start', () => {
   })
 })
 
+describe('the auto-counter counters events in a harness run', () => {
+  // A mutant that stops the auto-counter running leaves the targets passing (its only other effect, the 1% bonus, is
+  // small), so the events countered are compared: the same player clicks, and the option adds countered events on top.
+  it('counters more events with the option than without, on the same clicks', () => {
+    let on = 0
+    let off = 0
+    for (const seed of SEEDS) {
+      const a = runOne(core, PROFILES.active!, seed, { autoCounter: true })
+      const b = runOne(core, PROFILES.active!, seed, {})
+      on += a.finalState.eventsCountered
+      off += b.finalState.eventsCountered
+      // The unlock's bonus shifts timings, so a click or so may land on either side of the run's end.
+      expect(Math.abs(a.finalState.clicks - b.finalState.clicks)).toBeLessThanOrEqual(2)
+    }
+    expect(on).toBeGreaterThan(off)
+  }, 120_000)
+})
+
+describe('the option needs a config that has an auto-counter achievement', () => {
+  it('stops with an error when none unlocks it, instead of marking the report', () => {
+    const bare = createCore({ ...config, achievements: config.achievements.filter((a) => a.unlock !== 'auto-counter') })
+    expect(() => runOne(bare, PROFILES.idle!, 1, { endTime: 10, autoCounter: true })).toThrow(/auto-counter/)
+  })
+
+  it('freezes the state it starts from, even when the start is already attentive', () => {
+    const open = core.apply(core.initialState(1), { type: 'setAttention', on: true })
+    const out = runOne(core, PROFILES.idle!, 1, { endTime: 0, autoCounter: true, start: open })
+    expect(Object.isFrozen(out.finalState)).toBe(true)
+    expect(Object.isFrozen(out.finalState.achievements)).toBe(true)
+  })
+})
+
 describe.each(['active', 'baseline'])('the %s profile with the auto-counter unlocked', (name) => {
   it.each(SEEDS)(
     'passes every target on seed %i',

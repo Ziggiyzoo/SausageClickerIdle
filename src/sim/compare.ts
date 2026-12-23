@@ -163,6 +163,8 @@ const metrics = (a: Report, b: Report): string[] => {
     lines.push(row([a.meta.profile, a.meta.seed, name, String(x), String(y), how]))
   if (a.meta.configHash !== b.meta.configHash) label2('config hash', a.meta.configHash, b.meta.configHash, 'changed')
   if (a.meta.phaseExit !== b.meta.phaseExit) label2('phase exit', a.meta.phaseExit, b.meta.phaseExit, 'changed')
+  if ((a.meta.autoCounter ?? false) !== (b.meta.autoCounter ?? false))
+    label2('auto-counter', a.meta.autoCounter ?? false, b.meta.autoCounter ?? false, 'changed')
   const numeric = (name: string, x: number | null, y: number | null) =>
     lines.push(row([a.meta.profile, a.meta.seed, name, num(x), num(y), change(x, y)]))
   if (a.meta.maxSimDays !== b.meta.maxSimDays)
