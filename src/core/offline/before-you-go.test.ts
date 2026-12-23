@@ -264,7 +264,10 @@ describe('the next settle (AC 3)', () => {
     // minimum, with and without a boost-lifted cap); the schema now refuses them (config.test.ts).
     for (const BEFORE_YOU_GO_CAP_HOURS of [0, 120 / HOUR]) {
       expect(() =>
-        createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 30 / HOUR, BEFORE_YOU_GO_CAP_HOURS } }),
+        createCore({
+          ...config,
+          balance: { ...config.balance, OFFLINE_CAP_HOURS: 30 / HOUR, BEFORE_YOU_GO_CAP_HOURS },
+        }),
       ).toThrow(ConfigError)
     }
   })

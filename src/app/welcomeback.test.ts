@@ -48,7 +48,9 @@ describe('the welcome-back record in the runtime snapshot (AC 1)', () => {
 
   it('cannot be set up with a cap that clips every absence under the minimum', () => {
     // Owner decision Q8 (2026-12-23): the schema refuses a 36 s cap under the 60 s minimum (config.test.ts).
-    expect(() => createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0.01 } })).toThrow(ConfigError)
+    expect(() => createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0.01 } })).toThrow(
+      ConfigError,
+    )
   })
 })
 
