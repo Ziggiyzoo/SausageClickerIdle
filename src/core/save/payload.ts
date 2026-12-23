@@ -3,6 +3,8 @@ import { BigDecodeError, ZERO, add, decodeBig, fromNumber, gte, isFinite, mul, p
 import type { Big } from '../big/index.ts'
 import { FRANCHISE_IDS } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
+import { READERS } from '../achievements/counters.ts'
+import { crossedBy } from '../achievements/families.ts'
 import { STREAM_NAMES } from '../rng/index.ts'
 import type { RngSnapshot } from '../rng/index.ts'
 import { createDividends } from '../state/dividend.ts'
@@ -96,6 +98,7 @@ const issue = (path: string, message: string): never => {
 export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly string[]) => {
   const itemIds = new Set(config.items.map((i) => i.id))
   const achievementIds = new Set(config.achievements.map((a) => a.id))
+  const familyIds = new Set(config.families.map((f) => f.id))
   const franchiseIds = new Set<string>(Object.values(FRANCHISE_IDS))
   const franchiseById = new Map<string, GameConfig['franchise'][number]>(config.franchise.map((f) => [f.id, f]))
   const topLevel = createDividends(config).topLevel
@@ -119,6 +122,7 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
     cashEarned: bigText,
     highestIncome: bigText,
     achievements: v.pipe(v.array(v.pipe(v.string(), v.maxLength(64))), v.maxLength(achievementIds.size)),
+    familyCounts: keyed((k) => familyIds.has(k), whole),
     region: whole,
     location: whole,
     arrivedAt: seconds,
@@ -178,6 +182,15 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       if (!achievementIds.has(id)) issue('payload.achievements', 'an id is not an achievement of this game')
       if (unlocked.has(id)) issue('payload.achievements', 'an achievement is listed twice')
       unlocked.add(id)
+    }
+    // A count is what the saved counters have earned and no more: a save cannot be given the bonus of a threshold its
+    // counter has not reached. The counters are Big or whole, so the slack covers the one-ulp rounding of a written Big.
+    for (const family of config.families) {
+      const have = p.familyCounts[family.id] ?? 0
+      if (have === 0) continue
+      const value = mul(READERS[family.counter]({ ...p, conquered }), fromNumber(1 + SPENT_SLACK))
+      if (have > crossedBy(family, value))
+        issue('payload.familyCounts', `a count is above the thresholds its counter has reached (${family.id})`)
     }
     const dividendLevels: Record<string, number> = {}
     for (const [key, level] of Object.entries(p.dividendLevels)) {
@@ -249,6 +262,7 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       cashEarned: p.cashEarned,
       highestIncome: p.highestIncome,
       achievements: [...p.achievements],
+      familyCounts: { ...p.familyCounts },
       region: p.region,
       location: p.location,
       arrivedAt: p.arrivedAt,

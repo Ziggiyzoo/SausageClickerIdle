@@ -95,13 +95,13 @@ describe('migrations[1]: v1 payload to v2', () => {
 })
 
 describe('the v2 fields in the current payload', () => {
-  it('saves the four Story 8.1 fields and the one Story 8.3 field beside the old ones', () => {
+  it('saves the four Story 8.1 fields, the Story 8.3 field and the Story 8.4 field beside the old ones', () => {
     const saved = serializeState(played())
     expect(saved.achievements).toEqual(['b', 'a'])
     expect(saved.cashEarned).toBe(encodeBig(fromNumber(1234.5)))
     expect(saved.highestIncome).toBe(encodeBig(fromNumber(42)))
     expect(saved.customersServed).toBe(7)
-    expect(Object.keys(saved)).toHaveLength(Object.keys(v1Payload()).length + 5)
+    expect(Object.keys(saved)).toHaveLength(Object.keys(v1Payload()).length + 6)
   })
 
   it('persists achievements and counters through a save and a load', () => {

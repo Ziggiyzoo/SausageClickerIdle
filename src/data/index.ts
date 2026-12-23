@@ -1,5 +1,5 @@
 import type { GameConfig } from '../core/config/index.ts'
-import { achievements } from './achievements.ts'
+import { achievements, families } from './achievements.ts'
 import { balance } from './balance.ts'
 import { events } from './events.ts'
 import { franchise } from './franchise.ts'
@@ -23,4 +23,5 @@ export const config = {
   franchise,
   minigames,
   achievements,
+  families,
 } satisfies GameConfig

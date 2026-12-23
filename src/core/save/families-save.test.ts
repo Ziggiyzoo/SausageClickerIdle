@@ -184,12 +184,12 @@ describe('a save from before the families catches up once, on its first evaluati
     expect(quiet.state.familyCounts).toEqual({})
   })
 
-  it('catches up a counter of 1e200000 by logarithm without refusing the load', () => {
+  it('catches up a counter of 1e3000000001 by logarithm without refusing the load', () => {
     const huge = core.save.decode(
       v3Like((p) => {
-        p.cashEarned = encodeBig(fromString('1e200000'))
+        p.cashEarned = encodeBig(fromString('1e3000000001'))
       }),
     )
-    expect(huge.state.familyCounts.cash).toBe(Math.floor((200_000 - 6) / 3) + 1)
+    expect(huge.state.familyCounts.cash).toBe(999_999_999)
   })
 })

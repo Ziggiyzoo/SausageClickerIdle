@@ -24,7 +24,9 @@ import type { StageStatus, TargetResult } from './targets.ts'
 // time away), which is the game clock for every profile without an absence; the Markdown gains an Offline absences section.
 // 8: `stats.achievements` holds the unlocked achievements and the counters they read at the end of a run (Story 8.1,
 // owner decision OD4); the Markdown gains an Achievements section.
-export const REPORT_VERSION = 8
+// 9: `stats.achievements.families` holds the unlocked thresholds of each generated family and their total (Story 8.4); the
+// Achievements section gains a Family unlocks column.
+export const REPORT_VERSION = 9
 
 export type Report = {
   readonly reportVersion: typeof REPORT_VERSION
@@ -394,7 +396,7 @@ export const toMarkdown = (reports: readonly Report[]): string => {
     '',
     '## Achievements',
     '',
-    'Achievements unlocked of those in the config, and the counters they read at the end of each run (Story 8.1).',
+    'Achievements unlocked of those in the config, the generated family unlocks (Story 8.4), and the counters they read at the end of each run (Story 8.1).',
     '',
     row([
       'Profile',
@@ -408,8 +410,9 @@ export const toMarkdown = (reports: readonly Report[]): string => {
       'Cash earned',
       'Shares earned',
       'Highest income (/s)',
+      'Family unlocks',
     ]),
-    row(['---', '---', '---', '---', '---', '---', '---', '---', '---', '---', '---']),
+    row(['---', '---', '---', '---', '---', '---', '---', '---', '---', '---', '---', '---']),
   )
   for (const r of reports) {
     const a = r.stats.achievements
@@ -426,6 +429,7 @@ export const toMarkdown = (reports: readonly Report[]): string => {
         figure(a.counters.cashEarned),
         figure(a.counters.sharesEarned),
         figure(a.counters.highestIncomePerSecond),
+        a.families.total,
       ]),
     )
   }

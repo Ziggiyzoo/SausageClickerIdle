@@ -141,6 +141,7 @@ export const tinyConfig = (): GameConfig => ({
     },
   ],
   achievements: [],
+  families: [],
   regions: [
     {
       id: 'village-fete',

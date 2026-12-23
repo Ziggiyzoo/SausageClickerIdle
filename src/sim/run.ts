@@ -91,10 +91,14 @@ export const findFault = (core: Core, state: GameState): string | null => {
   return null
 }
 
-export const achievementStats = (state: GameState, total: number): AchievementStats => ({
+export const achievementStats = (state: GameState, total: number, familyIds: readonly string[]): AchievementStats => ({
   unlocked: state.achievements.length,
   total,
   ids: [...state.achievements],
+  families: {
+    total: familyIds.reduce((n, id) => n + (state.familyCounts[id] ?? 0), 0),
+    byFamily: Object.fromEntries(familyIds.map((id) => [id, state.familyCounts[id] ?? 0])),
+  },
   counters: {
     clicks: state.clicks,
     eventsCountered: state.eventsCountered,
@@ -361,7 +365,11 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       formulas: recorder.formulas(),
       conquered: state.conquered,
       franchise: { ...state.franchiseLevels },
-      achievements: achievementStats(state, core.config.achievements.length),
+      achievements: achievementStats(
+        state,
+        core.config.achievements.length,
+        core.config.families.map((f) => f.id),
+      ),
       events: recorder.events(),
     },
     // An early stop is a failed run (Story 3.1), so it never counts as finished.

@@ -159,7 +159,9 @@ describe('AC3: Thousand Island awards one bonus per item, once', () => {
     const s = core.checkWin(base({ owned }))
     expect(s.achievements.filter((id) => id.startsWith('thousand-island-'))).toHaveLength(4)
     expect(core.derive(s, { entitlements: new Set<string>() }).achievementMultiplier).toBeCloseTo(
-      1 + s.achievements.length * config.balance.ACHIEVEMENT_BONUS,
+      1 +
+        (s.achievements.length + Object.values(s.familyCounts).reduce((n, c) => n + c, 0)) *
+          config.balance.ACHIEVEMENT_BONUS,
       12,
     )
   })

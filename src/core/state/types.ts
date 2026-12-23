@@ -125,6 +125,9 @@ export type GameState = {
   // Ids of the unlocked achievements, in the order they unlocked. Each gives `ACHIEVEMENT_BONUS` (additive) to income, so
   // derive reads it; Move on and a settle keep it, and only a dimension reset in Phase 2 may clear counters, never this.
   readonly achievements: readonly string[]
+  // Generated families (Story 8.4, saved): how many thresholds of each family are unlocked, by family id. Each counts for
+  // `ACHIEVEMENT_BONUS` like a listed unlock. Ids, names and thresholds are recomputed from the config and never stored.
+  readonly familyCounts: Readonly<Record<string, number>>
   // Click token bucket (architecture 6.4): `clickTokens` as of simulation time `clickTokenAt`.
   // Refill is computed lazily from state.time, so step never touches it. Not saved; a loaded
   // state restarts with a full bucket (the save decode sets `clickTokenAt` to the loaded time).

@@ -50,6 +50,8 @@ export type AchievementStats = {
   readonly unlocked: number
   readonly total: number
   readonly ids: readonly string[]
+  // Unlocked thresholds of the generated families (Story 8.4), by family id in config order, and their total.
+  readonly families: { readonly total: number; readonly byFamily: Readonly<Record<string, number>> }
   readonly counters: {
     readonly clicks: number
     readonly eventsCountered: number

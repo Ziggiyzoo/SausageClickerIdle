@@ -150,6 +150,12 @@ const unlockedCount = (r: Report): number | null => {
   return isRecord(section) ? finiteOrNull(section.unlocked) : null
 }
 
+// Null for a report from before report version 9 (Story 8.4), as `unlockedCount` is for one from before 8.
+const familyUnlocks = (r: Report): number | null => {
+  const section: unknown = (r.stats as { achievements?: { families?: unknown } }).achievements?.families
+  return isRecord(section) ? finiteOrNull(section.total) : null
+}
+
 // Metrics are numbers (with a change) or labels (shown as old -> new when they differ).
 const metrics = (a: Report, b: Report): string[] => {
   const lines: string[] = []
@@ -196,6 +202,7 @@ const metrics = (a: Report, b: Report): string[] => {
     for (const [name, field] of rows) numeric(name, offA?.[field] ?? null, offB?.[field] ?? null)
   }
   numeric('achievements unlocked', unlockedCount(a), unlockedCount(b))
+  numeric('family achievements unlocked', familyUnlocks(a), familyUnlocks(b))
   numeric('decisions', a.stats.decisions, b.stats.decisions)
   numeric('clicks', a.stats.clicks, b.stats.clicks)
   // Why a run fails is in the reports; the count shows when it changed without a verdict change.

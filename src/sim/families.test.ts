@@ -110,10 +110,8 @@ describe('AC3: every crossed threshold of a shipped family unlocks', () => {
 
 describe('AC5: a very large counter on the shipped config', () => {
   it('finds the count by logarithm, so the work does not grow with the counter', () => {
-    const t0 = performance.now()
-    const s = core.checkWin(base({ cashEarned: fromString('1e100000') }))
-    expect(s.familyCounts['cash-earned']).toBe(Math.floor((100_000 - 6) / 3) + 1)
-    expect(performance.now() - t0).toBeLessThan(500)
+    const s = core.checkWin(base({ cashEarned: fromString('1e3000000001') }))
+    expect(s.familyCounts['cash-earned']).toBe(999_999_999)
   })
 })
 

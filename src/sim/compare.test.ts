@@ -413,9 +413,9 @@ describe('parseReports', () => {
 
   it('refuses a version 2 file, from before the seconds-to-counter figure, with the version message', () => {
     const v2 = JSON.stringify([{ ...make('idle', 1), reportVersion: 2 }])
-    expect(() => parseReports(v2, 'before.json')).toThrow(/before\.json: report version 2 .*writes 8/)
+    expect(() => parseReports(v2, 'before.json')).toThrow(/before\.json: report version 2 .*writes 9/)
     expect(() => compareReports([make('idle', 1)], [{ ...make('idle', 1), reportVersion: 2 as never }])).toThrow(
-      /report version 2 .*writes 8/,
+      /report version 2 .*writes 9/,
     )
   })
 

@@ -250,8 +250,8 @@ describe('AC4: only counters and the unlocked count per family are state; names 
   it('names a threshold from the pool by its index, and numbers the laps', () => {
     const g = (n: number) => core.achievements.generated('clicks', n).name
     expect([0, 1, 2].map(g)).toEqual(['Tap', 'Tap Tap', 'Tap Tap Tap'])
-    expect(g(3)).toBe('Tap II')
-    expect(g(7)).toBe('Tap Tap III')
+    expect(g(3)).toBe('Tap 2')
+    expect(g(7)).toBe('Tap Tap 3')
     expect(g(3)).toBe(g(3))
   })
 
@@ -294,26 +294,23 @@ describe('AC4: only counters and the unlocked count per family are state; names 
 describe('AC5: the cost is bounded by the thresholds newly crossed, not the total', () => {
   const core = build([CASH, CLICKS])
 
-  it('finds the count of a counter of 1e200000 by logarithm, and raises at most the capped number of events', () => {
-    const huge = fromString('1e200000')
-    const t0 = performance.now()
-    const s = core.checkWin(base(core, { cashEarned: huge }))
-    const ms = performance.now() - t0
-    // floor(log1000(1e200000 / 1e6)) + 1 thresholds are crossed.
-    expect(s.familyCounts.cash).toBe(Math.floor((200_000 - 6) / 3) + 1)
+  // A loop over the thresholds from 0 would need about a billion steps here and never finish inside the test timeout.
+  it('finds the count of a counter of 1e3000000001 by logarithm, and raises at most the capped number of events', () => {
+    const s = core.checkWin(base(core, { cashEarned: fromString('1e3000000001') }))
+    // Thresholds 1e6, 1e9, ... : 10^(6 + 3n) is reached for n up to floor((3000000001 - 6) / 3).
+    expect(s.familyCounts.cash).toBe(999_999_999)
     expect(unlockedEvents(s).length).toBeLessThanOrEqual(64)
     expect(unlockedEvents(s).length).toBeGreaterThan(0)
-    expect(ms).toBeLessThan(500)
   })
 
   it('raises the events for the newest thresholds when it caps, and the last one is the highest crossed', () => {
-    const s = core.checkWin(base(core, { cashEarned: fromString('1e200000') }))
+    const s = core.checkWin(base(core, { cashEarned: fromString('1e3000000001') }))
     const ids = unlockedEvents(s).map((e) => e.id)
     expect(ids.at(-1)).toBe(`family:cash:${s.familyCounts.cash! - 1}`)
   })
 
   it('starts from the stored count: one new threshold on a state that already holds thousands raises one event', () => {
-    const s0 = core.checkWin(base(core, { cashEarned: fromString('1e200000') }))
+    const s0 = core.checkWin(base(core, { cashEarned: fromString('1e3000000001') }))
     const n = s0.familyCounts.cash!
     const next = core.achievements.generated('cash', n).threshold
     const grown = deepFreeze({ ...s0, outbox: [], cashEarned: next })

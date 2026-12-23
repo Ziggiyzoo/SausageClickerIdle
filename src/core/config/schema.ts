@@ -279,6 +279,30 @@ const AchievementSchema = v.strictObject({
   hidden: v.optional(v.boolean()),
 })
 
+// The counters a generated family may follow (Story 8.4): the whole-game ones. Grill Master level is the location run's
+// and Move on resets it, so a family on it could lose progress.
+export const FAMILY_COUNTER_NAMES = [
+  'clicks',
+  'eventsCountered',
+  'customersServed',
+  'locationsConquered',
+  'cashEarned',
+  'sharesEarned',
+  'highestIncomePerSecond',
+] as const satisfies readonly CounterName[]
+
+// A generated family (Story 8.4): threshold `n` (from 0) is `base * step^n`. A step of 1 or less would cross every
+// threshold at once. The id is at most 48 characters, so `family:<id>:<n>` fits the 64 an event id and a save allow.
+const FamilySchema = v.strictObject({
+  id: v.pipe(id, v.maxLength(48)),
+  name: v.string(),
+  counter: v.picklist(FAMILY_COUNTER_NAMES),
+  base: positive,
+  step: v.pipe(num, v.gtValue(1)),
+  // Placeholder names, one per threshold index; later laps repeat them with a numeral.
+  names: v.pipe(v.array(v.string()), v.minLength(1)),
+})
+
 const TierSchema = v.strictObject({ id, every: v.pipe(num, v.integer(), v.minValue(1)) })
 
 type Step = { key: string | number; value: unknown }
@@ -305,10 +329,11 @@ export const ConfigSchema = v.pipe(
     franchise: v.pipe(v.array(FranchiseSchema), v.length(FRANCHISE_ID_LIST.length)),
     minigames: v.pipe(v.array(MinigameSchema), v.minLength(1)),
     achievements: v.array(AchievementSchema),
+    families: v.array(FamilySchema),
   }),
   v.rawCheck(({ dataset, addIssue }) => {
     if (!dataset.typed) return
-    const { milestoneTiers, items, regions, events, franchise, minigames, achievements } = dataset.value
+    const { milestoneTiers, items, regions, events, franchise, minigames, achievements, families } = dataset.value
     milestoneTiers.forEach((tier, i) => {
       const prev = milestoneTiers[i - 1]
       if (prev !== undefined && (tier.every <= prev.every || tier.every % prev.every !== 0)) {
@@ -330,6 +355,7 @@ export const ConfigSchema = v.pipe(
       ['franchise', franchise],
       ['minigames', minigames],
       ['achievements', achievements],
+      ['families', families],
       ...regions.map((r, i) => [`regions.${i}.locations`, r.locations] as const),
     ]
     for (const [kind, list] of lists) {
@@ -456,6 +482,17 @@ export const ConfigSchema = v.pipe(
       if (!EVENTS_WITH_ID.includes(c.event))
         addIssue({ message: `a "${c.event}" event carries no id to match`, path: at })
       else if (!events.some((e) => e.id === c.id)) addIssue({ message: `unknown rival event "${c.id}"`, path: at })
+    })
+    families.forEach((entry, i) => {
+      if (WHOLE_COUNTERS[entry.counter] && !Number.isInteger(entry.base))
+        addIssue({
+          message: `${entry.counter} counts whole things, so the base must be a whole number`,
+          path: pathOf([
+            { key: 'families', value: families },
+            { key: i, value: entry },
+            { key: 'base', value: entry.base },
+          ]),
+        })
     })
     // A claim names a band and no game, so a band must mean the same fraction in every game.
     minigames.forEach((game, g) => {
