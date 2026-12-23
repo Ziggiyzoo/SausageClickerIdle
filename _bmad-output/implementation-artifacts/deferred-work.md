@@ -37,6 +37,7 @@
   evidence: Owner decision OD3c; the acceptance criterion "shown only once bulk-buy is unlocked in Epic 8" is met vacuously until then.
   owner: story 8.5
   note: re-owned from epic 8 (Story 8.1, 2026-12-23, owner decision OD10): the bulk-buy control and `bulkBuyUnlocked()` belong to Story 8.5. Story 8.1 only adds `core.achievements.unlocked(state, 'bulk-buy')`, which 8.5 reads.
+  resolved: Story 8.5 (2026-12-23): `bulkBuyUnlocked(core, state)` reads `core.achievements.unlocked(state, 'bulk-buy')`, `main.ts` supplies it from the loaded game and redraws when it changes, and the two pinning tests now check the real unlock (`src/app/settings.test.ts` and `src/app/buy-amount.test.ts`; `src/ui/settings.test.ts` keeps its prop-level hidden and shown tests); `tests/e2e/settings.spec.ts` checks the control hidden before and shown, with its options and keyboard use, after a save that holds the unlock.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: Relaxed timing exposes `timeScale` (`SettingsStore.timeScale()`, `timeScale` in `src/app/settings.ts`: `RELAXED_TIME_SCALE` when on, else 1) and nothing multiplies customer stay or mini-game time by it yet. Epic 9 must read it where customers and mini-games set their durations, with a test that the stay and the time limit follow it, and pass the store (or the value) into them.
   evidence: Owner decision OD3d; no customers or mini-games exist before Epic 9, so the criterion "exposed to customers and mini-games" is met by the exposure and its unit tests only.
@@ -1579,4 +1580,23 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
   summary: `generatedName` numbers laps after the first (`X`, then `X 2`), so a pool holding both `X` and `X 2` can name two thresholds the same. Names are display only. Fix: a schema refinement on the pool, or a different lap numbering.
   evidence: Story 8.4 independent review finding 18.
+  owner: unassigned
+
+## Deferred from: Story 8.5 (2026-12-23)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
+  summary: The shell has no buy button before Epic 10, so "the shell's buy path uses the stored buy amount once unlocked" is met by `buyAction` and `effectiveBuyAmount` (`src/app/buy-amount.ts`) and their tests, not by a screen. Epic 10's buy buttons must dispatch `buyAction(item, settings.get(), bulkBuyUnlocked(core, state))` and show the amount that will be bought.
+  evidence: Story 8.5 build; the acceptance criterion about the shell's buy path is met by the helper only.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
+  summary: The Buy amount control appears in Settings when bulk-buy unlocks, with no announcement and no focus change, so a screen-reader user is not told it is there (WCAG 4.1.3). The unlock itself should reach them through Epic 10's achievement pop-up (`achievementUnlocked`), which must say what was unlocked. Cover the Settings control with the screen-reader pass listed above (only the tree shape and Playwright role, keyboard and 320 px checks exist).
+  evidence: Story 8.5 build, accessibility checklist.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
+  summary: `AUTO_COUNTER_RATE` is the placeholder 2 (equivalent clicks per second) and no target failed with the auto-counter on, so it was not retuned (owner decision OD3). At 2 against a clicking bot's 8 it counters 0 to 4 more events per `active` run and none for `idle`, so the unlock is weak against the shipped `counterFactor` values (58 to 220 times income). Whether it should be stronger, and whether a player who never clicks should be able to counter events, is an owner decision for playtest.
+  evidence: Story 8.5 harness runs with `--auto-counter` (testing.md, "Story 8.5").
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
+  summary: With the sim option on, `active` and `baseline` complete region 1 in 3,253 to 3,266 s, 13 s above the 3,240 s lower bound, because the unlock also carries its achievement's 1% bonus (seeds 1 to 5). No target fails, but a later retune of anything that speeds region 1 can push a run with the option on below the bound; the nightly and per-PR runs do not use the option, so only `src/sim/auto-counter.test.ts` would notice.
+  evidence: Story 8.5 harness runs with `--auto-counter`.
   owner: unassigned
