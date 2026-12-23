@@ -226,7 +226,7 @@ describe('a current that failed only its migration, and the first autosave', () 
     expect(platform.storage.dump()[KEYS[0]]).toBe(RAW)
     await game.autosave.saveNow('timer')
     expect(platform.storage.dump()[KEYS[0]]).not.toBe(RAW)
-    expect(platform.storage.dump()[KEYS[3]]).toBe(RAW)
+    expect(platform.storage.dump()[KEYS[1]]).toBe(RAW)
   })
 
   it('after every key fails with the migration and the player starts a new game, the first autosave does the same', async () => {
@@ -241,9 +241,7 @@ describe('a current that failed only its migration, and the first autosave', () 
     expect(platform.storage.dump()[KEYS[0]]).toBe(RAW)
     await started.autosave.saveNow('timer')
     expect(platform.storage.dump()[KEYS[0]]).not.toBe(RAW)
-    expect(platform.storage.dump()[KEYS[3]]).toBe(RAW)
-    // The other failed key is not touched.
-    expect(platform.storage.dump()[KEYS[1]]).toBe(OLDER)
+    expect(platform.storage.dump()[KEYS[1]]).toBe(RAW)
   })
 })
 

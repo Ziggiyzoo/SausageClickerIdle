@@ -423,18 +423,18 @@ describe('loading (AC 5, AC 6, AC 7)', () => {
     if (result.kind === 'failed') expect(result.failures.every((f) => f.code === 'storage')).toBe(true)
   })
 
-  it('after a restore from backup 2, the next save does not push the damaged current into a backup', async () => {
+  it('after a restore from backup 2, the next save rotates the failed current into backup 1 and moves no good backup', async () => {
     const { storage, store } = await setup()
     for (let i = 0; i < 4; i++) await save(store, 100 + i, i * 11 * MINUTE)
     expect(slots(storage)).toEqual({ current: 103, b1: 102, b2: 101, b3: 100 })
-    await storage.write(SAVE_KEYS.current, 'garbage')
-    await storage.write(SAVE_KEYS.backups[0], 'garbage')
+    await storage.write(SAVE_KEYS.current, 'garbage current')
+    await storage.write(SAVE_KEYS.backups[0], 'garbage backup')
     const next = fresh(storage)
     const loaded = await next.load()
     expect(loaded.kind === 'loaded' && loaded.restoredFrom).toBe(2)
     await save(next, 200, 60 * MINUTE)
-    // No rotation: a damaged current is not a state worth keeping, and the good backups stay as they were.
-    expect(storage.dump()[SAVE_KEYS.backups[0]]).toBe('garbage')
+    // Owner decision 2026-12-22: the failed current takes backup 1, replacing the failed text there; backups 2 and 3 stay.
+    expect(storage.dump()[SAVE_KEYS.backups[0]]).toBe('garbage current')
     expect([
       slot(storage, SAVE_KEYS.current),
       slot(storage, SAVE_KEYS.backups[1]),
