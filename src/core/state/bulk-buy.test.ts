@@ -152,9 +152,9 @@ describe('AC2: max buys as many as can be afforded, in closed form', () => {
     const s = unlocked(fromString('1e1000000000000000'))
     const out = buy(s, 'max')
     expect(out.result).toBe('ok')
-    expect(owned(out.state)).toBeLessThanOrEqual(Number.MAX_SAFE_INTEGER)
-    expect(Number.isInteger(owned(out.state))).toBe(true)
-  })
+    expect(owned(out.state)).toBe(Number.MAX_SAFE_INTEGER)
+    expect(isFinite(out.state.cash)).toBe(true)
+  }, 1000)
 })
 
 describe('AC3: a bulk purchase counts every milestone it crosses', () => {
@@ -221,6 +221,17 @@ describe('the edges of the closed form', () => {
     expect(out.state).toBe(s)
   })
 
+  it('reports capped for a single buy at the level limit, where it used to buy an unsafe level', () => {
+    const s = unlocked(fromNumber(1e300), { owned: { 'bun-tray': Number.MAX_SAFE_INTEGER } })
+    for (const amount of [1, undefined]) {
+      const out = buy(s, amount)
+      expect(out.result).toBe('capped')
+      expect(out.state).toBe(s)
+    }
+    const before = unlocked(fromString('1e1000000000000000'), { owned: { 'bun-tray': Number.MAX_SAFE_INTEGER - 1 } })
+    expect(buy(before, 1).state.owned['bun-tray']).toBe(Number.MAX_SAFE_INTEGER)
+  })
+
   it('reports capped for max at the level limit too, not insufficient', () => {
     const s = unlocked(fromNumber(1e300), { owned: { 'bun-tray': Number.MAX_SAFE_INTEGER } })
     expect(buy(s, 'max').result).toBe('capped')
@@ -246,7 +257,7 @@ describe('the edges of the closed form', () => {
     expect(some.state.owned['bun-tray']).toBe(2 + 1)
   })
 
-  it('takes one level of a free price for max, and none of it for an unaffordable one', () => {
+  it('takes one level of a free price for max', () => {
     const c = with_({ GRILL_MASTER_BASE_COST: 0 })
     const out = c.applyResult(heldBy(c, fromNumber(0)), { type: 'buy', item: GRILL_MASTER_ID, amount: 'max' })
     expect(out.result).toBe('ok')

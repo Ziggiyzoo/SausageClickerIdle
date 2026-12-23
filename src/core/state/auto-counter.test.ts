@@ -1,8 +1,9 @@
 // Story 8.5: once Not Today, Chippy is unlocked the auto-counter fills a running event's counter by itself, at
-// AUTO_COUNTER_RATE * clickValue * counterStrength per second. It earns no click income, uses no click bucket and counts
-// no click. On a test config (core tests may not import src/data); the shipped config is in src/sim/auto-counter.test.ts.
+// AUTO_COUNTER_RATE * clickValue * counterStrength per second. It earns no click income, uses no click bucket and
+// counts no click. On a test config (core tests may not import src/data); the shipped config is in
+// src/sim/auto-counter.test.ts.
 import { describe, expect, it } from 'vitest'
-import { toNumber } from '../big/index.ts'
+import { fromNumber, mul, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore } from '../index.ts'
@@ -41,7 +42,6 @@ const advance = (core: Core, from: GameState, dt: number): GameState => {
   for (let i = 0; s.pending > 0 && i < 10_000; i++) s = core.step(s, 0, restoreRng(s.rng))
   return s
 }
-// Just after the first event starts, with Chippy held or not.
 const active = (core: Core, held: boolean): GameState => {
   const open = core.apply(core.initialState(1), { type: 'setAttention', on: true })
   const s0 = advance(core, deepFreeze({ ...open, owned: { 'bun-tray': 20 }, achievements: held ? ['chippy'] : [] }), 0)
@@ -72,7 +72,7 @@ describe('AC5: unlocked, with an event active, time adds AUTO_COUNTER_RATE x cli
     expect(counter(later) - before).toBeCloseTo(rate * 3, 6)
   })
 
-  it('follows the rate: a retuned AUTO_COUNTER_RATE and a counterStrength hook change the progress', () => {
+  it('follows the rate: a retuned AUTO_COUNTER_RATE changes the progress', () => {
     const slow = build({ AUTO_COUNTER_RATE: 1 })
     const fast = build({ AUTO_COUNTER_RATE: 4 })
     const a = counter(advance(slow, active(slow, true), 2))
@@ -148,15 +148,17 @@ describe('AC5: the event ends, as a countered click ends it, at the time the cou
     expect(next.locationClicks).toBe(0)
   })
 
-  it('counts towards the events countered like a countered click', () => {
+  it('counts towards the events countered like a countered click, once for each event', () => {
     const core = build()
     let s = active(core, true)
     for (let i = 0; i < 3; i++) {
       s = advance(core, s, 28)
-      const at = s.boundaries.find((b) => b.kind === 'eventStart')?.at
-      if (at !== undefined) s = advance(core, s, at - s.time + 0.001)
+      expect(s.eventsCountered).toBe(i + 1)
+      expect(s.activeEvent).toBeNull()
+      const at = s.boundaries.find((b) => b.kind === 'eventStart')!.at
+      s = advance(core, s, at - s.time + 0.001)
     }
-    expect(s.eventsCountered).toBeGreaterThanOrEqual(2)
+    expect(countered(s)).toHaveLength(3)
   })
 })
 
@@ -263,6 +265,36 @@ describe('a click value of zero', () => {
     const later = advance(core, s, 5)
     expect(later.eventsCountered).toBe(0)
     expect(later.activeEvent === null ? 0 : counter(later)).toBe(0)
+  })
+})
+
+describe('ties and zero goals, pinned as built (owner to confirm: Story 8.5 review questions 1 and 2)', () => {
+  it('at the exact time the counter fills, a boundary due at that time goes first: the event expires', () => {
+    const core = build()
+    const s = active(core, true)
+    const full = mul(core.derive(s, ctx).locationIncomeBeforeEvents, fromNumber(s.activeEvent!.counterFactor))
+    const end = s.boundaries.find((b) => b.kind === 'eventEnd')!
+    const tied = deepFreeze({
+      ...s,
+      activeEvent: { ...s.activeEvent!, counter: full },
+      boundaries: [{ ...end, at: s.time }, ...s.boundaries.filter((b) => b !== end)],
+    })
+    const next = core.step(tied, 0, restoreRng(tied.rng))
+    expect(next.activeEvent).toBeNull()
+    expect(next.eventsCountered).toBe(0)
+    expect(next.outbox.some((e) => e.type === 'eventExpired')).toBe(true)
+    expect(countered(next)).toHaveLength(0)
+  })
+
+  it('counters an event at once in a location with nothing owned, as a click does at a goal of zero', () => {
+    const core = build()
+    const s = active(core, true)
+    const bare = deepFreeze({ ...s, owned: {}, revision: s.revision + 1 })
+    expect(toNumber(core.derive(bare, ctx).locationIncomeBeforeEvents)).toBe(0)
+    const next = advance(core, bare, 0.5)
+    expect(next.activeEvent).toBeNull()
+    expect(next.eventsCountered).toBe(1)
+    expect(countered(next)[0]!.at).toBeCloseTo(bare.time, 9)
   })
 })
 
