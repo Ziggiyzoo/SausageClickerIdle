@@ -27,12 +27,12 @@ const failure = (run: () => unknown): SaveError => {
 describe('the version a core reads and writes', () => {
   it('is the real current version by default, and the chain injected otherwise', () => {
     expect(v1Core.save.schemaVersion).toBe(SCHEMA_VERSION)
-    expect(coreWith(bumpChain()).save.schemaVersion).toBe(2)
+    expect(coreWith(bumpChain()).save.schemaVersion).toBe(SCHEMA_VERSION + 1)
   })
 
   it('writes the current version into the envelope', () => {
     const text = coreWith(bumpChain()).save.encode(played(), META)
-    expect((JSON.parse(text) as { schemaVersion: number }).schemaVersion).toBe(2)
+    expect((JSON.parse(text) as { schemaVersion: number }).schemaVersion).toBe(SCHEMA_VERSION + 1)
   })
 })
 
@@ -42,7 +42,7 @@ describe('an older save (AC 1)', () => {
   it('goes through the chain, then the current reader, and reports the version it was saved at', () => {
     const loaded = core.save.decode(v1Text)
     expect(loaded.state.clicks).toBe(40 + CLICKS_ADDED)
-    expect(loaded.meta.schemaVersion).toBe(1)
+    expect(loaded.meta.schemaVersion).toBe(SCHEMA_VERSION)
   })
 
   it('checks the checksum on the payload as it was saved, before any step runs', () => {
@@ -72,24 +72,28 @@ describe('an older save (AC 1)', () => {
   })
 
   it('refuses a version newer than the build, naming it', () => {
-    const text = v1Text.replace('"schemaVersion":1', '"schemaVersion":3')
+    const text = v1Text.replace(`"schemaVersion":${SCHEMA_VERSION}`, `"schemaVersion":${SCHEMA_VERSION + 2}`)
     const error = failure(() => core.save.decode(text))
     expect(error.code).toBe('newer-version')
-    expect(error.message).toMatch(/format 3/)
-    expect(error.message).toMatch(/up to 2/)
+    expect(error.message).toMatch(new RegExp(`format ${SCHEMA_VERSION + 2}`))
+    expect(error.message).toMatch(new RegExp(`up to ${SCHEMA_VERSION + 1}`))
   })
 
   it('refuses a version the chain has no step for', () => {
-    const gap: MigrationChain = { current: 3, steps: bumpChain().steps }
-    const error = failure(() => coreWith(gap).save.decode(v1Text.replace('"schemaVersion":1', '"schemaVersion":2')))
+    const gap: MigrationChain = { current: SCHEMA_VERSION + 2, steps: bumpChain().steps }
+    const error = failure(() =>
+      coreWith(gap).save.decode(
+        v1Text.replace(`"schemaVersion":${SCHEMA_VERSION}`, `"schemaVersion":${SCHEMA_VERSION + 1}`),
+      ),
+    )
     expect(error.code).toBe('migration')
   })
 
   it('turns a throwing input check into a typed error as well', () => {
     const odd = coreWith({
-      current: 2,
+      current: SCHEMA_VERSION + 1,
       steps: {
-        1: migration(
+        [SCHEMA_VERSION]: migration(
           v.custom(() => {
             throw new Error('internal detail')
           }),
@@ -104,9 +108,9 @@ describe('an older save (AC 1)', () => {
 
   it('turns a throwing step into a typed error, with no stack in the message', () => {
     const broken = coreWith({
-      current: 2,
+      current: SCHEMA_VERSION + 1,
       steps: {
-        1: migration(v.unknown(), () => {
+        [SCHEMA_VERSION]: migration(v.unknown(), () => {
           throw new Error('internal detail')
         }),
       },

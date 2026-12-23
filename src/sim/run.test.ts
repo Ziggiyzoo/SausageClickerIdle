@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { ZERO, decodeBig, fromNumber, fromString, gt, toNumber } from '../core/big/index.ts'
+import { ZERO, decodeBig, encodeBig, fromNumber, fromString, gt, toNumber } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { withMoveOn } from './pair.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
 import { EVENT_SLICE_SECONDS } from './driver.ts'
-import { findFault, jumpLength, runOne } from './run.ts'
+import { achievementStats, findFault, jumpLength, runOne } from './run.ts'
 import type { Core, GameState } from '../core/index.ts'
 
 // A harness run is a whole region of 5 s hops while events are possible: about a second here, several times that on a hosted runner.
@@ -50,6 +50,39 @@ describe('findFault', () => {
     const state = core.initialState(1)
     expect(findFault(withDerive(core, { clickValue: fromString('NaN') }), state)).toMatch(/click value/)
     expect(findFault(core, { ...state, clicks: Number.NaN })).toMatch(/clicks/)
+  })
+
+  it('reports a non-finite achievement counter', () => {
+    const state = core.initialState(1)
+    expect(findFault(core, { ...state, cashEarned: fromString('NaN') })).toMatch(/achievement counter/)
+    expect(findFault(core, { ...state, highestIncome: fromString('NaN') })).toMatch(/achievement counter/)
+  })
+})
+
+describe('achievementStats', () => {
+  it('reads each counter from its own field', () => {
+    const state = {
+      ...core.initialState(1),
+      achievements: ['a', 'b'],
+      clicks: 11,
+      eventsCountered: 22,
+      customersServed: 33,
+      conquered: [{} as never, {} as never, {} as never, {} as never],
+      cashEarned: fromString('5000'),
+      sharesEarned: fromString('600'),
+      highestIncome: fromString('70'),
+    }
+    const a = achievementStats(state, 9)
+    expect([a.unlocked, a.total, a.ids]).toEqual([2, 9, ['a', 'b']])
+    expect(a.counters).toEqual({
+      clicks: 11,
+      eventsCountered: 22,
+      customersServed: 33,
+      locationsConquered: 4,
+      cashEarned: encodeBig(state.cashEarned),
+      sharesEarned: encodeBig(state.sharesEarned),
+      highestIncomePerSecond: encodeBig(state.highestIncome),
+    })
   })
 })
 

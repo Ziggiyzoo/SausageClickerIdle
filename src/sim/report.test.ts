@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { encodeBig } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
@@ -47,10 +48,78 @@ describe('report dividend guard', () => {
   })
 })
 
+describe('achievement counts in the report (Story 8.1, OD4)', () => {
+  const withList = createCore({
+    ...config,
+    achievements: [
+      { id: 'first-click', name: 'First click', condition: { kind: 'counter', counter: 'clicks', threshold: 1 } },
+      { id: 'never', name: 'Never', condition: { kind: 'counter', counter: 'customersServed', threshold: 1 } },
+    ],
+  })
+  const reportOf = (c: typeof core) =>
+    buildReport({
+      core: c,
+      profile: PROFILES.active!,
+      seed: 2,
+      phase: 1,
+      result: runOne(c, PROFILES.active!, 2, { endTime: 300 }),
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+
+  it('counts the unlocked achievements, names them and carries each counter as the run ended', () => {
+    const c = withList
+    const result = runOne(c, PROFILES.active!, 2, { endTime: 300 })
+    const r = buildReport({
+      core: c,
+      profile: PROFILES.active!,
+      seed: 2,
+      phase: 1,
+      result,
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+    const a = r.stats.achievements
+    const end = result.finalState
+    expect([a.unlocked, a.total, a.ids]).toEqual([1, 2, ['first-click']])
+    expect(a.counters).toEqual({
+      clicks: end.clicks,
+      eventsCountered: end.eventsCountered,
+      customersServed: end.customersServed,
+      locationsConquered: end.conquered.length,
+      cashEarned: encodeBig(end.cashEarned),
+      sharesEarned: encodeBig(end.sharesEarned),
+      highestIncomePerSecond: encodeBig(end.highestIncome),
+    })
+    expect(a.counters.clicks).toBeGreaterThan(0)
+    expect(Number(a.counters.cashEarned)).toBeGreaterThan(0)
+    expect(Number(a.counters.highestIncomePerSecond)).toBeGreaterThan(0)
+    expect(JSON.parse(JSON.stringify(r))).toEqual(r)
+  })
+
+  it('carries the counters when the shipped list is empty', () => {
+    expect(report().stats.achievements.counters.clicks).toBeGreaterThan(0)
+  })
+
+  it("prints an Achievements section with each run's counts", () => {
+    const md = toMarkdown([reportOf(withList)])
+    expect(md).toContain('## Achievements')
+    expect(md).toMatch(/\| active \| 2 \| 1 \| 2 \|/)
+  })
+
+  it('is the same on a second run of the same seed (determinism)', () => {
+    expect(reportOf(withList).stats.achievements).toEqual(reportOf(withList).stats.achievements)
+  })
+})
+
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()
-    expect(r.reportVersion).toBe(7)
+    expect(r.reportVersion).toBe(8)
     expect(r.meta).toEqual({
       gameVersion: '0.0.0',
       configHash: core.configHash,

@@ -1,11 +1,13 @@
 import * as v from 'valibot'
 import { deepFreeze } from '../../state/freeze.ts'
+import { ZERO, encodeBig } from '../../big/index.ts'
 import { SaveError } from '../error.ts'
+import { v1PayloadSchema } from './v1.schema.ts'
 
 // The payload version this build writes and reads (architecture 9.1). It bumps with every payload change, and a change to
 // what a saved value may be (a retune that a saved value could break) counts: the step is in `migrations` below, and the
 // bump commits the fixture of the new version beside the one it leaves (architecture 9.3).
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 // `input` is the schema of version N, frozen with it: a later change to the current schema must not loosen what an old
 // save has to look like.
@@ -26,10 +28,21 @@ export const migration = <S extends v.GenericSchema>(input: S, up: (old: v.Infer
   up: up as (old: unknown) => unknown,
 })
 
-// The steps of the game's own chain. None yet: version 1 is the first schema, and no save from before it exists.
-// A new field gets its default here, in the step that adds it, never as a `?? default` where the field is read; a
-// stream added to the RNG gets its words derived from the saved seed here (owner decision OD5).
-export const migrations: Readonly<Record<number, Migration>> = {}
+// The steps of the game's own chain. A new field gets its default here, in the step that adds it, never as a `?? default`
+// where the field is read; a stream added to the RNG gets its words derived from the saved seed here (owner decision OD5).
+// 1 -> 2 (Story 8.1) adds the achievements and their counters. A version 1 save holds no history of them: no achievement is
+// unlocked, Cash earned starts at 0 (what was earned before is unknown, so it counts from here), the highest income starts
+// at 0 and the load's first evaluation raises it to what the saved state earns, and no customer has been served (customers
+// arrive in Epic 9). Zero is the starting value of each counter in a new game too.
+export const migrations: Readonly<Record<number, Migration>> = {
+  1: migration(v1PayloadSchema, (old) => ({
+    ...old,
+    achievements: [],
+    cashEarned: encodeBig(ZERO),
+    highestIncome: encodeBig(ZERO),
+    customersServed: 0,
+  })),
+}
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}...` : text)
 

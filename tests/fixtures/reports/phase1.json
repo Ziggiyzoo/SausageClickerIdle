@@ -1,9 +1,9 @@
 [
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 1,
       "profile": "idle",
@@ -822,6 +822,20 @@
       "franchise": {
         "float-in-the-till": 1
       },
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 0,
+          "eventsCountered": 0,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "3.10133242138705e7",
+          "sharesEarned": "6.87372089935552e1",
+          "highestIncomePerSecond": "3.7765636243802e4"
+        }
+      },
       "events": {
         "started": 39,
         "countered": 0,
@@ -962,10 +976,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 2,
       "profile": "idle",
@@ -1796,6 +1810,20 @@
       "franchise": {
         "float-in-the-till": 1
       },
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 0,
+          "eventsCountered": 0,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "3.08835453763655e7",
+          "sharesEarned": "7.01204415239039e1",
+          "highestIncomePerSecond": "3.77973727605434e4"
+        }
+      },
       "events": {
         "started": 41,
         "countered": 0,
@@ -1936,10 +1964,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 3,
       "profile": "idle",
@@ -2758,6 +2786,20 @@
       "franchise": {
         "float-in-the-till": 1
       },
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 0,
+          "eventsCountered": 0,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "3.09954636236701e7",
+          "sharesEarned": "6.90241543485631e1",
+          "highestIncomePerSecond": "3.77693043279844e4"
+        }
+      },
       "events": {
         "started": 42,
         "countered": 0,
@@ -2898,10 +2940,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 4,
       "profile": "idle",
@@ -3720,6 +3762,20 @@
       "franchise": {
         "float-in-the-till": 1
       },
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 0,
+          "eventsCountered": 0,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "3.0712782221017e7",
+          "sharesEarned": "6.91804151777974e1",
+          "highestIncomePerSecond": "3.77278176539894e4"
+        }
+      },
       "events": {
         "started": 42,
         "countered": 0,
@@ -3860,10 +3916,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 5,
       "profile": "idle",
@@ -4694,6 +4750,20 @@
       "franchise": {
         "float-in-the-till": 1
       },
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 0,
+          "eventsCountered": 0,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "3.08835367483764e7",
+          "sharesEarned": "6.97444469540024e1",
+          "highestIncomePerSecond": "3.77968258068129e4"
+        }
+      },
       "events": {
         "started": 41,
         "countered": 0,
@@ -4834,10 +4904,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 1,
       "profile": "active",
@@ -5798,6 +5868,20 @@
         }
       ],
       "franchise": {},
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 30837,
+          "eventsCountered": 13,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "4.40182355866936e8",
+          "sharesEarned": "8.64968731874662e1",
+          "highestIncomePerSecond": "7.85756355409572e4"
+        }
+      },
       "events": {
         "started": 26,
         "countered": 13,
@@ -5939,10 +6023,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 2,
       "profile": "active",
@@ -6903,6 +6987,20 @@
         }
       ],
       "franchise": {},
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 30971,
+          "eventsCountered": 14,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "4.4137313818622e8",
+          "sharesEarned": "8.79912780698939e1",
+          "highestIncomePerSecond": "7.88224053666045e4"
+        }
+      },
       "events": {
         "started": 26,
         "countered": 14,
@@ -7044,10 +7142,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 3,
       "profile": "active",
@@ -8008,6 +8106,20 @@
         }
       ],
       "franchise": {},
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 30800,
+          "eventsCountered": 14,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "4.40147924453235e8",
+          "sharesEarned": "8.642663869629e1",
+          "highestIncomePerSecond": "7.85786247253136e4"
+        }
+      },
       "events": {
         "started": 26,
         "countered": 14,
@@ -8149,10 +8261,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 4,
       "profile": "active",
@@ -9113,6 +9225,20 @@
         }
       ],
       "franchise": {},
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 31029,
+          "eventsCountered": 17,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "4.41822947056523e8",
+          "sharesEarned": "8.71750887479602e1",
+          "highestIncomePerSecond": "7.86522280814464e4"
+        }
+      },
       "events": {
         "started": 26,
         "countered": 17,
@@ -9254,10 +9380,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 5,
       "profile": "active",
@@ -10218,6 +10344,20 @@
         }
       ],
       "franchise": {},
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 30850,
+          "eventsCountered": 15,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "4.40201705373173e8",
+          "sharesEarned": "8.64121764100085e1",
+          "highestIncomePerSecond": "7.85707202544445e4"
+        }
+      },
       "events": {
         "started": 26,
         "countered": 15,
@@ -10359,10 +10499,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 1,
       "profile": "baseline",
@@ -11323,6 +11463,20 @@
         }
       ],
       "franchise": {},
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 30837,
+          "eventsCountered": 13,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "4.40182355866936e8",
+          "sharesEarned": "8.64968731874662e1",
+          "highestIncomePerSecond": "7.85756355409572e4"
+        }
+      },
       "events": {
         "started": 26,
         "countered": 13,
@@ -11464,10 +11618,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 2,
       "profile": "baseline",
@@ -12428,6 +12582,20 @@
         }
       ],
       "franchise": {},
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 30971,
+          "eventsCountered": 14,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "4.4137313818622e8",
+          "sharesEarned": "8.79912780698939e1",
+          "highestIncomePerSecond": "7.88224053666045e4"
+        }
+      },
       "events": {
         "started": 26,
         "countered": 14,
@@ -12569,10 +12737,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 3,
       "profile": "baseline",
@@ -13533,6 +13701,20 @@
         }
       ],
       "franchise": {},
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 30800,
+          "eventsCountered": 14,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "4.40147924453235e8",
+          "sharesEarned": "8.642663869629e1",
+          "highestIncomePerSecond": "7.85786247253136e4"
+        }
+      },
       "events": {
         "started": 26,
         "countered": 14,
@@ -13674,10 +13856,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 4,
       "profile": "baseline",
@@ -14638,6 +14820,20 @@
         }
       ],
       "franchise": {},
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 31029,
+          "eventsCountered": 17,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "4.41822947056523e8",
+          "sharesEarned": "8.71750887479602e1",
+          "highestIncomePerSecond": "7.86522280814464e4"
+        }
+      },
       "events": {
         "started": 26,
         "countered": 17,
@@ -14779,10 +14975,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 5,
       "profile": "baseline",
@@ -15743,6 +15939,20 @@
         }
       ],
       "franchise": {},
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 30850,
+          "eventsCountered": 15,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "4.40201705373173e8",
+          "sharesEarned": "8.64121764100085e1",
+          "highestIncomePerSecond": "7.85707202544445e4"
+        }
+      },
       "events": {
         "started": 26,
         "countered": 15,
@@ -15884,10 +16094,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 1,
       "profile": "activeHeld",
@@ -16871,6 +17081,20 @@
       "franchise": {
         "float-in-the-till": 1
       },
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 33758,
+          "eventsCountered": 10,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "3.22657650077574e8",
+          "sharesEarned": "8.81336429972815e1",
+          "highestIncomePerSecond": "6.34716468590594e4"
+        }
+      },
       "events": {
         "started": 27,
         "countered": 10,
@@ -16945,10 +17169,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 2,
       "profile": "activeHeld",
@@ -17932,6 +18156,20 @@
       "franchise": {
         "float-in-the-till": 1
       },
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 33852,
+          "eventsCountered": 10,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "3.19399754360926e8",
+          "sharesEarned": "8.78904572387094e1",
+          "highestIncomePerSecond": "6.34516701241844e4"
+        }
+      },
       "events": {
         "started": 29,
         "countered": 10,
@@ -18011,10 +18249,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 3,
       "profile": "activeHeld",
@@ -18998,6 +19236,20 @@
       "franchise": {
         "float-in-the-till": 1
       },
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 33593,
+          "eventsCountered": 13,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "3.16469267125077e8",
+          "sharesEarned": "8.75592643592546e1",
+          "highestIncomePerSecond": "6.34654149230772e4"
+        }
+      },
       "events": {
         "started": 29,
         "countered": 13,
@@ -19077,10 +19329,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 4,
       "profile": "activeHeld",
@@ -20064,6 +20316,20 @@
       "franchise": {
         "float-in-the-till": 1
       },
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 33502,
+          "eventsCountered": 13,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "3.16026402256483e8",
+          "sharesEarned": "8.71488687649934e1",
+          "highestIncomePerSecond": "6.34713842121506e4"
+        }
+      },
       "events": {
         "started": 28,
         "countered": 13,
@@ -20143,10 +20409,10 @@
     "verdict": "pass"
   },
   {
-    "reportVersion": 7,
+    "reportVersion": 8,
     "meta": {
-      "gameVersion": "0.0.0",
-      "configHash": "b459f4d74355b996",
+      "gameVersion": "0.1.0",
+      "configHash": "9681258d283f8e40",
       "node": "v26.14.0",
       "seed": 5,
       "profile": "activeHeld",
@@ -21129,6 +21395,20 @@
       ],
       "franchise": {
         "float-in-the-till": 1
+      },
+      "achievements": {
+        "unlocked": 0,
+        "total": 0,
+        "ids": [],
+        "counters": {
+          "clicks": 33761,
+          "eventsCountered": 13,
+          "customersServed": 0,
+          "locationsConquered": 4,
+          "cashEarned": "3.17770004384999e8",
+          "sharesEarned": "8.83088362347415e1",
+          "highestIncomePerSecond": "6.41068732014076e4"
+        }
       },
       "events": {
         "started": 28,

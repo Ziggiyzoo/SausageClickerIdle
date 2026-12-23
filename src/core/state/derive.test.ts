@@ -119,6 +119,7 @@ describe('derive memo key covers every state field derive reads', () => {
     'conquered',
     'dividendLevels',
     'franchiseLevels',
+    'achievements',
     'dimensionScope',
     'beforeYouGo',
     'region',
@@ -139,6 +140,10 @@ describe('derive memo key covers every state field derive reads', () => {
     'clicks',
     // Story 7.1: a count for achievements and the save; it feeds nothing.
     'eventsCountered',
+    // Story 8.1: the other achievement counters; they unlock achievements (which are in the key) and feed no income.
+    'customersServed',
+    'cashEarned',
+    'highestIncome',
     'clickTokens',
     'clickTokenAt',
     'boundaries',

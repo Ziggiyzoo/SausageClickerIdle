@@ -121,7 +121,7 @@ test('Copy diagnostics copies the fields and the save, and says the save is incl
   )
   expect(fields.userAgent).toBe(await page.evaluate(() => navigator.userAgent))
   expect(String(fields.saveExport).startsWith('SC1:')).toBe(true)
-  expect(fields.schemaVersion).toBe(1)
+  expect(fields.schemaVersion).toBe(2)
   expect(copied).not.toContain('numberFormat')
 })
 

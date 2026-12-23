@@ -22,7 +22,9 @@ import type { StageStatus, TargetResult } from './targets.ts'
 // 7: a run of a profile with absences carries `offline` (Story 6.6): each absence, the share it cost, the boost and x2
 // earnings, and the time to region complete on the wall and game clocks. Stage times are on the wall clock (play plus
 // time away), which is the game clock for every profile without an absence; the Markdown gains an Offline absences section.
-export const REPORT_VERSION = 7
+// 8: `stats.achievements` holds the unlocked achievements and the counters they read at the end of a run (Story 8.1,
+// owner decision OD4); the Markdown gains an Achievements section.
+export const REPORT_VERSION = 8
 
 export type Report = {
   readonly reportVersion: typeof REPORT_VERSION
@@ -387,6 +389,45 @@ export const toMarkdown = (reports: readonly Report[]): string => {
           fixed(c.dominanceBonus),
         ]),
       )
+  }
+  lines.push(
+    '',
+    '## Achievements',
+    '',
+    'Achievements unlocked of those in the config, and the counters they read at the end of each run (Story 8.1).',
+    '',
+    row([
+      'Profile',
+      'Seed',
+      'Unlocked',
+      'Total',
+      'Clicks',
+      'Events countered',
+      'Customers served',
+      'Locations conquered',
+      'Cash earned',
+      'Shares earned',
+      'Highest income (/s)',
+    ]),
+    row(['---', '---', '---', '---', '---', '---', '---', '---', '---', '---', '---']),
+  )
+  for (const r of reports) {
+    const a = r.stats.achievements
+    lines.push(
+      row([
+        r.meta.profile,
+        r.meta.seed,
+        a.unlocked,
+        a.total,
+        a.counters.clicks,
+        a.counters.eventsCountered,
+        a.counters.customersServed,
+        a.counters.locationsConquered,
+        figure(a.counters.cashEarned),
+        figure(a.counters.sharesEarned),
+        figure(a.counters.highestIncomePerSecond),
+      ]),
+    )
   }
   lines.push(...offlineSection(reports))
   const failing = reports.filter((r) => r.failures.length > 0 || r.reasons.length > 0)

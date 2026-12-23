@@ -11,7 +11,7 @@ import type { BeforeYouGo, Boundary, Conquered, GameState, Win } from '../state/
 import { SaveError } from './error.ts'
 import { describeIssue } from './refusal.ts'
 
-// The payload of schemaVersion 1 (architecture 9.1), read from untrusted text (ASVS 2.2.1). Two layers: strict valibot
+// The payload of the current schema version (architecture 9.1), read from untrusted text (ASVS 2.2.1). Two layers: strict valibot
 // schemas for shape, type and range, then the rules that need the config or span fields. Nothing is defaulted here:
 // a field a save lacks is a refusal, and defaults for new fields are set by a migration (architecture 9.3).
 
@@ -95,6 +95,7 @@ const issue = (path: string, message: string): never => {
 // handler exists for, so a save cannot schedule a boundary `step` would throw on.
 export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly string[]) => {
   const itemIds = new Set(config.items.map((i) => i.id))
+  const achievementIds = new Set(config.achievements.map((a) => a.id))
   const franchiseIds = new Set<string>(Object.values(FRANCHISE_IDS))
   const franchiseById = new Map<string, GameConfig['franchise'][number]>(config.franchise.map((f) => [f.id, f]))
   const topLevel = createDividends(config).topLevel
@@ -113,6 +114,10 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
     grillMaster: whole,
     clicks: whole,
     eventsCountered: whole,
+    customersServed: whole,
+    cashEarned: bigText,
+    highestIncome: bigText,
+    achievements: v.pipe(v.array(v.pipe(v.string(), v.maxLength(64))), v.maxLength(achievementIds.size)),
     region: whole,
     location: whole,
     arrivedAt: seconds,
@@ -163,6 +168,14 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       seen.add(key)
       return { ...c, dominanceBonus: Math.min(c.dominanceBonus, SHARES_DOMINANCE_MAX) }
     })
+    // Ids of the config, each once: an unknown id is a save from another game or a hand edit, and a repeat would count twice
+    // in the bonus. A retune that removes an achievement ships a migration (architecture 9.3), as for the Franchise.
+    const unlocked = new Set<string>()
+    for (const id of p.achievements) {
+      if (!achievementIds.has(id)) issue('payload.achievements', 'an id is not an achievement of this game')
+      if (unlocked.has(id)) issue('payload.achievements', 'an achievement is listed twice')
+      unlocked.add(id)
+    }
     const dividendLevels: Record<string, number> = {}
     for (const [key, level] of Object.entries(p.dividendLevels)) {
       const [region, location] = key.split('.').map(Number) as [number, number]
@@ -228,6 +241,10 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       grillMaster: p.grillMaster,
       clicks: p.clicks,
       eventsCountered: p.eventsCountered,
+      customersServed: p.customersServed,
+      cashEarned: p.cashEarned,
+      highestIncome: p.highestIncome,
+      achievements: [...p.achievements],
       region: p.region,
       location: p.location,
       arrivedAt: p.arrivedAt,

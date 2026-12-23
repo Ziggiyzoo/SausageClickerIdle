@@ -24,6 +24,9 @@ export const createStep = (
   // events use it to schedule their first start. It may draw and add boundaries, never move time.
   prepare: (state: GameState, rng: Rng) => GameState = (state) => state,
   context: ContextSource = NO_CONTEXT,
+  // Runs once more at the end of a call, after the last stretch of income: a Cash total moves with time, and no boundary
+  // need follow it (Story 8.1). An unlock is dated at that end, so it is late by at most the step.
+  after: WinCheck = (state) => state,
 ) => {
   const cap = config.balance.MAX_BOUNDARIES_PER_STEP
 
@@ -35,10 +38,12 @@ export const createStep = (
     // Shares ride the same segments as Cash: their rate changes only where a record is added or a
     // purchase bumps the revision, which are boundaries and actions, so each segment is exact.
     const gained = mul(d.sharesPerSecond, seconds)
+    const earned = mul(d.incomePerSecond, seconds)
     return {
       ...state,
       time,
-      cash: add(state.cash, mul(d.incomePerSecond, seconds)),
+      cash: add(state.cash, earned),
+      cashEarned: add(state.cashEarned, earned),
       shares: add(state.shares, gained),
       sharesEarned: add(state.sharesEarned, gained),
     }
@@ -85,6 +90,7 @@ export const createStep = (
       current = winCheck(deepFreeze({ ...result, revision: Math.max(result.revision, due.revision + 1) }), context())
       fired++
     }
-    return deepFreeze({ ...advanceTo(current, end), pending: 0, rng: rng.snapshot() })
+    const ended = advanceTo(current, end)
+    return deepFreeze({ ...after(deepFreeze(ended), context()), pending: 0, rng: rng.snapshot() })
   }
 }

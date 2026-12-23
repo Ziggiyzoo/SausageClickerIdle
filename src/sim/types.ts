@@ -44,3 +44,19 @@ export type OfflineStats = {
   // away; the game clock is play alone.
   readonly regionComplete: { readonly wallSeconds: number; readonly playSeconds: number } | null
 }
+
+// The Big counters are encoded: they can pass double range.
+export type AchievementStats = {
+  readonly unlocked: number
+  readonly total: number
+  readonly ids: readonly string[]
+  readonly counters: {
+    readonly clicks: number
+    readonly eventsCountered: number
+    readonly customersServed: number
+    readonly locationsConquered: number
+    readonly cashEarned: string
+    readonly sharesEarned: string
+    readonly highestIncomePerSecond: string
+  }
+}

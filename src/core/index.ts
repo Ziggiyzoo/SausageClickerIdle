@@ -1,3 +1,4 @@
+import { createAchievements } from './achievements/achievements.ts'
 import { configHash, validateConfig } from './config/index.ts'
 import type { GameConfig } from './config/index.ts'
 import { createDominance, createEvents, createRival, createWinCheck } from './rival/index.ts'
@@ -17,7 +18,7 @@ import { createMilestones } from './state/milestone.ts'
 import { DIMENSION_SCOPE_KEYS, EVENT_BOUNDARY_KINDS, initialDimensionScope, initialState } from './state/state.ts'
 import { createStep } from './state/step.ts'
 import type { BoundaryHandler } from './state/step.ts'
-import type { DeriveContext, DimensionScope, GameState } from './state/types.ts'
+import type { DeriveContext, DimensionScope, GameState, WinCheck } from './state/types.ts'
 
 export {
   ConfigError,
@@ -96,7 +97,9 @@ export type Core = {
   // Dominance at departure: `score` for the formulas, `conquer` for the record Move on stores.
   readonly dominance: ReturnType<typeof createDominance>
   // The win check apply and step run after an income change, for a caller that changes income itself.
+  // It also evaluates the achievements, since an unlock lifts income and an income change may win.
   readonly checkWin: (state: GameState) => GameState
+  readonly achievements: Pick<ReturnType<typeof createAchievements>, 'unlocked'>
   // `awaySeconds` has already passed the clock guard.
   readonly settleOffline: ReturnType<typeof createSettle>
   readonly clockGuard: ReturnType<typeof createClockGuard>
@@ -134,7 +137,23 @@ export const createCore = (
   const bands = createBands(config)
   const winCheck = createWinCheck(config, rival, dominance.conquer)
   const events = createEvents(config, derive, context)
-  const { apply, applyResult, buyable } = createApply(config, derive, winCheck, dominance.conquer, context)
+  const achievements = createAchievements(config, derive)
+  // Evaluates until nothing more unlocks. An unlock raises income, which may win a location, and a win may be what the
+  // next achievement waits for, so the win check runs between rounds; each round adds an unlock, so it ends.
+  // `withWin` is false offline: a settle never records a win (A-1) and never advances the highest income (OD6).
+  const settleAchievements =
+    (withWin: boolean): WinCheck =>
+    (state, ctx) => {
+      let current = state
+      for (;;) {
+        const next = achievements.evaluate(current, ctx, withWin)
+        if (next.achievements === current.achievements) return next
+        current = withWin ? winCheck(next, ctx) : next
+      }
+    }
+  const evaluate = settleAchievements(true)
+  const check: WinCheck = (state, ctx) => evaluate(winCheck(state, ctx), ctx)
+  const { apply, applyResult, buyable } = createApply(config, derive, winCheck, dominance.conquer, context, evaluate)
   // A restored cooldown that is not a finite time would never block (NaN) or block for good (Infinity or a far
   // future), so it is reset or capped to what a claim could have set.
   const normalizeLoaded = (state: GameState): GameState => {
@@ -176,7 +195,7 @@ export const createCore = (
     boundaryKinds: handlerKinds.filter((k) => !EVENT_BOUNDARY_KINDS.includes(k)),
     // A restored state has no running event, so its share may differ from the one it was saved with: the win check
     // records a win the save lacks, as `step` would have (Epic 4 retro F14).
-    finish: (state) => winCheck(normalizeLoaded(state), context()),
+    finish: (state) => check(normalizeLoaded(state), context()),
     ...(saveChain === undefined ? {} : { chain: saveChain }),
   })
   return Object.freeze({
@@ -186,14 +205,23 @@ export const createCore = (
     apply,
     applyResult,
     buyable,
-    step: createStep(config, derive, { ...events.handlers, ...extraHandlers }, winCheck, events.prepare, context),
+    step: createStep(
+      config,
+      derive,
+      { ...events.handlers, ...extraHandlers },
+      check,
+      events.prepare,
+      context,
+      evaluate,
+    ),
     derive,
     context,
     milestones: createMilestones(config),
     rival,
     dominance,
-    checkWin: (state: GameState) => winCheck(state, context()),
-    settleOffline: createSettle(config, derive, rival, context),
+    checkWin: (state: GameState) => check(state, context()),
+    achievements: { unlocked: achievements.unlocked },
+    settleOffline: createSettle(config, derive, rival, context, settleAchievements(false)),
     clockGuard: createClockGuard(config),
     bands,
     normalizeLoaded,

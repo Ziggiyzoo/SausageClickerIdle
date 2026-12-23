@@ -35,7 +35,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: The buy-amount setting is stored and its control is built, but `bulkBuyUnlocked()` in `src/app/settings.ts` returns false because nothing can unlock bulk-buy yet. When the Epic 8 achievement unlocks it, supply the real value (from the achievements state) and update the test that pins the control hidden ("hides the buy amount while bulk-buy is locked", `src/ui/settings.test.ts`; "is locked until Epic 8 unlocks it", `src/app/settings.test.ts`).
   evidence: Owner decision OD3c; the acceptance criterion "shown only once bulk-buy is unlocked in Epic 8" is met vacuously until then.
-  owner: epic 8
+  owner: story 8.5
+  note: re-owned from epic 8 (Story 8.1, 2026-12-23, owner decision OD10): the bulk-buy control and `bulkBuyUnlocked()` belong to Story 8.5. Story 8.1 only adds `core.achievements.unlocked(state, 'bulk-buy')`, which 8.5 reads.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: Relaxed timing exposes `timeScale` (`SettingsStore.timeScale()`, `timeScale` in `src/app/settings.ts`: `RELAXED_TIME_SCALE` when on, else 1) and nothing multiplies customer stay or mini-game time by it yet. Epic 9 must read it where customers and mini-games set their durations, with a test that the stay and the time limit follow it, and pass the store (or the value) into them.
   evidence: Owner decision OD3d; no customers or mini-games exist before Epic 9, so the criterion "exposed to customers and mini-games" is met by the exposure and its unit tests only.
@@ -199,7 +200,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: Architecture 9.1 lists payload groups that have no state yet (`dimension`, the permanent tree levels, `achievements` and the `counters` other than clicks and events countered). Each story that adds one adds its field to the payload schema, bumps `schemaVersion` and ships a migration with its fixture (Story 7.3's machinery).
   evidence: Story 7.1 saves only what `GameState` holds today; the payload stays flat, as `serializeState` already was.
-  owner: epic 8
+  owner: P2-E2 (dimension prestige)
+  note: re-owned from epic 8 (Story 8.1, 2026-12-23, owner decision OD10): Story 8.1 added the `achievements` group (unlocked ids) and the remaining counters (`cashEarned`, `highestIncome`, `customersServed`) with `SCHEMA_VERSION` 2, `migrations[1]` and `tests/fixtures/saves/v2.json` (`_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`). What is left is the `dimension` group and the permanent tree levels, which are Phase 2 state, so the entry goes to the Phase 2 dimension-prestige epic.
+  resolved: partly, by Story 8.1 (achievements and counters); the rest is re-owned as above.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: The save reader accepts non-event boundaries in time order but does not check that they are not already due, that no more than `MAX_BOUNDARIES_PER_STEP` are due at the loaded time, or that a kind scheduled once is not duplicated. Nor does it refuse a saved boundary whose `at` is earlier than the saved `time`. Today no non-event kind is saved, so none is reachable.
   evidence: Story 7.1 Edge Case Hunter finding (unverified: the first saved boundary kind makes it real).
@@ -1070,7 +1073,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-epic-5-post-epic-fixes.md`
   summary: `Big` addition is not exactly monotonic: adding a tiny positive amount to a figure near 1e-120 can round it down by one double-precision unit, so `sharesEarned` can fall by about 1e-15 relative in a step. Epic 8's Shares-earned counters and any "never decreases" rule must tolerate that.
   evidence: Found by the new currency invariants in `win-property.test.ts` (seed -620221180: 2.0205319994982105e-120 became 2.02053199949821e-120 after a step of 1e-135 s); the monotonic check allows a relative 1e-12 (the `sharesEarned >= shares` check is exact). Without that allowance the pinned example fails (shrinking to 1.92e-121), as checked in the post-epic review.
-  owner: epic 8
+  owner: story 8.1
+  resolved: closed by Story 8.1 (2026-12-23, `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`): the new counters (`cashEarned`, `highestIncome`) and `sharesEarned` are asserted never to decrease to a relative 1e-12 in `win-property.test.ts` and `src/core/achievements/achievements.test.ts`; an unlock is once and permanent, so a one-ulp dip cannot take one back.
 - source_spec: `_bmad-output/implementation-artifacts/spec-epic-5-post-epic-fixes.md`
   summary: `win-property.test.ts` uses unseeded fast-check, so a rare counterexample can fail a `make unit` run and pass on rerun (it did once, before the Big rounding cause was found).
   evidence: Property tests' random seeds are not fixed; a comment in the test names it. For TEA test review: fix a seed per run, or print and pin the seed on failure.
@@ -1110,7 +1114,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: Epic 8's total-Shares-earned achievement family and the dimension currency (`sharesEarnedThisDimension`) must read `sharesEarned`, never `shares`.
   evidence: `shares` falls when 5.4 spends; `sharesEarned` is the monotonic total.
-  owner: epic 8
+  owner: story 8.1
+  resolved: closed by Story 8.1 (2026-12-23, `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`): the counter `sharesEarned` in `core/achievements` reads `state.sharesEarned`, and a test spends Shares and shows an unlock stays. Story 8.4's family and the Phase 2 dimension currency (`sharesEarnedThisDimension`) read the same field.
 - source_spec: same
   summary: Epic 6's `settleOffline` is a closed-form path separate from `step`; it must credit Shares (and `sharesEarned`) from `Derived.sharesPerSecond` as it credits Cash, or offline play earns Cash and no Shares.
   evidence: Raised by the Story 5.3 review. Nothing in `core` stops it; the architecture (offline settle, step 2) already says Shares accrue from the conquered locations' yield.
@@ -1156,7 +1161,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: Epic 8's Shares-earned counters must read `sharesEarned`, which a Franchise purchase leaves alone.
   evidence: `shares` falls when a purchase spends it; `sharesEarned` is the monotonic total.
-  owner: epic 8
+  owner: story 8.1
+  resolved: closed by Story 8.1 (2026-12-23, `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`): same reading as the entry above, pinned by the test `reads sharesEarned, so spending Shares on the Franchise never takes an unlock back`.
 - source_spec: same
   summary: The `active` profile's event-cost test (0.5 to 1.5% of region 1 time, D29) is sensitive to when the bot's first Franchise purchase lands: at Handbook 76 or lower, runs with and without events buy at different moments and the cost reads -7%. A cost near that edge must re-run it. A bot that saves for the best-payback upgrade, instead of buying the cheapest affordable, would not have the edge.
   evidence: Sweep of Handbook 55 to 120 in the Story 5.4 build; the shipped 100 sits on a plateau from 90 up.
@@ -1404,3 +1410,51 @@ Recorded 2026-12-16, from the owner.
 ## Owner decisions, pre-Epic-8 (2026-12-23)
 
 - Done: Epic 6 retro item 47 (T20 and T21, owner, 2026-12-23, pre-Epic-8 triage, all recommended). (a) The x2 claim across Move on stays as built: the claim pays into the new location (GDD, Move on and in-flight state, D16). (b) The "never out-earn playing" ceiling means passive absence only (0.95 shipped, the x2 claim is a separate active reward); the schema message says so since PR #83 (`agent/fix/offline-config-rules`, owner decision Q8). (c) `mixed` pacing is the `mixed` entry above (T16), (d) the `longAbsence` Night Shift question is the entry above (T15), and (e) the Sausage Catch band scores were answered on 2026-12-22 and built.
+
+## Deferred from: Story 8.1 (2026-12-23)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: `customersServed` is a saved counter that nothing raises yet. Story 9.1 (or the story that serves a customer) must add one per customer served, in the same transaction as the serve, and test that an achievement on it unlocks.
+  evidence: Epic 9 builds customers; Story 8.1's tests set the counter directly (the epics' Regular Custom criterion allows that).
+  owner: story 9.1
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: `sim compare` (`src/sim/compare.ts`) shows no achievement row, so a change in unlocks between two reports is visible only in the Markdown and the JSON. Add an "achievements unlocked" row (tolerating a report without `stats.achievements`) when Story 8.2 makes the count non-zero.
+  evidence: Story 8.1 added `stats.achievements` (report version 8) while the shipped list is empty, so a row would read 0 on both sides.
+  owner: story 8.2
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: A v1 save has no history of Cash earned, so `migrations[1]` starts `cashEarned` at 0 and the Cash-total family counts from the upgrade. If the owner wants earlier play credited, the step could estimate it from the saved state (it cannot be exact).
+  evidence: Owner-to-confirm reading in the Story 8.1 spec (Design Notes); no v1 save has been released to players.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: Locations conquered is read as `conquered.length`. A Phase 2 dimension reset that clears `conquered` would lower the counter, so the dimension-prestige story must keep a monotonic count (a payload field with its own schema bump) before it clears the list.
+  evidence: Story 8.1 build review (Blind Hunter); no reset of `conquered` exists in Phase 1, and Move on only appends.
+  owner: P2-E2 (dimension prestige)
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: `evaluate` filters the whole achievement list and event conditions scan the outbox on every action, boundary and step end. Generated families (Story 8.4) must keep one cursor per family (the next threshold), not one list entry per threshold, or the cost grows without bound.
+  evidence: Story 8.1 build review (Blind Hunter); the shipped list is empty, so nothing measures it yet.
+  owner: story 8.4
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: Event conditions are not retroactive: `met` reads only the unsaved outbox, so a saved win does not raise `regionComplete` for an achievement added later, and a config that gains an event-conditioned achievement never unlocks it for history that predates it. Story 8.2 prefers state-derived conditions where state exists (for example region complete from `endOfSlice` or the win state) so they hold on load, and records any event condition that cannot be.
+  evidence: Story 8.1 independent review finding 6 and question 4; the GDD is silent on retroactive unlocks. Recorded in the spec Design Notes and architecture 6.7.
+  owner: story 8.2
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: `ConditionSchema` (`src/core/config/schema.ts`) accepts a threshold of 0 or a fraction on the integer counters (clicks, eventsCountered, customersServed, locationsConquered) and has no reachability check for `locationsConquered`. Make the threshold positive, an integer on those four counters, and add refusal rows to the AC1 table, when Story 8.2 fills the list.
+  evidence: Story 8.1 independent review finding 8; no shipped achievement can trip it while the list is empty.
+  owner: story 8.2
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: No committed save fixture holds a non-empty `achievements` list through the real decode (`v2.json` has none because the shipped list is empty). Add a synthetic fixture under `tests/fixtures/saves/synthetic/` or Story 8.2's own version fixture; never regenerate a released version.
+  evidence: Story 8.1 independent review finding 15.
+  owner: story 8.2
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: `settleAchievements(withWin)` in `src/core/index.ts` uses one boolean for both the win check and `trackIncome`. Split the parameters or comment the coupling before a caller needs one without the other.
+  evidence: Story 8.1 independent review finding 16.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: The click path in `src/core/state/apply.ts` computes `mul(clickValue, times.length)` twice (hoist a const), and no property asserts that the change in Cash equals the change in `cashEarned` on every non-spend action.
+  evidence: Story 8.1 independent review finding 17.
+  owner: story 9.1
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: Generated achievement ids are validated on load by construction: the saved `achievements` list holds hand-made ids only, because Story 8.4 stores only the counters and the count of unlocked thresholds per family and recomputes generated names and thresholds on load (its AC). The reader's refusal of an id the config does not list (`payload.ts`) therefore stands. Story 8.4 must not write generated ids into `achievements`.
+  evidence: Story 8.1 independent review question 3, settled from the Story 8.4 acceptance criteria. A note, no code now.
+  owner: story 8.4

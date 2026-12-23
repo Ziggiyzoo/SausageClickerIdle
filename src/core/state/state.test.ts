@@ -68,7 +68,7 @@ describe('initialState', () => {
 describe('GameEvent', () => {
   it('names the six audio hooks beside the other events', () => {
     const hooks = ['click', 'buy', 'milestone', 'win', 'customerArrived', 'eventStart'] satisfies GameEvent['type'][]
-    const others = ['achievement', 'toast', 'beforeMoveOn'] satisfies GameEvent['type'][]
+    const others = ['achievementUnlocked', 'toast', 'beforeMoveOn'] satisfies GameEvent['type'][]
     expect(hooks.length + others.length).toBe(9)
   })
 })
@@ -144,12 +144,15 @@ describe('time advances only through step', () => {
     s = schedule({ ...s, owned: { 'bun-tray': 2 }, revision: 7 }, { at: 3, kind: 'k' })
     const out = serializeState(s)
     expect(Object.keys(out).sort()).toEqual([
+      'achievements',
       'arrivedAt',
       'beforeYouGo',
       'boundaries',
       'cash',
+      'cashEarned',
       'clicks',
       'conquered',
+      'customersServed',
       'debugUsed',
       'dimensionScope',
       'dividendLevels',
@@ -157,6 +160,7 @@ describe('time advances only through step', () => {
       'eventsCountered',
       'franchiseLevels',
       'grillMaster',
+      'highestIncome',
       'location',
       'minigameReadyAt',
       'owned',
