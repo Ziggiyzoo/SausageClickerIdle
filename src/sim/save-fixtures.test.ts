@@ -62,7 +62,8 @@ describe('the current fixture is a real run, not a stub (AC 3)', () => {
   })
 
   // The recipe is a 7,000 s harness run: 1.2 s under vitest here, so 10 s leaves a hosted runner several times slower
-  // room. Same seed, same text is asserted by `run.test.ts` ("is deterministic for a seed and profile"), not rebuilt here.
+  // room. It is built once: `run.test.ts` ("is deterministic for a seed and profile") covers the run's determinism at
+  // seed 3 and 600 s, but nothing rebuilds this recipe's text (deferred-work.md, owner: unassigned).
   let text = ''
   beforeAll(() => {
     text = buildSaveFixture(core)

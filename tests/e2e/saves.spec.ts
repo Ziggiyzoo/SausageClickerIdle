@@ -16,8 +16,17 @@ const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.ge
 // For polls that can run while the page navigates: `page.evaluate` then throws "Execution context was destroyed", which
 // `expect.poll` does not retry. The value a poll treats as "not yet" is returned instead (`undefined` for a missing
 // probe, `null` for a missing key), so the poll retries and its assertion is unchanged.
-const pollProbe = (page: Page) => probe(page).catch(() => undefined)
-const pollStored = (page: Page, key: string) => stored(page, key).catch(() => null)
+const navigating = (error: unknown): boolean => /context was destroyed|navigation/i.test(String(error))
+const pollProbe = (page: Page) =>
+  probe(page).catch((error: unknown) => {
+    if (!navigating(error)) throw error
+    return undefined
+  })
+const pollStored = (page: Page, key: string) =>
+  stored(page, key).catch((error: unknown) => {
+    if (!navigating(error)) throw error
+    return null
+  })
 const hide = (page: Page) =>
   page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })

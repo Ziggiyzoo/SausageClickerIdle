@@ -117,6 +117,7 @@ const exponentOf = (x: Big): number => x.exponent
 // for these two values.
 const relativeGap = (live: Big, canonical: Big): number => {
   const shift = exponentOf(live) - exponentOf(canonical)
+  if (Math.abs(shift) > 1) return Infinity
   const scaled = shift >= 0 ? mantissaOf(live) * 10 ** shift : mantissaOf(live) / 10 ** -shift
   return mantissaOf(canonical) === 0
     ? Math.abs(scaled)
@@ -218,11 +219,14 @@ describe('save round trip over random play (property, AC 4)', () => {
   })
 
   // Owner decision Q13: the core does not canonicalize Big results, so a load can differ from the live value by an ulp.
-  // This pins that difference where it was found, instead of hiding it in a tolerance.
+  // This pins that difference where it was found, instead of hiding it in a tolerance. If the core ever canonicalizes, the
+  // `eq(...).toBe(false)` below is the line to flip, deliberately.
   it('keeps the known one-ulp case exact against the canonical form: add(99999.99999999975, 1e-13)', () => {
     const core = createCore(build(1, 0, 1e6))
     const live = add(fromNumber(99999.99999999975), fromNumber(1e-13))
     expect([mantissaOf(live), exponentOf(live)]).toEqual([0.999999999999998, 5])
+    // The oracle's normaliser gives the same parts the codec writes, so the two cannot agree by both doing nothing.
+    expect([mantissaOf(canonicalOf(live)), exponentOf(canonicalOf(live))]).toEqual([9.999999999999979, 4])
     const state = { ...core.initialState(7), cash: live }
     const loaded = core.save.decode(core.save.encode(state, META)).state
     expect([mantissaOf(loaded.cash), exponentOf(loaded.cash)]).toEqual([9.999999999999979, 4])

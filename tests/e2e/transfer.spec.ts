@@ -22,8 +22,17 @@ const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.ge
 // For polls that can straddle a reload: a confirmed import ends in one, and `page.evaluate` then throws "Execution context
 // was destroyed", which `expect.poll` does not retry. The value a poll treats as "not yet" is returned instead (`undefined`
 // for a missing probe, `null` for a missing key), so the poll retries and its assertion is unchanged.
-const pollProbe = (page: Page) => probe(page).catch(() => undefined)
-const pollStored = (page: Page, key: string) => stored(page, key).catch(() => null)
+const navigating = (error: unknown): boolean => /context was destroyed|navigation/i.test(String(error))
+const pollProbe = (page: Page) =>
+  probe(page).catch((error: unknown) => {
+    if (!navigating(error)) throw error
+    return undefined
+  })
+const pollStored = (page: Page, key: string) =>
+  stored(page, key).catch((error: unknown) => {
+    if (!navigating(error)) throw error
+    return null
+  })
 const seed = (page: Page, entries: Record<string, string>) =>
   page.addInitScript((items: Record<string, string>) => {
     if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
@@ -253,8 +262,9 @@ test('starting a new game while the import is being written does nothing, and th
     return (window as unknown as { __sausageProbe?: () => unknown }).__sausageProbe !== undefined
   })
   expect(gameStarted).toBe(false)
-  // The imported game, not a new one: its clock starts from the saved time.
-  await expect.poll(async () => (await pollProbe(page))?.time ?? -1, POLL).toBeGreaterThanOrEqual(savedTime)
+  // The first reading, not a later one: a new game would also get past the saved time given a few seconds.
+  await expect.poll(() => pollProbe(page), POLL).toBeDefined()
+  expect((await probe(page))!.time).toBeGreaterThanOrEqual(savedTime)
 })
 
 test('the controls are reachable by keyboard in reading order, and labeled', async ({ page }) => {
