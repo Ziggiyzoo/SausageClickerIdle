@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-23-2026 14:30
+last_updated: 12-23-2026 14:38
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -209,7 +209,7 @@ action_items:
     action: "Decide whether the outbox is sorted by at or documented as unordered,
       before the first story that consumes events in order"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-2-retro-2026-12-16.md"
   - id: "epic-2-retro-item-13-with-the-first-story-that-reads-entitlem"
     epic: 2
@@ -355,7 +355,7 @@ action_items:
     action: "Epic 6 and Epic 9 stories: add a same-instant boundary burst test over
       MAX_BOUNDARIES_PER_STEP for the step guard"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md"
   - id: "epic-5-retro-item-33-close-epic-5-in-sprint-status-yaml-once"
     epic: 5
@@ -385,7 +385,7 @@ action_items:
     action: "Decide the Float in the Till design (bound the gift, value it in the
       bot without LOCATION_MAX_SECONDS) before Epic 9"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
   - id: "epic-5-retro-item-37-harness-guards-fail-a-non-exit-run-when"
     epic: 5
@@ -415,7 +415,7 @@ action_items:
     action: "Set a test-time budget or a smaller golden before Epics 6 and 9 add whole-run
       paths (make unit is 84 to 100 s)"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
   - id: "epic-6-retro-item-41-close-epic-6-in-sprint-status-yaml-once"
     epic: 6
@@ -469,7 +469,7 @@ action_items:
       pacing, longAbsence length (answered 2026-12-22: it leaves at the first win;
       history), Night Shift reachability in region 1, then update the GDD (gds-gdd)"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-48-decide-the-clock-guard-weaknesses-perman"
     epic: 6
@@ -519,7 +519,7 @@ action_items:
     action: "Triage the 31 owner-decision entries in deferred-work.md before Epic
       7"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-7-retro-item-54-close-epic-7-set-epic-7-to-done-after-th"
     epic: 7
@@ -553,7 +553,7 @@ action_items:
     action: "Decide the Logarithmic example e45.09 against truncation (e45.08) in
       seed, GDD and epics"
     owner: "Owner (then gds-gdd)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
   - id: "epic-7-retro-item-59-process-rule-a-story-that-changes-a-save"
     epic: 7
@@ -561,7 +561,7 @@ action_items:
       states its SCHEMA_VERSION decision and ships the migration step and fixture
       in the same PR"
     owner: "Owner (AGENTS.md edit)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
   - id: "epic-7-retro-item-60-process-rule-the-review-triage-log-of-ev"
     epic: 7
@@ -569,7 +569,7 @@ action_items:
       second review, each reviewer layer including the Acceptance Auditor, and the
       build review's findings"
     owner: "Owner (AGENTS.md edit)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
   - id: "epic-7-retro-item-61-tea-test-review-of-save-and-import-tests"
     epic: 7
@@ -592,14 +592,14 @@ action_items:
     action: "Answer or retire the 46 owner-to-confirm questions on PRs 72 to 77 and
       triage the 25 open owner-decision deferred entries"
     owner: "Owner"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
   - id: "epic-7-retro-item-64-confirm-story-10-1-owns-render-error-wit"
     epic: 7
     action: "Confirm Story 10.1 owns render error with live runtime and autosave,
       boot failure before mount, and import into a halted runtime"
     owner: "Story 10.1"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
   - id: "epic-7-retro-item-65-two-small-import-fixes-dispose-the-faile"
     epic: 7
