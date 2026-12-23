@@ -11,7 +11,9 @@ import { buildReport } from './report.ts'
 import { runOne } from './run.ts'
 
 const core = createCore(config)
-const ids = () => config.achievements.map((a) => a.id)
+const ids = () => config.achievements.filter((a) => a.hidden !== true).map((a) => a.id)
+// The hidden jokes (Story 8.3) are in `hidden-achievements.test.ts`; the harness runs below unlock some of them too.
+const handMade = (list: readonly string[]) => list.filter((id) => ids().includes(id))
 const base = (patch: Partial<GameState> = {}): GameState => {
   const s = core.initialState(7)
   return deepFreeze({ ...s, time: 400, revision: s.revision + 1, ...patch })
@@ -208,10 +210,9 @@ describe('AC6: the harness, with the whole hand-made list enabled', () => {
   it('an idle run unlocks the ones its play reaches and reports them', () => {
     const run = runOne(core, PROFILES.idle!, 1, {})
     const unlocked = run.stats.achievements
-    expect(unlocked.total).toBe(11)
-    expect(unlocked.ids).toEqual(expect.arrayContaining(['hot-off-the-grill', 'fete-worse-than-death', 'dividend-day']))
+    expect(unlocked.total).toBe(config.achievements.length)
+    expect(handMade(unlocked.ids).sort()).toEqual(['dividend-day', 'fete-worse-than-death', 'hot-off-the-grill'])
     expect(unlocked.unlocked).toBe(unlocked.ids.length)
-    expect(unlocked.unlocked).toBe(3)
   })
 
   // The four CI profiles pass every target over seeds 1 to 5 in `make integration` and the golden test; this pins the
@@ -231,7 +232,7 @@ describe('AC6: the harness, with the whole hand-made list enabled', () => {
     })
     expect(report.failures).toEqual([])
     expect(report.verdict).toBe('pass')
-    expect(result.stats.achievements.ids).toEqual([
+    expect(handMade(result.stats.achievements.ids)).toEqual([
       'mustard-keen',
       'hot-off-the-grill',
       'dividend-day',

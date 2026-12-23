@@ -42,10 +42,10 @@ const played = (): GameState =>
   })
 
 describe('the schema version', () => {
-  it('is 2, and the chain has the one step from 1', () => {
-    expect(SCHEMA_VERSION).toBe(2)
-    expect(Object.keys(migrations)).toEqual(['1'])
-    expect(core.save.schemaVersion).toBe(2)
+  it('is 3 (Story 8.3), and the chain has the steps from 1 and from 2', () => {
+    expect(SCHEMA_VERSION).toBe(3)
+    expect(Object.keys(migrations)).toEqual(['1', '2'])
+    expect(core.save.schemaVersion).toBe(3)
   })
 
   it('leaves v1.json exactly as it was released', () => {
@@ -94,14 +94,14 @@ describe('migrations[1]: v1 payload to v2', () => {
   })
 })
 
-describe('the v2 payload', () => {
-  it('saves exactly the four new fields beside the old ones', () => {
+describe('the v2 fields in the current payload', () => {
+  it('saves the four Story 8.1 fields and the one Story 8.3 field beside the old ones', () => {
     const saved = serializeState(played())
     expect(saved.achievements).toEqual(['b', 'a'])
     expect(saved.cashEarned).toBe(encodeBig(fromNumber(1234.5)))
     expect(saved.highestIncome).toBe(encodeBig(fromNumber(42)))
     expect(saved.customersServed).toBe(7)
-    expect(Object.keys(saved)).toHaveLength(Object.keys(v1Payload()).length + 4)
+    expect(Object.keys(saved)).toHaveLength(Object.keys(v1Payload()).length + 5)
   })
 
   it('persists achievements and counters through a save and a load', () => {

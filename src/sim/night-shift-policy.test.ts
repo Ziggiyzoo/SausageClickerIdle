@@ -22,9 +22,10 @@ const lateGame = (patch: Partial<GameState> = {}): GameState => {
     owned: Object.fromEntries(config.items.map((item) => [item.id, 400])),
     grillMaster: 400,
     cash: fromNumber(1e300),
-    // The two achievements this state earns are held already: an unlock found by a run's first action runs the win check
-    // (Story 8.1), which would win the location at once, and the bot would Move on and reset the state this setup builds.
-    achievements: ['hot-off-the-grill', 'mustard-keen'],
+    // Every achievement is held already: an unlock found by a run's first action runs the win check (Story 8.1), which
+    // would win the location at once, and the bot would Move on and reset the state this setup builds. Read from the
+    // config, so a story that adds achievements cannot break this setup.
+    achievements: config.achievements.map((a) => a.id),
     revision: base.revision + 1,
     ...patch,
   }
