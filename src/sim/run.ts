@@ -1,5 +1,6 @@
 import { ZERO, add, decodeBig, encodeBig, gte, isFinite, sub, toNumber } from '../core/big/index.ts'
 import { restoreRng } from '../core/index.ts'
+import { deepFreeze } from '../core/state/freeze.ts'
 import type { Conquered, Core, GameState } from '../core/index.ts'
 import { createDriver } from './driver.ts'
 import type { Driver } from './driver.ts'
@@ -124,6 +125,10 @@ export type RunOptions = {
   // A state to start from instead of a new game (a test that begins just after an absence). The game is open, and
   // the seed argument then only labels the run: the streams are the state's own.
   readonly start?: GameState
+  // Start with Not Today, Chippy held, so the auto-counter runs from the first event (Story 8.5, owner decision OD7).
+  // The achievement needs 50 countered events, which Phase 1 does not reach at the placeholder EVENT_INTERVAL, so this
+  // is test setup. The unlock is the real one: it also adds the achievement's 1% income bonus.
+  readonly autoCounter?: boolean
 }
 
 // How the run ended early, if it did. A step that sets either field ends the main loop.
@@ -293,6 +298,17 @@ const offlineStats = (
   }
 }
 
+const withAutoCounter = (core: Core, state: GameState): GameState => {
+  const ids = core.config.achievements.filter((a) => a.unlock === 'auto-counter').map((a) => a.id)
+  // A report marked autoCounter must come from a run that had it.
+  if (ids.length === 0)
+    throw new Error('--auto-counter needs an achievement that unlocks the auto-counter in the config')
+  const fresh = ids.filter((id) => !state.achievements.includes(id))
+  return fresh.length === 0
+    ? state
+    : deepFreeze({ ...state, achievements: [...state.achievements, ...fresh], revision: state.revision + 1 })
+}
+
 export const runOne = (core: Core, profile: Profile, seed: number, options: RunOptions = {}): RunResult => {
   const { balance } = core.config
   const cap = options.maxSimSeconds ?? Math.max(DEFAULT_MAX_SIM_SECONDS, options.endTime ?? 0)
@@ -302,7 +318,13 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     profile.moveOnDelaySeconds === 'dominanceCap' ? balance.DOMINANCE_TIME_CAP : profile.moveOnDelaySeconds
 
   // The game is open for the whole run: rival events only start while `attention` is true.
-  const live: Live = { state: core.apply(options.start ?? core.initialState(seed), { type: 'setAttention', on: true }) }
+  const first = options.start ?? core.initialState(seed)
+  const live: Live = {
+    state: core.apply(options.autoCounter === true ? withAutoCounter(core, first) : first, {
+      type: 'setAttention',
+      on: true,
+    }),
+  }
   // Where the run ends if nothing stops it: a fixed window, or the horizon once the slice has ended.
   const naturalEnd = (): number =>
     options.endTime ?? (live.state.endOfSlice ? balance.INCOME_CURVE_HORIZON_S : Infinity)

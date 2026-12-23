@@ -1802,7 +1802,7 @@ So that the game fits how I play and I can report problems.
 
 **Given** the settings
 **When** I open them
-**Then** I can choose number format, buy amount (shown only once bulk-buy is unlocked in Epic 8), reduced motion, sound on or off, Relaxed timing, and keyboard shortcuts on or off (D20)
+**Then** I can choose number format, buy amount (shown only once bulk-buy is unlocked in Epic 8; Story 8.5 supplies the unlock), reduced motion, sound on or off, Relaxed timing, and keyboard shortcuts on or off (D20)
 
 **Given** a setting changes
 **When** it is saved
@@ -1825,7 +1825,7 @@ So that the game fits how I play and I can report problems.
 **When** it is shown
 **Then** the player sees a message with no stack trace, and the error text is added to diagnostics
 
-**As built (not an acceptance criterion; owner decisions OD3b to OD3e, 2026-12-22):** the buy-amount control is stored but hidden until Epic 8 unlocks bulk-buy (a test pins that it is hidden), `timeScale` is exposed and unit-tested but nothing consumes it before Epic 9, sound and keyboard shortcuts are stored switches that nothing reads before Epic 10, the import-leaves-settings-unchanged check runs with real settings, Copy diagnostics holds nine fields (the eight of architecture 9.4 plus `errors`, the recent error messages, scrubbed of addresses, paths and e-mail addresses), the Sound and Keyboard shortcuts hints say they do nothing yet, and an unexpected error shows a fixed plain message with its text kept for diagnostics, while boot failure and fatal-error routing stay with Story 10.1. See architecture 9.1 and 9.4 "As built (Story 7.6".
+**As built (not an acceptance criterion; owner decisions OD3b to OD3e, 2026-12-22):** the buy-amount control is stored but hidden until Epic 8 unlocks bulk-buy (a test pins that it is hidden; Story 8.5 supplies the unlock), `timeScale` is exposed and unit-tested but nothing consumes it before Epic 9, sound and keyboard shortcuts are stored switches that nothing reads before Epic 10, the import-leaves-settings-unchanged check runs with real settings, Copy diagnostics holds nine fields (the eight of architecture 9.4 plus `errors`, the recent error messages, scrubbed of addresses, paths and e-mail addresses), the Sound and Keyboard shortcuts hints say they do nothing yet, and an unexpected error shows a fixed plain message with its text kept for diagnostics, while boot failure and fatal-error routing stay with Story 10.1. See architecture 9.1 and 9.4 "As built (Story 7.6".
 
 ## Epic 8: Achievements
 
@@ -2023,6 +2023,8 @@ So that late actions get easier and I can ease off clicking.
 **Given** the config
 **When** it loads
 **Then** `AUTO_COUNTER_RATE` is a placeholder in equivalent clicks per second, tuned by the harness
+
+**As built (Story 8.5; not an acceptance criterion):** see architecture 6.4 (Bulk buy, Auto-counter), 6.7 and 9.1. `SCHEMA_VERSION` stays 4: the payload is unchanged (the buy amount is a device setting, the unlocks are the saved `achievements`, and the auto-counter's progress is the unsaved `activeEvent.counter`). `{type:'buy', item, amount}` takes 1, 10, 100 or `max`; an amount above 1 before Fete Worse Than Death is `notUnlocked`, and Grill Master takes the same amounts. The Buy amount control shows once the loaded game holds the unlock (the shell's buy path, `buyAction`, is ready for Epic 10's buttons). The auto-counter has no switch, runs while Not Today, Chippy is held and an event is active, and ends the event at the exact time its counter fills; an offline settle drops the event, so it makes no progress while away. The harness unlocks it by a sim option (`--auto-counter`); `active` and `baseline` pass seeds 1 to 5 with it, and `AUTO_COUNTER_RATE` stays at 2. The golden report did not move.
 
 ## Epic 9: Customers, mini-game interface and Sausage Catch
 

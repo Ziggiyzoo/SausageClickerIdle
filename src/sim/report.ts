@@ -39,6 +39,8 @@ export type Report = {
     readonly phase: number
     readonly maxSimDays: number
     readonly phaseExit: boolean
+    // Present only for a run started with the auto-counter unlocked (Story 8.5), so every other report keeps its bytes.
+    readonly autoCounter?: true
   }
   readonly stages: readonly Stage[]
   readonly stageStatus: readonly StageStatus[]
@@ -67,6 +69,7 @@ export const buildReport = (input: {
   maxSimDays: number
   // Whether the paired run completed region 1; left out for a profile with no pair.
   partnerCompletedRegion?: boolean
+  autoCounter?: boolean
 }): Report => {
   const { result } = input
   const evaluation = evaluate({
@@ -96,6 +99,7 @@ export const buildReport = (input: {
       phase: input.phase,
       maxSimDays: input.maxSimDays,
       phaseExit: input.phaseExit,
+      ...(input.autoCounter === true ? { autoCounter: true as const } : {}),
     },
     stages: result.stages,
     stageStatus: evaluation.stageStatus,

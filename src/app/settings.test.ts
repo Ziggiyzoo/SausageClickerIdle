@@ -337,8 +337,12 @@ describe('formatting from the stored setting (the Story 7.5 entry)', () => {
   })
 })
 
-describe('bulk-buy (owner decision OD3c)', () => {
-  it('is locked until Epic 8 unlocks it', () => {
-    expect(bulkBuyUnlocked()).toBe(false)
+describe('bulk-buy (Story 8.5, owner decision OD8)', () => {
+  const core = createCore(shipped)
+  const state = (achievements: string[]) => ({ ...core.initialState(1), achievements })
+
+  it('is locked until Fete Worse Than Death is unlocked, then follows the achievements state', () => {
+    expect(bulkBuyUnlocked(core, state([]))).toBe(false)
+    expect(bulkBuyUnlocked(core, state(['fete-worse-than-death']))).toBe(true)
   })
 })

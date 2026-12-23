@@ -1,5 +1,6 @@
 import * as v from 'valibot'
 import type { Big } from '../core/big/index.ts'
+import type { Core, GameState } from '../core/index.ts'
 import type { StorageAdapter } from '../core/ports/index.ts'
 import { NUMBER_FORMATS, format } from '../ui/format/index.ts'
 import { BUY_AMOUNTS } from '../ui/settings-values.ts'
@@ -83,8 +84,10 @@ export const timeScale = (settings: Settings, balance: { readonly RELAXED_TIME_S
   return balance.RELAXED_TIME_SCALE
 }
 
-// Bulk-buy is unlocked by an Epic 8 achievement that does not exist yet, so nothing can unlock it (owner decision OD3c).
-export const bulkBuyUnlocked = (): boolean => false
+// Bulk-buy is the unlock that Fete Worse Than Death carries (Story 8.5, owner decision OD8). It is read from the saved
+// achievements, so it follows the game that is loaded, and an imported save changes it with the rest of that game.
+export const bulkBuyUnlocked = (core: Pick<Core, 'achievements'>, state: GameState): boolean =>
+  core.achievements.unlocked(state, 'bulk-buy')
 
 export type SetOutcome = 'stored' | 'refused' | 'failed'
 

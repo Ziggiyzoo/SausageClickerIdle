@@ -8,18 +8,22 @@ import { createBands } from '../rewards/bands.ts'
 import { createDominance } from '../rival/dominance.ts'
 import { NO_CONTEXT } from './context.ts'
 import type { ContextSource } from './context.ts'
+import { BUY_AMOUNTS, createBulk } from './bulk.ts'
+import type { BuyAmount } from './bulk.ts'
+import { endCountered } from './countered.ts'
 import { createMilestones } from './milestone.ts'
 import { createMoveOn } from './moveon.ts'
 import type { MoveOnResult } from './moveon.ts'
-import { EVENT_BOUNDARY_KINDS, bumpRevision, dividendKey, emit } from './state.ts'
+import { bumpRevision, dividendKey, emit } from './state.ts'
 import type { Conquered, Derived, DeriveContext, GameState, WinCheck } from './types.ts'
 
-// `setAttention` is how the runtime reports the lifecycle. A click counts only if the bucket has a
+// `buy` takes an `amount` of 1 (the default), 10, 100 or `max`; all but 1 need the achievement that unlocks bulk-buy
+// (Story 8.5). `setAttention` is how the runtime reports the lifecycle. A click counts only if the bucket has a
 // token. `clickBatch` is a train of `count` clicks evenly spaced over the `window` seconds that end
 // at state.time (a harness bot steps the window, then dispatches the batch).
 export type Action =
   | { readonly type: 'setAttention'; readonly on: boolean }
-  | { readonly type: 'buy'; readonly item: string }
+  | { readonly type: 'buy'; readonly item: string; readonly amount?: BuyAmount }
   | { readonly type: 'click' }
   | { readonly type: 'clickBatch'; readonly count: number; readonly window: number }
   | { readonly type: 'moveOn' }
@@ -29,19 +33,21 @@ export type Action =
   | { readonly type: 'claimWelcomeBack'; readonly band: string }
   | { readonly type: 'claimBeforeYouGo'; readonly band: string }
 
-// Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy
-// of an item outside the current region's `itemIds`. `notWon` and `noNext` are Move on's: the
-// location is not won yet, or it is the region's last (D17). A dividend upgrade is `unknown` for a place
-// outside the config or a payload that is not two integers, `notConquered` for a place that pays no
-// dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while income is 0 (an unpriced upgrade).
-// A welcome-back claim is `unknown` for a band that is not one of the four, `noOffer` with no pending record, `claimed`
-// when the offer was taken, and `cooldown` while the shared mini-game cooldown runs. A before-you-go claim is `unknown`
-// for the same bands, `claimed` while a boost already waits for the next absence, and `cooldown` as above.
+// Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy of an item outside
+// the current region's `itemIds`. `notUnlocked` is a buy amount above 1 before bulk-buy is unlocked. `notWon` and
+// `noNext` are Move on's: the location is not won yet, or it is the region's last (D17). A dividend upgrade is
+// `unknown` for a place outside the config or a payload that is not two integers, `notConquered` for a place that pays
+// no dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while income is 0
+// (an unpriced upgrade). A welcome-back claim is `unknown` for a band that is not one of the four, `noOffer` with no
+// pending record, `claimed` when the offer was taken, and `cooldown` while the shared mini-game cooldown runs. A
+// before-you-go claim is `unknown` for the same bands, `claimed` while a boost already waits for the next absence, and
+// `cooldown` as above.
 export type ApplyResult =
   | 'ok'
   | 'insufficient'
   | 'unknown'
   | 'locked'
+  | 'notUnlocked'
   | 'capped'
   | 'notConquered'
   | 'maxed'
@@ -55,6 +61,10 @@ export const MAX_BATCH = 1_000_000
 // Float slack so a token that arrives "exactly" on a boundary is not lost to rounding. It cannot
 // add a click: the shortfall is repaid by the next refill, so the long-run bound is unchanged.
 const TOKEN_EPSILON = 1e-9
+// A bulk purchase may cross a milestone for every few levels, and `max` has no other bound, so at most this many
+// identical notifications are queued. The multiplier counts every milestone crossed, since it is level arithmetic; only
+// the notification stops.
+export const MAX_MILESTONE_EVENTS = 1000
 
 // The runtime has already stepped the core to now (architecture 7.1). Actions that draw from an
 // rng stream add the parameter with the story that needs it.
@@ -68,8 +78,10 @@ export const createApply = (
   // Runs after every action that changed the state, for the achievements (Story 8.1): an action may move a counter that
   // `winCheck` never sees (a click, a claim), and an unlock lifts income. The core passes its evaluator.
   after: WinCheck = (state) => state,
+  bulkBuyUnlocked: (state: GameState) => boolean = () => false,
 ) => {
   const milestones = createMilestones(config)
+  const bulk = createBulk(config)
   const moveOn = createMoveOn(config, conquer, derive, context)
   const franchise = createFranchise(config)
   const bands = createBands(config)
@@ -87,25 +99,38 @@ export const createApply = (
   }
 
   // A failed buy returns the same state object, so callers can test for "nothing happened" by identity.
-  const buy = (state: GameState, item: unknown): { state: GameState; result: ApplyResult } => {
+  // The amount is untrusted too: only the four listed values reach the code below (a partial amount is never bought).
+  const buy = (state: GameState, item: unknown, amount: unknown): { state: GameState; result: ApplyResult } => {
     // Payloads are untrusted (ASVS 2.2.1): a Set lookup on a string cannot reach the prototype.
     if (typeof item !== 'string' || !known.has(item)) return { state, result: 'unknown' }
     if (!buyable(state).includes(item)) return { state, result: 'locked' }
-    const cost = derive(state, context()).itemCosts[item]!
+    const wanted = amount === undefined ? 1 : BUY_AMOUNTS.find((a) => a === amount)
+    if (wanted === undefined) return { state, result: 'unknown' }
+    if (wanted !== 1 && !bulkBuyUnlocked(state)) return { state, result: 'notUnlocked' }
+    const first = derive(state, context()).itemCosts[item]!
+    const level =
+      item === GRILL_MASTER_ID ? state.grillMaster : Object.hasOwn(state.owned, item) ? state.owned[item]! : 0
+    // A save holds a level as a safe integer (security.md input integrity), so none past it is bought.
+    const room = Number.MAX_SAFE_INTEGER - level
+    if (room < (wanted === 'max' ? 1 : wanted)) return { state, result: 'capped' }
+    const count = wanted === 'max' ? bulk.affordable(first, state.cash, room) : wanted
+    if (count === 0) return { state, result: 'insufficient' }
+    const cost = bulk.cost(first, count)
     if (!gte(state.cash, cost)) return { state, result: 'insufficient' }
     const paid = { ...state, cash: sub(state.cash, cost) }
-    const level = Object.hasOwn(state.owned, item) ? state.owned[item]! : 0
+    const reached = level + count
     const bought = deepFreeze(
       item === GRILL_MASTER_ID
-        ? { ...paid, grillMaster: state.grillMaster + 1 }
-        : { ...paid, owned: { ...state.owned, [item]: level + 1 } },
+        ? { ...paid, grillMaster: reached }
+        : { ...paid, owned: { ...state.owned, [item]: reached } },
     )
     // Same revision bump as the buy, so derive sees the new multiplier at once.
-    let next = emit(bumpRevision(bought), { type: 'buy', at: state.time })
-    const reached = item === GRILL_MASTER_ID ? state.grillMaster + 1 : level + 1
-    for (let i = milestones.crossed(reached - 1, reached); i > 0; i--)
-      next = emit(next, { type: 'milestone', at: state.time })
-    return { state: winCheck(next, context()), result: 'ok' }
+    const next = emit(bumpRevision(bought), { type: 'buy', at: state.time })
+    // One update for all the milestones: emitting each would copy and freeze the outbox every time.
+    const crossed = Math.min(milestones.crossed(level, reached), MAX_MILESTONE_EVENTS)
+    const events = Array.from({ length: crossed }, () => ({ type: 'milestone' as const, at: state.time }))
+    const noted = crossed === 0 ? next : deepFreeze({ ...next, outbox: [...next.outbox, ...events] })
+    return { state: winCheck(noted, context()), result: 'ok' }
   }
 
   // The cost and the percentage come from derive's line, so the core and the UI cannot disagree on them. A
@@ -263,13 +288,7 @@ export const createApply = (
     const counter = add(event.counter, mul(perClick, fromNumber(landed)))
     if (!gte(counter, mul(derived.locationIncomeBeforeEvents, fromNumber(event.counterFactor))))
       return deepFreeze({ ...state, activeEvent: { ...event, counter } })
-    const ended = deepFreeze({
-      ...state,
-      activeEvent: null,
-      eventsCountered: state.eventsCountered + 1,
-      boundaries: state.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)),
-    })
-    return winCheck(emit(bumpRevision(ended), { type: 'eventCountered', at: state.time, id: event.id }), context())
+    return winCheck(endCountered(state), context())
   }
 
   const click = (state: GameState) => clickTrain(state, 1, state.time, 0)
@@ -295,7 +314,7 @@ export const createApply = (
           result: 'ok',
         }
       case 'buy':
-        return buy(state, action.item)
+        return buy(state, action.item, action.amount)
       case 'click':
         return click(state)
       case 'clickBatch':

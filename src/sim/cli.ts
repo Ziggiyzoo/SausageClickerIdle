@@ -122,7 +122,10 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
   const reports: Report[] = []
   const failureLines: string[] = []
   const runChecked = (profile: Profile, seed: number): RunResult => {
-    const result = runner(core, profile, seed, { maxSimSeconds: args.maxSimDays * SECONDS_PER_DAY })
+    const result = runner(core, profile, seed, {
+      maxSimSeconds: args.maxSimDays * SECONDS_PER_DAY,
+      ...(args.autoCounter ? { autoCounter: true } : {}),
+    })
     if (result.fault !== null) throw new HarnessFault(`${profile.name} seed ${seed}: ${result.fault}`)
     return result
   }
@@ -162,6 +165,7 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
       nodeVersion: process.version,
       phaseExit: args.phaseExit,
       maxSimDays: args.maxSimDays,
+      ...(args.autoCounter ? { autoCounter: true } : {}),
       ...(partner === null ? {} : { partnerCompletedRegion: partner.stages.some((s) => s.kind === 'region') }),
     })
     return report
@@ -222,7 +226,7 @@ export function main(argv: readonly string[], deps: CliDeps = {}): CliResult {
       code: 2,
       stdout: '',
       stderr:
-        'usage: sim run [--profile idle,active] [--seeds 1-5] [--phase 1] [--set KEY=value] [--config file] [--out file] [--md file] [--summary] [--max-sim-days 14] [--phase-exit]\n       sim compare a.json b.json\n',
+        'usage: sim run [--profile idle,active] [--seeds 1-5] [--phase 1] [--set KEY=value] [--config file] [--out file] [--md file] [--summary] [--max-sim-days 14] [--phase-exit] [--auto-counter]\n       sim compare a.json b.json\n',
     }
   try {
     return command === 'compare' ? compareCommand(flags) : runCommand(flags, deps)

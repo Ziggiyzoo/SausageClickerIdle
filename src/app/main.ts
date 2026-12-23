@@ -26,6 +26,10 @@ const problems = createProblems({ redraw: () => redraw() })
 const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)')
 let settings: ReturnType<typeof createSettingsController> | undefined
 let reducedSetting = () => false
+// The unlock is in the loaded game, which does not exist until boot is done; the settings screen asks for it when it
+// draws.
+let bulkBuy = () => false
+let stopWatchingBulkBuy = () => {}
 
 const show = createRenderGuard({
   mountPoint,
@@ -93,6 +97,18 @@ function mount(game: BootReady) {
       },
     })
   }
+
+  // The Buy amount control appears the moment bulk-buy unlocks, not at the next change of a setting (Story 8.5).
+  bulkBuy = () => bulkBuyUnlocked(core, runtime.getSnapshot().state)
+  let bulkBuyShown = bulkBuy()
+  // A second mount (a new game after a failed boot) replaces the first one's listener instead of adding to it.
+  stopWatchingBulkBuy()
+  stopWatchingBulkBuy = runtime.subscribe(() => {
+    const now = bulkBuy()
+    if (now === bulkBuyShown) return
+    bulkBuyShown = now
+    redraw()
+  })
 
   // The runtime is not wired to the rest of the UI yet (Epic 10); only the restore notice and save export and import show.
   let notice = game.restoredFrom
@@ -193,7 +209,7 @@ readSettings(platform.storage)
       reportError,
     })
     reducedSetting = () => store.get().reducedMotion
-    settings = createSettingsController({ store, bulkBuyUnlocked, redraw: () => redraw() })
+    settings = createSettingsController({ store, bulkBuyUnlocked: () => bulkBuy(), redraw: () => redraw() })
     return bootGame({
       core,
       platform,

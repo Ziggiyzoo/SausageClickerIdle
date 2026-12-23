@@ -612,3 +612,36 @@ describe('sim cli compare', () => {
     expect(r.status, r.stderr).toBe(0)
   })
 })
+
+describe('--auto-counter (Story 8.5)', () => {
+  it('is in the usage text', () => {
+    expect(main(['nonsense']).stderr).toContain('[--auto-counter]')
+  })
+
+  const optionsSeen = (argv: string[]): (boolean | undefined)[] => {
+    const seen: (boolean | undefined)[] = []
+    const runner: typeof runOne = (core, profile, seed, options) => {
+      seen.push(options?.autoCounter)
+      return runOne(core, profile, seed, { ...options, endTime: 60 })
+    }
+    main(['run', '--profile', 'idle', '--seeds', '1', ...argv, ...SHORT], { runner })
+    return seen
+  }
+
+  it('starts the run with the auto-counter unlocked only when asked', () => {
+    expect(new Set(optionsSeen([]))).toEqual(new Set([undefined]))
+    expect(new Set(optionsSeen(['--auto-counter']))).toEqual(new Set([true]))
+  })
+
+  it('marks the report meta, and leaves it unmarked otherwise so the golden bytes do not change', () => {
+    const metaOf = (argv: string[]) => {
+      const out = join(dir(), 'r.json')
+      main(['run', '--profile', 'idle', '--seeds', '1', ...argv, '--out', out, ...SHORT], WINDOW)
+      return (JSON.parse(readFileSync(out, 'utf8')) as Report[]).map((r) => r.meta)
+    }
+    const marked = metaOf(['--auto-counter'])
+    expect(marked.length).toBeGreaterThan(0)
+    expect(marked.every((m) => (m as { autoCounter?: boolean }).autoCounter === true)).toBe(true)
+    expect(metaOf([]).some((m) => 'autoCounter' in m)).toBe(false)
+  })
+})

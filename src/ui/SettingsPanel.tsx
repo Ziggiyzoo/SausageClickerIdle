@@ -4,7 +4,8 @@ import type { SettingsValues } from './settings-values.ts'
 
 export type SettingsPanelProps = {
   readonly settings: SettingsValues
-  // The control is not drawn while bulk-buy is locked (Epic 8 unlocks it); the stored value is kept.
+  // The control is not drawn while bulk-buy is locked (Fete Worse Than Death unlocks it, Story 8.5); the stored value
+  // is kept.
   readonly bulkBuyUnlocked: boolean
   // One sample number in each format, so the choice can be seen before it is made.
   readonly examples: Readonly<Record<NumberFormat, string>>

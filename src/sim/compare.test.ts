@@ -224,6 +224,14 @@ describe('compareReports', () => {
     expect(compareReports([a], [a])).not.toContain('config hash')
   })
 
+  it('compares whether the auto-counter was unlocked from the start', () => {
+    const a = make('idle', 1)
+    const b: Report = { ...a, meta: { ...a.meta, autoCounter: true } }
+    expect(compareReports([a], [b])).toContain('| idle | 1 | auto-counter | false | true | changed |')
+    expect(compareReports([b], [b])).not.toContain('auto-counter')
+    expect(compareReports([a], [a])).not.toContain('auto-counter')
+  })
+
   it('lists runs present in only one file and compares by profile and seed', () => {
     const text = compareReports([make('idle', 1), make('idle', 2)], [make('idle', 2), make('active', 1)])
     expect(text).toMatch(/Only in A.*idle seed 1/s)

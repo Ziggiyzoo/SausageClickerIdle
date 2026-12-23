@@ -29,7 +29,7 @@ describe('settings props (AC 1)', () => {
     expect(props.notice).toBeNull()
   })
 
-  it('say whether bulk-buy is unlocked (owner decision OD3c)', () => {
+  it('say whether bulk-buy is unlocked (Story 8.5 supplies the value)', () => {
     expect(setup({ bulk: false }).controller.props().bulkBuyUnlocked).toBe(false)
     expect(setup({ bulk: true }).controller.props().bulkBuyUnlocked).toBe(true)
   })

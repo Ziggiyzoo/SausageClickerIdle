@@ -4,6 +4,9 @@ import type { Rng } from '../rng/index.ts'
 import { StateError } from './error.ts'
 import { NO_CONTEXT } from './context.ts'
 import type { ContextSource } from './context.ts'
+import { NO_AUTO_COUNTER } from './auto-counter.ts'
+import type { AutoCounter } from './auto-counter.ts'
+import { endCountered } from './countered.ts'
 import { deepFreeze } from './freeze.ts'
 import type { Boundary, Derived, DeriveContext, GameState, WinCheck } from './types.ts'
 
@@ -27,6 +30,7 @@ export const createStep = (
   // Runs once more at the end of a call, after the last stretch of income: a Cash total moves with time, and no boundary
   // need follow it (Story 8.1). An unlock is dated at that end, so it is late by at most the step.
   after: WinCheck = (state) => state,
+  auto: AutoCounter = NO_AUTO_COUNTER,
 ) => {
   const cap = config.balance.MAX_BOUNDARIES_PER_STEP
 
@@ -42,6 +46,7 @@ export const createStep = (
     return {
       ...state,
       time,
+      activeEvent: auto.progress(state, span) ?? state.activeEvent,
       cash: add(state.cash, earned),
       cashEarned: add(state.cashEarned, earned),
       shares: add(state.shares, gained),
@@ -63,7 +68,22 @@ export const createStep = (
       throw new StateError('rng does not match state.rng')
     let current: GameState = prepare(state, rng)
     let fired = 0
-    for (let next = current.boundaries[0]; next !== undefined && next.at <= end; next = current.boundaries[0]) {
+    for (;;) {
+      const next = current.boundaries[0]
+      const boundaryDue = next !== undefined && next.at <= end
+      // The auto-counter's goal time comes between boundaries: derive's figures hold until the next one, so it is
+      // exact.
+      const countAt = auto.dueAt(current)
+      const counterDue = countAt !== null && countAt <= end && (!boundaryDue || countAt < next.at)
+      if (counterDue) {
+        // Ends as a countered click does, and draws the next gap from this time, not from the end of the call. It does
+        // not count towards the cap: it ends the event it found, so it cannot repeat, and the next one starts at a
+        // counted boundary.
+        const due = advanceTo(current, Math.max(countAt, current.time))
+        current = winCheck(prepare(endCountered(deepFreeze(due)), rng), context())
+        continue
+      }
+      if (next === undefined || !boundaryDue) break
       if (fired === cap) {
         // A whole cap fired and time never left where the call began: a handler is rescheduling
         // itself at the current time. Carrying on would burn one cap per call for ever.
