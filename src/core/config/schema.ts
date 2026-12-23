@@ -428,16 +428,24 @@ export const ConfigSchema = v.pipe(
       'SIG_GRIDDLE_SHARE',
       'times CLICK_INCOME_SHARE must not exceed 1, or a click would out-earn a second of income',
     )
-    // The ceiling on what an absence can earn (Story 6.5), a schema rule rather than a clamp in derive: an absence must
-    // never out-earn playing, so the base rate, the best before-you-go boost (a perfect band, fraction 1) and every Night Shift level together stay
-    // within 1. The shipped values reach 0.95.
+    // The ceiling on passive absence income (Story 6.5), a schema rule rather than a clamp in derive: the base rate, the
+    // best before-you-go boost (a perfect band, fraction 1) and every Night Shift level together stay within 1, so
+    // being away never passes playing. The welcome-back x2 claim is a separate, active reward and is not inside it
+    // (owner decision, Epic 6 retro item 47b). The shipped values reach 0.95.
     relation(
       b.OFFLINE_RATE +
         b.BEFORE_YOU_GO_RATE * b.MINIGAME_REWARD_CAP +
         b.NIGHT_SHIFT_MAX_LEVEL * b.NIGHT_SHIFT_RATE_STEP <=
         1 + 1e-9,
       'OFFLINE_RATE',
-      'plus the best before-you-go boost and every Night Shift level must not exceed 1, or being away would out-earn playing',
+      'plus the best before-you-go boost and every Night Shift level must not exceed 1, or passive absence income would out-earn playing (the welcome-back x2 claim is a separate, active reward and is not counted here)',
+    )
+    // Boosts and Night Shift only raise the cap, so the base cap is the least any absence can credit; a minimum at or
+    // above it would mean no absence could ever be offered a welcome-back (Epic 6 retro F14, owner decision Q8).
+    relation(
+      b.WELCOME_BACK_MIN_SECONDS < b.OFFLINE_CAP_HOURS * SECONDS_PER_HOUR,
+      'WELCOME_BACK_MIN_SECONDS',
+      'must be below the base cap (OFFLINE_CAP_HOURS, in seconds), or no absence could ever be offered a welcome-back',
     )
     // A free level would be refused forever (a price of 0 is never sold), so the config could not mean it.
     relation(
