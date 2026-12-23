@@ -135,9 +135,3 @@ describe('the v2 payload', () => {
     }
   })
 })
-
-describe('a v1 save under the shipped-shaped chain', () => {
-  it('has no field of v2, so a load of it can only succeed through the step', () => {
-    expect(Object.keys(v1Payload())).not.toContain('achievements')
-  })
-})

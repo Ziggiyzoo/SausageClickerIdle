@@ -34,9 +34,10 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
     return state.outbox.some((e) => e.type === c.event && (c.id === undefined || (e as { id?: string }).id === c.id))
   }
 
-  // The same object when nothing changed, so a caller can tell by identity.
-  const evaluate = (state: GameState, ctx: DeriveContext): GameState => {
-    const income = derive(state, ctx).incomeBeforeEvents
+  // The same object when nothing changed, so a caller can tell by identity. `trackIncome` is false for an offline settle,
+  // which does not advance the highest income (OD6); the next action or boundary catches it up.
+  const evaluate = (state: GameState, ctx: DeriveContext, trackIncome = true): GameState => {
+    const income = trackIncome ? derive(state, ctx).incomeBeforeEvents : state.highestIncome
     const tracked = gt(income, state.highestIncome) ? deepFreeze({ ...state, highestIncome: income }) : state
     if (list.length === tracked.achievements.length) return tracked
     const held = new Set(tracked.achievements)

@@ -3,7 +3,7 @@ title: 'Story 8.1: Achievement framework and income bonus'
 type: 'feature'
 created: '2026-12-23'
 baseline_commit: 'd5130671bb49ecc6ebf6ef8aa512641c22148078'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -60,15 +60,21 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Tests first in their own `test:` commit (red for the right reason).
-- [ ] Config schema, data file, state fields, evaluator, derive bonus, wiring, counters.
-- [ ] Payload reader, `migrations[1]`, `SCHEMA_VERSION` 2, `npm run fixture:save` for `v2.json`.
-- [ ] Harness report counts, golden regenerated with the exact "what moved" statement.
-- [ ] Docs, deferred-work (close or re-own), spec and sprint status to `review`.
+- [x] Tests first in their own `test:` commit (red for the right reason).
+- [x] Config schema, data file, state fields, evaluator, derive bonus, wiring, counters.
+- [x] Payload reader, `migrations[1]`, `SCHEMA_VERSION` 2, `npm run fixture:save` for `v2.json`.
+- [x] Harness report counts, golden regenerated with the exact "what moved" statement.
+- [x] Docs, deferred-work (close or re-own), spec and sprint status to `review`.
 
 **Acceptance Criteria:** the nine Given/When/Then blocks of epics.md Story 8.1, each mapped to a test in the PR.
 
 ## Implementation Notes
+
+- Build order: `test:` commit of the acceptance tests (red: config refused the new key, v2 fixture absent), then the framework, then docs. Files as in the Code Map, plus `src/core/save/migrations/v1.schema.ts` (strict v1 input), `tests/fixtures/saves/synthetic/chain.ts` (`bumpChain` now sits on the real current version, so the seam tests survive any bump) and the pinned config hash in `config.test.ts`.
+- `createApply`, `createStep` and `createSettle` take a trailing evaluator. The core builds `settleAchievements(withWin)`: evaluate, and while an unlock happened run the win check (online only) and evaluate again. `check` is win check then that loop; the step's per-boundary check, `checkWin` and the load's `finish` use it. A new `GameState` field set was added to the derive memo test (`achievements` is in the key; the counters are not inputs).
+- `SCHEMA_VERSION` decision: 1 -> 2, because the payload gains four fields (`achievements`, `cashEarned`, `highestIncome`, `customersServed`). `migrations[1]` sets `[]`, `0`, `0`, `0` in the step; `v2.json` made by `npm run fixture:save`; `v1.json` byte-identical (a test pins its SHA-256).
+- Harness: report version 8 (`stats.achievements`). Shipped list empty, so `unlocked` is 0 of 0 on all 20 golden runs: the harness half of the unlock AC is vacuous and the real unlock paths are covered by `src/core/achievements/achievements.test.ts` and `src/sim/report.test.ts` (test config). Golden moved only in `reportVersion`, `meta.configHash` (the config gained `achievements`), `meta.gameVersion` (0.0.0 to 0.1.0, the package version, which the golden predates) and the new `stats.achievements`; decisions, clicks, stages, samples, targets, verdicts and every income figure are identical on all 20 runs.
+- The v2 fixture's `achievements` is empty for the same reason; the fixture shape test names it beside `boundaries` as a field a real run cannot fill yet.
 
 ## Spec Change Log
 

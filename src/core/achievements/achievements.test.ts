@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { ZERO, encodeBig, fromNumber, gt, gte, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
-import { ConfigError, validateConfig } from '../config/index.ts'
+import { ACHIEVEMENT_EVENT_TYPES, ConfigError, validateConfig } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore } from '../index.ts'
 import type { Core, GameEvent, GameState } from '../index.ts'
@@ -321,7 +321,7 @@ describe('AC5: the counters', () => {
     )
   })
 
-  it('track the highest income per second, which a Move on or a rival event cannot lower', () => {
+  it('track the highest income per second, which does not fall when income does', () => {
     const s = core.apply(deepFreeze({ ...owning(core, {}), cash: fromNumber(1e6) }), { type: 'buy', item: 'bun-tray' })
     const income = toNumber(core.derive(s, ctx).incomeBeforeEvents)
     expect(income).toBeGreaterThan(0)
@@ -399,5 +399,113 @@ describe('AC5: the counters', () => {
       expect(s.clicks).toBeGreaterThanOrEqual(before.clicks)
       expect(s.achievements.length).toBeGreaterThanOrEqual(before.achievements.length)
     }
+  })
+})
+
+describe('review patches (Story 8.1)', () => {
+  it('chains: an unlock that lifts income into a win unlocks the achievement waiting for that win', () => {
+    const core = build([atLeast('clicks', 1, 'a'), ach('b', { kind: 'event', event: 'win' })], {
+      ACHIEVEMENT_BONUS: 1000,
+    })
+    const s0 = owning(core, { 'bun-tray': 30 }, { time: 0, arrivedAt: 0 })
+    expect(core.rival.share(s0, ctx)).toBeLessThan(core.config.balance.WIN_THRESHOLD)
+    expect(tap(core, s0).achievements).toEqual(['a', 'b'])
+  })
+
+  it('unlocks on an event raised by a boundary inside a step, dated at the boundary and not at the step end', () => {
+    const base = tinyConfig()
+    const core = createCore({
+      ...base,
+      events: [base.events[0]!],
+      achievements: [ach('rush', { kind: 'event', event: 'eventStart', id: 'fish-friday-rush' })],
+    })
+    const open = core.apply(core.initialState(1), { type: 'setAttention', on: true })
+    const s0 = advance(core, deepFreeze({ ...open, owned: { 'bun-tray': 20 } }), 0)
+    const at = s0.boundaries.find((b) => b.kind === 'eventStart')!.at
+    const s = advance(core, s0, at - s0.time + 5)
+    expect(s.achievements).toEqual(['rush'])
+    expect(unlockedEvents(s)).toEqual([{ type: 'achievementUnlocked', at, id: 'rush' }])
+  })
+
+  it('unlocked(state, feature) is true only once an achievement that grants the feature is held', () => {
+    const core = build([
+      atLeast('clicks', 1, 'plain'),
+      ach('fete', { kind: 'event', event: 'regionComplete' }, { unlock: 'bulk-buy' }),
+    ])
+    const none = owning(core, {})
+    expect(core.achievements.unlocked(none, 'bulk-buy')).toBe(false)
+    const plain = deepFreeze({ ...none, achievements: ['plain'] })
+    expect(core.achievements.unlocked(plain, 'bulk-buy')).toBe(false)
+    const fete = deepFreeze({ ...none, achievements: ['fete'] })
+    expect(core.achievements.unlocked(fete, 'bulk-buy')).toBe(true)
+    expect(core.achievements.unlocked(fete, 'auto-counter')).toBe(false)
+  })
+
+  it('an offline settle leaves highestIncome behind even when it unlocks, and the next action catches it up', () => {
+    const c = build([atLeast('cashEarned', 1000, 'rich')], { ACHIEVEMENT_BONUS: 1000 })
+    const s = owning(c, { 'bun-tray': 30 }, { time: 0, arrivedAt: 0 })
+    const { state } = c.settleOffline(s, 3600)
+    expect(state.achievements).toEqual(['rich'])
+    expect(encodeBig(state.highestIncome)).toBe(encodeBig(ZERO))
+    const caught = c.checkWin(state)
+    expect(toNumber(caught.highestIncome)).toBeCloseTo(toNumber(c.derive(caught, ctx).incomeBeforeEvents), 9)
+  })
+
+  it('counts every click of a train exactly as it pays it, and not the Float gift or a spend', () => {
+    const c = build([], { CLICK_BURST: 5 })
+    const s = owning(c, { 'bun-tray': 10 }, { clickTokens: 5, clickTokenAt: 400 })
+    const clicked = c.apply(s, { type: 'clickBatch', count: 4, window: 0 })
+    expect(clicked.clicks).toBe(4)
+    expect(toNumber(clicked.cashEarned)).toBeCloseTo(toNumber(clicked.cash) - toNumber(s.cash), 9)
+    const base = tinyConfig()
+    const two = createCore({
+      ...base,
+      regions: [
+        {
+          ...base.regions[0]!,
+          locations: ['one', 'two'].map((id) => ({ id, name: id, rivalName: `Batterside ${id}`, rivalGrowthScale: 1 })),
+        },
+      ],
+    })
+    const won = deepFreeze({
+      ...owning(two, { 'bun-tray': 20 }, { franchiseLevels: { 'float-in-the-till': 3 } }),
+      win: { heldSince: 300, peakShare: 0.97 },
+    })
+    const moved = two.apply(won, { type: 'moveOn' })
+    expect(toNumber(moved.cash)).toBeGreaterThan(two.config.balance.START_CASH)
+    expect(toNumber(moved.cashEarned)).toBe(0)
+  })
+
+  it('lists every core event an achievement can wait for, apart from its own', () => {
+    const everyType: Record<GameEvent['type'], true> = {
+      click: true,
+      buy: true,
+      milestone: true,
+      win: true,
+      customerArrived: true,
+      regionComplete: true,
+      eventStart: true,
+      eventCountered: true,
+      achievementUnlocked: true,
+      toast: true,
+      beforeMoveOn: true,
+    }
+    expect([...ACHIEVEMENT_EVENT_TYPES].sort()).toEqual(
+      Object.keys(everyType)
+        .filter((type) => type !== 'achievementUnlocked')
+        .sort(),
+    )
+  })
+
+  it('caps an achievement id at the 64 characters a save holds, and a 64-character id round-trips', () => {
+    const long = `a${'b'.repeat(63)}`
+    const tooLong = `${long}c`
+    expect(() => validateConfig({ ...tinyConfig(), achievements: [atLeast('clicks', 1, tooLong)] })).toThrow(
+      ConfigError,
+    )
+    const c = build([atLeast('clicks', 1, long)])
+    const state = deepFreeze({ ...owning(c, {}), achievements: [long] })
+    const text = c.save.encode(state, { gameVersion: '0.0.0', savedAt: 1, highWater: 1 })
+    expect(c.save.decode(text).state.achievements).toEqual([long])
   })
 })

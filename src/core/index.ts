@@ -141,13 +141,13 @@ export const createCore = (
   const achievements = createAchievements(config, derive)
   // Evaluates until nothing more unlocks. An unlock raises income, which may win a location, and a win may be what the
   // next achievement waits for, so the win check runs between rounds; each round adds an unlock, so it ends.
-  // `withWin` is false offline: a settle never records a win (A-1).
+  // `withWin` is false offline: a settle never records a win (A-1) and never advances the highest income (OD6).
   const settleAchievements =
     (withWin: boolean): WinCheck =>
     (state, ctx) => {
       let current = state
       for (;;) {
-        const next = achievements.evaluate(current, ctx)
+        const next = achievements.evaluate(current, ctx, withWin)
         if (next.achievements === current.achievements) return next
         current = withWin ? winCheck(next, ctx) : next
       }

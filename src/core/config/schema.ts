@@ -241,8 +241,9 @@ const ConditionSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('counter'), counter: v.picklist(COUNTER_NAMES), threshold: nonNeg }),
   v.strictObject({ kind: v.literal('event'), event: v.picklist(ACHIEVEMENT_EVENT_TYPES), id: v.optional(id) }),
 ])
+// At most 64 characters, the longest id a save will hold (`payload.ts`), so a config can never write a save that will not load.
 const AchievementSchema = v.strictObject({
-  id,
+  id: v.pipe(id, v.maxLength(64)),
   name: v.string(),
   condition: ConditionSchema,
   unlock: v.optional(v.picklist(ACHIEVEMENT_UNLOCKS)),
