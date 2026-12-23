@@ -3,7 +3,7 @@ title: 'Story 8.5: Bulk-buy and auto-counter unlocks'
 type: 'feature'
 created: '2026-12-23'
 baseline_commit: 'ba279275dba623287c981524dbeaca2942972972'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
