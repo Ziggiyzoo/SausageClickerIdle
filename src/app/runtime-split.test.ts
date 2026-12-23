@@ -2,7 +2,7 @@
 // debug-hooks.ts) and that no other test caught: each test fails when the line it names is changed. Lives in app/ for the
 // same reason as runtime.test.ts: runtime may not import platform.
 import { describe, expect, it, vi } from 'vitest'
-import { fromNumber, toNumber } from '../core/big/index.ts'
+import { fromNumber } from '../core/big/index.ts'
 import { GRILL_MASTER_ID, createCore, emit } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
