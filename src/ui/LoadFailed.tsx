@@ -42,8 +42,8 @@ export function LoadFailed({ failures, confirming, onAskNewGame, onCancel, onNew
         // the button that was pressed is gone.
         <div role="group" aria-labelledby="load-failed-confirm">
           <p id="load-failed-confirm" tabIndex={-1} ref={(element) => element?.focus()}>
-            This replaces the saves listed above, and any other saves in storage, the next time the game saves. Start a
-            new game?
+            This replaces the saves listed above, and any other saves in storage, the next time the game saves. The text
+            of the current save is copied into backup 1 first, and later saves can push it out. Start a new game?
           </p>
           <button type="button" onClick={onNewGame} style={buttonStyle}>
             Yes, start a new game
