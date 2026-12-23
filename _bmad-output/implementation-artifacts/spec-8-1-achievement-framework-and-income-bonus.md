@@ -66,7 +66,7 @@ context: []
 - [x] Harness report counts, golden regenerated with the exact "what moved" statement.
 - [x] Docs, deferred-work (close or re-own), spec and sprint status to `review`.
 
-**Acceptance Criteria:** the nine Given/When/Then blocks of epics.md Story 8.1, each mapped to a test in the PR.
+**Acceptance Criteria:** the seven Given/When/Then blocks of epics.md Story 8.1, each mapped to a test in the PR.
 
 ## Implementation Notes
 
@@ -80,7 +80,7 @@ context: []
 
 ## Review Triage Log
 
-**Build's own review (bmad-build step 4, 2026-12-23).** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. The Acceptance Auditor is not a layer of bmad-build's review; the acceptance mapping was checked by hand (each of the nine epics.md blocks has a test, listed in the PR). The independent `bmad-code-review` pass (four layers, with the Auditor's verdict) is recorded below when it has run: _not yet run_.
+**Build's own review (bmad-build step 4, 2026-12-23).** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. The Acceptance Auditor is not a layer of bmad-build's review; the acceptance mapping was checked by hand (each of the seven epics.md blocks has a test, listed in the PR). The independent `bmad-code-review` pass (four layers, with the Auditor's verdict) is recorded below when it has run: _not yet run_.
 
 | # | Layer | Finding | Verdict, disposition |
 |---|-------|---------|---------|
