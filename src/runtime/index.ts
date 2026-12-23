@@ -1,11 +1,8 @@
-export {
-  DEBUG_HOOKS_MARKER,
-  MAX_DEBUG_LEVEL,
-  MAX_DEBUG_SKIP_SECONDS,
-  MAX_PENDING_PASSES,
-  createRuntime,
-} from './runtime.ts'
-export type { Checkpoint, DebugHooks, Runtime, RuntimeDeps } from './runtime.ts'
+export { DEBUG_HOOKS_MARKER, MAX_DEBUG_LEVEL, MAX_DEBUG_SKIP_SECONDS } from './debug-hooks.ts'
+export type { DebugHooks } from './debug-hooks.ts'
+export { createRuntime } from './runtime.ts'
+export type { Checkpoint, Runtime, RuntimeDeps } from './runtime.ts'
+export { MAX_PENDING_PASSES } from './step-loop.ts'
 export { createSnapshotStore } from './store.ts'
 export type { Snapshot, Store } from './store.ts'
 export { AUTOSAVE_INTERVAL_MS, SaveWriteError, createAutosave } from './autosave.ts'

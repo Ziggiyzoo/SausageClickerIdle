@@ -1,0 +1,46 @@
+import { h, render } from 'preact'
+import { App } from '../ui/App.tsx'
+import type { AppProps } from '../ui/App.tsx'
+import type { createProblems } from './problems.ts'
+
+export type RenderGuardDeps = {
+  readonly mountPoint: HTMLElement
+  readonly problems: ReturnType<typeof createProblems>
+  readonly reducedMotion: () => boolean
+  // Empty until the settings controller exists. Read last, after the problems, as a draw always has.
+  readonly settingsProps: () => Pick<AppProps, 'settings'>
+}
+
+// A render that throws leaves nothing Preact can safely update, so the page is replaced by a plain message, with no stack
+// (owner decision OD3e). `drawing` stops the error report from drawing again from inside the failed draw.
+export const createRenderGuard = ({ mountPoint, problems, reducedMotion, settingsProps }: RenderGuardDeps) => {
+  let drawing = false
+  let broken = false
+  // `build` runs inside the guard, so a screen whose props cannot be made is the plain message too.
+  return (build: () => AppProps) => {
+    if (drawing || broken) return
+    drawing = true
+    try {
+      const props = build()
+      render(
+        h(App, {
+          ...props,
+          reducedMotion: reducedMotion(),
+          problems: { ...problems.props(), canReport: props.diagnostics !== undefined },
+          ...settingsProps(),
+        }),
+        mountPoint,
+      )
+    } catch (error) {
+      console.error(error)
+      broken = true
+      problems.record(error)
+      const message = document.createElement('p')
+      message.setAttribute('role', 'alert')
+      message.textContent = 'Something unexpected went wrong. Reload the page to carry on.'
+      mountPoint.replaceChildren(message)
+    } finally {
+      drawing = false
+    }
+  }
+}
