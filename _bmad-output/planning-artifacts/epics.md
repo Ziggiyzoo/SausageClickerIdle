@@ -77,7 +77,7 @@ Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Sourc
 - FR31: Export and import as `SC1:` text and as a file; import validates untrusted input and previews before replacing. [Architecture 9.4] (G1)
 - FR32: Three rolling backups spaced by `BACKUP_MIN_INTERVAL`; load falls back through them and never overwrites corrupt keys silently. [Architecture 9.2] (G1)
 - FR33: Number formats Named, Scientific and Logarithmic are a player setting. [Number Balancing] (G1)
-- FR34: Settings: number format, buy amount (once unlocked), reduced motion, sound on/off, Relaxed timing; stored per device, not in the save. [Art Style; Architecture A-4] (G1)
+- FR34: Settings: number format, buy amount (once unlocked), reduced motion, sound on/off, Relaxed timing, keyboard shortcuts on/off (D20); stored per device, not in the save. [Art Style; Architecture A-4] (G1)
 - FR35: A Copy diagnostics button copies game version, schema version, config hash and the save. [Platform-Specific Details] (G1)
 
 **Achievements**
@@ -1673,7 +1673,7 @@ So that a crash or a bad save does not cost me my progress.
 **When** they are tested
 **Then** they run against the in-memory storage adapter with a fake clock, with no browser
 
-**As built (not an acceptance criterion):** the rotation check is the absolute difference between `current` and `backup:1` being at least `BACKUP_MIN_INTERVAL`, so a clock set back cannot freeze the backups; the AC wording "older than" and architecture 9.2 read one way only. See the "As built (Story 7.2" bullets in `_bmad-output/planning-artifacts/game-architecture.md` (Rotation).
+**As built (not an acceptance criterion):** the rotation check is the absolute difference between `current` and `backup:1` being at least `BACKUP_MIN_INTERVAL`, so a clock set back cannot freeze the backups; architecture 9.2 now says the same; only the AC wording "older than" above differs. See the "As built (Story 7.2" bullets in `_bmad-output/planning-artifacts/game-architecture.md` (Rotation).
 
 **Decided from the Epic 1 retro (owner decision OD2, 2026-12-22; not an acceptance criterion):** this is the earliest story that consumes core events (`beforeMoveOn`, raised by Epic 4, through `runtime.onEvents`); Epic 8 achievements come later. The runtime discards events raised while no listener is attached, and Story 7.2 adds no buffer: the autosave registers its listener before `runtime.start()`. Source: `_bmad-output/implementation-artifacts/deferred-work.md`, Stories 1.7 and 2.1.
 

@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-22-2026 22:11
+last_updated: 12-22-2026 23:47
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -85,14 +85,14 @@ development_status:
   6-6-offline-harness-profiles: done
   epic-6-retrospective: done
 
-  epic-7: in-progress
+  epic-7: done
   7-1-save-envelope-and-payload-schema: done
   7-2-autosave-storage-protocol-and-backups: done
   7-3-migration-chain-and-fixtures: done
   7-4-export-and-import: done
   7-5-number-formatting: done
   7-6-settings-and-copy-diagnostics: done
-  epic-7-retrospective: optional
+  epic-7-retrospective: done
 
   epic-8: backlog
   8-1-achievement-framework-and-income-bonus: backlog
@@ -484,7 +484,7 @@ action_items:
       7.2 with a hostile-save acceptance test; note Stories 7.1 and 7.2 own 30 open
       entries"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-50-carry-the-gdd-sausage-catch-band-scores"
     epic: 6
@@ -503,8 +503,14 @@ action_items:
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-52-add-github-workflows-nightly-yaml-as-pro"
     epic: 6
-    action: "Add .github/workflows/nightly.yaml as proposed in PR 64 and teach sim
-      compare the offline section"
+    action: "Add .github/workflows/nightly.yaml as proposed in PR 64"
+    owner: "Owner"
+    status: done
+    ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-6-retro-item-52b-teach-sim-compare-the-offline-section"
+    epic: 6
+    action: "Teach sim compare the offline section (open deferred-work entry from
+      Story 6.6, owner unassigned); split from item 52, whose workflow half landed"
     owner: "Owner"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
@@ -515,3 +521,91 @@ action_items:
     owner: "Owner"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
+  - id: "epic-7-retro-item-54-close-epic-7-set-epic-7-to-done-after-th"
+    epic: 7
+    action: "Close Epic 7: set epic-7 to done after this retro merges"
+    owner: "Owner decides; agent applies"
+    status: done
+    ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
+  - id: "epic-7-retro-item-55-fix-document-drift-agents-md-nightly-row"
+    epic: 7
+    action: "Fix document drift: AGENTS.md nightly row, architecture 9.2 rotation
+      text, epics.md FR34 keyboard-shortcuts switch, deferred-work headings"
+    owner: "Agent (docs branch); AGENTS.md is an owner edit"
+    status: done
+    ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
+  - id: "epic-7-retro-item-56-split-runtime-ts-wake-up-and-highwater-l"
+    epic: 7
+    action: "Split runtime.ts wake-up and highWater logic and move showFailure and
+      the render guard out of main.ts; no behaviour change, golden unchanged"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
+  - id: "epic-7-retro-item-57-decide-one-policy-for-a-damaged-or-unmig"
+    epic: 7
+    action: "Decide one policy for a damaged or unmigratable current overwritten by
+      new game, backup load or import; then a story before the first schema bump"
+    owner: "Owner (then bmad-correct-course)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
+  - id: "epic-7-retro-item-58-decide-the-logarithmic-example-e45-09-ag"
+    epic: 7
+    action: "Decide the Logarithmic example e45.09 against truncation (e45.08) in
+      seed, GDD and epics"
+    owner: "Owner (then gds-gdd)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
+  - id: "epic-7-retro-item-59-process-rule-a-story-that-changes-a-save"
+    epic: 7
+    action: "Process rule: a story that changes a saved field, cap or band fraction
+      states its SCHEMA_VERSION decision and ships the migration step and fixture
+      in the same PR"
+    owner: "Owner (AGENTS.md edit)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
+  - id: "epic-7-retro-item-60-process-rule-the-review-triage-log-of-ev"
+    epic: 7
+    action: "Process rule: the Review Triage Log of every spec records the independent
+      second review, each reviewer layer including the Acceptance Auditor, and the
+      build review's findings"
+    owner: "Owner (AGENTS.md edit)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
+  - id: "epic-7-retro-item-61-tea-test-review-of-save-and-import-tests"
+    epic: 7
+    action: "TEA test review of save and import tests: new-game-during-import e2e,
+      backup-1 e2e mutation check, 1e-12 round-trip tolerance, fixture test timeout
+      and a test-time budget"
+    owner: "TEA test review"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
+  - id: "epic-7-retro-item-62-add-one-named-accessibility-story-to-epi"
+    epic: 7
+    action: "Add one named accessibility story to Epic 10 covering screen reader,
+      focus, text spacing, 320 px reflow, role=status scoping and number display through
+      format"
+    owner: "Owner (bmad-correct-course)"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
+  - id: "epic-7-retro-item-63-answer-or-retire-the-46-owner-to-confirm"
+    epic: 7
+    action: "Answer or retire the 46 owner-to-confirm questions on PRs 72 to 77 and
+      triage the 25 open owner-decision deferred entries"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
+  - id: "epic-7-retro-item-64-confirm-story-10-1-owns-render-error-wit"
+    epic: 7
+    action: "Confirm Story 10.1 owns render error with live runtime and autosave,
+      boot failure before mount, and import into a halted runtime"
+    owner: "Story 10.1"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
+  - id: "epic-7-retro-item-65-two-small-import-fixes-dispose-the-faile"
+    epic: 7
+    action: "Two small import fixes: dispose the failed-screen controller only after
+      startNewGame succeeds; send import errors to reportError so they reach Copy
+      diagnostics (the main.ts reportError wiring is untested, owned by story 10.1)"
+    owner: "Agent (fix branch)"
+    status: done
+    ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"

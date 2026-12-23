@@ -125,7 +125,7 @@ function mount(game: BootReady) {
   let notice = game.restoredFrom
   const controller = createTransferController({
     prepare: (text) => prepareImport(core, config, text),
-    commit: (prepared) => commitToGame(game, prepared, platform),
+    commit: (prepared) => commitToGame(game, prepared, platform, reportError),
     replaces: 'game',
     exporter: createExport({ core, runtime, platform, gameVersion: GAME_VERSION }),
     readFile: (file) => file.text(),
@@ -133,6 +133,7 @@ function mount(game: BootReady) {
     download,
     reload,
     redraw: () => draw(),
+    reportError,
   })
   const diagnostics = createDiagnosticsController({
     diagnostics: createDiagnostics({
@@ -192,13 +193,14 @@ function showFailure(result: BootFailed) {
   let confirming = false
   const controller = createTransferController({
     prepare: (text) => prepareImport(core, config, text),
-    commit: (prepared) => commitToFailed(result, prepared, platform),
+    commit: (prepared) => commitToFailed(result, prepared, platform, reportError),
     replaces: 'saves',
     readFile: (file) => file.text(),
     copy,
     download,
     reload,
     redraw: () => draw(),
+    reportError,
   })
   const draw = (): void =>
     show(() => ({
