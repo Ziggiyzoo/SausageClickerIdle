@@ -470,7 +470,13 @@ describe('no location is won while away (AC 3, regression)', () => {
 
   it('stops the run as a fault when a settle wins a location', () => {
     // A state far past the win threshold that no win check has seen yet: only a settle that checks wins could win it.
-    const start = { ...earning(), owned: { 'bun-tray': 400, 'condiment-station': 400 } }
+    // Hot Off the Grill is held already: an unlock found by the run's first action runs the win check (Story 8.1), which
+    // would record the win before the settle and leave nothing for a cheating settle to win.
+    const start = {
+      ...earning(),
+      owned: { 'bun-tray': 400, 'condiment-station': 400 },
+      achievements: ['hot-off-the-grill'],
+    }
     expect(start.win).toBeNull()
     const cheat = {
       ...core,
