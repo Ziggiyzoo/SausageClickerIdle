@@ -114,6 +114,27 @@ describe('compareReports', () => {
     expect(() => compareReports([withCount(5)], [old as unknown as Report])).not.toThrow()
   })
 
+  it('shows the family unlocks and their change, and n/a for a report from before they were counted', () => {
+    const a = make('active', 1)
+    const withFamilies = (total: number): Report => ({
+      ...a,
+      stats: {
+        ...a.stats,
+        achievements: { ...a.stats.achievements, families: { total, byFamily: { clicks: total } } },
+      },
+    })
+    expect(compareReports([withFamilies(1)], [withFamilies(4)])).toContain(
+      '| active | 1 | family achievements unlocked | 1 | 4 | +3 |',
+    )
+    const old = { ...a, stats: { ...a.stats, achievements: { ...a.stats.achievements } } } as {
+      stats: { achievements: { families?: unknown } }
+    }
+    delete old.stats.achievements.families
+    expect(compareReports([old as unknown as Report], [withFamilies(4)])).toContain(
+      '| active | 1 | family achievements unlocked | n/a | 4 | n/a |',
+    )
+  })
+
   it('lists the per-upgrade rows in id order', () => {
     const a = make('active', 1)
     const withLevels = (franchise: Record<string, number>): Report => ({ ...a, stats: { ...a.stats, franchise } })

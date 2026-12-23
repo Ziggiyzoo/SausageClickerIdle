@@ -64,6 +64,7 @@ describe('achievementStats', () => {
     const state = {
       ...core.initialState(1),
       achievements: ['a', 'b'],
+      familyCounts: { clicks: 2, tiny: 1, stray: 9 },
       clicks: 11,
       eventsCountered: 22,
       customersServed: 33,
@@ -72,8 +73,10 @@ describe('achievementStats', () => {
       sharesEarned: fromString('600'),
       highestIncome: fromString('70'),
     }
-    const a = achievementStats(state, 9)
+    const a = achievementStats(state, 9, ['clicks', 'tiny', 'unlit'])
     expect([a.unlocked, a.total, a.ids]).toEqual([2, 9, ['a', 'b']])
+    // Listed families only, zero for one with no count, and the total is theirs alone (the config lists no 'stray').
+    expect(a.families).toEqual({ total: 3, byFamily: { clicks: 2, tiny: 1, unlit: 0 } })
     expect(a.counters).toEqual({
       clicks: 11,
       eventsCountered: 22,

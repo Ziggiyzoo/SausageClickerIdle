@@ -101,6 +101,28 @@ describe('achievement counts in the report (Story 8.1, OD4)', () => {
     expect(JSON.parse(JSON.stringify(r))).toEqual(r)
   })
 
+  it('reports the family unlocks: every family of the config by id, zero when none, and their total (Story 8.4)', () => {
+    const result = runOne(withList, PROFILES.active!, 2, { endTime: 300 })
+    const r = buildReport({
+      core: withList,
+      profile: PROFILES.active!,
+      seed: 2,
+      phase: 1,
+      result,
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+    const { families } = r.stats.achievements
+    expect(Object.keys(families.byFamily)).toEqual(withList.config.families.map((f) => f.id))
+    expect(families.total).toBe(Object.values(families.byFamily).reduce((n, x) => n + x, 0))
+    expect(families.byFamily).toEqual(
+      Object.fromEntries(withList.config.families.map((f) => [f.id, result.finalState.familyCounts[f.id] ?? 0])),
+    )
+    expect(r.stats.achievements.unlocked).toBe(result.finalState.achievements.length)
+  })
+
   it('carries the counters when the shipped list is empty', () => {
     expect(report().stats.achievements.counters.clicks).toBeGreaterThan(0)
   })
@@ -119,7 +141,7 @@ describe('achievement counts in the report (Story 8.1, OD4)', () => {
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()
-    expect(r.reportVersion).toBe(8)
+    expect(r.reportVersion).toBe(9)
     expect(r.meta).toEqual({
       gameVersion: '0.0.0',
       configHash: core.configHash,

@@ -120,6 +120,8 @@ describe('derive memo key covers every state field derive reads', () => {
     'dividendLevels',
     'franchiseLevels',
     'achievements',
+    // Story 8.4: the generated unlock counts feed the bonus beside the hand-made list.
+    'familyCounts',
     'dimensionScope',
     'beforeYouGo',
     'region',

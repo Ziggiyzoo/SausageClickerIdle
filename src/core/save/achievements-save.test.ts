@@ -42,10 +42,10 @@ const played = (): GameState =>
   })
 
 describe('the schema version', () => {
-  it('is 3 (Story 8.3), and the chain has the steps from 1 and from 2', () => {
-    expect(SCHEMA_VERSION).toBe(3)
-    expect(Object.keys(migrations)).toEqual(['1', '2'])
-    expect(core.save.schemaVersion).toBe(3)
+  it('is 4 (Story 8.4), and the chain has the steps from 1, 2 and 3', () => {
+    expect(SCHEMA_VERSION).toBe(4)
+    expect(Object.keys(migrations)).toEqual(['1', '2', '3'])
+    expect(core.save.schemaVersion).toBe(4)
   })
 
   it('leaves v1.json exactly as it was released', () => {

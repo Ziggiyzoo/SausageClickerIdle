@@ -50,7 +50,7 @@ describe('v1.json under the current reader (Stories 8.1 and 8.3)', () => {
     expect(Object.keys((JSON.parse(read(1)) as Envelope).payload)).not.toContain('achievements')
     const loaded = core.save.decode(read(1))
     expect(loaded.meta.schemaVersion).toBe(1)
-    expect(core.save.schemaVersion).toBe(3)
+    expect(core.save.schemaVersion).toBe(4)
     // The v1 save has no unlock list, but the load evaluates the state it holds, so what its play had earned unlocks.
     expect(loaded.state.achievements).toEqual([
       'hot-off-the-grill',
