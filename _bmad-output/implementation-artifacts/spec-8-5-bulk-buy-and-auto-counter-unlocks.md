@@ -53,7 +53,7 @@ context: []
 
 - `src/core/state/apply.ts` -- `buy`, `Action`, `ApplyResult`; `counterEvent`'s ending moves to `src/core/state/countered.ts`; new `src/core/state/bulk.ts` (cost and affordable count).
 - `src/core/state/auto-counter.ts` (new), `step.ts` (segments, due time), `src/core/index.ts` (wires `achievements.unlocked`).
-- `src/app/settings.ts` (`bulkBuyUnlocked`), `settings-controller.ts`, `main.ts`; new `src/app/buy-amount.ts`; `src/ui/SettingsPanel.tsx`.
+- `src/app/settings.ts` (`bulkBuyUnlocked`), `main.ts` (`settings-controller.ts` only had a test comment changed); new `src/app/buy-amount.ts`; `src/ui/SettingsPanel.tsx`.
 - `src/sim/run.ts` (option), `cli.ts` and `args.ts` (flag); `report.ts` golden if it moves.
 - Tests: `src/core/state/bulk-buy.test.ts`, `auto-counter.test.ts`, `src/sim/auto-counter.test.ts`, `src/sim/bulk-buy.test.ts`, `src/app/settings.test.ts`, `src/ui/settings.test.ts`, `tests/e2e/settings.spec.ts`.
 
@@ -75,10 +75,14 @@ context: []
 - Auto-counter: `src/core/state/auto-counter.ts` plus `step.ts`. Progress is added per constant-rate stretch in `advanceTo`; the event ends at the exact time `dueAt` returns, ahead of the next boundary, through `endCountered` (shared with `apply`'s countered click, extracted to `countered.ts`). `prepare` draws the next gap from that time. The auto end does not count towards `MAX_BOUNDARIES_PER_STEP`: counting it made two `run.test.ts` cases (cap of 1, events every 0.2 s) throw the "handler reschedules itself" error as soon as Chippy unlocked inside the run; it cannot loop because the next event starts at a counted boundary.
 - Offline: `settleOffline` already sets `activeEvent: null` and drops the event boundaries, so the auto-counter makes no progress and counters nothing while away; a test pins it.
 - Harness: `RunOptions.autoCounter` (CLI `--auto-counter`) adds the `auto-counter` achievement to the starting state. It is the real unlock, so it also pays the 1% bonus: `active` and `baseline` finish region 1 in 3,253 to 3,266 s with it against 3,383 to 3,385 s without, and 3,255 to 3,268 s with `AUTO_COUNTER_RATE=0`, so the shift is the bonus. Every target passes on seeds 1 to 5; `AUTO_COUNTER_RATE` stays 2. The per-PR golden report and nightly report are byte-identical to before: the bot buys single levels and never holds Chippy.
-- Shell: `bulkBuyUnlocked(core, state)` reads the achievements state; `main.ts` supplies it late (the game loads after settings) and redraws when it flips. The shell has no buy button before Epic 10, so `buyAction` / `effectiveBuyAmount` (`src/app/buy-amount.ts`) are the buy path, tested against the real core; Epic 10 wires the buttons (deferred-work entry).
+- Shell: `bulkBuyUnlocked(core, state)` reads the achievements state; `main.ts` supplies it late (the game loads after settings) and redraws when it flips. The shell has no buy button before Epic 10, so `buyAction` / `effectiveBuyAmount` (`src/app/buy-amount.ts`) are the buy path, tested against the real core; The acceptance criterion about the shell's buy path is therefore met by that helper against the real core, not delivered as a screen: the buy buttons are Epic 10's (deferred-work entry), and nothing in the shipped shell calls `buyAction` yet.
+- Sim option: it stops with an error when the config has no achievement that unlocks the auto-counter (the report would otherwise claim an unlock that never happened), and freezes the state it builds, since `setAttention` returns an attentive start unchanged. `meta.autoCounter` has a row in `compare`.
 - e2e: a save built by the real core with the unlock is seeded into storage; no test-only unlock route exists.
 
 ## Spec Change Log
+
+- 2026-12-23 (build): `capped` joined the refusal order after `notUnlocked` and before the cost: a purchase that would pass the levels a save can hold (`Number.MAX_SAFE_INTEGER`) is refused as `capped`, for `max` too. The frozen text lists the four refusals players meet; the full order is in architecture 6.4.
+- 2026-12-23 (resolve): the check applies to a plain single buy too. A buy of one level at level `Number.MAX_SAFE_INTEGER` used to succeed and store an unsafe integer; it now returns `capped` (unreachable in play: a level of 2^53; refusing beats storing a value a save cannot round-trip, security.md input integrity). Pinned by a test.
 
 ## Review Triage Log
 
@@ -102,11 +106,40 @@ context: []
 | 14 | Edge Case | Auto-counter ends do not count towards the boundary cap, so the loop is unbounded | false | an end needs an active event and only a counted boundary (`eventStart`) makes one; the cap-1 test cases of `run.test.ts` pin that this does not loop |
 | 15 | Edge Case | Float rounding could leave the counter just under the goal at the end of a call | low | rejected: the event then ends at the start of the next call (`dueAt` returns the current time); a fix adds a tolerance that no one would meet |
 | 16 | Edge Case | `capped` is not in the spec's refusal order | low | rejected: the order is in architecture 6.4; the spec's frozen text lists the four refusals players meet |
-| 17 | Blind | Oracle in `bulk-buy.test.ts` hard-codes the item base cost 10; the ArrowDown e2e is Chromium only; `BUY_AMOUNTS` is written twice; `withAutoCounter` does not freeze | low | rejected: the config is `tinyConfig`, the e2e projects are Chromium, a test pins the two lists, `setAttention` freezes the state |
+| 17 | Blind | Oracle in `bulk-buy.test.ts` hard-codes the item base cost 10; the ArrowDown e2e is Chromium only; `BUY_AMOUNTS` is written twice; `withAutoCounter` does not freeze | low | rejected for the first three (the config is `tinyConfig`, the e2e projects are Chromium, a test pins the two lists); the freeze part did not hold and was patched by the independent pass (its finding 19), because `setAttention` returns an already attentive start unchanged |
 | 18 | Blind | The 13 s margin deferred entry has no owner; the story spec and triage are not in the diff | low | rejected: the entry carries `owner: unassigned` as AGENTS.md allows; the spec was left out of the reviewed diff on purpose |
-| 19 | Verification Gap | Tie-break of a boundary at the counter's due time untested | low | rejected: no observable difference was found |
+| 19 | Verification Gap | Tie-break of a boundary at the counter's due time untested | low | corrected by the independent pass (its finding 4): the tie does have an effect, since a boundary due at the same time goes first, so an event that ran to its end is `eventExpired` and `eventsCountered` is not raised. Pinned by a test; the intended order is owner-to-confirm (Q1), code kept |
 
-**Independent `bmad-code-review` pass:** not yet run (the review agent records it here).
+**Independent `bmad-code-review` pass (PR #92).** Layers that ran, as subagents (sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor. Auditor verdict: PASS WITH FINDINGS (AC7 and OD8 weakly met: findings 1 and 7). The Verification Gap layer ran 5 mutants; 4 survived (findings 1, 2, 4). The Auditor ran `make lint unit` (3,004 passed); nobody ran the harness, e2e or integration (the resolve pass did). The resolve pass then mutation-checked the new tests (11 mutants, all killed).
+
+| # | Layer | Finding | Sev | Disposition |
+|---|-------|---------|-----|-------------|
+| 1 | Verification Gap, Auditor | The harness AC test is vacuous: a dead auto-counter still passes (the 1% bonus alone moves times) | medium | patch: `active` seeds 1 to 5 with and without the option, summed `eventsCountered` higher with it, clicks within 2 |
+| 2 | Verification Gap | Exact affordability in `bulk.ts` untested (two correction-loop mutants survived) | medium | patch: `bulk.test.ts`, growth 1.0735, 1 and 0.5, exact cash and a hair short |
+| 3 | Blind | No `compare` row for `meta.autoCounter` | low | patch: row and test |
+| 4 | Verification Gap | Tie between the auto-counter's fill and a boundary untested, and triage row 19 wrong | low | patch: test pins boundary first; row 19 corrected. Order owner-to-confirm (Q1), code kept |
+| 5 | Blind | Usage string lacks `--auto-counter` | low | patch: string and test |
+| 6 | Verification Gap | Two level-limit and large-cash tests too weak | low | patch: exact `MAX_SAFE_INTEGER`, finite cash, explicit timeout |
+| 7 | Auditor | `buyAction` has no production caller; AC7 weakly met | medium | patch: wording in this spec and the PR says met by the helper against the real core, not delivered |
+| 8 | Blind, Verification Gap | Auto-counter test titles and a guarded `>= 2` assertion over-promise | low | patch: rename, exact count per event, comment dropped |
+| 9 | Verification Gap | `metaOf(...).every` is true on an empty list | low | patch: length asserted first |
+| 10 | Verification Gap | A free-price test title over-promises | low | patch: renamed |
+| 11 | Blind | Restating comments | low | patch: removed or trimmed; `step.ts` restructured (`if (next === undefined \|\| !boundaryDue) break`) |
+| 12 | Blind | `MAX_MILESTONE_EVENTS` comment unclear | low | patch: reworded |
+| 13 | Blind | Over-long comment lines | low | patch: re-wrapped to 120 |
+| 14 | Auditor | Architecture 6.4 cites testing.md figures it lacks | low | patch: figures added to testing.md |
+| 15 | Auditor | Empty Spec Change Log, Code Map entry, this row | low | patch: all three |
+| 16 | Edge Case | A single buy at the level limit now returns `capped`, undocumented and untested | low | patch: test and a Spec Change Log line; accepted (Q6) |
+| 17 | Edge Case | `fromNumber(g - 1)` cancels for g near 1 and could under-buy; schema only requires positive | low | defer: owner decision (Q3), a later schema constraint; deferred-work.md |
+| 18 | Edge Case | A goal of 0 (nothing owned) counters an event at once, bypassing the rate-0 guard | low | defer: owner decision (Q2); the nothing-owned case is pinned by a test, behaviour kept |
+| 19 | Edge Case | `withAutoCounter` accepts a config with no unlock and does not freeze an attentive start | low | patch: error on an empty id list, `deepFreeze`; tests |
+| 20 | Verification Gap | The `runtime.subscribe` redraw is untested | low | defer: epic 10 (already recorded) |
+| 21 | Auditor | No announcement when the control appears (WCAG 4.1.3); 1.4.12 has no test | low | defer: epic 10; PR says 1.4.12 is manual-pending |
+| 22 | Verification Gap | The 320 px e2e holds with or without the control | low | patch: the select's box must lie within 0 to 320 |
+| 23 | Blind | `recorder.ts` `milestones++` counts events, so the 1000 bound would undercount for a bulk-buying bot | low | defer: unassigned (no such bot today) |
+| 24 | all | Dismissed: no UK spellings in code; `SCHEMA_VERSION` 4 correct; no production unlock route for e2e; CI args, golden and fixtures untouched; the cap exclusion cannot loop | n/a | dismissed |
+
+Questions: Q1 and Q2 owner-to-confirm (keep code); Q3 deferred; Q4 owner-to-confirm (tied to the PR 91 family-base decision); Q5 and Q6 resolved.
 
 ## Verification
 

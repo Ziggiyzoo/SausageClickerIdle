@@ -1604,4 +1604,19 @@ Recorded 2026-12-16, from the owner.
   summary: The redraw that shows the Buy amount control the moment bulk-buy unlocks (`runtime.subscribe` in `mount`, `src/app/main.ts`) has no test: deleting it leaves every test green, because the unit and e2e tests start from a game that already holds the unlock. Test it with the Epic 10 screens, or extract the watcher and test it with a fake runtime.
   evidence: Story 8.5 build review, Verification Gap and Blind Hunter (finding 11 of the triage log).
   owner: epic 10
-
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
+  summary: `createBulk` (`src/core/state/bulk.ts`) computes `fromNumber(g - 1)`, which cancels for an `ITEM_COST_GROWTH` near 1, and the schema (`schema.ts`) only requires it to be positive, so a growth like 1.0000001 could make `max` under-buy. Exact at the shipped 1.0735. Recommended: a schema constraint (for example `ITEM_COST_GROWTH >= 1.01`) when the retune rules are next revisited; no code now.
+  evidence: Story 8.5 independent review finding 17 (question 3).
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
+  summary: A location with nothing owned has a goal of 0, so the auto-counter (and a click) counters a running event at once, ahead of the zero-rate guard in `dueAt`. Pinned by a test as built; recommended to accept (the auto-counter is a click-equivalent counter). Changing it means moving the rate check ahead of the goal check in `src/core/state/auto-counter.ts`.
+  evidence: Story 8.5 independent review finding 18 (question 2).
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
+  summary: Text spacing (WCAG 1.4.12) for the Buy amount control has no automated test; the PR checklist records it as manual-pending. Cover it with the Epic 10 accessibility pass.
+  evidence: Story 8.5 independent review finding 21.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
+  summary: `src/sim/recorder.ts` (`milestones++`) counts milestone events, which a purchase bounds at `MAX_MILESTONE_EVENTS` (1000), so a bulk-buying bot would undercount the levels' milestones. No bot buys in bulk today. Count from the level arithmetic if one is added.
+  evidence: Story 8.5 independent review finding 23.
+  owner: unassigned
