@@ -4,8 +4,8 @@ import { createCore } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
 
 // Story 7.6 in a real browser: settings that persist on the device in their own key, the reduced-motion class and CSS,
-// the buy amount hidden until Fete Worse Than Death unlocks bulk-buy (Story 8.5), Copy diagnostics, the plain message for an unexpected error, a game that is not
-// being saved, and untrusted `sc:settings` text.
+// the buy amount hidden until Fete Worse Than Death unlocks bulk-buy (Story 8.5), Copy diagnostics, the plain message
+// for an unexpected error, a game that is not being saved, and untrusted `sc:settings` text.
 type Probe = { time: number }
 const POLL = { timeout: 15_000 }
 const SETTINGS = 'sc:settings'
@@ -263,7 +263,11 @@ test('the buy amount reflows at 320 CSS px without horizontal scrolling (WCAG 1.
   await page.setViewportSize({ width: 320, height: 640 })
   await seed(page, { 'sc:save:current': bulkBuySave() })
   await play(page)
-  await expect(page.getByRole('combobox', { name: 'Buy amount' })).toBeVisible()
+  const amount = page.getByRole('combobox', { name: 'Buy amount' })
+  await expect(amount).toBeVisible()
+  const box = await amount.boundingBox()
+  expect(box!.x).toBeGreaterThanOrEqual(0)
+  expect(box!.x + box!.width).toBeLessThanOrEqual(320)
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )
