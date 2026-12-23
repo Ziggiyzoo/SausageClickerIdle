@@ -47,11 +47,11 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/app/damaged-current.test.ts` -- (finding 1) two same-tick urgent saves with every write rejected, then a third; a retry past the interval with the text already in backup 1; (finding 4) the crash test checks loadability with `broken.save.decode` and that the text is in backup 1 once `current` is written, plus reload after a partial rotation then a save; (finding 5) a test that fails if `send` stops clearing `kept`, or the surviving mutants are shown equivalent and their guards removed; behaviour names for the tests -- test first, `test:` commit, seen failing
-- [ ] `src/ui/screens.test.ts`, `src/ui/transfer.test.ts` -- (findings 9, 10) the new wording -- in the same `test:` commit
-- [ ] `src/runtime/save-store.ts` -- (1) `send` takes the pending text and whether this save wrote the copy; `issue` does not clear `damaged`; `send` clears it when a settled write stored `current`; a rejected copy resets the picture of backup 1 (5) drop equivalent `kept` guards (6) `plan().write` pushes (7) rename the shadowing `kept` in `load` (8) comments keep only decisions
-- [ ] `src/ui/LoadFailed.tsx`, `src/ui/ImportSave.tsx` -- (9) "if it can be read" (10) the copy of a running game is "kept in your backups" without naming backup 1
-- [ ] architecture 9.2 and the spec of the first fix (2, 3, 11), `epics.md` Story 7.2 pointer (11), `deferred-work.md` (11, resolved lines)
+- [x] `src/app/damaged-current.test.ts` -- (finding 1) two same-tick urgent saves with every write rejected, then a third; a retry past the interval with the text already in backup 1; (finding 4) the crash test checks loadability with `broken.save.decode` and that the text is in backup 1 once `current` is written, plus reload after a partial rotation then a save; (finding 5) a test that fails if `send` stops clearing `kept`, or the surviving mutants are shown equivalent and their guards removed; behaviour names for the tests -- test first, `test:` commit, seen failing
+- [x] `src/ui/screens.test.ts`, `src/ui/transfer.test.ts` -- (findings 9, 10) the new wording -- in the same `test:` commit
+- [x] `src/runtime/save-store.ts` -- (1) `send` takes the pending text and whether this save wrote the copy; `issue` does not clear `damaged`; `send` clears it when a settled write stored `current`; a rejected copy resets the picture of backup 1 (5) drop equivalent `kept` guards (6) `plan().write` pushes (7) rename the shadowing `kept` in `load` (8) comments keep only decisions
+- [x] `src/ui/LoadFailed.tsx`, `src/ui/ImportSave.tsx` -- (9) "if it can be read" (10) the copy of a running game is "kept in your backups" without naming backup 1
+- [x] architecture 9.2 and the spec of the first fix (2, 3, 11), `epics.md` Story 7.2 pointer (11), `deferred-work.md` (11, resolved lines)
 
 **Acceptance Criteria:**
 - Given a failed `current`, when two urgent saves in one tick are both rejected and a third urgent save is stored, then backup 1 holds the failed text.
@@ -59,6 +59,12 @@ context:
 - Given the failed screens, when the player is asked to confirm, then the copy is described as made if the text can be read.
 
 ## Implementation Notes
+
+- Finding 1: `issue` no longer clears `damaged`; `send` takes it as `failed` and clears it when a settled write stored `current` (`!failedKeys.includes(KEYS[0])`). A rejected backup 1 write resets `raws[1]`, because an urgent save skips the re-read that would correct the picture. The `copied` parameter and the `issued === mine` guard are gone: with `damaged` kept until stored, `copied && ...` was equivalent (only a copy writes backup 1 while a text is pending) and the guard had nothing left to guard.
+- Finding 5, mutants: `damaged === failed` and `copied &&` were equivalent and are removed. `kept = null` in `send` and the two `kept` resets in `remember` and `load` could not be told from a stale `kept` (it is read only while `raws[1] === kept.text`, and a copy sets it again), so they are removed too. The surviving-mutant check was re-run by hand on `send`: removing the `raws[1]` reset fails three tests; the pending clear fails seven.
+- Findings 2 and 3 are wording: architecture 9.2, the first fix's spec and the open deferred entries. The behaviour (a forced save in the session that kept the text writes its new save over backup 1; backups 2 and 3 follow 7.2) is unchanged. Owner-to-confirm, recommended accept.
+- Finding 10: the preview now says the game is "kept in your backups first", true when `current` failed and a backup was restored (backup 1 is then the failed text, the game's source is backup 2). The same untruth in `src/app/transfer.ts` (failed import write message) is deferred.
+- Test mapping: finding 1 `damaged-current.test.ts` "two same-tick saves that are both rejected" and "a retry that finds it in backup 1 is rejected"; the pending clear "stops holding the text once a save has stored current"; the picture "does not take backup 1 to hold the text"; finding 4 "a crash at each write step" and "after a reload that follows a half-stored rotation"; findings 9 and 10 `screens.test.ts` and `transfer.test.ts`. The first, second and fourth failed before the fix (seen).
 
 ## Spec Change Log
 
