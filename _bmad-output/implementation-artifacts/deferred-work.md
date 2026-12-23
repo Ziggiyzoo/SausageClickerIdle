@@ -1464,8 +1464,32 @@ Recorded 2026-12-16, from the owner.
   owner: story 8.4
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
-  summary: The GDD still gives `ITEM_COST_GROWTH` as 1.07 (placeholder) in three places; Story 8.2 retuned it to 1.0735 under owner decision OD3b. Update the GDD and the seed once the owner confirms the value, and re-check that level-1000 milestones stay reachable in a long run (Bun Tray level 1000 costs about 26 times more than at 1.07).
-  evidence: Story 8.2 retune; `docs/design/sausage-clicker-seed.md` and the GDD key table carry 1.07.
+  summary: Story 8.2 retuned `ITEM_COST_GROWTH` from 1.07 to 1.0735 under owner decision OD3b. The GDD, the seed and architecture row 83 now carry 1.0735 with a retune note; the owner confirms or rejects the value on PR #89. Rejecting it needs a different retune, because `active` and `baseline` fall below the region-1 bound at 1.07.
+  evidence: Story 8.2 retune; independent review question 4 and the orchestrator guidance.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
+  summary: At 1.0735 an item at level 1000 costs about 26 times more than at 1.07, and no check covers level-1000 reachability (`milestone-1000-reachable` is not yet available), so Thousand Island and the Huge tier are unchecked. Active first-region-complete is 3,689 to 3,698 s against a nominal minimum of 3,600 s (2.4%), and Stories 8.3 and 8.4 add bonuses. Re-check first-region-complete and level-1000 reachability when 8.3 adds its achievements.
+  evidence: Story 8.2 independent review finding 4.
+  owner: story 8.3
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
+  summary: `src/sim/night-shift-policy.test.ts` (lateGame) and `src/sim/offline-profiles.test.ts` ("stops the run as a fault when a settle wins a location") hard-code the achievement ids their setups hold, so they break silently when a story adds achievements. Hold `config.achievements.map((a) => a.id)` instead.
+  evidence: Story 8.2 independent review finding 11.
+  owner: story 8.3
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
+  summary: A load unlocks achievements the saved state already satisfies (a v1 fixture load raises four `achievementUnlocked` events at once). A toast UI must treat events from a load as retroactive and not burst one toast each; nothing says so yet. Story 8.5 builds no toast.
+  evidence: Story 8.2 independent review finding 15; the decode test in `src/core/achievements/conditions.test.ts` now pins the events and the revision.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
+  summary: `unlockedCount` in `src/sim/compare.ts` compares counts only, so a swap of which achievements unlock goes unseen. Show added and removed ids, or accept the limit in a comment.
+  evidence: Story 8.2 independent review finding 16.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
+  summary: `docs/standards/testing.md` says the nightly `mixed` and `longAbsence` profiles unlock Back in Business, but no test pins it. Soften the wording or add a nightly assertion.
+  evidence: Story 8.2 independent review finding 20.
+  owner: epic 9
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
+  summary: Idle first-location-win is 1,840 to 1,908 s on seeds 1 to 5, above the 1,800 s nominal maximum and inside the shipped TOLERANCE (72 s, 3.7% to the 1,980 s limit on seed 5). The mean was inside nominal at 1.07. Owner to accept; revisit in the Story 10.8 playthrough.
+  evidence: Story 8.2 independent review finding 3 and question 3.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: Thousand Island covers the four items of region 1 only; the items of regions 2 and 3 (Onion Fryer to Pier Pavilion Hatch) have no level-1000 achievement. Decide whether later regions add them when they ship.

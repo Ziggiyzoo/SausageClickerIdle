@@ -95,6 +95,35 @@ context: []
 | 16 | Gap | Absence tests cannot tell the reported absence from credited seconds (mutant survived) | medium, patched: a test with the cap below the threshold (mutant now fails); the two older tests retitled |
 | 17 | Gap | `step` not covered by the not-retroactive test | low, rejected: `awayFor` flows only through the settle, so `step` cannot reach it |
 
+**Independent review (bmad-code-review, 2026-12-23, Sonnet, high effort).** Layers that ran, as independent subagents: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor. Auditor verdict: PASS WITH FINDINGS. 18 mutants run, 12 killed and 6 survived (findings 1 and 2). Two reviewers briefly mutated the real checkout by mistake and reverted it; `git status` was clean afterwards. Resolve & fix pass (2026-12-23) mutation-checked its new tests with 13 mutants, all killed.
+
+| # | Sev | Finding | Disposition |
+|---|-----|---------|-------------|
+| 1 | Medium | Refusal rows assert only `/achievements/`, so path-key mutants survived | patched: each row names the path and a message fragment |
+| 2 | Medium | `locationsConquered` whole-number rule and multi-region count unpinned | patched: threshold 0.5 row and a two-region test that accepts the total and refuses one more |
+| 3 | Medium | Idle first-location-win 1,840 to 1,908 s, above nominal 1,800 s, inside TOLERANCE (seed 5 within 72 s of 1,980 s) | deferred, owner decision: recommend accept, code kept; deferred-work entry and PR comment |
+| 4 | Medium | Level 1000 costs about 26 times more; level-1000 reachability and first-region-complete margin (2.4% over nominal minimum) unchecked | deferred, owner: story 8.3 |
+| 5 | Low | `ITEM_COST_GROWTH` comment holds stale numbers (3,674 to 3,705 s; golden is 3,688.6 to 3,697.9 s) | patched: comment keeps the decision and trap; numbers live here and in the PR |
+| 6 | Low | "neighbour" in a test title | patched |
+| 7 | Low | "eight" achievements over eleven entries in the test file header and AC1 | patched |
+| 8 | Low | "does not unlock on ... a step" never called `step` | patched: asserts `core.step` |
+| 9 | Low | Architecture 6.7 counter list lacks `grillMasterLevel` | patched |
+| 10 | Low | Architecture row 83 quotes 1.07 and about 1e29 | patched: 1.0735 and about 6e30 times the base cost |
+| 11 | Low | Two sim tests hard-code held ids | deferred, owner: story 8.3 |
+| 12 | Low | Back in Business test cannot tell `awaySeconds` from credited seconds with the 8 h cap | patched: a shipped-config test with a 1 h cap (mutant killed) |
+| 13 | Low | Hot Off the Grill threshold inline; comment restates a number | patched: `hotOffTheGrillLevel` key, comment cut to the reason |
+| 14 | Low | Vacuous "Cash earned and Shares counters" test | patched: deleted |
+| 15 | Low | Unlock-on-load outbox, `at` and revision unpinned; no note on retroactive unlock events | patched: decode test; deferred, owner: epic 10 (toast UI) for the note |
+| 16 | Low | `compare.ts` `unlockedCount` compares counts only | deferred, owner: unassigned |
+| 17 | Low | Item level threshold above reachable accepted | dismissed: already recorded (build finding 10) |
+| 18 | Low | No accepting row for fractional Big-valued counters; comment wording | patched: accepting rows; wording dismissed |
+| 19 | Low | Triage log lacked the independent pass | patched: this table |
+| 20 | Low | `testing.md` says nightly profiles unlock Back in Business, unpinned | deferred, owner: epic 9 |
+| 21 | Nit | epics.md note omits that Dividend Day and Not Today, Chippy read saved counters | patched |
+| 22 | Nit | Thousand Island and Mustard Keen count the current location run | patched: architecture 6.7 and `src/data/achievements.ts` |
+
+Questions settled by the resolve pass: Q1 regeneration of `v2.json` kept (v2 unreleased; owner to hold the #88 deploy until #89 merges); Q2 architecture 9.3 says item cost retunes invalidate no saved value and Franchise ones do (patched); Q3 owner-to-confirm (accept, tolerance); Q4 owner-to-confirm, GDD, seed and architecture updated to 1.0735 (patched); Q5 a `src/sim` test pins the eleven shipped ids (patched); Q6 resolved, per location run (patched in docs).
+
 ## Design Notes
 
 **Owner-to-confirm readings** (documents silent; simplest reading taken):
