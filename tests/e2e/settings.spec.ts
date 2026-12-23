@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { createCore } from '../../src/core/index.ts'
+import { config } from '../../src/data/index.ts'
 
 // Story 7.6 in a real browser: settings that persist on the device in their own key, the reduced-motion class and CSS,
-// the buy amount hidden until Epic 8, Copy diagnostics, the plain message for an unexpected error, a game that is not
+// the buy amount hidden until Fete Worse Than Death unlocks bulk-buy (Story 8.5), Copy diagnostics, the plain message for an unexpected error, a game that is not
 // being saved, and untrusted `sc:settings` text.
 type Probe = { time: number }
 const POLL = { timeout: 15_000 }
@@ -19,6 +21,13 @@ const seed = (page: Page, entries: Record<string, string>) =>
 const play = async (page: Page) => {
   await page.goto('/')
   await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+}
+// A save that holds the achievement carrying `bulk-buy`, built by the real core, so the browser needs no unlock route.
+const bulkBuySave = (): string => {
+  const core = createCore(config)
+  const now = Date.now()
+  const state = { ...core.initialState(1), achievements: ['fete-worse-than-death'] }
+  return core.save.encode(state, { gameVersion: '0.0.0', savedAt: now, highWater: now })
 }
 const reducedMotion = (page: Page) => page.getByRole('checkbox', { name: /Reduced motion/ })
 
@@ -230,4 +239,22 @@ test('a render that throws replaces the page with a plain message and no stack, 
   expect(shown).not.toContain('render-detail-3')
   expect(shown).not.toMatch(/\bat .*:\d+:\d+/)
   expect(shown).toContain('Reload the page')
+})
+
+test('the buy amount shows once Fete Worse Than Death has unlocked bulk-buy, and works by keyboard', async ({
+  page,
+}) => {
+  await seed(page, { 'sc:save:current': bulkBuySave() })
+  await play(page)
+  const amount = page.getByRole('combobox', { name: 'Buy amount' })
+  await expect(amount).toBeVisible()
+  await expect(amount.getByRole('option')).toHaveText(['x1', 'x10', 'x100', 'Max'])
+  await expect(amount).toHaveValue('1')
+  await amount.focus()
+  await expect(amount).toBeFocused()
+  await page.keyboard.press('ArrowDown')
+  await expect(amount).toHaveValue('10')
+  await expect.poll(async () => JSON.parse((await stored(page, SETTINGS)) ?? '{}').buyAmount).toBe(10)
+  await page.reload()
+  await expect(page.getByRole('combobox', { name: 'Buy amount' })).toHaveValue('10')
 })
