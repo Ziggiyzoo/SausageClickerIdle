@@ -7,7 +7,6 @@ export type WakeUpDeps = {
   readonly core: RuntimeCore
   readonly platform: Platform
   readonly step: StepLoop
-  // The save's `highWater` for a loaded game; undefined for a new one.
   readonly loadedHighWater: number | undefined
   readonly finiteNow: () => number
   readonly halt: () => void
@@ -15,8 +14,7 @@ export type WakeUpDeps = {
   readonly isHidden: () => boolean
 }
 
-// How the runtime wakes, reads the clocks and moves `highWater`: the frame and timer wake-ups, the wall gap that
-// decides an absence, and the monotonic time played live since `highWater` last moved.
+// This module owns `highWater` and the wake-ups; the step loop owns the state.
 export const createWakeUps = ({
   core,
   platform,
@@ -38,7 +36,7 @@ export const createWakeUps = ({
       throw error
     }
   }
-  // A loaded game's gap is settled once, at its first start; a restart of the same runtime drops its stopped gap.
+  // A loaded game's gap is settled once, at its first start.
   let highWater: number | null = loadedHighWater ?? null
   let pendingLoad = loadedHighWater !== undefined
   // Monotonic ms run live (stepped, or carried by the step loop) since highWater last moved: wakes whose reading is
@@ -125,7 +123,9 @@ export const createWakeUps = ({
       frameHandle = undefined
       timerHandle = undefined
     },
-    // `reading` is taken by start() before anything is subscribed, so a bad clock leaves nothing to unwind.
+    // Must run after start()'s setAttention apply and before its first settle. settleAway reads step.lastWake(), and
+    // moveHighWater goes last so a loaded game's gap is credited before highWater moves. `reading` is taken by start()
+    // before anything is subscribed, so a bad clock leaves nothing to unwind.
     finishLoad: (reading: ReturnType<typeof readGuard>) => {
       if (pendingLoad && reading.wallGapSeconds > 0) step.settleAway(reading.wallGapSeconds, step.lastWake())
       pendingLoad = false

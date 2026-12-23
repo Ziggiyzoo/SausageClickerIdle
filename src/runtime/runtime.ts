@@ -79,15 +79,15 @@ export const createRuntime = ({
     return now
   }
 
-  // The loop and the wake-ups take `halt` as a function, not a value: they are built before it can run.
-  const step = createStepLoop({ core, platform, seed, state: initial, reportError, finiteNow, halt: () => halt() })
+  // `halt` is a hoisted declaration but reads `wake`, assigned after `step`: neither may call it while being built.
+  const step = createStepLoop({ core, platform, seed, state: initial, reportError, finiteNow, halt })
   const wake = createWakeUps({
     core,
     platform,
     step,
     loadedHighWater,
     finiteNow,
-    halt: () => halt(),
+    halt,
     isRunning: () => running,
     isHidden: () => hidden,
   })

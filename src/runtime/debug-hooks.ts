@@ -15,7 +15,7 @@ export type DebugHooks = {
   // 'full' goes through core.step; 'offline' goes through core.settleOffline as an absence of that length and
   // returns what it credited (so the cap shows); a full skip returns nothing.
   skip(seconds: number, mode?: 'full' | 'offline'): OfflineSummary | undefined
-  // Claims the pending welcome-back x2 with a band the caller picks: Throws and leaves the run unmarked when the core refuses.
+  // Claims the pending welcome-back x2 with a band the caller picks: throws and leaves the run unmarked when the core refuses.
   claimWelcomeBack(band: string): void
   // Claims the before-you-go boost for the next absence with a band the caller picks. Throws, leaving the run unmarked,
   // when the core refuses (a boost already waiting, or the shared cooldown running).

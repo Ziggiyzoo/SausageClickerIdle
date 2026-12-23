@@ -31,7 +31,7 @@ export type StepLoopDeps = {
   readonly halt: () => void
 }
 
-// The game state and the monotonic time carried towards the next step, with everything that steps, settles and
+// The game state and the monotonic time carried toward the next step, with everything that steps, settles and
 // publishes them. The wake-up module and the debug hooks drive it through this interface: they never hold the state.
 export const createStepLoop = ({
   core,
