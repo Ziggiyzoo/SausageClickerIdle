@@ -204,3 +204,34 @@ describe('a payload shape change needs a migration and a new fixture (AC 4)', ()
     expect(covers(shapeOf({ ...fresh() }), shapeOf(committed()))).toBe(false)
   })
 })
+
+// Story 8.2 (deferred from the 8.1 review): the real current fixture has no unlocked achievement, because the recipe's run
+// stops before one, so a save that holds them goes through the real decode from its own committed file. Made from
+// `v2.json` by setting `achievements` (shipped ids, in unlock order) and the counters they read, then `core.save.encode`.
+describe('a save that holds unlocked achievements (Story 8.2)', () => {
+  const file = fileURLToPath(new URL('../../tests/fixtures/saves/synthetic/v2-achievements.json', import.meta.url))
+  const text = readFileSync(file, 'utf8')
+
+  it('decodes under the current reader with the achievements and counters it holds, and plays a minute', () => {
+    const loaded = core.save.decode(text)
+    expect(loaded.meta.schemaVersion).toBe(SCHEMA_VERSION)
+    expect(loaded.state.achievements).toEqual(['hot-off-the-grill', 'mustard-keen', 'not-today-chippy', 'dividend-day'])
+    expect(loaded.state.eventsCountered).toBeGreaterThanOrEqual(50)
+    expect(loaded.state.grillMaster).toBeGreaterThanOrEqual(25)
+    expect(loaded.state.conquered.length).toBeGreaterThanOrEqual(3)
+    const after = minute(loaded.state)
+    expect(after.achievements.slice(0, 4)).toEqual(loaded.state.achievements)
+    expect(() => core.save.decode(core.save.encode(after, { gameVersion: '0.0.0', savedAt: 1, highWater: 1 }))).not.toThrow()
+  })
+
+  it('writes back what it read, field for field', () => {
+    const loaded = core.save.decode(text)
+    expect(serializeState(loaded.state)).toEqual((JSON.parse(text) as Envelope).payload)
+  })
+
+  it('refuses an id the config does not list, as a save of a removed achievement', () => {
+    const envelope = JSON.parse(text) as Envelope
+    const bad = { ...envelope, payload: { ...envelope.payload, achievements: ['no-such-achievement'] } }
+    expect(() => core.save.decode(JSON.stringify(bad))).toThrow()
+  })
+})

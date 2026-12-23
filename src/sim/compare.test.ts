@@ -97,6 +97,21 @@ describe('compareReports', () => {
     expect(text).not.toContain('Franchise level of a |')
   })
 
+  it('shows the achievements unlocked and their change, and n/a for a report from before the section', () => {
+    const a = make('active', 1)
+    const withCount = (unlocked: number): Report => ({
+      ...a,
+      stats: { ...a.stats, achievements: { ...a.stats.achievements, unlocked } },
+    })
+    expect(compareReports([withCount(2)], [withCount(5)])).toContain('| active | 1 | achievements unlocked | 2 | 5 | +3 |')
+    const old = { ...a, stats: { ...a.stats } } as { stats: { achievements?: unknown } }
+    delete old.stats.achievements
+    expect(compareReports([old as unknown as Report], [withCount(5)])).toContain(
+      '| active | 1 | achievements unlocked | n/a | 5 | n/a |',
+    )
+    expect(() => compareReports([withCount(5)], [old as unknown as Report])).not.toThrow()
+  })
+
   it('lists the per-upgrade rows in id order', () => {
     const a = make('active', 1)
     const withLevels = (franchise: Record<string, number>): Report => ({ ...a, stats: { ...a.stats, franchise } })
