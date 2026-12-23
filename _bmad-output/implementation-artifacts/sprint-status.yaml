@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-22-2026 23:57
+last_updated: 12-23-2026 00:05
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -546,7 +546,7 @@ action_items:
     action: "Decide one policy for a damaged or unmigratable current overwritten by
       new game, backup load or import; then a story before the first schema bump"
     owner: "Owner (then bmad-correct-course)"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
   - id: "epic-7-retro-item-58-decide-the-logarithmic-example-e45-09-ag"
     epic: 7

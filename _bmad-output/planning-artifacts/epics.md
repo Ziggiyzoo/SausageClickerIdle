@@ -1750,7 +1750,7 @@ So that I can move between devices and keep my own backups.
 **Given** the all-keys-failed screen from Story 7.2 (owner decision OD3a, 2026-12-22)
 **When** it is shown
 **Then** this story renders the import control in that screen's import slot (`LoadFailed`'s `importSlot`), which Story 7.2 leaves empty
-**And** importing from it goes through the same pipeline as any other import (as built, 2026-12-22: the same checks and preview, but no forced backup, because a damaged `current` is not a game to keep; the owner is asked whether the damaged text should be kept, see the pull request of Story 7.4)
+**And** importing from it goes through the same pipeline as any other import (as built, 2026-12-22: the same checks and preview, and no forced backup of a game, because there is none to keep; the damaged `current` text is copied into a backup before it is replaced, by the fix `damaged-current-backup`, owner decision 2026-12-22)
 
 **Given** the settings from Story 7.6
 **When** I import a friend's save

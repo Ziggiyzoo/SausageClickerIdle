@@ -116,6 +116,18 @@ describe('route 2: a backup loaded while current failed, then the first autosave
   })
 })
 
+describe('a forced save before the first autosave', () => {
+  it('keeps the failed text too, with the replaced game as backup 1', async () => {
+    const platform = await platformWith({ [CURRENT]: RAW, [B1]: GOOD1, [B2]: GOOD2 })
+    const game = await ready(broken, platform)
+    await game.autosave.saveNow('import')
+    const keys = platform.storage.dump()
+    // The forced save is the game that was running (backup 1 held 1 click), then the failed text, then the older backup.
+    expect(v2.save.decode(keys[B1]!).state.clicks).toBe(1)
+    expect([keys[B2], keys[B3]]).toEqual([RAW, GOOD1])
+  })
+})
+
 describe('route 1: Start a new game on the all-keys-failed screen', () => {
   it.each([
     ['a migration that fails', broken, RAW],

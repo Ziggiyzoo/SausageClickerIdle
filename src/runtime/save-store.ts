@@ -58,6 +58,8 @@ export type SaveStore = {
 
 type Slot = { readonly text: string; readonly savedAt: number }
 type Read = {
+  // The text as stored, kept for a `current` that failed so that it can be copied to a backup (see `damaged`).
+  readonly raw: string | null
   readonly slot: Slot | null
   readonly decoded: LoadedSave | null
   readonly failure: SlotFailure | null
@@ -85,6 +87,12 @@ export const createSaveStore = ({
   // What each key holds as far as this store knows: a text that decodes, or null for absent or damaged. Updated when
   // a write is issued, not when it settles, because two saves can be issued in the same tick (hidden, then pagehide).
   let slots: (Slot | null)[] = [null, null, null, null]
+  // The text of every key as stored, decodable or not, so that a failed `current` is not copied to a backup that holds it.
+  let raws: (string | null)[] = [null, null, null, null]
+  // The text of a `current` that is present and failed (damage, a migration that does not run, a newer build's save), until
+  // a write has put it in a backup. The next write replaces `current`, and nothing else would hold the text. A `current`
+  // that could not be read has no text to keep.
+  let damaged: string | null = null
   let loaded = false
   // Set when a write was rejected: the picture above may be wrong, so the next save reads the keys first.
   let stale = false
@@ -104,21 +112,27 @@ export const createSaveStore = ({
           text = await storage.read(key)
         } catch {
           const failure: SlotFailure = { slot, code: 'storage', message: 'This save could not be read from storage.' }
-          return { slot: null, decoded: null, failure, present: true }
+          return { raw: null, slot: null, decoded: null, failure, present: true }
         }
-        if (text === null) return { slot: null, decoded: null, failure: null, present: false }
+        if (text === null) return { raw: null, slot: null, decoded: null, failure: null, present: false }
         try {
           const decoded = save.decode(text)
-          return { slot: { text, savedAt: decoded.meta.savedAt }, decoded, failure: null, present: true }
+          return { raw: text, slot: { text, savedAt: decoded.meta.savedAt }, decoded, failure: null, present: true }
         } catch (error) {
-          return { slot: null, decoded: null, failure: failureOf(slot, error), present: true }
+          return { raw: text, slot: null, decoded: null, failure: failureOf(slot, error), present: true }
         }
       }),
     )
 
+  const remember = (read: readonly Read[]) => {
+    slots = read.map((r) => r.slot)
+    raws = read.map((r) => r.raw)
+    damaged = read[0]!.failure !== null ? read[0]!.raw : null
+  }
+
   const load = async (): Promise<LoadResult> => {
     const read = await readAll()
-    slots = read.map((r) => r.slot)
+    remember(read)
     stale = false
     loaded = true
     const failures: SlotFailure[] = []
@@ -161,7 +175,7 @@ export const createSaveStore = ({
       next[index] = slot
     }
     const shiftDown = () => {
-      const [, b1, b2] = slots
+      const [, b1, b2] = next
       if (b1 === null) return
       // Two backups with one text (a shift that stopped half way, retried): shifting would push the older one out for a copy.
       if (b2 !== null && b2.text === b1.text) return
@@ -204,6 +218,23 @@ export const createSaveStore = ({
     const fresh: Slot = { text, savedAt: meta.savedAt }
     const [current, b1] = slots
     const { next, writes, put, shiftDown } = plan()
+    // A `current` that failed is copied to a backup first (owner decision, 2026-12-22): the writes below go backups first,
+    // `current` last, so a crash leaves the text in `current` or in the backup. A damaged `current` is never `current` here.
+    if (damaged !== null) {
+      const kept: Slot = { text: damaged, savedAt: meta.savedAt }
+      // The highest backup that holds no save moves nothing. A forced write shifts the backups itself, which would push the
+      // text out of a free slot again, so it takes the same rotation as when all three hold a save.
+      const free = meta.force === true ? undefined : [3, 2, 1].find((i) => next[i] === null)
+      if (raws.slice(1).includes(damaged)) {
+        // Already there: a retry after a write that stopped half way.
+      } else if (free === undefined) {
+        shiftDown()
+        put(1, kept)
+      } else {
+        put(free, kept)
+      }
+      damaged = null
+    }
     if (meta.force === true) {
       // The new save is the backup too, so the state a Move on or an import replaces can be restored exactly.
       shiftDown()
@@ -240,7 +271,7 @@ export const createSaveStore = ({
         reading = readAll()
           .then((read) => {
             if (issued !== before) return
-            slots = read.map((r) => r.slot)
+            remember(read)
             stale = false
           })
           .finally(() => {
