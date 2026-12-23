@@ -110,7 +110,6 @@ export type GameState = {
   // and the location reset treat them separately.
   readonly grillMaster: number
   readonly clicks: number
-  // Counted clicks in the location run being played (Story 8.3, saved): Cod Almighty reads it, and Move on resets it.
   // Never above `clicks`.
   readonly locationClicks: number
   // Rival events ended by clicks (never by their natural end). Saved in the payload (architecture 9.1 `counters`); Epic 8's achievements read it.

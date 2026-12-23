@@ -87,8 +87,7 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
     return state.achievements.some((id) => ids.includes(id))
   }
 
-  // The list the screen draws (Epic 10): config order, the `hidden` flag and whether it is unlocked. A hidden entry that is
-  // not unlocked is for the screen to show as a blank.
+  // A hidden entry that is not unlocked still carries its name here: blanking it is the Epic 10 screen's job.
   const list = (state: GameState): readonly AchievementLine[] => {
     const held = new Set(state.achievements)
     return all.map((a) => ({ id: a.id, name: a.name, hidden: a.hidden === true, unlocked: held.has(a.id) }))

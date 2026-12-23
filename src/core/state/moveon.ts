@@ -42,7 +42,6 @@ export const createMoveOn = (
       cash: add(fromNumber(START_CASH), float),
       owned: {},
       grillMaster: 0,
-      // The count of the location left, for Cod Almighty; the total in `clicks` stays.
       locationClicks: 0,
       // Cleared (D16), not refilled: a refill would grant a free burst at every Move on and break the
       // cap's bound of CLICK_CAP * t + CLICK_BURST clicks. The bucket refills from this moment.

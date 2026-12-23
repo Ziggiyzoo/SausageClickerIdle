@@ -210,6 +210,7 @@ describe('AC6: the harness, with the whole hand-made list enabled', () => {
   it('an idle run unlocks the ones its play reaches and reports them', () => {
     const run = runOne(core, PROFILES.idle!, 1, {})
     const unlocked = run.stats.achievements
+    // The list size is pinned at 14 in hidden-achievements.test.ts.
     expect(unlocked.total).toBe(config.achievements.length)
     expect(handMade(unlocked.ids).sort()).toEqual(['dividend-day', 'fete-worse-than-death', 'hot-off-the-grill'])
     expect(unlocked.unlocked).toBe(unlocked.ids.length)

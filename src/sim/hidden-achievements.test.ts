@@ -58,7 +58,7 @@ describe('AC1 to AC4: the three hidden jokes are shipped, hidden, and keyed', ()
   it('carries `hidden` on the derived list for the three and not for the others', () => {
     const list = core.achievements.list(core.initialState(1))
     expect(list.filter((a) => a.hidden).map((a) => a.id)).toEqual(['cod-almighty', 'mushy-pea-soup', 'wrong-sauce'])
-    expect(list).toHaveLength(config.achievements.length)
+    expect(list).toHaveLength(14)
     expect(list.every((a) => !a.unlocked)).toBe(true)
   })
 })
@@ -95,18 +95,29 @@ describe('the shipped table: fires at the right time and not otherwise', () => {
 })
 
 describe('the harness: the profiles earn the jokes their play reaches', () => {
-  const idsOf = (profile: 'idle' | 'active') =>
-    [...runOne(core, PROFILES[profile]!, 1, {}).stats.achievements.ids].sort()
+  const idsOf = (profile: string, seed: number) =>
+    [...runOne(core, PROFILES[profile]!, seed, {}).stats.achievements.ids].sort()
 
   it('an idle run never clicks, so it wins with no click and earns Cod Almighty; the promotion runs out in it too', () => {
-    expect(idsOf('idle')).toEqual(
+    expect(idsOf('idle', 1)).toEqual(
       ['cod-almighty', 'dividend-day', 'fete-worse-than-death', 'hot-off-the-grill', 'mushy-pea-soup'].sort(),
     )
   })
 
-  it('an active run clicks in every location, so it never earns Cod Almighty, and leaves a promotion to run out once', () => {
-    expect(idsOf('active')).toEqual(
+  it('an active run clicks in every location, so it never earns Cod Almighty, and leaves a promotion to run out', () => {
+    expect(idsOf('active', 1)).toEqual(
       ['dividend-day', 'fete-worse-than-death', 'hot-off-the-grill', 'mushy-pea-soup', 'mustard-keen'].sort(),
     )
   })
+
+  it.each(['baseline', 'activeHeld'])(
+    'a %s run over seeds 1 to 5 never earns Wrong Sauce and keeps Mushy Pea Soup',
+    (profile) => {
+      for (const seed of [1, 2, 3, 4, 5]) {
+        const ids = idsOf(profile, seed)
+        expect(ids, `${profile} seed ${seed}`).toContain('mushy-pea-soup')
+        expect(ids, `${profile} seed ${seed}`).not.toContain('wrong-sauce')
+      }
+    },
+  )
 })

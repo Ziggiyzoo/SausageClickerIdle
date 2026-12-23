@@ -149,7 +149,6 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
     }
     const p = parsed.output
 
-    // The clicks of one location are among all the clicks counted, so the count cannot exceed the total (Story 8.3).
     if (p.locationClicks > p.clicks) issue('payload.locationClicks', 'the location holds more clicks than were counted')
 
     // Both stamps are set at or before the present: Move on and a win stamp `time`, and a settle only moves them back.

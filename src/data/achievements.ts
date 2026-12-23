@@ -79,21 +79,19 @@ export const achievements: GameConfig['achievements'] = [
   {
     id: 'cod-almighty',
     name: 'Cod Almighty',
-    // The location is won with no counted click in it: the count is saved, and Move on resets it.
     condition: { kind: 'winWithoutClicks' },
     hidden: true,
   },
   {
     id: 'mushy-pea-soup',
     name: 'Mushy Pea Soup',
-    // The promotion reaches its natural end. A counter, Move on or a reload ends it without that event.
+    // A counter, Move on or a reload ends it without that event.
     condition: { kind: 'event', event: 'eventExpired', id: 'free-mushy-peas' },
     hidden: true,
   },
   {
     id: 'wrong-sauce',
     name: 'Wrong Sauce',
-    // Both levels are per location run, so each location offers it again until it is earned.
     condition: {
       kind: 'counterWithoutItem',
       counter: 'grillMasterLevel',

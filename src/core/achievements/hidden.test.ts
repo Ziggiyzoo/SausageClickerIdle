@@ -185,6 +185,16 @@ describe('AC1: Cod Almighty unlocks on a win with no counted click in the locati
     expect(batch.locationClicks).toBeGreaterThan(0)
   })
 
+  it('counts only the clicks of a batch that paid, so a later capped click in the same batch is not a click', () => {
+    const start = owning(core, { 'bun-tray': 1 })
+    const batch = core.apply(deepFreeze({ ...start, clickTokens: 1, clickTokenAt: start.time }), {
+      type: 'clickBatch',
+      count: 3,
+      window: 0,
+    })
+    expect([batch.clicks, batch.locationClicks]).toEqual([1, 1])
+  })
+
   it('does not unlock when a click came first and the win after', () => {
     const clicked = tap(core, owning(core, { 'bun-tray': 50 }, { cash: fromNumber(1e9), arrivedAt: 400 }))
     const s = core.apply(clicked, { type: 'buy', item: 'bun-tray' })
@@ -218,7 +228,6 @@ describe('AC1: Cod Almighty unlocks on a win with no counted click in the locati
     expect(moved.location).toBe(1)
     expect(moved.locationClicks).toBe(0)
     expect(moved.clicks).toBe(7)
-    // The next location's win with no click unlocks it, which the first location's clicks did not prevent.
     expect(two.checkWin(deepFreeze({ ...moved, win: WON })).achievements).toEqual(['cod'])
   })
 
@@ -321,6 +330,14 @@ describe('AC2: Mushy Pea Soup unlocks when the promotion runs its full duration 
     expect(later.outbox.some((e) => e.type === 'eventExpired')).toBe(false)
   })
 
+  it('does not unlock when an offline settle passes the end of a running promotion', () => {
+    const core = plain([MUSHY])
+    const settled = core.settleOffline(running(core, 'free-mushy-peas'), 600).state
+    expect(settled.activeEvent).toBeNull()
+    expect(settled.outbox.some((e) => e.type === 'eventExpired')).toBe(false)
+    expect(settled.achievements).toEqual([])
+  })
+
   it('does not unlock across a save and a load: a running event is never saved', () => {
     const core = plain([MUSHY])
     const text = core.save.encode(running(core, 'free-mushy-peas'), { gameVersion: '0.0.0', savedAt: 1, highWater: 1 })
@@ -396,8 +413,8 @@ describe('AC3: Wrong Sauce unlocks at the Grill Master level while the location 
   })
 })
 
-describe('each hidden achievement unlocks once, adds the bonus, and the three are independent', () => {
-  it('unlocks all three on one state that meets them, once each, and a repeat evaluation adds nothing', () => {
+describe('each state-based hidden achievement unlocks once and adds the bonus', () => {
+  it('unlocks the two state-based jokes on one state that meets them, once each, and a repeat evaluation adds nothing', () => {
     const core = plain([COD, SAUCE, MUSHY])
     const s = owning(core, {}, { grillMaster: 5, win: WON, endOfSlice: true, conquered: conquered() })
     const once = core.checkWin(s)

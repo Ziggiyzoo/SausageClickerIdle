@@ -70,6 +70,12 @@ describe('migrations[2]: v2 payload to v3', () => {
     expect(up.locationClicks).toBe(0)
   })
 
+  it('keeps the clicks of a save that has not won yet, so winning later cannot earn Cod Almighty', () => {
+    const old = { ...v2Payload(), win: null, endOfSlice: false, clicks: 5 }
+    const up = migratePayload(chain, 2, old) as Json
+    expect(up.locationClicks).toBe(5)
+  })
+
   it('reads its input strictly: a stray key, or a payload already holding the new field, is a migration refusal', () => {
     for (const bad of [
       { ...v2Payload(), extra: 1 },
@@ -100,7 +106,8 @@ describe('migrations[2]: v2 payload to v3', () => {
   })
 })
 
-describe('a v2 save loaded by the v3 reader cannot falsely earn Cod Almighty', () => {
+// The decode of v2.json against the shipped config, and that it earns no Cod Almighty, is in src/sim/save-fixtures.test.ts.
+describe('the v2 fixture migrates to a location count that blocks a false Cod Almighty', () => {
   it('holds the clicks of its whole play as the location count, so a won location that was clicked never unlocks it', () => {
     const up = migratePayload({ current: 3, steps: migrations }, 2, v2Payload()) as Json
     expect(up.win).not.toBeNull()

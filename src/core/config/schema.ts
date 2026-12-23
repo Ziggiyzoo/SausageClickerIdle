@@ -255,8 +255,6 @@ const WHOLE_COUNTERS: Readonly<Record<CounterName, boolean>> = {
 
 // `counter`, `itemLevel`, `endOfSlice`, `winWithoutClicks` and `counterWithoutItem` read saved state, so they hold on a load.
 // `event` reads the unsaved outbox and `absence` the length of the absence a settle reports, so neither is retroactive.
-// `winWithoutClicks` is true while the location is won and holds no counted click (Cod Almighty); `counterWithoutItem` is
-// true while a counter is at its threshold and the item is at level 0 (Wrong Sauce). Both are per location run.
 const ConditionSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('counter'), counter: v.picklist(COUNTER_NAMES), threshold: positive }),
   v.strictObject({ kind: v.literal('itemLevel'), item: id, threshold: count }),
