@@ -61,13 +61,17 @@ describe('the current fixture is a real run, not a stub (AC 3)', () => {
     expect(unsetFields(payload)).toEqual(['boundaries'])
   })
 
-  // The recipe is a 7,000 s harness run: 1.2 s under vitest here, so 10 s leaves a hosted runner several times slower
-  // room. It is built once: `run.test.ts` ("is deterministic for a seed and profile") covers the run's determinism at
-  // seed 3 and 600 s, but nothing rebuilds this recipe's text (deferred-work.md, owner: unassigned).
+  // The full 7,000 s recipe is built once, with room for a slower hosted runner. A second full build is not worth its
+  // time: the determinism test below rebuilds the same recipe, seed and encode over a short run instead.
   let text = ''
   beforeAll(() => {
     text = buildSaveFixture(core)
   }, 10_000)
+
+  // `npm run fixture:save` is only reproducible if the recipe is. `run.test.ts` covers seed 3, not this seed or `encode`.
+  it('rebuilds the same text from the recipe at its own seed (short run)', () => {
+    expect(buildSaveFixture(core, 600)).toBe(buildSaveFixture(core, 600))
+  })
 
   it('is what the recipe in sim/save-fixture.ts makes, up to the values play can change', () => {
     const made = JSON.parse(text) as Envelope

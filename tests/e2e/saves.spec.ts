@@ -16,17 +16,15 @@ const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.ge
 // For polls that can run while the page navigates: `page.evaluate` then throws "Execution context was destroyed", which
 // `expect.poll` does not retry. The value a poll treats as "not yet" is returned instead (`undefined` for a missing
 // probe, `null` for a missing key), so the poll retries and its assertion is unchanged.
-const navigating = (error: unknown): boolean => /context was destroyed|navigation/i.test(String(error))
-const pollProbe = (page: Page) =>
-  probe(page).catch((error: unknown) => {
+const navigating = (error: unknown): boolean =>
+  /Execution context was destroyed|Cannot find context with specified id/.test(String(error))
+const tolerant = <T>(read: () => Promise<T>, notYet: T): Promise<T> =>
+  read().catch((error: unknown) => {
     if (!navigating(error)) throw error
-    return undefined
+    return notYet
   })
-const pollStored = (page: Page, key: string) =>
-  stored(page, key).catch((error: unknown) => {
-    if (!navigating(error)) throw error
-    return null
-  })
+const pollProbe = (page: Page) => tolerant(() => probe(page), undefined)
+const pollStored = (page: Page, key: string) => tolerant(() => stored(page, key), null)
 const hide = (page: Page) =>
   page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
@@ -55,6 +53,20 @@ const seed = (page: Page, entries: Record<string, string>) =>
     sessionStorage.setItem('sc-e2e-seeded', '1')
     for (const [key, value] of Object.entries(items)) localStorage.setItem(key, value)
   }, entries)
+
+// A reload mid-poll must be retried and any other error must still fail the test (the wrappers above). The reload is
+// forced inside an evaluate that never returns, so the navigation error is certain, not a matter of timing.
+test('a poll that meets a reload retries, and any other error still throws', async ({ page }) => {
+  await page.goto('/')
+  const reloadAndHang = () =>
+    page.evaluate(() => {
+      location.reload()
+      return new Promise<never>(() => undefined)
+    })
+  expect(await tolerant(reloadAndHang, 'not yet')).toBe('not yet')
+  await expect(tolerant(() => Promise.reject(new Error('boom')), 'not yet')).rejects.toThrow('boom')
+  await expect.poll(() => pollProbe(page), POLL).toBeDefined()
+})
 
 test('hiding the page writes a checked save', async ({ page }) => {
   await page.goto('/')

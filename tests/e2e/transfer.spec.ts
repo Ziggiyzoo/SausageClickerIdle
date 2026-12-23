@@ -22,17 +22,15 @@ const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.ge
 // For polls that can straddle a reload: a confirmed import ends in one, and `page.evaluate` then throws "Execution context
 // was destroyed", which `expect.poll` does not retry. The value a poll treats as "not yet" is returned instead (`undefined`
 // for a missing probe, `null` for a missing key), so the poll retries and its assertion is unchanged.
-const navigating = (error: unknown): boolean => /context was destroyed|navigation/i.test(String(error))
-const pollProbe = (page: Page) =>
-  probe(page).catch((error: unknown) => {
+const navigating = (error: unknown): boolean =>
+  /Execution context was destroyed|Cannot find context with specified id/.test(String(error))
+const tolerant = <T>(read: () => Promise<T>, notYet: T): Promise<T> =>
+  read().catch((error: unknown) => {
     if (!navigating(error)) throw error
-    return undefined
+    return notYet
   })
-const pollStored = (page: Page, key: string) =>
-  stored(page, key).catch((error: unknown) => {
-    if (!navigating(error)) throw error
-    return null
-  })
+const pollProbe = (page: Page) => tolerant(() => probe(page), undefined)
+const pollStored = (page: Page, key: string) => tolerant(() => stored(page, key), null)
 const seed = (page: Page, entries: Record<string, string>) =>
   page.addInitScript((items: Record<string, string>) => {
     if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
@@ -240,7 +238,7 @@ test('the all-keys-failed screen carries the import control, and importing from 
 // Retro D6: the guards in `show-failure.ts` (`controller.leave` in `onNewGame`). `commitImport` settles in microtasks, so the
 // page cannot be paused while the import is written; both buttons are pressed in one task instead, so the commit cannot
 // finish between them and the second press arrives while the import is still being written. A game started then would
-// autosave over the import.
+// autosave over the import. The evaluate is not wrapped: nothing navigates until the import is committed, after both presses.
 test('starting a new game while the import is being written does nothing, and the imported game wins', async ({
   page,
   browser,
@@ -262,9 +260,24 @@ test('starting a new game while the import is being written does nothing, and th
     return (window as unknown as { __sausageProbe?: () => unknown }).__sausageProbe !== undefined
   })
   expect(gameStarted).toBe(false)
-  // The first reading, not a later one: a new game would also get past the saved time given a few seconds.
+  // The imported game, not a new one: its clock starts at the saved time, a new game's at 0. The poll reads through the
+  // import's reload, so one reading is never taken by a plain evaluate that could meet it.
+  await expect.poll(async () => (await pollProbe(page))?.time ?? -1, POLL).toBeGreaterThanOrEqual(savedTime)
+  await expect.poll(async () => (await pollProbe(page))?.time ?? Infinity, POLL).toBeLessThan(savedTime + 60)
+})
+
+// A reload mid-poll must be retried and any other error must still fail the test (the wrappers above). The reload is
+// forced inside an evaluate that never returns, so the navigation error is certain, not a matter of timing.
+test('a poll that meets a reload retries, and any other error still throws', async ({ page }) => {
+  await page.goto('/')
+  const reloadAndHang = () =>
+    page.evaluate(() => {
+      location.reload()
+      return new Promise<never>(() => undefined)
+    })
+  expect(await tolerant(reloadAndHang, 'not yet')).toBe('not yet')
+  await expect(tolerant(() => Promise.reject(new Error('boom')), 'not yet')).rejects.toThrow('boom')
   await expect.poll(() => pollProbe(page), POLL).toBeDefined()
-  expect((await probe(page))!.time).toBeGreaterThanOrEqual(savedTime)
 })
 
 test('the controls are reachable by keyboard in reading order, and labeled', async ({ page }) => {

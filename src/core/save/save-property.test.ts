@@ -105,10 +105,9 @@ const minusDropped = (s: GameState) => {
   void [cash, shares, sharesEarned]
   return { ...others, boundaries: s.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)) }
 }
-// The library's own normaliser, not the text codec: `encodeBig` normalizes through `fromParts`, which is the library's
-// `fromMantissaExponent`, and so does a product by one (checked equal over 600,000 values near powers of ten). `fromParts`
-// itself is not on the public surface of core/big, which lint holds tests to. An oracle built on the codec's strings could
-// not tell a codec that drifted from one that did not.
+// The oracle is the library's own normalizer, not the text codec: `mul(live, ONE)` runs `fromMantissaExponent` as the
+// codec's `fromParts` does (`fromParts` is not on the public surface of core/big, which lint holds tests to). An oracle
+// built on the codec's strings could not tell a codec that drifted from one that did not. Figures: the spec's notes.
 const canonicalOf = (live: Big): Big => mul(live, ONE)
 const mantissaOf = (x: Big): number => x.mantissa
 const exponentOf = (x: Big): number => x.exponent
@@ -123,11 +122,10 @@ const relativeGap = (live: Big, canonical: Big): number => {
     ? Math.abs(scaled)
     : Math.abs(scaled - mantissaOf(canonical)) / Math.abs(mantissaOf(canonical))
 }
-// One ulp of a double, relative, is at most 2^-52; the second one is the rounding of the rescale above. Measured over
-// 600,000 values near powers of ten: the largest gap was 1.78e-16, one ulp at 9.99, against 4.4e-16 here (1e-12 before).
+// One ulp of a double, relative, is at most 2^-52; the second one is the rounding of the rescale above.
 const ONE_ULP_TWICE = 2 * 2 ** -52
-// The loaded value is exactly the canonical form of the live one, and the live value is at most an ulp from it. A
-// tolerance wider than that (it was 1e-12, 2,250 times wider) would let a real divergence through.
+// `eq(loaded, canonical)` carries the codec check, exactly. `relativeGap` only bounds the library's own normalization
+// (it is 0 for a mantissa already in [1, 10)), so a codec fault cannot hide in it.
 const expectSameBig = (loaded: GameState, live: GameState) => {
   for (const f of BIG_FIELDS) {
     const canonical = canonicalOf(live[f])
@@ -219,13 +217,14 @@ describe('save round trip over random play (property, AC 4)', () => {
   })
 
   // Owner decision Q13: the core does not canonicalize Big results, so a load can differ from the live value by an ulp.
-  // This pins that difference where it was found, instead of hiding it in a tolerance. If the core ever canonicalizes, the
-  // `eq(...).toBe(false)` below is the line to flip, deliberately.
+  // This pins that difference where it was found, instead of hiding it in a tolerance. If the core canonicalizes, or a
+  // library upgrade does, two lines flip, deliberately: the live-parts assertion (0.999999999999998, 5) and the
+  // `eq(loaded.cash, live)` that is false below.
   it('keeps the known one-ulp case exact against the canonical form: add(99999.99999999975, 1e-13)', () => {
     const core = createCore(build(1, 0, 1e6))
     const live = add(fromNumber(99999.99999999975), fromNumber(1e-13))
     expect([mantissaOf(live), exponentOf(live)]).toEqual([0.999999999999998, 5])
-    // The oracle's normaliser gives the same parts the codec writes, so the two cannot agree by both doing nothing.
+    // The oracle's normalizer gives the same parts the codec writes, so the two cannot agree by both doing nothing.
     expect([mantissaOf(canonicalOf(live)), exponentOf(canonicalOf(live))]).toEqual([9.999999999999979, 4])
     const state = { ...core.initialState(7), cash: live }
     const loaded = core.save.decode(core.save.encode(state, META)).state
