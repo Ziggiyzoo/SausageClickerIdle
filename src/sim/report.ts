@@ -394,7 +394,7 @@ export const toMarkdown = (reports: readonly Report[]): string => {
     '',
     '## Achievements',
     '',
-    'Achievements unlocked of those in the config, and the counters they read at the end of each run (Story 8.1). The list is empty until Story 8.2, so a run reports 0 of 0 while it is.',
+    'Achievements unlocked of those in the config, and the counters they read at the end of each run (Story 8.1).',
     '',
     row([
       'Profile',

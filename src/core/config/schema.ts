@@ -235,8 +235,6 @@ const EVENTS_WITH_ID: readonly string[] = ['eventStart', 'eventCountered']
 // The quality-of-life features an achievement can unlock (GDD Meta-Progression); Story 8.5 reads them.
 export const ACHIEVEMENT_UNLOCKS = ['bulk-buy', 'auto-counter'] as const
 
-// A condition names one counter and the value it must reach, or one core event (and, for a rival event, its id) that
-// unlocks the achievement when the action or boundary raises it.
 const ConditionSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('counter'), counter: v.picklist(COUNTER_NAMES), threshold: nonNeg }),
   v.strictObject({ kind: v.literal('event'), event: v.picklist(ACHIEVEMENT_EVENT_TYPES), id: v.optional(id) }),

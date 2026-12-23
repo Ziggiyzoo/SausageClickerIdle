@@ -11,7 +11,7 @@ import type { BeforeYouGo, Boundary, Conquered, GameState, Win } from '../state/
 import { SaveError } from './error.ts'
 import { describeIssue } from './refusal.ts'
 
-// The payload of the current schema version (2) (architecture 9.1), read from untrusted text (ASVS 2.2.1). Two layers: strict valibot
+// The payload of the current schema version (architecture 9.1), read from untrusted text (ASVS 2.2.1). Two layers: strict valibot
 // schemas for shape, type and range, then the rules that need the config or span fields. Nothing is defaulted here:
 // a field a save lacks is a refusal, and defaults for new fields are set by a migration (architecture 9.3).
 

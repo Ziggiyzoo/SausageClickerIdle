@@ -316,7 +316,6 @@ export const createApply = (
     }
   }
 
-  // A refused action returns the same object and is left alone.
   const applyResult = (state: GameState, action: Action): { state: GameState; result: ApplyResult } => {
     const done = applyOne(state, action)
     return done.state === state ? done : { state: after(done.state, context()), result: done.result }

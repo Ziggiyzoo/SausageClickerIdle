@@ -8,7 +8,7 @@ import type { Derived, DeriveContext, GameEvent, GameState } from '../state/type
 type Config = GameConfig['achievements'][number]
 export type AchievementFeature = NonNullable<Config['unlock']>
 
-// One reader per named counter. Shares read `sharesEarned`, which a Franchise purchase leaves alone (OD6).
+// Shares read `sharesEarned`, which a Franchise purchase leaves alone (OD6).
 const READERS: Readonly<Record<CounterName, (state: GameState) => Big>> = {
   clicks: (s) => fromNumber(s.clicks),
   eventsCountered: (s) => fromNumber(s.eventsCountered),
@@ -34,8 +34,9 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
     return state.outbox.some((e) => e.type === c.event && (c.id === undefined || (e as { id?: string }).id === c.id))
   }
 
-  // The same object when nothing changed, so a caller can tell by identity. `trackIncome` is false for an offline settle,
-  // which does not advance the highest income (OD6); the next action or boundary catches it up.
+  // Callers compare `achievements` to tell an unlock, not the returned object: a rise in the highest income alone returns
+  // a new one. `trackIncome` is false for an offline settle, which does not advance the highest income (OD6); the next
+  // action or boundary catches it up.
   const evaluate = (state: GameState, ctx: DeriveContext, trackIncome = true): GameState => {
     const income = trackIncome ? derive(state, ctx).incomeBeforeEvents : state.highestIncome
     const tracked = gt(income, state.highestIncome) ? deepFreeze({ ...state, highestIncome: income }) : state
@@ -54,7 +55,6 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
     )
   }
 
-  // Whether an unlocked achievement grants a quality-of-life feature (Story 8.5 reads this).
   const unlocked = (state: GameState, feature: AchievementFeature): boolean => {
     const ids = byFeature(feature)
     return state.achievements.some((id) => ids.includes(id))

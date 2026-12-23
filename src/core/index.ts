@@ -99,7 +99,6 @@ export type Core = {
   // The win check apply and step run after an income change, for a caller that changes income itself.
   // It also evaluates the achievements, since an unlock lifts income and an income change may win.
   readonly checkWin: (state: GameState) => GameState
-  // Whether an unlocked achievement grants a feature (bulk-buy, the auto-counter); Story 8.5 reads it.
   readonly achievements: Pick<ReturnType<typeof createAchievements>, 'unlocked'>
   // `awaySeconds` has already passed the clock guard.
   readonly settleOffline: ReturnType<typeof createSettle>

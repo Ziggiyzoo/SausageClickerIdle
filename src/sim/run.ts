@@ -30,7 +30,6 @@ export type RunResult = {
     // The locations the bot left, and the region's last from its win.
     conquered: readonly Conquered[]
     franchise: Readonly<Record<string, number>>
-    // Unlocked achievements and the counters they read, at the end of the run (Story 8.1).
     achievements: AchievementStats
     // Rival events that started, in all and by config id, and how many clicks ended early. Seeds change these,
     // nothing else in a report.
