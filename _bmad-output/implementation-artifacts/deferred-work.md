@@ -1279,7 +1279,7 @@ Recorded 2026-12-16, from the owner.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md`
   summary: The kept text is an ordinary backup, so it does not last: later rotations shift it out, and a load that reads it as damaged lets the next rotation overwrite it (a damaged backup is overwritten by design). A fixed build that ships days later may find it gone. A dedicated key (a fifth) or an export in diagnostics would hold it for good; the owner chose "a backup".
-  evidence: `keepDamaged` branch of `issue` in `src/runtime/save-store.ts`; a reload makes the kept text a null slot again, and `plan().put(1, current)` then replaces it when it sits in backup 1.
+  evidence: the `damaged !== null` block of `issue` in `src/runtime/save-store.ts`; a reload makes the kept text a null slot again, and a later rotation overwrites it once it is in backup 1 or 2. It sits in the highest empty backup, so it lasts longest, but not for ever.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md`
   summary: The copy and the new `current` are issued together, without waiting (a `pagehide` handler cannot wait). A crash is safe, but if only the copy's write fails (a quota error on one key) while `current` stores, the failed text is gone. The store marks itself stale and re-reads, and the text is no longer in any key by then.
@@ -1287,6 +1287,9 @@ Recorded 2026-12-16, from the owner.
   owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md`
   summary: The all-keys-failed screen (`src/ui/LoadFailed.tsx`) and the import preview (`src/ui/ImportSave.tsx`) still say the listed saves are replaced, with no mention that the damaged `current` is copied to a backup first. No new UI was asked for, so the wording was left alone; a sentence would tell the player the copy exists (WCAG 3.3.2).
-  evidence: Fix `damaged-current-backup` changed storage only. A `current` that could not be read at all (`storage` failure) has no text to copy and is still overwritten by a new game; this is not covered.
+  evidence: Fix `damaged-current-backup` changed storage only; no new UI was asked for.
   owner: epic 10
-
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md`
+  summary: A `current` that could not be read at all (a `storage` failure) has no text to copy, so a new game from the all-keys-failed screen still overwrites it. The load stops at it (it may be sound), but "Start a new game" then replaces it.
+  evidence: `readAll` in `src/runtime/save-store.ts` returns no `raw` for a rejected read; `remember` therefore sets no `damaged`.
+  owner: epic 10

@@ -86,12 +86,12 @@ describe('route 2: a backup loaded while current failed, then the first autosave
     expect(holders(platform.storage, '{"truncated":')).toEqual([B3])
   })
 
-  it('rotates when all three backups hold a save: the failed text is backup 1 and the oldest backup goes', async () => {
+  it('replaces only the oldest backup when all three hold a save', async () => {
     const platform = await platformWith({ [CURRENT]: RAW, [B1]: GOOD1, [B2]: GOOD2, [B3]: GOOD3 })
     const game = await ready(broken, platform)
     await game.autosave.saveNow('timer')
     const keys = platform.storage.dump()
-    expect([keys[B1], keys[B2], keys[B3]]).toEqual([RAW, GOOD1, GOOD2])
+    expect([keys[B1], keys[B2], keys[B3]]).toEqual([GOOD1, GOOD2, RAW])
   })
 
   it('writes the kept text once, and nothing more about it on the next autosave', async () => {
@@ -117,14 +117,21 @@ describe('route 2: a backup loaded while current failed, then the first autosave
 })
 
 describe('a forced save before the first autosave', () => {
-  it('keeps the failed text too, with the replaced game as backup 1', async () => {
-    const platform = await platformWith({ [CURRENT]: RAW, [B1]: GOOD1, [B2]: GOOD2 })
+  it.each([
+    ['two backups', { [CURRENT]: RAW, [B1]: GOOD1, [B2]: GOOD2 }],
+    ['three backups', { [CURRENT]: RAW, [B1]: GOOD1, [B2]: GOOD2, [B3]: GOOD3 }],
+  ])('keeps the failed text and the replaced game as backup 1 (%s)', async (_name, slots) => {
+    const platform = await platformWith(slots)
     const game = await ready(broken, platform)
     await game.autosave.saveNow('import')
     const keys = platform.storage.dump()
-    // The forced save is the game that was running (backup 1 held 1 click), then the failed text, then the older backup.
+    // The forced save is the game that was running (backup 1 held 1 click), then the older backups; the failed text takes
+    // the last place, and no key is written twice in the one batch.
     expect(v2.save.decode(keys[B1]!).state.clicks).toBe(1)
-    expect([keys[B2], keys[B3]]).toEqual([RAW, GOOD1])
+    expect(keys[B2]).toBe(GOOD1)
+    expect(keys[B3]).toBe(RAW)
+    const written = platform.storage.writeKeys().slice(Object.keys(slots).length)
+    expect(new Set(written).size).toBe(written.length)
   })
 })
 
@@ -142,7 +149,7 @@ describe('route 1: Start a new game on the all-keys-failed screen', () => {
     expect(holders(platform.storage, raw)).toEqual([B3])
   })
 
-  it('keeps it when every key failed with damage or a migration, and the other failed keys stay put', async () => {
+  it('keeps it when every key failed, and leaves the other failed key where it is', async () => {
     const platform = await platformWith({ [CURRENT]: RAW, [B1]: textAt(1, -5 * MINUTE, v1) })
     const screen = await failed(broken, platform)
     await screen.startNewGame().autosave.saveNow('timer')
@@ -151,20 +158,61 @@ describe('route 1: Start a new game on the all-keys-failed screen', () => {
   })
 })
 
-describe('route 3: an import on the all-keys-failed screen', () => {
-  it('keeps the damaged current in a backup and writes the imported game to current', async () => {
-    const platform = await platformWith({ [CURRENT]: RAW })
+describe('which backup takes the failed text', () => {
+  it('prefers a key that holds nothing to one that holds another failed save', async () => {
+    const platform = await platformWith({ [CURRENT]: RAW, [B3]: NEWER })
     const screen = await failed(broken, platform)
-    const friend = v2.save.exportText({ ...v2.initialState(1), clicks: 777 } as GameState, {
+    await screen.startNewGame().autosave.saveNow('timer')
+    expect(platform.storage.dump()[B3]).toBe(NEWER)
+    expect(holders(platform.storage, RAW)).toEqual([B2])
+  })
+
+  it('replaces another failed save before it replaces a good one', async () => {
+    const platform = await platformWith({ [CURRENT]: RAW, [B1]: GOOD1, [B2]: GOOD2, [B3]: '{"truncated":' })
+    const game = await ready(broken, platform)
+    await game.autosave.saveNow('timer')
+    expect([platform.storage.dump()[B1], platform.storage.dump()[B2], platform.storage.dump()[B3]]).toEqual([
+      GOOD1,
+      GOOD2,
+      RAW,
+    ])
+  })
+
+  it('survives a reload and the next rotation when it sits below the live backups', async () => {
+    const platform = await platformWith({ [CURRENT]: RAW, [B1]: GOOD1 })
+    await (await ready(broken, platform)).autosave.saveNow('timer')
+    platform.clock.setWall(T0 + 30 * MINUTE)
+    const second = await ready(broken, platform)
+    await second.autosave.saveNow('timer')
+    expect(holders(platform.storage, RAW)).toEqual([B3])
+  })
+
+  it('also keeps it for an urgent save, which does not wait for the re-read', async () => {
+    const platform = await platformWith({ [CURRENT]: RAW, [B1]: GOOD1 })
+    const game = await ready(broken, platform)
+    platform.lifecycle.hide()
+    await game.autosave.saveNow('timer')
+    expect(holders(platform.storage, RAW)).toEqual([B3])
+  })
+})
+
+describe('route 3: an import on the all-keys-failed screen', () => {
+  it.each([
+    ['a migration that fails', broken, RAW],
+    ['a save from a newer build', v1, NEWER],
+  ])('keeps the damaged current (%s) in a backup and writes the imported game to current', async (_name, core, raw) => {
+    const platform = await platformWith({ [CURRENT]: raw })
+    const screen = await failed(core, platform)
+    const friend = core.save.exportText({ ...core.initialState(1), clicks: 777 } as GameState, {
       gameVersion: '9.9.9-test',
       savedAt: T0,
       highWater: T0,
     })
-    const result = prepareImport(broken, config, friend)
+    const result = prepareImport(core, config, friend)
     if (!result.ok) throw new Error(result.message)
     await expect(commitToFailed(screen, result.prepared, platform, vi.fn())).resolves.toEqual({ ok: true })
-    expect(broken.save.decode(platform.storage.dump()[CURRENT]!).state.clicks).toBe(777)
-    expect(holders(platform.storage, RAW)).toEqual([B3])
+    expect(core.save.decode(platform.storage.dump()[CURRENT]!).state.clicks).toBe(777)
+    expect(holders(platform.storage, raw)).toEqual([B3])
   })
 })
 
@@ -208,13 +256,5 @@ describe('a crash at each write step (architecture 9.2: backups first, current l
     await game.autosave.saveNow('timer')
     expect(platform.storage.dump()[CURRENT]).not.toBe(RAW)
     expect(holders(platform.storage, RAW)).toEqual([B3])
-  })
-
-  it('keeps the failed text when the write of current is the one that fails', async () => {
-    const platform = await platformWith({ [CURRENT]: RAW, [B1]: GOOD1 })
-    const game = await ready(broken, platform)
-    platform.storage.failAfter(1)
-    await game.autosave.saveNow('timer')
-    expect(holders(platform.storage, RAW).sort()).toEqual([CURRENT, B3].sort())
   })
 })

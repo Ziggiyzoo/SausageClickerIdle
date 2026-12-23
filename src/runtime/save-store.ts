@@ -170,8 +170,11 @@ export const createSaveStore = ({
   const plan = () => {
     const next: (Slot | null)[] = [...slots]
     const writes: [string, string][] = []
+    // One write per key: a key put twice (a shift, then the copy of a failed `current`) keeps its place and its last text.
     const put = (index: number, slot: Slot) => {
-      writes.push([KEYS[index]!, slot.text])
+      const at = writes.findIndex(([key]) => key === KEYS[index])
+      if (at === -1) writes.push([KEYS[index]!, slot.text])
+      else writes[at] = [KEYS[index]!, slot.text]
       next[index] = slot
     }
     const shiftDown = () => {
@@ -218,23 +221,6 @@ export const createSaveStore = ({
     const fresh: Slot = { text, savedAt: meta.savedAt }
     const [current, b1] = slots
     const { next, writes, put, shiftDown } = plan()
-    // A `current` that failed is copied to a backup first (owner decision, 2026-12-22): the writes below go backups first,
-    // `current` last, so a crash leaves the text in `current` or in the backup. A damaged `current` is never `current` here.
-    if (damaged !== null) {
-      const kept: Slot = { text: damaged, savedAt: meta.savedAt }
-      // The highest backup that holds no save moves nothing. A forced write shifts the backups itself, which would push the
-      // text out of a free slot again, so it takes the same rotation as when all three hold a save.
-      const free = meta.force === true ? undefined : [3, 2, 1].find((i) => next[i] === null)
-      if (raws.slice(1).includes(damaged)) {
-        // Already there: a retry after a write that stopped half way.
-      } else if (free === undefined) {
-        shiftDown()
-        put(1, kept)
-      } else {
-        put(free, kept)
-      }
-      damaged = null
-    }
     if (meta.force === true) {
       // The new save is the backup too, so the state a Move on or an import replaces can be restored exactly.
       shiftDown()
@@ -243,6 +229,20 @@ export const createSaveStore = ({
       // Current is a full interval from backup 1, in either direction (a clock set back must not freeze the backups).
       shiftDown()
       put(1, current)
+    }
+    // A `current` that failed is copied to a backup first (owner decision, 2026-12-22). It goes in before `current` is written,
+    // so a crash leaves the text in `current` or in the backup. `damaged` is set only straight after a read, so `raws` still
+    // describes the keys. The slot is the highest backup that holds nothing at all, then the highest that holds only a failed
+    // text, then backup 3, the oldest. It moves no other backup, so it never pushes a good one down, and a failed text that is
+    // another save (a newer build's) is replaced only when nothing else is free.
+    if (damaged !== null) {
+      const failed = damaged
+      damaged = null
+      if (!raws.slice(1).includes(failed)) {
+        const free =
+          [3, 2, 1].find((i) => raws[i] === null && next[i] === null) ?? [3, 2, 1].find((i) => next[i] === null)
+        put(free ?? 3, { text: failed, savedAt: meta.savedAt })
+      }
     }
     put(0, fresh)
     return send(next, writes)
