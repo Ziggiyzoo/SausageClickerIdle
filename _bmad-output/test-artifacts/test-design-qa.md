@@ -204,7 +204,7 @@ Priority: **P0** blocks the core and carries a score of 6 or more with no workar
 | P0-30 | Hostile imports are rejected before any state change: over 1 MiB, bad base64, `__proto__` and `constructor` keys, unknown item IDs, levels beyond caps, non-finite or negative `Big`, oversize strings and arrays, newer `schemaVersion` | U (table) | R-07 | 7.4 |
 | P0-31 | Imported strings never reach the DOM as HTML (component test with `<img onerror>` in a name) and `innerHTML` is a lint failure | C | R-07 | 7.4, 10.x |
 | P0-32 | Crash injected after each write step always leaves a valid `current` or a valid backup | U | R-08 | 7.2 |
-| P0-33 | Backup rotation is time-spaced: shifts only when `current` is at least `BACKUP_MIN_INTERVAL` older than `backup:1`; forced rotation before migration, import and Move on; three backups kept | U | R-08 | 7.2 |
+| P0-33 | Backup rotation is time-spaced: shifts only when `current` and `backup:1` were saved at least `BACKUP_MIN_INTERVAL` apart, either way; forced rotation before migration, import and Move on; three backups kept | U | R-08 | 7.2 |
 | P0-34 | Corrupt `current` falls back to `backup:1` to `:3` in order with a restore notice; all failing offers import or new game and never overwrites the corrupt keys | U | R-08 | 7.2 |
 
 ### P0: harness integrity (R-14, R-19)

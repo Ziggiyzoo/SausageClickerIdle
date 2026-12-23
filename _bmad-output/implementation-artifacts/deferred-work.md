@@ -28,6 +28,7 @@
   summary: Story 7.2's acceptance criterion (`epics.md`) and `_bmad-output/test-artifacts/test-design-qa.md` P0-33 say `current` "older than" `backup:1`, but the as-built check is the absolute difference (architecture 9.2 now says so). Reword the criterion and P0-33 to match when the owner next edits them.
   evidence: Acceptance Auditor, post-epic 7 review (finding 2).
   owner: unassigned
+  resolved: owner, 2026-12-22, "all recommended" on PR #78: both reworded to the absolute difference (agent/docs/epic-7-owner-answers).
 
 ## Deferred from: Story 7.6 (2026-12-22)
 
@@ -84,10 +85,12 @@
   summary: Number format choices the documents left open, taken as the simplest reading and to be confirmed: trailing zeros dropped above 1e6 in Named and Scientific (`1 million`, not `1.00 million`) while Logarithmic keeps two decimals; negatives print `-` before the magnitude's text (`-e6.17` in Logarithmic); a nonzero value under 0.01 reads `0`; the 100 unit names (Conway-Wechsler with `quindecillion`, `sexdecillion`, `novemdecillion` as the dictionary spells them; the others from the systematic rule, for example `tresvigintillion`).
   evidence: Story 7.5 spec Design Notes; OD4 states only the two-decimal, grouping, truncation and zero rules.
   owner: owner decision
+  resolved: owner, 2026-12-22, "all recommended" on PRs #72-#78: all as built (PR #76 owner-to-confirm 6).
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
   summary: Story 7.5 review questions the documents leave open (owner-to-confirm, all low): Logarithmic truncates, so `1.23e45` reads `e45.08` while the seed and GDD example says `e45.09` (OD4 c wins); a value within 1e-11 above a hundredth boundary reads one hundredth low (about 297 doubles); a saturated Infinity reads `1e9000000000000000` (Epic 10 may choose friendlier text; unreachable in play); typed decimals stored just under the true value can read one hundredth low (`fromString('0.57')` reads `0.56`); Logarithmic keeps `e6.00` while Named and Scientific drop trailing zeros.
   evidence: Story 7.5 review report and resolve-and-fix notes, PR 76.
   owner: owner decision
+  resolved: owner, 2026-12-22, "all recommended" on PRs #72-#78: keep truncation (`1.23e45` reads `e45.08`), accept the near-boundary readings, keep the saturated Infinity text, keep `e6.00`, accept typed-decimal readings (PR #76 owner-to-confirm 1-5). Correcting the `e45.09` example in the seed and GDD is a `gds-gdd` proposal (Epic 7 retro action 5).
 
 ## Deferred from: Story 7.4 (2026-12-22)
 
@@ -96,6 +99,7 @@
   evidence: Story 7.4 owner-to-confirm; `commitToFailed` in `src/app/transfer.ts`; the confirm text says the listed saves are replaced.
   owner: owner decision
   review (2026-12-22): the build keeps this behaviour and `epics.md` Story 7.4 now says the failed-screen import takes no forced backup. Recommended single policy for all three routes (this one, the Story 7.3 failed-migration `current`, and Story 7.2 "Start a new game"): rotate the damaged `current` text into a backup before overwriting it, in one later fix once the owner answers.
+  decided: owner, 2026-12-22, "all recommended" on PRs #72-#78: one policy for the three routes (this import, the failed-migration `current`, "Start a new game"): rotate the damaged `current` text into a backup before it is overwritten. Built by `agent/fix/damaged-current-backup`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: A player has no control to restore backup 1 to 3 (the replaced game after an import is kept there, as the story asks, but only a manual storage edit gets it back). If a restore control is wanted it belongs with settings or the Epic 10 screens.
   evidence: Story 7.4 AC "a forced backup is written, then it commits" holds; nothing reads a backup on demand.
@@ -132,6 +136,7 @@
   summary: When `current` fails (a broken migration, or damage) and a backup loads, the first autosave writes `current` over the failed text, which is then lost. For damage that is nothing; for a save that failed only its migration, a fixed build could have read it. Keeping such a `current` (a diagnostics copy, or a fifth key) was not asked for. A second route: every key fails with `migration`, the player starts a new game from the all-keys-failed screen, and the first autosave replaces the intact but unmigratable `current` with no copy. Recommended: rotate the failed text into a backup before replacing it (a store change), or make "new game" refuse to overwrite it.
   evidence: Story 7.3 AC "the original save is untouched and the player is offered the backup" holds at load; the store's rule "a save made while `current` is damaged rotates nothing" (Story 7.2) then lets the next write replace it. `src/app/migration-backup.test.ts`, "a current that failed only its migration, and the first autosave", pins today's behaviour on both routes; change those tests with the decision.
   owner: owner decision
+  decided: owner, 2026-12-22, "all recommended" on PRs #72-#78: rotate the failed `current` text into a backup before it is replaced (see the Story 7.4 entry). Built by `agent/fix/damaged-current-backup`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-3-migration-chain-and-fixtures.md`
   summary: The game has no real migration yet (`migrations` is empty) and the v1 fixture is a 7,000 s real run (win, conquests, boost, levels; regenerated in Story 7.3's review, no v1 save having been released) with no saved boundary, because no handler owns a saved boundary kind. The story that first bumps `SCHEMA_VERSION` must freeze the v1 payload schema as that step's input (`v1.schema.ts` beside it, architecture 9.3), commit `v2.json`, and widen the recipe in `src/sim/save-fixture.ts` (or add a second fixture) if its step touches a field the v1 run leaves at its default. The shape test is blind to the inner shape of `boundaries` only (a separate test pins a saved boundary to `at` and `kind`); the first story to register a saved boundary kind must add one to the recipe. Also for that story: every step's `input` schema must be strict (`v.strictObject`; a loose one strips unlisted keys before `up` runs, a trap noted on `migration()` in `migrations/index.ts`), and a test or lint that catches a loose schema was not built. Two more gaps of the same test: `MAP_FIELDS` in `src/sim/save-fixture.ts` is a hand-kept list (a new id-to-value map field must be added to it), and nothing enforces that a released fixture stays frozen (`--overwrite` and hand edits are not detected; pinning each released fixture's hash would).
   evidence: Story 7.3 built the machinery against a synthetic chain (H-2) and the one real version.
@@ -179,6 +184,7 @@
   summary: Two tabs sharing the keys each keep their own picture of the slots, and one tab's rotation can overwrite the other's newer backups; nothing listens to the `storage` event. Also, `LoadFailed` has no "Try again" (a reload retries), and the documents do not ask for one.
   evidence: Story 7.2 review findings 4 and 25; architecture 9.2 names no multi-tab rule.
   owner: owner decision
+  resolved: owner, 2026-12-22, "all recommended" on PRs #72-#78: acceptable for Phase 1; no "Try again" (a reload retries) (PR #73 owner-to-confirm 7 and 9).
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
   summary: Focus and announcement gaps on the load screens beyond the existing Epic 10 entry: focus is lost after Dismiss on the restore notice; `onNewGame` has no try/catch, so a throw while starting the game leaves the confirm step on screen with nothing said; and a `role="status"` region mounted already populated may not be announced.
   evidence: Story 7.2 review finding 24; the confirm step moves focus to its prompt (`LoadFailed.tsx`), the rest is open.
@@ -236,6 +242,7 @@
   summary: Reloading during a rival event drops the event, so a win its share hid is recorded at the load (`heldSince` is the save time) that continuing play would not have recorded (the rival grows, so the share can fall below the threshold before the event ends). This follows from architecture A-5 (events are dropped on reload); the same reload also removes any other event penalty. Pinned by `save.test.ts` ("a reload during a rival event"). Decide whether to accept it, or to save the active event (which reverses A-5).
   evidence: Reproduced during the Story 7.1 review resolution (review question 1); owner-to-confirm 6 on the pull request.
   owner: owner decision
+  resolved: owner, 2026-12-22, "all recommended" on PRs #72-#78: accepted; follows from A-5, pinned by `save.test.ts` (PR #72 owner-to-confirm 4).
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: Property counterexample, now covered by a 1e-12 relative bound: rival base 1, growth 0, cash 999999999.9999975, steps `time dt=4.761904761904762e-9` then `clickBatch count 0`, seed 7. The loaded `cash` was not exactly equal to the live one, because `encodeBig` normalizes an unnormalized mantissa through `fromParts` (an ulp).
   evidence: Found while tightening `save-property.test.ts` to compare Big fields by value, not through `encodeBig` (review finding 12); an ulp, not a logic error.
