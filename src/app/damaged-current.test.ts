@@ -98,8 +98,13 @@ describe('route 2: a backup loaded while current failed, then the first autosave
   it('writes backup 1 once, and not again for an autosave inside the backup interval', async () => {
     const platform = await platformWith({ [CURRENT]: RAW, [B1]: GOOD1 })
     const game = await ready(broken, platform)
+    const seeded = platform.storage.writeKeys().length
     await game.autosave.saveNow('timer')
-    const kept = () => platform.storage.writeKeys().filter((key) => key === B1).length
+    const kept = () =>
+      platform.storage
+        .writeKeys()
+        .slice(seeded)
+        .filter((key) => key === B1).length
     expect(kept()).toBe(1)
     platform.clock.setWall(T0 + 6 * MINUTE)
     await game.autosave.saveNow('timer')
@@ -194,7 +199,11 @@ describe('which backups are touched', () => {
     const platform = await platformWith({ [CURRENT]: RAW, [B1]: GOOD1 })
     const game = await ready(broken, platform)
     await game.autosave.saveNow('timer')
-    platform.clock.setWall(T0 + 20 * MINUTE)
+    // As in 7.2, the interval is read between `current` and backup 1: the save after next is the first one due.
+    platform.clock.setWall(T0 + 16 * MINUTE)
+    await game.autosave.saveNow('timer')
+    expect(holders(platform.storage, RAW)).toEqual([B1])
+    platform.clock.setWall(T0 + 27 * MINUTE)
     await game.autosave.saveNow('timer')
     expect(holders(platform.storage, RAW)).toEqual([])
   })
@@ -385,6 +394,8 @@ describe('the store alone: rejected writes, urgent saves, unreadable keys', () =
     await store.write(state(3), meta(9 * MINUTE))
     expect(writes(storage, seeded, B1)).toBe(1)
     await store.write(state(4), meta(11 * MINUTE))
+    expect(storage.dump()[B1]).toBe(TRUNC)
+    await store.write(state(5), meta(21 * MINUTE))
     expect(storage.dump()[B1]).not.toBe(TRUNC)
   })
 })
