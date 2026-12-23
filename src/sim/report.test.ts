@@ -133,6 +133,15 @@ describe('achievement counts in the report (Story 8.1, OD4)', () => {
     expect(md).toMatch(/\| active \| 2 \| 1 \| 2 \|/)
   })
 
+  it('prints the Family unlocks column last, with its separator and the run total', () => {
+    const r = reportOf(withList)
+    const lines = toMarkdown([r]).split('\n')
+    const head = lines.findIndex((l) => l.includes('Family unlocks'))
+    expect(lines[head]).toMatch(/\| Family unlocks \|$/)
+    expect(lines[head + 1]).toBe(`|${' --- |'.repeat(12)}`)
+    expect(lines[head + 2]).toMatch(new RegExp(`\\| ${r.stats.achievements.families.total} \\|$`))
+  })
+
   it('is the same on a second run of the same seed (determinism)', () => {
     expect(reportOf(withList).stats.achievements).toEqual(reportOf(withList).stats.achievements)
   })

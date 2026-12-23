@@ -185,7 +185,7 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       unlocked.add(id)
     }
     // A count is what the saved counters have earned and no more: a save cannot be given the bonus of a threshold its
-    // counter has not reached. Only a Big counter gets the slack (the one-ulp rounding of a written Big); a whole count is exact.
+    // counter has not reached. Only a Big counter gets the slack (the relative 1e-9 shared with the Shares check, far wider than a one-ulp rounding on purpose); a whole count is exact.
     for (const family of config.families) {
       const have = p.familyCounts[family.id] ?? 0
       if (have === 0) continue

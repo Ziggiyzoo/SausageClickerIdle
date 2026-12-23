@@ -126,19 +126,35 @@ describe('the v4 payload', () => {
     expect(refusal(text).message).toContain('achievements')
   })
 
-  it('accepts an empty record and a count equal to what the counters justify', () => {
+  it('accepts an empty record and a count equal to what the counters justify, with the catch-up raising the rest', () => {
+    // The first evaluation of a load catches the counts up, so the stored record is what the reader sees, not the end state.
     for (const counts of [{}, { clicks: 3 }, { clicks: 3, cash: 2 }]) {
       const text = reseal(core.save.encode(played(), META), (p) => (p.familyCounts = counts))
-      expect(core.save.decode(text).state.familyCounts).toEqual({ clicks: 3, cash: 2 })
+      const loaded = core.save.decode(text).state
+      expect(loaded.familyCounts).toEqual({ clicks: 3, cash: 2 })
+      const raised = loaded.outbox.filter((e) => e.type === 'achievementUnlocked').length
+      expect(raised, JSON.stringify(counts)).toBe(5 - Object.values(counts).reduce((n, c) => n + c, 0))
     }
   })
 
-  it('accepts a Big counter one ulp under its threshold, as a written Big can be', () => {
-    const text = reseal(core.save.encode(played(), META), (p) => {
-      p.cashEarned = encodeBig(fromNumber(1e6 * (1 - 2e-16)))
-      p.familyCounts = { cash: 1 }
+  // Each Big counter reads the relative 1e-9 slack: just inside it loads, just outside it is refused.
+  it.each([
+    ['cashEarned', 'cash-big', (p: Json, x: number) => (p.cashEarned = encodeBig(fromNumber(x)))],
+    ['sharesEarned', 'shares-big', (p: Json, x: number) => (p.sharesEarned = encodeBig(fromNumber(x)))],
+    ['highestIncomePerSecond', 'income-big', (p: Json, x: number) => (p.highestIncome = encodeBig(fromNumber(x)))],
+  ] as const)('gives the %s counter a relative 1e-9 slack under its threshold, and no more', (counter, id, set) => {
+    const big = createCore({
+      ...tinyConfig(),
+      families: [{ id, name: id, counter, base: 1e6, step: 1000, names: ['Big'] }],
     })
-    expect(core.save.decode(text).state.familyCounts.cash).toBe(1)
+    const at = (x: number) =>
+      reseal(big.save.encode(deepFreeze({ ...big.initialState(3), familyCounts: { [id]: 1 } }), META), (p) => {
+        set(p, x)
+        p.familyCounts = { [id]: 1 }
+        if (counter === 'sharesEarned') p.shares = encodeBig(fromNumber(0))
+      })
+    expect(big.save.decode(at(1e6 * (1 - 5e-10))).state.familyCounts[id]).toBe(1)
+    expect(() => big.save.decode(at(1e6 * (1 - 2e-9)))).toThrow(SaveError)
   })
 
   it('gives a whole-number counter no slack: 999,999,999 clicks do not reach a threshold of 1e9', () => {

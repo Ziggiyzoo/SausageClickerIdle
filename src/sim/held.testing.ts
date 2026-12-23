@@ -1,11 +1,9 @@
-import { gte } from '../core/big/index.ts'
+import { crossedBy } from '../core/achievements/families.ts'
 import type { Core, GameState } from '../core/index.ts'
 import { deepFreeze } from '../core/state/freeze.ts'
 
-// A state that already holds every listed achievement and every family threshold its counters have reached, income
-// included. A test that builds a rich state by hand needs it: an unlock found by a run's first action runs the win check
+// Holding everything keeps a hand-built state from tripping an unlock on a run's first action: that runs the win check
 // (Story 8.1), which could win the location at once, and the bot would Move on and reset the state the setup builds.
-// Read from the config, so a story that adds achievements or families cannot break such a setup.
 export const holdingEverything = (core: Core, state: GameState): GameState => {
   let held: GameState = deepFreeze({
     ...state,
@@ -18,9 +16,8 @@ export const holdingEverything = (core: Core, state: GameState): GameState => {
     const probe = deepFreeze({ ...held, highestIncome })
     const familyCounts = Object.fromEntries(
       core.achievements.families(probe).map((line) => {
-        let n = 0
-        while (gte(line.value, core.achievements.generated(line.id, n).threshold)) n++
-        return [line.id, n]
+        const family = core.config.families.find((f) => f.id === line.id)!
+        return [line.id, crossedBy(family, line.value)]
       }),
     )
     const same = core.config.families.every((f) => (held.familyCounts[f.id] ?? 0) === familyCounts[f.id])

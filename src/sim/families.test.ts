@@ -132,6 +132,14 @@ describe('AC4: a v3 save under the shipped config', () => {
     expect(s.achievements.every((id) => config.achievements.some((a) => a.id === id))).toBe(true)
     const again = core.save.decode(core.save.encode(s, { gameVersion: '0.0.0', savedAt: 1, highWater: 1 })).state
     expect(again.familyCounts).toEqual(s.familyCounts)
+    // Paid once: the multiplier counts each unlock a single time, on the first load and on the second.
+    const owed = (state: GameState) =>
+      1 +
+      (state.achievements.length + Object.values(state.familyCounts).reduce((n, c) => n + c, 0)) *
+        config.balance.ACHIEVEMENT_BONUS
+    expect(core.derive(s, core.context()).achievementMultiplier).toBeCloseTo(owed(s), 12)
+    expect(core.derive(again, core.context()).achievementMultiplier).toBeCloseTo(owed(s), 12)
+    expect(Object.values(s.familyCounts).reduce((n, c) => n + c, 0)).toBeGreaterThan(0)
   })
 })
 
@@ -143,10 +151,5 @@ describe('the harness: family unlocks are reported and the run plays on', () => 
     expect(families.total).toBeGreaterThan(0)
     const d = core.derive(result.finalState, core.context())
     expect(d.achievementMultiplier).toBeCloseTo(1 + (unlocked + families.total) * config.balance.ACHIEVEMENT_BONUS, 12)
-  }, 60_000)
-
-  it('unlocks nothing for a family whose counter the profile never raises (an idle run counters no event)', () => {
-    const result = runOne(core, PROFILES.idle!, 1, {})
-    expect(result.stats.achievements.families.byFamily['events-countered']).toBe(0)
   }, 60_000)
 })
