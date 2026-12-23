@@ -2,7 +2,7 @@
 // `settleOffline`), while a player's absence goes through the runtime's wake-up (hidden stamp, wall gap, welcome-back
 // queue). This drives the same absence down both routes on the shipped config and requires the same result. Lives in
 // app/ for the same reason as runtime.test.ts: runtime may not import platform.
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { createCore } from '../core/index.ts'
 import type { Core, GameState, OfflineSummary } from '../core/index.ts'
 import { config } from '../data/index.ts'
@@ -23,7 +23,6 @@ type Direct = {
   // The state the driver held just before it claimed the boost and left: the wake-up route starts here.
   readonly before: GameState
   readonly summary: OfflineSummary
-  // The state after the Move on and the x2 claim that followed the return, in the order the harness takes them.
   readonly after: GameState
 }
 
@@ -71,7 +70,11 @@ const driveDirect = (): Direct => {
 const game = (s: GameState) => ({ ...s, revision: 0, outbox: [] })
 
 describe('one longAbsence absence through the runtime wake-up', () => {
-  const direct = driveDirect()
+  // Not at collection: a filtered run or a throw there would otherwise fail the whole file before any test.
+  let direct: Direct
+  beforeAll(() => {
+    direct = driveDirect()
+  }, 60_000)
 
   it('credits the same summary and leaves the same state as the harness driver', () => {
     const core = createCore(config)
@@ -83,7 +86,6 @@ describe('one longAbsence absence through the runtime wake-up', () => {
     runtime.onWelcomeBack((summary) => offered.push(summary))
     runtime.start()
 
-    // The player claims the boost, hides the tab, and comes back after the absence.
     runtime.dispatch({ type: 'claimBeforeYouGo', band: profile.beforeYouGoBand! })
     platform.lifecycle.hide()
     platform.clock.advance(awaySeconds * SECOND)

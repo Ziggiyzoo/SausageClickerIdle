@@ -2,7 +2,7 @@
 title: 'Close the harness test gaps from the pre-Epic-8 TEA review (items 52b, 46, 37) and the runtime-split wake flake'
 type: 'bugfix'
 created: '2026-12-23'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: '3c24a89'
@@ -45,7 +45,7 @@ context:
 - [x] `src/sim/night-shift-policy.test.ts` -- explicit pattern beats a repeating absence -- 46 part 3
 - [x] `src/app/offline-wakeup-path.test.ts` -- wake-up route equals the driver's direct settle -- 46 part 1
 - [x] `src/app/runtime-split.test.ts` -- toggling subscribers act once; assert no reported error -- flake
-- [x] spec, `deferred-work.md`, architecture 13.6, `testing.md`, `sprint-status.yaml` -- records and the status commit -- 52b, 46, 37
+- [x] spec, `deferred-work.md`, architecture 13.5, `testing.md`, `sprint-status.yaml` -- records and the status commit -- 52b, 46, 37
 
 **Acceptance Criteria:**
 - Given two reports whose `offline` sections differ, when compared, then each differing total shows as a row with its change; given none, then no `offline` row; given one side only, a hollow section or a Big past double range, then n/a and no crash.

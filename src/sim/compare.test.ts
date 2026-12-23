@@ -272,6 +272,15 @@ describe('compareReports', () => {
       expect(text).toContain('| idle | 1 | offline welcome bonus (x2) | 8000 | 10000 | +2000 |')
     })
 
+    it('shows the number of absences, which changes with the profile', () => {
+      const one = { leftAtSec: 1 } as unknown as OfflineStats['absences'][number]
+      const text = compareReports(
+        [withOffline(offline({ absences: [one] }))],
+        [withOffline(offline({ absences: [one, one, one] }))],
+      )
+      expect(text).toContain('| idle | 1 | offline absences | 1 | 3 | +2 |')
+    })
+
     it('shows n/a for a region the run did not complete', () => {
       const text = compareReports([withOffline(offline())], [withOffline(offline({ regionComplete: null }))])
       expect(text).toContain('| idle | 1 | offline region complete, wall (s) | 500 | n/a | n/a |')
