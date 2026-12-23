@@ -209,26 +209,24 @@ describe('a broken migration (AC 6)', () => {
   })
 })
 
-describe('a current that failed only its migration, and the first autosave (owner decision pending)', () => {
-  // Pins what the code does today: nothing keeps the text, so the first save replaces it. Whether it should be rotated into
-  // a backup first is the owner's call (deferred-work.md, "first autosave overwrites ...").
+describe('a current that failed only its migration, and the first autosave', () => {
+  // Owner decision 2026-12-22: the failed text is rotated into a backup before the first save replaces it, so a fixed build
+  // can still read it. `damaged-current.test.ts` covers the slots, a crash at each write and the import route.
   const platformWith = async (slots: Parameters<typeof seeded>[0]) => {
     const platform = createMemoryPlatform()
     platform.clock.setWall(T0 + 5 * MINUTE)
     for (const [key, value] of Object.entries(slots)) await platform.storage.write(key, value)
     return platform
   }
-  const holds = (platform: Awaited<ReturnType<typeof platformWith>>, raw: string) =>
-    Object.values(platform.storage.dump()).includes(raw)
 
-  it('after a backup loads, the first autosave replaces current and no key holds its text', async () => {
+  it('after a backup loads, the first autosave replaces current and a backup holds its text', async () => {
     const platform = await platformWith({ [KEYS[0]]: RAW, [KEYS[1]]: text(v2, 7, -5 * MINUTE) })
     const game = await bootGame({ core: broken, platform, gameVersion: '0.1.0', seed: 7, reportError: vi.fn() })
     if (game.status !== 'ready') throw new Error('expected a ready game')
     expect(platform.storage.dump()[KEYS[0]]).toBe(RAW)
     await game.autosave.saveNow('timer')
     expect(platform.storage.dump()[KEYS[0]]).not.toBe(RAW)
-    expect(holds(platform, RAW)).toBe(false)
+    expect(platform.storage.dump()[KEYS[1]]).toBe(RAW)
   })
 
   it('after every key fails with the migration and the player starts a new game, the first autosave does the same', async () => {
@@ -243,7 +241,7 @@ describe('a current that failed only its migration, and the first autosave (owne
     expect(platform.storage.dump()[KEYS[0]]).toBe(RAW)
     await started.autosave.saveNow('timer')
     expect(platform.storage.dump()[KEYS[0]]).not.toBe(RAW)
-    expect(holds(platform, RAW)).toBe(false)
+    expect(platform.storage.dump()[KEYS[1]]).toBe(RAW)
   })
 })
 

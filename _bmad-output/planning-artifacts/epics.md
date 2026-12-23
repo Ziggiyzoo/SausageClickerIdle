@@ -1710,7 +1710,7 @@ So that no future change can break a player's save without a failing test.
 
 **Given** a deliberately broken migration in a test
 **When** it throws
-**Then** the original save is untouched and the player is offered the backup (as built: the Story 7.2 "Restored from backup N" notice, which is an automatic restore; the original stays untouched until the next autosave, an owner decision still open)
+**Then** the original save is untouched and the player is offered the backup (as built: the Story 7.2 "Restored from backup N" notice, which is an automatic restore; the original stays untouched until the next autosave, which first rotates its text into backup 1: fix `damaged-current-backup`, owner decision 2026-12-22)
 
 **As built:** the forced backup is written by `store.load()` and is the raw text of `current`, not a `saveNow('migration')` (a migration runs before any runtime exists); "offered the backup" is the Story 7.2 "Restored from backup N" notice; the fixture comparison is of shape (keys and kinds of values, tuple lengths), because the committed fixture is a longer run than one second. AC 1 and AC 3 are met for the machinery and the one real version only: the real chain is empty. See architecture 9.3 "As built (Story 7.3".
 
@@ -1750,7 +1750,7 @@ So that I can move between devices and keep my own backups.
 **Given** the all-keys-failed screen from Story 7.2 (owner decision OD3a, 2026-12-22)
 **When** it is shown
 **Then** this story renders the import control in that screen's import slot (`LoadFailed`'s `importSlot`), which Story 7.2 leaves empty
-**And** importing from it goes through the same pipeline as any other import (as built, 2026-12-22: the same checks and preview, but no forced backup, because a damaged `current` is not a game to keep; the owner is asked whether the damaged text should be kept, see the pull request of Story 7.4)
+**And** importing from it goes through the same pipeline as any other import (as built, 2026-12-22: the same checks and preview, and no forced backup of a game, because there is none to keep; the damaged `current` text is rotated into backup 1 before it is replaced, by the fix `damaged-current-backup`, owner decision 2026-12-22)
 
 **Given** the settings from Story 7.6
 **When** I import a friend's save

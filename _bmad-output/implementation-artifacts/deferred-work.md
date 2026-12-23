@@ -100,6 +100,7 @@
   owner: owner decision
   review (2026-12-22): the build keeps this behaviour and `epics.md` Story 7.4 now says the failed-screen import takes no forced backup. Recommended single policy for all three routes (this one, the Story 7.3 failed-migration `current`, and Story 7.2 "Start a new game"): rotate the damaged `current` text into a backup before overwriting it, in one later fix once the owner answers.
   decided: owner, 2026-12-22, "all recommended" on PRs #72-#78: one policy for the three routes (this import, the failed-migration `current`, "Start a new game"): rotate the damaged `current` text into a backup before it is overwritten. Built by `agent/fix/damaged-current-backup`.
+  resolved: 2026-12-23, `agent/fix/damaged-current-backup` (spec-fix-damaged-current-backup.md): `createSaveStore` in `src/runtime/save-store.ts` rotates the failed `current` text into backup 1 (the older backups shift down first) before any write replaces it, so all three routes are covered; architecture 9.2 and 9.4 say so.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: A player has no control to restore backup 1 to 3 (the replaced game after an import is kept there, as the story asks, but only a manual storage edit gets it back). If a restore control is wanted it belongs with settings or the Epic 10 screens.
   evidence: Story 7.4 AC "a forced backup is written, then it commits" holds; nothing reads a backup on demand.
@@ -137,6 +138,7 @@
   evidence: Story 7.3 AC "the original save is untouched and the player is offered the backup" holds at load; the store's rule "a save made while `current` is damaged rotates nothing" (Story 7.2) then lets the next write replace it. `src/app/migration-backup.test.ts`, "a current that failed only its migration, and the first autosave", pins today's behaviour on both routes; change those tests with the decision.
   owner: owner decision
   decided: owner, 2026-12-22, "all recommended" on PRs #72-#78: rotate the failed `current` text into a backup before it is replaced (see the Story 7.4 entry). Built by `agent/fix/damaged-current-backup`.
+  resolved: 2026-12-23, `agent/fix/damaged-current-backup` (spec-fix-damaged-current-backup.md): `createSaveStore` in `src/runtime/save-store.ts` rotates the failed `current` text into backup 1 (the older backups shift down first) before any write replaces it, so all three routes are covered; architecture 9.2 and 9.4 say so.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-3-migration-chain-and-fixtures.md`
   summary: The game has no real migration yet (`migrations` is empty) and the v1 fixture is a 7,000 s real run (win, conquests, boost, levels; regenerated in Story 7.3's review, no v1 save having been released) with no saved boundary, because no handler owns a saved boundary kind. The story that first bumps `SCHEMA_VERSION` must freeze the v1 payload schema as that step's input (`v1.schema.ts` beside it, architecture 9.3), commit `v2.json`, and widen the recipe in `src/sim/save-fixture.ts` (or add a second fixture) if its step touches a field the v1 run leaves at its default. The shape test is blind to the inner shape of `boundaries` only (a separate test pins a saved boundary to `at` and `kind`); the first story to register a saved boundary kind must add one to the recipe. Also for that story: every step's `input` schema must be strict (`v.strictObject`; a loose one strips unlisted keys before `up` runs, a trap noted on `migration()` in `migrations/index.ts`), and a test or lint that catches a loose schema was not built. Two more gaps of the same test: `MAP_FIELDS` in `src/sim/save-fixture.ts` is a hand-kept list (a new id-to-value map field must be added to it), and nothing enforces that a released fixture stays frozen (`--overwrite` and hand edits are not detected; pinning each released fixture's hash would).
   evidence: Story 7.3 built the machinery against a synthetic chain (H-2) and the one real version.
@@ -1272,3 +1274,18 @@ Recorded 2026-12-16, from the owner.
   evidence: Clock-guard fix review (blind hunter); `createRuntime` starts the count at 0 and only `highWater` is handed to the save.
   owner: story 7.2
   resolved: The count is folded into the `highWater` a save stores (`Runtime.getSaveInput`), so a load settles only the gap that was not played live, with no new envelope field. Tests "adds the seconds played live while the wall clock read behind" and "a load from that save credits only the gap that was not played live" in `src/app/checkpoint.test.ts`. (Story 7.2, 2026-12-22)
+
+## Deferred from: fix damaged-current-backup (2026-12-23)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md`
+  summary: How long the kept text lasts, and what it may replace. It sits in backup 1 as a failed slot, which Story 7.2 reads as "no backup 1". In the session that kept it the interval counts from when it was kept, so it lasts at least `BACKUP_MIN_INTERVAL_MS`; after a reload, or at the next forced save (Move on, import), the next save replaces it. It also replaces a failed text already in backup 1 (a newer build's save, say) with no ranking of which is worth more. A dedicated key, or an export in diagnostics, would keep it for good.
+  evidence: `issue` and `due` in `src/runtime/save-store.ts`; tests "is replaced by the next ordinary rotation a full interval later", "after a reload backup 1 reads as damaged" and "replaces another failed text in backup 1" in `src/app/damaged-current.test.ts` pin the limits.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md`
+  summary: The failed text and the new `current` are issued together, without waiting (a `pagehide` handler cannot wait). If only the backup 1 write is rejected (a quota error on one key) while `current` stores, the failed text is gone: the store still holds it in memory but does not write it again. Awaiting the copy on non-urgent saves would close it and would hold a `pagehide` save back, so it is the owner's call.
+  evidence: `send` in `src/runtime/save-store.ts` re-arms the text only when the `current` write fails; `src/app/damaged-current.test.ts` covers a crash and rejected writes that include `current`, not one rejected write among accepted ones.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md`
+  summary: A `current` that could not be read at all (a `storage` failure) has no text to copy, so a new game from the all-keys-failed screen still overwrites it. A backup 1 that cannot be read is not written over, so the failed text is not kept at all in that case (the rest of the rotation still runs).
+  evidence: `readAll` in `src/runtime/save-store.ts` returns no `raw` for a rejected read; `remember` therefore arms nothing, and `issue` skips backup 1 when `unreadable[1]`.
+  owner: epic 10
