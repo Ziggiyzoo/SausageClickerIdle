@@ -573,6 +573,39 @@ describe('Franchise cost, dividend price and reserved purchase keys', () => {
   })
 })
 
+describe('welcome-back minimum against the offline cap', () => {
+  const withBalance = (patch: Record<string, number>) => {
+    const c = tinyConfig()
+    return { ...c, balance: { ...c.balance, ...patch } }
+  }
+  const CAP_SECONDS = tinyConfig().balance.OFFLINE_CAP_HOURS * 3600
+
+  it('rejects a minimum equal to the base cap, since the minimum must sit strictly below it', () => {
+    const err = failure(withBalance({ WELCOME_BACK_MIN_SECONDS: CAP_SECONDS }))
+    expect(err.path).toBe('balance.WELCOME_BACK_MIN_SECONDS')
+    expect(err.message).toContain('strictly below the base cap (OFFLINE_CAP_HOURS converted to seconds)')
+  })
+
+  it('accepts a minimum one second below the base cap', () => {
+    expect(() => createCore(withBalance({ WELCOME_BACK_MIN_SECONDS: CAP_SECONDS - 1 }))).not.toThrow()
+  })
+
+  it('rejects a cap of 0 hours with the shipped minimum, and a minimum above the cap', () => {
+    expect(failure(withBalance({ OFFLINE_CAP_HOURS: 0 })).path).toBe('balance.WELCOME_BACK_MIN_SECONDS')
+    expect(failure(withBalance({ WELCOME_BACK_MIN_SECONDS: CAP_SECONDS + 1 })).path).toBe(
+      'balance.WELCOME_BACK_MIN_SECONDS',
+    )
+  })
+
+  it('rejects a cap of 0 hours even with a minimum of 0, and accepts a minimum of 0 under a positive cap', () => {
+    // The base cap is judged on purpose, ignoring boosts, so a cap of 0 is refused by the strict < even when a boost could lift it.
+    expect(failure(withBalance({ OFFLINE_CAP_HOURS: 0, WELCOME_BACK_MIN_SECONDS: 0 })).path).toBe(
+      'balance.WELCOME_BACK_MIN_SECONDS',
+    )
+    expect(() => createCore(withBalance({ WELCOME_BACK_MIN_SECONDS: 0 }))).not.toThrow()
+  })
+})
+
 describe('configHash', () => {
   it('is identical for the same config and for shuffled key order', () => {
     const a = tinyConfig()

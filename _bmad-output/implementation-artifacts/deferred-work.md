@@ -1239,10 +1239,12 @@ Recorded 2026-12-16, from the owner.
   summary: A waiting boost is spent by any wake-path absence longer than `BACKGROUND_MAX_GAP_SECONDS` (120 s, so 121 s for whole seconds), so the "a brief tab-hide keeps the boost" rule of `WELCOME_BACK_MIN_SECONDS` 60 bites only on the load path. Moving the threshold is a design decision, not applied here.
   evidence: Epic 6 retro F8 and retro action item 4 (sprint-status id 44), behaviour part; the F4 test part is done.
   owner: owner decision
+  decided: owner, 2026-12-23 (pre-Epic-8 triage T17, "all recommended"): keep as built; it matches GDD line 317 (a brief absence below the welcome-back minimum does not use it) and the 60 s rule applies on load; the GDD gets one sentence naming the 120 s wake threshold in the agent/docs/pre-epic-8 PR.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: The schema has no relation between `WELCOME_BACK_MIN_SECONDS` and `OFFLINE_CAP_HOURS`, so a config can cap every absence below the minimum and never offer a welcome-back (the new test builds such a config). Add a rule, or say it is allowed.
   evidence: Epic 6 retro F14 and retro action item 4 (sprint-status id 44), schema part; not part of the post-epic fix list.
   owner: unassigned
+  resolved: agent/fix/offline-config-rules (2026-12-23, `spec-fix-offline-config-rules.md`): the schema now refuses a `WELCOME_BACK_MIN_SECONDS` that is not below `OFFLINE_CAP_HOURS * 3600` (owner decision Q8, 2026-12-23), so a config can no longer cap every absence below the minimum; `src/core/config/config.test.ts` pins equal refused and one second below accepted. Of the tests that built such a config, five now expect a `ConfigError` and three were moved to valid configs.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: PR #60 answers recommended and not yet built (owner "all recommended", 2026-12-22): subtract monotonic seconds stepped since `highWater` last moved from the wall gap (finding 1); settle the monotonic gap as away when the wall gap is 0 and it exceeds `BACKGROUND_MAX_GAP_SECONDS`, after measuring `performance.now` through sleep on the target browsers (finding 2, Q1); adopt a far-future reading without credit in production (build item 2). The three clock-guard entries of Story 6.2 above (the load path's `highWater`, the permanent far-future bound, the set-back double count) stay open until a story builds them.
   evidence: Fix list "Not applied" item 8 (gds-game-architecture 8.3, before Story 7.2).
@@ -1311,3 +1313,14 @@ Recorded 2026-12-16, from the owner.
   evidence: Blind Hunter, build review of the runtime split; no file under `src/` or `tests/` imports either module.
   owner: story 10.1
   resolved: agent/fix/runtime-split (PR #82), 2026-12-23: `src/app/render-guard.test.ts` and `src/app/show-failure.test.ts` cover the re-entrancy block, the `broken` latch, the plain alert, `setRedraw`, the confirm step, the deferred `leave` and the `reportError` hand-off; each was mutation-checked.
+
+## Deferred from: offline config rules fix (2026-12-23)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-offline-config-rules.md`
+  summary: `src/app/runtime-split.test.ts` "arms one frame, not two, when the page is hidden then shown during a frame wake" fails intermittently (`platform.timers.pending()` is 1, expected 0, at line 229 `expect(platform.timers.pending()).toBe(0)`); the subscriber's hide-then-show leaves a timer armed on some runs. Root cause not found: the runtime and memory platform read no real clock or random source.
+  evidence: Reproduced on `origin/main` itself (5a5e4e9, before this fix): 2 failures in 40 runs of the file with 8 parallel loops, and 5 in 40 on this branch; it also failed once in the local full `make unit` run and once in this PR's CI `test` job (run 51327448647) and passed in seven other full or isolated runs. It predates this PR (the test arrived with the runtime split, PR #82) and no file this PR touches is imported by it. For TEA test review; not a core bug until a cause is shown.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-offline-config-rules.md`
+  summary: `settleOffline` (`src/core/offline/settle.ts`, the `spent` line) judges the boost against `lifted.offlineCapSeconds`, which under any valid config is now indistinguishable from the plain cap, because the base cap is above the minimum. The two deleted `before-you-go.test.ts` tests were the only ones that told the lifted cap from the plain one. Decide whether to simplify the line or keep a test that separates them (an equivalent-mutant note).
+  evidence: Independent review of PR #83 (Edge Case Hunter / mutation pass), finding 10.
+  owner: unassigned

@@ -56,9 +56,9 @@ describe('the pending welcome-back record (Story 6.3)', () => {
     expect(second.state.welcomeBack).toBe(first.welcomeBack)
   })
 
-  it('counts the credited seconds, not the absence, when the cap clips it', () => {
-    const capped = createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0 } })
-    expect(capped.settleOffline(playing(), 7200).state.welcomeBack).toBeNull()
+  it('cannot be configured to clip every absence under the minimum: a cap of 0 is refused', () => {
+    const bad = { ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0 } }
+    expect(() => createCore(bad)).toThrow(expect.objectContaining({ path: 'balance.WELCOME_BACK_MIN_SECONDS' }))
   })
 
   it('leaves an older pending record alone when a later absence is too short to offer one', () => {

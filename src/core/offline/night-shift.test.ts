@@ -341,6 +341,15 @@ describe('the offline-rate ceiling', () => {
     expect(failure(withBalance({ OFFLINE_RATE: 0.9 })).path).toBe('balance.OFFLINE_RATE')
   })
 
+  it('words the ceiling as passive absence income only, apart from the welcome-back claim', () => {
+    // The claim pays outside the ceiling, so the message must say so rather than promise that being away never out-earns playing.
+    const { message } = failure(withBalance({ OFFLINE_RATE: 0.9 }))
+    expect(message).toContain('passive')
+    expect(message).toContain('welcome-back')
+    expect(message).toContain('x2 in the GDD')
+    expect(message).toContain('not counted')
+  })
+
   it('rejects a zero base price while levels exist, since a price of 0 is never sold', () => {
     expect(failure(withBalance({ NIGHT_SHIFT_BASE_HOURS: 0 })).path).toBe('balance.NIGHT_SHIFT_BASE_HOURS')
     expect(() => createCore(withBalance({ NIGHT_SHIFT_BASE_HOURS: 0, NIGHT_SHIFT_MAX_LEVEL: 0 }))).not.toThrow()

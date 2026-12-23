@@ -45,16 +45,16 @@ describe('the welcome-back record in the runtime snapshot (AC 1)', () => {
     expect(state(runtime).welcomeBack?.summary).toBe(offered[0])
   })
 
-  it('is absent for an absence the cap clipped to less than the minimum, though the settle ran', () => {
+  it('is absent for an absence credited under the minimum, though the settle ran', () => {
+    const strict = createCore({ ...config, balance: { ...config.balance, WELCOME_BACK_MIN_SECONDS: 600 } })
     const platform = createMemoryPlatform()
     platform.clock.setWall(T0)
-    const clipped = createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0.01 } })
-    const runtime = createRuntime({ core: clipped, platform, seed: 1, state: earning(), reportError: vi.fn() })
+    const runtime = createRuntime({ core: strict, platform, seed: 1, state: earning(), reportError: vi.fn() })
     runtime.start()
     const before = state(runtime).arrivedAt
-    platform.clock.advance((BACKGROUND_MAX_GAP_SECONDS + 1) * SECOND)
+    platform.clock.advance(300 * SECOND)
     platform.frames.tick(platform.clock.monotonicNow())
-    // The rival's clock moved, so the settle ran; the 36 credited seconds are under the minimum.
+    // The rival's clock moved, so the settle ran; the 300 credited seconds are under the 600 s minimum.
     expect(state(runtime).arrivedAt).toBeLessThan(before)
     expect(state(runtime).welcomeBack).toBeNull()
   })

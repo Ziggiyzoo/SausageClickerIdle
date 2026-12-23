@@ -258,38 +258,13 @@ describe('the next settle (AC 3)', () => {
     expect(gt(next.summary.boostCashEarned, ZERO)).toBe(true)
   })
 
-  it('judges the minimum on the credited seconds, so a cap below it keeps the boost for a long absence', () => {
-    // Capped credit 30 s (under the minimum), whole absence an hour (over it): the cap decides, not the absence.
-    const tight = createCore({
-      ...config,
-      balance: { ...config.balance, OFFLINE_CAP_HOURS: 30 / HOUR, BEFORE_YOU_GO_CAP_HOURS: 0 },
-    })
-    const base = tight.initialState(7)
-    const waiting = tight.applyResult(
-      deepFreeze({ ...base, time: 400, owned: { 'bun-tray': 50 }, revision: base.revision + 1 }),
-      { type: 'claimBeforeYouGo', band: 'perfect' },
-    ).state
-    const settled = tight.settleOffline(waiting, HOUR)
-    expect(settled.summary.creditedSeconds).toBeLessThan(WELCOME_BACK_MIN_SECONDS)
-    expect(settled.state.beforeYouGo).toBe(waiting.beforeYouGo)
-    expect(settled.state.welcomeBack).toBeNull()
-  })
-
-  it('judges the minimum on the boost-extended cap: a boost that lifts the credit over it is spent', () => {
-    // Plain credit 30 s and boosted credit 150 s straddle the minimum, so only the lifted cap can decide.
-    const tight = createCore({
+  it('refuses a base cap below the minimum even when a 120 s boost cap would lift it over', () => {
+    // A boost only raises the cap, so it never decides whether the minimum is met; the schema judges the base cap.
+    const bad = {
       ...config,
       balance: { ...config.balance, OFFLINE_CAP_HOURS: 30 / HOUR, BEFORE_YOU_GO_CAP_HOURS: 120 / HOUR },
-    })
-    const base = tight.initialState(7)
-    const waiting = tight.applyResult(
-      deepFreeze({ ...base, time: 400, owned: { 'bun-tray': 50 }, revision: base.revision + 1 }),
-      { type: 'claimBeforeYouGo', band: 'perfect' },
-    ).state
-    const settled = tight.settleOffline(waiting, HOUR)
-    expect(settled.summary.creditedSeconds).toBeGreaterThanOrEqual(WELCOME_BACK_MIN_SECONDS)
-    expect(settled.state.beforeYouGo).toBeNull()
-    expect(settled.state.welcomeBack).not.toBeNull()
+    }
+    expect(() => createCore(bad)).toThrow(expect.objectContaining({ path: 'balance.WELCOME_BACK_MIN_SECONDS' }))
   })
 
   it('spends the boost on an absence that earned no Cash, and offers no welcome-back for it', () => {
