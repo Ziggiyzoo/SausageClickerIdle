@@ -13,6 +13,11 @@ const BACKUP_1 = 'sc:save:backup:1'
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe?: () => Probe }).__sausageProbe?.())
 const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key)
+// For polls that can run while the page navigates: `page.evaluate` then throws "Execution context was destroyed", which
+// `expect.poll` does not retry. The value a poll treats as "not yet" is returned instead (`undefined` for a missing
+// probe, `null` for a missing key), so the poll retries and its assertion is unchanged.
+const pollProbe = (page: Page) => probe(page).catch(() => undefined)
+const pollStored = (page: Page, key: string) => stored(page, key).catch(() => null)
 const hide = (page: Page) =>
   page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
@@ -25,9 +30,9 @@ const makeSave = async (browser: Browser): Promise<string> => {
   try {
     const page = await context.newPage()
     await page.goto('/')
-    await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(1.2)
+    await expect.poll(async () => (await pollProbe(page))?.time ?? 0, POLL).toBeGreaterThan(1.2)
     await hide(page)
-    await expect.poll(() => stored(page, CURRENT), POLL).not.toBeNull()
+    await expect.poll(() => pollStored(page, CURRENT), POLL).not.toBeNull()
     return (await stored(page, CURRENT))!
   } finally {
     await context.close()
@@ -44,10 +49,10 @@ const seed = (page: Page, entries: Record<string, string>) =>
 
 test('hiding the page writes a checked save', async ({ page }) => {
   await page.goto('/')
-  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+  await expect.poll(async () => (await pollProbe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
   expect(await stored(page, CURRENT)).toBeNull()
   await hide(page)
-  await expect.poll(() => stored(page, CURRENT), POLL).not.toBeNull()
+  await expect.poll(() => pollStored(page, CURRENT), POLL).not.toBeNull()
   const envelope = JSON.parse((await stored(page, CURRENT))!) as Record<string, unknown>
   expect(envelope.format).toBe('sausage-clicker-save')
   expect(envelope.checksum).toMatch(/^crc32:[0-9a-f]{8}$/)
@@ -59,7 +64,7 @@ test('a new page continues from the save instead of starting again', async ({ pa
   expect(savedTime).toBeGreaterThan(1)
   await seed(page, { [CURRENT]: text })
   await page.goto('/')
-  await expect.poll(() => probe(page), POLL).toBeDefined()
+  await expect.poll(() => pollProbe(page), POLL).toBeDefined()
   // The first reading, not a later one: a new game would also get there given a few seconds.
   expect((await probe(page))!.time).toBeGreaterThanOrEqual(savedTime)
   await expect(page.getByText('could not be loaded')).toHaveCount(0)
@@ -73,7 +78,7 @@ test('a damaged current is replaced by backup 1 and the notice says so', async (
   const notice = page.getByRole('status').filter({ hasText: 'Restored from backup 1' })
   await expect(notice).toBeVisible(POLL)
   await expect(notice).toContainText('saved')
-  await expect.poll(() => probe(page), POLL).toBeDefined()
+  await expect.poll(() => pollProbe(page), POLL).toBeDefined()
   expect((await probe(page))!.time).toBeGreaterThan(1)
   await notice.getByRole('button', { name: 'Dismiss' }).click()
   await expect(notice).toHaveCount(0)
@@ -104,10 +109,10 @@ test('when every key fails the player is offered a new game and nothing is overw
   expect(await stored(page, CURRENT)).toBe('not a save')
   await page.getByRole('button', { name: /new game/i }).click()
   await page.getByRole('button', { name: /^Yes/ }).click()
-  await expect.poll(async () => (await probe(page))?.time ?? -1, POLL).toBeGreaterThanOrEqual(0)
+  await expect.poll(async () => (await pollProbe(page))?.time ?? -1, POLL).toBeGreaterThanOrEqual(0)
   await expect(page.getByRole('alert').filter({ hasText: 'could not be loaded' })).toHaveCount(0)
   await hide(page)
-  await expect.poll(async () => (await stored(page, CURRENT))?.startsWith('{'), POLL).toBe(true)
+  await expect.poll(async () => (await pollStored(page, CURRENT))?.startsWith('{'), POLL).toBe(true)
 })
 
 test('a save from a newer version is refused and the message names the version', async ({ page, browser }) => {
