@@ -216,6 +216,9 @@ export const COUNTER_NAMES = [
   'grillMasterLevel',
 ] as const
 export type CounterName = (typeof COUNTER_NAMES)[number]
+// The counters Move on resets with the item levels, so one can be read beside an item level of the same location run
+// (`counterWithoutItem`): the others are for the whole game.
+const LOCATION_RUN_COUNTERS = ['grillMasterLevel'] as const satisfies readonly CounterName[]
 
 // Every core event an achievement may wait for; `achievementUnlocked` is left out so an achievement cannot depend on itself.
 export const ACHIEVEMENT_EVENT_TYPES = [
@@ -261,7 +264,7 @@ const ConditionSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('winWithoutClicks') }),
   v.strictObject({
     kind: v.literal('counterWithoutItem'),
-    counter: v.picklist(COUNTER_NAMES),
+    counter: v.picklist(LOCATION_RUN_COUNTERS),
     threshold: positive,
     item: id,
   }),

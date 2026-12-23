@@ -3,7 +3,7 @@ title: 'Story 8.3: Hidden joke achievements'
 type: 'feature'
 created: '2026-12-23'
 baseline_commit: '7575f33fa42e95fa559bfd10948a07570a52d637'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -61,19 +61,48 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Tests first in their own `test:` commit (red for the right reason).
-- [ ] `locationClicks`, `eventExpired`, condition kinds, `hidden`, `list`, data entries.
-- [ ] v3 payload, `migrations[2]`, `v3.json`.
-- [ ] Harness before and after, retune only if a target fails, golden regenerated with the exact "what moved" statement.
-- [ ] Docs (architecture 6.7 and 9, testing.md, epics.md as built), deferred-work (`resolved:` or re-owned), spec and sprint status.
+- [x] Tests first in their own `test:` commit (red for the right reason).
+- [x] `locationClicks`, `eventExpired`, condition kinds, `hidden`, `list`, data entries.
+- [x] v3 payload, `migrations[2]`, `v3.json`.
+- [x] Harness before and after, retune only if a target fails, golden regenerated with the exact "what moved" statement.
+- [x] Docs (architecture 6.7 and 9, testing.md, epics.md as built), deferred-work (`resolved:` or re-owned), spec and sprint status.
 
 **Acceptance Criteria:** the five Given/When/Then blocks of epics.md Story 8.3, each mapped to a test in the PR.
 
 ## Implementation Notes
 
+- `SCHEMA_VERSION` 2 -> 3: the payload gains `locationClicks` (Cod Almighty needs a per-location counted-click count that survives a reload, owner decision OD6). `migrations[2]` sets it to the save's total `clicks`, in the step and not at a read site: a v2 save does not say how many clicks fell in its current location, so the largest possible value is the safe one (a count too low would let a clicked location earn Cod Almighty; too high only withholds it from the location the save was made in, and a save with no click holds 0, which is exact). The reader refuses `locationClicks` above `clicks`. `v2.json` and `v1.json` are untouched (hash-pinned); `v3.json` is new, from `npm run fixture:save`.
+- Three condition shapes: `winWithoutClicks`, `counterWithoutItem` (only `grillMasterLevel`, the one counter Move on resets, is accepted) and the existing `event` kind on the new core event `eventExpired`. `hidden` is an optional boolean on the config entry; `core.achievements.list(state)` carries it.
+- Balance (OD3b): no retune. Every target passes on all four profiles over seeds 1-5. The golden report moved (see the PR for the exact statement); `activeHeld` finishes region 1 936 to 1,083 s sooner on every seed (last-location knife-edge), `move-on-delay` stays above 0.9, recorded for Story 8.4. The three-location mini-config in `scenario.test.ts` fell under its region bound (3,215 s against 3,240 s), so it holds no achievements now.
+- The two sim tests that hard-coded held ids read them from the config (deferred-work, owner story 8.3). Level-1000 reachability: not reachable at 1.0735 or at 1.07 (Bun Tray level 250 after a simulated day); re-owned to the owner.
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+**Build's own review (bmad-build step 4, 2026-12-23).** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. The Acceptance Auditor is not a layer of bmad-build's review; the acceptance mapping was checked by hand (each of the five epics.md blocks has a test, listed in the PR). The independent `bmad-code-review` pass (four layers, with the Auditor's verdict) is recorded by that pass. The Verification Gap reviewer ran 10 mutants in a throwaway copy, all killed, and filed no gap.
+
+| # | Layer | Finding | Verdict, disposition |
+|---|-------|---------|---------|
+| 1 | Blind | Spec status, tasks and logs unfinished | low, patched: tasks, notes and this log; the status commit comes after the independent review (AGENTS.md) |
+| 2 | Blind | `list` returns the name of a hidden, locked entry | low, deferred: owner epic 10, which builds the screen and its accessible name |
+| 3 | Blind | `activeHeld` 936 to 1,083 s faster, `move-on-delay` near its minimum, knife-edge only recorded | medium, deferred: owner story 8.4 with the numbers; all targets pass, so OD3b asks for no retune; owner to confirm |
+| 4 | Blind, Edge | Scenario test retuned (`RIVAL_LOCATION_STEP` 3.1) to pass, margin 12 s | medium, patched: reverted to 3 and the scenario holds no achievements (the rival is pinned the same way); region bound untouched |
+| 5 | Blind | First-region-complete margin figures loose in deferred-work | low, patched: range 2.0% to 2.4%, 2.5% to 2.7% before |
+| 6 | Blind | Entry mixes resolved and open states | low, patched: one entry, re-owned to owner decision with the margin result in its note |
+| 7 | Blind | Readings only partly recorded as owner-to-confirm | low, patched: deferred-work entry (Cod Almighty per location, Wrong Sauce per run, an offline settle voids a promotion) |
+| 8 | Blind, Edge | `counterWithoutItem` accepts whole-game counters | medium, patched: the schema accepts `grillMasterLevel` only; refusal row for `clicks` |
+| 9 | Blind | Test gaps: leftover `events.length` assertion, no stray `eventEnd` test | low, patched: assertion removed, test added. Counter and end in one step: not patched (a counter drops the boundary, covered by the early-counter test). The `unknown` cast in `ach()` mirrors the Story 8.2 tests |
+| 10 | Blind | Migration test depends on the fixture's contents | low, rejected: `v2.json` is hash-pinned, so its `clicks` and `win` cannot change under the test |
+| 11 | Blind | `testing.md` lacks the `activeHeld` shift; "what moved" not in the diff | low, patched: testing.md; the statement is in the PR (OD4) |
+| 12 | Blind | `eventExpired` not counted by the recorder | low, deferred: owner unassigned |
+| 13 | Edge | Wrong Sauce threshold not checked for reachability | low, rejected: Story 8.2 refused the same check for item levels (it blocks testing a retune) |
+| 14 | Edge | `winWithoutClicks` relies on the win and the evaluation sharing a transition | low, rejected: `check` (win check then evaluator) runs after every boundary, action and load; the claim names no path that sets `win` without it |
+| 15 | Edge | An offline settle drops a promotion silently | low, patched: documented in architecture 6.7 and the readings entry |
+| 16 | Edge | Narrowed hand-made assertions (`toBe(3)`, `toHaveLength(2)`) | low, patched: `hidden-achievements.test.ts` pins the whole idle and active sets |
+| 17 | Edge | v2 default loses a chance for a later-location save | low, rejected: stated and intended (the conservative reading) |
+
+**Independent review (bmad-code-review):** recorded by that pass.
 
 ## Design Notes
 

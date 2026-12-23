@@ -1471,8 +1471,7 @@ Recorded 2026-12-16, from the owner.
   summary: At 1.0735 an item at level 1000 costs about 26 times more than at 1.07, and no check covers level-1000 reachability (`milestone-1000-reachable` is not yet available), so Thousand Island and the Huge tier are unchecked. Active first-region-complete is 3,689 to 3,698 s against a nominal minimum of 3,600 s (2.4%), and Stories 8.3 and 8.4 add bonuses. Re-check first-region-complete and level-1000 reachability when 8.3 adds its achievements.
   evidence: Story 8.2 independent review finding 4.
   owner: owner decision
-  resolved: Story 8.3, 2026-12-23, first-region-complete: re-checked after the three hidden jokes. `active` and `baseline` finish region 1 at 3,672 to 3,685 s on seeds 1 to 5 (3,688.6 to 3,697.9 s before), 2.0% over the 3,600 s nominal minimum, so the margin is 0.4 points thinner and every target still passes; Story 8.4 adds more bonuses and will move it again.
-  re-owned: Story 8.3, 2026-12-23, level-1000 reachability: to owner decision. The harness cannot check it (`milestone-1000-reachable` is not yet available). Measured on `active` seed 1: after 86,400 s the Bun Tray is at level 250, Condiment Station 240, Second Griddle 230 and Tea Urn 220, so level 1000 (and Thousand Island, the Huge tier) is out of reach at 1.0735 and was at 1.07 (about 2.3e29 times the base cost). Whether level 1000 should be reachable in Phase 1 is a design call.
+  re-owned: Story 8.3, 2026-12-23, from story 8.3 to owner decision. The first-region-complete margin was re-checked: `active` and `baseline` finish region 1 at 3,672 to 3,685 s on seeds 1 to 5 (3,688.6 to 3,697.9 s before), 2.0% to 2.4% over the 3,600 s nominal minimum (2.5% to 2.7% before), and every target passes; Story 8.4 adds bonuses and will move it again. Level-1000 reachability stays open: the harness cannot check it (`milestone-1000-reachable` is not yet available). Measured on `active` seed 1: after 86,400 s the Bun Tray is at level 250, Condiment Station 240, Second Griddle 230 and Tea Urn 220, so level 1000 (and Thousand Island, the Huge tier) is out of reach at 1.0735 and was at 1.07 (about 2.3e29 times the base cost). Whether level 1000 should be reachable in Phase 1 is a design call.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: `src/sim/night-shift-policy.test.ts` (lateGame) and `src/sim/offline-profiles.test.ts` ("stops the run as a fault when a settle wins a location") hard-code the achievement ids their setups hold, so they break silently when a story adds achievements. Hold `config.achievements.map((a) => a.id)` instead.
   evidence: Story 8.2 independent review finding 11.
@@ -1507,10 +1506,18 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 8.3 harness before and after (golden report diff).
   owner: story 8.4
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
-  summary: The three-location mini-config in `src/sim/scenario.test.ts` completes `active` in 3,252 s against a 3,240 s bound after `RIVAL_LOCATION_STEP` went from 3 to 3.1 (a 12 s margin; it was 17 s). Every bonus Story 8.4 adds will move it again. Consider pinning the achievement list in that scenario, as the rival is pinned, so the scenario tests the bots and not the bonus count.
-  evidence: Story 8.3 scenario failure (3,215 s) and the fix.
-  owner: story 8.4
-- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
   summary: Mushy Pea Soup unlocks when the promotion ends by itself, including in a tab hidden while it runs (a running event is not paused, D26) and for an `idle` player who never clicks, so a player who ignores events earns it. Recorded as the reading of "let a promotion run its full length". Owner to confirm.
   evidence: Story 8.3 reading; GDD hidden jokes.
   owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
+  summary: Readings the documents leave open, all taken as the simplest: Cod Almighty counts clicks per location run ("without ever clicking" in the GDD, "in that location" in the epic) so it can be earned in any location, and an `idle` player who never clicks earns it by playing; Wrong Sauce is per location run (Move on resets both levels), so it is offered again in each location until earned; an offline settle drops a running promotion without `eventExpired`, so a settle voids Mushy Pea Soup as a reload does. Owner to confirm each.
+  evidence: Story 8.3 readings; independent of the harness numbers.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
+  summary: `core.achievements.list(state)` returns the name of a hidden, locked achievement; the screen must show a blank, and name a locked hidden entry for assistive technology as the accessibility standard asks. Decide whether the list withholds the name itself.
+  evidence: Story 8.3 build review (Blind Hunter).
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
+  summary: The harness recorder counts `eventStart` and `eventCountered` but not `eventExpired`, so the report cannot say how many promotions ran out, which is what Mushy Pea Soup's reach depends on.
+  evidence: Story 8.3 build review (Blind Hunter).
+  owner: unassigned

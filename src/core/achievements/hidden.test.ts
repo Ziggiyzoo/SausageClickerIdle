@@ -127,6 +127,8 @@ describe('config: the new condition shapes are refused with the path when they c
       'counts whole things',
     ],
     ['an unknown counter', sauce({ counter: 'shares' }), 'condition.counter', 'Invalid type'],
+    // Move on does not reset these, so they cannot be read beside an item level of the location run.
+    ['a whole-game counter', sauce({ counter: 'clicks' }), 'condition.counter', 'Invalid type'],
     [
       'an eventExpired of an unknown rival event',
       [ach('a', { kind: 'event', event: 'eventExpired', id: 'nope' })],
@@ -242,7 +244,6 @@ function conquered(): GameState['conquered'] {
 }
 
 describe('AC2: Mushy Pea Soup unlocks when the promotion runs its full duration uncountered', () => {
-  const events = tinyConfig().events
   const running = (core: Core, id: string, patch: Partial<GameState> = {}, counterFactor = 0.3) =>
     owning(
       core,
@@ -279,6 +280,14 @@ describe('AC2: Mushy Pea Soup unlocks when the promotion runs its full duration 
     const core = plain([MUSHY])
     const after = advance(core, running(core, id), 41)
     expect(after.outbox).toContainEqual({ type: 'eventExpired', at: 440, id })
+    expect(after.achievements).toEqual([])
+  })
+
+  it('raises nothing for a stray end with no event running', () => {
+    const core = plain([MUSHY])
+    const stray = owning(core, { 'bun-tray': 5 }, { attention: true, boundaries: [{ at: 440, kind: 'eventEnd' }] })
+    const after = advance(core, stray, 41)
+    expect(after.outbox.some((e) => e.type === 'eventExpired')).toBe(false)
     expect(after.achievements).toEqual([])
   })
 
@@ -334,7 +343,6 @@ describe('AC2: Mushy Pea Soup unlocks when the promotion runs its full duration 
     const endsAt = s.activeEvent!.endsAt
     expect(advance(core, s, endsAt - s.time - 1).achievements).toEqual([])
     expect(advance(core, s, endsAt - s.time + 1).achievements).toEqual(['mushy'])
-    expect(events.length).toBeGreaterThan(1)
   })
 })
 

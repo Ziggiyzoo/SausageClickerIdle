@@ -95,15 +95,18 @@ describe('the shipped table: fires at the right time and not otherwise', () => {
 })
 
 describe('the harness: the profiles earn the jokes their play reaches', () => {
+  const idsOf = (profile: 'idle' | 'active') =>
+    [...runOne(core, PROFILES[profile]!, 1, {}).stats.achievements.ids].sort()
+
   it('an idle run never clicks, so it wins with no click and earns Cod Almighty; the promotion runs out in it too', () => {
-    const run = runOne(core, PROFILES.idle!, 1, {})
-    expect(run.stats.achievements.ids).toContain('cod-almighty')
-    expect(run.stats.achievements.ids).toContain('mushy-pea-soup')
-    expect(run.stats.achievements.ids).not.toContain('wrong-sauce')
+    expect(idsOf('idle')).toEqual(
+      ['cod-almighty', 'dividend-day', 'fete-worse-than-death', 'hot-off-the-grill', 'mushy-pea-soup'].sort(),
+    )
   })
 
-  it('an active run clicks in every location, so it never earns Cod Almighty', () => {
-    const run = runOne(core, PROFILES.active!, 1, {})
-    expect(run.stats.achievements.ids).not.toContain('cod-almighty')
+  it('an active run clicks in every location, so it never earns Cod Almighty, and leaves a promotion to run out once', () => {
+    expect(idsOf('active')).toEqual(
+      ['dividend-day', 'fete-worse-than-death', 'hot-off-the-grill', 'mushy-pea-soup', 'mustard-keen'].sort(),
+    )
   })
 })
