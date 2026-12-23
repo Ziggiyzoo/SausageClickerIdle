@@ -1,8 +1,8 @@
 import type { GameConfig } from '../core/config/index.ts'
+import { balance } from './balance.ts'
 
 // The hand-made thresholds are the GDD "Meta-Progression" values (owner decision OD1), each a key here so a retune
-// changes one number. Hand-made thresholds are never retuned by the harness (OD3). The generated families (Story 8.4)
-// add their own keys.
+// changes one number. Hand-made thresholds are never retuned by the harness (OD3).
 export const HAND_MADE_THRESHOLDS = {
   hotOffTheGrillLevel: 1,
   // Mustard Keen and Thousand Island count the current location run: Move on resets the owned levels and Grill Master.
@@ -100,4 +100,44 @@ export const achievements: GameConfig['achievements'] = [
     },
     hidden: true,
   },
+]
+
+// The generated families (Story 8.4): threshold `n`, from 0, is `base * step^n`. The Cash family is the GDD's and reads
+// FAMILY_BASE and FAMILY_STEP from balance.ts. These six are placeholders (owner decision OD2); the harness may retune
+// them (OD3), each change an owner-to-confirm item.
+export const FAMILY_CONSTANTS = {
+  'highest-income': { base: 1e3, step: 1000 },
+  'total-clicks': { base: 1000, step: 10 },
+  'locations-conquered': { base: 5, step: 2 },
+  'events-countered': { base: 100, step: 10 },
+  'customers-served': { base: 50, step: 10 },
+  'shares-earned': { base: 1e3, step: 1000 },
+} as const
+
+// Placeholder name pools (owner to confirm).
+const NAMES = {
+  'cash-earned': ['Pocket Money', 'Tidy Takings', 'Healthy Till', 'Sausage Baron', 'Banger Billionaire'],
+  'highest-income': ['Steady Sizzle', 'Brisk Trade', 'Queue Round the Block', 'Boom Town', 'Gravy Train'],
+  'total-clicks': ['Tong Twitch', 'Flip Flop', 'Wrist Workout', 'Click Clack', 'Turner of Tables'],
+  'locations-conquered': ['Local Legend', 'Regional Rival', 'Pitch Perfect', 'Stall Collector', 'Market Master'],
+  'events-countered': ['Quick Reflexes', 'Spoiler Alert', 'Unfair Competition', 'Stall Guard', 'Rival Rebuffed'],
+  'customers-served': ['Friendly Face', 'Regular Crowd', 'Queue Whisperer', 'Hospitality Hero', 'Fete Favorite'],
+  'shares-earned': ['Small Holder', 'Dividend Dabbler', 'Portfolio Pork', 'Stock Taker', 'Share Sausage'],
+} as const
+
+const family = (
+  id: keyof typeof NAMES,
+  name: string,
+  counter: GameConfig['families'][number]['counter'],
+  constants: { readonly base: number; readonly step: number },
+) => ({ id, name, counter, base: constants.base, step: constants.step, names: [...NAMES[id]] })
+
+export const families: GameConfig['families'] = [
+  family('cash-earned', 'Total Cash earned', 'cashEarned', { base: balance.FAMILY_BASE, step: balance.FAMILY_STEP }),
+  family('highest-income', 'Highest income per second', 'highestIncomePerSecond', FAMILY_CONSTANTS['highest-income']),
+  family('total-clicks', 'Total clicks', 'clicks', FAMILY_CONSTANTS['total-clicks']),
+  family('locations-conquered', 'Locations conquered', 'locationsConquered', FAMILY_CONSTANTS['locations-conquered']),
+  family('events-countered', 'Rival events countered', 'eventsCountered', FAMILY_CONSTANTS['events-countered']),
+  family('customers-served', 'Customers served', 'customersServed', FAMILY_CONSTANTS['customers-served']),
+  family('shares-earned', 'Total Shares earned', 'sharesEarned', FAMILY_CONSTANTS['shares-earned']),
 ]

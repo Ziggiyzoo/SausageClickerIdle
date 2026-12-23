@@ -5,6 +5,7 @@ import { applyOverrides, createCore } from '../core/index.ts'
 import type { GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { createPaybackPolicy, nightShiftPayback } from './policy.ts'
+import { holdingEverything } from './held.testing.ts'
 import { PROFILES, nightShiftPattern } from './profiles.ts'
 import { buildReport } from './report.ts'
 import { runOne } from './run.ts'
@@ -17,18 +18,13 @@ const { NIGHT_SHIFT_MAX_LEVEL } = config.balance
 // Every item at a level where its next copy pays back slower than a Night Shift level does, with Cash to spare.
 const lateGame = (patch: Partial<GameState> = {}): GameState => {
   const base = core.initialState(1)
-  return {
+  return holdingEverything(core, {
     ...base,
     owned: Object.fromEntries(config.items.map((item) => [item.id, 400])),
     grillMaster: 400,
     cash: fromNumber(1e300),
-    // Every achievement is held already: an unlock found by a run's first action runs the win check (Story 8.1), which
-    // would win the location at once, and the bot would Move on and reset the state this setup builds. Read from the
-    // config, so a story that adds achievements cannot break this setup.
-    achievements: config.achievements.map((a) => a.id),
-    revision: base.revision + 1,
     ...patch,
-  }
+  })
 }
 
 describe('which profiles buy Night Shift', () => {

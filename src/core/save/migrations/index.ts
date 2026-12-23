@@ -4,11 +4,12 @@ import { ZERO, encodeBig } from '../../big/index.ts'
 import { SaveError } from '../error.ts'
 import { v1PayloadSchema } from './v1.schema.ts'
 import { v2PayloadSchema } from './v2.schema.ts'
+import { v3PayloadSchema } from './v3.schema.ts'
 
 // The payload version this build writes and reads (architecture 9.1). It bumps with every payload change, and a change to
 // what a saved value may be (a retune that a saved value could break) counts: the step is in `migrations` below, and the
 // bump commits the fixture of the new version beside the one it leaves (architecture 9.3).
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 // `input` is the schema of version N, frozen with it: a later change to the current schema must not loosen what an old
 // save has to look like.
@@ -39,6 +40,10 @@ export const migration = <S extends v.GenericSchema>(input: S, up: (old: v.Infer
 // version 2 save does not say how many of its clicks fell in this location, so the step takes all of them: a count too high
 // can only withhold Cod Almighty from the location the save was made in, while a count too low (0) would let a location
 // that was clicked unlock it. A save with no click yet holds 0, which is exact. Move on resets it from there.
+// 3 -> 4 (Story 8.4) adds `familyCounts`, the unlocked thresholds of each generated family. Every count starts at 0 (an
+// empty record): the step has no config, so it cannot know the thresholds, and a copy of them here would drift from the
+// config. The load's first evaluation raises each count to what the saved counters have reached, and each threshold is
+// paid once, because the bonus is read from the stored count and not added per unlock.
 export const migrations: Readonly<Record<number, Migration>> = {
   1: migration(v1PayloadSchema, (old) => ({
     ...old,
@@ -48,6 +53,7 @@ export const migrations: Readonly<Record<number, Migration>> = {
     customersServed: 0,
   })),
   2: migration(v2PayloadSchema, (old) => ({ ...old, locationClicks: old.clicks })),
+  3: migration(v3PayloadSchema, (old) => ({ ...old, familyCounts: {} })),
 }
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}...` : text)

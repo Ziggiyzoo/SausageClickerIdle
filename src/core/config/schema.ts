@@ -279,6 +279,37 @@ const AchievementSchema = v.strictObject({
   hidden: v.optional(v.boolean()),
 })
 
+// The counters a generated family may follow (Story 8.4): the whole-game ones. Grill Master level is the location run's
+// and Move on resets it, so a family on it could lose progress.
+export const FAMILY_COUNTER_NAMES = [
+  'clicks',
+  'eventsCountered',
+  'customersServed',
+  'locationsConquered',
+  'cashEarned',
+  'sharesEarned',
+  'highestIncomePerSecond',
+] as const satisfies readonly CounterName[]
+
+// A generated family (Story 8.4): threshold `n` (from 0) is `base * step^n`. A step of 1 or less would cross every
+// threshold at once, and one barely above 1 would make `crossedBy`'s logarithm estimate miss by many thresholds on a
+// huge counter, so 1.01 is the floor. Generated ids are events only: they never enter a save.
+const FAMILY_MIN_STEP = 1.01
+const text = v.pipe(v.string(), v.minLength(1))
+// A family id keys the stored counts record, and `counts['constructor']` reads the prototype's function, not a missing 0.
+const familyId = v.pipe(
+  id,
+  v.check((x) => !(x in Object.prototype), 'must not be a name every object already has'),
+)
+const FamilySchema = v.strictObject({
+  id: familyId,
+  name: text,
+  counter: v.picklist(FAMILY_COUNTER_NAMES),
+  base: positive,
+  step: v.pipe(num, v.minValue(FAMILY_MIN_STEP)),
+  names: v.pipe(v.array(text), v.minLength(1)),
+})
+
 const TierSchema = v.strictObject({ id, every: v.pipe(num, v.integer(), v.minValue(1)) })
 
 type Step = { key: string | number; value: unknown }
@@ -305,10 +336,11 @@ export const ConfigSchema = v.pipe(
     franchise: v.pipe(v.array(FranchiseSchema), v.length(FRANCHISE_ID_LIST.length)),
     minigames: v.pipe(v.array(MinigameSchema), v.minLength(1)),
     achievements: v.array(AchievementSchema),
+    families: v.array(FamilySchema),
   }),
   v.rawCheck(({ dataset, addIssue }) => {
     if (!dataset.typed) return
-    const { milestoneTiers, items, regions, events, franchise, minigames, achievements } = dataset.value
+    const { milestoneTiers, items, regions, events, franchise, minigames, achievements, families } = dataset.value
     milestoneTiers.forEach((tier, i) => {
       const prev = milestoneTiers[i - 1]
       if (prev !== undefined && (tier.every <= prev.every || tier.every % prev.every !== 0)) {
@@ -330,6 +362,7 @@ export const ConfigSchema = v.pipe(
       ['franchise', franchise],
       ['minigames', minigames],
       ['achievements', achievements],
+      ['families', families],
       ...regions.map((r, i) => [`regions.${i}.locations`, r.locations] as const),
     ]
     for (const [kind, list] of lists) {
@@ -456,6 +489,17 @@ export const ConfigSchema = v.pipe(
       if (!EVENTS_WITH_ID.includes(c.event))
         addIssue({ message: `a "${c.event}" event carries no id to match`, path: at })
       else if (!events.some((e) => e.id === c.id)) addIssue({ message: `unknown rival event "${c.id}"`, path: at })
+    })
+    families.forEach((entry, i) => {
+      if (WHOLE_COUNTERS[entry.counter] && !Number.isInteger(entry.base))
+        addIssue({
+          message: `${entry.counter} counts whole things, so the base must be a whole number`,
+          path: pathOf([
+            { key: 'families', value: families },
+            { key: i, value: entry },
+            { key: 'base', value: entry.base },
+          ]),
+        })
     })
     // A claim names a band and no game, so a band must mean the same fraction in every game.
     minigames.forEach((game, g) => {

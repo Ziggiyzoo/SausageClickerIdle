@@ -46,6 +46,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       dividendLevels: GameState['dividendLevels']
       franchiseLevels: GameState['franchiseLevels']
       achievements: GameState['achievements']
+      familyCounts: GameState['familyCounts']
       dimensionScope: GameState['dimensionScope']
       beforeYouGo: GameState['beforeYouGo']
       region: number
@@ -70,6 +71,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       hit.dividendLevels === state.dividendLevels &&
       hit.franchiseLevels === state.franchiseLevels &&
       hit.achievements === state.achievements &&
+      hit.familyCounts === state.familyCounts &&
       hit.dimensionScope === state.dimensionScope &&
       hit.beforeYouGo === state.beforeYouGo &&
       hit.region === state.region &&
@@ -101,7 +103,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     // Franchise Handbook is global: it scales the location's item income, so a dividend line (a percentage of
     // it) and the click's income share scale with it, and the click's flat part does not. The achievement bonus is
     // global in the same way: additive among achievements (`1 + n * bonus`), one factor here, never one per achievement.
-    const achievementMultiplier = 1 + state.achievements.length * config.balance.ACHIEVEMENT_BONUS
+    const unlockedCount = Object.values(state.familyCounts).reduce((n, count) => n + count, state.achievements.length)
+    const achievementMultiplier = 1 + unlockedCount * config.balance.ACHIEVEMENT_BONUS
     income = mul(
       mul(mul(mul(income, pow(bigGlobal, bigReached)), sig.incomeMultiplier), fromNumber(franchise.handbook(held))),
       fromNumber(achievementMultiplier),
@@ -163,6 +166,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       dividendLevels: state.dividendLevels,
       franchiseLevels: state.franchiseLevels,
       achievements: state.achievements,
+      familyCounts: state.familyCounts,
       dimensionScope: state.dimensionScope,
       beforeYouGo: state.beforeYouGo,
       region: state.region,

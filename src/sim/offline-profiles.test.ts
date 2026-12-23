@@ -6,6 +6,7 @@ import { applyOverrides, createCore, restoreRng } from '../core/index.ts'
 import type { GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { createDriver } from './driver.ts'
+import { holdingEverything } from './held.testing.ts'
 import { PROFILES, findProfile } from './profiles.ts'
 import type { Profile } from './profiles.ts'
 import { createRecorder } from './recorder.ts'
@@ -470,14 +471,12 @@ describe('no location is won while away (AC 3, regression)', () => {
 
   it('stops the run as a fault when a settle wins a location', () => {
     // A state far past the win threshold that no win check has seen yet: only a settle that checks wins could win it.
-    // Every achievement is held already (read from the config, so a later story cannot break this): an unlock found by the
-    // run's first action runs the win check (Story 8.1), which would record the win before the settle and leave nothing
-    // for a cheating settle to win.
-    const start = {
+    // Every unlock is held already: one found by the run's first action runs the win check (Story 8.1), which would
+    // record the win before the settle and leave nothing for a cheating settle to win.
+    const start = holdingEverything(core, {
       ...earning(),
       owned: { 'bun-tray': 400, 'condiment-station': 400 },
-      achievements: config.achievements.map((a) => a.id),
-    }
+    })
     expect(start.win).toBeNull()
     const cheat = {
       ...core,

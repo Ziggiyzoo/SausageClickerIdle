@@ -22,7 +22,7 @@ export const buildSaveFixture = (core: Core = createCore(config), seconds: numbe
 // owned, the levels) is one shape whatever ids it holds. `initialState` has `win`, `conquered` and the like unset, so
 // `covers` lets an unset field of the fresh state stand for the populated one of the fixture, and never the other way:
 // a fixture field that is null or empty checks nothing, and a test requires every such field to be populated.
-const MAP_FIELDS = ['owned', 'dividendLevels', 'franchiseLevels']
+const MAP_FIELDS = ['owned', 'dividendLevels', 'franchiseLevels', 'familyCounts']
 
 export type Shape =
   | { readonly kind: 'null' }

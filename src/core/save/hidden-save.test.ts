@@ -41,9 +41,9 @@ const refusal = (text: string): SaveError => {
 }
 
 describe('the schema version: SCHEMA_VERSION 2 to 3 (decision stated in the spec and PR)', () => {
-  it('is 3, with a step for 1 and a step for 2', () => {
-    expect(SCHEMA_VERSION).toBe(3)
-    expect(Object.keys(migrations)).toEqual(['1', '2'])
+  it('is 4 now (Story 8.4 added a step for 3)', () => {
+    expect(SCHEMA_VERSION).toBe(4)
+    expect(Object.keys(migrations)).toEqual(['1', '2', '3'])
   })
 
   it('leaves v2.json exactly as it was released', () => {
@@ -120,7 +120,7 @@ describe('the v3 payload', () => {
     const saved = serializeState(played())
     expect(saved.locationClicks).toBe(4)
     expect(saved.clicks).toBe(9)
-    expect(Object.keys(saved)).toHaveLength(Object.keys(v2Payload()).length + 1)
+    expect(Object.keys(saved)).toHaveLength(Object.keys(v2Payload()).length + 2)
   })
 
   it('persists the count through a save and a load', () => {

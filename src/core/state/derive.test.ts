@@ -120,6 +120,8 @@ describe('derive memo key covers every state field derive reads', () => {
     'dividendLevels',
     'franchiseLevels',
     'achievements',
+    // Story 8.4: the generated unlock counts feed the bonus beside the hand-made list.
+    'familyCounts',
     'dimensionScope',
     'beforeYouGo',
     'region',
@@ -184,6 +186,17 @@ describe('derive memo key covers every state field derive reads', () => {
     expect(toNumber(derive(here, ctx).dividendIncome)).toBeGreaterThan(0)
     expect(toNumber(derive(deepFreeze({ ...here, location: 0 }), ctx).dividendIncome)).toBe(0)
     expect(toNumber(derive(deepFreeze({ ...here, location: 0, region: 1 }), ctx).dividendIncome)).toBeGreaterThan(0)
+  })
+
+  it('serves a fresh result when only the family counts differ on an unchanged revision', () => {
+    const derive = createDerive(config)
+    const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })
+    const quiet = derive(base, ctx)
+    const paid = derive(deepFreeze({ ...base, familyCounts: { clicks: 3 } }), ctx)
+    expect(toNumber(paid.incomePerSecond)).toBeCloseTo(
+      toNumber(quiet.incomePerSecond) * (1 + 3 * config.balance.ACHIEVEMENT_BONUS),
+      9,
+    )
   })
 
   it('serves a fresh result when only the pending boost differs on an unchanged revision', () => {

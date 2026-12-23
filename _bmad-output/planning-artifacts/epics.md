@@ -1979,6 +1979,8 @@ So that long runs keep paying out small bonuses.
 **When** it runs
 **Then** the family achievement count is reported and the run passes
 
+**As built (Story 8.4; not an acceptance criterion):** see architecture 6.7 and 9.1. Seven families are config (`families` in `data/achievements.ts`: counter, `base`, `step`, a name pool); the Cash family reads `FAMILY_BASE` and `FAMILY_STEP`, the other six are owner-decision OD2 placeholders in `FAMILY_CONSTANTS`. The state holds `familyCounts` (unlocked thresholds by family id), so `SCHEMA_VERSION` goes 3 -> 4 with `migrations[3]` (every count 0; the load's first evaluation raises each to what the saved counters have reached, paying each threshold once) and `v4.json` beside the unchanged `v1.json` to `v3.json`. The count comes from a logarithm corrected by exact compares, so the cost does not depend on the counter; events are raised for the newest 64 thresholds of a family per evaluation only. The harness reports each family's unlocked count and their total (report version 9).
+
 ### Story 8.5: Bulk-buy and auto-counter unlocks ⚖
 
 As a player,

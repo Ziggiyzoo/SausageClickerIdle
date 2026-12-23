@@ -19,6 +19,7 @@ const miniOf = (overrides: Partial<typeof config.balance> = {}) =>
     // three-location region's completion across its bound (Story 8.3: Mushy Pea Soup took `active` from 3,257 s to 3,215 s
     // against 3,240 s). The shipped list is exercised by the real harness and the golden report.
     achievements: [],
+    families: [],
     balance: {
       ...config.balance,
       INCOME_CURVE_HORIZON_S: HORIZON_S,
