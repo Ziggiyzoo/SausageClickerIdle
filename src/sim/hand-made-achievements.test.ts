@@ -86,13 +86,11 @@ describe('AC2: each condition unlocks exactly at its threshold (table test)', ()
       }),
     ],
     ['regular-custom', 'customers served', (b) => ({ customersServed: T.regularCustomCustomers - (b ? 1 : 0) })],
-    ...config.regions[0]!.itemIds.map(
-      (item): [string, string, (below: boolean) => Partial<GameState>] => [
-        `thousand-island-${item}`,
-        `${item} level`,
-        (b) => ({ owned: { [item]: T.thousandIslandLevel - (b ? 1 : 0) } }),
-      ],
-    ),
+    ...config.regions[0]!.itemIds.map((item): [string, string, (below: boolean) => Partial<GameState>] => [
+      `thousand-island-${item}`,
+      `${item} level`,
+      (b) => ({ owned: { [item]: T.thousandIslandLevel - (b ? 1 : 0) } }),
+    ]),
   ]
 
   it.each(rows)('%s (%s): not one below, and at the threshold', (id, _what, patch) => {
@@ -118,16 +116,18 @@ describe('AC2: each condition unlocks exactly at its threshold (table test)', ()
 describe('AC3: Thousand Island awards one bonus per item, once', () => {
   it('unlocks each item on its own and never twice', () => {
     const items = config.regions[0]!.itemIds
+    const islands = (s: GameState) => s.achievements.filter((id) => id.startsWith('thousand-island-'))
     let s = base()
-    const seen: string[] = []
-    for (const item of items) {
-      s = core.checkWin(deepFreeze({ ...s, owned: { ...s.owned, [item]: T.thousandIslandLevel }, revision: s.revision + 1 }))
-      seen.push(...s.achievements.filter((id) => id.startsWith('thousand-island-')))
-      expect(new Set(seen).size).toBe(seen.length)
-    }
-    expect(s.achievements.filter((id) => id.startsWith('thousand-island-'))).toHaveLength(items.length)
+    items.forEach((item, i) => {
+      s = core.checkWin(
+        deepFreeze({ ...s, owned: { ...s.owned, [item]: T.thousandIslandLevel }, revision: s.revision + 1 }),
+      )
+      expect(islands(s)).toEqual(items.slice(0, i + 1).map((it) => `thousand-island-${it}`))
+    })
     s = core.checkWin(deepFreeze({ ...s, owned: { ...s.owned, 'bun-tray': 1500 }, revision: s.revision + 1 }))
-    expect(s.achievements.filter((id) => id.startsWith('thousand-island-'))).toHaveLength(items.length)
+    expect(islands(s)).toHaveLength(items.length)
+    const raised = s.outbox.flatMap((e) => (e.type === 'achievementUnlocked' ? [e.id] : []))
+    expect(raised.filter((id) => id.startsWith('thousand-island-'))).toHaveLength(items.length)
   })
 
   it('pays the bonus per achievement: four items at 1000 add four times ACHIEVEMENT_BONUS', () => {
@@ -163,8 +163,14 @@ describe('AC4 and AC5: Back in Business and Regular Custom', () => {
 describe('Dividend Day reads the conquered records (conquered.length), and Fete reads the end of the slice, so both hold on a load', () => {
   it('unlocks from a saved state whose three locations were conquered and whose slice ended before the list shipped', () => {
     const empty = createCore({ ...config, achievements: [] })
+    const places = [0, 1, 2, 3].map(record)
     const saved = empty.save.encode(
-      base({ conquered: [record(0), record(1), record(2)], endOfSlice: true }),
+      base({
+        location: 3,
+        conquered: places,
+        endOfSlice: true,
+        win: { heldSince: 300, peakShare: 0.97 },
+      }),
       { gameVersion: '0.0.0', savedAt: 1, highWater: 1 },
     )
     const loaded = core.save.decode(saved).state

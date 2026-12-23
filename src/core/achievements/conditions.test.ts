@@ -43,10 +43,22 @@ describe('AC1: new condition kinds are config, with thresholds that can be met',
     ['a zero threshold on a counter', [ach('a', { kind: 'counter', counter: 'cashEarned', threshold: 0 })]],
     ['a zero threshold on an integer counter', [ach('a', { kind: 'counter', counter: 'clicks', threshold: 0 })]],
     ['a fractional clicks threshold', [ach('a', { kind: 'counter', counter: 'clicks', threshold: 2.5 })]],
-    ['a fractional eventsCountered threshold', [ach('a', { kind: 'counter', counter: 'eventsCountered', threshold: 0.5 })]],
-    ['a fractional customersServed threshold', [ach('a', { kind: 'counter', counter: 'customersServed', threshold: 1.5 })]],
-    ['a fractional grillMasterLevel threshold', [ach('a', { kind: 'counter', counter: 'grillMasterLevel', threshold: 1.5 })]],
-    ['a fractional locationsConquered threshold', [ach('a', { kind: 'counter', counter: 'locationsConquered', threshold: 1.5 })]],
+    [
+      'a fractional eventsCountered threshold',
+      [ach('a', { kind: 'counter', counter: 'eventsCountered', threshold: 0.5 })],
+    ],
+    [
+      'a fractional customersServed threshold',
+      [ach('a', { kind: 'counter', counter: 'customersServed', threshold: 1.5 })],
+    ],
+    [
+      'a fractional grillMasterLevel threshold',
+      [ach('a', { kind: 'counter', counter: 'grillMasterLevel', threshold: 1.5 })],
+    ],
+    [
+      'a fractional locationsConquered threshold',
+      [ach('a', { kind: 'counter', counter: 'locationsConquered', threshold: 1.5 })],
+    ],
     [
       'more locations conquered than the config has (one)',
       [ach('a', { kind: 'counter', counter: 'locationsConquered', threshold: 2 })],
@@ -106,7 +118,26 @@ describe('endOfSlice reads the saved flag, so a region won before the achievemen
 
   it('unlocks on a load of a save whose slice had already ended', () => {
     const old = build([])
-    const saved = old.save.encode(owning(old, {}, { endOfSlice: true }), { gameVersion: '0.0.0', savedAt: 1, highWater: 1 })
+    const ended = owning(
+      old,
+      {},
+      {
+        endOfSlice: true,
+        win: { heldSince: 300, peakShare: 0.97 },
+        conquered: [
+          {
+            region: 0,
+            location: 0,
+            peakShare: 0.97,
+            secondsHeld: 0,
+            dominance: 0,
+            startDividendPct: 0.02,
+            dominanceBonus: 0,
+          },
+        ],
+      },
+    )
+    const saved = old.save.encode(ended, { gameVersion: '0.0.0', savedAt: 1, highWater: 1 })
     expect(core.save.decode(saved).state.achievements).toEqual(['fete'])
   })
 
@@ -131,19 +162,19 @@ describe('absence: a settle that returns after at least the configured seconds u
 
   it('unlocks at the threshold and not one second below', () => {
     expect(core.settleOffline(state, 3599).state.achievements).toEqual(['away'])
-    expect(core.settleOffline(state, 3600).state.achievements).toEqual(['away', 'back'])
+    expect(core.settleOffline(state, 3600).state.achievements).toEqual(['back', 'away'])
   })
 
   it('reads the absence the settle reports, not the credited seconds, so the offline cap does not hide a long one', () => {
     const { state: after, summary } = core.settleOffline(state, 3600 * 40)
     expect(summary.creditedSeconds).toBeLessThan(summary.awaySeconds)
-    expect(after.achievements).toEqual(['away', 'back'])
+    expect(after.achievements).toEqual(['back', 'away'])
   })
 
   it('raises achievementUnlocked once and never again on a later settle', () => {
     const first = core.settleOffline(state, 7200).state
     const again = core.settleOffline(first, 7200).state
-    expect(again.achievements).toEqual(['away', 'back'])
+    expect(again.achievements).toEqual(['back', 'away'])
     expect(again.outbox.filter((e) => e.type === 'achievementUnlocked')).toHaveLength(2)
   })
 

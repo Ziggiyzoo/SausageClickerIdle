@@ -103,7 +103,9 @@ describe('compareReports', () => {
       ...a,
       stats: { ...a.stats, achievements: { ...a.stats.achievements, unlocked } },
     })
-    expect(compareReports([withCount(2)], [withCount(5)])).toContain('| active | 1 | achievements unlocked | 2 | 5 | +3 |')
+    expect(compareReports([withCount(2)], [withCount(5)])).toContain(
+      '| active | 1 | achievements unlocked | 2 | 5 | +3 |',
+    )
     const old = { ...a, stats: { ...a.stats } } as { stats: { achievements?: unknown } }
     delete old.stats.achievements
     expect(compareReports([old as unknown as Report], [withCount(5)])).toContain(

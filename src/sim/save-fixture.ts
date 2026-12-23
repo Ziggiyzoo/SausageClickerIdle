@@ -52,9 +52,22 @@ const shapeOfValue = (value: unknown, isMap: boolean): Shape => {
   return { kind: 'leaf', type: typeof value }
 }
 
+// A list of ids that varies in length (a tuple's length is part of its shape, so it would not do): one shape of its members.
+const ID_LIST_FIELDS = ['achievements']
+
 export const shapeOf = (payload: Record<string, unknown>): Shape => ({
   kind: 'object',
-  fields: Object.fromEntries(Object.entries(payload).map(([k, x]) => [k, shapeOfValue(x, MAP_FIELDS.includes(k))])),
+  fields: Object.fromEntries(
+    Object.entries(payload).map(([k, x]) => [
+      k,
+      ID_LIST_FIELDS.includes(k) && Array.isArray(x)
+        ? ({
+            kind: 'list',
+            of: [...new Set(x.map((id) => typeof id))].map((type) => ({ kind: 'leaf', type })),
+          } as const)
+        : shapeOfValue(x, MAP_FIELDS.includes(k)),
+    ]),
+  ),
 })
 
 const members = (a: Shape & { kind: 'map' | 'list' }, b: Shape & { kind: 'map' | 'list' }) =>

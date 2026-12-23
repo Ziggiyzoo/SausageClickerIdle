@@ -17,6 +17,7 @@ const READERS: Readonly<Record<CounterName, (state: GameState) => Big>> = {
   cashEarned: (s) => s.cashEarned,
   sharesEarned: (s) => s.sharesEarned,
   highestIncomePerSecond: (s) => s.highestIncome,
+  grillMasterLevel: (s) => fromNumber(s.grillMaster),
 }
 
 // The achievement framework (Story 8.1). `evaluate` runs after every action and boundary, at the end of a step, after an
@@ -26,23 +27,37 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
   const byFeature = (feature: AchievementFeature): readonly string[] =>
     list.filter((a) => a.unlock === feature).map((a) => a.id)
 
-  const met = (a: Config, state: GameState): boolean => {
+  // `awayFor` is the absence a settle reports, and only a settle passes it: an absence is not stored, so `absence` is not
+  // retroactive, as an event condition is not (it reads the unsaved outbox). The others read saved state.
+  const met = (a: Config, state: GameState, awayFor: number | undefined): boolean => {
     const c = a.condition
-    if (c.kind === 'counter') return gte(READERS[c.counter](state), fromNumber(c.threshold))
-    // The outbox holds what this action or boundary raised (and anything not yet drained); an unlock is once, so an event
-    // seen again changes nothing.
-    return state.outbox.some((e) => e.type === c.event && (c.id === undefined || (e as { id?: string }).id === c.id))
+    switch (c.kind) {
+      case 'counter':
+        return gte(READERS[c.counter](state), fromNumber(c.threshold))
+      case 'itemLevel':
+        return (state.owned[c.item] ?? 0) >= c.threshold
+      case 'endOfSlice':
+        return state.endOfSlice
+      case 'absence':
+        return awayFor !== undefined && awayFor >= c.seconds
+      case 'event':
+        // The outbox holds what this action or boundary raised (and anything not yet drained); an unlock is once, so an
+        // event seen again changes nothing.
+        return state.outbox.some(
+          (e) => e.type === c.event && (c.id === undefined || (e as { id?: string }).id === c.id),
+        )
+    }
   }
 
   // Callers compare `achievements` to tell an unlock, not the returned object: a rise in the highest income alone returns
   // a new one. `trackIncome` is false for an offline settle, which does not advance the highest income (OD6); the next
   // action or boundary catches it up.
-  const evaluate = (state: GameState, ctx: DeriveContext, trackIncome = true): GameState => {
+  const evaluate = (state: GameState, ctx: DeriveContext, trackIncome = true, awayFor?: number): GameState => {
     const income = trackIncome ? derive(state, ctx).incomeBeforeEvents : state.highestIncome
     const tracked = gt(income, state.highestIncome) ? deepFreeze({ ...state, highestIncome: income }) : state
     if (list.length === tracked.achievements.length) return tracked
     const held = new Set(tracked.achievements)
-    const fresh = list.filter((a) => !held.has(a.id) && met(a, tracked))
+    const fresh = list.filter((a) => !held.has(a.id) && met(a, tracked, awayFor))
     if (fresh.length === 0) return tracked
     const events: GameEvent[] = fresh.map((a) => ({ type: 'achievementUnlocked', at: tracked.time, id: a.id }))
     // derive reads the unlocked list, so the revision bumps as it does for a purchase.
