@@ -27,9 +27,7 @@ export type StepLoopDeps = {
   readonly seed: number
   readonly state: GameState | undefined
   readonly reportError: (error: unknown) => void
-  // Reads the monotonic clock; refuses a non-finite reading.
   readonly finiteNow: () => number
-  // Stops the runtime after a core failure.
   readonly halt: () => void
 }
 
@@ -181,7 +179,7 @@ export const createStepLoop = ({
     setLastWake: (now: number) => {
       lastWake = now
     },
-    // A start drops the gap of a stopped runtime and counts the publish throttle from its first wake.
+    // A restart of the same runtime drops its stopped gap.
     beginRun: () => {
       lastPublish = lastWake
       accMs = 0

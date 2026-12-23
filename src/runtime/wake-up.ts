@@ -10,7 +10,6 @@ export type WakeUpDeps = {
   // The save's `highWater` for a loaded game; undefined for a new one.
   readonly loadedHighWater: number | undefined
   readonly finiteNow: () => number
-  // Stops the runtime after a failed clock read.
   readonly halt: () => void
   readonly isRunning: () => boolean
   readonly isHidden: () => boolean
@@ -42,9 +41,9 @@ export const createWakeUps = ({
   // A loaded game's gap is settled once, at its first start; a restart of the same runtime drops its stopped gap.
   let highWater: number | null = loadedHighWater ?? null
   let pendingLoad = loadedHighWater !== undefined
-  // Monotonic ms run live (stepped or carried in accMs) since highWater last moved: wakes whose reading is behind,
-  // equal or not finite, and any before a loaded game's first start. It comes off the next wall gap (ADR-9).
-  // Saved by folding it into the `highWater` a save stores (`getSaveInput`), so the envelope needs no extra field.
+  // Monotonic ms run live (stepped, or carried by the step loop) since highWater last moved: wakes whose reading is
+  // behind, equal or not finite, and any before a loaded game's first start. It comes off the next wall gap (ADR-9).
+  // Saved by folding it into the `highWater` a save stores (`saveHighWater`), so the envelope needs no extra field.
   let steppedSinceAnchorMs = 0
   const moveHighWater = (next: number | null) => {
     if (next !== highWater) steppedSinceAnchorMs = 0
@@ -126,13 +125,12 @@ export const createWakeUps = ({
       frameHandle = undefined
       timerHandle = undefined
     },
-    // The first start of a loaded game settles its gap since highWater, whatever its length (architecture 7.2).
+    // `reading` is taken by start() before anything is subscribed, so a bad clock leaves nothing to unwind.
     finishLoad: (reading: ReturnType<typeof readGuard>) => {
       if (pendingLoad && reading.wallGapSeconds > 0) step.settleAway(reading.wallGapSeconds, step.lastWake())
       pendingLoad = false
       moveHighWater(reading.highWater)
     },
-    // A new anchor: the live-play credit against the old one is dropped.
     anchorAt: (wall: number) => {
       steppedSinceAnchorMs = 0
       moveHighWater(wall)
