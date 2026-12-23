@@ -8,6 +8,7 @@ import { deepFreeze } from '../core/state/freeze.ts'
 import { config } from '../data/index.ts'
 import { HAND_MADE_THRESHOLDS as T } from '../data/achievements.ts'
 import { PROFILES } from './profiles.ts'
+import { buildReport } from './report.ts'
 import { runOne } from './run.ts'
 
 const core = createCore(config)
@@ -104,12 +105,12 @@ describe('AC2: each condition unlocks exactly at its threshold (table test)', ()
     expect(core.settleOffline(s, T.backInBusinessSeconds).state.achievements).toContain('back-in-business')
   })
 
-  it('each unlocks exactly its own achievement, not a neighbour', () => {
+  it('each state at its threshold unlocks exactly its own achievement, not a neighbour', () => {
     for (const [id, , patch] of rows) {
-      const other = held(core, base(patch(false)))
-      expect(other).toContain(id)
+      // Level 1000 of the Bun Tray is also a first Bun Tray.
+      const expected = id === 'thousand-island-bun-tray' ? ['hot-off-the-grill', id] : [id]
+      expect(held(core, base(patch(false))), id).toEqual(expected)
     }
-    expect(held(core, base({ owned: { 'bun-tray': 1 } }))).toEqual(['hot-off-the-grill'])
   })
 })
 
@@ -142,7 +143,7 @@ describe('AC3: Thousand Island awards one bonus per item, once', () => {
 })
 
 describe('AC4 and AC5: Back in Business and Regular Custom', () => {
-  it('Back in Business reads the awaySeconds the settle reports, whatever the offline cap credits', () => {
+  it('Back in Business unlocks on a three day absence, which the offline cap trims', () => {
     const s = base({ owned: { 'bun-tray': 5 } })
     const { state, summary } = core.settleOffline(s, 3 * 86400)
     expect(summary.awaySeconds).toBe(3 * 86400)
@@ -161,7 +162,7 @@ describe('AC4 and AC5: Back in Business and Regular Custom', () => {
 })
 
 describe('Dividend Day reads the conquered records (conquered.length), and Fete reads the end of the slice, so both hold on a load', () => {
-  it('unlocks from a saved state whose three locations were conquered and whose slice ended before the list shipped', () => {
+  it('unlocks from a saved state whose four locations were conquered and whose slice ended before the list shipped', () => {
     const empty = createCore({ ...config, achievements: [] })
     const places = [0, 1, 2, 3].map(record)
     const saved = empty.save.encode(
@@ -179,12 +180,38 @@ describe('Dividend Day reads the conquered records (conquered.length), and Fete 
   })
 })
 
-describe('AC6: the harness, with all eight enabled', () => {
+describe('AC6: the harness, with the whole hand-made list enabled', () => {
   it('an idle run unlocks the ones its play reaches and reports them', () => {
     const run = runOne(core, PROFILES.idle!, 1, {})
     const unlocked = run.stats.achievements
     expect(unlocked.total).toBe(11)
     expect(unlocked.ids).toEqual(expect.arrayContaining(['hot-off-the-grill', 'fete-worse-than-death', 'dividend-day']))
     expect(unlocked.unlocked).toBe(unlocked.ids.length)
+    expect(unlocked.unlocked).toBe(3)
+  })
+
+  // The four CI profiles pass every target over seeds 1 to 5 in `make integration` and the golden test; this pins the
+  // active bot, whose region 1 time the bonus pushed below its bound before the item cost growth was retuned (OD3b).
+  it('an active run passes every target and unlocks the four its play reaches', () => {
+    const result = runOne(core, PROFILES.active!, 1, {})
+    const report = buildReport({
+      core,
+      profile: PROFILES.active!,
+      seed: 1,
+      phase: 1,
+      result,
+      gameVersion: '0.0.0',
+      nodeVersion: process.version,
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+    expect(report.failures).toEqual([])
+    expect(report.verdict).toBe('pass')
+    expect(result.stats.achievements.ids).toEqual([
+      'mustard-keen',
+      'hot-off-the-grill',
+      'dividend-day',
+      'fete-worse-than-death',
+    ])
   })
 })

@@ -3,7 +3,7 @@ title: 'Story 8.2: Core hand-made achievements'
 type: 'feature'
 created: '2026-12-23'
 baseline_commit: '9f76ccbfa47014c1c1f98bb9a8ceec8e1a959080'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -62,15 +62,38 @@ context: []
 
 ## Implementation Notes
 
-- `SCHEMA_VERSION` stays 2: unlocked ids were already a stored list (`achievements`), no field is added, removed, renamed or re-typed, and no saved value's range changes (an unlisted id is still refused; the shipped ids are new members of the list, not a shape change). No migration step and no new version. `v2.json` is regenerated: the recipe's run now unlocks achievements, so the fixture would otherwise hold none. v2 has not shipped (the deploy of #88 is pending and was never approved); if it ships before this merges, the owner should decide whether to ship the regenerated file or revert it.
+- `SCHEMA_VERSION` stays 2: unlocked ids were already a stored list (`achievements`), no field is added, removed, renamed or re-typed, and no saved value's range changes (an unlisted id is still refused; the shipped ids are new members of the list, not a shape change). No migration step and no new version. `v2.json` is regenerated: the recipe's run now unlocks achievements, so the fixture would otherwise hold none. `v2.json` is on `main` (Story 8.1, #88) but v2 has not been deployed (the deploy waits for the owner's approval and earlier ones were cancelled), so it is treated as unreleased. Owner-to-confirm: if v2 ships before this merges, revert the regenerated file and add a new fixture instead.
+- The `ITEM_COST_GROWTH` retune (1.07 to 1.0735) does not change `SCHEMA_VERSION`: the payload shape is unchanged, an item level stays valid at any cost, and the reader checks no saved value against item costs (only the Franchise's Shares spent). A save is read against the new curve from its next purchase.
 - Thousand Island is four achievements (`thousand-island-<item>`), the four items of region 1. The items of regions 2 and 3 are not listed (the GDD gives no wider scope; Phase 1 plays region 1).
 - `endOfSlice` reads the saved flag in place of the `regionComplete` event so a region won before the achievement existed still unlocks. `absence` reads the settle's `awaySeconds`; not retroactive.
-- Balance (OD3b): with the bonus applying, `active` and `baseline` finished region 1 at about 2850 s (target bound 3240 s with tolerance) because the last location's win sits on a knife-edge. `ITEM_COST_GROWTH` 1.07 to 1.0735; see the PR for the numbers.
+- Balance (OD3b): with the bonus applying, `active` and `baseline` finished region 1 at 2,849 to 2,884 s (bound 3,240 s with tolerance) because the last location's win sits on a knife-edge: one achievement moves it 12 s, two move it about 1,000 s, and `ACHIEVEMENT_BONUS` of 0.02 or more does the same. Rival levers alone saturated near 3,200 s (orchestrator probes), so the economy lever `ITEM_COST_GROWTH` 1.07 to 1.0735 was used, the smallest value that clears every target, the 0.5 to 1.5% events-cost test and the unrounded 0.1 dividend floor on all five seeds (scan: 1.0725 dividend 0.094, 1.073 dividend 0.096 and events cost 1.52 to 1.85% on two seeds, 1.074 bimodal region time and events cost 6%). Numbers in the PR.
 - A run's first action now runs the win check when it unlocks something (Story 8.1 behaviour, first visible with a shipped list). Two test setups built a state "far past the win" and relied on no check running; they now hold the achievements that state earns (assertions unchanged).
 
 ## Spec Change Log
 
 ## Review Triage Log
+
+**Build's own review (bmad-build step 4, 2026-12-23).** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. The Acceptance Auditor is not a layer of bmad-build's review; the acceptance mapping was checked by hand (each of the six epics.md blocks has a test, listed in the PR). The independent `bmad-code-review` pass (four layers, with the Auditor's verdict) is recorded by that pass. The Verification Gap reviewer ran 14 mutants in a throwaway copy.
+
+| # | Layer | Finding | Verdict, disposition |
+|---|-------|---------|---------|
+| 1 | Blind | Triage log empty, spec status | medium, patched: this log; the status commit comes after the independent review (AGENTS.md) |
+| 2 | Blind, Edge | "eight" achievements against eleven entries | low, patched: comment and test titles say eleven or the hand-made list; the spec intent keeps the GDD's "eight core achievements" with Thousand Island counted once |
+| 3 | Blind, Gap | v1 load test weakened to `arrayContaining` | medium, patched: asserts the exact list (`hot-off-the-grill`, `mustard-keen`, `fete-worse-than-death`, `dividend-day`) |
+| 4 | Blind, Edge | Claim that `v2.json` is not on `main` is false | medium, patched: comment, notes and deferred-work say it is on `main` and not deployed; owner-to-confirm in the PR |
+| 5 | Blind | Retune under-justified, numbers not in the diff | low, patched: comment and notes carry the numbers and the scan; GDD value left for the owner to confirm |
+| 6 | Blind, Gap | AC6 test checks `idle` only, three ids | medium, patched: idle pinned at three and an active run asserted to pass every target with its four ids; the four profiles over five seeds stay with `make integration` and the golden test |
+| 7 | Blind, Edge, Gap | "unlocks exactly its own" asserts `toContain` only | medium, patched: exact list per row |
+| 8 | Blind | Architecture 6.7 stale (empty list, "does not yet refuse", "four kinds") | medium, patched |
+| 9 | Blind | `WHOLE_COUNTERS` a string list parallel to `COUNTER_NAMES` | low, patched: a record keyed by `CounterName` |
+| 10 | Blind, Edge | Item level threshold not checked for reachability | low, patched: refused when the cost of that level overflows (a cap does not exist); refusal row |
+| 11 | Blind | Back in Business unlockable by moving the clock | false for this story: every offline credit has the same property and the clock guard (Story 6.2) is its protection; no new surface |
+| 12 | Blind | `withWin` / `awayFor` parameters coupled in `settleAchievements` | low, not patched: the 8.1 entry (finding 16, owner unassigned) already records it; `awayFor` is optional and read only by `absence` |
+| 13 | Blind | Two test setups hard-code shipped ids | low, rejected: the comments say why, and a renamed id fails them loudly |
+| 14 | Blind | Test title says three locations, data has four | low, patched |
+| 15 | Edge | `SCHEMA_VERSION` decision for the growth retune unstated | low, patched: stated in the notes (no bump: shape and valid ranges unchanged) |
+| 16 | Gap | Absence tests cannot tell the reported absence from credited seconds (mutant survived) | medium, patched: a test with the cap below the threshold (mutant now fails); the two older tests retitled |
+| 17 | Gap | `step` not covered by the not-retroactive test | low, rejected: `awayFor` flows only through the settle, so `step` cannot reach it |
 
 ## Design Notes
 

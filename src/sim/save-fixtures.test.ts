@@ -52,7 +52,12 @@ describe('v1.json under the v2 reader (Story 8.1)', () => {
     expect(loaded.meta.schemaVersion).toBe(1)
     expect(core.save.schemaVersion).toBe(2)
     // The v1 save has no unlock list, but the load evaluates the state it holds, so what its play had earned unlocks.
-    expect(loaded.state.achievements).toEqual(expect.arrayContaining(['hot-off-the-grill']))
+    expect(loaded.state.achievements).toEqual([
+      'hot-off-the-grill',
+      'mustard-keen',
+      'fete-worse-than-death',
+      'dividend-day',
+    ])
     expect(loaded.state.customersServed).toBe(0)
     expect(encodeBig(loaded.state.cashEarned)).toBe(encodeBig(ZERO))
     const after = minute(loaded.state)
@@ -214,8 +219,8 @@ describe('a payload shape change needs a migration and a new fixture (AC 4)', ()
 })
 
 // Story 8.2 (deferred from the 8.1 review): with the hand-made list shipped, the recipe's run unlocks achievements, so the
-// current fixture holds a non-empty `achievements` and the real decode reads it. v2 had not shipped when it was regenerated
-// (`v2.json` is not on `main`), so this is not a change to a released fixture.
+// current fixture holds a non-empty `achievements` and the real decode reads it. `v2.json` is on `main` (Story 8.1) but v2 was
+// never deployed (the deploy of that merge waits for the owner), so it was regenerated; the owner confirms this on the PR.
 describe('the current fixture holds unlocked achievements (Story 8.2)', () => {
   const text = read(SCHEMA_VERSION)
   const payload = (JSON.parse(text) as Envelope).payload

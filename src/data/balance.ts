@@ -15,9 +15,11 @@ export const balance = {
   CLICK_FLAT: 1,
   CLICK_FLAT_PER_LEVEL: 0.5,
   CLICK_INCOME_SHARE: 0.01,
-  // Story 8.2 retune (owner decision OD3b; owner to confirm): the GDD placeholder is 1.07. With the eight hand-made
-  // achievements applying their bonus, `active` finished region 1 in about 2,850 s against a 3,240 s bound, because the
-  // last location's win sits on the edge of the rival's curve; 1.0735 moves it to about 3,690 s.
+  // Story 8.2 retune (owner decision OD3b; owner to confirm): the GDD placeholder is 1.07. With the hand-made achievements
+  // (eleven entries) applying their bonus, `active` and `baseline` finished region 1 in 2,849 to 2,884 s against a 3,240 s
+  // bound (3,855 s before the list shipped), because the last location's win sits on the edge of the rival's curve:
+  // one achievement moves it 12 s, two move it 1,000 s. At 1.0735 it is 3,674 to 3,705 s and the dividend share is
+  // 0.103; 1.0725 and 1.073 leave the band or the 0.5 to 1.5% events cost test on its edge, 1.074 has a bimodal seed.
   ITEM_COST_GROWTH: 1.0735,
   MILESTONE_SMALL: 1.25,
   MILESTONE_BIG: 3,

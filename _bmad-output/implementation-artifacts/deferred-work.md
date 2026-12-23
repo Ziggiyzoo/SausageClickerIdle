@@ -1462,3 +1462,16 @@ Recorded 2026-12-16, from the owner.
   summary: Generated achievement ids are validated on load by construction: the saved `achievements` list holds hand-made ids only, because Story 8.4 stores only the counters and the count of unlocked thresholds per family and recomputes generated names and thresholds on load (its AC). The reader's refusal of an id the config does not list (`payload.ts`) therefore stands. Story 8.4 must not write generated ids into `achievements`.
   evidence: Story 8.1 independent review question 3, settled from the Story 8.4 acceptance criteria. A note, no code now.
   owner: story 8.4
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
+  summary: The GDD still gives `ITEM_COST_GROWTH` as 1.07 (placeholder) in three places; Story 8.2 retuned it to 1.0735 under owner decision OD3b. Update the GDD and the seed once the owner confirms the value, and re-check that level-1000 milestones stay reachable in a long run (Bun Tray level 1000 costs about 26 times more than at 1.07).
+  evidence: Story 8.2 retune; `docs/design/sausage-clicker-seed.md` and the GDD key table carry 1.07.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
+  summary: Thousand Island covers the four items of region 1 only; the items of regions 2 and 3 (Onion Fryer to Pier Pavilion Hatch) have no level-1000 achievement. Decide whether later regions add them when they ship.
+  evidence: The GDD says "each item's first level-1000 milestone" without a scope; epics.md 8.2 says four items; Phase 1 plays region 1.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
+  summary: The per-PR harness reaches only three or four of the eleven achievements; Regular Custom, Not Today, Chippy, Back in Business (per-PR profiles have no absence) and Thousand Island are met by unit tests only. Epic 9 (customers) and a longer run profile would exercise more of them.
+  evidence: Story 8.2 harness run: `idle` unlocks three, `active`, `baseline` and `activeHeld` four.
+  owner: epic 9

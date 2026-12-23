@@ -236,14 +236,18 @@ const EVENTS_WITH_ID: readonly string[] = ['eventStart', 'eventCountered']
 // The quality-of-life features an achievement can unlock (GDD Meta-Progression); Story 8.5 reads them.
 export const ACHIEVEMENT_UNLOCKS = ['bulk-buy', 'auto-counter'] as const
 
-// The counters that count whole things: a threshold of 0 would unlock at the start and a fraction could never be met exactly.
-const WHOLE_COUNTERS: readonly string[] = [
-  'clicks',
-  'eventsCountered',
-  'customersServed',
-  'locationsConquered',
-  'grillMasterLevel',
-]
+// The counters that count whole things: a threshold of 0 would unlock at the start and a fraction could never be met
+// exactly. A record keyed by every counter name, so a counter added later has to say which kind it is.
+const WHOLE_COUNTERS: Readonly<Record<CounterName, boolean>> = {
+  clicks: true,
+  eventsCountered: true,
+  customersServed: true,
+  locationsConquered: true,
+  grillMasterLevel: true,
+  cashEarned: false,
+  sharesEarned: false,
+  highestIncomePerSecond: false,
+}
 
 // `counter`, `itemLevel` and `endOfSlice` read saved state, so they hold on a load. `event` reads the unsaved outbox and
 // `absence` the length of the absence a settle reports, so neither is retroactive (Story 8.2).
@@ -291,7 +295,7 @@ export const ConfigSchema = v.pipe(
   }),
   v.rawCheck(({ dataset, addIssue }) => {
     if (!dataset.typed) return
-    const { milestoneTiers, items, regions, events, franchise, minigames, achievements } = dataset.value
+    const { balance, milestoneTiers, items, regions, events, franchise, minigames, achievements } = dataset.value
     milestoneTiers.forEach((tier, i) => {
       const prev = milestoneTiers[i - 1]
       if (prev !== undefined && (tier.every <= prev.every || tier.every % prev.every !== 0)) {
@@ -416,7 +420,7 @@ export const ConfigSchema = v.pipe(
           { key, value },
         ])
       if (c.kind === 'counter') {
-        if (WHOLE_COUNTERS.includes(c.counter) && !Number.isInteger(c.threshold))
+        if (WHOLE_COUNTERS[c.counter] && !Number.isInteger(c.threshold))
           addIssue({
             message: `${c.counter} counts whole things, so the threshold must be a whole number`,
             path: where('threshold', c.threshold),
@@ -427,8 +431,15 @@ export const ConfigSchema = v.pipe(
             path: where('threshold', c.threshold),
           })
       }
-      if (c.kind === 'itemLevel' && !items.some((item) => item.id === c.item))
-        addIssue({ message: `unknown item "${c.item}"`, path: where('item', c.item) })
+      if (c.kind === 'itemLevel') {
+        const item = items.find((i) => i.id === c.item)
+        if (item === undefined) addIssue({ message: `unknown item "${c.item}"`, path: where('item', c.item) })
+        else if (!Number.isFinite(item.baseCost * balance.ITEM_COST_GROWTH ** c.threshold))
+          addIssue({
+            message: 'is too high: the cost of that level would overflow',
+            path: where('threshold', c.threshold),
+          })
+      }
       if (c.kind !== 'event' || c.id === undefined) return
       const at = pathOf([
         { key: 'achievements', value: achievements },

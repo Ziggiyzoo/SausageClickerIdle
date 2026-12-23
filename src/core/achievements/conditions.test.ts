@@ -69,6 +69,7 @@ describe('AC1: new condition kinds are config, with thresholds that can be met',
     ['an absence of 0 seconds', [ach('a', { kind: 'absence', seconds: 0 })]],
     ['a negative absence', [ach('a', { kind: 'absence', seconds: -1 })]],
     ['an absence that is not finite', [ach('a', { kind: 'absence', seconds: Infinity })]],
+    ['an item level whose cost would overflow', [ach('a', { kind: 'itemLevel', item: 'bun-tray', threshold: 1e6 })]],
     ['an unknown key on endOfSlice', [ach('a', { kind: 'endOfSlice', region: 0 })]],
   ])('refuses %s', (_name, list) => {
     expect(refusal(list)).toMatch(/achievements/)
@@ -165,10 +166,25 @@ describe('absence: a settle that returns after at least the configured seconds u
     expect(core.settleOffline(state, 3600).state.achievements).toEqual(['back', 'away'])
   })
 
-  it('reads the absence the settle reports, not the credited seconds, so the offline cap does not hide a long one', () => {
+  it('unlocks on a long absence the offline cap trimmed', () => {
     const { state: after, summary } = core.settleOffline(state, 3600 * 40)
     expect(summary.creditedSeconds).toBeLessThan(summary.awaySeconds)
     expect(after.achievements).toEqual(['back', 'away'])
+  })
+
+  // The two readings differ only when the cap is below the threshold, so this one sets it there.
+  it('reads the absence the settle reports, not the credited seconds, when the cap is below the threshold', () => {
+    const base = tinyConfig()
+    const capped = createCore({
+      ...base,
+      balance: { ...base.balance, OFFLINE_CAP_HOURS: 0.5 },
+      achievements: [ach('back', { kind: 'absence', seconds: 3600 })],
+    })
+    const { state: after, summary } = capped.settleOffline(owning(capped, { 'bun-tray': 10 }), 7200)
+    expect(summary.creditedSeconds).toBe(1800)
+    expect(summary.creditedSeconds).toBeLessThan(3600)
+    expect(after.achievements).toEqual(['back'])
+    expect(capped.settleOffline(owning(capped, { 'bun-tray': 10 }), 3599).state.achievements).toEqual([])
   })
 
   it('raises achievementUnlocked once and never again on a later settle', () => {
