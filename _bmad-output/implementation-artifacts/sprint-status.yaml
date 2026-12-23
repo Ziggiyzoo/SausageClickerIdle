@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-23-2026 12:56
+last_updated: 12-23-2026 13:21
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -393,7 +393,7 @@ action_items:
       check the pairing partner for stoppedEarly, consider a held income-curve check;
       owner decides when --phase-exit goes on in CI"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
   - id: "epic-5-retro-item-38-split-the-dividend-and-shares-lines-out"
     epic: 5
@@ -461,7 +461,7 @@ action_items:
     action: "TEA test review: drive one longAbsence run through createRuntime, add
       the benchmark month time bound and the nightShiftPattern precedence test"
     owner: "TEA"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-47-owner-decisions-x2-claim-across-move-on"
     epic: 6
@@ -512,7 +512,7 @@ action_items:
     action: "Teach sim compare the offline section (open deferred-work entry from
       Story 6.6, owner unassigned); split from item 52, whose workflow half landed"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-6-retro-2026-12-22.md"
   - id: "epic-6-retro-item-53-triage-the-31-owner-decision-entries-in"
     epic: 6

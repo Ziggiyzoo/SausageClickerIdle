@@ -2,7 +2,7 @@
 title: 'Close the harness test gaps from the pre-Epic-8 TEA review (items 52b, 46, 37) and the runtime-split wake flake'
 type: 'bugfix'
 created: '2026-12-23'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: '3c24a89'
@@ -63,6 +63,23 @@ context:
 - Flake root cause: the test's subscriber hid and showed the page on every publish; each of those dispatches `setAttention`, which publishes and calls the subscriber again, so it recursed (about 800 calls) until a `RangeError` (stack overflow) that the store's listener catch swallowed. If the overflow landed after a hide, a timer was left armed (`timers.pending()` 1); after a show, a frame. Which one depends on the stack depth reached, which varies with JIT state and load. Reproduced deterministically by running the scenario after burning a varying number of stack frames: a few starting depths in 120 end with a timer armed (even call counts). A test bug, not a runtime fault: no real clock, random source or promise is involved. The second toggling test had the same shape and is fixed too. No runtime re-entrancy guard added: a subscriber that toggles visibility on every publish would loop in any implementation.
 
 ## Review Triage Log
+
+Build's own review (bmad-build step 4): three context-free sonnet subagents at high effort ran as separate reviewers, Blind Hunter, Edge Case Hunter and Verification Gap (this skill has no Acceptance Auditor layer). It is not the independent `bmad-code-review` pass, which the next stage runs. Findings and dispositions:
+
+- The `offline absences` row was only tested with zero absences, so a constant 0 survived (Verification Gap, Blind Hunter): medium, real. Patched: a test with 1 and 3 absences; the constant-0 mutant now fails it.
+- The `reportError` assertion cannot catch the recursion it guards (Blind Hunter): false. The store's listener catch calls `reportError`, and a probe showed it receiving the `RangeError`, so the assertion would have failed on the old test.
+- The 2 ms bound depends on the machine (all three): medium, accepted. Measured 0.25 ms against 5 ms for the cheapest loop, best of nine; the first CI run is the check on a slower runner. Raising it past about 4 ms would stop catching the plain-number loop, so it is not loosened; owner-to-confirm in the PR.
+- `driveDirect()` ran at collection time (Blind, Edge): low, real. Patched to `beforeAll` with a 60 s timeout.
+- The toggling tests would hold vacuously if the subscriber never ran (Edge): low, real. Patched: both assert `toggled`.
+- Comments restating the code in `offline-wakeup-path.test.ts` (Blind, Edge): low, real. Patched, two removed.
+- The precedence test bundled three assertions (Blind): low, real. Patched into two tests; the swapped-operand mutant fails the first.
+- The spec said "architecture 13.6" but the sentence is in 13.5 (Blind): low, real. Spec corrected.
+- Tasks ticked before the status commit and an empty log (Blind): by design; the status commit follows this review and this log is the record.
+- Item 37 has no record in the diff (Blind): false. The spec's Implementation Notes record the evidence and the status commit closes the item.
+- The residual gap (a loop over the credited seconds) sits in a `resolved:` line (Blind): low, rejected. It is a known limit with its guard named, not an open defect.
+- `mixed` is not driven through the wake-up (Blind): rejected. The item names one `longAbsence` absence.
+- `before` is captured on a refused claim; the x2 claimed before Move on would run the region out (Edge): low, rejected. The test asserts a boost in the summary, so a refusal fails loudly, and the shipped profile claims after Move on.
+- `Direct` field comments restate the fields (Edge): low, real. Patched.
 
 ## Verification
 
