@@ -4,10 +4,12 @@ import type { GameConfig } from '../core/config/index.ts'
 // changes one number. Hand-made thresholds are never retuned by the harness (OD3). The generated families (Story 8.4)
 // and the hidden jokes (8.3) add their own keys.
 export const HAND_MADE_THRESHOLDS = {
+  hotOffTheGrillLevel: 1,
+  // Mustard Keen and Thousand Island count the current location run: Move on resets the owned levels and Grill Master.
   mustardKeenLevel: 25,
   notTodayChippyEvents: 50,
   dividendDayLocations: 3,
-  // 4 hours, read as the `awaySeconds` a settle reports.
+  // Reads awaySeconds, not credited seconds, so the offline cap does not hide a long absence.
   backInBusinessSeconds: 14_400,
   regularCustomCustomers: 25,
   // The Huge milestone tier (`milestoneTiers` in index.ts); a test pins the two together.
@@ -17,6 +19,7 @@ export const HAND_MADE_THRESHOLDS = {
 const T = HAND_MADE_THRESHOLDS
 
 // Thousand Island is one achievement per item of region 1 (GDD: "+1% income (once per item)"), so each gives one bonus.
+// The level is per location run, but the achievement is permanent once earned.
 // Region 2 and 3 items are not listed: the GDD gives Thousand Island no wider scope and Phase 1 plays region 1 only.
 const thousandIsland = (item: string, name: string) => ({
   id: `thousand-island-${item}`,
@@ -28,7 +31,7 @@ export const achievements: GameConfig['achievements'] = [
   {
     id: 'hot-off-the-grill',
     name: 'Hot Off the Grill',
-    condition: { kind: 'itemLevel', item: 'bun-tray', threshold: 1 },
+    condition: { kind: 'itemLevel', item: 'bun-tray', threshold: T.hotOffTheGrillLevel },
   },
   {
     id: 'mustard-keen',
