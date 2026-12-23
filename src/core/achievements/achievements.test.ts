@@ -137,8 +137,13 @@ describe('AC2: a condition that becomes true unlocks once', () => {
   })
 
   it('unlocks on regionComplete raised by the win check inside the same action', () => {
-    const core = build([ach('fete', { kind: 'event', event: 'regionComplete' }, { unlock: 'bulk-buy' })])
-    const rich = owning(core, { 'bun-tray': 1000 }, { cash: fromNumber(1e9) })
+    // A tiny rival, so one more tray tips the share over the threshold.
+    const core = build([ach('fete', { kind: 'event', event: 'regionComplete' }, { unlock: 'bulk-buy' })], {
+      RIVAL_REGION_BASE: 0.1,
+      RIVAL_LIMIT_RATIO: 100,
+      RIVAL_GROWTH: 0.01,
+    })
+    const rich = owning(core, { 'bun-tray': 50 }, { cash: fromNumber(1e9), arrivedAt: 400 })
     const s = core.apply(rich, { type: 'buy', item: 'bun-tray' })
     expect(s.endOfSlice).toBe(true)
     expect(s.achievements).toEqual(['fete'])
@@ -291,7 +296,11 @@ describe('AC5: the counters', () => {
   it('start at zero in a new game, with no achievement unlocked', () => {
     const s = core.initialState(1)
     expect(s.achievements).toEqual([])
-    expect([s.customersServed, encodeBig(s.cashEarned), encodeBig(s.highestIncome)]).toEqual([0, '0', '0'])
+    expect([s.customersServed, encodeBig(s.cashEarned), encodeBig(s.highestIncome)]).toEqual([
+      0,
+      encodeBig(ZERO),
+      encodeBig(ZERO),
+    ])
   })
 
   it('count Cash from income over a step, clicks and the welcome-back x2, and never START_CASH or a spend', () => {

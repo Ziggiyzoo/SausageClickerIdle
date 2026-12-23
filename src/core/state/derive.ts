@@ -45,6 +45,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       conquered: GameState['conquered']
       dividendLevels: GameState['dividendLevels']
       franchiseLevels: GameState['franchiseLevels']
+      achievements: GameState['achievements']
       dimensionScope: GameState['dimensionScope']
       beforeYouGo: GameState['beforeYouGo']
       region: number
@@ -68,6 +69,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       hit.conquered === state.conquered &&
       hit.dividendLevels === state.dividendLevels &&
       hit.franchiseLevels === state.franchiseLevels &&
+      hit.achievements === state.achievements &&
       hit.dimensionScope === state.dimensionScope &&
       hit.beforeYouGo === state.beforeYouGo &&
       hit.region === state.region &&
@@ -97,10 +99,12 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     // signature. The click share below inherits both; the flat click part carries only Grill Master's own multiplier.
     const sig = signatures(state.owned, state.grillMaster)
     // Franchise Handbook is global: it scales the location's item income, so a dividend line (a percentage of
-    // it) and the click's income share scale with it, and the click's flat part does not.
+    // it) and the click's income share scale with it, and the click's flat part does not. The achievement bonus is
+    // global in the same way: additive among achievements (`1 + n * bonus`), one factor here, never one per achievement.
+    const achievementMultiplier = 1 + state.achievements.length * config.balance.ACHIEVEMENT_BONUS
     income = mul(
-      mul(mul(income, pow(bigGlobal, bigReached)), sig.incomeMultiplier),
-      fromNumber(franchise.handbook(held)),
+      mul(mul(mul(income, pow(bigGlobal, bigReached)), sig.incomeMultiplier), fromNumber(franchise.handbook(held))),
+      fromNumber(achievementMultiplier),
     )
     const flat = mul(
       fromNumber(config.balance.CLICK_FLAT * (1 + config.balance.CLICK_FLAT_PER_LEVEL * state.grillMaster)),
@@ -126,6 +130,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     const boost = state.beforeYouGo === null ? 0 : config.balance.MINIGAME_REWARD_CAP * state.beforeYouGo.fraction
     // Timed effects on the click cap join in a later epic; until then the cap is unscaled.
     const result = deepFreeze({
+      achievementMultiplier,
       incomePerSecond,
       incomeBeforeEvents: totalBeforeEvents,
       locationIncomeBeforeEvents: locationIncome,
@@ -157,6 +162,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       conquered: state.conquered,
       dividendLevels: state.dividendLevels,
       franchiseLevels: state.franchiseLevels,
+      achievements: state.achievements,
       dimensionScope: state.dimensionScope,
       beforeYouGo: state.beforeYouGo,
       region: state.region,

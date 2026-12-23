@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { encodeBig, fromNumber } from '../big/index.ts'
+import { ZERO, encodeBig, fromNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { SCHEMA_VERSION, SaveError, createCore, serializeState } from '../index.ts'
@@ -63,10 +63,11 @@ describe('migrations[1]: v1 payload to v2', () => {
     expect(old).not.toHaveProperty('achievements')
     const up = migratePayload(chain, 1, old) as Json
     expect(up.achievements).toEqual([])
-    expect(up.cashEarned).toBe('0')
-    expect(up.highestIncome).toBe('0')
+    expect(up.cashEarned).toBe(encodeBig(ZERO))
+    expect(up.highestIncome).toBe(encodeBig(ZERO))
     expect(up.customersServed).toBe(0)
-    const { achievements: _a, cashEarned: _c, highestIncome: _h, customersServed: _s, ...rest } = up
+    const added = ['achievements', 'cashEarned', 'highestIncome', 'customersServed']
+    const rest = Object.fromEntries(Object.entries(up).filter(([key]) => !added.includes(key)))
     expect(rest).toEqual(old)
   })
 

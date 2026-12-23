@@ -4,7 +4,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { CLICKS_ADDED, bumpChain } from '../../tests/fixtures/saves/synthetic/chain.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
-import { createCore } from '../core/index.ts'
+import { SCHEMA_VERSION, createCore } from '../core/index.ts'
 import type { GameState } from '../core/index.ts'
 import { createMemoryPlatform, createMemoryStorage } from '../platform/index.ts'
 import type { MemoryStorage } from '../platform/index.ts'
@@ -60,7 +60,7 @@ describe('a migrated current is kept first (AC 5)', () => {
     const storage = await seeded({ [KEYS[0]]: RAW, [KEYS[1]]: OLDER, [KEYS[2]]: OLDEST })
     const result = loadedOf(await storeOver(storage, v2).load())
     expect(result.loaded.state.clicks).toBe(40 + CLICKS_ADDED)
-    expect(result.loaded.meta.schemaVersion).toBe(1)
+    expect(result.loaded.meta.schemaVersion).toBe(SCHEMA_VERSION)
     expect(result.slot).toBe('current')
     expect(result.restoredFrom).toBeNull()
     const keys = storage.dump()
@@ -99,7 +99,7 @@ describe('a migrated current is kept first (AC 5)', () => {
     const store = storeOver(storage, v2)
     const result = loadedOf(await store.load())
     await store.write(result.loaded.state, { savedAt: T0 + MINUTE, highWater: T0 + MINUTE })
-    expect(v2.save.decode(storage.dump()[KEYS[0]]!).meta.schemaVersion).toBe(2)
+    expect(v2.save.decode(storage.dump()[KEYS[0]]!).meta.schemaVersion).toBe(SCHEMA_VERSION + 1)
     expect(storage.dump()[KEYS[1]]).toBe(RAW)
     // Backup 1 is dated as `current` was, so that first save is not a full interval on and pushes nothing down.
     expect(v1.save.decode(storage.dump()[KEYS[1]]!).meta.savedAt).toBe(v1.save.decode(RAW).meta.savedAt)
@@ -264,7 +264,7 @@ describe('booting through a migration', () => {
     expect(game.runtime.getSnapshot().state.clicks).toBe(40 + CLICKS_ADDED)
     expect(platform.storage.dump()[KEYS[1]]).toBe(RAW)
     await game.autosave.saveNow('timer')
-    expect(v2.save.decode(platform.storage.dump()[KEYS[0]]!).meta.schemaVersion).toBe(2)
+    expect(v2.save.decode(platform.storage.dump()[KEYS[0]]!).meta.schemaVersion).toBe(SCHEMA_VERSION + 1)
     expect(platform.storage.dump()[KEYS[1]]).toBe(RAW)
   })
 

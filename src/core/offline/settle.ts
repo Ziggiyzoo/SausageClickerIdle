@@ -17,6 +17,9 @@ export const createSettle = (
   derive: (state: GameState, ctx: DeriveContext) => Derived,
   rival: Pick<ReturnType<typeof createRival>, 'share'>,
   context: ContextSource = NO_CONTEXT,
+  // The achievement evaluator (Story 8.1). The Cash and Shares totals advance while away, so a total achievement can
+  // unlock; it never runs the win check (A-1), so a win an unlock makes possible is recorded at the next boundary or action.
+  after: (state: GameState, ctx: DeriveContext) => GameState = (state) => state,
 ) => {
   const { RIVAL_OFFLINE_RATE } = config.balance
   const { offersWelcomeBack } = createClockGuard(config)
@@ -83,6 +86,7 @@ export const createSettle = (
       deepFreeze({
         ...state,
         cash: add(state.cash, cashEarned),
+        cashEarned: add(state.cashEarned, cashEarned),
         shares: add(state.shares, sharesEarned),
         sharesEarned: add(state.sharesEarned, sharesEarned),
         arrivedAt,
@@ -113,6 +117,6 @@ export const createSettle = (
       offersWelcomeBack(credited) && gt(cashEarned, ZERO)
         ? deepFreeze({ ...settled, welcomeBack: { summary, claimed: false, bonus: null } })
         : settled
-    return { state: welcomed, summary }
+    return { state: after(welcomed, ctx), summary }
   }
 }

@@ -203,6 +203,51 @@ const MinigameSchema = v.strictObject({
   bands: v.pipe(v.array(BandSchema), v.length(BAND_IDS.length)),
 })
 
+// The counters an achievement may name (Story 8.1), read by `core/achievements`. Shares counters read `sharesEarned`, never
+// `shares` (owner decision OD6). `highestIncomePerSecond` is the best total income before rival events.
+export const COUNTER_NAMES = [
+  'clicks',
+  'eventsCountered',
+  'customersServed',
+  'locationsConquered',
+  'cashEarned',
+  'sharesEarned',
+  'highestIncomePerSecond',
+] as const
+export type CounterName = (typeof COUNTER_NAMES)[number]
+
+// Every core event an achievement may wait for; `achievementUnlocked` is left out so an achievement cannot depend on itself.
+export const ACHIEVEMENT_EVENT_TYPES = [
+  'click',
+  'buy',
+  'milestone',
+  'win',
+  'customerArrived',
+  'regionComplete',
+  'eventStart',
+  'eventCountered',
+  'toast',
+  'beforeMoveOn',
+] as const
+// Only these two carry an `id` (the rival event's config id), so only they may be matched by one.
+const EVENTS_WITH_ID: readonly string[] = ['eventStart', 'eventCountered']
+
+// The quality-of-life features an achievement can unlock (GDD Meta-Progression); Story 8.5 reads them.
+export const ACHIEVEMENT_UNLOCKS = ['bulk-buy', 'auto-counter'] as const
+
+// A condition names one counter and the value it must reach, or one core event (and, for a rival event, its id) that
+// unlocks the achievement when the action or boundary raises it.
+const ConditionSchema = v.variant('kind', [
+  v.strictObject({ kind: v.literal('counter'), counter: v.picklist(COUNTER_NAMES), threshold: nonNeg }),
+  v.strictObject({ kind: v.literal('event'), event: v.picklist(ACHIEVEMENT_EVENT_TYPES), id: v.optional(id) }),
+])
+const AchievementSchema = v.strictObject({
+  id,
+  name: v.string(),
+  condition: ConditionSchema,
+  unlock: v.optional(v.picklist(ACHIEVEMENT_UNLOCKS)),
+})
+
 const TierSchema = v.strictObject({ id, every: v.pipe(num, v.integer(), v.minValue(1)) })
 
 type Step = { key: string | number; value: unknown }
@@ -228,10 +273,11 @@ export const ConfigSchema = v.pipe(
     events: v.pipe(v.array(EventSchema), v.minLength(1)),
     franchise: v.pipe(v.array(FranchiseSchema), v.length(FRANCHISE_ID_LIST.length)),
     minigames: v.pipe(v.array(MinigameSchema), v.minLength(1)),
+    achievements: v.array(AchievementSchema),
   }),
   v.rawCheck(({ dataset, addIssue }) => {
     if (!dataset.typed) return
-    const { milestoneTiers, items, regions, events, franchise, minigames } = dataset.value
+    const { milestoneTiers, items, regions, events, franchise, minigames, achievements } = dataset.value
     milestoneTiers.forEach((tier, i) => {
       const prev = milestoneTiers[i - 1]
       if (prev !== undefined && (tier.every <= prev.every || tier.every % prev.every !== 0)) {
@@ -252,6 +298,7 @@ export const ConfigSchema = v.pipe(
       ['events', events],
       ['franchise', franchise],
       ['minigames', minigames],
+      ['achievements', achievements],
       ...regions.map((r, i) => [`regions.${i}.locations`, r.locations] as const),
     ]
     for (const [kind, list] of lists) {
@@ -341,6 +388,20 @@ export const ConfigSchema = v.pipe(
         addIssue({ message: 'is too large at maxLevel: the cost would overflow', path: at('costGrowth') })
       if (entry.id === FRANCHISE_IDS.openLate && entry.effect ** entry.maxLevel === 0)
         addIssue({ message: 'is too small at maxLevel: the interval factor would reach 0', path: at('effect') })
+    })
+    // An id in an event condition names a rival event of the config, so a typo cannot make an achievement unreachable.
+    achievements.forEach((entry, i) => {
+      const c = entry.condition
+      if (c.kind !== 'event' || c.id === undefined) return
+      const at = pathOf([
+        { key: 'achievements', value: achievements },
+        { key: i, value: entry },
+        { key: 'condition', value: c },
+        { key: 'id', value: c.id },
+      ])
+      if (!EVENTS_WITH_ID.includes(c.event))
+        addIssue({ message: `a "${c.event}" event carries no id to match`, path: at })
+      else if (!events.some((e) => e.id === c.id)) addIssue({ message: `unknown rival event "${c.id}"`, path: at })
     })
     // A claim names a band and no game, so a band must mean the same fraction in every game.
     minigames.forEach((game, g) => {

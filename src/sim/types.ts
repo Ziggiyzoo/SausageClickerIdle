@@ -44,3 +44,20 @@ export type OfflineStats = {
   // away; the game clock is play alone.
   readonly regionComplete: { readonly wallSeconds: number; readonly playSeconds: number } | null
 }
+
+// The achievements at the end of a run (Story 8.1): how many unlocked of how many in the config, which, and the counters
+// they read. The Big counters are encoded (they can pass double range). Deterministic for a seed, so it is part of the golden.
+export type AchievementStats = {
+  readonly unlocked: number
+  readonly total: number
+  readonly ids: readonly string[]
+  readonly counters: {
+    readonly clicks: number
+    readonly eventsCountered: number
+    readonly customersServed: number
+    readonly locationsConquered: number
+    readonly cashEarned: string
+    readonly sharesEarned: string
+    readonly highestIncomePerSecond: string
+  }
+}

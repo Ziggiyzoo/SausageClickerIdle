@@ -53,7 +53,7 @@ describe('v1.json under the v2 reader (Story 8.1)', () => {
     expect(core.save.schemaVersion).toBe(2)
     expect(loaded.state.achievements).toEqual([])
     expect(loaded.state.customersServed).toBe(0)
-    expect(encodeBig(loaded.state.cashEarned)).toBe('0')
+    expect(encodeBig(loaded.state.cashEarned)).toBe(encodeBig(ZERO))
     const after = minute(loaded.state)
     expect(after.time).toBe(loaded.state.time + 60)
     // The load's evaluation lifts the highest income to what the saved state earns, and play only raises it.

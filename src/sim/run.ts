@@ -8,7 +8,7 @@ import type { CounterSeconds, Live, Recorder, Sample } from './recorder.ts'
 import { createPaybackPolicy } from './policy.ts'
 import type { Choice } from './policy.ts'
 import type { Profile } from './profiles.ts'
-import type { AbsenceRecord, Formulas, OfflineStats, Stage } from './types.ts'
+import type { AbsenceRecord, AchievementStats, Formulas, OfflineStats, Stage } from './types.ts'
 
 export { MAX_PENDING_PASSES } from './driver.ts'
 export type { Sample, Stage }
@@ -30,6 +30,8 @@ export type RunResult = {
     // The locations the bot left, and the region's last from its win.
     conquered: readonly Conquered[]
     franchise: Readonly<Record<string, number>>
+    // Unlocked achievements and the counters they read, at the end of the run (Story 8.1).
+    achievements: AchievementStats
     // Rival events that started, in all and by config id, and how many clicks ended early. Seeds change these,
     // nothing else in a report.
     events: {
@@ -85,9 +87,25 @@ export const findFault = (core: Core, state: GameState): string | null => {
     if (!Number.isFinite(SHARES_BASE * SHARES_TIER_GROWTH ** region * (1 + SHARES_DOMINANCE_MAX)))
       return `the Shares rate is not finite at region ${region + 1}`
   if (!Number.isFinite(core.rival.share(state, core.context()))) return 'share is not finite'
+  if (!isFinite(state.cashEarned) || !isFinite(state.highestIncome)) return 'an achievement counter is not finite'
   if (!Number.isFinite(state.clicks)) return `clicks is not finite (${String(state.clicks)})`
   return null
 }
+
+const achievementStats = (state: GameState, total: number): AchievementStats => ({
+  unlocked: state.achievements.length,
+  total,
+  ids: [...state.achievements],
+  counters: {
+    clicks: state.clicks,
+    eventsCountered: state.eventsCountered,
+    customersServed: state.customersServed,
+    locationsConquered: state.conquered.length,
+    cashEarned: encodeBig(state.cashEarned),
+    sharesEarned: encodeBig(state.sharesEarned),
+    highestIncomePerSecond: encodeBig(state.highestIncome),
+  },
+})
 
 // A run lasts until the slice ends: the final location of region 1 is won, and at least
 // INCOME_CURVE_HORIZON_S has passed so the income curve is read to its horizon. `endTime` fixes the
@@ -344,6 +362,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       formulas: recorder.formulas(),
       conquered: state.conquered,
       franchise: { ...state.franchiseLevels },
+      achievements: achievementStats(state, core.config.achievements.length),
       events: recorder.events(),
     },
     // An early stop is a failed run (Story 3.1), so it never counts as finished.

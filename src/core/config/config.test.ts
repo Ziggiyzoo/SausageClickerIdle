@@ -616,7 +616,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('1df023b97623e1e8')
+    expect(configHash(tinyConfig())).toBe('3effcd7fd90fbb92')
   })
 
   it('changes when any value changes', () => {

@@ -65,6 +65,9 @@ export const createApply = (
   winCheck: WinCheck = (state) => state,
   conquer: (state: GameState) => Conquered = createDominance(config).conquer,
   context: ContextSource = NO_CONTEXT,
+  // Runs after every action that changed the state, for the achievements (Story 8.1): an action may move a counter that
+  // `winCheck` never sees (a click, a claim), and an unlock lifts income. The core passes its evaluator.
+  after: WinCheck = (state) => state,
 ) => {
   const milestones = createMilestones(config)
   const moveOn = createMoveOn(config, conquer, derive, context)
@@ -179,6 +182,7 @@ export const createApply = (
     const paid = deepFreeze({
       ...state,
       cash: add(state.cash, bonus),
+      cashEarned: add(state.cashEarned, bonus),
       welcomeBack: { ...offer, claimed: true, bonus },
       minigameReadyAt: state.time + MINIGAME_COOLDOWN,
     })
@@ -231,6 +235,7 @@ export const createApply = (
     const base = deepFreeze({
       ...state,
       cash: paid,
+      cashEarned: add(state.cashEarned, mul(derived.clickValue, fromNumber(times.length))),
       clicks: state.clicks + times.length,
       clickTokens: tokens,
       clickTokenAt: at,
@@ -279,7 +284,7 @@ export const createApply = (
     return clickTrain(state, count, state.time - window + gap, gap)
   }
 
-  const applyResult = (state: GameState, action: Action): { state: GameState; result: ApplyResult } => {
+  const applyOne = (state: GameState, action: Action): { state: GameState; result: ApplyResult } => {
     if (action === null || typeof action !== 'object') throw new StateError('an action must be an object')
     switch (action.type) {
       case 'setAttention':
@@ -309,6 +314,12 @@ export const createApply = (
       default:
         throw new StateError(`unknown action "${String((action as { type?: unknown }).type)}"`)
     }
+  }
+
+  // A refused action returns the same object and is left alone.
+  const applyResult = (state: GameState, action: Action): { state: GameState; result: ApplyResult } => {
+    const done = applyOne(state, action)
+    return done.state === state ? done : { state: after(done.state, context()), result: done.result }
   }
 
   return {

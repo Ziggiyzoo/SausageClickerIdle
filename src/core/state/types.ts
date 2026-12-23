@@ -8,16 +8,18 @@ export type Boundary = { readonly at: number; readonly kind: string }
 // The first six are the Phase 5 audio hooks, each raised by the story that owns it (click 2.2,
 // buy 2.1, milestone 2.4, win 4.2, customerArrived 9.1, eventStart 4.5). Payloads are added by
 // that story, so audio needs no core change. `regionComplete` is raised once, at the win of a
-// region's last location; the end-of-slice screen and the achievement read it.
+// region's last location; the end-of-slice screen and the achievements read it.
 export type GameEvent =
   | {
-      readonly type: 'click' | 'buy' | 'milestone' | 'win' | 'customerArrived' | 'achievement' | 'regionComplete'
+      readonly type: 'click' | 'buy' | 'milestone' | 'win' | 'customerArrived' | 'regionComplete'
       readonly at: number
     }
   // `id` is the event's config id, so the UI and audio can tell the three apart.
   | { readonly type: 'eventStart'; readonly at: number; readonly id: string }
   // Raised when clicks end an event early (never by its natural end); `id` is as for eventStart.
   | { readonly type: 'eventCountered'; readonly at: number; readonly id: string }
+  // Raised when an achievement unlocks (Story 8.1); `id` is its config id.
+  | { readonly type: 'achievementUnlocked'; readonly at: number; readonly id: string }
   | { readonly type: 'toast'; readonly at: number; readonly message: string }
   // Raised by Move on for Epic 7's autosave. A hook, not audio; it carries no payload.
   | { readonly type: 'beforeMoveOn'; readonly at: number }
@@ -107,6 +109,17 @@ export type GameState = {
   readonly clicks: number
   // Rival events ended by clicks (never by their natural end). Saved in the payload (architecture 9.1 `counters`); Epic 8's achievements read it.
   readonly eventsCountered: number
+  // Achievement counters (Story 8.1, saved). Customers served is raised by Epic 9; until then only a test sets it.
+  // `cashEarned` is every Cash credited by play: income, counted clicks, an offline settle and the welcome-back x2, never
+  // the starting Cash, the Float in the Till gift or a debug grant. `highestIncome` is the best income before rival
+  // events seen after any action or boundary; an offline settle does not advance it. Locations conquered is
+  // `conquered.length`, and Shares earned is `sharesEarned`. All only grow, to Big's one-ulp rounding (OD6).
+  readonly customersServed: number
+  readonly cashEarned: Big
+  readonly highestIncome: Big
+  // Ids of the unlocked achievements, in the order they unlocked. Each gives `ACHIEVEMENT_BONUS` (additive) to income, so
+  // derive reads it; Move on and a settle keep it, and only a dimension reset in Phase 2 may clear counters, never this.
+  readonly achievements: readonly string[]
   // Click token bucket (architecture 6.4): `clickTokens` as of simulation time `clickTokenAt`.
   // Refill is computed lazily from state.time, so step never touches it. Not saved; a loaded
   // state restarts with a full bucket (the save decode sets `clickTokenAt` to the loaded time).
@@ -199,6 +212,9 @@ export type NightShiftLine = {
 export type Derived = {
   readonly incomePerSecond: Big
   readonly clickValue: Big
+  // `1 + n * ACHIEVEMENT_BONUS` for `n` unlocked achievements: additive, never multiplied. Already inside every income figure
+  // below; kept apart for the UI and the harness.
+  readonly achievementMultiplier: number
   // Total income without the active rival event's effect: what the harness's income-curve check reads,
   // so an event cutting income is not a fall.
   readonly incomeBeforeEvents: Big

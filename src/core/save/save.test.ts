@@ -130,8 +130,8 @@ describe('envelope (AC 1)', () => {
   it('names the format and version, and carries the caller metadata and the config hash', () => {
     expect(envelope.format).toBe('sausage-clicker-save')
     expect(SAVE_FORMAT).toBe('sausage-clicker-save')
-    expect(envelope.schemaVersion).toBe(1)
-    expect(SCHEMA_VERSION).toBe(1)
+    expect(envelope.schemaVersion).toBe(SCHEMA_VERSION)
+    expect(SCHEMA_VERSION).toBe(2)
     expect(envelope.gameVersion).toBe(META.gameVersion)
     expect(envelope.savedAt).toBe(META.savedAt)
     expect(envelope.highWater).toBe(META.highWater)
@@ -184,6 +184,10 @@ const GROUPS: Readonly<Record<string, string>> = {
   franchiseLevels: 'shares',
   clicks: 'counters',
   eventsCountered: 'counters',
+  customersServed: 'counters',
+  cashEarned: 'counters',
+  highestIncome: 'counters',
+  achievements: 'achievements',
   dimensionScope: 'offline',
   beforeYouGo: 'offline',
   minigameReadyAt: 'cooldowns',
@@ -277,7 +281,7 @@ describe('decode (AC 3)', () => {
   it('returns the envelope metadata', () => {
     const { meta } = core.save.decode(richText)
     expect(meta).toEqual({
-      schemaVersion: 1,
+      schemaVersion: SCHEMA_VERSION,
       gameVersion: META.gameVersion,
       configHash: core.configHash,
       savedAt: META.savedAt,
@@ -793,7 +797,13 @@ describe('failures (AC 5)', () => {
     expect(error.message).toContain('7')
     // Checked before the checksum: the newer build may have changed what is checksummed.
     expect(
-      failure(JSON.stringify({ ...(JSON.parse(richText) as Json), schemaVersion: 2, checksum: 'crc32:00000000' })).code,
+      failure(
+        JSON.stringify({
+          ...(JSON.parse(richText) as Json),
+          schemaVersion: SCHEMA_VERSION + 1,
+          checksum: 'crc32:00000000',
+        }),
+      ).code,
     ).toBe('newer-version')
   })
 
