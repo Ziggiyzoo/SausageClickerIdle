@@ -1521,3 +1521,23 @@ Recorded 2026-12-16, from the owner.
   summary: The harness recorder counts `eventStart` and `eventCountered` but not `eventExpired`, so the report cannot say how many promotions ran out, which is what Mushy Pea Soup's reach depends on.
   evidence: Story 8.3 build review (Blind Hunter).
   owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
+  summary: The three-location mini-config in `src/sim/scenario.test.ts` carries no achievements (`achievements: []`), so it no longer tests the bonus path. With Mushy Pea Soup its `active` run fell from 3,257 s to 3,215 s, under the 3,240 s bound; with none it is 3,271 s, so the margin is about 0.9% even then. A setup change, not a target, tolerance or assertion change; the shipped bonus path is covered by `hidden-achievements.test.ts`, `hand-made-achievements.test.ts` and the golden report. Owner to confirm the isolation.
+  evidence: Story 8.3 independent review finding 1; build owner-to-confirm 3.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
+  summary: Pacing risk. `move-on-delay` is 0.969 to 1.003 against a minimum of 0.9, and on seeds 2, 4 and 5 the last location is won about 16 s after arrival (about 960 s before). The ratio's lower bound cannot see the waiting time lost, so a pass does not show the held player is still rewarded. Story 8.4 re-checks it (the entry above); the owner decides whether the pacing is acceptable.
+  evidence: Story 8.3 independent review finding 13; golden report diff.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
+  summary: No harness profile reaches Wrong Sauce (Grill Master level 100 with no Condiment Station in the location run), so the shipped table covers it by unit tests only. Decide whether a profile or a sim option should reach it.
+  evidence: Story 8.3 independent review finding 14.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
+  summary: Known limit: in `src/sim/driver.ts` the order is step, then `clickBatch`, so a win that falls inside a slice is evaluated before that slice's earlier clicks apply, and a batch-clicking player could earn Cod Almighty. UI clicks (one action each) are unaffected.
+  evidence: Story 8.3 independent review finding 15 (`winWithoutClicks` in `src/core/achievements/achievements.ts`).
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
+  summary: The commit "docs: record Story 8.3 in the architecture, testing standard and deferred work" has a subject of 78 characters, over the 72 limit. Pushed history cannot be rewritten (force pushes are blocked), so it stays; a squash merge by the owner can set a shorter subject.
+  evidence: Story 8.3 independent review finding 16.
+  owner: owner decision

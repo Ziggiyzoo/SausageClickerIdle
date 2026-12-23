@@ -56,7 +56,7 @@ context: []
 - `src/core/state/apply.ts` (`clickTrain`) counts it; `moveon.ts` resets it; `src/core/rival/events.ts` (`eventEnd`) raises `eventExpired`.
 - `src/core/save/payload.ts` -- schema and reader; `migrations/index.ts` (`SCHEMA_VERSION`, `migrations[2]`), new `migrations/v2.schema.ts`.
 - `src/sim/save-fixture.ts`, `tests/fixtures/saves/v3.json`, `tests/fixtures/reports/phase1.json`.
-- Tests: `src/core/achievements/hidden.test.ts` (new), `src/core/save/hidden-save.test.ts` (new), `src/sim/hidden-achievements.test.ts` (shipped config), `src/sim/save-fixtures.test.ts`, `src/core/save/achievements-save.test.ts` and `default-chain.test.ts` (schema version), `src/sim/night-shift-policy.test.ts`, `src/sim/offline-profiles.test.ts` (held ids from config).
+- Tests: `src/core/achievements/hidden.test.ts` (new), `src/core/save/hidden-save.test.ts` (new), `src/sim/hidden-achievements.test.ts` (shipped config), `src/sim/save-fixtures.test.ts`, `src/core/save/achievements-save.test.ts` (schema version), `src/sim/night-shift-policy.test.ts`, `src/sim/offline-profiles.test.ts` (held ids from config).
 
 ## Tasks & Acceptance
 
