@@ -112,9 +112,15 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
     )
   }
 
+  // The ids of each feature, built once: `unlocked` is asked on every step and every buy.
+  const featureIds = new Map<AchievementFeature, ReadonlySet<string>>()
   const unlocked = (state: GameState, feature: AchievementFeature): boolean => {
-    const ids = byFeature(feature)
-    return state.achievements.some((id) => ids.includes(id))
+    let ids = featureIds.get(feature)
+    if (ids === undefined) {
+      ids = new Set(byFeature(feature))
+      featureIds.set(feature, ids)
+    }
+    return state.achievements.some((id) => ids.has(id))
   }
 
   // A hidden entry that is not unlocked still carries its name here: blanking it is the Epic 10 screen's job.

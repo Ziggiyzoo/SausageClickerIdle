@@ -3,6 +3,7 @@ import { configHash, validateConfig } from './config/index.ts'
 import type { GameConfig } from './config/index.ts'
 import { createDominance, createEvents, createRival, createWinCheck } from './rival/index.ts'
 import { createApply } from './state/apply.ts'
+import { createAutoCounter } from './state/auto-counter.ts'
 import { EMPTY_ENTITLEMENTS, createContextSource } from './state/context.ts'
 import { isLevel } from './state/night-shift.ts'
 import { createDerive } from './state/derive.ts'
@@ -42,7 +43,9 @@ export type { WallReading } from './offline/guard.ts'
 export { SAVE_FORMAT, SCHEMA_VERSION, SaveError } from './save/index.ts'
 export type { LoadedSave, SaveErrorCode, SaveMeta } from './save/index.ts'
 export type { Migration, MigrationChain } from './save/migrations/index.ts'
-export { MAX_BATCH } from './state/apply.ts'
+export { MAX_BATCH, MAX_MILESTONE_EVENTS } from './state/apply.ts'
+export { BUY_AMOUNTS } from './state/bulk.ts'
+export type { BuyAmount } from './state/bulk.ts'
 export { SECONDS_PER_HOUR, SECONDS_PER_MINUTE } from './state/time-units.ts'
 export type { Action, ApplyResult } from './state/apply.ts'
 export { StateError } from './state/error.ts'
@@ -153,7 +156,21 @@ export const createCore = (
     }
   const evaluate = settleAchievements(true)
   const check: WinCheck = (state, ctx) => evaluate(winCheck(state, ctx), ctx)
-  const { apply, applyResult, buyable } = createApply(config, derive, winCheck, dominance.conquer, context, evaluate)
+  const { apply, applyResult, buyable } = createApply(
+    config,
+    derive,
+    winCheck,
+    dominance.conquer,
+    context,
+    evaluate,
+    (state) => achievements.unlocked(state, 'bulk-buy'),
+  )
+  const autoCounter = createAutoCounter(
+    config,
+    derive,
+    (state) => achievements.unlocked(state, 'auto-counter'),
+    context,
+  )
   // A restored cooldown that is not a finite time would never block (NaN) or block for good (Infinity or a far
   // future), so it is reset or capped to what a claim could have set.
   const normalizeLoaded = (state: GameState): GameState => {
@@ -213,6 +230,7 @@ export const createCore = (
       events.prepare,
       context,
       evaluate,
+      autoCounter,
     ),
     derive,
     context,

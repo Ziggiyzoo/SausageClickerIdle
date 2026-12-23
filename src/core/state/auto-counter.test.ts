@@ -59,11 +59,12 @@ describe('AC5: unlocked, with an event active, time adds AUTO_COUNTER_RATE x cli
   it('fills the counter at that rate', () => {
     const core = build()
     const s = active(core, true)
-    expect(counter(s)).toBe(0)
+    // The event started a millisecond ago, so a little is already there.
+    const before = counter(s)
     const rate = perSecond(core, s)
     expect(goal(core, s) / rate).toBeGreaterThan(5)
     const later = advance(core, s, 3)
-    expect(counter(later)).toBeCloseTo(rate * 3, 6)
+    expect(counter(later) - before).toBeCloseTo(rate * 3, 6)
   })
 
   it('follows the rate: a retuned AUTO_COUNTER_RATE and a counterStrength hook change the progress', () => {
@@ -108,7 +109,7 @@ describe('AC5: the event ends, as a countered click ends it, at the time the cou
   it('counters it at that time inside a long step, and draws the next gap from there', () => {
     const core = build()
     const s = active(core, true)
-    const took = goal(core, s) / perSecond(core, s)
+    const took = (goal(core, s) - counter(s)) / perSecond(core, s)
     expect(took).toBeLessThan(25)
     const next = advance(core, s, 28)
     expect(next.activeEvent).toBeNull()

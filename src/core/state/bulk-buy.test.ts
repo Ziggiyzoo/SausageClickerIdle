@@ -1,7 +1,7 @@
 // Story 8.5: `{type:'buy', item, amount}`. Bulk-buy is unlocked by the achievement that carries `bulk-buy`; the shipped
 // list is checked in src/sim/bulk-buy.test.ts (core tests may not import src/data).
 import { describe, expect, it } from 'vitest'
-import { fromNumber, fromString, toNumber } from '../big/index.ts'
+import { fromNumber, fromString, isFinite, toNumber } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
@@ -111,7 +111,7 @@ describe('AC2: max buys as many as can be afforded, in closed form', () => {
   const owned = (state: GameState): number => state.owned['bun-tray'] ?? 0
 
   it('buys the largest count whose summed price fits, and one more would not', () => {
-    for (const cash of [10, 25, 1000, 123_456, 9e7]) {
+    for (const cash of [12, 25, 1000, 123_456, 9e7]) {
       const s = unlocked(fromNumber(cash), { owned: { 'bun-tray': 2 } })
       const { state, result } = buy(s, 'max')
       const n = owned(state) - 2
@@ -144,7 +144,7 @@ describe('AC2: max buys as many as can be afforded, in closed form', () => {
     const sum = (levels: number): number => Math.log10(10 / (growth - 1)) + levels * Math.log10(growth)
     expect(sum(n)).toBeLessThanOrEqual(300000 + 1e-6)
     expect(sum(n + 1)).toBeGreaterThan(300000 - 1e-6)
-    expect(toNumber(state.cash)).toBeLessThan(Infinity)
+    expect(isFinite(state.cash)).toBe(true)
     // A loop over some nine million levels would not finish in this time.
   }, 1000)
 
