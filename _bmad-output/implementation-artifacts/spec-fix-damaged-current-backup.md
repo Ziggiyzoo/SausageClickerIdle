@@ -21,25 +21,25 @@ context:
 
 ## Implementation Notes
 
-- Mechanism: `createSaveStore` (`src/runtime/save-store.ts`) remembers the raw text of a `current` that is present but failed (`damaged`) and the raw text of every key (`raws`), set by `load()` and by the stale re-read. The next `issue()` copies it (the `damaged !== null` block, before `put(0, fresh)`). The three routes need no code of their own: "Start a new game" and the backup-loaded autosave write through `store.write`, as does `commitToFailed`.
-- Which slot (owner-to-confirm, simplest reading): the highest-numbered backup key that holds nothing, then the highest that holds only a failed text, then backup 3. No backup moves, so with all three good only the oldest goes. The copy is planned after any forced shift, and `put` keeps one write per key, so a forced save cannot push the copy out.
-- Already kept: no write when any backup key already holds the text (a retry); `damaged` is cleared when the copy is planned, so two saves issued in one tick copy once.
-- A `current` that could not be read at all (`storage`) has no text to keep and is not covered.
-- The kept text is a backup like any other: it ages out as ordinary rotation shifts, and is overwritten once a later load reads it as damaged (a damaged backup is overwritten by design). Owner-to-confirm: a dedicated key would hold it for good.
-- Tests that pinned the old overwrite are changed in `src/app/migration-backup.test.ts` ("a current that failed only its migration, and the first autosave"): both now assert a key holds the text after the first autosave.
-- Acceptance mapping (bug fix, no story ACs): route 1 `damaged-current.test.ts` "route 1"; route 2 "route 2" and `migration-backup.test.ts` "a current that failed only its migration"; route 3 "route 3"; crash safety "a crash at each write step"; slot choice, forced and urgent saves, reload "which backup takes the failed text" and "a forced save before the first autosave".
+- Mechanism: `createSaveStore` (`src/runtime/save-store.ts`) remembers the raw text of a `current` that is present but failed (`damaged`), the raw text of every key (`raws`) and which keys could not be read (`unreadable`), set by `load()` and by the stale re-read. The next `issue()` is the rotation of architecture 9.2 with that text as `current`: `shiftDown()` by the 7.2 rules, the text into backup 1, then `current`. The three routes need no code of their own: "Start a new game" and the backup-loaded autosave write through `store.write`, as does `commitToFailed`.
+- A forced save (Move on, import) with a failed `current` is the same rotation: its `current->1` step is the failed text, so the new save is not also written to backup 1, and at most the oldest good backup is lost.
+- Backup 1 holds the text as a failed slot (`slots[1]` is null, as after a reload). Because 7.2 reads that as "no backup 1", due at the next save, the session also keeps `kept` (the text and when it was kept) so the interval counts from then. This is the one addition to 7.2's rule; a reload or a forced save loses it. Owner-to-confirm, with the lifetime.
+- Never lost before `current` is overwritten: writes go backups first, `current` last; when the `current` write is rejected the text is armed again (urgent saves skip the re-read); a re-read that cannot read `current` keeps what was armed; nothing is written when backup 1 already holds the text; a backup that could not be read is not written over.
+- Not covered: a `current` that could not be read (`storage`) has no text to keep; a rejected copy write while `current` stores loses the text (awaiting the copy would hold back a `pagehide` save).
+- Tests that pinned "replace the oldest backup" (the build's `damaged-current.test.ts`, two in `migration-backup.test.ts`, the "after a restore from backup 2" test in `save-store.test.ts`) are rewritten to the rotation.
+- Acceptance mapping (bug fix, no story ACs): route 1 `damaged-current.test.ts` "route 1"; route 2 "route 2" and `migration-backup.test.ts` "a current that failed only its migration"; route 3 "route 3"; forced saves "a forced save before the first autosave"; crash safety "a crash at each write step"; rejected writes, urgent saves, unreadable keys "the store alone"; wording `screens.test.ts` and `transfer.test.ts`.
 
 ## Review Triage Log
 
-Blind Hunter (the one-shot route's only reviewer; one subagent, general-purpose, sonnet, high):
+Build review (one Blind Hunter subagent, one-shot route): 11 findings; two real defects patched in the replace-the-oldest design, since superseded by the rotation below.
 
-- A present-but-failed backup was treated as free and overwritten by the kept text (another failed save, such as a newer build's, lost) — medium, real. Patched: an empty key first, then a failed one, then backup 3; tests.
-- A forced write with a damaged `current` rotated twice, wrote keys twice and pushed out two good backups; the comment and 9.2 were wrong — medium, real. Patched: the copy is planned after the forced shift and `put` coalesces writes per key; tests with two and three good backups.
-- `savedAt` of the kept slot skews the backup interval — low, false now: the copy never sits in backup 1, which is the only slot the interval reads.
-- `raws` drifts from `slots` after a write — low, real, safe because `damaged` is cleared in the same step; commented. The empty `if` branch was inverted.
-- Missing tests (urgent save, reload then rotation, newer-build text on the import route, a failing write that is not a crash) — medium, partly real. Patched: all but a single rejected write among accepted ones, which is deferred (see `deferred-work.md`).
-- Duplicate and mis-titled tests — low, real. Patched.
-- Stale `keepDamaged` references and no AC mapping in the spec — low, real. Patched.
-- The slot rule shown in architecture 9.2 as decided — low, real. Patched: it says it awaits confirmation.
-- Spec `status` against sprint-status item 57 — false: the instruction sets item 57 `done`; the spec's own `done` is the owner-gated status commit.
-- Deferred entry mixes two gaps, trailing blank line — low, real. Patched.
+Independent review (four reviewers, 24 mutants) and resolve round 2026-12-23. The orchestrator guidance made "rotate" mean architecture 9.2's rotation.
+
+- 1 (damaged cleared when planned, not stored; urgent save loses the text), 11 (a failed re-read of `current` clears it) — patched, with tests; re-armed in `send` when the `current` write fails, kept in `remember`.
+- 2 (a later forced shift overwrites the copy), 6 (copy in backup 1 as a good slot), 7 (a forced save lost two good backups) — patched by the rotation: one slot, backup 1, recorded as failed; a forced save loses at most the oldest.
+- 3 (an unreadable backup counted as empty) — patched: occupied, not written over.
+- 4 (wording now untrue in `LoadFailed.tsx`, `ImportSave.tsx`, `transfer.test.ts`, epics 7.3, architecture 9.2) — patched; the epic 10 entry is dropped.
+- 5, 8, 9 (tests that could not fail or passed without the behaviour) — rewritten; mutants m4, m12 and m14 of the review are killed, m8 is gone with its no-op change (finding 10, reverted).
+- 12, 13 (architecture "Writes" exception; restating comments) — patched.
+- 14 (deferred entries) — rewritten; lifetime and ranking bundled as one owner decision.
+- 15 — dismissed or deferred as the review said.
