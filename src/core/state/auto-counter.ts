@@ -6,15 +6,13 @@ import type { ContextSource } from './context.ts'
 import { deepFreeze } from './freeze.ts'
 import type { ActiveEvent, Derived, DeriveContext, GameState } from './types.ts'
 
-// The auto-counter (Story 8.5, owner decision OD7): with Not Today, Chippy unlocked it fills a running event's counter by
-// itself, AUTO_COUNTER_RATE * clickValue * counterStrength per second, on top of the player's clicks. It has no switch.
-// It is not a click: no Cash, no bucket, no counted click, so it cannot break Cod Almighty's zero-click rule or a click
-// family. `step` asks it for the progress of each stretch of time and for the time the goal is reached; derive's figures
-// are constant between boundaries and actions, so both are exact.
+// The auto-counter (Story 8.5, owner decision OD7): with Not Today, Chippy unlocked it fills a running event's counter
+// by itself, AUTO_COUNTER_RATE * clickValue * counterStrength per second, on top of the player's clicks. It has no
+// switch. It is not a click: no Cash, no bucket, no counted click, so it cannot break Cod Almighty's zero-click rule or
+// a click family. `step` asks it for the progress of each stretch of time and for the time the goal is reached;
+// derive's figures are constant between boundaries and actions, so both are exact.
 export type AutoCounter = {
-  // The event with `seconds` of progress added, or null when the auto-counter is not running.
   readonly progress: (state: GameState, seconds: number) => ActiveEvent | null
-  // The time the counter reaches its goal if nothing changes first; null when the auto-counter is not running.
   readonly dueAt: (state: GameState) => number | null
 }
 
@@ -28,7 +26,6 @@ export const createAutoCounter = (
 ): AutoCounter => {
   const { AUTO_COUNTER_RATE } = config.balance
 
-  // Counter progress per second, or null when there is none to make.
   const running = (state: GameState): { event: ActiveEvent; derived: Derived; rate: Big } | null => {
     const event = state.activeEvent
     if (event === null || !(AUTO_COUNTER_RATE > 0) || !unlocked(state)) return null

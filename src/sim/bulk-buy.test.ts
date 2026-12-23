@@ -1,5 +1,5 @@
-// Story 8.5 on the shipped config: Fete Worse Than Death carries the `bulk-buy` unlock, so x10, x100 and max open when the
-// region is complete and not before. Core tests may not import src/data, so the shipped list is checked here.
+// Story 8.5 on the shipped config: Fete Worse Than Death carries the `bulk-buy` unlock, so x10, x100 and max open when
+// the region is complete and not before. Core tests may not import src/data, so the shipped list is checked here.
 import { describe, expect, it } from 'vitest'
 import { fromNumber } from '../core/big/index.ts'
 import { GRILL_MASTER_ID, createCore } from '../core/index.ts'

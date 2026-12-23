@@ -26,7 +26,8 @@ const problems = createProblems({ redraw: () => redraw() })
 const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)')
 let settings: ReturnType<typeof createSettingsController> | undefined
 let reducedSetting = () => false
-// The unlock is in the loaded game, which does not exist until boot is done; the settings screen asks for it when it draws.
+// The unlock is in the loaded game, which does not exist until boot is done; the settings screen asks for it when it
+// draws.
 let bulkBuy = () => false
 let stopWatchingBulkBuy = () => {}
 

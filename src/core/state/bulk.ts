@@ -5,13 +5,14 @@ import type { GameConfig } from '../config/index.ts'
 export const BUY_AMOUNTS = [1, 10, 100, 'max'] as const
 export type BuyAmount = (typeof BUY_AMOUNTS)[number]
 
-// How far the exact compares may move the logarithm's estimate. The estimate is within one level of the answer at any size
-// a save can hold; a few steps of slack cover rounding in the Big pow, and a loop that never ends is not worth the risk.
+// How far the exact compares may move the logarithm's estimate. The estimate is within one level of the answer at any
+// size a save can hold; a few steps of slack cover rounding in the Big pow, and a loop that never ends is not worth the
+// risk.
 const CORRECTIONS = 8
 
-// The price of several levels at once (Story 8.5): the next level costs `first` (derive's price) and each one after costs
-// ITEM_COST_GROWTH times the last, so n levels cost first * (g^n - 1) / (g - 1). Level arithmetic, never a loop over the
-// levels, so a purchase of any size costs the same to work out (as the milestone count does).
+// The price of several levels at once (Story 8.5): the next level costs `first` (derive's price) and each one after
+// costs ITEM_COST_GROWTH times the last, so n levels cost first * (g^n - 1) / (g - 1). Level arithmetic, never a loop
+// over the levels, so a purchase of any size costs the same to work out (as the milestone count does).
 export const createBulk = (config: GameConfig) => {
   const g = config.balance.ITEM_COST_GROWTH
   const growth = fromNumber(g)

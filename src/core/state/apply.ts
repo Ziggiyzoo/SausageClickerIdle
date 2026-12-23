@@ -33,14 +33,15 @@ export type Action =
   | { readonly type: 'claimWelcomeBack'; readonly band: string }
   | { readonly type: 'claimBeforeYouGo'; readonly band: string }
 
-// Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy
-// of an item outside the current region's `itemIds`. `notUnlocked` is a buy amount above 1 before bulk-buy is unlocked. `notWon` and `noNext` are Move on's: the
-// location is not won yet, or it is the region's last (D17). A dividend upgrade is `unknown` for a place
-// outside the config or a payload that is not two integers, `notConquered` for a place that pays no
-// dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while income is 0 (an unpriced upgrade).
-// A welcome-back claim is `unknown` for a band that is not one of the four, `noOffer` with no pending record, `claimed`
-// when the offer was taken, and `cooldown` while the shared mini-game cooldown runs. A before-you-go claim is `unknown`
-// for the same bands, `claimed` while a boost already waits for the next absence, and `cooldown` as above.
+// Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy of an item outside
+// the current region's `itemIds`. `notUnlocked` is a buy amount above 1 before bulk-buy is unlocked. `notWon` and
+// `noNext` are Move on's: the location is not won yet, or it is the region's last (D17). A dividend upgrade is
+// `unknown` for a place outside the config or a payload that is not two integers, `notConquered` for a place that pays
+// no dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while income is 0
+// (an unpriced upgrade). A welcome-back claim is `unknown` for a band that is not one of the four, `noOffer` with no
+// pending record, `claimed` when the offer was taken, and `cooldown` while the shared mini-game cooldown runs. A
+// before-you-go claim is `unknown` for the same bands, `claimed` while a boost already waits for the next absence, and
+// `cooldown` as above.
 export type ApplyResult =
   | 'ok'
   | 'insufficient'
@@ -60,8 +61,9 @@ export const MAX_BATCH = 1_000_000
 // Float slack so a token that arrives "exactly" on a boundary is not lost to rounding. It cannot
 // add a click: the shortfall is repaid by the next refill, so the long-run bound is unchanged.
 const TOKEN_EPSILON = 1e-9
-// A bulk purchase may cross a milestone for every few levels, and `max` has no other bound: past this many the outbox
-// holds the newest. The multiplier counts every milestone crossed, since it is level arithmetic; only the notification stops.
+// A bulk purchase may cross a milestone for every few levels, and `max` has no other bound, so at most this many
+// identical notifications are queued. The multiplier counts every milestone crossed, since it is level arithmetic; only
+// the notification stops.
 export const MAX_MILESTONE_EVENTS = 1000
 
 // The runtime has already stepped the core to now (architecture 7.1). Actions that draw from an
@@ -76,7 +78,6 @@ export const createApply = (
   // Runs after every action that changed the state, for the achievements (Story 8.1): an action may move a counter that
   // `winCheck` never sees (a click, a claim), and an unlock lifts income. The core passes its evaluator.
   after: WinCheck = (state) => state,
-  // Whether the state holds the achievement that unlocks x10, x100 and max (Story 8.5).
   bulkBuyUnlocked: (state: GameState) => boolean = () => false,
 ) => {
   const milestones = createMilestones(config)
@@ -109,7 +110,7 @@ export const createApply = (
     const first = derive(state, context()).itemCosts[item]!
     const level =
       item === GRILL_MASTER_ID ? state.grillMaster : Object.hasOwn(state.owned, item) ? state.owned[item]! : 0
-    // A level a save cannot hold is not bought.
+    // A save holds a level as a safe integer (security.md input integrity), so none past it is bought.
     const room = Number.MAX_SAFE_INTEGER - level
     if (room < (wanted === 'max' ? 1 : wanted)) return { state, result: 'capped' }
     const count = wanted === 'max' ? bulk.affordable(first, state.cash, room) : wanted
