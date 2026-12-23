@@ -271,7 +271,7 @@ Generated regions, achievement family thresholds and twist combinations are pure
 ### 6.7 Achievements (Story 8.1, `core/achievements`)
 
 **As built.** `data/achievements.ts` lists achievements: `{ id, name, condition, unlock? }`. A condition is `{ kind: 'counter', counter, threshold }` (the counter is one of `clicks`, `eventsCountered`, `customersServed`, `locationsConquered`, `cashEarned`, `sharesEarned`, `highestIncomePerSecond`; true at or above the threshold) or `{ kind: 'event', event, id? }` (true when the action or boundary raised a core event of that type, and for `eventStart` and `eventCountered` of that rival event id). `unlock` is `bulk-buy` or `auto-counter`, read through `core.achievements.unlocked(state, feature)` (Story 8.5). Ids are unique and the list may be empty: Story 8.1 ships it empty, Story 8.2 fills it.
-- **Evaluation.** `evaluate` runs after every action that changed the state (`apply`), after each boundary and once more at the end of every `step` call (a Cash total moves with time), after an offline settle and on a load. It first raises `highestIncome` to the current `incomeBeforeEvents`, then unlocks each achievement whose condition holds, once: the id is appended to `state.achievements` (unlock order), `achievementUnlocked { at, id }` is raised (the unused `achievement` type is gone) and the revision bumps. An unlock lifts income, so the core runs the win check between rounds until nothing more unlocks; an offline settle does not run it (A-1), so a win an offline unlock makes possible is recorded at the next boundary or action. An unlock is dated at the end of the step or action that found it, late by at most one step.
+- **Evaluation.** `evaluate` runs after every action that changed the state (`apply`), after each boundary and once more at the end of every `step` call (a Cash total moves with time), after an offline settle and on a load. It first raises `highestIncome` to the current `incomeBeforeEvents` (not in an offline settle), then unlocks each achievement whose condition holds, once: the id is appended to `state.achievements` (unlock order), `achievementUnlocked { at, id }` is raised (the unused `achievement` type is gone) and the revision bumps. An unlock lifts income, so the core runs the win check between rounds until nothing more unlocks; an offline settle does not run it (A-1), so a win an offline unlock makes possible is recorded at the next boundary or action. An unlock is dated at the end of the step or action that found it, late by at most one step.
 - **Bonus.** `derive` multiplies location income by `1 + n * ACHIEVEMENT_BONUS` (`Derived.achievementMultiplier`), once, beside the Franchise Handbook. Dividends are a share of that income, the click's income share follows it and the click's flat part does not; an offline settle credits from derived income, so it follows too. Shares are not scaled.
 - **Counters.** New state: `customersServed` (Epic 9 raises it), `cashEarned` (income, counted clicks, the offline credit and the welcome-back x2; not the starting Cash, the Float in the Till gift or a debug grant) and `highestIncome`. Locations conquered is `conquered.length`; Shares earned is `sharesEarned`. An offline settle advances the Cash and Shares totals and nothing click-based or `highestIncome`. Move on keeps all of it. Big sums may dip one ulp, so a "never decreases" rule allows a relative 1e-12 (OD6).
 - **Payload.** `SCHEMA_VERSION` 2 adds `achievements`, `cashEarned`, `highestIncome` and `customersServed`; `migrations[1]` sets `[]`, `0`, `0` and `0` (a v1 save has no history to count, and the load's evaluation lifts `highestIncome` to the saved state's income); the reader refuses an id the config lacks or lists twice.
@@ -615,7 +615,7 @@ Built in Story 3.2 as `reportVersion` 2, bumped to 3 by the Epic 4 post-epic fix
 
 ```jsonc
 {
-  "reportVersion": 7,
+  "reportVersion": 8,
   "meta": { "gameVersion", "configHash", "node", "seed", "profile", "phase", "maxSimDays": 14, "phaseExit": false },
   "stages": [ { "kind": "firstPurchase|incomeCurve|location|region|dividend|moveOn|milestone1000", "id": "1.2",
                 "reachedAtSec": 812.4, "durationSec": 400.1, "ratioToPrevious": null, "value": 0.23 } ],
@@ -628,7 +628,10 @@ Built in Story 3.2 as `reportVersion` 2, bumped to 3 by the Epic 4 post-epic fix
                          "counterSeconds": { "mean": 14.2, "max": 31.5,
                                              "byId": { "rain-shower": { "count": 6, "mean": 11.8, "max": 15.5 } } } },
              "conquered": [ { "region": 0, "location": 0, "peakShare": 0.97, "secondsHeld": 600, "dominance": 0.8,
-                              "startDividendPct": 0.052, "dominanceBonus": 0.4 } ] },
+                              "startDividendPct": 0.052, "dominanceBonus": 0.4 } ],
+             "achievements": { "unlocked": 0, "total": 0, "ids": [],
+                               "counters": { "clicks": 0, "eventsCountered": 0, "customersServed": 0, "locationsConquered": 0,
+                                             "cashEarned": "0e0", "sharesEarned": "0e0", "highestIncomePerSecond": "0e0" } } },
   "targets": [ { "id": "first-location-win", "description", "type": "range", "unit": "s",
                  "status": "pass|fail|not-yet-available",
                  "nominal": { "min": 300, "max": 900 }, "effective": { "min": 270, "max": 990 },

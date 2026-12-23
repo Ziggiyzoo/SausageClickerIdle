@@ -1425,4 +1425,12 @@ Recorded 2026-12-16, from the owner.
   summary: A v1 save has no history of Cash earned, so `migrations[1]` starts `cashEarned` at 0 and the Cash-total family counts from the upgrade. If the owner wants earlier play credited, the step could estimate it from the saved state (it cannot be exact).
   evidence: Owner-to-confirm reading in the Story 8.1 spec (Design Notes); no v1 save has been released to players.
   owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: Locations conquered is read as `conquered.length`. A Phase 2 dimension reset that clears `conquered` would lower the counter, so the dimension-prestige story must keep a monotonic count (a payload field with its own schema bump) before it clears the list.
+  evidence: Story 8.1 build review (Blind Hunter); no reset of `conquered` exists in Phase 1, and Move on only appends.
+  owner: P2-E2 (dimension prestige)
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
+  summary: `evaluate` filters the whole achievement list and event conditions scan the outbox on every action, boundary and step end. Generated families (Story 8.4) must keep one cursor per family (the next threshold), not one list entry per threshold, or the cost grows without bound.
+  evidence: Story 8.1 build review (Blind Hunter); the shipped list is empty, so nothing measures it yet.
+  owner: story 8.4
 

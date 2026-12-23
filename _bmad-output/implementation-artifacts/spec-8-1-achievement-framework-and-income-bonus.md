@@ -48,13 +48,13 @@ context: []
 
 ## Code Map
 
-- `src/core/achievements/` (new): `createAchievements(config, derive, context)` returns `evaluate(state, ctx)` (tracks `highestIncome`, unlocks, emits, bumps revision; same object when nothing changed), `bonus(count)`, `unlocked(state, feature)`; `COUNTER_NAMES` and readers.
-- `src/core/config/schema.ts`, `fixture.ts`, `index.ts`: `achievements` list, duplicate-id check, event-id rule; `tinyConfig` gets `[]`. `src/data/achievements.ts` (empty list, comment) and `src/data/index.ts`.
+- `src/core/achievements/achievements.ts` (new): `createAchievements(config, derive)` returns `evaluate(state, ctx, trackIncome)` (raises `highestIncome` unless offline, unlocks, emits, bumps revision; same object when nothing changed) and `unlocked(state, feature)`; the counter readers sit in it.
+- `src/core/config/schema.ts`, `fixture.ts`, `index.ts`: `achievements` list (id at most 64 characters), duplicate-id check, event-id rule, `COUNTER_NAMES`, `ACHIEVEMENT_EVENT_TYPES`; `tinyConfig` gets `[]`. `src/data/achievements.ts` (empty list, comment) and `src/data/index.ts`.
 - `src/core/state/types.ts`, `state.ts`: new fields, `achievementUnlocked` event (the unused `achievement` type removed), `serializeState`. `derive.ts`: `achievementMultiplier` in `Derived`, memo key.
-- `src/core/state/apply.ts` (wrapper `after`, `cashEarned` in click and welcome-back claim), `step.ts` (`cashEarned`, check after boundaries and at the end), `offline/settle.ts` (`cashEarned`, evaluate without win), `index.ts` (`check` = win then achievements, until stable; `checkWin` runs it; `finish` on load).
+- `src/core/state/apply.ts` (wrapper `after`, `cashEarned` in click and welcome-back claim), `step.ts` (`cashEarned`, `after` at the end), `offline/settle.ts` (`cashEarned`, evaluate without win or income tracking), `index.ts` (`check` = win then achievements, until stable; `checkWin` runs it; `finish` on load).
 - `src/core/save/payload.ts` (v2 reader, id rules), `migrations/index.ts` plus `v1.schema.ts` (strict v1 input) and `migrations[1]`; `SCHEMA_VERSION` 2.
-- `src/sim/recorder.ts`, `run.ts`, `report.ts`: `stats.achievements`, `REPORT_VERSION` 8, Markdown section; `compare.ts` unlocked row; `findFault` finite checks; `save-fixture.ts` allows the empty shipped list. `tests/fixtures/saves/v2.json`, `tests/fixtures/reports/phase1.json`.
-- Docs: architecture 6.6 and 9.1, `testing.md` (report version), epics.md 8.1 as built, `deferred-work.md` (owner 8.1 entries).
+- `src/sim/run.ts`, `types.ts`, `report.ts`: `stats.achievements`, `REPORT_VERSION` 8, Markdown section; `findFault` finite checks. `tests/fixtures/saves/v2.json`, `tests/fixtures/reports/phase1.json`. `recorder.ts`, `compare.ts` and `save-fixture.ts` are unchanged (a compare row is deferred to Story 8.2).
+- Docs: architecture 6.7 and 9.1, 13.5, `testing.md` (report version), epics.md 8.1 as built, `deferred-work.md` (owner 8.1 entries).
 - Reuse: `winCheck` pattern, `bumpRevision`, `emit`. Not changed: targets, `balance.ts`, workflows.
 
 ## Tasks & Acceptance
@@ -79,6 +79,32 @@ context: []
 ## Spec Change Log
 
 ## Review Triage Log
+
+**Build's own review (bmad-build step 4, 2026-12-23).** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. The Acceptance Auditor is not a layer of bmad-build's review; the acceptance mapping was checked by hand (each of the nine epics.md blocks has a test, listed in the PR). The independent `bmad-code-review` pass (four layers, with the Auditor's verdict) is recorded below when it has run: _not yet run_.
+
+| # | Layer | Finding | Verdict, disposition |
+|---|-------|---------|---------|
+| 1 | Blind | Spec Code Map names `bonus(count)`, `recorder.ts`, `compare.ts`, `save-fixture.ts` and "6.6" that the diff does not have | low, patched: Code Map rewritten to the real files |
+| 2 | Blind | `v2.json` and `phase1.json` not in the diff | false: the reviewer's diff excluded the two generated JSON files on purpose (I left them out to keep it small); both are committed |
+| 3 | Blind, Edge | An offline settle that unlocks raises `highestIncome`, against the rule that a settle does not advance it | medium, patched: `evaluate(..., trackIncome)` is false offline; test `an offline settle leaves highestIncome behind` |
+| 4 | Blind | Test title promises Move on and a rival event it does not run | low, patched: title says what the test does; Move on keeps counters is the AC4 test |
+| 5 | Blind | `cashEarned` exclusions (Float gift) and multi-click trains untested | medium, patched: test compares the train's paid and counted Cash and shows Move on's Float is not counted |
+| 6 | Blind | `locationsConquered` is `conquered.length`, which a Phase 2 reset may clear | low now, deferred (owner P2-E2): no reset exists in Phase 1 |
+| 7 | Blind | Evaluation scans the whole list and outbox; generated families never run out | low now, deferred (owner story 8.4) |
+| 8 | Blind | Event-type list hand-copied from the `GameEvent` union and too wide | low, patched: a test pins the list to the union's type names; trimming it is left (8.2 to 8.5 may use any) |
+| 9 | Blind, Edge | Reader caps an achievement id at 64 characters, the config does not | medium, patched: config caps at 64; test round-trips a 64-character id and refuses 65 |
+| 10 | Blind | Acceptance mapping and review logs missing | patched: mapping in the PR, this log filled |
+| 11 | Blind, Gap | Event conditions untested through `step` | medium, patched: test `eventStart` through a step, dated at the boundary (mutation: passing `winCheck` to `createStep` now fails it) |
+| 12 | Blind | A duplicate assertion test at the end of the save tests | low, patched: removed |
+| 13 | Blind | Architecture report example still shows version 7; `highestIncome` vs `highestIncomePerSecond` | low, patched: example is version 8 with `achievements`; the field name is the state's, the counter name is the config's (architecture 6.7 says so) |
+| 14 | Edge | A step that stops at `MAX_BOUNDARIES_PER_STEP` returns without the end-of-call evaluation | low, rejected: each boundary already runs the check, the carried `pending` is stepped by the next call, and a guard adds a branch for a delay of one call |
+| 15 | Edge | One long step crossing a Cash threshold early gives the bonus late, so Cash depends on the slicing | low, rejected: documented as owner-to-confirm (unlock dated at the end of the step, at most one step late); the runtime steps in ticks and the harness in bounded hops |
+| 16 | Edge | `pending` still set when the end-of-call evaluation runs | false: neither the evaluator nor the win check reads `pending`, and it is reset in the same return |
+| 17 | Gap | Unlock, win and next unlock chain in `settleAchievements` unverified (single-round mutant passes) | medium, patched: two-achievement chain test (the mutant now fails) |
+| 18 | Gap | `core.achievements.unlocked` untested | low, patched: test |
+| 19 | Gap | Spec lists files not changed; literal `2` in two save tests | low, patched (as 1); the literal pins are intended |
+
+**Independent review (`bmad-code-review`):** pending; the PR review agent records its layers, the Auditor's verdict and every finding here.
 
 ## Design Notes
 
