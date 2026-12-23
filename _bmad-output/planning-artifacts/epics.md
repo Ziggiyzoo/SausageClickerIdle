@@ -1780,7 +1780,7 @@ So that the game stays legible at any scale.
 
 **Given** the Logarithmic format
 **When** I format a value
-**Then** the output is `e` followed by the base-10 log to two decimals (for example `e45.09`)
+**Then** the output is `e` followed by the base-10 log to two decimals (for example `e45.08`)
 
 **Given** boundary values (0, below 1000, 1e3, 1e6, the centillion boundary, the `zz` to `Aa` boundary, the largest `Zz`, and above)
 **When** each is formatted
@@ -1831,7 +1831,7 @@ So that the game fits how I play and I can report problems.
 
 A player earns permanent bonuses and QoL unlocks, including bulk-buy and the rival-event auto-counter. Serves G1 and G2. Carries NFR9 and NFR10.
 
-**Definition of done (every story in this epic):** the Epic 1 gates, and a passing harness run (`make integration`) for every story marked ⚖. Achievement thresholds are config keys.
+**Definition of done (every story in this epic):** the Epic 1 gates, and a passing harness run (`make integration`) for every story marked ⚖. Achievement thresholds are config keys. A story that changes the payload states its `SCHEMA_VERSION` decision (AGENTS.md).
 
 ### Story 8.1: Achievement framework and income bonus ⚖
 
@@ -1864,9 +1864,16 @@ So that milestones leave a lasting mark.
 **Then** they persist
 **And** offline settles advance the Cash and Shares totals (Story 6.1) but not click-based ones
 
+**Given** the achievements and counters this story adds to the payload
+**When** the PR is opened
+**Then** `SCHEMA_VERSION` goes 1 -> 2, `migrations[1]` turns a v1 payload into v2 with each new field's default set in the step (no achievement unlocked; each counter's starting value stated in the spec), and `tests/fixtures/saves/v2.json` is committed beside the unchanged `v1.json` (architecture 9.3)
+**And** a v1 save loads, migrates and plays a minute
+
 **Given** the harness
 **When** it runs
 **Then** achievement counts appear in the report and the run passes all targets
+
+**Owner decisions, 2026-12-23 (pre-Epic-8 triage, all recommended):** every Epic 8 story that changes the payload bumps `SCHEMA_VERSION` again (v2, v3, ...) with its own migration step and fixture. The unused `achievement` `GameEvent` type is renamed `achievementUnlocked` and given an `id`. Event payloads on `buy` and `milestone` are not added now: the story that consumes them adds them (`deferred-work.md`, the `buy` and `milestone` event entries, `owner: owner decision`).
 
 ### Story 8.2: Core hand-made achievements ⚖
 
@@ -2050,6 +2057,8 @@ So that active play has something extra to notice.
 **Given** the harness `idle` profile
 **When** it runs
 **Then** customers are ignored and the run passes
+
+**Carries from the Epic 4 retro (owner-approved 2026-12-23; not an acceptance criterion):** a same-instant burst of customer and event boundaries above `MAX_BOUNDARIES_PER_STEP` fires each boundary once and carries the rest to the next step, with a test of a burst above the cap at the call's start instant. `core.step` (`src/core/state/step.ts`) throws a `StateError` when a whole cap fires and `current.time` equals `state.time`, so the story also decides whether that guard needs a same-head check (Epic 4 retro F11 left it open). Only the Epic 9 half of item 32 is carried here; the Epic 6 half is retired with Epic 6. Source: Epic 4 retro item 32.
 
 ### Story 9.2: Free customer rewards ⚖
 
@@ -2278,6 +2287,8 @@ So that I can see where I stand at a glance.
 
 **Carries from the Epic 1 retro (proposed, for the owner to confirm; not an acceptance criterion):** the runtime has no route for a fatal error yet. Decide, with tests, how a failed step reaches the UI (the loop halts and events queued by the earlier ticks of that step are never delivered), what the player sees when boot fails (today `src/app/main.ts` leaves a blank page), and where subscriber and `onEvents` listener errors go (`main.ts` passes `console.error` as `reportError`, so they are effectively silent). Source: `_bmad-output/implementation-artifacts/deferred-work.md`, Story 1.7.
 
+**Also carries (owner-requested 2026-12-23):** the `deferred-work.md` entries with `owner: story 10.1`, cited by summary text (`grep -n 'owner: story 10.1'`): a render error while the runtime and autosave keep running; a boot failure before mount that leaves a blank page; an import into a runtime that has halted; swallowed errors in `prepareImport`, `onFile` and `exportProps.attempt`; and the unchecked `reportError` wiring in `src/app/main.ts`. Source: Epic 7 retro item 64.
+
 ### Story 10.2: Play screen, share bar and rival events
 
 As a player,
@@ -2435,6 +2446,8 @@ So that the UI is verified in a real browser.
 **When** it is opened
 **Then** it notes that the existing `ci.yaml` already installs Chromium for Playwright, so no workflow change is needed
 
+**Carries from the pre-Epic-8 triage (owner-approved 2026-12-23; not an acceptance criterion):** the `deferred-work.md` entries with `owner: story 10.6`, cited by summary text: add `@axe-core/playwright` and run axe-core on the debug panel and the app (a new dependency, which the story says in its PR); and the manual screen-reader pass left over from the Story 3.3 review.
+
 ### Story 10.7: Performance and bundle gates
 
 As the owner,
@@ -2487,6 +2500,8 @@ So that I know whether the loop is fun before Phase 2 starts.
 **Given** behaviour changed during the phase
 **When** this story is done
 **Then** the GDD, architecture and epic files are updated in the same PR
+
+**Carries from the pre-Epic-8 triage (owner-approved 2026-12-23; not an acceptance criterion):** the `deferred-work.md` entries with `owner: story 10.8`, cited by summary text: revisit the Float in the Till design (one level wins the next location on arrival) in the playthrough; and judge the pacing of the `mixed` offline profile (it finishes region 1 well ahead of `active`).
 
 **Given** `make integration` on seeds 1 to 5
 **When** it runs at exit

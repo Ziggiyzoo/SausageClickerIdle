@@ -70,6 +70,19 @@ conversation, before implementation starts. Do not invent requirements; ask.
   the PR, never folded in.
 - When code changes behaviour, update the PRD, architecture or story file in
   the same PR.
+- A story or fix that changes what a save holds (a payload field added, removed,
+  renamed or re-typed) or what a saved value may be (a lowered cap or `maxLevel`, a
+  raised cost or growth, a changed band fraction, a location added after a region's
+  last) states in its spec and PR whether `SCHEMA_VERSION` bumps, and why. A bump
+  ships in the same PR: the migration step in `src/core/save/migrations/` (each new
+  field's default set in the step, never at the read site) and the new version's
+  fixture from `npm run fixture:save`. The fixture of a released version is never
+  regenerated. Architecture 9.3 has the details.
+- Every story spec's Review Triage Log records both reviews: the build's own and the
+  independent `bmad-code-review` pass. For each, it names the reviewer layers that
+  ran (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor, with the
+  Auditor's verdict) and lists every finding with its disposition, not only counts. A
+  review that ran solo says so.
 - Only the owner merges to `main`. **Enforced**: PR, owner approval and passing
   `test` and `integration` checks required; re-approval after any new push.
 - Do not change `.github/workflows/`. **Enforced**: the agent's GitHub App

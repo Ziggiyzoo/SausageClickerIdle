@@ -307,14 +307,14 @@ Two trees with no overlap.
 ### Automation Systems
 
 - Items generate Cash without input. Rival events and customers need the player online and reward but never demand attention.
-- **Offline:** 50% of normal income for up to 8 hours (`OFFLINE_RATE = 0.5`, `OFFLINE_CAP_HOURS = 8`, placeholder). The rival keeps growing on its curve while you are away, at 10% of normal speed for the whole absence (`RIVAL_OFFLINE_RATE = 0.1`), so your share can only fall and no location is won offline. An open tab, focused or not, is not away and earns at full rate; customers and rival events pause while it is hidden. No customers or rival events offline. If the device clock has gone backwards, offline time counts as zero.
+- **Offline:** 50% of normal income for up to 8 hours (`OFFLINE_RATE = 0.5`, `OFFLINE_CAP_HOURS = 8`, placeholder). The rival keeps growing on its curve while you are away, at 10% of normal speed for the whole absence (`RIVAL_OFFLINE_RATE = 0.1`), so your share can only fall and no location is won offline. The 8 hour ceiling and the "never out-earn playing" rule cover passive absence income only; the welcome-back x2 claim is a separate, active reward outside them (owner decision 2026-12-23). An open tab, focused or not, is not away and earns at full rate; customers and rival events pause while it is hidden. No customers or rival events offline. If the device clock has gone backwards, offline time counts as zero.
 - On return, a "welcome back" summary offers a one-time x2 on the offline earnings (pays Cash) through an ad or a mini-game (mini-game cooldown applies).
 
 | Offline route | Effect (pays none: rate and cap changes) | Lasts until | Cost currency |
 |---|---|---|---|
 | Permanent tree | Raises rate and cap (main route) | Forever | Dimension currency |
 | Night Shift purchase | Expensive extra rate and cap levels, priced as hours of current income | Dimension reset | Cash |
-| Before-you-go boost | Next absence only: cap +4 h, rate +25% (placeholder; additive on the rate, scaled by D18; a brief absence below the welcome-back minimum does not use it, and Move on keeps it: both Story 6.4 readings, owner-accepted 2026-12-22) | Next return | Ad or mini-game (cooldown applies) |
+| Before-you-go boost | Next absence only: cap +4 h, rate +25% (placeholder; additive on the rate, scaled by D18; a brief absence below the welcome-back minimum does not use it, and Move on keeps it: both Story 6.4 readings, owner-accepted 2026-12-22; a tab hidden for 120 s or less (`BACKGROUND_MAX_GAP_SECONDS`) is played live, so it neither uses nor clears the boost: owner-accepted 2026-12-23) | Next return | Ad or mini-game (cooldown applies) |
 | Real-money boost | Permanent offline boost; survives dimension resets | Forever | £, mobile only (Phase 4) |
 
 *Traceability: seed §3.3, §6.*
@@ -350,7 +350,7 @@ Beyond the hand-made list, combinations of two twists are generated. Challenge r
 - **Big numbers** require a big-number library (architecture decision). All number formats are a player setting:
   1. **Named (default):** million, billion, up to centillion, then `aa` to `zz`, then `Aa` to `Zz`, then scientific.
   2. **Scientific:** for example 1.23e45.
-  3. **Logarithmic:** for example e45.09.
+  3. **Logarithmic:** for example e45.08.
 - **Balance targets (placeholder; finalised at test-design with the owner):**
   - first location win 5 to 15 min (active profile);
   - first region complete 1 to 3 h;

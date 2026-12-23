@@ -76,6 +76,18 @@ The `scenario` unit test (`src/sim/scenario.test.ts`) runs a three-location mini
 
 Seeds drive the `events` stream, so seeds 1 to 5 give different reports (they differ in the rival events that start, and so in the exact times and income), and each seed is deterministic: the same seed twice is identical, which the CLI's self-check and a `run.test.ts` test assert. The golden test re-runs all five seeds of each profile, and a second test asserts that a profile's five seeds give five distinct sequences. CI runs seeds 1 to 5 (owner decision recorded in the Epic 3 retro, open question 3: seeds now drive the `events` stream, so they are no longer inert).
 
+## Test-time budget
+
+A soft budget, reported and not gated (owner decision 2026-12-23), measured locally:
+
+| Command | Budget |
+|---|---|
+| `make lint unit` | 120 s |
+| `npm run test:e2e` | 90 s |
+| `make integration` | 120 s |
+
+A PR that goes over a budget names its ten slowest test files (`npx vitest run --reporter=verbose`, sorted by duration, or the Playwright list reporter), and either shrinks the new test or records an exception the owner has approved. Nothing in CI fails on the budget.
+
 ## Databases in CI
 
 - Service containers, created fresh per job and destroyed afterwards. Products with no database have none.
