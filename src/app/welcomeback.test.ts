@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { toNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import type { GameState, OfflineSummary } from '../core/index.ts'
+import { ConfigError } from '../core/config/error.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
 import { createRuntime } from '../runtime/index.ts'
@@ -45,18 +46,9 @@ describe('the welcome-back record in the runtime snapshot (AC 1)', () => {
     expect(state(runtime).welcomeBack?.summary).toBe(offered[0])
   })
 
-  it('is absent for an absence the cap clipped to less than the minimum, though the settle ran', () => {
-    const platform = createMemoryPlatform()
-    platform.clock.setWall(T0)
-    const clipped = createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0.01 } })
-    const runtime = createRuntime({ core: clipped, platform, seed: 1, state: earning(), reportError: vi.fn() })
-    runtime.start()
-    const before = state(runtime).arrivedAt
-    platform.clock.advance((BACKGROUND_MAX_GAP_SECONDS + 1) * SECOND)
-    platform.frames.tick(platform.clock.monotonicNow())
-    // The rival's clock moved, so the settle ran; the 36 credited seconds are under the minimum.
-    expect(state(runtime).arrivedAt).toBeLessThan(before)
-    expect(state(runtime).welcomeBack).toBeNull()
+  it('cannot be set up with a cap that clips every absence under the minimum', () => {
+    // Owner decision Q8 (2026-12-23): the schema refuses a 36 s cap under the 60 s minimum (config.test.ts).
+    expect(() => createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0.01 } })).toThrow(ConfigError)
   })
 })
 

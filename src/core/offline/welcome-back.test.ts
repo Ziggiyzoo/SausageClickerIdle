@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ZERO, add, eq, fromNumber, gt, mul, toNumber } from '../big/index.ts'
+import { ConfigError } from '../config/error.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { createCore } from '../index.ts'
 import type { GameState } from '../index.ts'
@@ -56,9 +57,9 @@ describe('the pending welcome-back record (Story 6.3)', () => {
     expect(second.state.welcomeBack).toBe(first.welcomeBack)
   })
 
-  it('counts the credited seconds, not the absence, when the cap clips it', () => {
-    const capped = createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0 } })
-    expect(capped.settleOffline(playing(), 7200).state.welcomeBack).toBeNull()
+  it('cannot be configured to clip every absence under the minimum: a cap of 0 is refused', () => {
+    // Owner decision Q8 (2026-12-23): the schema now refuses it, where the settle once judged the credited seconds.
+    expect(() => createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0 } })).toThrow(ConfigError)
   })
 
   it('leaves an older pending record alone when a later absence is too short to offer one', () => {

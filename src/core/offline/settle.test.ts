@@ -301,7 +301,7 @@ describe('settleOffline timed effects (Story 6.1)', () => {
   })
 
   it('limits the segment to the credited seconds when the cap bites', () => {
-    const tuned = createCore(applyOverrides(config, { OFFLINE_CAP_HOURS: 0.01 }))
+    const tuned = createCore(applyOverrides(config, { OFFLINE_CAP_HOURS: 0.01, WELCOME_BACK_MIN_SECONDS: 0 }))
     const s0 = deepFreeze({ ...tuned.initialState(7), time: 400, owned: { 'bun-tray': 50 } })
     const s = withEvent(s0, yoursEvent({ endsAt: 480, multiplier: 0.5 }))
     const base = toNumber(tuned.derive(s0, ctx).incomePerSecond)
@@ -526,16 +526,15 @@ describe('settleOffline equivalence beyond the plain run (Story 6.1 deferral)', 
     expect(state.arrivedAt).toBeCloseTo(s.arrivedAt - RIVAL_OFFLINE_RATE * 3000, 9)
   })
 
-  it('credits nothing under a zero cap, and still moves the rival by the whole absence', () => {
-    const none = createCore(applyOverrides(config, { OFFLINE_CAP_HOURS: 0 }))
-    const s = deepFreeze({ ...none.initialState(7), time: 400, owned: { 'bun-tray': 50 } })
-    const { state, summary } = none.settleOffline(s, 5000)
-    expect(summary.creditedSeconds).toBe(0)
+  it('credits only the capped seconds, and still moves the rival by the whole absence', () => {
+    // A cap of 0 can no longer be configured (it sits at or below WELCOME_BACK_MIN_SECONDS; config.test.ts), so the
+    // tightest cap is a single second.
+    const tight = createCore(applyOverrides(config, { OFFLINE_CAP_HOURS: 1 / 3600, WELCOME_BACK_MIN_SECONDS: 0 }))
+    const s = deepFreeze({ ...tight.initialState(7), time: 400, owned: { 'bun-tray': 50 } })
+    const { state, summary } = tight.settleOffline(s, 5000)
+    expect(summary.creditedSeconds).toBeCloseTo(1, 9)
     expect(summary.capped).toBe(true)
-    expect(state.cash).toEqual(s.cash)
-    expect(state.shares).toEqual(s.shares)
     expect(state.arrivedAt).toBeCloseTo(s.arrivedAt - RIVAL_OFFLINE_RATE * 5000, 9)
-    expect(state.welcomeBack).toBeNull()
   })
 
   it('moves a win back by the credited seconds, not the whole absence, once the cap bites', () => {
