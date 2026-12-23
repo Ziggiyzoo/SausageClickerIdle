@@ -78,7 +78,7 @@
   owner: story 7.6
   resolved: `createSettingsStore` (`src/app/settings.ts`) holds the stored `numberFormat` (type `NumberFormat` from `src/ui/format`, default `'named'`) and its `format(value)` passes `{ numberFormat }` to `ui/format` `format`; the settings screen's examples use the same function. Tests "passes the stored number format to format, and Named by default" in `src/app/settings.test.ts` and "carry the stored values, the relaxed multiplier and one example per format" in `src/app/settings-controller.test.ts`. No screen prints a `Big` yet, so Epic 10 screens call `settings.format` (entry below, `owner: epic 10`). (Story 7.6, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
-  summary: The formatter is not used by any screen yet (the shell prints no `Big`). Every cost, income, Cash and Shares figure in the Epic 10 screens must go through `format`, and its a11y text (a screen reader reads `1.23e45` and `e45.09` letter by letter) is worth a check in the Epic 10 screen-reader pass.
+  summary: The formatter is not used by any screen yet (the shell prints no `Big`). Every cost, income, Cash and Shares figure in the Epic 10 screens must go through `format`, and its a11y text (a screen reader reads `1.23e45` and `e45.08` letter by letter) is worth a check in the Epic 10 screen-reader pass.
   evidence: Story 7.5 scope; epics.md Story 10.2 already says "costs and levels formatted by Story 7.5".
   owner: epic 10
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
@@ -639,7 +639,7 @@ Recorded 2026-12-16, from the owner.
   summary: A floor for `HARNESS_MAX_JUMP`, or a wall-clock budget for a run, and a floor for `ITEM_COST_GROWTH` near 1 (bundle-cost precision).
   evidence: A tiny `HARNESS_MAX_JUMP` or a huge horizon now ends in a decision-limit fault (exit 3) rather than hanging, but the limit is in decisions, not seconds. Decide the floors with Story 3.4 when CI sets a time budget.
   owner: owner decision
-  decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T3: no floor. The decision-limit fault (exit 3) is the guard and CI runs in about 2 s. Keeps the code.
+  decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T3: no floor for `HARNESS_MAX_JUMP`, and none for `ITEM_COST_GROWTH` (the same reasoning). The decision-limit fault (exit 3) is the guard and CI runs in about 2 s. Keeps the code.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: Producers for the location, region, dividend and move-on stages, and a real three-location scenario.
   evidence: Their targets are `not-yet-available` and fail only a `--phase-exit` run; Epics 4 and 5 add the producers. Epic 2 retro item 14: income-curve passes now; Bun and Second Griddle compounding (click value x2.68 at level 1000) is for the owner to judge.
@@ -672,6 +672,7 @@ Recorded 2026-12-16, from the owner.
   evidence: The accessibility standard names axe-core in CI but it is not a dependency; adding one needs the owner's approval.
   owner: story 10.6
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T4: yes, add `@axe-core/playwright` (named in Story 10.6, AR14 and NFR4; `docs/standards/accessibility-web.md` "Machine-checkable"). Story 10.6 adds the dependency and says so in its PR.
+  re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T4: from owner decision to story 10.6, which adds the dependency.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: `skip` bumps `revision` twice (marking, then the step).
   evidence: Harmless; revision only needs to change.
@@ -694,6 +695,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Do it in the story that adopts the file (review item 4).
   owner: unassigned
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T6: deferred until a host is chosen (seed section 5 leaves hosting to the user; architecture V3, AR16). Re-owned from owner decision to unassigned until then. Keeps the code.
+  re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T6: from owner decision to unassigned until a host is chosen.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: `_headers` extras: Permissions-Policy, upgrade-insecure-requests, HSTS preload, CSP reporting, tighter Referrer-Policy regex.
   evidence: Owner decision: all stay deferred until the host is chosen (review item 5).
@@ -716,12 +718,14 @@ Recorded 2026-12-16, from the owner.
   evidence: A runtime check, an `includeSubDomains` assertion and a check that the headers are indented under `/*` stay deferred with the host decision. Review of the PR 36 fix round.
   owner: unassigned
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T7: deferred until a host is chosen, as the entry above (and A2). Re-owned from owner decision to unassigned until then. Keeps the code.
+  re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T7: from owner decision to unassigned until a host is chosen.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Review of PR 35, deferred. (a) `check-release-bundle.mjs` registers signal handlers that cannot run during `spawnSync`; use async spawn so an interrupted run cleans its temp folder. (b) On Windows a temp path with spaces is unquoted in `--outDir` under `shell: true`. (c) `mountDebugPanel` returns early on hot reload and keeps the old runtime. (d) Manual accessibility pass: status re-announcement, 44 px radio targets vertical only, radio `checked` without `onChange`, contrast. (e) Tests: parser edge cases (`1e999`, `1e-3`, `5.`, `+5`), the grantCash "too large" path, the no-argument script path. (f) `debugUsed` is lost on reload until Story 7.1 (owner accepted).
   evidence: (a) and (b) matter only for an interrupted run or a Windows path with spaces; the handler comment now says so. (c) is dev-only. (d) needs a human with a screen reader; axe-core remains the open owner question. (e) low risk, covered indirectly. Also: `MAX_DEBUG_SKIP_SECONDS` must be re-checked against `MAX_PENDING_PASSES` when Epic 4 adds recurring boundaries.
   owner: story 10.6
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T8: accept (a), (b), (c) and (e) as dev-only or low risk; (f) was fixed by Story 7.1; (d), the manual screen-reader pass, folds into the axe-core work of Story 10.6 (T4), which now owns the entry.
+  re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T8: from owner decision to story 10.6 (the manual screen-reader pass).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-2-targets-stall-detection-and-the-compare-command.md`
   summary: Review of PR 34, deferred by owner decision. (a) An exit run can pass with `stall-ratio` unmeasurable (fewer than two comparable stages). (b) No test pins the stage shape a future producer must emit.
@@ -964,8 +968,9 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md` (action items 2 and 4)
   summary: Fish Friday rush costs the `active` player nothing measurable. Its rival boost only matters when a purchase that would cross `WIN_THRESHOLD` falls inside the 30 s event, so region 1 time is identical to three decimals for a multiplier of 1.5, 2.5, 5, 20 and 100 on seeds 1 to 5, in `active` and in `idle`.
   evidence: Measured in the Epic 4 decisions fix. Not redesigned there (owner, 2026-12-21). It also skews the cost of events by seed: a seed that draws more Fish Friday events costs less. Rethink the event (for example a direct share or income effect) before later balance work.
-  owner: owner decision
+  owner: phase 2
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T9: accept for Phase 1: the owner kept the event unredesigned on 2026-12-21 and the D29 band is met by the two income events (GDD Events). Revisit at Phase 2 balance. Keeps the code.
+  re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T9: from owner decision to phase 2, revisited at Phase 2 balance.
 - source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md` (action item 2)
   summary: Record of the owner decision of 2026-12-21: events cost the `active` player 0.5 to 1.5% of region 1 time. `EVENT_INTERVAL` 120 with the multipliers unchanged meets the band (cost 0.90, 1.45, 0.82, 0.98, 0.87% for seeds 1 to 5, against 0.20 to 0.68% at 240) and every harness target, but it fails the earlier seconds-to-counter criterion test in `src/sim/run.test.ts`: mean seconds to counter fall to 13.19 (fish, needed 15.5), 17.28 (peas, needed 20.5) and 8.99 (rain, needed 10.5) over seeds 1 to 5. The criterion, the counterFactors, the interval and the band could not all hold, so the owner chose which gives.
   evidence: Raising or lowering `counterFactor` did not recover the criterion (nine settings tried at interval 120, no mean reached half the duration plus 0.5 s; seed 2's cost left the band for several), and intervals 140, 160, 180 and 200 gave seed costs outside the band. The mean is read over countered events only, so it is not monotonic in the factor. The owner retired the criterion and kept the interval 120 change.
@@ -1128,7 +1133,7 @@ Recorded 2026-12-16, from the owner.
   summary: At the GDD's "1 minute of previous income per level", one level of Float in the Till lets a player win the next location on arrival (the idle bot's location 4 took 0 s after its Move on). The effect, the rival's step between locations, or Float's cost may need a design decision.
   evidence: The harness shows it for `idle` and `activeHeld` at Float 40 (location 1.3 and 1.4 share one win time); the golden effect is `idle` seed 1 region 1 from 9,283 s to 6,214 s (-33%) with the last location at 0 s, and `activeHeld` from 4,654 s to 4,220 s. The shipped targets still pass because the last stage is the shortest, but a Float bought earlier fails the stall rule, which is why the cost was raised.
   owner: story 10.8
-  re-owned: owner decision 2026-12-21 (agent/post-epic-5): the Float in the Till design stays open and is not changed in this PR. The owner will decide before Epic 9 whether to bound the gift or reshape it (Epic 5 retro, F9 and action item 4).
+  re-owned: owner decision 2026-12-21 (agent/post-epic-5): the Float in the Till design stays open and is not changed in this PR. The owner will decide before Epic 9 whether to bound the gift or reshape it (Epic 5 retro, F9 and action item 4). Superseded by the `decided:` line below (Q7).
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), Q7: keep the design as shipped (Float in the Till stays as built). Re-owned from epic 9 to story 10.8: revisit it in the Story 10.8 playthrough. The bot's valuation of Float is the separate `unassigned` entry below.
 - source_spec: same
   summary: The bot never buys Sharper Tongs, so its harness effect (countering time saved) is untested end to end. Value Tongs by the countering time it saves.
@@ -1235,13 +1240,15 @@ Recorded 2026-12-16, from the owner.
   summary: Keeping the session and away lengths of `mixed` (20 min, 8 h, repeated), `longAbsence` (3 days away) and `baseline`'s Night Shift pattern (1 h, 12 h) as they are is answered (owner, 2026-12-22, all recommended); what remains is the balance question below, and the `longAbsence` departure time, which is answered (owner, 2026-12-22): it leaves at the first win (`atFirstWin`), so its placeholder session length no longer exists. At the shipped price none buys a Night Shift level in region 1 (payback 98,526 to 150,000 s of a cycle against under 40,000 s for an item); whether a level should be reachable in Phase 1 is a balance decision for the owner.
   evidence: Story 6.6 nightly run; the report-only profiles have no pass range (D22).
   note (not a closure; this entry stays open for the balance question): the `longAbsence` departure part is answered and built, the `fix/long-absence-departure` PR makes it leave at the first win, where share is about 0.95 and the absence costs about 0.03 (`src/sim/offline-profiles.test.ts`); the Night Shift balance question stays open.
-  owner: owner decision
+  owner: phase 2
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T15: no. A Night Shift level need not be reachable in region 1: the GDD calls it "expensive" and sets no region-1 reachability target. Revisit at Phase 2 balance. Keeps the code.
+  re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T15: from owner decision to phase 2, revisited at Phase 2 balance.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
   summary: `mixed` finishes region 1 in about 2,100 s of play (against about 3,860 s for `active`) because one 8 hour absence credits far more than the play before it (the first, after 20 minutes of play, pays about 84 million Cash and the x2 about 54 million). No target judges it (D22); if the owner reads this as too generous (`longAbsence` shows it too: on return location 1.2 is won at the return instant with zero duration from the credited Cash and x2 alone, which is this generosity, not the departure rule), OFFLINE_RATE, OFFLINE_CAP_HOURS, BEFORE_YOU_GO_* and MINIGAME_REWARD_CAP are the levers.
   evidence: `npm run sim:nightly` seeds 1 to 5.
-  owner: owner decision
+  owner: story 10.8
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T16: accept for Phase 1 (report-only, D22). The owner judges it in the Story 10.8 playthrough; the levers are `OFFLINE_RATE`, `OFFLINE_CAP_HOURS`, `BEFORE_YOU_GO_*` and `MINIGAME_REWARD_CAP`. Keeps the code.
+  re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T16: from owner decision to story 10.8, judged in the playthrough.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
   summary: `sim compare` knows nothing of the `offline` section, so it shows no change in share lost or time to region complete between two nightly reports.
   evidence: Story 6.6 scope: the report and the Markdown only.
@@ -1264,7 +1271,7 @@ Recorded 2026-12-16, from the owner.
   summary: A waiting boost is spent by any wake-path absence longer than `BACKGROUND_MAX_GAP_SECONDS` (120 s, so 121 s for whole seconds), so the "a brief tab-hide keeps the boost" rule of `WELCOME_BACK_MIN_SECONDS` 60 bites only on the load path. Moving the threshold is a design decision, not applied here.
   evidence: Epic 6 retro F8 and retro action item 4 (sprint-status id 44), behaviour part; the F4 test part is done.
   owner: owner decision
-  decided: owner, 2026-12-23 (pre-Epic-8 triage T17, "all recommended"): keep as built; it matches GDD line 317 (a brief absence below the welcome-back minimum does not use it) and the 60 s rule applies on load; the GDD gets one sentence naming the 120 s wake threshold in the agent/docs/pre-epic-8 PR.
+  decided: owner, 2026-12-23 (pre-Epic-8 triage T17, "all recommended"): keep as built; it matches GDD line 317 (a brief absence below the welcome-back minimum does not use it) and the 60 s rule applies on load; the GDD, Before-you-go row, now names the 120 s wake threshold (agent/docs/pre-epic-8 PR).
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: The schema has no relation between `WELCOME_BACK_MIN_SECONDS` and `OFFLINE_CAP_HOURS`, so a config can cap every absence below the minimum and never offer a welcome-back (the new test builds such a config). Add a rule, or say it is allowed.
   evidence: Epic 6 retro F14 and retro action item 4 (sprint-status id 44), schema part; not part of the post-epic fix list.
@@ -1387,6 +1394,11 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-docs-pre-epic-8.md`
   summary: The payback bot values Float in the Till by `LOCATION_MAX_SECONDS` (`src/sim/policy.ts`); value it by a policy-local horizon instead, in an agent or fix PR.
   evidence: Owner decision Q7, 2026-12-23 (pre-Epic-8 triage, all recommended): the Float in the Till design is kept as shipped; only the bot's valuation changes, in a later PR, and the design is revisited in the Story 10.8 playthrough. Not part of the pre-Epic-8 docs PR.
+  owner: unassigned
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-docs-pre-epic-8.md`
+  summary: Add the soft test-time budget (`docs/standards/testing.md`, "Test-time budget") to the PR template and AGENTS.md checks, so a PR reports it.
+  evidence: The budget is reported and not gated (owner decision 2026-12-23, Q11), but nothing asks a PR to report it. Review finding 9 of the pre-Epic-8 docs PR; the template wiring is the owner's to approve.
   owner: unassigned
 
 ## Owner decisions, pre-Epic-8 (2026-12-23)

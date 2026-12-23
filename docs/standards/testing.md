@@ -78,7 +78,7 @@ Seeds drive the `events` stream, so seeds 1 to 5 give different reports (they di
 
 ## Test-time budget
 
-A soft budget, reported and not gated (owner decision 2026-12-23), measured locally on the agent's machine:
+A soft budget, reported and not gated (owner decision 2026-12-23), measured locally:
 
 | Command | Budget |
 |---|---|
@@ -86,7 +86,7 @@ A soft budget, reported and not gated (owner decision 2026-12-23), measured loca
 | `npm run test:e2e` | 90 s |
 | `make integration` | 120 s |
 
-A PR that goes over a budget names its ten slowest test files, and either shrinks the new test or records an exception the owner has approved. Nothing in CI fails on the budget, and a budget is never met by weakening or skipping a test.
+A PR that goes over a budget names its ten slowest test files (`npx vitest run --reporter=verbose`, sorted by duration, or the Playwright list reporter), and either shrinks the new test or records an exception the owner has approved. Nothing in CI fails on the budget.
 
 ## Databases in CI
 
