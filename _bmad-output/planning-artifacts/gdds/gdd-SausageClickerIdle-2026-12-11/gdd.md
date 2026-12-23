@@ -314,7 +314,7 @@ Two trees with no overlap.
 |---|---|---|---|
 | Permanent tree | Raises rate and cap (main route) | Forever | Dimension currency |
 | Night Shift purchase | Expensive extra rate and cap levels, priced as hours of current income | Dimension reset | Cash |
-| Before-you-go boost | Next absence only: cap +4 h, rate +25% (placeholder; additive on the rate, scaled by D18; a brief absence below the welcome-back minimum does not use it, and Move on keeps it: both Story 6.4 readings, owner-accepted 2026-12-22) | Next return | Ad or mini-game (cooldown applies) |
+| Before-you-go boost | Next absence only: cap +4 h, rate +25% (placeholder; additive on the rate, scaled by D18; a brief absence below the welcome-back minimum does not use it, and Move on keeps it: both Story 6.4 readings, owner-accepted 2026-12-22; a tab hidden for 120 s or less (`BACKGROUND_MAX_GAP_SECONDS`) is played live, so it neither uses nor clears the boost: owner-accepted 2026-12-23) | Next return | Ad or mini-game (cooldown applies) |
 | Real-money boost | Permanent offline boost; survives dimension resets | Forever | £, mobile only (Phase 4) |
 
 *Traceability: seed §3.3, §6.*
@@ -350,7 +350,7 @@ Beyond the hand-made list, combinations of two twists are generated. Challenge r
 - **Big numbers** require a big-number library (architecture decision). All number formats are a player setting:
   1. **Named (default):** million, billion, up to centillion, then `aa` to `zz`, then `Aa` to `Zz`, then scientific.
   2. **Scientific:** for example 1.23e45.
-  3. **Logarithmic:** for example e45.09.
+  3. **Logarithmic:** for example e45.08.
 - **Balance targets (placeholder; finalised at test-design with the owner):**
   - first location win 5 to 15 min (active profile);
   - first region complete 1 to 3 h;

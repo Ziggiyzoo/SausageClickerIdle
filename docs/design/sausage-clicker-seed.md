@@ -239,7 +239,7 @@ So 10–90 are Small, 100 is Big (not Small), 1000 is Huge (not Big, not Small),
 **Number formats (player setting)**
 1. **Named (default):** million, billion, … up to centillion, then two-letter codes `aa`–`zz`, then `Aa`–`Zz`, then scientific notation as the final fallback.
 2. **Scientific:** e.g. 1.23e45.
-3. **Logarithmic:** e.g. e45.09.
+3. **Logarithmic:** e.g. e45.08.
 
 **Settings:** number format; buy amount ×1/×10/×100/max (once unlocked); reduced motion; sound on/off.
 
