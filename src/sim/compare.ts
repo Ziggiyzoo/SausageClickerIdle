@@ -111,6 +111,38 @@ const franchiseLevels = (r: Report): number | null => {
   return levels === null ? null : Object.values(levels).reduce((a, n) => a + n, 0)
 }
 
+// The offline section of a nightly report (`mixed`, `longAbsence`). A side without it, or with a field of the wrong type,
+// reads as n/a, so a hollow file is a row of n/a and not a crash. Cash totals are Big strings; one past double range is n/a.
+type OfflineFigures = Record<
+  'absences' | 'away' | 'shareLost' | 'cash' | 'boost' | 'bonus' | 'regionWall' | 'regionPlay',
+  number | null
+>
+const finiteOrNull = (x: unknown): number | null => (typeof x === 'number' && Number.isFinite(x) ? x : null)
+const bigOrNull = (x: unknown): number | null => {
+  if (typeof x !== 'string') return null
+  try {
+    return finiteOrNull(toNumber(decodeBig(x)))
+  } catch {
+    return null
+  }
+}
+const offlineFigures = (r: Report): OfflineFigures | null => {
+  const o: unknown = (r as { offline?: unknown }).offline
+  if (o === undefined || o === null) return null
+  const f = (isRecord(o) ? o : {}) as Record<string, unknown>
+  const region = isRecord(f.regionComplete) ? f.regionComplete : null
+  return {
+    absences: Array.isArray(f.absences) ? f.absences.length : null,
+    away: finiteOrNull(f.awaySeconds),
+    shareLost: finiteOrNull(f.shareLost),
+    cash: bigOrNull(f.cashEarned),
+    boost: bigOrNull(f.boostCashEarned),
+    bonus: bigOrNull(f.welcomeBonus),
+    regionWall: finiteOrNull(region?.wallSeconds),
+    regionPlay: finiteOrNull(region?.playSeconds),
+  }
+}
+
 // Metrics are numbers (with a change) or labels (shown as old -> new when they differ).
 const metrics = (a: Report, b: Report): string[] => {
   const lines: string[] = []
@@ -140,6 +172,22 @@ const metrics = (a: Report, b: Report): string[] => {
     by === null ? null : Object.hasOwn(by, id) ? by[id]! : 0
   for (const id of [...new Set([...Object.keys(byIdA ?? {}), ...Object.keys(byIdB ?? {})])].sort())
     numeric(`Franchise level of ${id}`, levelOf(byIdA, id), levelOf(byIdB, id))
+  // Only when a side has the section, so a per-PR report (the CI summary and the golden compare) gains no row.
+  const offA = offlineFigures(a)
+  const offB = offlineFigures(b)
+  if (offA !== null || offB !== null) {
+    const rows: readonly [string, keyof OfflineFigures][] = [
+      ['offline absences', 'absences'],
+      ['offline away (s)', 'away'],
+      ['offline share lost', 'shareLost'],
+      ['offline cash earned away', 'cash'],
+      ['offline boost cash', 'boost'],
+      ['offline welcome bonus (x2)', 'bonus'],
+      ['offline region complete, wall (s)', 'regionWall'],
+      ['offline region complete, game (s)', 'regionPlay'],
+    ]
+    for (const [name, field] of rows) numeric(name, offA?.[field] ?? null, offB?.[field] ?? null)
+  }
   numeric('decisions', a.stats.decisions, b.stats.decisions)
   numeric('clicks', a.stats.clicks, b.stats.clicks)
   // Why a run fails is in the reports; the count shows when it changed without a verdict change.

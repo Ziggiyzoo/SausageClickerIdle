@@ -264,7 +264,7 @@ describe('compareReports', () => {
     it('shows the absence count and the Cash totals, read from their Big strings', () => {
       const text = compareReports(
         [withOffline(offline())],
-        [withOffline(offline({ cashEarned: '6e3', boostCashEarned: '0', welcomeBonus: '1e4' }))],
+        [withOffline(offline({ cashEarned: '6e3', boostCashEarned: '0e0', welcomeBonus: '1e4' }))],
       )
       expect(text).toContain('| idle | 1 | offline absences | 0 | 0 | 0 |')
       expect(text).toContain('| idle | 1 | offline cash earned away | 4000 | 6000 | +2000 |')
