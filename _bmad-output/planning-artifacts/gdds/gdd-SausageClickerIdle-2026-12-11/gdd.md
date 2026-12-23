@@ -177,7 +177,7 @@ The factors are large because a click is worth mostly its flat part (`CLICK_FLAT
 
 #### Items (generators)
 
-- `cost(item, level) = BASE_COST[item] * ITEM_COST_GROWTH^level`, with `ITEM_COST_GROWTH = 1.07` (placeholder). The growth must stay low enough for level-1000 milestones to be reachable late in a long location run. The harness checks this.
+- `cost(item, level) = BASE_COST[item] * ITEM_COST_GROWTH^level`, with `ITEM_COST_GROWTH = 1.0735` (placeholder; retuned from 1.07 in Story 8.2, owner OD3b). The growth must stay low enough for level-1000 milestones to be reachable late in a long location run. The harness checks this.
 - `output(item, level) = BASE_OUTPUT[item] * level * milestoneMultiplier(item, level) * globalMultipliers`, in Cash per second.
 - 4 items at the Cart, 1 to 2 added per hand-made region, 15 by Franchise, plus Grill Master (the full list is under Items by region). Generated regions add multipliers to existing items, not new items.
 - All items and levels reset on location move. Items unlocked by a region's tier-up persist for the later locations of the game.
@@ -346,7 +346,7 @@ Beyond the hand-made list, combinations of two twists are generated. Challenge r
 
 ### Number Balancing
 
-- Cost growth `ITEM_COST_GROWTH = 1.07`; milestones multiply output; dividends are additive. These together give exponential growth with a bounded per-layer boost.
+- Cost growth `ITEM_COST_GROWTH = 1.0735` (retuned in Story 8.2, owner OD3b); milestones multiply output; dividends are additive. These together give exponential growth with a bounded per-layer boost.
 - **Big numbers** require a big-number library (architecture decision). All number formats are a player setting:
   1. **Named (default):** million, billion, up to centillion, then `aa` to `zz`, then `Aa` to `Zz`, then scientific.
   2. **Scientific:** for example 1.23e45.
@@ -384,7 +384,7 @@ All values are placeholders and live in the balance config. Constants defined in
 |---|---|---|
 | `CLICK_CAP` | 15 per s | Counted clicks per second |
 | `CLICK_FLAT` / `CLICK_FLAT_PER_LEVEL` / `CLICK_INCOME_SHARE` | 1 / 0.5 / 0.01 | Click value terms |
-| `ITEM_COST_GROWTH` | 1.07 | Item cost growth per level |
+| `ITEM_COST_GROWTH` | 1.0735 | Item cost growth per level (retuned from 1.07 in Story 8.2, owner OD3b) |
 | `MILESTONE_SMALL` / `MILESTONE_BIG` / `MILESTONE_BIG_GLOBAL` | 1.25 / 3 / 1.02 | Milestone multipliers |
 | `SIG_BUN_GLOBAL` | 1.5 | Bun Tray signature, all income |
 | `DIVIDEND_UPGRADE_SECONDS` / `DIVIDEND_UPGRADE_GROWTH` | 3 / 2 | Dividend upgrade price (Story 5.2 retune from 120 / 1.6, owner-confirmed 2026-12-21; the harness bot never bought at 120) |

@@ -213,6 +213,7 @@ export const COUNTER_NAMES = [
   'cashEarned',
   'sharesEarned',
   'highestIncomePerSecond',
+  'grillMasterLevel',
 ] as const
 export type CounterName = (typeof COUNTER_NAMES)[number]
 
@@ -235,8 +236,26 @@ const EVENTS_WITH_ID: readonly string[] = ['eventStart', 'eventCountered']
 // The quality-of-life features an achievement can unlock (GDD Meta-Progression); Story 8.5 reads them.
 export const ACHIEVEMENT_UNLOCKS = ['bulk-buy', 'auto-counter'] as const
 
+// The counters that count whole things: a threshold of 0 would unlock at the start and a fraction could never be met
+// exactly. A record keyed by every counter name, so a counter added later has to say which kind it is.
+const WHOLE_COUNTERS: Readonly<Record<CounterName, boolean>> = {
+  clicks: true,
+  eventsCountered: true,
+  customersServed: true,
+  locationsConquered: true,
+  grillMasterLevel: true,
+  cashEarned: false,
+  sharesEarned: false,
+  highestIncomePerSecond: false,
+}
+
+// `counter`, `itemLevel` and `endOfSlice` read saved state, so they hold on a load. `event` reads the unsaved outbox and
+// `absence` the length of the absence a settle reports, so neither is retroactive (Story 8.2).
 const ConditionSchema = v.variant('kind', [
-  v.strictObject({ kind: v.literal('counter'), counter: v.picklist(COUNTER_NAMES), threshold: nonNeg }),
+  v.strictObject({ kind: v.literal('counter'), counter: v.picklist(COUNTER_NAMES), threshold: positive }),
+  v.strictObject({ kind: v.literal('itemLevel'), item: id, threshold: count }),
+  v.strictObject({ kind: v.literal('endOfSlice') }),
+  v.strictObject({ kind: v.literal('absence'), seconds: positive }),
   v.strictObject({ kind: v.literal('event'), event: v.picklist(ACHIEVEMENT_EVENT_TYPES), id: v.optional(id) }),
 ])
 // At most 64 characters, the longest id a save will hold (`payload.ts`), so a config can never write a save that will not load.
@@ -388,9 +407,32 @@ export const ConfigSchema = v.pipe(
       if (entry.id === FRANCHISE_IDS.openLate && entry.effect ** entry.maxLevel === 0)
         addIssue({ message: 'is too small at maxLevel: the interval factor would reach 0', path: at('effect') })
     })
-    // An id in an event condition names a rival event of the config, so a typo cannot make an achievement unreachable.
+    // A threshold the game cannot meet, or an item or event that is not in the config, would make an achievement
+    // unreachable without a word, so each is refused with its path.
+    const locationCount = regions.reduce((n, region) => n + region.locations.length, 0)
     achievements.forEach((entry, i) => {
       const c = entry.condition
+      const where = (key: string, value: unknown) =>
+        pathOf([
+          { key: 'achievements', value: achievements },
+          { key: i, value: entry },
+          { key: 'condition', value: c },
+          { key, value },
+        ])
+      if (c.kind === 'counter') {
+        if (WHOLE_COUNTERS[c.counter] && !Number.isInteger(c.threshold))
+          addIssue({
+            message: `${c.counter} counts whole things, so the threshold must be a whole number`,
+            path: where('threshold', c.threshold),
+          })
+        if (c.counter === 'locationsConquered' && c.threshold > locationCount)
+          addIssue({
+            message: `the config has only ${locationCount} locations to conquer`,
+            path: where('threshold', c.threshold),
+          })
+      }
+      if (c.kind === 'itemLevel' && !items.some((item) => item.id === c.item))
+        addIssue({ message: `unknown item "${c.item}"`, path: where('item', c.item) })
       if (c.kind !== 'event' || c.id === undefined) return
       const at = pathOf([
         { key: 'achievements', value: achievements },

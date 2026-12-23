@@ -2,73 +2,73 @@
   "format": "sausage-clicker-save",
   "schemaVersion": 2,
   "gameVersion": "0.0.0",
-  "configHash": "9681258d283f8e40",
+  "configHash": "603ec9bf08fded08",
   "savedAt": 1765470000000,
   "highWater": 1765470000000,
-  "checksum": "crc32:8917b54b",
+  "checksum": "crc32:59ea51f1",
   "payload": {
     "seed": 20261222,
     "time": 7000,
     "pending": 0,
-    "cash": "9.04413762398217e7",
-    "shares": "1.13484311974296e2",
-    "sharesEarned": "2.13484311974179e2",
+    "cash": "1.36708118308163e8",
+    "shares": "1.27248456265822e2",
+    "sharesEarned": "2.27248456265753e2",
     "owned": {
       "bun-tray": 170,
       "condiment-station": 150,
       "second-griddle": 140,
-      "tea-urn": 137
+      "tea-urn": 140
     },
-    "grillMaster": 240,
+    "grillMaster": 239,
     "clicks": 55999,
-    "eventsCountered": 13,
+    "eventsCountered": 10,
     "customersServed": 0,
-    "cashEarned": "5.46856750013547e9",
-    "highestIncome": "1.145410974558856e6",
-    "achievements": [],
+    "cashEarned": "5.90540427972138e9",
+    "highestIncome": "1.46889685477185e6",
+    "achievements": ["mustard-keen", "hot-off-the-grill", "dividend-day", "fete-worse-than-death"],
     "region": 0,
     "location": 3,
-    "arrivedAt": 1698.9536140346602,
+    "arrivedAt": 1591.124207258653,
     "win": {
-      "heldSince": 3853.2708067252706,
-      "peakShare": 0.9965200356899307
+      "heldSince": 2851.877139608688,
+      "peakShare": 0.9972843899691128
     },
     "conquered": [
       {
         "region": 0,
         "location": 0,
-        "peakShare": 0.9507002535881606,
+        "peakShare": 0.9504869915795108,
         "secondsHeld": 0,
-        "dominance": 0.007002535881606147,
-        "startDividendPct": 0.020280101435264247,
-        "dominanceBonus": 0.0035012679408030736
+        "dominance": 0.0048699157951082,
+        "startDividendPct": 0.02019479663180433,
+        "dominanceBonus": 0.0024349578975541
       },
       {
         "region": 0,
         "location": 1,
-        "peakShare": 0.9520294468223425,
+        "peakShare": 0.9539280688544767,
         "secondsHeld": 0,
-        "dominance": 0.02029446822342516,
-        "startDividendPct": 0.020811778728937008,
-        "dominanceBonus": 0.01014723411171258
+        "dominance": 0.03928068854476715,
+        "startDividendPct": 0.021571227541790687,
+        "dominanceBonus": 0.019640344272383575
       },
       {
         "region": 0,
         "location": 2,
-        "peakShare": 0.9525111096364841,
+        "peakShare": 0.9534083240077659,
         "secondsHeld": 0,
-        "dominance": 0.025111096364841524,
-        "startDividendPct": 0.02100444385459366,
-        "dominanceBonus": 0.012555548182420762
+        "dominance": 0.034083240077659144,
+        "startDividendPct": 0.021363329603106367,
+        "dominanceBonus": 0.017041620038829572
       },
       {
         "region": 0,
         "location": 3,
-        "peakShare": 0.9521180355569854,
+        "peakShare": 0.9553579113193611,
         "secondsHeld": 0,
-        "dominance": 0.021180355569854186,
-        "startDividendPct": 0.020847214222794168,
-        "dominanceBonus": 0.010590177784927093
+        "dominance": 0.05357911319361137,
+        "startDividendPct": 0.022143164527744456,
+        "dominanceBonus": 0.026789556596805684
       }
     ],
     "endOfSlice": true,
@@ -90,7 +90,7 @@
     },
     "boundaries": [],
     "rng": {
-      "events": [2727905375, 1262655151, 1375770797, 2241725527],
+      "events": [3528770340, 1249940657, 303460257, 2241725525],
       "customers": [388071472, 594875907, 1501410287, 264270396],
       "minigame": [463917482, 3227859685, 1628248432, 4087773345],
       "generation": [2865529577, 963743121, 278949591, 2253956374],

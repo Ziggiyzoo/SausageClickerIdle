@@ -51,7 +51,13 @@ describe('v1.json under the v2 reader (Story 8.1)', () => {
     const loaded = core.save.decode(read(1))
     expect(loaded.meta.schemaVersion).toBe(1)
     expect(core.save.schemaVersion).toBe(2)
-    expect(loaded.state.achievements).toEqual([])
+    // The v1 save has no unlock list, but the load evaluates the state it holds, so what its play had earned unlocks.
+    expect(loaded.state.achievements).toEqual([
+      'hot-off-the-grill',
+      'mustard-keen',
+      'fete-worse-than-death',
+      'dividend-day',
+    ])
     expect(loaded.state.customersServed).toBe(0)
     expect(encodeBig(loaded.state.cashEarned)).toBe(encodeBig(ZERO))
     const after = minute(loaded.state)
@@ -74,11 +80,10 @@ describe('the current fixture is a real run, not a stub (AC 3)', () => {
     expect(state.rng).not.toEqual(core.initialState(state.seed).rng)
   })
 
-  // A field that is null or empty is a field whose shape nothing compares, so none may be, bar the two a real run cannot
-  // fill: no handler owns a saved boundary kind yet (the reader refuses one), so a boundary has its own test below, and the
-  // shipped achievement list is empty until Story 8.2, so no run unlocks one (an unlock round trip has its own test).
-  it('has no field that is null or empty, so every nested shape is in it, bar achievements and boundaries', () => {
-    expect([...unsetFields(payload)].sort()).toEqual(['achievements', 'boundaries'])
+  // A field that is null or empty is a field whose shape nothing compares, so none may be, bar the one a real run cannot
+  // fill: no handler owns a saved boundary kind yet (the reader refuses one), so a boundary has its own test below.
+  it('has no field that is null or empty, so every nested shape is in it, bar boundaries', () => {
+    expect([...unsetFields(payload)].sort()).toEqual(['boundaries'])
   })
 
   // The full 7,000 s recipe is built once, with room for a slower hosted runner. A second full build is not worth its
@@ -200,7 +205,52 @@ describe('a payload shape change needs a migration and a new fixture (AC 4)', ()
     expect(covers(shapeOf(base), shapeOf({ ...base, win: null, conquered: [], boundaries: [] }))).toBe(true)
   })
 
+  it('takes the achievement list as a list of ids of any length, and refuses one that holds another kind of value', () => {
+    const base = clone(committed())
+    expect(sameShape(shapeOf(base), shapeOf({ ...base, achievements: ['a'] }))).toBe(true)
+    expect(covers(shapeOf(base), shapeOf({ ...base, achievements: [] }))).toBe(true)
+    expect(covers(shapeOf(base), shapeOf({ ...base, achievements: [1] }))).toBe(false)
+    expect(covers(shapeOf(base), shapeOf({ ...base, achievements: null }))).toBe(false)
+  })
+
   it('does not let an unset field of the fixture stand for a populated one', () => {
     expect(covers(shapeOf({ ...fresh() }), shapeOf(committed()))).toBe(false)
+  })
+})
+
+// Story 8.2 (deferred from the 8.1 review): with the hand-made list shipped, the recipe's run unlocks achievements, so the
+// current fixture holds a non-empty `achievements` and the real decode reads it. `v2.json` is on `main` (Story 8.1) but v2 was
+// never deployed (the deploy of that merge waits for the owner), so it was regenerated; the owner confirms this on the PR.
+describe('the current fixture holds unlocked achievements (Story 8.2)', () => {
+  const text = read(SCHEMA_VERSION)
+  const payload = (JSON.parse(text) as Envelope).payload
+
+  it('lists shipped achievement ids and the counters that earned them, and decodes to the same list', () => {
+    const ids = payload.achievements as string[]
+    expect(ids.length).toBeGreaterThan(0)
+    expect(ids.every((id) => config.achievements.some((a) => a.id === id))).toBe(true)
+    expect(core.save.decode(text).state.achievements).toEqual(ids)
+    expect(ids).toEqual(expect.arrayContaining(['hot-off-the-grill', 'dividend-day']))
+  })
+
+  it('keeps them across a minute of play and a re-encode', () => {
+    const loaded = core.save.decode(text).state
+    const after = minute(loaded)
+    expect(after.achievements.slice(0, loaded.achievements.length)).toEqual(loaded.achievements)
+    const again = core.save.decode(core.save.encode(after, { gameVersion: '0.0.0', savedAt: 1, highWater: 1 }))
+    expect(again.state.achievements).toEqual(after.achievements)
+  })
+
+  it('refuses a save that lists an id the config does not have, through the real reader', () => {
+    const state = core.save.decode(text).state
+    const bad = core.save.encode(
+      { ...state, achievements: [...state.achievements, 'no-such-achievement'] },
+      {
+        gameVersion: '0.0.0',
+        savedAt: 1,
+        highWater: 1,
+      },
+    )
+    expect(() => core.save.decode(bad)).toThrow(/an id is not an achievement of this game/)
   })
 })

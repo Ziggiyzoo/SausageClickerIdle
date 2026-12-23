@@ -1911,6 +1911,8 @@ So that my first hours have clear things to aim for.
 **When** it runs with all eight enabled
 **Then** it passes
 
+**As built (Story 8.2; not an acceptance criterion):** see architecture 6.7. Eleven achievements (Thousand Island is one per item of region 1). Hot Off the Grill, Mustard Keen, Thousand Island and Fete Worse Than Death read saved state (`itemLevel`, `grillMasterLevel`, `endOfSlice`), so they also unlock on a load; Dividend Day and Not Today, Chippy read saved counters (`conquered.length`, `eventsCountered`), so they too unlock on a load; Back in Business reads the settle's `awaySeconds` and is not retroactive. Mustard Keen and Thousand Island count the current location run (Move on resets the levels) and stay earned. `SCHEMA_VERSION` stays 2 (no field added). With the bonus applying, `ITEM_COST_GROWTH` went from 1.07 to 1.0735 (OD3b) so `active` still completes region 1 inside its bounds; the golden report and `v2.json` were regenerated.
+
 ### Story 8.3: Hidden joke achievements ⚖
 
 As a player,

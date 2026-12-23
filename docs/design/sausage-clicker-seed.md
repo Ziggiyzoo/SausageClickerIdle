@@ -89,7 +89,7 @@ Hand-made regions, each with 3–5 locations (exact count in config):
 ### 3.2 Items (generators)
 
 - Items build up across regions: 4 at Cart, +1–2 per hand-made region, about 12–16 by Franchise. Generated regions add multipliers to existing items, not new items.
-- Cost growth per level about 1.07× (placeholder). It must stay low enough for level-1000 milestones to be reachable late in a long location run; the balance harness checks this.
+- Cost growth per level about 1.0735× (placeholder; retuned from 1.07 in Story 8.2, owner OD3b). It must stay low enough for level-1000 milestones to be reachable late in a long location run; the balance harness checks this.
 - All items and levels reset on location move.
 
 ### 3.3 Grill Master (click item)
