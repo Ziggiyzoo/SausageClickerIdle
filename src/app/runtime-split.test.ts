@@ -26,19 +26,20 @@ const toast = (s: GameState) => emit(s, { type: 'toast', at: s.time, message: 'h
 const setup = (overrides: Partial<Core> = {}, state: GameState = earning(), platform = createMemoryPlatform()) => {
   platform.clock.setWall(T0)
   const stepSpy = vi.fn(core.step)
+  const reportError = vi.fn()
   const runtime = createRuntime({
     core: { ...core, step: stepSpy, ...overrides },
     platform,
     seed: 1,
     state,
-    reportError: vi.fn(),
+    reportError,
   })
   runtime.start()
   const frame = (ms: number) => {
     platform.clock.advance(ms)
     platform.frames.tick(platform.clock.monotonicNow())
   }
-  return { platform, runtime, stepSpy, frame }
+  return { platform, runtime, stepSpy, frame, reportError }
 }
 
 describe('settle order: publish, then events, then the welcome-back offer', () => {
@@ -219,24 +220,34 @@ describe('re-arming the wake-up after a wake', () => {
   })
 
   it('arms one frame, not two, when the page is hidden then shown during a frame wake', () => {
-    const { runtime, platform, frame } = setup()
+    const { runtime, platform, frame, reportError } = setup()
+    // Once only: hide and show each dispatch setAttention, which publishes and calls this subscriber again, so a
+    // subscriber that always toggles recurses until the stack overflows and the outcome depends on the depth reached.
+    let toggled = false
     runtime.subscribe(() => {
+      if (toggled) return
+      toggled = true
       platform.lifecycle.hide()
       platform.lifecycle.show()
     })
     frame(PUBLISH_MS)
+    expect(reportError).not.toHaveBeenCalled()
     expect(platform.frames.pending()).toBe(1)
     expect(platform.timers.pending()).toBe(0)
   })
 
   it('arms one timer, not two, when the page is shown then hidden during a timer wake', () => {
-    const { runtime, platform } = hiddenSetup()
+    const { runtime, platform, reportError } = hiddenSetup()
+    let toggled = false
     runtime.subscribe(() => {
+      if (toggled) return
+      toggled = true
       platform.lifecycle.show()
       platform.lifecycle.hide()
     })
     platform.clock.advance(PUBLISH_MS)
     platform.timers.fire()
+    expect(reportError).not.toHaveBeenCalled()
     expect(platform.timers.pending()).toBe(1)
     expect(platform.frames.pending()).toBe(0)
   })
