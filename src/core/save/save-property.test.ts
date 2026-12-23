@@ -1,6 +1,8 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { div, eq, fromNumber, sub, toNumber } from '../big/index.ts'
+import { fromParts, exponentOf, mantissaOf } from '../big/big.ts'
+import { add, eq, fromNumber } from '../big/index.ts'
+import type { Big } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { EVENT_BOUNDARY_KINDS, SaveError, createCore } from '../index.ts'
@@ -104,14 +106,29 @@ const minusDropped = (s: GameState) => {
   void [cash, shares, sharesEarned]
   return { ...others, boundaries: s.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)) }
 }
-// Normalizing an unnormalized mantissa on write can move a value by an ulp (found by this property: cash
-// 999999999.9999975 after a 5e-9 s step), so the bound is a relative 1e-12, far below any visible digit.
-const expectSameBig = (loaded: GameState, expected: GameState) => {
+// The library's own normaliser, not the text codec: `fromParts` is what `encodeBig` calls, so an oracle built on the
+// codec's strings could not tell a codec that drifted from one that did not.
+const canonicalOf = (live: Big): Big => fromParts(mantissaOf(live), exponentOf(live))
+// Distance in mantissas, as a fraction of the canonical one. The live mantissa is rescaled by the one power of ten that
+// normalizing moves it by (exact below 1e22), so the gap is read off doubles, not off Big subtraction, which returns 0
+// for these two values.
+const relativeGap = (live: Big, canonical: Big): number => {
+  const shift = exponentOf(live) - exponentOf(canonical)
+  const scaled = shift >= 0 ? mantissaOf(live) * 10 ** shift : mantissaOf(live) / 10 ** -shift
+  return mantissaOf(canonical) === 0
+    ? Math.abs(scaled)
+    : Math.abs(scaled - mantissaOf(canonical)) / Math.abs(mantissaOf(canonical))
+}
+// One ulp of a double, relative, is at most 2^-52; the second one is the rounding of the rescale above. Measured over
+// 600,000 values near powers of ten: the largest gap was 1.78e-16, one ulp at 9.99, against 4.4e-16 here (1e-12 before).
+const ONE_ULP_TWICE = 2 * 2 ** -52
+// The loaded value is exactly the canonical form of the live one, and the live value is at most an ulp from it. A
+// tolerance wider than that (it was 1e-12, 2,250 times wider) would let a real divergence through.
+const expectSameBig = (loaded: GameState, live: GameState) => {
   for (const f of BIG_FIELDS) {
-    const a = loaded[f]
-    const b = expected[f]
-    const close = eq(a, b) || Math.abs(toNumber(div(sub(a, b), b))) < 1e-12
-    expect(close, f).toBe(true)
+    const canonical = canonicalOf(live[f])
+    expect(eq(loaded[f], canonical), `${f} loaded`).toBe(true)
+    expect(relativeGap(live[f], canonical), `${f} live`).toBeLessThanOrEqual(ONE_ULP_TWICE)
   }
 }
 
@@ -195,6 +212,19 @@ describe('save round trip over random play (property, AC 4)', () => {
     expect(withCountered).toBeGreaterThan(0)
     expect(withNightShift).toBeGreaterThan(0)
     expect(withWin).toBeGreaterThan(0)
+  })
+
+  // Owner decision Q13: the core does not canonicalize Big results, so a load can differ from the live value by an ulp.
+  // This pins that difference where it was found, instead of hiding it in a tolerance.
+  it('keeps the known one-ulp case exact against the canonical form: add(99999.99999999975, 1e-13)', () => {
+    const core = createCore(build(1, 0, 1e6))
+    const live = add(fromNumber(99999.99999999975), fromNumber(1e-13))
+    expect([mantissaOf(live), exponentOf(live)]).toEqual([0.999999999999998, 5])
+    const state = { ...core.initialState(7), cash: live }
+    const loaded = core.save.decode(core.save.encode(state, META)).state
+    expect([mantissaOf(loaded.cash), exponentOf(loaded.cash)]).toEqual([9.999999999999979, 4])
+    expect(eq(loaded.cash, live)).toBe(false)
+    expectSameBig(loaded, state)
   })
 
   it('a state at the end of the slice survives the round trip (played to the end, not left to chance)', () => {
