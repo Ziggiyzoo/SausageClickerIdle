@@ -2,7 +2,7 @@
 title: 'Keep a damaged current in a backup before it is overwritten'
 type: 'bugfix'
 created: '2026-12-23'
-status: 'in-review'
+status: 'done'
 route: 'oneshot'
 review_loop_iteration: 0
 context:
