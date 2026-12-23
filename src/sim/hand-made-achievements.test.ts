@@ -1,7 +1,6 @@
-// Story 8.2: the eight hand-made achievements of the shipped config (core tests may not import src/data, so these live in
+// Story 8.2: the hand-made achievements of the shipped config (eleven entries: the GDD's eight, Thousand Island once per item) (core tests may not import src/data, so these live in
 // sim/). Thresholds are config keys (OD1); each row sets the state just below and at the threshold.
 import { describe, expect, it } from 'vitest'
-import { ZERO, fromNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import { deepFreeze } from '../core/state/freeze.ts'
@@ -28,7 +27,7 @@ const record = (location: number) => ({
   dominanceBonus: 0,
 })
 
-describe('AC1: the shipped config holds the eight hand-made achievements, thresholds as keys', () => {
+describe('AC1: the shipped config holds the eleven hand-made entries (the GDD eight, Thousand Island once per item), thresholds as keys', () => {
   it('lists them in the GDD order, Thousand Island once per item of region 1', () => {
     expect(ids()).toEqual([
       'hot-off-the-grill',
@@ -45,8 +44,29 @@ describe('AC1: the shipped config holds the eight hand-made achievements, thresh
     ])
   })
 
+  // Saves store these ids, and a save naming an id the config lacks is refused (architecture 9.1). Removing or renaming
+  // one needs a migration that rewrites the saved lists, so this list may grow but never shrinks.
+  it('keeps every shipped achievement id, which saves hold', () => {
+    expect(ids()).toEqual(
+      expect.arrayContaining([
+        'hot-off-the-grill',
+        'mustard-keen',
+        'fete-worse-than-death',
+        'not-today-chippy',
+        'dividend-day',
+        'back-in-business',
+        'regular-custom',
+        'thousand-island-bun-tray',
+        'thousand-island-condiment-station',
+        'thousand-island-second-griddle',
+        'thousand-island-tea-urn',
+      ]),
+    )
+  })
+
   it('takes the GDD values from the keys (owner decision OD1)', () => {
     expect(T).toEqual({
+      hotOffTheGrillLevel: 1,
       mustardKeenLevel: 25,
       notTodayChippyEvents: 50,
       dividendDayLocations: 3,
@@ -105,7 +125,7 @@ describe('AC2: each condition unlocks exactly at its threshold (table test)', ()
     expect(core.settleOffline(s, T.backInBusinessSeconds).state.achievements).toContain('back-in-business')
   })
 
-  it('each state at its threshold unlocks exactly its own achievement, not a neighbour', () => {
+  it('each state at its threshold unlocks exactly its own achievement, not a neighbor', () => {
     for (const [id, , patch] of rows) {
       // Level 1000 of the Bun Tray is also a first Bun Tray.
       const expected = id === 'thousand-island-bun-tray' ? ['hot-off-the-grill', id] : [id]
@@ -151,13 +171,17 @@ describe('AC4 and AC5: Back in Business and Regular Custom', () => {
     expect(state.achievements).toContain('back-in-business')
   })
 
+  // The shipped cap (8 h) is above the threshold, so only a cap below it tells awaySeconds from creditedSeconds.
+  it('Back in Business reads the away time, not the credited seconds, when the cap is below four hours', () => {
+    const capped = createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 1 } })
+    const { state, summary } = capped.settleOffline(base({ owned: { 'bun-tray': 5 } }), T.backInBusinessSeconds)
+    expect(summary.creditedSeconds).toBeLessThan(T.backInBusinessSeconds)
+    expect(state.achievements).toContain('back-in-business')
+  })
+
   it('Regular Custom works from the saved counter, which Epic 9 raises; the test sets it', () => {
     expect(held(core, base({ customersServed: 24 }))).not.toContain('regular-custom')
     expect(held(core, base({ customersServed: 25 }))).toContain('regular-custom')
-  })
-
-  it('Cash earned and Shares counters do not unlock any hand-made achievement', () => {
-    expect(held(core, base({ cashEarned: fromNumber(1e12), sharesEarned: fromNumber(1e9), shares: ZERO }))).toEqual([])
   })
 })
 

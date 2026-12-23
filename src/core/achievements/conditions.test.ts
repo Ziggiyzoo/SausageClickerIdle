@@ -6,7 +6,7 @@ import { fromNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { ConfigError, validateConfig } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
-import { createCore } from '../index.ts'
+import { createCore, restoreRng } from '../index.ts'
 import type { Core, GameState } from '../index.ts'
 import { deepFreeze } from '../state/freeze.ts'
 
@@ -39,43 +39,97 @@ describe('AC1: new condition kinds are config, with thresholds that can be met',
     expect(validateConfig({ ...tinyConfig(), achievements: list }).achievements).toEqual(list)
   })
 
+  const THRESHOLD = 'achievements.0.condition.threshold'
+  const WHOLE = 'counts whole things'
+  const counter = (name: string, threshold: number) => [ach('a', { kind: 'counter', counter: name, threshold })]
   it.each([
-    ['a zero threshold on a counter', [ach('a', { kind: 'counter', counter: 'cashEarned', threshold: 0 })]],
-    ['a zero threshold on an integer counter', [ach('a', { kind: 'counter', counter: 'clicks', threshold: 0 })]],
-    ['a fractional clicks threshold', [ach('a', { kind: 'counter', counter: 'clicks', threshold: 2.5 })]],
-    [
-      'a fractional eventsCountered threshold',
-      [ach('a', { kind: 'counter', counter: 'eventsCountered', threshold: 0.5 })],
-    ],
-    [
-      'a fractional customersServed threshold',
-      [ach('a', { kind: 'counter', counter: 'customersServed', threshold: 1.5 })],
-    ],
-    [
-      'a fractional grillMasterLevel threshold',
-      [ach('a', { kind: 'counter', counter: 'grillMasterLevel', threshold: 1.5 })],
-    ],
-    [
-      'a fractional locationsConquered threshold',
-      [ach('a', { kind: 'counter', counter: 'locationsConquered', threshold: 1.5 })],
-    ],
+    ['a zero threshold on a counter', counter('cashEarned', 0), THRESHOLD, 'Expected >='],
+    ['a zero threshold on an integer counter', counter('clicks', 0), THRESHOLD, 'Expected >='],
+    ['a fractional clicks threshold', counter('clicks', 2.5), THRESHOLD, WHOLE],
+    ['a fractional eventsCountered threshold', counter('eventsCountered', 0.5), THRESHOLD, WHOLE],
+    ['a fractional customersServed threshold', counter('customersServed', 1.5), THRESHOLD, WHOLE],
+    ['a fractional grillMasterLevel threshold', counter('grillMasterLevel', 1.5), THRESHOLD, WHOLE],
+    // 0.5 is below the one location the config has, so only the whole-number rule can refuse it.
+    ['a fractional locationsConquered threshold', counter('locationsConquered', 0.5), THRESHOLD, WHOLE],
     [
       'more locations conquered than the config has (one)',
-      [ach('a', { kind: 'counter', counter: 'locationsConquered', threshold: 2 })],
+      counter('locationsConquered', 2),
+      THRESHOLD,
+      'only 1 locations',
     ],
-    ['an item level on an item the config lacks', [ach('a', { kind: 'itemLevel', item: 'nope', threshold: 1 })]],
-    ['an item level of 0', [ach('a', { kind: 'itemLevel', item: 'bun-tray', threshold: 0 })]],
-    ['a fractional item level', [ach('a', { kind: 'itemLevel', item: 'bun-tray', threshold: 1.5 })]],
-    ['an absence of 0 seconds', [ach('a', { kind: 'absence', seconds: 0 })]],
-    ['a negative absence', [ach('a', { kind: 'absence', seconds: -1 })]],
-    ['an absence that is not finite', [ach('a', { kind: 'absence', seconds: Infinity })]],
-    ['an unknown key on endOfSlice', [ach('a', { kind: 'endOfSlice', region: 0 })]],
-  ])('refuses %s', (_name, list) => {
-    expect(refusal(list)).toMatch(/achievements/)
+    [
+      'an item level on an item the config lacks',
+      [ach('a', { kind: 'itemLevel', item: 'nope', threshold: 1 })],
+      'achievements.0.condition.item',
+      'unknown item "nope"',
+    ],
+    [
+      'an item level of 0',
+      [ach('a', { kind: 'itemLevel', item: 'bun-tray', threshold: 0 })],
+      THRESHOLD,
+      'Expected >=1',
+    ],
+    [
+      'a fractional item level',
+      [ach('a', { kind: 'itemLevel', item: 'bun-tray', threshold: 1.5 })],
+      THRESHOLD,
+      'Invalid integer',
+    ],
+    [
+      'an absence of 0 seconds',
+      [ach('a', { kind: 'absence', seconds: 0 })],
+      'achievements.0.condition.seconds',
+      'Expected >=',
+    ],
+    [
+      'a negative absence',
+      [ach('a', { kind: 'absence', seconds: -1 })],
+      'achievements.0.condition.seconds',
+      'Expected >=',
+    ],
+    [
+      'an absence that is not finite',
+      [ach('a', { kind: 'absence', seconds: Infinity })],
+      'achievements.0.condition.seconds',
+      'Invalid finite',
+    ],
+    [
+      'an unknown key on endOfSlice',
+      [ach('a', { kind: 'endOfSlice', region: 0 })],
+      'achievements.0.condition.region',
+      'Invalid key',
+    ],
+  ])('refuses %s', (_name, list, path, fragment) => {
+    const message = refusal(list)
+    expect(message).toContain(`at ${path}:`)
+    expect(message).toContain(fragment)
   })
 
   it('accepts a locations threshold equal to the locations the config has', () => {
     const list = [ach('a', { kind: 'counter', counter: 'locationsConquered', threshold: 1 })]
+    expect(validateConfig({ ...tinyConfig(), achievements: list }).achievements).toEqual(list)
+  })
+
+  it('counts the locations of every region, accepting the total and refusing one more', () => {
+    const base = tinyConfig()
+    const region = base.regions[0]!
+    const place = (id: string) => ({ ...region.locations[0]!, id, name: id })
+    const regions = [region, { ...region, id: 'second', locations: [place('x'), place('y')] }]
+    const conquer = (threshold: number) => ({
+      ...base,
+      regions,
+      achievements: [counter('locationsConquered', threshold)[0]!],
+    })
+    expect(validateConfig(conquer(3)).achievements).toHaveLength(1)
+    expect(() => validateConfig(conquer(4))).toThrow(/only 3 locations/)
+  })
+
+  it.each([
+    ['cashEarned', 0.5],
+    ['sharesEarned', 2.5],
+    ['highestIncomePerSecond', 1e-3],
+  ])('accepts a fractional threshold on the Big-valued counter %s', (name, threshold) => {
+    const list = counter(name, threshold)
     expect(validateConfig({ ...tinyConfig(), achievements: list }).achievements).toEqual(list)
   })
 })
@@ -105,6 +159,25 @@ describe('itemLevel and grillMasterLevel read saved state, so they hold on a loa
       highWater: 1,
     })
     expect(core.save.decode(saved).state.achievements).toEqual(['tray', 'keen'])
+  })
+})
+
+describe('an unlock on a load is retroactive: it raises one event per achievement and bumps the revision', () => {
+  it('puts achievementUnlocked events at the loaded time in the outbox and bumps the revision once', () => {
+    const old = build([])
+    const core = build([
+      ach('tray', { kind: 'itemLevel', item: 'bun-tray', threshold: 3 }),
+      ach('keen', { kind: 'counter', counter: 'grillMasterLevel', threshold: 4 }),
+    ])
+    const before = owning(old, { 'bun-tray': 9 }, { grillMaster: 9 })
+    const text = old.save.encode(before, { gameVersion: '0.0.0', savedAt: 1, highWater: 1 })
+    const loaded = core.save.decode(text).state
+    expect(loaded.outbox).toEqual([
+      { type: 'achievementUnlocked', at: before.time, id: 'tray' },
+      { type: 'achievementUnlocked', at: before.time, id: 'keen' },
+    ])
+    // A revision is not saved: a load starts one past what a load with nothing to unlock does, so derive is recomputed.
+    expect(loaded.revision).toBe(old.save.decode(text).state.revision + 1)
   })
 })
 
@@ -196,6 +269,7 @@ describe('absence: a settle that returns after at least the configured seconds u
   it('does not unlock on an action, a step or a load, which have no absence (the documented non-retroactive limit)', () => {
     expect(core.checkWin(state).achievements).toEqual([])
     expect(core.apply(state, { type: 'click' }).achievements).toEqual([])
+    expect(core.step(state, 60, restoreRng(state.rng)).achievements).toEqual([])
     const saved = core.save.encode(state, { gameVersion: '0.0.0', savedAt: 1, highWater: 1 })
     expect(core.save.decode(saved).state.achievements).toEqual([])
   })
