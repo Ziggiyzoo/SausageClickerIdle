@@ -1239,10 +1239,12 @@ Recorded 2026-12-16, from the owner.
   summary: A waiting boost is spent by any wake-path absence longer than `BACKGROUND_MAX_GAP_SECONDS` (120 s, so 121 s for whole seconds), so the "a brief tab-hide keeps the boost" rule of `WELCOME_BACK_MIN_SECONDS` 60 bites only on the load path. Moving the threshold is a design decision, not applied here.
   evidence: Epic 6 retro F8 and retro action item 4 (sprint-status id 44), behaviour part; the F4 test part is done.
   owner: owner decision
+  decided: owner, 2026-12-23 (pre-Epic-8 triage T17, "all recommended"): keep as built; it matches GDD line 317 (a brief absence below the welcome-back minimum does not use it) and the 60 s rule applies on load; the GDD gets one sentence naming the 120 s wake threshold in the agent/docs/pre-epic-8 PR.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: The schema has no relation between `WELCOME_BACK_MIN_SECONDS` and `OFFLINE_CAP_HOURS`, so a config can cap every absence below the minimum and never offer a welcome-back (the new test builds such a config). Add a rule, or say it is allowed.
   evidence: Epic 6 retro F14 and retro action item 4 (sprint-status id 44), schema part; not part of the post-epic fix list.
   owner: unassigned
+  resolved: agent/fix/offline-config-rules (2026-12-23, `spec-fix-offline-config-rules.md`): the schema now refuses a `WELCOME_BACK_MIN_SECONDS` that is not below `OFFLINE_CAP_HOURS * 3600` (owner decision Q8, 2026-12-23), so a config can no longer cap every absence below the minimum; `src/core/config/config.test.ts` pins equal refused and one second below accepted. The tests that built such a config now expect a `ConfigError`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: PR #60 answers recommended and not yet built (owner "all recommended", 2026-12-22): subtract monotonic seconds stepped since `highWater` last moved from the wall gap (finding 1); settle the monotonic gap as away when the wall gap is 0 and it exceeds `BACKGROUND_MAX_GAP_SECONDS`, after measuring `performance.now` through sleep on the target browsers (finding 2, Q1); adopt a far-future reading without credit in production (build item 2). The three clock-guard entries of Story 6.2 above (the load path's `highWater`, the permanent far-future bound, the set-back double count) stay open until a story builds them.
   evidence: Fix list "Not applied" item 8 (gds-game-architecture 8.3, before Story 7.2).
