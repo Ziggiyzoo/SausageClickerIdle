@@ -573,17 +573,17 @@ describe('Franchise cost, dividend price and reserved purchase keys', () => {
   })
 })
 
-describe('welcome-back minimum against the offline cap (Epic 6 retro F14, owner decision Q8)', () => {
+describe('welcome-back minimum against the offline cap', () => {
   const withBalance = (patch: Record<string, number>) => {
     const c = tinyConfig()
     return { ...c, balance: { ...c.balance, ...patch } }
   }
   const CAP_SECONDS = tinyConfig().balance.OFFLINE_CAP_HOURS * 3600
 
-  it('rejects a minimum equal to the base cap, since no absence could then be offered a welcome-back', () => {
+  it('rejects a minimum equal to the base cap, since the minimum must sit strictly below it', () => {
     const err = failure(withBalance({ WELCOME_BACK_MIN_SECONDS: CAP_SECONDS }))
     expect(err.path).toBe('balance.WELCOME_BACK_MIN_SECONDS')
-    expect(err.message).toContain('OFFLINE_CAP_HOURS')
+    expect(err.message).toContain('strictly below the base cap (OFFLINE_CAP_HOURS converted to seconds)')
   })
 
   it('accepts a minimum one second below the base cap', () => {
@@ -598,7 +598,7 @@ describe('welcome-back minimum against the offline cap (Epic 6 retro F14, owner 
   })
 
   it('rejects a cap of 0 hours even with a minimum of 0, and accepts a minimum of 0 under a positive cap', () => {
-    // A zero cap credits nothing, so a welcome-back (made only for Cash earned) could never be offered.
+    // The base cap is judged on purpose, ignoring boosts, so a cap of 0 is refused by the strict < even when a boost could lift it.
     expect(failure(withBalance({ OFFLINE_CAP_HOURS: 0, WELCOME_BACK_MIN_SECONDS: 0 })).path).toBe(
       'balance.WELCOME_BACK_MIN_SECONDS',
     )

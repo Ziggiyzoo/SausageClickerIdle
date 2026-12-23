@@ -301,6 +301,7 @@ describe('settleOffline timed effects (Story 6.1)', () => {
   })
 
   it('limits the segment to the credited seconds when the cap bites', () => {
+    // The minimum is 0 only because it must sit below the 36 s cap; it is not what this test checks.
     const tuned = createCore(applyOverrides(config, { OFFLINE_CAP_HOURS: 0.01, WELCOME_BACK_MIN_SECONDS: 0 }))
     const s0 = deepFreeze({ ...tuned.initialState(7), time: 400, owned: { 'bun-tray': 50 } })
     const s = withEvent(s0, yoursEvent({ endsAt: 480, multiplier: 0.5 }))
@@ -533,6 +534,7 @@ describe('settleOffline equivalence beyond the plain run (Story 6.1 deferral)', 
     const { state, summary } = tight.settleOffline(s, 5000)
     expect(summary.creditedSeconds).toBeCloseTo(1, 9)
     expect(summary.capped).toBe(true)
+    expect(state.welcomeBack?.summary).toBe(summary)
     near(gain(state, s, 'cash'), toNumber(tight.derive(s, ctx).incomePerSecond) * OFFLINE_RATE)
     expect(state.arrivedAt).toBeCloseTo(s.arrivedAt - RIVAL_OFFLINE_RATE * 5000, 9)
   })

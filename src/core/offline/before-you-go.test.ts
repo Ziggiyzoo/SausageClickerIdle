@@ -258,14 +258,14 @@ describe('the next settle (AC 3)', () => {
     expect(gt(next.summary.boostCashEarned, ZERO)).toBe(true)
   })
 
-  it.each([0, 120 / HOUR])(
-    'refuses a base cap below the minimum whatever the boost adds (BEFORE_YOU_GO_CAP_HOURS %s)',
-    (BEFORE_YOU_GO_CAP_HOURS) => {
-      // A boost only raises the cap, so it never decides whether the minimum is met; the schema refuses the config.
-      const bad = { ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 30 / HOUR, BEFORE_YOU_GO_CAP_HOURS } }
-      expect(() => createCore(bad)).toThrow(expect.objectContaining({ path: 'balance.WELCOME_BACK_MIN_SECONDS' }))
-    },
-  )
+  it('refuses a base cap below the minimum even when a 120 s boost cap would lift it over', () => {
+    // A boost only raises the cap, so it never decides whether the minimum is met; the schema judges the base cap.
+    const bad = {
+      ...config,
+      balance: { ...config.balance, OFFLINE_CAP_HOURS: 30 / HOUR, BEFORE_YOU_GO_CAP_HOURS: 120 / HOUR },
+    }
+    expect(() => createCore(bad)).toThrow(expect.objectContaining({ path: 'balance.WELCOME_BACK_MIN_SECONDS' }))
+  })
 
   it('spends the boost on an absence that earned no Cash, and offers no welcome-back for it', () => {
     // Accepted behaviour (PR #62 Q4): the credit reached the minimum, so the claim is used even with no income to lift.

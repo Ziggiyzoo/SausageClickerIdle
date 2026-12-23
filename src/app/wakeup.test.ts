@@ -135,7 +135,7 @@ describe('wake-up above the limit settles offline (AC 2)', () => {
   it('offers a capped absence, and the schema refuses a minimum at or above the cap', () => {
     const capped = (min: number) =>
       createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0.1, WELCOME_BACK_MIN_SECONDS: min } })
-    // The credited 360 s is the least a capped absence can credit, so a minimum of 360 s or more is refused.
+    // A capped absence credits exactly the cap (360 s), so the minimum must sit strictly below it: 359 s offers, 360 s is refused.
     const below = setup({ core: capped(359) })
     below.wake(7200)
     expect(below.offered.map((o) => [o.creditedSeconds, o.capped])).toEqual([[360, true]])

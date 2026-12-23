@@ -341,12 +341,12 @@ describe('the offline-rate ceiling', () => {
     expect(failure(withBalance({ OFFLINE_RATE: 0.9 })).path).toBe('balance.OFFLINE_RATE')
   })
 
-  it('words the ceiling as passive absence income only, apart from the welcome-back x2 claim', () => {
-    // Epic 6 retro item 47b, owner decision Q8 (2026-12-23): the x2 claim is a separate, active reward outside the ceiling.
+  it('words the ceiling as passive absence income only, apart from the welcome-back claim', () => {
+    // The claim pays outside the ceiling, so the message must say so rather than promise that being away never out-earns playing.
     const { message } = failure(withBalance({ OFFLINE_RATE: 0.9 }))
     expect(message).toContain('passive')
     expect(message).toContain('welcome-back')
-    expect(message).toContain('x2')
+    expect(message).toContain('x2 in the GDD')
     expect(message).toContain('not counted')
   })
 
