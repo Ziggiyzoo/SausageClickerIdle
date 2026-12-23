@@ -153,10 +153,11 @@ describe('ImportSave, the preview and the confirm step (AC 3, WCAG 3.3.6)', () =
     expect(on.onConfirm).toHaveBeenCalledTimes(1)
   })
 
-  it('on the failed screen it says the damaged saves are replaced, not that a backup is kept', () => {
+  it('on the failed screen it says the damaged saves are replaced and the current save text is copied to backup 1 first', () => {
     const words = text(importing({ stage: 'preview', preview, replaces: 'saves' }))
     expect(words).toMatch(/replaces the saves listed above/i)
-    expect(words).not.toMatch(/kept as backup 1/i)
+    expect(words).toMatch(/text of the current save is copied into backup 1 first/i)
+    expect(words).not.toMatch(/copy of your current game is kept/i)
   })
 
   // That it takes focus is checked in a browser (tests/e2e/transfer.spec.ts): a ref is not part of the tree read here.
