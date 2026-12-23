@@ -2,7 +2,7 @@
 title: 'Offline config rules: welcome-back minimum below the cap, passive-only ceiling message'
 type: 'bugfix'
 created: '2026-12-23'
-status: 'in-progress'
+status: 'in-review'
 route: 'oneshot'
 review_loop_iteration: 0
 context:
@@ -24,7 +24,33 @@ context:
 - Files: `src/core/config/schema.ts` (the two `relation(...)` calls near the offline ceiling); tests in `src/core/config/config.test.ts` (new `describe`) and `src/core/offline/night-shift.test.ts` (message). Docs: architecture "As built (offline config rules, 2026-12-23)", `deferred-work.md` (`decided:` on the waiting-boost entry, `resolved:` on the schema-relation entry), `sprint-status.yaml` item 44.
 - The rule is on the base cap: the boost and Night Shift only raise the cap, so the base is the least any absence credits. A cap of 0 hours is refused for every minimum, including 0, because a zero cap earns no Cash and a welcome-back is made only for earned Cash.
 - The rule is attached to `WELCOME_BACK_MIN_SECONDS` (the value the reader would change), not the cap.
-- Seven existing tests built a config the rule refuses (`before-you-go.test.ts` two tests, `welcome-back.test.ts`, `wakeup.test.ts`, `app/welcomeback.test.ts`, `settle.test.ts` two). Those whose point was "a cap below the minimum" now expect a `ConfigError`, which is the behaviour the owner chose, not a weakening; the two in `settle.test.ts` and one in `wakeup.test.ts` keep their intent on a valid config (minimum lowered, or a one-second cap instead of 0). Two `before-you-go` tests merged into one `ConfigError` test, since their scenario (a boost lifting the credit over the minimum for a long absence) cannot exist once the base cap is above the minimum.
+- Eight existing tests built a config the rule refuses. Five now expect a `ConfigError` at `balance.WELCOME_BACK_MIN_SECONDS`, which is the behaviour the owner chose, not a weakening: `welcome-back.test.ts` (cap 0), `app/welcomeback.test.ts` (cap 36 s), `before-you-go.test.ts` (two tests, merged into one `it.each`, since a boost lifting the credit over the minimum for a long absence cannot exist once the base cap is above the minimum) and the 360/361 half of `wakeup.test.ts`. Three keep their intent on a valid config: `settle.test.ts` "limits the segment" (minimum lowered to 0), `settle.test.ts` zero cap (now a one-second cap, still checking the rival moves by the whole absence and that Cash is credited) and the 359 half of `wakeup.test.ts` (credited 360 s, offered, capped). The app-level "credited under the minimum, settle ran, no record" case stays covered by `wakeup.test.ts` "offers nothing when less than WELCOME_BACK_MIN_SECONDS were credited".
 - No test asserted the old "never out-earn playing" message text. The new test pins the new wording.
 - Shipped config: minimum 60 s against an 8 h cap, so it still loads; no config value, save payload or `SCHEMA_VERSION` changes.
 - Surprise: `time-units.test.ts` bans a literal `* 3600` anywhere in `src`, including a message string; the message says "in seconds" instead.
+
+## Review Triage Log
+
+Build's own review: Blind Hunter only (a context-free sonnet subagent; the one-shot route's single layer). It was not the independent `bmad-code-review` pass, which the next stage runs. 21 findings, each below.
+
+- Spec says `sprint-status.yaml` item 44 is updated but the diff does not touch it: medium, real, by design. The status commit sets it to `done`.
+- Spec misdescribes the `wakeup.test.ts` and `settle.test.ts` changes and miscounts the tests: medium, real. Patched, the notes now list eight tests.
+- Spec status `in-progress`: low, real. Now `in-review`; the status commit sets `done`.
+- `night-shift.test.ts` comment dates the reword 2026-12-22 and cites no Q8: low, real. Patched.
+- Comments narrate history (`wakeup`, `welcome-back`, `before-you-go`, `welcomeback`, `settle` tests): medium, real. Patched, each now states the constraint or is gone.
+- The `schema.ts` comment says "never passes playing" and then retracts it: low, real. Patched to say passive income.
+- `settle.test.ts` one-second cap test asserted no Cash: medium, real. Patched, it checks the credited Cash.
+- A zero-credit settle is unreachable through config: low, real, accepted. The zero-length absence still reaches it and `settle.test.ts` pins that path.
+- `app/welcomeback.test.ts` lost its runtime-level "credited under the minimum" case: medium, false. `wakeup.test.ts` "offers nothing when less than WELCOME_BACK_MIN_SECONDS were credited" covers it on a valid config.
+- `wakeup.test.ts` lost the credited-equals-minimum case on the capped path: low, real, accepted. The case cannot exist once the minimum is below the cap; `welcome-back.test.ts` pins the uncapped boundary.
+- Converted tests assert only `toThrow(ConfigError)`: medium, real. Patched: each asserts `path` is `balance.WELCOME_BACK_MIN_SECONDS`, and a mutated path fails the test.
+- The merged `before-you-go` loop hides which case failed: low, real. Patched to `it.each`.
+- The message test used loose `toContain`: low, real. Patched, it also requires "not counted".
+- The rule message omits the values: low, rejected. Every other schema message is static.
+- Tests hard-code 3600: low, rejected. `time-units.test.ts` bans the literal only outside tests and the schema imports `SECONDS_PER_HOUR`.
+- Floating-point boundary on a fractional cap: low, rejected. The settle computes its cap with the same product, so the two cannot disagree.
+- Architecture lines 298 and 321 do not mention the rule: low, rejected. The new "As built" paragraph covers it.
+- GDD line 317 is not touched: low, deferred to the docs PR (Q8 names it there).
+- `resolved:` entry keeps `owner: unassigned`: low, rejected. Earlier resolved entries in the file keep theirs.
+- The `decided:` line promises a GDD sentence in another PR: low, real, intended by the owner's brief. Flagged in the PR.
+- UK English in prose: no finding.

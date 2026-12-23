@@ -430,8 +430,8 @@ export const ConfigSchema = v.pipe(
     )
     // The ceiling on passive absence income (Story 6.5), a schema rule rather than a clamp in derive: the base rate, the
     // best before-you-go boost (a perfect band, fraction 1) and every Night Shift level together stay within 1, so
-    // being away never passes playing. The welcome-back x2 claim is a separate, active reward and is not inside it
-    // (owner decision, Epic 6 retro item 47b). The shipped values reach 0.95.
+    // passive income while away never passes playing. The welcome-back x2 claim is a separate, active reward and is not
+    // inside it (owner decision, Epic 6 retro item 47b). The shipped values reach 0.95.
     relation(
       b.OFFLINE_RATE +
         b.BEFORE_YOU_GO_RATE * b.MINIGAME_REWARD_CAP +

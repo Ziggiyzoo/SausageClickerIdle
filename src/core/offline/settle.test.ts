@@ -527,13 +527,13 @@ describe('settleOffline equivalence beyond the plain run (Story 6.1 deferral)', 
   })
 
   it('credits only the capped seconds, and still moves the rival by the whole absence', () => {
-    // A cap of 0 can no longer be configured (it sits at or below WELCOME_BACK_MIN_SECONDS; config.test.ts), so the
-    // tightest cap is a single second.
+    // A cap of 0 is refused (config.test.ts), so the tightest cap is a single second.
     const tight = createCore(applyOverrides(config, { OFFLINE_CAP_HOURS: 1 / 3600, WELCOME_BACK_MIN_SECONDS: 0 }))
     const s = deepFreeze({ ...tight.initialState(7), time: 400, owned: { 'bun-tray': 50 } })
     const { state, summary } = tight.settleOffline(s, 5000)
     expect(summary.creditedSeconds).toBeCloseTo(1, 9)
     expect(summary.capped).toBe(true)
+    near(gain(state, s, 'cash'), toNumber(tight.derive(s, ctx).incomePerSecond) * OFFLINE_RATE)
     expect(state.arrivedAt).toBeCloseTo(s.arrivedAt - RIVAL_OFFLINE_RATE * 5000, 9)
   })
 

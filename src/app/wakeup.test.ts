@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { ZERO, toNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import type { GameEvent, GameState, OfflineSummary } from '../core/index.ts'
-import { ConfigError } from '../core/config/error.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { deepFreeze } from '../core/state/freeze.ts'
 import { schedule } from '../core/state/state.ts'
@@ -136,12 +135,13 @@ describe('wake-up above the limit settles offline (AC 2)', () => {
   it('offers a capped absence, and the schema refuses a minimum at or above the cap', () => {
     const capped = (min: number) =>
       createCore({ ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0.1, WELCOME_BACK_MIN_SECONDS: min } })
-    // A minimum of 360 s or more used to leave a capped absence (credited 360 s) unoffered; owner decision Q8 refuses it.
+    // The credited 360 s is the least a capped absence can credit, so a minimum of 360 s or more is refused.
     const below = setup({ core: capped(359) })
     below.wake(7200)
     expect(below.offered.map((o) => [o.creditedSeconds, o.capped])).toEqual([[360, true]])
-    expect(() => capped(360)).toThrow(ConfigError)
-    expect(() => capped(361)).toThrow(ConfigError)
+    for (const min of [360, 361]) {
+      expect(() => capped(min)).toThrow(expect.objectContaining({ path: 'balance.WELCOME_BACK_MIN_SECONDS' }))
+    }
   })
 
   it('pins the trade-off: winding the clock on by more than the limit earns offline credit, by less earns nothing', () => {

@@ -1,7 +1,6 @@
 // Story 6.4: the before-you-go boost. The band is a test input here, as in Story 6.3.
 import { describe, expect, it } from 'vitest'
 import { ZERO, add, eq, fromNumber, gt, mul, toNumber } from '../big/index.ts'
-import { ConfigError } from '../config/error.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { createCore } from '../index.ts'
 import type { GameState } from '../index.ts'
@@ -259,18 +258,14 @@ describe('the next settle (AC 3)', () => {
     expect(gt(next.summary.boostCashEarned, ZERO)).toBe(true)
   })
 
-  it('cannot be configured with a base cap below the minimum, so a boost never decides whether the minimum is met', () => {
-    // Owner decision Q8 (2026-12-23): both configs once kept a boost for a long absence (a 30 s cap under the 60 s
-    // minimum, with and without a boost-lifted cap); the schema now refuses them (config.test.ts).
-    for (const BEFORE_YOU_GO_CAP_HOURS of [0, 120 / HOUR]) {
-      expect(() =>
-        createCore({
-          ...config,
-          balance: { ...config.balance, OFFLINE_CAP_HOURS: 30 / HOUR, BEFORE_YOU_GO_CAP_HOURS },
-        }),
-      ).toThrow(ConfigError)
-    }
-  })
+  it.each([0, 120 / HOUR])(
+    'refuses a base cap below the minimum whatever the boost adds (BEFORE_YOU_GO_CAP_HOURS %s)',
+    (BEFORE_YOU_GO_CAP_HOURS) => {
+      // A boost only raises the cap, so it never decides whether the minimum is met; the schema refuses the config.
+      const bad = { ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 30 / HOUR, BEFORE_YOU_GO_CAP_HOURS } }
+      expect(() => createCore(bad)).toThrow(expect.objectContaining({ path: 'balance.WELCOME_BACK_MIN_SECONDS' }))
+    },
+  )
 
   it('spends the boost on an absence that earned no Cash, and offers no welcome-back for it', () => {
     // Accepted behaviour (PR #62 Q4): the credit reached the minimum, so the claim is used even with no income to lift.
