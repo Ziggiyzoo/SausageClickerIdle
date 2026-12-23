@@ -296,8 +296,13 @@ export const FAMILY_COUNTER_NAMES = [
 // huge counter, so 1.01 is the floor. Generated ids are events only: they never enter a save.
 const FAMILY_MIN_STEP = 1.01
 const text = v.pipe(v.string(), v.minLength(1))
-const FamilySchema = v.strictObject({
+// A family id keys the stored counts record, and `counts['constructor']` reads the prototype's function, not a missing 0.
+const familyId = v.pipe(
   id,
+  v.check((x) => !(x in Object.prototype), 'must not be a name every object already has'),
+)
+const FamilySchema = v.strictObject({
+  id: familyId,
   name: text,
   counter: v.picklist(FAMILY_COUNTER_NAMES),
   base: positive,

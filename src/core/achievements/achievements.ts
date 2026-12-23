@@ -16,7 +16,6 @@ export type AchievementLine = {
   readonly hidden: boolean
   readonly unlocked: boolean
 }
-// One generated family as a screen shows it (Epic 10): how many thresholds are unlocked, the counter and the next target.
 export type FamilyLine = {
   readonly id: string
   readonly name: string
@@ -144,7 +143,7 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
       }
     })
 
-  // The id, name and threshold of threshold `n` of a family: pure functions of the index and the config, never stored.
+  // Never stored, so a retune re-prices old counts (architecture 9.1: a retune that invalidates a count ships a migration).
   const generated = (id: string, n: number): { id: string; name: string; threshold: Big } => {
     if (!Number.isSafeInteger(n) || n < 0)
       throw new RangeError(`a threshold index is a whole number from 0, got ${String(n)}`)

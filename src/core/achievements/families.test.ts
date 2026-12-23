@@ -1,13 +1,14 @@
 // Story 8.4: generated achievement families, on a test config (core tests may not import src/data; the shipped families
 // are checked in src/sim/families.test.ts).
 import { describe, expect, it } from 'vitest'
-import { fromNumber, fromString, toNumber } from '../big/index.ts'
+import { fromNumber, fromString, mul, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { ConfigError, validateConfig } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore } from '../index.ts'
 import type { Core, GameEvent, GameState } from '../index.ts'
 import { restoreRng } from '../rng/index.ts'
+import { crossedBy, thresholdOf } from './families.ts'
 import { deepFreeze } from '../state/freeze.ts'
 
 type Family = GameConfig['families'][number]
@@ -91,6 +92,11 @@ describe('AC2: a family names its counter and its constants as keys, and the con
     ['Grill Master level, which Move on resets', { ...CLICKS, counter: 'grillMasterLevel' }, 'families.0.counter'],
     ['an empty name pool', { ...CLICKS, names: [] }, 'families.0.names'],
     ['a stray key', { ...CLICKS, extra: 1 }, 'families.0'],
+    [
+      'the id "constructor", which a counts record would read as a function',
+      { ...CLICKS, id: 'constructor' },
+      'families.0.id',
+    ],
     ['a step that is not finite', { ...CLICKS, step: Number.POSITIVE_INFINITY }, 'families.0.step'],
   ])('refuses %s with its path', (_name, bad, path) => {
     expect(refused([bad])).toContain(path)
@@ -100,7 +106,7 @@ describe('AC2: a family names its counter and its constants as keys, and the con
     expect(refused([CLICKS, { ...CASH, id: 'clicks' }])).toContain('families.1.id')
   })
 
-  it('refuses a hand-made id in the generated form, so the two id spaces cannot meet', () => {
+  it('refuses a hand-made id in the generated form: the id pattern has no colon, which keeps the id spaces apart', () => {
     try {
       build([CLICKS], [{ id: 'family:clicks:0', name: 'x', condition: { kind: 'endOfSlice' } }])
     } catch (error) {
@@ -191,12 +197,11 @@ describe('AC3: every crossed threshold unlocks and pays ACHIEVEMENT_BONUS each',
     const chain = build([family('clicks', 'clicks', 10, 10), family('income', 'highestIncomePerSecond', 1, 1.05)])
     const s = chain.checkWin(base(chain, { clicks: 100_000, owned: { 'bun-tray': 5 } }))
     const d = chain.derive(s, chain.context())
-    // Every threshold the final income reaches is held: nothing waits for the next action.
-    expect(chain.achievements.families(s).find((f) => f.id === 'income')!.unlocked).toBe(
-      chain.achievements
-        .families(deepFreeze({ ...s, highestIncome: d.incomeBeforeEvents }))
-        .find((f) => f.id === 'income')!.unlocked,
-    )
+    const income = chain.config.families.find((f) => f.id === 'income')!
+    // Every threshold the final income reaches is held, computed apart from the stored count: nothing waits for the next action.
+    expect(s.familyCounts.income).toBe(crossedBy(income, d.incomeBeforeEvents))
+    const first = chain.derive(base(chain, { clicks: 0, owned: { 'bun-tray': 5 } }), chain.context()).incomeBeforeEvents
+    expect(s.familyCounts.income).toBeGreaterThan(crossedBy(income, first))
     expect(toNumber(s.highestIncome)).toBeCloseTo(toNumber(d.incomeBeforeEvents), 9)
   })
 
@@ -253,7 +258,6 @@ describe('AC3: every crossed threshold unlocks and pays ACHIEVEMENT_BONUS each',
 
 describe('crossedBy: the count of thresholds a value has reached', () => {
   const core = build([family('double', 'cashEarned', 1, 2), family('slow', 'cashEarned', 1, 1.01)])
-  // Through the state: the count a counter earns is `crossedBy` of it.
   const earned = (id: string, value: ReturnType<typeof fromNumber>) =>
     core.checkWin(base(core, { cashEarned: value })).familyCounts[id] ?? 0
 
@@ -263,6 +267,24 @@ describe('crossedBy: the count of thresholds a value has reached', () => {
       expect(earned(id, t), `${id} at ${n}`).toBe(n + 1)
       if (n > 0) expect(earned(id, fromNumber(toNumber(t) * (1 - 1e-9))), `${id} under ${n}`).toBe(n)
     }
+  })
+
+  it('counts exactly from plain-number thresholds, not from thresholdOf', () => {
+    const plain = build([family('plain', 'cashEarned', 5, 2)])
+    for (let n = 0; n <= 60; n++) {
+      const t = 5 * 2 ** n
+      const count = (x: number) => plain.checkWin(base(plain, { cashEarned: fromNumber(x) })).familyCounts.plain ?? 0
+      // Exactly on a threshold is not asserted: Big pow is inexact for some base and step (deferred-work, Story 8.4).
+      expect(count(t * (1 + 1e-9)), `over ${n}`).toBe(n + 1)
+      if (n > 0) expect(count(t * (1 - 1e-9)), `under ${n}`).toBe(n)
+    }
+  })
+
+  it('corrects a logarithm estimate that lands one above the true count', () => {
+    // The estimate is 59 for a value a rounding step under threshold 58 of this family; the loop must bring it back to 58.
+    const slow = family('slow', 'cashEarned', 1, 1.01)
+    expect(crossedBy(slow, mul(thresholdOf(slow, 58), fromNumber(1 - 1e-16)))).toBe(58)
+    expect(crossedBy(slow, thresholdOf(slow, 58))).toBe(59)
   })
 
   it('stops at the largest safe integer for a counter past what a count can hold, and does not hang', () => {
