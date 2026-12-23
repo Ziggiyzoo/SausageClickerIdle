@@ -258,3 +258,14 @@ test('the buy amount shows once Fete Worse Than Death has unlocked bulk-buy, and
   await page.reload()
   await expect(page.getByRole('combobox', { name: 'Buy amount' })).toHaveValue('10')
 })
+
+test('the buy amount reflows at 320 CSS px without horizontal scrolling (WCAG 1.4.10)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  await seed(page, { 'sc:save:current': bulkBuySave() })
+  await play(page)
+  await expect(page.getByRole('combobox', { name: 'Buy amount' })).toBeVisible()
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  )
+  expect(overflow).toBeLessThanOrEqual(0)
+})

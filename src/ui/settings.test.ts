@@ -88,7 +88,7 @@ describe('SettingsPanel (AC 1)', () => {
       expect(controlNamed(tree, name), String(name)).toBeDefined()
   })
 
-  it('hides the buy amount while bulk-buy is locked, and draws nothing that names it (owner decision OD3c)', () => {
+  it('hides the buy amount while bulk-buy is locked, and draws nothing that names it (the unlock is Story 8.5)', () => {
     const tree = panel({ bulkBuyUnlocked: false })
     expect(controlNamed(tree, /buy amount/i)).toBeUndefined()
     expect(text(tree)).not.toMatch(/buy amount/i)
