@@ -1,0 +1,71 @@
+---
+title: 'Close the harness test gaps from the pre-Epic-8 TEA review (items 52b, 46, 37) and the runtime-split wake flake'
+type: 'bugfix'
+created: '2026-12-23'
+status: 'in-progress'
+route: 'dispatch'
+review_loop_iteration: 0
+baseline_commit: '3c24a89'
+context:
+  - '{project-root}/.orchestrator/reports/pre8-tea-review.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** The pre-Epic-8 TEA review (owner decision Q12) found four test gaps in the harness: `sim compare` ignores the `offline` section (item 52b); no test drives a `longAbsence` absence through the runtime's wake-up, bounds the month settle in time, or pins that `nightShift` wins over a repeating absence in `nightShiftPattern` (item 46); item 37 (harness guards) is done in code but still open; and `runtime-split.test.ts` "arms one frame, not two..." fails about 2 runs in 40 under load.
+
+**Approach:** Add the missing tests, red first where they add a capability (52b) and mutation-checked where they pin existing behaviour. `compare` gains offline rows. Find the flake's root cause; a test bug is fixed without loosening its assertion, a runtime nondeterminism is a bug and gets a reproducing test first. Item 37 gets no code: its evidence is recorded and the item closed. Prose and status only for the rest.
+
+## Boundaries & Constraints
+
+**Always:** `compare` stays information only and a per-PR pair (no `offline` on either side) gains no row. No `src/core` or `src/runtime` change unless the wake-up test finds a divergence. No golden, `SCHEMA_VERSION` or config change.
+
+**Never:** Loosen a bound, tolerance or assertion; add a dependency; edit `.github/workflows/`.
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/sim/compare.ts` `metrics`, new `offlineFigures` -- reads `Report.offline` (`OfflineStats`, `src/sim/types.ts`) defensively; Big strings through `decodeBig`/`toNumber` as `endShares` does.
+- `src/sim/compare.test.ts` -- new `describe('the offline section ...')`.
+- `src/sim/offline-benchmark.test.ts` -- month time bound beside the 8 hour one and the call-count test.
+- `src/sim/night-shift-policy.test.ts`, `src/sim/profiles.ts` `nightShiftPattern` -- precedence test.
+- `src/app/offline-wakeup-path.test.ts` (new) -- spies on `core.applyResult` and `settleOffline` while `runOne` plays `PROFILES.longAbsence`, then replays the absence through `createRuntime` on the memory platform.
+- `src/app/runtime-split.test.ts`, `src/runtime/wake-up.ts` `onFrame`/`onTimer` -- the flaky test and the guards it pins.
+- `src/sim/targets.ts`, `src/sim/cli.ts` `partnerOf` -- item 37's code (commit 8907319), not changed.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [x] `src/sim/compare.test.ts` -- seven tests naming rows that did not exist (red commit) -- 52b
+- [x] `src/sim/compare.ts` -- eight `offline ...` rows when either side has the section -- 52b
+- [x] `src/sim/offline-benchmark.test.ts` -- month bound, 2 ms best of nine -- 46 part 2
+- [x] `src/sim/night-shift-policy.test.ts` -- explicit pattern beats a repeating absence -- 46 part 3
+- [x] `src/app/offline-wakeup-path.test.ts` -- wake-up route equals the driver's direct settle -- 46 part 1
+- [x] `src/app/runtime-split.test.ts` -- toggling subscribers act once; assert no reported error -- flake
+- [x] spec, `deferred-work.md`, architecture 13.6, `testing.md`, `sprint-status.yaml` -- records and the status commit -- 52b, 46, 37
+
+**Acceptance Criteria:**
+- Given two reports whose `offline` sections differ, when compared, then each differing total shows as a row with its change; given none, then no `offline` row; given one side only, a hollow section or a Big past double range, then n/a and no crash.
+- Given a 30 day absence, when settled, then the best of nine runs is under 2 ms, and a bare per-second loop in `settle.ts` fails that test.
+- Given a profile with both `nightShift` and a repeating absence, then `nightShiftPattern` returns the `nightShift`; the swapped-operand mutant fails it.
+- Given `longAbsence` seed 1 at its first win, when the absence goes down the runtime's wake-up (claim, hide, +72 h, show, Move on, x2 claim), then the offered summary and the resulting state equal the driver's.
+- Given the runtime-split wake tests, when run 100 times under 8-way load, then none fails.
+
+## Implementation Notes
+
+- 52b: rows are named `offline absences`, `offline away (s)`, `offline share lost`, `offline cash earned away`, `offline boost cash`, `offline welcome bonus (x2)` and `offline region complete, wall (s)` / `game (s)`. `parseReports` is not changed: a hollow `offline` reads as n/a, so a wrong file is a row of n/a, not a crash. The red commit's one fixture (`'0'`) was not a valid Big encoding (`0e0` is); the green commit fixes the fixture, the rows were the cause of the red.
+- 46 part 2 (owner brief: never a loose bound): the TEA review expected a 1 s bound to be too loose for plain-number loops. Measured: closed form about 0.25 ms; a bare `acc += Math.sqrt(i)` loop over 2.6 M seconds adds about 5 ms. A 5 ms bound passed that mutant in 2 of 3 runs, so the bound is 2 ms on the best of nine runs (a scheduler pause hits one run, not nine). The 8 hour test keeps D14's 1 s. A loop over the credited seconds (capped to 8 h) is invisible to any time bound; the call-count test guards it.
+- 46 part 1: no divergence between the two routes (summary and state equal; `revision` and the undrained outbox are normalised, as the runtime drains the outbox and applies `setAttention` itself). The harness moves on before it claims the x2, so the test does the same. Mutants killed: wall gap minus one, dropping the welcome-back offer, an extra stepped second in the highWater credit. Dropping the hide's `setAttention` does not change the outcome here (`settleOffline` drops the event either way); other tests kill it.
+- Item 37: closed in code by commit 8907319 (TEA review section 6, both guards mutation-confirmed: disabling the non-exit guard fails 8 tests in `targets.test.ts` and `cli.test.ts`, disabling the partner guard fails 2 in `cli.test.ts`). The held income-curve check was decided against (OD3, 2026-12-21, `testing.md`); `--phase-exit` in CI stays off (OD4(d)), a workflow change for the owner. No code here.
+- Flake root cause: the test's subscriber hid and showed the page on every publish; each of those dispatches `setAttention`, which publishes and calls the subscriber again, so it recursed (about 800 calls) until a `RangeError` (stack overflow) that the store's listener catch swallowed. If the overflow landed after a hide, a timer was left armed (`timers.pending()` 1); after a show, a frame. Which one depends on the stack depth reached, which varies with JIT state and load. Reproduced deterministically by running the scenario after burning a varying number of stack frames: a few starting depths in 120 end with a timer armed (even call counts). A test bug, not a runtime fault: no real clock, random source or promise is involved. The second toggling test had the same shape and is fixed too. No runtime re-entrancy guard added: a subscriber that toggles visibility on every publish would loop in any implementation.
+
+## Review Triage Log
+
+## Verification
+
+**Commands:**
+- `scripts/toolchain-check.sh`, `make lint unit`, `npm run test:e2e`, `make integration` -- expected: pass, golden unmoved
+- `npm run sim -- --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5` and `npm run sim:nightly` -- expected: pass (harness touched)
