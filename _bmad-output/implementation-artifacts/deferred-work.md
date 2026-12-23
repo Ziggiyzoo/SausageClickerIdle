@@ -1284,8 +1284,8 @@ Recorded 2026-12-16, from the owner.
   evidence: `issue` and `due` in `src/runtime/save-store.ts`; tests "is replaced by the next ordinary rotation a full interval later", "after a reload backup 1 reads as damaged" and "replaces another failed text in backup 1" in `src/app/damaged-current.test.ts` pin the limits.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md`
-  summary: The failed text and the new `current` are issued together, without waiting (a `pagehide` handler cannot wait). If only the backup 1 write is rejected (a quota error on one key) while `current` stores, the store keeps the text pending and the next save writes it again (`spec-fix-damaged-current-followup.md`); it is gone only if the page closes before that save. Awaiting the copy on non-urgent saves would close it and would hold a `pagehide` save back, so it is the owner's call.
-  evidence: `send` in `src/runtime/save-store.ts` clears the pending text when a settled write stored `current`; `src/app/damaged-current.test.ts` covers a crash and rejected writes that include `current`, not one rejected write among accepted ones.
+  summary: The failed text and the new `current` are issued together, without waiting (a `pagehide` handler cannot wait). If only the backup 1 write is rejected (a quota error on one key) while `current` stores, the store keeps the text pending and the next save of any kind writes it again (`spec-fix-damaged-current-followup.md`); it is gone only if the page closes before that save. Awaiting the copy on non-urgent saves would close it and would hold a `pagehide` save back, so it is the owner's call.
+  evidence: `send` in `src/runtime/save-store.ts` clears the pending text when a settled write stored `current`; `src/app/damaged-current.test.ts` covers a crash and rejected writes that include `current`, and "writes the text again on the next ordinary save when its backup 1 write was rejected and current was stored" covers one rejected write among accepted ones, urgent or not.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md`
   summary: A `current` that could not be read at all (a `storage` failure) has no text to copy, so a new game from the all-keys-failed screen still overwrites it. A backup 1 that cannot be read is not written over, so the failed text is not kept at all in that case (the rest of the rotation still runs). A backup 2 or 3 that cannot be read follows Story 7.2: it counts as empty and may be written over.
@@ -1297,4 +1297,9 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-followup.md`
   summary: The message after a failed import write in `src/app/transfer.ts` says "Your own game was copied to backup 1 just before". When `current` had failed and a backup was restored (no autosave yet), backup 1 holds the failed text and the game's source is in backup 2.
   evidence: `commitToGame` failure message in `src/app/transfer.ts`; the same wording gap as `ImportSave.tsx` (fixed here), found while rewording it. No test pins the sentence.
+  owner: unassigned
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-followup.md`
+  summary: A retry can write over a good backup 1 that was never shifted. Backups 1 to 3 all rejected, `current` stored, then an urgent save: the store's picture says backup 1 is empty and the text pending, so the text goes to backup 1 and the old good backup 1 is nowhere on disk. Same class as Story 7.2's urgent-save limit (an urgent save skips the re-read), and storage is already failing on every key. A fix would be to not retry the copy in an urgent save after a rejected backup 2 or 3 write.
+  evidence: `send` and `issue` in `src/runtime/save-store.ts`; found by the review of PR #81 (finding 8, mutation probe). Documented in architecture 9.2.
   owner: unassigned
