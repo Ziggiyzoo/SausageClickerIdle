@@ -138,9 +138,8 @@ export const createSaveStore = ({
     // A `current` that could not be read this time may still hold the text the last read found: keep what is armed.
     if (current.failure === null) {
       // A good `current` replaced the text, but a text whose copy was rejected is lost unless this save retries it: any
-      // save, not only an urgent one, so it stays armed until backup 1 holds it or cannot be read.
-      const copied = read[1]!.raw === damaged || read[1]!.failure?.code === 'storage'
-      if (!copied) return
+      // save, not only an urgent one, so it stays armed until backup 1 holds it.
+      if (read[1]!.raw !== damaged) return
       damaged = null
     } else if (current.raw !== null) damaged = current.raw
   }
