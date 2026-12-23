@@ -38,6 +38,18 @@ describe('which profiles buy Night Shift', () => {
     }
   })
 
+  // No shipped profile has both, so the shipped-profile test above cannot tell which one wins.
+  it('prefers an explicit pattern to the lengths of a repeating absence, and ignores an absence that does not repeat', () => {
+    const both = { ...PROFILES.mixed!, nightShift: { sessionHours: 2, awayHours: 3 } }
+    expect(nightShiftPattern(both)).toEqual({ sessionHours: 2, awayHours: 3 })
+    const once = { ...PROFILES.mixed!, absence: { ...PROFILES.mixed!.absence!, repeat: false } }
+    expect(nightShiftPattern(once)).toBeUndefined()
+    expect(nightShiftPattern({ ...once, nightShift: { sessionHours: 2, awayHours: 3 } })).toEqual({
+      sessionHours: 2,
+      awayHours: 3,
+    })
+  })
+
   it('does not value a level over a single absence: longAbsence never buys one', () => {
     expect(createPaybackPolicy(core, PROFILES.longAbsence!)(lateGame())?.nightShift).toBeUndefined()
   })
