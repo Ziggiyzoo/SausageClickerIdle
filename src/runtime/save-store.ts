@@ -136,8 +136,13 @@ export const createSaveStore = ({
     unreadable = read.map((r) => r.failure?.code === 'storage')
     const current = read[0]!
     // A `current` that could not be read this time may still hold the text the last read found: keep what is armed.
-    if (current.failure === null) damaged = null
-    else if (current.raw !== null) damaged = current.raw
+    if (current.failure === null) {
+      // A good `current` replaced the text, but a text whose copy was rejected is lost unless this save retries it: any
+      // save, not only an urgent one, so it stays armed until backup 1 holds it or cannot be read.
+      const copied = read[1]!.raw === damaged || read[1]!.failure?.code === 'storage'
+      if (!copied) return
+      damaged = null
+    } else if (current.raw !== null) damaged = current.raw
   }
 
   const load = async (): Promise<LoadResult> => {
@@ -208,7 +213,6 @@ export const createSaveStore = ({
     next: (Slot | null)[],
     nextRaws: (string | null)[],
     writes: readonly (readonly [string, string])[],
-    // The failed text still pending when this save was issued.
     failed: string | null = null,
   ): Promise<WriteOutcome> => {
     slots = next
@@ -253,8 +257,7 @@ export const createSaveStore = ({
     const { next, nextRaws, writes, put, write, shiftDown } = plan()
     const failed = damaged
     if (failed !== null) {
-      // A forced save does not also write backup 1: the failed text is its `current->1` step. A retry does not write the text
-      // again, and a backup 1 that could not be read is not written over.
+      // A forced save does not also write backup 1: the failed text is its `current->1` step.
       shiftDown()
       if (raws[1] !== failed && !unreadable[1]) {
         write(1, failed)
