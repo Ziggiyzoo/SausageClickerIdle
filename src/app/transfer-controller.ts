@@ -6,7 +6,7 @@ import type { CommitResult, PrepareResult, PreparedImport } from './transfer.ts'
 export type TransferDeps = {
   readonly prepare: (text: string) => PrepareResult
   readonly commit: (prepared: PreparedImport) => Promise<CommitResult>
-  // What a confirmed import replaces: a running game (kept as backup 1) or the saves that failed to load.
+  // What a confirmed import replaces: a running game (kept in your backups) or the saves that failed to load.
   readonly replaces: 'game' | 'saves'
   // Absent on the all-keys-failed screen, where there is no game to export.
   readonly exporter?: { text(): string; file(): { readonly name: string; readonly content: string } }

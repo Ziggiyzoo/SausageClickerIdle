@@ -65,8 +65,8 @@ export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReloa
         </dl>
         <p>
           {view.replaces === 'game'
-            ? 'This replaces your current game. A copy of your current game is kept as backup 1 first.'
-            : 'This replaces the saves listed above: the current save at once, and any older backups as the game saves later. The text of the current save is copied into backup 1 first, and later saves can push it out.'}
+            ? 'This replaces your current game. A copy of your current game is kept in your backups first.'
+            : 'This replaces the saves listed above: the current save at once, and any older backups as the game saves later. The text of the current save is copied into backup 1 first, if it can be read, and later saves can push it out.'}
         </p>
         <button type="button" onClick={onConfirm} style={buttonStyle}>
           Replace my game with this save
