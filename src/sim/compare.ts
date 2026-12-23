@@ -127,6 +127,7 @@ const bigOrNull = (x: unknown): number | null => {
   }
 }
 const offlineFigures = (r: Report): OfflineFigures | null => {
+  // `parseReports` does not validate `offline`, so the cast is deliberate: a hollow section reads as n/a, not a crash.
   const o: unknown = (r as { offline?: unknown }).offline
   if (o === undefined || o === null) return null
   const f = (isRecord(o) ? o : {}) as Record<string, unknown>

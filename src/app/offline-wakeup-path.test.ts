@@ -11,8 +11,6 @@ import { createRuntime } from '../runtime/index.ts'
 import { PROFILES } from '../sim/profiles.ts'
 import { runOne } from '../sim/run.ts'
 
-vi.setConfig({ testTimeout: 60_000 })
-
 const T0 = 1_765_470_000_000
 const SECOND = 1000
 const profile = PROFILES.longAbsence!
@@ -28,8 +26,7 @@ type Direct = {
 
 class Captured extends Error {}
 
-// Runs `longAbsence` seed 1 on the harness driver and records what crossed the core's boundary, then stops the run at
-// the x2 claim that follows the return so the rest of the region is not played.
+// Stops at the x2 claim after Move on: the captured value is the stop signal, so the rest of the region is not played.
 const driveDirect = (): Direct => {
   const real = createCore(config)
   let before: GameState | undefined
@@ -95,13 +92,7 @@ describe('one longAbsence absence through the runtime wake-up', () => {
     expect(reportError).not.toHaveBeenCalled()
     expect(offered).toHaveLength(1)
     const via = offered[0]!
-    expect(via.awaySeconds).toBe(direct.summary.awaySeconds)
-    expect(via.creditedSeconds).toBe(direct.summary.creditedSeconds)
-    expect(via.capped).toBe(direct.summary.capped)
-    expect(via.cashEarned).toEqual(direct.summary.cashEarned)
-    expect(via.boostCashEarned).toEqual(direct.summary.boostCashEarned)
-    expect(via.shareBefore).toBe(direct.summary.shareBefore)
-    expect(via.shareAfter).toBe(direct.summary.shareAfter)
+    expect(via).toEqual(direct.summary)
     // The absence is long enough to be capped and the boost is in it, or the comparison would be vacuous.
     expect(via.capped).toBe(true)
     expect(via.boostCashEarned.m).toBeGreaterThan(0)

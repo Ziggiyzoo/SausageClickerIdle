@@ -286,6 +286,17 @@ describe('compareReports', () => {
       expect(text).toContain('| idle | 1 | offline region complete, wall (s) | 500 | n/a | n/a |')
     })
 
+    it.each([
+      ['is not a record', 'x', 'n/a', 'n/a'],
+      ['has only wallSeconds', { wallSeconds: 500 }, '500', 'n/a'],
+      ['has a string playSeconds', { wallSeconds: 500, playSeconds: '400' }, '500', 'n/a'],
+    ])('reads n/a on the broken side only when regionComplete %s', (_name, regionComplete, wall, play) => {
+      const broken = { ...make('idle', 1), offline: { ...offline(), regionComplete } } as unknown as Report
+      const text = compareReports([withOffline(offline())], [broken])
+      expect(text).toMatch(new RegExp(`offline region complete, wall \\(s\\) \\| 500 \\| ${wall} \\|`))
+      expect(text).toMatch(new RegExp(`offline region complete, game \\(s\\) \\| 400 \\| ${play} \\|`))
+    })
+
     it('adds no offline row when neither report has the section', () => {
       expect(compareReports([withOffline(undefined)], [withOffline(undefined)])).not.toMatch(/offline/)
     })

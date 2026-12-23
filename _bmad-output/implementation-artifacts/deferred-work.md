@@ -1233,7 +1233,7 @@ Recorded 2026-12-16, from the owner.
   summary: `offline-benchmark.test.ts` counts Big operations, so a settle that looped per second over plain numbers would pass it; add a time bound on the month case. `nightShiftPattern` (`src/sim/profiles.ts`) prefers a profile's own `nightShift` to its repeating absence, and no test pins that precedence.
   evidence: Story 6.6 review, finding 18 (mutant M24 survived).
   owner: unassigned
-  resolved: agent/fix/harness-test-gaps, 2026-12-23 (sprint item 46): `offline-benchmark.test.ts` bounds the 30 day settle at 2 ms best of nine runs (the closed form takes about 0.25 ms; a bare `Math.sqrt` loop over the seconds adds about 5 ms and failed it five times in five), and `night-shift-policy.test.ts` pins that an explicit `nightShift` wins over a repeating absence (the swapped-operand mutant survived 85 tests before it). A loop over the credited seconds, which the cap holds to 8 hours, stays invisible to any time bound; the call-count test is its guard.
+  resolved: agent/fix/harness-test-gaps, 2026-12-23 (sprint item 46): `offline-benchmark.test.ts` bounds the 30 day settle at 2 ms best of nine runs (the closed form takes about 0.25 ms; a loop of at least `Math.sqrt` weight over the seconds adds about 5 ms and failed it five times in five; cheaper arithmetic passes it), and `night-shift-policy.test.ts` pins that an explicit `nightShift` wins over a repeating absence (the swapped-operand mutant survived 85 tests before it). A loop over the credited seconds, which the cap holds to 8 hours, stays invisible to any time bound; the call-count test (every `bigOps` function plus `derive`) is the deterministic guard for it and for cheaper loops.
 
 ## Deferred from: Epic 6 post-epic fixes (2026-12-22)
 

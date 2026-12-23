@@ -39,7 +39,7 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] `src/sim/compare.test.ts` -- seven tests naming rows that did not exist (red commit) -- 52b
+- [x] `src/sim/compare.test.ts` -- seven tests in the red commit, eight after review, naming rows that did not exist -- 52b
 - [x] `src/sim/compare.ts` -- eight `offline ...` rows when either side has the section -- 52b
 - [x] `src/sim/offline-benchmark.test.ts` -- month bound, 2 ms best of nine -- 46 part 2
 - [x] `src/sim/night-shift-policy.test.ts` -- explicit pattern beats a repeating absence -- 46 part 3
@@ -49,7 +49,7 @@ context:
 
 **Acceptance Criteria:**
 - Given two reports whose `offline` sections differ, when compared, then each differing total shows as a row with its change; given none, then no `offline` row; given one side only, a hollow section or a Big past double range, then n/a and no crash.
-- Given a 30 day absence, when settled, then the best of nine runs is under 2 ms, and a bare per-second loop in `settle.ts` fails that test.
+- Given a 30 day absence, when settled, then the best of nine runs is under 2 ms, and a per-second loop of at least `Math.sqrt` weight in `settle.ts` fails that test; cheaper arithmetic and a loop over the credited seconds (8 h cap) are invisible to it, and the call-count test (every `bigOps` function plus `derive`, equal for 1 h, 8 h and 30 days) is the deterministic guard.
 - Given a profile with both `nightShift` and a repeating absence, then `nightShiftPattern` returns the `nightShift`; the swapped-operand mutant fails it.
 - Given `longAbsence` seed 1 at its first win, when the absence goes down the runtime's wake-up (claim, hide, +72 h, show, Move on, x2 claim), then the offered summary and the resulting state equal the driver's.
 - Given the runtime-split wake tests, when run 100 times under 8-way load, then none fails.
