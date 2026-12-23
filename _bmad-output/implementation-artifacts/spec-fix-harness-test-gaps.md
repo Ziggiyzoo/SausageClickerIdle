@@ -81,6 +81,27 @@ Build's own review (bmad-build step 4): three context-free sonnet subagents at h
 - `before` is captured on a refused claim; the x2 claimed before Move on would run the region out (Edge): low, rejected. The test asserts a boost in the summary, so a refusal fails loudly, and the shipped profile claims after Move on.
 - `Direct` field comments restate the fields (Edge): low, real. Patched.
 
+Independent review (`bmad-code-review`, PR #84): four reviewer layers ran as separate sonnet subagents at high effort: Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor, plus 13 mutants. Acceptance Auditor verdict: the acceptance criteria are met and no finding is high; the review report states no further verdict wording, and its two criteria findings (1 and 9) were wording overclaims, patched. Findings and dispositions:
+
+1. Medium, patched: the 2 ms test catches only a loop of at least `Math.sqrt` weight, so its title, the spec criterion and the deferred line overclaimed. Reworded all four; the bound stays, and is not raised or deleted.
+2. Medium, patched: the call-count test spied only `add`, `mul` and `fromNumber`. It now spies every function export of `core/big` plus `derive`, equal for 1 h, 8 h and 30 days. A `gt` loop over the credited seconds passed the old test and fails the new one.
+3. Low, patched: the file header called the 30 day check wide-margin; it now says the 1 s and 8 hour checks are and the 2 ms check is deliberately tight.
+4. Low, deferred (`owner: unassigned`): flake risk of the 2 ms bound on Windows or a loaded runner, fallback decided (call-count alone, never above about 4 ms), also stated in the test comment.
+5. Low, patched: the top-level `vi.setConfig({ testTimeout })` in `offline-wakeup-path.test.ts` removed.
+6. Low, patched: the wake-up test compares the whole summary with `toEqual`, so `sharesEarned` and `rate` are covered; a mutant on each fails it.
+7. Low, patched: the `driveDirect` comment keeps only the stop signal.
+8. Low, patched: the comment moved beside the deliberate `offline` cast in `compare.ts`.
+9. Low, patched: "seven in the red commit, eight after review".
+10. Low, PR text: item 37 closed on OD4(d) with the `--phase-exit` switch-on date left to the owner; item 46 replays one captured absence, not a whole profile run.
+11. Low, dismissed: the toggled latch in `runtime-split.test.ts` does not weaken it; the root cause holds and the mutants fail it.
+12. Low, deferred (`owner: unassigned`): the store's listener catch routes a subscriber stack overflow only to `reportError`.
+13. Low, patched: a table test for a non-record, a `wallSeconds`-only and a string `playSeconds` `regionComplete` asserts n/a on the broken side only; two mutants fail it.
+14. Low, deferred (`owner: unassigned`): no compare test on a real `longAbsence` report and no CLI test of `sim compare` on nightly files.
+15. Info, dismissed: the `absences` row compares the length only, as designed.
+16. Info, deferred (`owner: unassigned`): the build's follow-ups (other stage times, `counterSeconds`, `stats.formulas`, `mixed` through the wake-up).
+
+Owner-to-confirm items: the 2 ms bound (kept, per the owner's "go with the recommended answer"); item 37 closed on OD4(d); item 46 read narrowly (one captured absence), with a deferred entry for the whole-profile run.
+
 ## Verification
 
 **Commands:**
