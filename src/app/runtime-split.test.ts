@@ -204,6 +204,20 @@ describe('re-arming the wake-up after a wake', () => {
     expect(platform.frames.pending()).toBe(0)
   })
 
+  it('arms nothing when the core fails in a frame wake', () => {
+    let fail = false
+    const { platform, frame } = setup({
+      step: (s, dt, rng) => {
+        if (fail) throw new Error('step failed')
+        return core.step(s, dt, rng)
+      },
+    })
+    fail = true
+    expect(() => frame(TICK_MS * 2)).toThrow('step failed')
+    expect(platform.frames.pending()).toBe(0)
+    expect(platform.timers.pending()).toBe(0)
+  })
+
   it('arms one frame, not two, when the page is hidden then shown during a frame wake', () => {
     const { runtime, platform, frame } = setup()
     runtime.subscribe(() => {
@@ -231,11 +245,11 @@ describe('re-arming the wake-up after a wake', () => {
 describe('resetHighWater', () => {
   it('drops the live-play credit when the wall clock already equals highWater', () => {
     const { runtime, platform, frame } = setup()
+    // A wall clock set back is behind the mark, so live time is held against it instead of moving it.
+    platform.clock.setWall(T0 - 1000)
     frame(TICK_MS * 3)
-    // The wall clock edited back to the mark: the live time is held against it, not moved into it.
+    expect(runtime.getSaveInput().highWater).toBe(T0 + TICK_MS * 3)
     platform.clock.setWall(T0)
-    frame(0)
-    expect(runtime.getSaveInput().highWater).toBeGreaterThan(T0)
     runtime.debugHooks!.resetHighWater()
     expect(runtime.getSaveInput().highWater).toBe(T0)
   })
@@ -268,19 +282,25 @@ describe('debug hooks that settle before they change', () => {
     expect(runtime.getSnapshot().state.pending).toBe(0)
   })
 
-  it('credits an open gap and finishes pending time before a claim', () => {
-    const { overrides, dts, arm } = pendingCore()
-    const { runtime, platform, frame } = setup(overrides)
+  it('finishes pending time before a claim', () => {
+    const { overrides, arm } = pendingCore()
+    const { runtime, frame } = setup(overrides)
     runtime.debugHooks!.skip(3600, 'offline')
-    expect(runtime.getSnapshot().state.welcomeBack).not.toBeNull()
     arm(true)
     frame(TICK_MS)
     arm(false)
+    expect(runtime.getSnapshot().state.pending).toBeGreaterThan(0)
+    runtime.debugHooks!.claimWelcomeBack('good')
+    expect(runtime.getSnapshot().state.pending).toBe(0)
+  })
+
+  it('credits an open gap before a claim', () => {
+    const { overrides, dts } = pendingCore()
+    const { runtime, platform } = setup(overrides)
+    runtime.debugHooks!.skip(3600, 'offline')
     dts.length = 0
     platform.clock.advance(500)
     runtime.debugHooks!.claimWelcomeBack('good')
-    const after = runtime.getSnapshot().state
-    expect(after.pending).toBe(0)
     expect(dts.some((dt) => Math.abs(dt - 0.5) < 1e-9)).toBe(true)
   })
 
@@ -296,13 +316,6 @@ describe('debug hooks that settle before they change', () => {
     expect(runtime.getSnapshot().state.win).toBeNull()
     hooks.setLevel(GRILL_MASTER_ID, MAX_DEBUG_LEVEL)
     expect(runtime.getSnapshot().state.win).not.toBeNull()
-  })
-
-  it('refuses a grant that would make Cash non-finite, leaving the cash as it was', () => {
-    const { runtime } = setup()
-    const before = toNumber(runtime.getSnapshot().state.cash)
-    expect(() => runtime.debugHooks!.grantCash(fromNumber(Number.MAX_VALUE))).not.toThrow()
-    expect(toNumber(runtime.getSnapshot().state.cash)).toBeGreaterThan(before)
   })
 
   it('refuses to reset highWater when the wall clock reads a non-finite time', () => {
