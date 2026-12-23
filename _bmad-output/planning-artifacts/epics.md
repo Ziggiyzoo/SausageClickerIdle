@@ -1875,6 +1875,8 @@ So that milestones leave a lasting mark.
 
 **Owner decisions, 2026-12-23 (pre-Epic-8 triage, all recommended):** every Epic 8 story that changes the payload bumps `SCHEMA_VERSION` again (v2, v3, ...) with its own migration step and fixture. The unused `achievement` `GameEvent` type is renamed `achievementUnlocked` and given an `id`. Event payloads on `buy` and `milestone` are not added now: the story that consumes them adds them (`deferred-work.md`, the `buy` and `milestone` event entries, `owner: owner decision`).
 
+**As built (Story 8.1; not an acceptance criterion):** see architecture 6.7 and 9.1. `data/achievements.ts` ships empty (Story 8.2 fills it), so the harness reads 0 of 0 achievements and its pacing did not move; the unlock paths are tested with a test config. `SCHEMA_VERSION` 1 -> 2 because the payload gained `achievements`, `cashEarned`, `highestIncome` and `customersServed`; `migrations[1]` starts each at empty or 0, and `v2.json` sits beside the unchanged `v1.json`. The bonus scales location income as the Franchise Handbook does (dividends, the click's income share and offline credit follow; the flat click part does not). Report version 8 carries the counts.
+
 ### Story 8.2: Core hand-made achievements ⚖
 
 As a player,
