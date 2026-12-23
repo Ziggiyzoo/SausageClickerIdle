@@ -35,13 +35,14 @@ describe('offline settle benchmark (Story 6.1)', () => {
     expect(performance.now() - start).toBeLessThan(1000)
   })
 
-  // A month is 2.6 million seconds. The closed form takes about 0.3 ms; a loop over those seconds costs about 10 ms
-  // even on plain numbers (so 5 ms catches it) and seconds once it touches a Big or `derive`. The best of several runs
-  // is read, so one scheduler pause or a cold first run on a loaded machine cannot fail it. A loop over the credited
-  // seconds, which the cap holds to 8 hours, is invisible to any time bound; the call-count test below is its guard.
-  it('settles a 30 day absence in under 5 ms, best of 7 runs: not a loop over the seconds', () => {
+  // A month is 2.6 million seconds. The closed form takes about 0.25 ms; a loop over those seconds, even a bare
+  // `acc += Math.sqrt(i)` on plain numbers, adds about 5 ms, and any Big or `derive` call in it adds seconds. So 2 ms
+  // catches the cheapest per-second loop with a margin both ways. The best of nine runs is read, so a scheduler pause
+  // or the cold first run on a loaded machine cannot fail it. A loop over the credited seconds, which the cap holds to
+  // 8 hours, is too short for any time bound to see; the call-count test below is its guard.
+  it('settles a 30 day absence in under 2 ms, best of 9 runs: not a loop over the seconds', () => {
     const best = Math.min(
-      ...Array.from({ length: 7 }, () => {
+      ...Array.from({ length: 9 }, () => {
         const fresh = createCore(config)
         const s = mid()
         const start = performance.now()
@@ -49,7 +50,7 @@ describe('offline settle benchmark (Story 6.1)', () => {
         return performance.now() - start
       }),
     )
-    expect(best).toBeLessThan(5)
+    expect(best).toBeLessThan(2)
   })
 
   it('does the same work for an hour, 8 hours and a month: a closed form, not a loop over the seconds', () => {
