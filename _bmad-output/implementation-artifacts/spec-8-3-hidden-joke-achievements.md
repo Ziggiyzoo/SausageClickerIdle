@@ -3,7 +3,7 @@ title: 'Story 8.3: Hidden joke achievements'
 type: 'feature'
 created: '2026-12-23'
 baseline_commit: '7575f33fa42e95fa559bfd10948a07570a52d637'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
