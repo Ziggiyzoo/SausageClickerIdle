@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { encodeBig } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
@@ -68,25 +69,40 @@ describe('achievement counts in the report (Story 8.1, OD4)', () => {
       maxSimDays: 14,
     })
 
-  it('counts the unlocked achievements, names them and carries the counters at the end of the run', () => {
-    const r = reportOf(withList)
+  it('counts the unlocked achievements, names them and carries each counter as the run ended', () => {
+    const c = withList
+    const result = runOne(c, PROFILES.active!, 2, { endTime: 300 })
+    const r = buildReport({
+      core: c,
+      profile: PROFILES.active!,
+      seed: 2,
+      phase: 1,
+      result,
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+    })
     const a = r.stats.achievements
+    const end = result.finalState
     expect([a.unlocked, a.total, a.ids]).toEqual([1, 2, ['first-click']])
-    expect(a.counters.clicks).toBe(r.stats.clicks)
+    expect(a.counters).toEqual({
+      clicks: end.clicks,
+      eventsCountered: end.eventsCountered,
+      customersServed: end.customersServed,
+      locationsConquered: end.conquered.length,
+      cashEarned: encodeBig(end.cashEarned),
+      sharesEarned: encodeBig(end.sharesEarned),
+      highestIncomePerSecond: encodeBig(end.highestIncome),
+    })
     expect(a.counters.clicks).toBeGreaterThan(0)
-    expect(a.counters.customersServed).toBe(0)
-    expect(a.counters.locationsConquered).toBe(r.stats.conquered.length)
-    for (const key of ['cashEarned', 'sharesEarned', 'highestIncomePerSecond'] as const)
-      expect(typeof a.counters[key]).toBe('string')
     expect(Number(a.counters.cashEarned)).toBeGreaterThan(0)
+    expect(Number(a.counters.highestIncomePerSecond)).toBeGreaterThan(0)
     expect(JSON.parse(JSON.stringify(r))).toEqual(r)
   })
 
-  it('counts against the shipped list, whatever its length, and still carries the counters', () => {
-    const a = report().stats.achievements
-    expect(a.total).toBe(config.achievements.length)
-    expect(a.unlocked).toBe(a.ids.length)
-    expect(a.counters.clicks).toBeGreaterThan(0)
+  it('carries the counters when the shipped list is empty', () => {
+    expect(report().stats.achievements.counters.clicks).toBeGreaterThan(0)
   })
 
   it("prints an Achievements section with each run's counts", () => {

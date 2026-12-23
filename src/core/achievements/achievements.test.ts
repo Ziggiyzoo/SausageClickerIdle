@@ -330,6 +330,24 @@ describe('AC5: the counters', () => {
     expect(toNumber(core.checkWin(sold).highestIncome)).toBeCloseTo(income, 9)
   })
 
+  it('track the income before rival events, so a running event of yours neither raises nor lowers the record', () => {
+    const base = owning(core, { 'bun-tray': 20 }, { time: 400 })
+    const event = {
+      id: core.config.events[0]!.id,
+      target: 'yours' as const,
+      multiplier: 3,
+      counterFactor: 0.15,
+      counter: ZERO,
+      startedAt: 390,
+      endsAt: 500,
+    }
+    const running = deepFreeze({ ...base, activeEvent: event })
+    const d = core.derive(running, ctx)
+    expect(toNumber(d.incomePerSecond)).toBeGreaterThan(toNumber(d.incomeBeforeEvents) * 1.5)
+    const seen = core.checkWin(running)
+    expect(encodeBig(seen.highestIncome)).toBe(encodeBig(d.incomeBeforeEvents))
+  })
+
   it('an offline settle advances the Cash and Shares totals and not clicks, events countered or highest income', () => {
     const s = deepFreeze({
       ...core.checkWin(owning(core, { 'bun-tray': 50 }, { clicks: 5, eventsCountered: 2, conquered: [record()] })),
@@ -388,9 +406,10 @@ describe('AC5: the counters', () => {
     expect(c.checkWin(spent).achievements).toEqual(['x'])
   })
 
-  it('never decrease over a long run of mixed play, to the one-ulp Big rounding', () => {
-    const c = build([atLeast('cashEarned', 1e9, 'x')])
-    let s = owning(c, { 'bun-tray': 40 }, { conquered: [record()] })
+  it('never decrease over a long run of mixed play, to the one-ulp Big rounding, and the run does advance them', () => {
+    const c = build([atLeast('cashEarned', 1e4, 'x')])
+    const start = owning(c, { 'bun-tray': 40 }, { conquered: [record()] })
+    let s = start
     const keys = ['cashEarned', 'sharesEarned', 'highestIncome'] as const
     for (let i = 0; i < 60; i++) {
       const before = s
@@ -399,6 +418,9 @@ describe('AC5: the counters', () => {
       expect(s.clicks).toBeGreaterThanOrEqual(before.clicks)
       expect(s.achievements.length).toBeGreaterThanOrEqual(before.achievements.length)
     }
+    for (const key of keys) expect(gt(s[key], start[key])).toBe(true)
+    expect(s.clicks).toBeGreaterThan(start.clicks)
+    expect(s.achievements).toEqual(['x'])
   })
 })
 
@@ -507,5 +529,45 @@ describe('review patches (Story 8.1)', () => {
     const state = deepFreeze({ ...owning(c, {}), achievements: [long] })
     const text = c.save.encode(state, { gameVersion: '0.0.0', savedAt: 1, highWater: 1 })
     expect(c.save.decode(text).state.achievements).toEqual([long])
+  })
+
+  it('keeps the welcome-back summary to the absence alone: an offline unlock lifts the returned state, not shareAfter', () => {
+    const c = build([atLeast('cashEarned', 1000, 'rich')], { ACHIEVEMENT_BONUS: 1000 })
+    const s = owning(c, { 'bun-tray': 30 }, { time: 0, arrivedAt: 0 })
+    const { state, summary } = c.settleOffline(s, 3600)
+    expect(state.achievements).toEqual(['rich'])
+    expect(summary.shareAfter).toBeLessThanOrEqual(summary.shareBefore)
+    expect(c.rival.share(state, ctx)).toBeGreaterThan(summary.shareBefore)
+    expect(c.rival.share(state, ctx)).toBeGreaterThan(summary.shareAfter)
+  })
+
+  it('counts a location as conquered at Move on, not at the win, except at the last location of a region', () => {
+    const base = tinyConfig()
+    const two = createCore({
+      ...base,
+      achievements: [atLeast('locationsConquered', 1, 'c')],
+      regions: [
+        {
+          ...base.regions[0]!,
+          locations: ['one', 'two'].map((id) => ({ id, name: id, rivalName: `Batterside ${id}`, rivalGrowthScale: 1 })),
+        },
+      ],
+    })
+    const won = deepFreeze({ ...owning(two, { 'bun-tray': 20 }), win: { heldSince: 300, peakShare: 0.97 } })
+    expect(two.checkWin(won).conquered).toHaveLength(0)
+    expect(two.checkWin(won).achievements).toEqual([])
+    const moved = two.apply(won, { type: 'moveOn' })
+    expect(moved.conquered).toHaveLength(1)
+    expect(moved.achievements).toEqual(['c'])
+  })
+
+  it('lifts the rival share with each unlock, because the bonus feeds the income the share is read from', () => {
+    const c = build([atLeast('clicks', 1, 'a'), atLeast('clicks', 2, 'b')], { ACHIEVEMENT_BONUS: 0.5 })
+    const none = owning(c, { 'bun-tray': 30 }, { time: 0, arrivedAt: 0 })
+    const one = deepFreeze({ ...none, achievements: ['a'], revision: none.revision + 1 })
+    const two = deepFreeze({ ...none, achievements: ['a', 'b'], revision: none.revision + 2 })
+    const shares = [none, one, two].map((x) => c.rival.share(x, ctx))
+    expect(shares[1]).toBeGreaterThan(shares[0]!)
+    expect(shares[2]).toBeGreaterThan(shares[1]!)
   })
 })

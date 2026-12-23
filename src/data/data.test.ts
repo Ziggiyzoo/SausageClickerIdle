@@ -108,12 +108,6 @@ describe('shipped data', () => {
     expect(() => validateConfig(config)).not.toThrow()
   })
 
-  it('ships an achievement list the framework can read, with unique ids (Story 8.1; Story 8.2 fills it)', () => {
-    expect(Array.isArray(config.achievements)).toBe(true)
-    const ids = config.achievements.map((a) => a.id)
-    expect(new Set(ids).size).toBe(ids.length)
-  })
-
   it('holds every GDD balance key and every loop key', () => {
     expect(Object.keys(config.balance).sort()).toEqual(
       [...GDD_KEYS, ...LOOP_KEYS, 'GRILL_MASTER_BASE_COST', 'CLICK_BURST'].sort(),

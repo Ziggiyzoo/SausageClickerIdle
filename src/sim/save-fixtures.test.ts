@@ -76,7 +76,7 @@ describe('the current fixture is a real run, not a stub (AC 3)', () => {
 
   // A field that is null or empty is a field whose shape nothing compares, so none may be, bar the two a real run cannot
   // fill: no handler owns a saved boundary kind yet (the reader refuses one), so a boundary has its own test below, and the
-  // shipped achievement list is empty until Story 8.2, so no run unlocks one (a unlock round trip has its own test).
+  // shipped achievement list is empty until Story 8.2, so no run unlocks one (an unlock round trip has its own test).
   it('has no field that is null or empty, so every nested shape is in it, bar achievements and boundaries', () => {
     expect([...unsetFields(payload)].sort()).toEqual(['achievements', 'boundaries'])
   })

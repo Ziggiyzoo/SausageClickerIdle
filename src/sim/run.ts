@@ -92,7 +92,7 @@ export const findFault = (core: Core, state: GameState): string | null => {
   return null
 }
 
-const achievementStats = (state: GameState, total: number): AchievementStats => ({
+export const achievementStats = (state: GameState, total: number): AchievementStats => ({
   unlocked: state.achievements.length,
   total,
   ids: [...state.achievements],

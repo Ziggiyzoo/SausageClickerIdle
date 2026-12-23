@@ -78,6 +78,7 @@ describe('golden report', () => {
       clicks: r.stats.clicks,
       stoppedEarly: r.stats.stoppedEarly,
       conquered: r.stats.conquered,
+      achievements: r.stats.achievements,
       events: r.stats.events,
       lastSample: r.samples[r.samples.length - 1],
       firstPurchase: r.stages.find((s) => s.kind === 'firstPurchase')?.reachedAtSec ?? null,
