@@ -91,9 +91,9 @@ export const createSaveStore = ({
   let raws: (string | null)[] = [null, null, null, null]
   // A key whose read rejected: occupied by something unknown, so never written over with the kept text.
   let unreadable: boolean[] = [false, false, false, false]
-  // The text of a `current` that is present and failed (damage, a migration that does not run, a newer build's save), until
-  // a write has put it in backup 1. The next write replaces `current`, and nothing else would hold the text. A `current`
-  // that could not be read has no text to keep.
+  // The text of a `current` that is present and failed (damage, a migration that does not run, a newer build's save). It is
+  // cleared only when a settled write has stored `current`, not when a write is issued: two saves can be issued in one tick,
+  // and a rejected one must leave the text for the next. A `current` that could not be read has no text to keep.
   let damaged: string | null = null
   // The failed text this session put in backup 1, and when. The slot picture holds backup 1 as failed (null), as a reload
   // would, and 7.2 reads that as "no backup 1", due at the very next save. Spacing from this time keeps the text for one
@@ -138,13 +138,11 @@ export const createSaveStore = ({
     // A `current` that could not be read this time may still hold the text the last read found: keep what is armed.
     if (current.failure === null) damaged = null
     else if (current.raw !== null) damaged = current.raw
-    if (kept !== null && raws[1] !== kept.text) kept = null
   }
 
   const load = async (): Promise<LoadResult> => {
     const read = await readAll()
     damaged = null
-    kept = null
     remember(read)
     stale = false
     loaded = true
@@ -156,8 +154,8 @@ export const createSaveStore = ({
         // stored the load stops, because the first autosave would write the migrated game over a save that has no
         // backup, and the old save is still on disk.
         if (slot === 'current' && r.decoded.meta.schemaVersion < save.schemaVersion) {
-          const kept = await keepBeforeMigration(r.slot!.text, r.slot!.savedAt)
-          if (!kept.ok) {
+          const copy = await keepBeforeMigration(r.slot!.text, r.slot!.savedAt)
+          if (!copy.ok) {
             const message =
               'This save needs to be upgraded, but a copy of it could not be stored first. Storage may be full or unavailable. Your save is unchanged: free some space, then reload this page to try again.'
             return { kind: 'failed', failures: [{ slot, code: 'storage', message }] }
@@ -184,11 +182,8 @@ export const createSaveStore = ({
     const next: (Slot | null)[] = [...slots]
     const nextRaws: (string | null)[] = [...raws]
     const writes: [string, string][] = []
-    // One write per key: a key put twice keeps its place and its last text.
     const write = (index: number, text: string) => {
-      const at = writes.findIndex(([key]) => key === KEYS[index])
-      if (at === -1) writes.push([KEYS[index]!, text])
-      else writes[at] = [KEYS[index]!, text]
+      writes.push([KEYS[index]!, text])
       nextRaws[index] = text
     }
     const put = (index: number, slot: Slot) => {
@@ -213,12 +208,12 @@ export const createSaveStore = ({
     next: (Slot | null)[],
     nextRaws: (string | null)[],
     writes: readonly (readonly [string, string])[],
-    // The failed text this call put in backup 1, so that a rejected write can put it back on the list.
-    copied: string | null = null,
+    // The failed text still pending when this save was issued.
+    failed: string | null = null,
   ): Promise<WriteOutcome> => {
     slots = next
     raws = nextRaws
-    const mine = ++issued
+    issued++
     const results = writes.map(([key, value]) => {
       // The port returns a promise, but an adapter that throws instead must not leave the picture above unchecked.
       let pending: Promise<void>
@@ -232,17 +227,14 @@ export const createSaveStore = ({
         () => key,
       )
     })
-    return Promise.all(results).then((failed) => {
-      const failedKeys = failed.filter((k): k is string => k !== null)
+    return Promise.all(results).then((rejected) => {
+      const failedKeys = rejected.filter((k): k is string => k !== null)
       if (failedKeys.length > 0) stale = true
-      // `current` still holds the failed text and the next save, an urgent one that skips the re-read, must copy it. Only
-      // while this is the latest write: a later one has its own picture.
-      if (copied !== null && failedKeys.includes(KEYS[0]) && issued === mine) {
-        damaged = copied
-        if (failedKeys.includes(KEYS[1])) {
-          raws[1] = null
-          kept = null
-        }
+      if (failed !== null) {
+        // The picture was set when the write was issued, and an urgent save skips the re-read that would correct it: backup 1
+        // does not hold the text, so the next save must write it.
+        if (failedKeys.includes(KEYS[1])) raws[1] = null
+        if (!failedKeys.includes(KEYS[0])) damaged = null
       }
       return { ok: failedKeys.length === 0, failedKeys }
     })
@@ -256,20 +248,15 @@ export const createSaveStore = ({
     const [current, b1] = slots
     const { next, nextRaws, writes, put, write, shiftDown } = plan()
     const failed = damaged
-    damaged = null
-    let copied: string | null = null
     if (failed !== null) {
-      // The rotation of architecture 9.2 with the failed text as `current`: the backups shift down, it takes backup 1, then
-      // `current`. For a forced save this is also the forced rotation's `current->1` step, so the new save is not written to
-      // backup 1 as well and at most the oldest good backup is lost. Not written when backup 1 already holds it (a retry), nor
-      // over a backup that could not be read.
+      // A forced save does not also write backup 1: the failed text is its `current->1` step. A retry does not write the text
+      // again, and a backup 1 that could not be read is not written over.
       shiftDown()
       if (raws[1] !== failed && !unreadable[1]) {
         write(1, failed)
         // Held as text that failed, not as a save: what a reload would find.
         next[1] = null
         kept = { text: failed, at: meta.savedAt }
-        copied = failed
       }
     } else if (meta.force === true) {
       // The new save is the backup too, so the state a Move on or an import replaces can be restored exactly.
@@ -280,7 +267,7 @@ export const createSaveStore = ({
       put(1, current)
     }
     put(0, fresh)
-    return send(next, nextRaws, writes, copied)
+    return send(next, nextRaws, writes, failed)
   }
 
   // Current is a full interval from backup 1, in either direction (a clock set back must not freeze the backups), or there
