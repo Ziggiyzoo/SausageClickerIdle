@@ -291,7 +291,6 @@ describe('a crash at each write step (architecture 9.2: backups first, current l
   it('does not rotate again for a save after a reload that follows a half-stored rotation', async () => {
     const platform = await platformWith({ [CURRENT]: RAW, [B1]: GOOD1 })
     const game = await ready(broken, platform)
-    // Backup 2 and backup 1 are stored, current is not: the crash.
     platform.storage.failAfter(2)
     await game.autosave.saveNow('timer')
     platform.storage.failAfter(undefined)
@@ -356,7 +355,6 @@ describe('the store alone: rejected writes, urgent saves, unreadable keys', () =
 
   it('keeps the text when a retry that finds it in backup 1 is rejected, and the next save is due', async () => {
     const { storage, store } = await open({ [CURRENT]: TRUNC, [B1]: GOOD1 })
-    // Backup 2 and backup 1 are stored and current is rejected.
     storage.failAfter(2)
     await store.write(state(2), meta(0))
     expect(storage.dump()[B1]).toBe(TRUNC)
@@ -416,6 +414,30 @@ describe('the store alone: rejected writes, urgent saves, unreadable keys', () =
     await store.write(state(3), meta(30_000))
     expect(memory.dump()[B1]).toBe(TRUNC)
     expect(v2.save.decode(memory.dump()[CURRENT]!).state.clicks).toBe(3)
+  })
+
+  it('counts the interval from backup 1 as read when it no longer holds the kept text', async () => {
+    const { storage, store } = await open({ [CURRENT]: TRUNC, [B1]: GOOD1 })
+    await store.write(state(2), meta(0))
+    expect(storage.dump()[B1]).toBe(TRUNC)
+    // Backup 1 is replaced by something that fails to decode, then a rejected save makes the store re-read.
+    await storage.write(B1, '{"other":')
+    storage.failAfter(0)
+    await store.write(state(3), meta(MINUTE))
+    storage.failAfter(undefined)
+    await store.write(state(4), meta(2 * MINUTE))
+    // No backup 1 as far as a load is concerned, so it is due at once and not an interval after the kept copy.
+    expect(v2.save.decode(storage.dump()[B1]!).state.clicks).toBe(2)
+  })
+
+  it('shifts backup 1 over an unreadable backup 2 as it does without a failed text (Story 7.2 unchanged)', async () => {
+    const withText = await open({ [CURRENT]: TRUNC, [B1]: GOOD1, [B2]: GOOD2, [B3]: GOOD3 }, [B2])
+    await withText.store.write(state(2), meta(0))
+    const without = await open({ [CURRENT]: textAt(9, -MINUTE), [B1]: GOOD1, [B2]: GOOD2, [B3]: GOOD3 }, [B2])
+    await without.store.write(state(2), meta(0, { force: true }))
+    expect(withText.storage.dump()[B2]).toBe(GOOD1)
+    expect(without.storage.dump()[B2]).toBe(GOOD1)
+    expect(withText.storage.dump()[B3]).toBe(without.storage.dump()[B3])
   })
 
   it('keeps the text when the save that was to copy it is rejected and a later one in the same tick stores current', async () => {
@@ -512,12 +534,16 @@ describe('the store alone: rejected writes, urgent saves, unreadable keys', () =
     expect(storage.dump()[B1]).toBe(TRUNC)
   })
 
-  it('treats a backup that cannot be read as occupied: it is not written over', async () => {
+  it('treats an unreadable backup 1 as occupied: it is not written over', async () => {
     const { storage, store, seeded } = await open({ [CURRENT]: TRUNC, [B1]: GOOD1, [B2]: GOOD2 }, [B1])
     await store.write(state(2), meta(0))
     expect(writes(storage, seeded, B1)).toBe(0)
     expect(storage.dump()[B1]).toBe(GOOD1)
     expect(v2.save.decode(storage.dump()[CURRENT]!).state.clicks).toBe(2)
+    // The text is no longer pending once current is stored, so a forced save writes backup 1 as it would for any save.
+    await store.write(state(3), meta(1000, { force: true }))
+    expect(writes(storage, seeded, B1)).toBe(1)
+    expect(v2.save.decode(storage.dump()[B1]!).state.clicks).toBe(3)
   })
 
   it('writes backup 1 once for two saves in the same tick (hidden, then pagehide)', async () => {
