@@ -3,7 +3,7 @@ title: 'Story 8.4: Generated achievement families'
 type: 'feature'
 created: '2026-12-23'
 baseline_commit: 'e34724c6b6d61c6aa247c145fd72dda910e24b15'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
