@@ -2,14 +2,14 @@
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
   summary: If `startNewGame()` succeeds on the all-keys-failed screen and `mount` then throws, the failed screen stays live (its import form works) beside a running game with an armed autosave, and an import would write under it. `leave` in `src/app/transfer-controller.ts` disposes only after its action returns.
-  evidence: Edge Case Hunter, post-epic 7 build review; `controller.leave(() => mount(result.startNewGame()))` in `showFailure`, `src/app/main.ts`.
+  evidence: Edge Case Hunter, post-epic 7 build review; `controller.leave(() => mount(result.startNewGame()))` in `showFailure`, `src/app/show-failure.ts`.
   owner: story 10.1
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
   summary: The all-keys-failed screen has no Copy diagnostics, so an import error reported there reaches `problems.errors()` and the console but cannot be copied, and the reload that follows discards it. Story 10.1 should give the failure screen the diagnostics control.
-  evidence: Edge Case Hunter, post-epic 7 build review; `showFailure` in `src/app/main.ts` builds no diagnostics controller.
+  evidence: Edge Case Hunter, post-epic 7 build review; `showFailure` in `src/app/show-failure.ts` builds no diagnostics controller.
   owner: story 10.1
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
-  summary: Nothing tests the `reportError` wiring in `src/app/main.ts`: replacing it with a no-op at either `createTransferController` or either `commitToGame` and `commitToFailed` call leaves every test green (mutants M9 and M10). Extract the wiring into a testable factory with the `main.ts` split (Epic 7 retro action 3), or add an e2e test with a rejecting import that checks the Copy diagnostics text.
+  summary: Nothing tests the `reportError` wiring in `src/app/main.ts`: replacing it with a no-op at its `createTransferController` or its `commitToGame` call leaves every test green (mutant M9). The failure screen's half (M10) is covered by `src/app/show-failure.test.ts` since the runtime split. What remains is a unit test of the `main.ts` game-screen wiring, which needs that wiring extracted into a factory like `createShowFailure`, or an e2e test with a rejecting import that checks the Copy diagnostics text.
   evidence: Verification Gap reviewer, post-epic 7 build review.
   owner: story 10.1
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
@@ -401,7 +401,7 @@
   summary: `settleOffline` is not idempotent for an interval: settling the same absence twice credits it twice. The wake-up and load paths must call it once per absence and advance `highWater`.
   evidence: Raised by the Story 6.1 review; the clock guard and wake-up are Story 6.2, the save load is Story 7.2.
   owner: story 6.2
-  resolved: closed by Story 6.2 for the wake-up path: `catchUp` in `runtime.ts` settles a wall gap above `BACKGROUND_MAX_GAP_SECONDS` once, drops the monotonic gap it covers and moves `highWater` to the reading, so a second wake or an action credits nothing more (`wakeup.test.ts`). The load path is the second owner, story 7.2.
+  resolved: closed by Story 6.2 for the wake-up path: `catchUp` in `src/runtime/wake-up.ts` settles a wall gap above `BACKGROUND_MAX_GAP_SECONDS` once, drops the monotonic gap it covers and moves `highWater` to the reading, so a second wake or an action credits nothing more (`wakeup.test.ts`). The load path is the second owner, story 7.2.
 - source_spec: same
   summary: The save load (Story 7.2) must also settle each absence once and advance `highWater`; this is the second owner of the settle-once entry above.
   evidence: Raised by the Story 6.1 review (finding 10).
@@ -660,7 +660,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Stories 7.x provide the loader and diagnostics, and `highWater` lives in the runtime only until then; the panel shows Reset highWater disabled until then. The save payload carries `debugUsed` (Story 7.1), so what remains is the panel's Reset highWater (Story 7.2) and the diagnostics copy (Story 7.6, its own entry).
   owner: story 7.2
   note: re-owned from story 7.1 (Story 7.1, 2026-12-22): the payload carries `debugUsed` and a save loads it as written. Enabling the panel's Reset highWater needs the runtime to hold the loaded envelope, which is the save-load wiring of Story 7.2; the diagnostics copy is its own entry owned by story 7.6. There is no older save without the field to default: schema version 1 requires it.
-  resolved: `debugUsed` loads as saved (Story 7.1; "keeps a debug flag across a load" in `src/app/boot.test.ts`), and the debug panel's Reset highWater is enabled: `debugHooks.resetHighWater()` (`src/runtime/runtime.ts`), tests in `src/app/debug.test.ts` and `tests/e2e/debug.spec.ts`. The diagnostics copy is the Story 7.6 entry. (Story 7.2, 2026-12-22)
+  resolved: `debugUsed` loads as saved (Story 7.1; "keeps a debug flag across a load" in `src/app/boot.test.ts`), and the debug panel's Reset highWater is enabled: `debugHooks.resetHighWater()` (`src/runtime/debug-hooks.ts`), tests in `src/app/debug.test.ts` and `tests/e2e/debug.spec.ts`. The diagnostics copy is the Story 7.6 entry. (Story 7.2, 2026-12-22)
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Run axe-core through Playwright on the panel and the app.
   evidence: The accessibility standard names axe-core in CI but it is not a dependency; adding one needs the owner's approval.
@@ -738,7 +738,7 @@ Recorded 2026-12-16, from the owner.
 ## Epic 3 code review
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-debug-grant-e2e-check.md`
-  summary: `src/sim/run.ts:160` calls `core.apply(buy)` without the runtime's `finishPending` step (`src/runtime/runtime.ts:185`, called before `core.apply` in `dispatch`, line 198), so once `state.pending > 0` the harness models a different clock than the runtime.
+  summary: `src/sim/run.ts:160` calls `core.apply(buy)` without the runtime's `finishPending` step (`finishPending` in `src/runtime/step-loop.ts`, called before `core.apply` in `dispatch` in `src/runtime/runtime.ts`), so once `state.pending > 0` the harness models a different clock than the runtime.
   evidence: Only boundaries (customers, events) can leave `state.pending > 0` and none exist until Epic 4. The Epic 4 story that introduces boundaries must add a criterion for it, next to the F8/F9 criteria in `_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md` (PR #37).
   resolved: Story 4.5 closed it; the harness finishes carried `pending` time before every action (`src/sim/driver.ts:34`) (agent/fix/epic-4-decisions, 2026-12-21).
 
@@ -1303,3 +1303,11 @@ Recorded 2026-12-16, from the owner.
   summary: A retry can write over a good backup 1 that was never shifted. Backups 1 to 3 all rejected, `current` stored, then an urgent save: the store's picture says backup 1 is empty and the text pending, so the text goes to backup 1 and the old good backup 1 is nowhere on disk. Same class as Story 7.2's urgent-save limit (an urgent save skips the re-read), and storage is already failing on every key. A fix would be to not retry the copy in an urgent save after a rejected backup 2 or 3 write.
   evidence: `send` and `issue` in `src/runtime/save-store.ts`; found by the review of PR #81 (finding 8, mutation probe). Documented in architecture 9.2.
   owner: unassigned
+
+## Deferred from: runtime split (2026-12-23)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-runtime-split.md`
+  summary: `createRenderGuard` (`src/app/render-guard.ts`) and `createShowFailure` (`src/app/show-failure.ts`) have no unit tests; the guard's re-entrancy block, the `broken` latch and the plain-message fallback are covered only by e2e. Both are factories now, so a test can build them with fakes.
+  evidence: Blind Hunter, build review of the runtime split; no file under `src/` or `tests/` imports either module.
+  owner: story 10.1
+  resolved: agent/fix/runtime-split (PR #82), 2026-12-23: `src/app/render-guard.test.ts` and `src/app/show-failure.test.ts` cover the re-entrancy block, the `broken` latch, the plain alert, `setRedraw`, the confirm step, the deferred `leave` and the `reportError` hand-off; each was mutation-checked.

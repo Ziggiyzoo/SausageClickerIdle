@@ -140,12 +140,13 @@ src/
   data/            all tunables: balance.ts, items.ts, regions.ts, achievements.ts,
                    customers.ts, twists.ts, targets/ (harness pass criteria)
   runtime/         imperative shell, still DOM-free: store, loop, autosave, lifecycle
+                   (runtime.ts composes step-loop.ts, wake-up.ts and, in dev builds, debug-hooks.ts)
   minigames/       MiniGame interface, registry, sausage-catch/, condiment-timing/
   sim/             harness library: bots, profiles, metrics, report, targets, cli.ts
   platform/        adapter implementations: web/, memory/ (tests), capacitor/ (Phase 4)
   ui/              Preact: tabs, components, format/, input/, minigame views
   debug/           debug panel (dynamically imported behind __DEBUG__)
-  app/             composition root: main.ts, build flags
+  app/             composition root: main.ts (with render-guard.ts, show-failure.ts), build flags
 tests/e2e/         Playwright
 ```
 
@@ -310,10 +311,10 @@ A throttled hidden tab wakes about every 60 s at worst, so it stays under the li
 
 **Trade-off:** winding the clock forward by less than 120 s repeatedly earns nothing extra (live steps use the monotonic clock), and winding it forward by more earns offline credit, bounded by the cap and by `CLOCK_JUMP_MAX_DAYS` (§8.3). Local saves are editable anyway (seed §8). The owner accepted this explicitly on 2026-12-22 (§8.3 "Decided", point 4).
 
-**As built (Story 6.2, `src/core/offline/guard.ts`, `src/runtime/runtime.ts`).**
+**As built (Story 6.2, `src/core/offline/guard.ts`, `src/runtime/wake-up.ts`, `src/runtime/step-loop.ts`).**
 
 - The wall-clock rules are a pure `core.clockGuard` (`read(highWater, wallNow, steppedSeconds)`, `isAway`, `offersWelcomeBack`). The runtime holds `highWater` (null until the first reading on a new game) and exposes it through `getHighWater()` for the save (Story 7.2).
-- Every wake-up path (frame, timer, action, hidden, `pagehide`) goes through one `catchUp`. It reads the wall clock, settles a gap above `BACKGROUND_MAX_GAP_SECONDS` or steps the monotonic gap, and then moves `highWater` to the reading. A tab whose wakes arrive within the limit never looks away, however long it was hidden.
+- Every wake-up path (frame, timer, action, hidden, `pagehide`) goes through one `catchUp` (`wake-up.ts`; it calls the step loop's `advance` and `settleAway`). It reads the wall clock, settles a gap above `BACKGROUND_MAX_GAP_SECONDS` or steps the monotonic gap, and then moves `highWater` to the reading. A tab whose wakes arrive within the limit never looks away, however long it was hidden.
 - A reading that is not finite, or is behind `highWater` by up to `CLOCK_JUMP_MAX_DAYS`, credits nothing and leaves `highWater` alone. A finite reading more than `CLOCK_JUMP_MAX_DAYS` away in either direction re-anchors `highWater` to it with no credit (owner, 2026-12-22, §8.3 "Decided"; built by `agent/fix/clock-guard`, replacing Story 6.2's "ignored").
 - The runtime counts the monotonic time it has run live since `highWater` last moved (`steppedSinceAnchorMs`: wakes while the reading is behind, equal or non-finite, and any before a loaded game's first start), and `read` takes it off the next wall gap, so a set-back clock, once corrected, does not credit that interval twice. The count is not saved, so a reload in between still credits it twice (`deferred-work.md`, owner story 7.2).
 - `pending` is finished before a settle, and the settle drops the monotonic gap it covers.
@@ -380,7 +381,7 @@ Implemented in `src/core/rival/rival.ts` (Story 4.1) as `BASE * (1 + (RIVAL_LIMI
 - Live play uses the monotonic clock, so editing the system clock while the game is open does nothing.
 - This is not tamper-proof (local saves are editable by design, seed §8). It exists to stop accidents and trivial exploitation, not to defend against a determined editor, and no value that costs real money depends on it.
 
-**Decided (owner, 2026-12-22, Epic 6 retro F11 and action item 8; ADR-9).** These replace the "ignored" rule above and the matching §7.2 "As built" bullet. Points 1 and 2 are built (`agent/fix/clock-guard`, `src/core/offline/guard.ts`, `src/runtime/runtime.ts`); the sleep case waits for a measurement.
+**Decided (owner, 2026-12-22, Epic 6 retro F11 and action item 8; ADR-9).** These replace the "ignored" rule above and the matching §7.2 "As built" bullet. Points 1 and 2 are built (`agent/fix/clock-guard`, `src/core/offline/guard.ts`, `src/runtime/wake-up.ts`); the sleep case waits for a measurement.
 
 1. **Re-anchor a far reading, both ways, with no credit.** A finite reading more than `CLOCK_JUMP_MAX_DAYS` from `highWater`, ahead or behind, is a bad or reset clock: `highWater` moves to the reading and the wall gap is 0. Nothing is settled and the rival does not move. This applies on the wake-up path and on the load path, so a save more than a year old, or a player back after more than a year, loads with no offline credit and counts later absences normally. The backward half stops a clock that was briefly far in the future from locking out offline credit until real time reaches it. A reading behind `highWater` by up to `CLOCK_JUMP_MAX_DAYS` keeps the seed rule: no credit, `highWater` stays. A non-finite reading still credits nothing and moves nothing.
 2. **No double count after a set-back.** The runtime keeps the monotonic seconds it has stepped live since `highWater` last moved. When a reading passes `highWater` again, that figure is taken off the wall gap before `isAway`, so the interval earned live while the clock read behind is not settled a second time. The figure resets whenever `highWater` moves (every normal wake, and a re-anchor). The `wakeup.test.ts` case "resumes offline credit once the wall clock passes highWater again" changes to match.
@@ -488,7 +489,7 @@ export const migrations: Record<number, Migration> = { 1: v1ToV2, 2: v2ToV3 } //
 ## 10. Debug panel and build flags
 
 - Vite `define: { __DEBUG__: mode is development, e2e or test }`, plus a CI-only release build. `app/main.ts` does `if (__DEBUG__) await import('../debug')`, so a release build tree-shakes the whole directory.
-- **The debug panel does not live in `core`.** It cannot be a core action, because core ships in release. `runtime` exposes `debugHooks` (`skip(seconds, mode)`, `grantCash(Big)`, `setLevel(id, level)`; built as Story 3.3, with no `replaceState`; `resetHighWater()` was added in Story 7.2) only when `__DEBUG__` is true. `skip` goes through `settleOffline` (honest about caps) or `step` (full rate), selectable.
+- **The debug panel does not live in `core`.** It cannot be a core action, because core ships in release. `runtime` exposes `debugHooks` (`src/runtime/debug-hooks.ts`; `skip(seconds, mode)`, `grantCash(Big)`, `setLevel(id, level)`; built as Story 3.3, with no `replaceState`; `resetHighWater()` was added in Story 7.2) only when `__DEBUG__` is true. `skip` goes through `settleOffline` (honest about caps) or `step` (full rate), selectable.
 - Any debug use sets `state.debugUsed = true`, which is saved and shown in diagnostics, so playtest feedback can be trusted or discounted.
 - **Release check:** `scripts/check-release-bundle.mjs` builds with `--mode production` and fails if the output contains the sentinels `__SC_DEBUG_PANEL__` (a string inside the panel module) and `__SC_DEBUG_HOOKS__` (the marker on the runtime's debug hooks). Runs in `make lint`.
 - Dev builds show a visible "DEBUG BUILD" strip.

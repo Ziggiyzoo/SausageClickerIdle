@@ -1,20 +1,18 @@
 /// <reference types="vite/client" />
-import { h, render } from 'preact'
 import { GRILL_MASTER_ID, createCore } from '../core/index.ts'
 import { toNumber } from '../core/big/index.ts'
 import { config } from '../data/index.ts'
 import { createWebPlatform } from '../platform/index.ts'
-import { App } from '../ui/App.tsx'
-import type { AppProps } from '../ui/App.tsx'
-import { ImportSave } from '../ui/ImportSave.tsx'
 import '../ui/app.css'
 import { bootGame } from './boot.ts'
-import type { BootFailed, BootReady } from './boot.ts'
+import type { BootReady } from './boot.ts'
 import { createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
 import { createProblems } from './problems.ts'
+import { createRenderGuard } from './render-guard.ts'
 import { createSettingsController } from './settings-controller.ts'
 import { bulkBuyUnlocked, createSettingsStore, readSettings } from './settings.ts'
-import { commitToFailed, commitToGame, createExport, prepareImport } from './transfer.ts'
+import { createShowFailure } from './show-failure.ts'
+import { commitToGame, createExport, prepareImport } from './transfer.ts'
 import { createTransferController } from './transfer-controller.ts'
 import { GAME_VERSION } from './version.ts'
 
@@ -29,37 +27,12 @@ const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)')
 let settings: ReturnType<typeof createSettingsController> | undefined
 let reducedSetting = () => false
 
-// A render that throws leaves nothing Preact can safely update, so the page is replaced by a plain message, with no stack
-// (owner decision OD3e). `drawing` stops the error report from drawing again from inside the failed draw.
-let drawing = false
-let broken = false
-// `build` runs inside the guard, so a screen whose props cannot be made is the plain message too.
-const show = (build: () => AppProps) => {
-  if (drawing || broken) return
-  drawing = true
-  try {
-    const props = build()
-    render(
-      h(App, {
-        ...props,
-        reducedMotion: reducedSetting() || motionQuery?.matches === true,
-        problems: { ...problems.props(), canReport: props.diagnostics !== undefined },
-        ...(settings === undefined ? {} : { settings: settings.props() }),
-      }),
-      mountPoint,
-    )
-  } catch (error) {
-    console.error(error)
-    broken = true
-    problems.record(error)
-    const message = document.createElement('p')
-    message.setAttribute('role', 'alert')
-    message.textContent = 'Something unexpected went wrong. Reload the page to carry on.'
-    mountPoint.replaceChildren(message)
-  } finally {
-    drawing = false
-  }
-}
+const show = createRenderGuard({
+  mountPoint,
+  problems,
+  reducedMotion: () => reducedSetting() || motionQuery?.matches === true,
+  settingsProps: () => (settings === undefined ? {} : { settings: settings.props() }),
+})
 // Safari before 14 has `matchMedia` but a `MediaQueryList` that only has `addListener`.
 if (typeof motionQuery?.addEventListener === 'function') motionQuery.addEventListener('change', () => redraw())
 else if (typeof motionQuery?.addListener === 'function') motionQuery.addListener(() => redraw())
@@ -188,50 +161,25 @@ function mount(game: BootReady) {
   }
 }
 
-// Every key failed: the player starts a new game or imports a save (Story 7.4, owner decision OD3a).
-function showFailure(result: BootFailed) {
-  let confirming = false
-  const controller = createTransferController({
-    prepare: (text) => prepareImport(core, config, text),
-    commit: (prepared) => commitToFailed(result, prepared, platform, reportError),
-    replaces: 'saves',
-    readFile: (file) => file.text(),
-    copy,
-    download,
-    reload,
-    redraw: () => draw(),
-    reportError,
-  })
-  const draw = (): void =>
-    show(() => ({
-      failure: {
-        failures: result.failures,
-        confirming,
-        onAskNewGame: () => {
-          controller.unlessBusy(() => {
-            confirming = true
-            draw()
-          })
-        },
-        onCancel: () => {
-          confirming = false
-          draw()
-        },
-        // A game started while the import is writing would autosave over it.
-        onNewGame: () => {
-          controller.leave(() => mount(result.startNewGame()))
-        },
-        importSlot: h(ImportSave, controller.importProps()),
-      },
-    }))
-  redraw = draw
-  draw()
-}
-
 const reportError = (error: unknown) => {
   console.error(error)
   problems.record(error)
 }
+
+const showFailure = createShowFailure({
+  core,
+  config,
+  platform,
+  show,
+  setRedraw: (next) => {
+    redraw = next
+  },
+  mount,
+  copy,
+  download,
+  reload,
+  reportError,
+})
 
 // An invalid config is a boot failure, never a silent default (architecture 6.5). Boot failures are shown by Story 10.1;
 // until then a failed boot is logged and, with no screen drawn yet, the page stays blank (Story 10.1).

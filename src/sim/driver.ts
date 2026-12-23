@@ -13,7 +13,7 @@ const MAX_CLICKS_PER_BATCH = 500_000
 export const EVENT_SLICE_SECONDS = 0.25
 // A start closer than this to now is taken as now, so float rounding cannot make a step of a few ulps.
 const START_EPSILON = 1e-9
-// The runtime's limit on finishing carried time before an action (MAX_PENDING_PASSES in runtime.ts):
+// The runtime's limit on finishing carried time before an action (MAX_PENDING_PASSES in runtime/step-loop.ts):
 // past it a boundary chain is a runaway handler, not work to finish. sim may not import runtime, so a
 // test in app/ asserts the two agree.
 export const MAX_PENDING_PASSES = 100
