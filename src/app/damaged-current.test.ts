@@ -378,7 +378,7 @@ describe('the store alone: rejected writes, urgent saves, unreadable keys', () =
     expect(v2.save.decode(storage.dump()[B1]!).state.clicks).toBe(3)
   })
 
-  it('does not take backup 1 to hold the text when its write was rejected and current was stored', async () => {
+  it('writes the text again when its backup 1 write was rejected and current was stored', async () => {
     const memory = createMemoryStorage()
     await memory.write(CURRENT, TRUNC)
     await memory.write(B1, GOOD1)
@@ -394,7 +394,30 @@ describe('the store alone: rejected writes, urgent saves, unreadable keys', () =
     refuse = false
     // Urgent, so the picture is not re-read: it must already say that backup 1 does not hold the text.
     await store.write(state(3), meta(5 * MINUTE, { urgent: true }))
-    expect(v2.save.decode(memory.dump()[B1]!).state.clicks).toBe(2)
+    expect(memory.dump()[B1]).toBe(TRUNC)
+    expect(v2.save.decode(memory.dump()[CURRENT]!).state.clicks).toBe(3)
+  })
+
+  it('keeps the text when the save that was to copy it is rejected and a later one in the same tick stores current', async () => {
+    const memory = createMemoryStorage()
+    await memory.write(CURRENT, TRUNC)
+    await memory.write(B1, GOOD1)
+    // The first save writes backup 2, backup 1 and current: all three are rejected. The second writes current only.
+    let calls = 0
+    const seen = {
+      ...memory,
+      write: (key: string, value: string) =>
+        ++calls <= 3 ? Promise.reject(new Error('full')) : memory.write(key, value),
+    }
+    const store = createSaveStore({ storage: seen, save: v2.save, gameVersion: '0.1.0' })
+    await store.load()
+    await Promise.all([
+      store.write(state(2), meta(0, { urgent: true })),
+      store.write(state(3), meta(0, { urgent: true })),
+    ])
+    void store.write(state(4), meta(1000, { urgent: true }))
+    expect(memory.dump()[B1]).toBe(TRUNC)
+    expect(v2.save.decode(memory.dump()[CURRENT]!).state.clicks).toBe(4)
   })
 
   it('keeps the text through a rejected save and an ordinary retry', async () => {
