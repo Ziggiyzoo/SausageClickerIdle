@@ -53,6 +53,13 @@ describe('parseRunArgs', () => {
   })
 })
 
+describe('--auto-counter (Story 8.5)', () => {
+  it('is off unless asked for, so the per-PR runs never use it', () => {
+    expect(parseRunArgs([]).autoCounter).toBe(false)
+    expect(parseRunArgs(['--auto-counter']).autoCounter).toBe(true)
+  })
+})
+
 describe('--max-sim-days and --phase-exit', () => {
   it('defaults to 14 days and no exit run', () => {
     expect(parseRunArgs([]).maxSimDays).toBe(14)

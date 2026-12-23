@@ -612,3 +612,20 @@ describe('sim cli compare', () => {
     expect(r.status, r.stderr).toBe(0)
   })
 })
+
+describe('--auto-counter (Story 8.5)', () => {
+  const optionsSeen = (argv: string[]): (boolean | undefined)[] => {
+    const seen: (boolean | undefined)[] = []
+    const runner: typeof runOne = (core, profile, seed, options) => {
+      seen.push(options?.autoCounter)
+      return runOne(core, profile, seed, { ...options, endTime: 60 })
+    }
+    main(['run', '--profile', 'idle', '--seeds', '1', ...argv, ...SHORT], { runner })
+    return seen
+  }
+
+  it('starts the run with the auto-counter unlocked only when asked', () => {
+    expect(new Set(optionsSeen([]))).toEqual(new Set([undefined]))
+    expect(new Set(optionsSeen(['--auto-counter']))).toEqual(new Set([true]))
+  })
+})

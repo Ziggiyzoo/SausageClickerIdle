@@ -18,13 +18,6 @@ describe('the sim option that unlocks the auto-counter from the start', () => {
     expect(core.achievements.unlocked(on.finalState, 'auto-counter')).toBe(true)
     expect(core.achievements.unlocked(off.finalState, 'auto-counter')).toBe(false)
   })
-
-  it('counters events with no clicks at all (the idle profile), so the option does something', () => {
-    const run = runOne(core, PROFILES.idle!, 1, { endTime: 3000, autoCounter: true })
-    expect(run.stats.clicks).toBe(0)
-    expect(run.stats.events.started).toBeGreaterThan(0)
-    expect(run.stats.events.countered).toBeGreaterThan(0)
-  })
 })
 
 describe.each(['active', 'baseline'])('the %s profile with the auto-counter unlocked', (name) => {

@@ -17,6 +17,8 @@ export type RunArgs = {
   summary: boolean
   maxSimDays: number
   phaseExit: boolean
+  // Start with the auto-counter unlocked (Story 8.5): a run to see what the unlock does, never part of the per-PR runs.
+  autoCounter: boolean
 }
 
 const MAX_SEEDS = 1000
@@ -58,6 +60,7 @@ export const parseRunArgs = (argv: readonly string[]): RunArgs => {
         summary: { type: 'boolean', default: false },
         'max-sim-days': { type: 'string', default: '14' },
         'phase-exit': { type: 'boolean', default: false },
+        'auto-counter': { type: 'boolean', default: false },
       },
     }))
   } catch (e) {
@@ -80,6 +83,7 @@ export const parseRunArgs = (argv: readonly string[]): RunArgs => {
     summary: values.summary,
     maxSimDays: days,
     phaseExit: values['phase-exit'],
+    autoCounter: values['auto-counter'],
   }
 }
 

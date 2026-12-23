@@ -122,7 +122,10 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
   const reports: Report[] = []
   const failureLines: string[] = []
   const runChecked = (profile: Profile, seed: number): RunResult => {
-    const result = runner(core, profile, seed, { maxSimSeconds: args.maxSimDays * SECONDS_PER_DAY })
+    const result = runner(core, profile, seed, {
+      maxSimSeconds: args.maxSimDays * SECONDS_PER_DAY,
+      ...(args.autoCounter ? { autoCounter: true } : {}),
+    })
     if (result.fault !== null) throw new HarnessFault(`${profile.name} seed ${seed}: ${result.fault}`)
     return result
   }
