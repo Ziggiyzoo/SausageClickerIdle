@@ -71,8 +71,6 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
     return at
   }
 
-  // Every threshold a family's counter has crossed since its stored count unlocks, each paying the bonus through the count.
-  // The cost is one compare per family while nothing is crossed, and for a crossing the logarithm plus the notices.
   const raise = (state: GameState): { counts: Record<string, number>; events: GameEvent[] } | null => {
     let counts: Record<string, number> | null = null
     const events: GameEvent[] = []
@@ -98,18 +96,18 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
     const tracked = gt(income, state.highestIncome) ? deepFreeze({ ...state, highestIncome: income }) : state
     const held = new Set(tracked.achievements)
     const fresh = all.length === held.size ? [] : all.filter((a) => !held.has(a.id) && met(a, tracked, awayFor))
-    const generated = raise(tracked)
-    if (fresh.length === 0 && generated === null) return tracked
+    const raised = raise(tracked)
+    if (fresh.length === 0 && raised === null) return tracked
     const events: GameEvent[] = [
       ...fresh.map((a): GameEvent => ({ type: 'achievementUnlocked', at: tracked.time, id: a.id })),
-      ...(generated?.events ?? []),
+      ...(raised?.events ?? []),
     ]
     // derive reads the unlocked list and the counts, so the revision bumps as it does for a purchase.
     return bumpRevision(
       deepFreeze({
         ...tracked,
         achievements: fresh.length === 0 ? tracked.achievements : [...tracked.achievements, ...fresh.map((a) => a.id)],
-        familyCounts: generated?.counts ?? tracked.familyCounts,
+        familyCounts: raised?.counts ?? tracked.familyCounts,
         outbox: [...tracked.outbox, ...events],
       }),
     )
@@ -148,7 +146,7 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
 
   // The id, name and threshold of threshold `n` of a family: pure functions of the index and the config, never stored.
   const generated = (id: string, n: number): { id: string; name: string; threshold: Big } => {
-    if (!Number.isInteger(n) || n < 0)
+    if (!Number.isSafeInteger(n) || n < 0)
       throw new RangeError(`a threshold index is a whole number from 0, got ${String(n)}`)
     const family = familyOf(id)
     return { id: generatedId(family, n), name: generatedName(family, n), threshold: thresholdOf(family, n) }

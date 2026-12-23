@@ -111,7 +111,7 @@ describe('the v4 payload', () => {
     expect(Object.keys(saved)).toHaveLength(Object.keys(v3Payload()).length + 1)
   })
 
-  it('persists the counts through a save and a load, and a load pays nothing a second time', () => {
+  it('persists the counts through a save and a load, and the bonus does not change on a second round trip', () => {
     const loaded = core.save.decode(core.save.encode(played(), META)).state
     expect(loaded.familyCounts).toEqual({ clicks: 3, cash: 2 })
     expect(loaded.achievements).toEqual([])
@@ -121,7 +121,7 @@ describe('the v4 payload', () => {
     expect(bonus(again)).toBe(bonus(loaded))
   })
 
-  it('has no generated id in the recomputed list either: the stored list holds hand-made ids only', () => {
+  it('refuses a generated id in the stored list: it holds hand-made ids only', () => {
     const text = reseal(core.save.encode(played(), META), (p) => (p.achievements = ['family:clicks:0']))
     expect(refusal(text).message).toContain('achievements')
   })
@@ -131,6 +131,25 @@ describe('the v4 payload', () => {
       const text = reseal(core.save.encode(played(), META), (p) => (p.familyCounts = counts))
       expect(core.save.decode(text).state.familyCounts).toEqual({ clicks: 3, cash: 2 })
     }
+  })
+
+  it('accepts a Big counter one ulp under its threshold, as a written Big can be', () => {
+    const text = reseal(core.save.encode(played(), META), (p) => {
+      p.cashEarned = encodeBig(fromNumber(1e6 * (1 - 2e-16)))
+      p.familyCounts = { cash: 1 }
+    })
+    expect(core.save.decode(text).state.familyCounts.cash).toBe(1)
+  })
+
+  it('gives a whole-number counter no slack: 999,999,999 clicks do not reach a threshold of 1e9', () => {
+    const big = createCore({
+      ...tinyConfig(),
+      families: [{ id: 'many', name: 'Many', counter: 'clicks', base: 1e9, step: 10, names: ['Lots'] }],
+    })
+    const state = (clicks: number, count: number) =>
+      deepFreeze({ ...big.initialState(3), clicks, locationClicks: 0, familyCounts: { many: count } })
+    expect(big.save.decode(big.save.encode(state(1e9, 1), META)).state.familyCounts.many).toBe(1)
+    expect(() => big.save.decode(big.save.encode(state(999_999_999, 1), META))).toThrow(SaveError)
   })
 
   it.each([

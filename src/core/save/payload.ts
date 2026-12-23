@@ -84,6 +84,7 @@ export type SavedState = Omit<
 const MAX_RECORDS = 10_000
 // Spent Shares are rebuilt by subtraction while earned Shares are accumulated, so the two agree to Big's precision only.
 const SPENT_SLACK = 1e-9
+const BIG_COUNTERS: readonly string[] = ['cashEarned', 'sharesEarned', 'highestIncomePerSecond']
 
 const refuse = (text: string): never => {
   throw new SaveError('invalid', `This save failed a check: ${text}.`)
@@ -184,11 +185,12 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       unlocked.add(id)
     }
     // A count is what the saved counters have earned and no more: a save cannot be given the bonus of a threshold its
-    // counter has not reached. The counters are Big or whole, so the slack covers the one-ulp rounding of a written Big.
+    // counter has not reached. Only a Big counter gets the slack (the one-ulp rounding of a written Big); a whole count is exact.
     for (const family of config.families) {
       const have = p.familyCounts[family.id] ?? 0
       if (have === 0) continue
-      const value = mul(READERS[family.counter]({ ...p, conquered }), fromNumber(1 + SPENT_SLACK))
+      const read = READERS[family.counter]({ ...p, conquered })
+      const value = BIG_COUNTERS.includes(family.counter) ? mul(read, fromNumber(1 + SPENT_SLACK)) : read
       if (have > crossedBy(family, value))
         issue('payload.familyCounts', `a count is above the thresholds its counter has reached (${family.id})`)
     }

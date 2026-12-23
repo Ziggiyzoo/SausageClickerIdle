@@ -57,11 +57,6 @@ describe('AC1: threshold n is base * step^n, from n = 0, read from the family ow
     const odd = build([family('odd', 'clicks', 5, 2)])
     expect([0, 1, 2, 3].map((n) => toNumber(odd.achievements.generated('odd', n).threshold))).toEqual([5, 10, 20, 40])
   })
-
-  it('computes a very high index without a loop (1000^100 is 1e300)', () => {
-    const t = core.achievements.generated('cash', 100).threshold
-    expect(toNumber(t) === Infinity || toNumber(t) > 1e300).toBe(true)
-  })
 })
 
 describe('AC2: a family names its counter and its constants as keys, and the config refuses a bad one', () => {
@@ -86,6 +81,9 @@ describe('AC2: a family names its counter and its constants as keys, and the con
 
   it.each([
     ['a step of 1, which never advances', { ...CLICKS, step: 1 }, 'families.0.step'],
+    ['a step under the 1.01 floor', { ...CLICKS, step: 1.001 }, 'families.0.step'],
+    ['an empty family name', { ...CLICKS, name: '' }, 'families.0.name'],
+    ['an empty pool name', { ...CLICKS, names: ['Tap', ''] }, 'families.0.names.1'],
     ['a step under 1', { ...CLICKS, step: 0.5 }, 'families.0.step'],
     ['a base of 0', { ...CLICKS, base: 0 }, 'families.0.base'],
     ['a negative base', { ...CLICKS, base: -5 }, 'families.0.base'],
@@ -189,6 +187,19 @@ describe('AC3: every crossed threshold unlocks and pays ACHIEVEMENT_BONUS each',
     ).toEqual(['family:clicks:3'])
   })
 
+  it('evaluates again after a family unlock: its bonus can reach another family threshold', () => {
+    const chain = build([family('clicks', 'clicks', 10, 10), family('income', 'highestIncomePerSecond', 1, 1.05)])
+    const s = chain.checkWin(base(chain, { clicks: 100_000, owned: { 'bun-tray': 5 } }))
+    const d = chain.derive(s, chain.context())
+    // Every threshold the final income reaches is held: nothing waits for the next action.
+    expect(chain.achievements.families(s).find((f) => f.id === 'income')!.unlocked).toBe(
+      chain.achievements
+        .families(deepFreeze({ ...s, highestIncome: d.incomeBeforeEvents }))
+        .find((f) => f.id === 'income')!.unlocked,
+    )
+    expect(toNumber(s.highestIncome)).toBeCloseTo(toNumber(d.incomeBeforeEvents), 9)
+  })
+
   it('runs each family on its own counter', () => {
     const s = core.checkWin(base(core, { clicks: 10, eventsCountered: 12 }))
     expect(counts(s)).toEqual({ clicks: 1, countered: 3 })
@@ -237,6 +248,25 @@ describe('AC3: every crossed threshold unlocks and pays ACHIEVEMENT_BONUS each',
     expect(counts(spent)).toEqual({ shares: 1 })
     const none = c.checkWin(base(c, { shares: fromNumber(5000), sharesEarned: fromNumber(10) }))
     expect(counts(none)).toEqual({})
+  })
+})
+
+describe('crossedBy: the count of thresholds a value has reached', () => {
+  const core = build([family('double', 'cashEarned', 1, 2), family('slow', 'cashEarned', 1, 1.01)])
+  // Through the state: the count a counter earns is `crossedBy` of it.
+  const earned = (id: string, value: ReturnType<typeof fromNumber>) =>
+    core.checkWin(base(core, { cashEarned: value })).familyCounts[id] ?? 0
+
+  it.each([['double'], ['slow']])('%s counts a threshold exactly on it and not a hair below it', (id) => {
+    for (const n of [0, 1, 2, 5, 20, 100, 400]) {
+      const t = core.achievements.generated(id, n).threshold
+      expect(earned(id, t), `${id} at ${n}`).toBe(n + 1)
+      if (n > 0) expect(earned(id, fromNumber(toNumber(t) * (1 - 1e-9))), `${id} under ${n}`).toBe(n)
+    }
+  })
+
+  it('stops at the largest safe integer for a counter past what a count can hold, and does not hang', () => {
+    expect(earned('slow', fromString('1e9000000000000000'))).toBe(Number.MAX_SAFE_INTEGER)
   })
 })
 
@@ -303,6 +333,17 @@ describe('AC5: the cost is bounded by the thresholds newly crossed, not the tota
     expect(unlockedEvents(s).length).toBeGreaterThan(0)
   })
 
+  it('caps at exactly 64 events, the newest 64, and not at 63 or 65', () => {
+    const doubling = build([family('double', 'cashEarned', 1, 2)])
+    const idsAt = (value: number) =>
+      unlockedEvents(doubling.checkWin(base(doubling, { cashEarned: fromNumber(value) }))).map((e) =>
+        Number(e.id.split(':')[2]),
+      )
+    // 2^63 reaches thresholds 0 to 63 (64 of them), 2^64 reaches 0 to 64 (65 of them, the oldest dropped).
+    expect(idsAt(2 ** 63 * 1.000001)).toEqual(Array.from({ length: 64 }, (_, n) => n))
+    expect(idsAt(2 ** 64 * 1.000001)).toEqual(Array.from({ length: 64 }, (_, n) => n + 1))
+  })
+
   it('raises the events for the newest thresholds when it caps, and the last one is the highest crossed', () => {
     const s = core.checkWin(base(core, { cashEarned: fromString('1e3000000001') }))
     const ids = unlockedEvents(s).map((e) => e.id)
@@ -329,11 +370,12 @@ describe('AC5: the cost is bounded by the thresholds newly crossed, not the tota
 })
 
 describe('an offline settle advances the earned totals, so a family catches up there', () => {
-  it('pays a Cash family threshold crossed while away, without a click family moving', () => {
-    const core = build([CASH, CLICKS])
+  it('pays the Cash threshold crossed while away, once', () => {
+    const core = build([CASH])
     const s = base(core, { owned: { 'bun-tray': 50 }, cashEarned: fromNumber(999_999) })
     const out = core.settleOffline(s, 3600)
-    expect(out.state.familyCounts.cash ?? 0).toBeGreaterThanOrEqual(1)
-    expect(out.state.familyCounts.clicks ?? 0).toBe(0)
+    expect(out.state.familyCounts.cash).toBeGreaterThanOrEqual(1)
+    expect(unlockedEvents(out.state)[0]!.id).toBe('family:cash:0')
+    expect(core.settleOffline(out.state, 0).state.familyCounts).toEqual(out.state.familyCounts)
   })
 })

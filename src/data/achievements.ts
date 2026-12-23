@@ -114,14 +114,14 @@ export const FAMILY_CONSTANTS = {
   'shares-earned': { base: 1e3, step: 1000 },
 } as const
 
-// Placeholder name pools, one name per threshold index; later laps repeat them with the lap number.
+// Placeholder name pools (owner to confirm).
 const NAMES = {
   'cash-earned': ['Pocket Money', 'Tidy Takings', 'Healthy Till', 'Sausage Baron', 'Banger Billionaire'],
   'highest-income': ['Steady Sizzle', 'Brisk Trade', 'Queue Round the Block', 'Boom Town', 'Gravy Train'],
   'total-clicks': ['Tong Twitch', 'Flip Flop', 'Wrist Workout', 'Click Clack', 'Turner of Tables'],
   'locations-conquered': ['Local Legend', 'Regional Rival', 'Pitch Perfect', 'Stall Collector', 'Market Master'],
   'events-countered': ['Quick Reflexes', 'Spoiler Alert', 'Unfair Competition', 'Stall Guard', 'Rival Rebuffed'],
-  'customers-served': ['Friendly Face', 'Regular Crowd', 'Queue Whisperer', 'Hospitality Hero', 'Fete Favourite'],
+  'customers-served': ['Friendly Face', 'Regular Crowd', 'Queue Whisperer', 'Hospitality Hero', 'Fete Favorite'],
   'shares-earned': ['Small Holder', 'Dividend Dabbler', 'Portfolio Pork', 'Stock Taker', 'Share Sausage'],
 } as const
 

@@ -292,15 +292,17 @@ export const FAMILY_COUNTER_NAMES = [
 ] as const satisfies readonly CounterName[]
 
 // A generated family (Story 8.4): threshold `n` (from 0) is `base * step^n`. A step of 1 or less would cross every
-// threshold at once. The id is at most 48 characters, so `family:<id>:<n>` fits the 64 an event id and a save allow.
+// threshold at once, and one barely above 1 would make `crossedBy`'s logarithm estimate miss by many thresholds on a
+// huge counter, so 1.01 is the floor. Generated ids are events only: they never enter a save.
+const FAMILY_MIN_STEP = 1.01
+const text = v.pipe(v.string(), v.minLength(1))
 const FamilySchema = v.strictObject({
-  id: v.pipe(id, v.maxLength(48)),
-  name: v.string(),
+  id,
+  name: text,
   counter: v.picklist(FAMILY_COUNTER_NAMES),
   base: positive,
-  step: v.pipe(num, v.gtValue(1)),
-  // Placeholder names, one per threshold index; later laps repeat them with a numeral.
-  names: v.pipe(v.array(v.string()), v.minLength(1)),
+  step: v.pipe(num, v.minValue(FAMILY_MIN_STEP)),
+  names: v.pipe(v.array(text), v.minLength(1)),
 })
 
 const TierSchema = v.strictObject({ id, every: v.pipe(num, v.integer(), v.minValue(1)) })

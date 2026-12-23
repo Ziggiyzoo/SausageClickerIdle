@@ -25,7 +25,7 @@ export const holdingEverything = (core: Core, state: GameState): GameState => {
     )
     const same = core.config.families.every((f) => (held.familyCounts[f.id] ?? 0) === familyCounts[f.id])
     held = deepFreeze({ ...probe, familyCounts, revision: probe.revision + 1 })
-    if (same) break
+    if (same) return held
   }
-  return held
+  throw new Error('the unlock counts did not settle')
 }
