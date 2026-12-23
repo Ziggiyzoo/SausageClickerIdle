@@ -80,7 +80,7 @@ context: []
 
 ## Review Triage Log
 
-**Build's own review (bmad-build step 4, 2026-12-23).** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. The Acceptance Auditor is not a layer of bmad-build's review; the acceptance mapping was checked by hand (each of the seven epics.md blocks has a test, listed in the PR). The independent `bmad-code-review` pass (four layers, with the Auditor's verdict) is recorded below when it has run: _not yet run_.
+**Build's own review (bmad-build step 4, 2026-12-23).** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. The Acceptance Auditor is not a layer of bmad-build's review; the acceptance mapping was checked by hand (each of the seven epics.md blocks has a test, listed in the PR). The independent `bmad-code-review` pass (four layers, with the Auditor's verdict) is recorded below.
 
 | # | Layer | Finding | Verdict, disposition |
 |---|-------|---------|---------|
@@ -104,7 +104,31 @@ context: []
 | 18 | Gap | `core.achievements.unlocked` untested | low, patched: test |
 | 19 | Gap | Spec lists files not changed; literal `2` in two save tests | low, patched (as 1); the literal pins are intended |
 
-**Independent review (`bmad-code-review`):** pending; the PR review agent records its layers, the Auditor's verdict and every finding here.
+**Independent review (`bmad-code-review`, 2026-12-23).** Layers that ran, as independent subagents (Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor (verdict: PASS WITH FINDINGS). The reviewers ran about 40 mutants against a budget of 20 (noted, no action). They did not run the suites themselves. Dispositions by the resolve and fix pass; "patched" items are test-first where code or tests changed.
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | Settle `shareAfter` omits an offline unlock's lift | patched (docs and test): the summary describes the absence alone (A-1); test with an unlocking achievement pins `shareAfter <= shareBefore` and a higher share on the returned state; owner-to-confirm, keep the code |
+| 2 | No running `yours` event in the highest-income test | patched: test with a x3 `yours` event; mutant `incomePerSecond` fails it |
+| 3 | Report counters weakly asserted; `pacing` omits `stats.achievements` | patched: every counter asserted against the final state, `achievementStats` tested with distinct values, `achievements` added to `pacing` |
+| 4 | Architecture 7.1 decode paragraph stale | patched: names the achievement evaluation and the revision |
+| 5 | Architecture 9.1 "Refused, not clamped" lacks the unlisted id | patched |
+| 6 | Event conditions not retroactive | deferred, owner story 8.2; limit recorded in the Design Notes and 6.7 |
+| 7 | Locations conquered at win versus Move on | patched (docs and test): reading stated; test pins 0 at the win and 1 after Move on |
+| 8 | Threshold schema accepts 0 and fractions; no reachability check | deferred, owner story 8.2 |
+| 9 | Save refusal table lacks non-finite, long id and long list rows | patched: rows added (the 64-character and list-length rows are equivalent mutants, because the config's own id cap and the unlisted-id rule refuse the same input) |
+| 10 | `findFault` counter check unpinned | patched: unit assertions for each counter |
+| 11 | `evaluate` identity comment false | patched |
+| 12 | Restating comments (seven places) | patched: deleted or cut to the non-obvious part |
+| 13 | Stale "(2)", the empty-list note in the Markdown, "a unlock" | patched |
+| 14 | Vacuous checks | patched: the shipped-list uniqueness test and the report tautology removed; the monotonic test asserts the counters advance and the achievement unlocks |
+| 15 | No fixture with non-empty achievements | deferred, owner story 8.2 |
+| 16 | One boolean for win check and income tracking | deferred, owner unassigned |
+| 17 | Click path computes the product twice; no Cash property | deferred, owner story 9.1 |
+| 18 | Rival share rises with each unlock | patched (docs and test); owner-to-confirm, keep the code |
+| 19 | Triage Log pending | patched: this table |
+
+Questions: 1 owner-to-confirm (keep); 2 resolved (`conquered.length`, GDD D17 and Dividend Day); 3 resolved and noted (story 8.4 deferred entry); 4 owner-to-confirm (not retroactive; Story 8.2 prefers state-derived conditions).
 
 ## Design Notes
 
@@ -116,7 +140,10 @@ context: []
 - Unlock time is the end of the step or action that found the condition true, late by at most one step.
 - An unlock found offline may lift share; the win is recorded at the next boundary or action, never inside a settle (A-1).
 - The shipped list is empty, so the harness counts unlocked as 0 of 0; the real unlock paths are tested with a test config.
-
+- `summary.shareAfter` of a welcome-back is the absence's effect alone (A-1: `shareAfter <= shareBefore`); an offline unlock lifts the returned state's share, effective on return. Tested with an unlocking achievement.
+- Locations conquered is `conquered.length`: a location counts at Move on, or at the win for a region's last location; a won-not-moved-on location is not yet counted. No payload field; Dividend Day (Story 8.2) reads the same records.
+- The rival's share rises with each unlock, because the bonus feeds the income the share is read from. Owner-to-confirm.
+- Known limit: an event condition is not retroactive (it reads the unsaved outbox). Story 8.2 prefers state-derived conditions, and the zero, fractional and unreachable-threshold schema rules are Story 8.2's (`deferred-work.md`).
 ## Verification
 
 **Commands:**
