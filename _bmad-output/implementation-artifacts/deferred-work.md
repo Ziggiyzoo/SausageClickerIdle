@@ -1303,3 +1303,10 @@ Recorded 2026-12-16, from the owner.
   summary: A retry can write over a good backup 1 that was never shifted. Backups 1 to 3 all rejected, `current` stored, then an urgent save: the store's picture says backup 1 is empty and the text pending, so the text goes to backup 1 and the old good backup 1 is nowhere on disk. Same class as Story 7.2's urgent-save limit (an urgent save skips the re-read), and storage is already failing on every key. A fix would be to not retry the copy in an urgent save after a rejected backup 2 or 3 write.
   evidence: `send` and `issue` in `src/runtime/save-store.ts`; found by the review of PR #81 (finding 8, mutation probe). Documented in architecture 9.2.
   owner: unassigned
+
+## Deferred from: runtime split (2026-12-23)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-runtime-split.md`
+  summary: `createRenderGuard` (`src/app/render-guard.ts`) and `createShowFailure` (`src/app/show-failure.ts`) have no unit tests; the guard's re-entrancy block, the `broken` latch and the plain-message fallback are covered only by e2e. Both are factories now, so a test can build them with fakes.
+  evidence: Blind Hunter, build review of the runtime split; no file under `src/` or `tests/` imports either module.
+  owner: story 10.1
