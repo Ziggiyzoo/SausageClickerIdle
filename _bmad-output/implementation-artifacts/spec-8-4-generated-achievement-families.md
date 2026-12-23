@@ -71,12 +71,36 @@ context: []
 
 - `SCHEMA_VERSION` 3 -> 4: the payload gains `familyCounts` (unlocked thresholds by family id). `migrations[3]` sets `{}` in the step: it has no config, so it cannot know the thresholds, and a copy of the constants in the step would drift from the config. The load's first evaluation (the save's `finish` hook) raises each count to what the saved counters justify, which pays each threshold once (the bonus reads the stored count, never adds per unlock; a test loads a v3-style save twice and compares). The reader refuses an unlisted family and a count above `crossedBy` of the saved counter (with the Shares slack). `v3.json` and earlier are untouched; `v4.json` comes from `npm run fixture:save`.
 - Count by logarithm: `crossedBy` takes `floor((log10(value) - log10(base)) / log10(step)) + 1` and corrects it with exact compares against `thresholdOf`, so a counter of 1e3000000001 is found in a few operations. Events are raised for the newest 64 thresholds only (`MAX_EVENTS_PER_FAMILY`), because a crafted save could otherwise raise billions on load.
-- Balance (OD3, OD3b): no retune. Every target passes on all four profiles over seeds 1 to 5, and `npm run sim:nightly` passes. The golden report moved (see the PR for the exact statement). `active` and `baseline` complete region 1 in 3,383 to 3,385 s, below the nominal 3,600 s minimum and inside the tolerance bound of 3,240 s; owner to confirm (an alternative: raise the highest-income and total-clicks bases to 1e5). `move-on-delay` rose from 0.969-1.003 to 1.044-1.049. The three-location mini-config in `scenario.test.ts` holds no families either, for the reason it holds no achievements.
+- Balance (OD3, OD3b): no retune. Every target passes on all four profiles over seeds 1 to 5, and `npm run sim:nightly` passes. The golden report moved (see the PR for the exact statement). `active` and `baseline` complete region 1 in 3,383 to 3,385 s, below the nominal 3,600 s minimum and above the tolerance bound of 3,240 s; owner to confirm (an alternative: raise the highest-income and total-clicks bases to 1e5). `move-on-delay` rose from 0.969-1.003 to 1.044-1.049. The three-location mini-config in `scenario.test.ts` holds no families either, for the reason it holds no achievements.
 - Report version 9: `stats.achievements.families` (`total`, `byFamily`), a Family unlocks column and a `compare` row.
 
 ## Spec Change Log
 
 ## Review Triage Log
+
+**Build's own review (bmad-build step 4, 2026-12-23).** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. The first launch was killed by a usage limit and all three were relaunched. The Acceptance Auditor is not a layer of bmad-build's review; the acceptance mapping is in the PR. The independent `bmad-code-review` pass (four layers, with the Auditor's verdict) is recorded by that pass. The Verification Gap reviewer ran 24 mutants; 4 findings.
+
+| # | Layer | Finding | Verdict, disposition |
+|---|-------|---------|---------|
+| 1 | Blind, Edge, Gap | `Fete Favourite` is a UK spelling in a code string | low, patched |
+| 2 | Blind | The reader's slack also applied to whole-number counters (999,999,999 clicks reached a 1e9 threshold) | low, patched: slack for Big counters only; two tests, mutation-checked |
+| 3 | Blind, Edge | The comment "fits the 64" was false at a 48-character id | low, patched: the cap and the comment are gone (generated ids are events and never saved) |
+| 4 | Blind, Edge | `crossedBy` could loop for a step barely above 1 or a count past 2^53 | medium, patched: step floor 1.01 in the schema, estimate and loops clamped to the largest safe integer; tests for refusal, a sweep at every threshold and a counter of 1e9000000000000000 |
+| 5 | Blind, Edge | A retune of a family base or step refuses saves holding more than the new thresholds | medium, patched in docs: architecture 9.3 lists it as a schema change; deferred entry to the owner (decide before v4 ships) |
+| 6 | Blind, Gap | The event-cap test pinned neither the exact 64 nor which ones | low, patched: exact 64 / 65 boundary test, mutation-checked |
+| 7 | Blind, Edge | Weak tests: 1000^100 "without a loop", mislabelled round-trip and stored-id tests, vacuous offline-settle assertion | low, patched: removed or retitled; settle test checks the exact event and a second settle |
+| 8 | Gap | No test that a family unlock re-runs the evaluation (income cascade) | medium, patched: cascade test, mutation-checked. The second case (a win through a family bonus) is not added: the loop is the same one the hand-made unlocks use, covered by Story 8.1 |
+| 9 | Gap | The down-correction loop in `crossedBy` has no test | low, patched: sweep test at and just under thresholds; no case where the estimate is too high was found, so the branch may be unreachable, and it is kept as a guard |
+| 10 | Gap | The slack in the reader was unexercised | low, patched: a Big counter one ulp under its threshold loads |
+| 11 | Blind, Edge | Restating comments (`thresholdOf`, `generatedName`, `raise`, `types.ts`, `NAMES`) | low, patched: trimmed |
+| 12 | Blind | `generated` local shadows the `generated` function | low, patched: renamed `raised` |
+| 13 | Edge | `generated(id, n)` accepted n above 2^53 | low, patched: `Number.isSafeInteger` |
+| 14 | Blind | Empty family or pool names pass the schema | low, patched: non-empty strings, refusal rows |
+| 15 | Edge | Worst case 7 x 64 events in one evaluation | low, deferred: owner decision (deferred-work entry on the cap) |
+| 16 | Blind | `held.testing.ts` returns silently when it does not settle, and recomputes the count linearly | low, patched: it throws; the linear loop stays (test helper, small counts) |
+| 17 | Blind, Edge | Four of seven families are unreached by the per-PR harness (vacuous for them) | deferred: owner epic 9 (existing entry); covered by unit tests |
+| 18 | Blind | Balance passes only on the tolerance bound; wording "inside" vs "above" | owner-to-confirm: deferred-work entry with the alternative; wording aligned |
+| 19 | Blind | AC-to-test table missing, Triage Log empty | patched: this log; the mapping is in the PR |
 
 ## Design Notes
 
