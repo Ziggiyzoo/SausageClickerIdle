@@ -1352,11 +1352,7 @@ Recorded 2026-12-16, from the owner.
 ## Deferred from: spec-fix-save-e2e-tests (2026-12-23)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-save-e2e-tests.md`
-  summary: Nothing in the unit suite builds the save-fixture recipe (7,000 s, `SAVE_FIXTURE_SEED`, encode) twice, so a nondeterminism that shows only late in the run or in `encode` would make `npm run fixture:save` irreproducible without a test failing; `run.test.ts` checks seed 3 at 600 s only.
-  evidence: The TEA review proposed dropping the second build (owner brief: build once); three build-review layers noted `run.test.ts` does not call `buildSaveFixture`. A `runOne` determinism check at the fixture's seed, or an `encode` equality on a short run, would close it without a second 7,000 s build.
-  owner: unassigned
-- source_spec: `_bmad-output/implementation-artifacts/spec-fix-save-e2e-tests.md`
-  summary: The import e2e test still reads `(await probe(page))!.time` straight after a poll that a pre-reload page can already satisfy, so a reload between the two can throw.
+  summary: The import e2e tests (`transfer.spec.ts` an import shows a preview, `saves.spec.ts` new-page and backup tests) still read `(await probe(page))!.time` with a plain evaluate straight after a poll that a pre-reload page can already satisfy, so a reload between the two can throw. The race test no longer does.
   evidence: Same race the poll hardening addresses, on a plain read; not seen failing in four e2e runs. Turning the read into a tolerant poll would close it.
   owner: unassigned
 
