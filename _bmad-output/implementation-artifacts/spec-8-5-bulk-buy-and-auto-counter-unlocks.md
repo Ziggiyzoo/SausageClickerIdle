@@ -3,7 +3,7 @@ title: 'Story 8.5: Bulk-buy and auto-counter unlocks'
 type: 'feature'
 created: '2026-12-23'
 baseline_commit: 'ba279275dba623287c981524dbeaca2942972972'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -60,15 +60,23 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Tests first in their own `test:` commit (red for the right reason).
-- [ ] Core bulk buy, `notUnlocked`, closed-form max.
-- [ ] Core auto-counter in `step`; sim option and test.
-- [ ] Settings, controller, shell buy amount; e2e.
-- [ ] Docs (architecture, testing.md, epics.md as built), deferred-work, spec and sprint status.
+- [x] Tests first in their own `test:` commit (red for the right reason).
+- [x] Core bulk buy, `notUnlocked`, closed-form max.
+- [x] Core auto-counter in `step`; sim option and test.
+- [x] Settings, controller, shell buy amount; e2e.
+- [x] Docs (architecture, testing.md, epics.md as built), deferred-work, spec and sprint status.
 
 **Acceptance Criteria:** the eight Given/When/Then blocks of epics.md Story 8.5, each mapped to a test in the PR.
 
 ## Implementation Notes
+
+- `SCHEMA_VERSION` stays 4. Nothing in the payload changed: the buy amount is a `sc:settings` field that already existed, both unlocks are ids in the saved `achievements`, and the auto-counter writes only `activeEvent.counter`, which a save leaves out. No migration and no new fixture.
+- Bulk buy: `src/core/state/bulk.ts` holds the geometric cost and the closed-form `max` (logarithm on `Big`, then at most eight exact-compare corrections each way). `n = 1` returns derive's own price so single buys are bit-identical and the golden report did not move. Milestone events are one outbox update, bounded at `MAX_MILESTONE_EVENTS` (1000); the multiplier still counts every milestone because it is level arithmetic. Grill Master takes the same amounts (reading recorded as owner to confirm). A free level (price 0) makes `max` buy one.
+- Auto-counter: `src/core/state/auto-counter.ts` plus `step.ts`. Progress is added per constant-rate stretch in `advanceTo`; the event ends at the exact time `dueAt` returns, ahead of the next boundary, through `endCountered` (shared with `apply`'s countered click, extracted to `countered.ts`). `prepare` draws the next gap from that time. The auto end does not count towards `MAX_BOUNDARIES_PER_STEP`: counting it made two `run.test.ts` cases (cap of 1, events every 0.2 s) throw the "handler reschedules itself" error as soon as Chippy unlocked inside the run; it cannot loop because the next event starts at a counted boundary.
+- Offline: `settleOffline` already sets `activeEvent: null` and drops the event boundaries, so the auto-counter makes no progress and counters nothing while away; a test pins it.
+- Harness: `RunOptions.autoCounter` (CLI `--auto-counter`) adds the `auto-counter` achievement to the starting state. It is the real unlock, so it also pays the 1% bonus: `active` and `baseline` finish region 1 in 3,253 to 3,266 s with it against 3,383 to 3,385 s without, and 3,255 to 3,268 s with `AUTO_COUNTER_RATE=0`, so the shift is the bonus. Every target passes on seeds 1 to 5; `AUTO_COUNTER_RATE` stays 2. The per-PR golden report and nightly report are byte-identical to before: the bot buys single levels and never holds Chippy.
+- Shell: `bulkBuyUnlocked(core, state)` reads the achievements state; `main.ts` supplies it late (the game loads after settings) and redraws when it flips. The shell has no buy button before Epic 10, so `buyAction` / `effectiveBuyAmount` (`src/app/buy-amount.ts`) are the buy path, tested against the real core; Epic 10 wires the buttons (deferred-work entry).
+- e2e: a save built by the real core with the unlock is seeded into storage; no test-only unlock route exists.
 
 ## Spec Change Log
 
