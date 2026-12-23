@@ -15,6 +15,9 @@ export const balance = {
   CLICK_FLAT: 1,
   CLICK_FLAT_PER_LEVEL: 0.5,
   CLICK_INCOME_SHARE: 0.01,
+  // Story 8.2 retune (owner decision OD3b; owner to confirm): the GDD placeholder is 1.07. With the eight hand-made
+  // achievements applying their bonus, `active` finished region 1 in about 2,850 s against a 3,240 s bound, because the
+  // last location's win sits on the edge of the rival's curve; 1.0735 moves it to about 3,690 s.
   ITEM_COST_GROWTH: 1.0735,
   MILESTONE_SMALL: 1.25,
   MILESTONE_BIG: 3,

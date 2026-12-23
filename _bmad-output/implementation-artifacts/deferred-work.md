@@ -1421,6 +1421,7 @@ Recorded 2026-12-16, from the owner.
   summary: `sim compare` (`src/sim/compare.ts`) shows no achievement row, so a change in unlocks between two reports is visible only in the Markdown and the JSON. Add an "achievements unlocked" row (tolerating a report without `stats.achievements`) when Story 8.2 makes the count non-zero.
   evidence: Story 8.1 added `stats.achievements` (report version 8) while the shipped list is empty, so a row would read 0 on both sides.
   owner: story 8.2
+  resolved: Story 8.2, 2026-12-23: `sim compare` shows an "achievements unlocked" row (n/a for a report without `stats.achievements`). Test "shows the achievements unlocked and their change" in `src/sim/compare.test.ts`; the golden self-compare row count in `tests/make/ci-files.test.ts` is nine fixed metrics.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: A v1 save has no history of Cash earned, so `migrations[1]` starts `cashEarned` at 0 and the Cash-total family counts from the upgrade. If the owner wants earlier play credited, the step could estimate it from the saved state (it cannot be exact).
   evidence: Owner-to-confirm reading in the Story 8.1 spec (Design Notes); no v1 save has been released to players.
@@ -1438,14 +1439,17 @@ Recorded 2026-12-16, from the owner.
   summary: Event conditions are not retroactive: `met` reads only the unsaved outbox, so a saved win does not raise `regionComplete` for an achievement added later, and a config that gains an event-conditioned achievement never unlocks it for history that predates it. Story 8.2 prefers state-derived conditions where state exists (for example region complete from `endOfSlice` or the win state) so they hold on load, and records any event condition that cannot be.
   evidence: Story 8.1 independent review finding 6 and question 4; the GDD is silent on retroactive unlocks. Recorded in the spec Design Notes and architecture 6.7.
   owner: story 8.2
+  resolved: Story 8.2, 2026-12-23: the hand-made list reads saved state (`itemLevel`, `grillMasterLevel`, `endOfSlice`, `locationsConquered`), so it unlocks on a load (tests in `src/core/achievements/conditions.test.ts` and `src/sim/hand-made-achievements.test.ts`). `absence` (Back in Business) reads the settle's `awaySeconds` and is not retroactive, because no absence is stored; recorded in architecture 6.7. No shipped achievement waits on an event.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: `ConditionSchema` (`src/core/config/schema.ts`) accepts a threshold of 0 or a fraction on the integer counters (clicks, eventsCountered, customersServed, locationsConquered) and has no reachability check for `locationsConquered`. Make the threshold positive, an integer on those four counters, and add refusal rows to the AC1 table, when Story 8.2 fills the list.
   evidence: Story 8.1 independent review finding 8; no shipped achievement can trip it while the list is empty.
   owner: story 8.2
+  resolved: Story 8.2, 2026-12-23: `ConditionSchema` refuses a threshold that is not positive, a fraction on a whole-number counter (now five, with `grillMasterLevel`), `locationsConquered` above the config's locations, an unknown item and an absence that is not positive; refusal rows in `src/core/achievements/conditions.test.ts`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: No committed save fixture holds a non-empty `achievements` list through the real decode (`v2.json` has none because the shipped list is empty). Add a synthetic fixture under `tests/fixtures/saves/synthetic/` or Story 8.2's own version fixture; never regenerate a released version.
   evidence: Story 8.1 independent review finding 15.
   owner: story 8.2
+  resolved: Story 8.2, 2026-12-23: `tests/fixtures/saves/v2.json` now holds unlocked achievements (the recipe's run unlocks them with the shipped list), and `src/sim/save-fixtures.test.ts` decodes it, plays a minute and refuses an unlisted id through the real reader. v2 had not shipped, so it was regenerated rather than adding a synthetic file (owner-to-confirm in the PR).
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: `settleAchievements(withWin)` in `src/core/index.ts` uses one boolean for both the win check and `trackIncome`. Split the parameters or comment the coupling before a caller needs one without the other.
   evidence: Story 8.1 independent review finding 16.
