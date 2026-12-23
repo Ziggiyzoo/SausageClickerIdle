@@ -86,7 +86,7 @@ context: []
 | 7 | Blind, Edge, Gap | "unlocks exactly its own" asserts `toContain` only | medium, patched: exact list per row |
 | 8 | Blind | Architecture 6.7 stale (empty list, "does not yet refuse", "four kinds") | medium, patched |
 | 9 | Blind | `WHOLE_COUNTERS` a string list parallel to `COUNTER_NAMES` | low, patched: a record keyed by `CounterName` |
-| 10 | Blind, Edge | Item level threshold not checked for reachability | low, patched: refused when the cost of that level overflows (a cap does not exist); refusal row |
+| 10 | Blind, Edge | Item level threshold not checked for reachability | low, rejected: the check was built and refused the config overrides that `run.test.ts` uses to make a stage unreachable (a huge `ITEM_COST_GROWTH`), so it would block testing a retune for an achievement nobody can mistype; an item level is checked for a known item only |
 | 11 | Blind | Back in Business unlockable by moving the clock | false for this story: every offline credit has the same property and the clock guard (Story 6.2) is its protection; no new surface |
 | 12 | Blind | `withWin` / `awayFor` parameters coupled in `settleAchievements` | low, not patched: the 8.1 entry (finding 16, owner unassigned) already records it; `awayFor` is optional and read only by `absence` |
 | 13 | Blind | Two test setups hard-code shipped ids | low, rejected: the comments say why, and a renamed id fails them loudly |

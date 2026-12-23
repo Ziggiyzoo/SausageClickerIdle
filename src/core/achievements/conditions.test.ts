@@ -69,7 +69,6 @@ describe('AC1: new condition kinds are config, with thresholds that can be met',
     ['an absence of 0 seconds', [ach('a', { kind: 'absence', seconds: 0 })]],
     ['a negative absence', [ach('a', { kind: 'absence', seconds: -1 })]],
     ['an absence that is not finite', [ach('a', { kind: 'absence', seconds: Infinity })]],
-    ['an item level whose cost would overflow', [ach('a', { kind: 'itemLevel', item: 'bun-tray', threshold: 1e6 })]],
     ['an unknown key on endOfSlice', [ach('a', { kind: 'endOfSlice', region: 0 })]],
   ])('refuses %s', (_name, list) => {
     expect(refusal(list)).toMatch(/achievements/)

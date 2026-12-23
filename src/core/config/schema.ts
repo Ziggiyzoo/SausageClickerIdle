@@ -295,7 +295,7 @@ export const ConfigSchema = v.pipe(
   }),
   v.rawCheck(({ dataset, addIssue }) => {
     if (!dataset.typed) return
-    const { balance, milestoneTiers, items, regions, events, franchise, minigames, achievements } = dataset.value
+    const { milestoneTiers, items, regions, events, franchise, minigames, achievements } = dataset.value
     milestoneTiers.forEach((tier, i) => {
       const prev = milestoneTiers[i - 1]
       if (prev !== undefined && (tier.every <= prev.every || tier.every % prev.every !== 0)) {
@@ -431,15 +431,8 @@ export const ConfigSchema = v.pipe(
             path: where('threshold', c.threshold),
           })
       }
-      if (c.kind === 'itemLevel') {
-        const item = items.find((i) => i.id === c.item)
-        if (item === undefined) addIssue({ message: `unknown item "${c.item}"`, path: where('item', c.item) })
-        else if (!Number.isFinite(item.baseCost * balance.ITEM_COST_GROWTH ** c.threshold))
-          addIssue({
-            message: 'is too high: the cost of that level would overflow',
-            path: where('threshold', c.threshold),
-          })
-      }
+      if (c.kind === 'itemLevel' && !items.some((item) => item.id === c.item))
+        addIssue({ message: `unknown item "${c.item}"`, path: where('item', c.item) })
       if (c.kind !== 'event' || c.id === undefined) return
       const at = pathOf([
         { key: 'achievements', value: achievements },
