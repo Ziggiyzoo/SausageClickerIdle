@@ -91,7 +91,7 @@ context: []
 | 7 | Blind, Edge | Weak tests: 1000^100 "without a loop", mislabelled round-trip and stored-id tests, vacuous offline-settle assertion | low, patched: removed or retitled; settle test checks the exact event and a second settle |
 | 8 | Gap | No test that a family unlock re-runs the evaluation (income cascade) | medium, patched: cascade test, mutation-checked. The second case (a win through a family bonus) is not added: the loop is the same one the hand-made unlocks use, covered by Story 8.1 |
 | 9 | Gap | The down-correction loop in `crossedBy` has no test | low, patched: sweep test at and just under thresholds; no case where the estimate is too high was found, so the branch may be unreachable, and it is kept as a guard |
-| 10 | Gap | The slack in the reader was unexercised | low, patched: a Big counter one ulp under its threshold loads |
+| 10 | Gap | The slack in the reader was unexercised | low, patched: a Big counter just under its threshold (inside the relative 1e-9 slack) loads |
 | 11 | Blind, Edge | Restating comments (`thresholdOf`, `generatedName`, `raise`, `types.ts`, `NAMES`) | low, patched: trimmed |
 | 12 | Blind | `generated` local shadows the `generated` function | low, patched: renamed `raised` |
 | 13 | Edge | `generated(id, n)` accepted n above 2^53 | low, patched: `Number.isSafeInteger` |

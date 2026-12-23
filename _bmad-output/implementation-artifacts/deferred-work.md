@@ -1507,7 +1507,7 @@ Recorded 2026-12-16, from the owner.
   summary: With Mushy Pea Soup (and the 1% it adds) the `activeHeld` profile completes region 1 936 to 1,083 s sooner on every seed (4,600 to 4,648 s before, 3,565 to 3,694 s now), because the last location's win sits on a knife-edge. `move-on-delay` (held region time over the active time, minimum 0.9) moved from 1.24 to 1.26 down to 0.969 to 1.003 and still passes, but Story 8.4's families add bonuses and may push it under 0.9. Watch `move-on-delay` in 8.4 and retune within OD3b if it fails, preferring a change that moves the last location off the edge.
   evidence: Story 8.3 harness before and after (golden report diff).
   owner: story 8.4
-  resolved: Story 8.4, 2026-12-23: with the families `move-on-delay` is 1.044 to 1.049 on seeds 1 to 5 (0.969 to 1.003 before, minimum 0.9) and the held region time is 3,535 to 3,552 s, the last location no longer bimodal across seeds. No retune.
+  resolved: Story 8.4, 2026-12-23: with the families `move-on-delay` is 1.044 to 1.049 on seeds 1 to 5 (0.969 to 1.003 before, minimum 0.9) and the held region time is 3,535 to 3,552 s. The knife-edge is not gone: `activeHeld` seed 1 still moves into the last location with the win already met (peak share 0.9512 over the 0.95 threshold at t=3534.88), which now earns Cod Almighty (see the Story 8.4 entry on it). No retune.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
   summary: Mushy Pea Soup unlocks when the promotion ends by itself, including in a tab hidden while it runs (a running event is not paused, D26) and for an `idle` player who never clicks, so a player who ignores events earns it. Recorded as the reading of "let a promotion run its full length". Owner to confirm.
   evidence: Story 8.3 reading; GDD hidden jokes.
@@ -1549,7 +1549,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 8.4 harness before and after, and the alternative run with `--set families.1.base=100000 --set families.2.base=100000` over seeds 1 to 5.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
-  summary: The six non-Cash family constants are OD2 placeholders, the name pools (five placeholder names per family, lap number after the first lap) and the cap of 64 notices per family per evaluation are readings of the documents, not requirements. A load or a settle that crosses more than 64 thresholds of one family raises 64 `achievementUnlocked` events (up to 7 x 64 = 448 in one evaluation, for example the first load of a long v3 save, with no total cap or summary event); the count and the bonus are exact.
+  summary: The six non-Cash family constants are OD2 placeholders, the name pools (five placeholder names per family, lap number after the first lap) and the cap of 64 notices per family per evaluation are readings of the documents, not requirements. A load or a settle that crosses more than 64 thresholds of one family raises 64 `achievementUnlocked` events (at most 7 x 64 = 448 in one evaluation, with no total cap or summary event); honest play cannot reach the cap (Cash earned about 1e195 and total clicks about 1e67 would be needed), so only a crafted save does; the count and the bonus are exact. Architecture 6.7 and 9.1 state the cap. Epic 10's toast handling owns any retroactive notice.
   evidence: Story 8.4 build; the GDD names the Cash family only, and the architecture says names live in `data/`.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
@@ -1560,3 +1560,23 @@ Recorded 2026-12-16, from the owner.
   summary: `familyCounts` is whole-game state like `conquered`: the Phase 2 dimension reset must keep it, or give it a monotonic copy with its own schema bump, before clearing the counters it reads.
   evidence: Story 8.4 design; same reading as the `conquered` entry from Story 8.1.
   owner: P2-E2 (dimension prestige)
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
+  summary: `activeHeld` seed 1 moves into the last location of region 1 at t=3534.88 with the peak share 0.9512 already over `WIN_THRESHOLD` 0.95, so the win is stamped at arrival (`heldSince` equals `arrivedAt`) with 0 location clicks, and Cod Almighty unlocks (activeHeld now earns 6 hand-made unlocks, was 5). The Story 8.3 reading (zero counted clicks in the location run) is met literally; whether a win met on arrival is the GDD's "win a location without ever clicking" is for the owner. Recommended: keep. It is the same knife-edge as the Story 8.3 `move-on-delay` entry.
+  evidence: Story 8.4 independent review finding 4 and question 2; harness golden report (activeHeld seed 1).
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
+  summary: `thresholdOf` uses Big `pow`, which is inexact for some base and step pairs (base 5, step 2, n=37 gives 687194767359.9999, and a value exactly on the threshold at n=50 counts one short). The shipped constants are exact over the reachable range; a family with other constants could unlock a threshold a hair late or early. Fix: compute `base * step^n` by repeated exact multiplication or compare in log space with a correction, then drop the 'exactly on a threshold' carve-out in the plain-number sweep test in `families.test.ts`.
+  evidence: Story 8.4 independent review finding 11 (the test side is patched).
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
+  summary: `crossedBy` at exponents of about 1e13 and above with a step near 1.01 can have an estimate off by more than a few thresholds, and the count read near n=9e15 may not be monotonic in the counter. Only a crafted save reaches it; the loops terminate and the load completes. Architecture 6.7 is reworded; the rest is a hardening choice (cap the correction loops, or refuse such counters in the reader).
+  evidence: Story 8.4 independent review finding 13.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
+  summary: `settleAchievements` in `src/core/index.ts` has no round cap, and the config schema does not cross-check a family `step` against `ACHIEVEMENT_BONUS`: a highest-income family with a step near 1.01 could cascade (each unlock lifts income past the next threshold) for many rounds. The shipped step of 1000 is safe. Fix: a round guard, or a schema check that the bonus of one unlock cannot reach the next threshold.
+  evidence: Story 8.4 independent review finding 14.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
+  summary: `generatedName` numbers laps after the first (`X`, then `X 2`), so a pool holding both `X` and `X 2` can name two thresholds the same. Names are display only. Fix: a schema refinement on the pool, or a different lap numbering.
+  evidence: Story 8.4 independent review finding 18.
+  owner: unassigned
