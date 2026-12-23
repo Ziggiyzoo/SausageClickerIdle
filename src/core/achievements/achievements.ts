@@ -7,6 +7,12 @@ import type { Derived, DeriveContext, GameEvent, GameState } from '../state/type
 
 type Config = GameConfig['achievements'][number]
 export type AchievementFeature = NonNullable<Config['unlock']>
+export type AchievementLine = {
+  readonly id: string
+  readonly name: string
+  readonly hidden: boolean
+  readonly unlocked: boolean
+}
 
 // Shares read `sharesEarned`, which a Franchise purchase leaves alone (OD6).
 const READERS: Readonly<Record<CounterName, (state: GameState) => Big>> = {
@@ -23,9 +29,9 @@ const READERS: Readonly<Record<CounterName, (state: GameState) => Big>> = {
 // The achievement framework (Story 8.1). `evaluate` runs after every action and boundary, at the end of a step, after an
 // offline settle and on a load. It never runs the win check itself: the caller does, because an unlock raises income.
 export const createAchievements = (config: GameConfig, derive: (state: GameState, ctx: DeriveContext) => Derived) => {
-  const list = config.achievements
+  const all = config.achievements
   const byFeature = (feature: AchievementFeature): readonly string[] =>
-    list.filter((a) => a.unlock === feature).map((a) => a.id)
+    all.filter((a) => a.unlock === feature).map((a) => a.id)
 
   // `awayFor` is the absence a settle reports, and only a settle passes it: an absence is not stored, so `absence` is not
   // retroactive, as an event condition is not (it reads the unsaved outbox). The others read saved state.
@@ -38,6 +44,12 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
         return (state.owned[c.item] ?? 0) >= c.threshold
       case 'endOfSlice':
         return state.endOfSlice
+      case 'winWithoutClicks':
+        // `win` stays set until Move on, but the unlock is found when the win is made (the same action or boundary), while
+        // the count is still 0; a later click cannot take it back, and a click before the win prevents it.
+        return state.win !== null && state.locationClicks === 0
+      case 'counterWithoutItem':
+        return gte(READERS[c.counter](state), fromNumber(c.threshold)) && (state.owned[c.item] ?? 0) === 0
       case 'absence':
         return awayFor !== undefined && awayFor >= c.seconds
       case 'event':
@@ -55,9 +67,9 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
   const evaluate = (state: GameState, ctx: DeriveContext, trackIncome = true, awayFor?: number): GameState => {
     const income = trackIncome ? derive(state, ctx).incomeBeforeEvents : state.highestIncome
     const tracked = gt(income, state.highestIncome) ? deepFreeze({ ...state, highestIncome: income }) : state
-    if (list.length === tracked.achievements.length) return tracked
+    if (all.length === tracked.achievements.length) return tracked
     const held = new Set(tracked.achievements)
-    const fresh = list.filter((a) => !held.has(a.id) && met(a, tracked, awayFor))
+    const fresh = all.filter((a) => !held.has(a.id) && met(a, tracked, awayFor))
     if (fresh.length === 0) return tracked
     const events: GameEvent[] = fresh.map((a) => ({ type: 'achievementUnlocked', at: tracked.time, id: a.id }))
     // derive reads the unlocked list, so the revision bumps as it does for a purchase.
@@ -75,6 +87,12 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
     return state.achievements.some((id) => ids.includes(id))
   }
 
-  return { evaluate, unlocked }
+  // A hidden entry that is not unlocked still carries its name here: blanking it is the Epic 10 screen's job.
+  const list = (state: GameState): readonly AchievementLine[] => {
+    const held = new Set(state.achievements)
+    return all.map((a) => ({ id: a.id, name: a.name, hidden: a.hidden === true, unlocked: held.has(a.id) }))
+  }
+
+  return { evaluate, unlocked, list }
 }
 export type Achievements = ReturnType<typeof createAchievements>

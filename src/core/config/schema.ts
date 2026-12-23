@@ -216,6 +216,9 @@ export const COUNTER_NAMES = [
   'grillMasterLevel',
 ] as const
 export type CounterName = (typeof COUNTER_NAMES)[number]
+// The counters Move on resets with the item levels, so one can be read beside an item level of the same location run
+// (`counterWithoutItem`): the others are for the whole game.
+const LOCATION_RUN_COUNTERS = ['grillMasterLevel'] as const satisfies readonly CounterName[]
 
 // Every core event an achievement may wait for; `achievementUnlocked` is left out so an achievement cannot depend on itself.
 export const ACHIEVEMENT_EVENT_TYPES = [
@@ -227,11 +230,12 @@ export const ACHIEVEMENT_EVENT_TYPES = [
   'regionComplete',
   'eventStart',
   'eventCountered',
+  'eventExpired',
   'toast',
   'beforeMoveOn',
 ] as const
-// Only these two carry an `id` (the rival event's config id), so only they may be matched by one.
-const EVENTS_WITH_ID: readonly string[] = ['eventStart', 'eventCountered']
+// Only these three carry an `id` (the rival event's config id), so only they may be matched by one.
+const EVENTS_WITH_ID: readonly string[] = ['eventStart', 'eventCountered', 'eventExpired']
 
 // The quality-of-life features an achievement can unlock (GDD Meta-Progression); Story 8.5 reads them.
 export const ACHIEVEMENT_UNLOCKS = ['bulk-buy', 'auto-counter'] as const
@@ -249,12 +253,19 @@ const WHOLE_COUNTERS: Readonly<Record<CounterName, boolean>> = {
   highestIncomePerSecond: false,
 }
 
-// `counter`, `itemLevel` and `endOfSlice` read saved state, so they hold on a load. `event` reads the unsaved outbox and
-// `absence` the length of the absence a settle reports, so neither is retroactive (Story 8.2).
+// `counter`, `itemLevel`, `endOfSlice`, `winWithoutClicks` and `counterWithoutItem` read saved state, so they hold on a load.
+// `event` reads the unsaved outbox and `absence` the length of the absence a settle reports, so neither is retroactive.
 const ConditionSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('counter'), counter: v.picklist(COUNTER_NAMES), threshold: positive }),
   v.strictObject({ kind: v.literal('itemLevel'), item: id, threshold: count }),
   v.strictObject({ kind: v.literal('endOfSlice') }),
+  v.strictObject({ kind: v.literal('winWithoutClicks') }),
+  v.strictObject({
+    kind: v.literal('counterWithoutItem'),
+    counter: v.picklist(LOCATION_RUN_COUNTERS),
+    threshold: positive,
+    item: id,
+  }),
   v.strictObject({ kind: v.literal('absence'), seconds: positive }),
   v.strictObject({ kind: v.literal('event'), event: v.picklist(ACHIEVEMENT_EVENT_TYPES), id: v.optional(id) }),
 ])
@@ -264,6 +275,8 @@ const AchievementSchema = v.strictObject({
   name: v.string(),
   condition: ConditionSchema,
   unlock: v.optional(v.picklist(ACHIEVEMENT_UNLOCKS)),
+  // A hidden achievement is shown by name only once unlocked (Story 8.3; the screen is Epic 10's).
+  hidden: v.optional(v.boolean()),
 })
 
 const TierSchema = v.strictObject({ id, every: v.pipe(num, v.integer(), v.minValue(1)) })
@@ -419,7 +432,7 @@ export const ConfigSchema = v.pipe(
           { key: 'condition', value: c },
           { key, value },
         ])
-      if (c.kind === 'counter') {
+      if (c.kind === 'counter' || c.kind === 'counterWithoutItem') {
         if (WHOLE_COUNTERS[c.counter] && !Number.isInteger(c.threshold))
           addIssue({
             message: `${c.counter} counts whole things, so the threshold must be a whole number`,
@@ -431,7 +444,7 @@ export const ConfigSchema = v.pipe(
             path: where('threshold', c.threshold),
           })
       }
-      if (c.kind === 'itemLevel' && !items.some((item) => item.id === c.item))
+      if ((c.kind === 'itemLevel' || c.kind === 'counterWithoutItem') && !items.some((item) => item.id === c.item))
         addIssue({ message: `unknown item "${c.item}"`, path: where('item', c.item) })
       if (c.kind !== 'event' || c.id === undefined) return
       const at = pathOf([

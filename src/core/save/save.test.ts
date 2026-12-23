@@ -131,7 +131,7 @@ describe('envelope (AC 1)', () => {
     expect(envelope.format).toBe('sausage-clicker-save')
     expect(SAVE_FORMAT).toBe('sausage-clicker-save')
     expect(envelope.schemaVersion).toBe(SCHEMA_VERSION)
-    expect(SCHEMA_VERSION).toBe(2)
+    expect(SCHEMA_VERSION).toBe(3)
     expect(envelope.gameVersion).toBe(META.gameVersion)
     expect(envelope.savedAt).toBe(META.savedAt)
     expect(envelope.highWater).toBe(META.highWater)
@@ -184,6 +184,7 @@ const GROUPS: Readonly<Record<string, string>> = {
   franchiseLevels: 'shares',
   clicks: 'counters',
   eventsCountered: 'counters',
+  locationClicks: 'counters',
   customersServed: 'counters',
   cashEarned: 'counters',
   highestIncome: 'counters',

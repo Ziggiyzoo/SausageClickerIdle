@@ -45,12 +45,12 @@ describe('every released schema version keeps a fixture (AC 3)', () => {
   })
 })
 
-describe('v1.json under the v2 reader (Story 8.1)', () => {
+describe('v1.json under the current reader (Stories 8.1 and 8.3)', () => {
   it('migrates, takes the defaults for the fields it lacks, and plays a minute', () => {
     expect(Object.keys((JSON.parse(read(1)) as Envelope).payload)).not.toContain('achievements')
     const loaded = core.save.decode(read(1))
     expect(loaded.meta.schemaVersion).toBe(1)
-    expect(core.save.schemaVersion).toBe(2)
+    expect(core.save.schemaVersion).toBe(3)
     // The v1 save has no unlock list, but the load evaluates the state it holds, so what its play had earned unlocks.
     expect(loaded.state.achievements).toEqual([
       'hot-off-the-grill',
@@ -66,6 +66,26 @@ describe('v1.json under the v2 reader (Story 8.1)', () => {
     expect(gt(loaded.state.highestIncome, ZERO)).toBe(true)
     expect(gte(after.highestIncome, loaded.state.highestIncome)).toBe(true)
     expect(gt(after.cashEarned, ZERO)).toBe(true)
+  })
+})
+
+describe('v2.json under the v3 reader (Story 8.3)', () => {
+  const payload = (JSON.parse(read(2)) as Envelope).payload
+
+  it('migrates, sets the per-location click count to the total clicks, and keeps what it held', () => {
+    expect(Object.keys(payload)).not.toContain('locationClicks')
+    const loaded = core.save.decode(read(2))
+    expect(loaded.meta.schemaVersion).toBe(2)
+    expect(loaded.state.clicks).toBeGreaterThan(0)
+    expect(loaded.state.locationClicks).toBe(loaded.state.clicks)
+    expect(loaded.state.achievements).toEqual(expect.arrayContaining(payload.achievements as string[]))
+  })
+
+  it('cannot earn Cod Almighty for the location it was saved in, a won one included', () => {
+    const loaded = core.save.decode(read(2)).state
+    expect(loaded.win).not.toBeNull()
+    expect(loaded.achievements).not.toContain('cod-almighty')
+    expect(minute(loaded).achievements).not.toContain('cod-almighty')
   })
 })
 

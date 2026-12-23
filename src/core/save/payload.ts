@@ -113,6 +113,7 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
     owned: keyed((k) => itemIds.has(k), whole),
     grillMaster: whole,
     clicks: whole,
+    locationClicks: whole,
     eventsCountered: whole,
     customersServed: whole,
     cashEarned: bigText,
@@ -147,6 +148,8 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       return refuse(describeIssue(first, ['payload']))
     }
     const p = parsed.output
+
+    if (p.locationClicks > p.clicks) issue('payload.locationClicks', 'the location holds more clicks than were counted')
 
     // Both stamps are set at or before the present: Move on and a win stamp `time`, and a settle only moves them back.
     if (p.arrivedAt > p.time) issue('payload.arrivedAt', 'the arrival is later than the save time')
@@ -240,6 +243,7 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       owned: { ...p.owned },
       grillMaster: p.grillMaster,
       clicks: p.clicks,
+      locationClicks: p.locationClicks,
       eventsCountered: p.eventsCountered,
       customersServed: p.customersServed,
       cashEarned: p.cashEarned,

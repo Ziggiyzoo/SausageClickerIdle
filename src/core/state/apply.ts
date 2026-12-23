@@ -237,6 +237,7 @@ export const createApply = (
       cash: paid,
       cashEarned: add(state.cashEarned, mul(derived.clickValue, fromNumber(times.length))),
       clicks: state.clicks + times.length,
+      locationClicks: state.locationClicks + times.length,
       clickTokens: tokens,
       clickTokenAt: at,
     })

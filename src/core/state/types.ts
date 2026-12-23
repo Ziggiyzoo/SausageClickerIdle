@@ -18,6 +18,9 @@ export type GameEvent =
   | { readonly type: 'eventStart'; readonly at: number; readonly id: string }
   // Raised when clicks end an event early (never by its natural end); `id` is as for eventStart.
   | { readonly type: 'eventCountered'; readonly at: number; readonly id: string }
+  // Raised when a rival event runs to its natural end (Story 8.3); `id` is as for eventStart. Never by a counter, by Move on
+  // or by a reload: those end an event without it.
+  | { readonly type: 'eventExpired'; readonly at: number; readonly id: string }
   // Raised when an achievement unlocks (Story 8.1); `id` is its config id.
   | { readonly type: 'achievementUnlocked'; readonly at: number; readonly id: string }
   | { readonly type: 'toast'; readonly at: number; readonly message: string }
@@ -107,6 +110,8 @@ export type GameState = {
   // and the location reset treat them separately.
   readonly grillMaster: number
   readonly clicks: number
+  // Never above `clicks`.
+  readonly locationClicks: number
   // Rival events ended by clicks (never by their natural end). Saved in the payload (architecture 9.1 `counters`); Epic 8's achievements read it.
   readonly eventsCountered: number
   // Achievement counters (Story 8.1, saved). Customers served is raised by Epic 9; until then only a test sets it.

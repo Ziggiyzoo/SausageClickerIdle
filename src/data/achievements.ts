@@ -2,7 +2,7 @@ import type { GameConfig } from '../core/config/index.ts'
 
 // The hand-made thresholds are the GDD "Meta-Progression" values (owner decision OD1), each a key here so a retune
 // changes one number. Hand-made thresholds are never retuned by the harness (OD3). The generated families (Story 8.4)
-// and the hidden jokes (8.3) add their own keys.
+// add their own keys.
 export const HAND_MADE_THRESHOLDS = {
   hotOffTheGrillLevel: 1,
   // Mustard Keen and Thousand Island count the current location run: Move on resets the owned levels and Grill Master.
@@ -15,6 +15,10 @@ export const HAND_MADE_THRESHOLDS = {
   // The Huge milestone tier (`milestoneTiers` in index.ts); a test pins the two together.
   thousandIslandLevel: 1000,
 } as const
+
+// The hidden jokes (Story 8.3, GDD "Hidden jokes"). Cod Almighty and Mushy Pea Soup need no number: zero counted clicks and
+// a full-length Free mushy peas promotion.
+export const HIDDEN_THRESHOLDS = { wrongSauceLevel: 100 } as const
 
 const T = HAND_MADE_THRESHOLDS
 
@@ -71,4 +75,29 @@ export const achievements: GameConfig['achievements'] = [
   thousandIsland('condiment-station', 'Condiment Station'),
   thousandIsland('second-griddle', 'Second Griddle'),
   thousandIsland('tea-urn', 'Tea Urn'),
+  // The hidden jokes: the screen shows each only once earned (Epic 10). Appended, so no earlier id moves.
+  {
+    id: 'cod-almighty',
+    name: 'Cod Almighty',
+    condition: { kind: 'winWithoutClicks' },
+    hidden: true,
+  },
+  {
+    id: 'mushy-pea-soup',
+    name: 'Mushy Pea Soup',
+    // A counter, Move on or a reload ends it without that event.
+    condition: { kind: 'event', event: 'eventExpired', id: 'free-mushy-peas' },
+    hidden: true,
+  },
+  {
+    id: 'wrong-sauce',
+    name: 'Wrong Sauce',
+    condition: {
+      kind: 'counterWithoutItem',
+      counter: 'grillMasterLevel',
+      threshold: HIDDEN_THRESHOLDS.wrongSauceLevel,
+      item: 'condiment-station',
+    },
+    hidden: true,
+  },
 ]
