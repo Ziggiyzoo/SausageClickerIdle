@@ -1313,3 +1313,11 @@ Recorded 2026-12-16, from the owner.
   evidence: Blind Hunter, build review of the runtime split; no file under `src/` or `tests/` imports either module.
   owner: story 10.1
   resolved: agent/fix/runtime-split (PR #82), 2026-12-23: `src/app/render-guard.test.ts` and `src/app/show-failure.test.ts` cover the re-entrancy block, the `broken` latch, the plain alert, `setRedraw`, the confirm step, the deferred `leave` and the `reportError` hand-off; each was mutation-checked.
+
+## Deferred from: offline config rules fix (2026-12-23)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-offline-config-rules.md`
+  summary: `src/app/runtime-split.test.ts` "arms one frame, not two, when the page is hidden then shown during a frame wake" fails intermittently (`platform.timers.pending()` is 1, expected 0, at line 229 `expect(platform.timers.pending()).toBe(0)`); the subscriber's hide-then-show leaves a timer armed on some runs. Root cause not found: the runtime and memory platform read no real clock or random source.
+  evidence: Reproduced on `origin/main` itself (5a5e4e9, before this fix): 2 failures in 40 runs of the file with 8 parallel loops, and 5 in 40 on this branch; it also failed once in the local full `make unit` run and once in this PR's CI `test` job (run 51327448647) and passed in seven other full or isolated runs. It predates this PR (the test arrived with the runtime split, PR #82) and no file this PR touches is imported by it. For TEA test review; not a core bug until a cause is shown.
+  owner: unassigned
+
