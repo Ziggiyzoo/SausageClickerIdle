@@ -1223,6 +1223,7 @@ Recorded 2026-12-16, from the owner.
   summary: `sim compare` knows nothing of the `offline` section, so it shows no change in share lost or time to region complete between two nightly reports.
   evidence: Story 6.6 scope: the report and the Markdown only.
   owner: unassigned
+  resolved: agent/fix/harness-test-gaps, 2026-12-23 (sprint item 52b): `compare` (`src/sim/compare.ts`, `offlineFigures`) adds eight `offline ...` rows (absences, away seconds, share lost, Cash earned away, boost Cash, welcome bonus x2, region complete on the wall and the game clock) when either side has the section, and none otherwise; a missing or hollow section reads as n/a. Tests in `compare.test.ts`, mutation-checked.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
   summary: There is no scheduled workflow for `npm run sim:nightly`; the owner adds the nightly job proposed in the Story 6.6 PR (the other nightly items of test-design-qa.md, fast-check at 10x and the performance proxy, have no job either).
   evidence: Owner decision OD2; agents cannot edit `.github/workflows/`.
@@ -1232,6 +1233,7 @@ Recorded 2026-12-16, from the owner.
   summary: `offline-benchmark.test.ts` counts Big operations, so a settle that looped per second over plain numbers would pass it; add a time bound on the month case. `nightShiftPattern` (`src/sim/profiles.ts`) prefers a profile's own `nightShift` to its repeating absence, and no test pins that precedence.
   evidence: Story 6.6 review, finding 18 (mutant M24 survived).
   owner: unassigned
+  resolved: agent/fix/harness-test-gaps, 2026-12-23 (sprint item 46): `offline-benchmark.test.ts` bounds the 30 day settle at 2 ms best of nine runs (the closed form takes about 0.25 ms; a loop of at least `Math.sqrt` weight over the seconds adds about 5 ms and failed it five times in five; cheaper arithmetic passes it), and `night-shift-policy.test.ts` pins that an explicit `nightShift` wins over a repeating absence (the swapped-operand mutant survived 85 tests before it). A loop over the credited seconds, which the cap holds to 8 hours, stays invisible to any time bound; the call-count test (every `bigOps` function plus `derive`) is the deterministic guard for it and for cheaper loops.
 
 ## Deferred from: Epic 6 post-epic fixes (2026-12-22)
 
@@ -1320,7 +1322,28 @@ Recorded 2026-12-16, from the owner.
   summary: `src/app/runtime-split.test.ts` "arms one frame, not two, when the page is hidden then shown during a frame wake" fails intermittently (`platform.timers.pending()` is 1, expected 0, at line 229 `expect(platform.timers.pending()).toBe(0)`); the subscriber's hide-then-show leaves a timer armed on some runs. Root cause not found: the runtime and memory platform read no real clock or random source.
   evidence: Reproduced on `origin/main` itself (5a5e4e9, before this fix): 2 failures in 40 runs of the file with 8 parallel loops, and 5 in 40 on this branch; it also failed once in the local full `make unit` run and once in this PR's CI `test` job (run 51327448647) and passed in seven other full or isolated runs. It predates this PR (the test arrived with the runtime split, PR #82) and no file this PR touches is imported by it. For TEA test review; not a core bug until a cause is shown.
   owner: unassigned
+  resolved: agent/fix/harness-test-gaps, 2026-12-23: a test bug, not a runtime fault. The test's subscriber hid and showed the page on every publish, and each hide and show dispatches `setAttention`, which publishes again, so the subscriber recursed (about 800 calls) until the stack overflowed, and the `RangeError` was swallowed by the store's listener catch. Whether the overflow landed between the hide (timer armed) or after the show (frame armed) depended on the stack depth reached, which varies with JIT state and load. The page cannot be both hidden and shown, so a timer left armed after a hide that was never followed by its show is correct runtime behaviour. Both toggling tests now toggle once and assert `reportError` was not called; 104 runs under 8-way load passed (2 in 40 failed before), and removing the `frameHandle === undefined` and `timerHandle === undefined` guards in `wake-up.ts` still fails them.
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-offline-config-rules.md`
   summary: `settleOffline` (`src/core/offline/settle.ts`, the `spent` line) judges the boost against `lifted.offlineCapSeconds`, which under any valid config is now indistinguishable from the plain cap, because the base cap is above the minimum. The two deleted `before-you-go.test.ts` tests were the only ones that told the lifted cap from the plain one. Decide whether to simplify the line or keep a test that separates them (an equivalent-mutant note).
   evidence: Independent review of PR #83 (Edge Case Hunter / mutation pass), finding 10.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-harness-test-gaps.md`
+  summary: The 2 ms best-of-nine bound in `src/sim/offline-benchmark.test.ts` ("settles a 30 day absence in under 2 ms") may flake on a Windows or loaded runner. Measured 0.11-0.13 ms best of nine under ten busy processes (15 of 15 and 6 of 6 passes); Windows is unmeasured. The first Windows CI run is the check. The fallback is decided: drop the time bound and keep the call-count test alone, which counts every `bigOps` function plus `derive`. Never raise the bound above about 4 ms.
+  evidence: Independent review of PR #84, finding 4; guidance in the test comment.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-harness-test-gaps.md`
+  summary: The store's listener catch (`src/runtime`, the subscriber loop) hands a subscriber's `RangeError` to `reportError` only, so a runaway subscriber that overflows the stack is silent in production unless `reportError` surfaces it. The flake in `runtime-split.test.ts` hid for months behind it.
+  evidence: Independent review of PR #84, finding 12.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-harness-test-gaps.md`
+  summary: `sim compare` has no test on a real report: no test feeds `runOne`/`buildReport` output of `longAbsence` through `compareReports`, and no CLI test runs `sim compare` on two nightly files (exit 0, offline rows printed). The offline tests use hand-built `OfflineStats`.
+  evidence: Independent review of PR #84, finding 14.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-harness-test-gaps.md`
+  summary: Item 46 replays one captured `longAbsence` absence through `createRuntime` and compares it with the driver's direct settle; a whole profile run through `createRuntime` (every absence, then the end state) is not done. `mixed` is not driven through the wake-up route either (owner accepted the narrower reading).
+  evidence: Independent review of PR #84, question 3 and finding 16.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-harness-test-gaps.md`
+  summary: `sim compare` ignores the other stage times, the `moveOn` and dividend stage values, `counterSeconds` and `stats.formulas` in the report; only the totals and region-complete times of the `offline` section gain rows.
+  evidence: Build report follow-ups and independent review of PR #84, finding 16.
   owner: unassigned
