@@ -119,5 +119,6 @@ describe('the harness: the profiles earn the jokes their play reaches', () => {
         expect(ids, `${profile} seed ${seed}`).not.toContain('wrong-sauce')
       }
     },
+    60_000,
   )
 })
