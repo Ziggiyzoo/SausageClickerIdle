@@ -6,6 +6,7 @@ import { compareReports, parseReports } from './compare.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
 import type { Report } from './report.ts'
+import type { OfflineStats } from './types.ts'
 import { runOne } from './run.ts'
 
 const core = createCore(config)
@@ -230,6 +231,72 @@ describe('compareReports', () => {
     const b: Report = { ...a, verdict: 'fail', reasons: ['target x failed: y'], failures: ['bot stopped early'] }
     expect(compareReports([a], [b])).toContain('| idle | 1 | failure reasons | 0 | 2 | +2 |')
     expect(compareReports([a], [a])).not.toContain('failure reasons')
+  })
+
+  describe('the offline section (nightly profiles)', () => {
+    const offline = (over: Partial<OfflineStats> = {}): OfflineStats => ({
+      absences: [],
+      awaySeconds: 259_200,
+      shareLost: 0.1,
+      cashEarned: '4e3',
+      boostCashEarned: '5e2',
+      welcomeBonus: '8e3',
+      regionComplete: { wallSeconds: 500, playSeconds: 400 },
+      ...over,
+    })
+    const withOffline = (o: OfflineStats | undefined): Report => ({ ...make('idle', 1), ...(o ? { offline: o } : {}) })
+
+    it('shows the share lost, the away time and both region-complete times with their change', () => {
+      const text = compareReports(
+        [withOffline(offline())],
+        [
+          withOffline(
+            offline({ shareLost: 0.2, awaySeconds: 259_300, regionComplete: { wallSeconds: 900, playSeconds: 350 } }),
+          ),
+        ],
+      )
+      expect(text).toContain('| idle | 1 | offline share lost | 0.1 | 0.2 | +0.1 |')
+      expect(text).toContain('| idle | 1 | offline away (s) | 259200 | 259300 | +100 |')
+      expect(text).toContain('| idle | 1 | offline region complete, wall (s) | 500 | 900 | +400 |')
+      expect(text).toContain('| idle | 1 | offline region complete, game (s) | 400 | 350 | -50 |')
+    })
+
+    it('shows the absence count and the Cash totals, read from their Big strings', () => {
+      const text = compareReports(
+        [withOffline(offline())],
+        [withOffline(offline({ cashEarned: '6e3', boostCashEarned: '0', welcomeBonus: '1e4' }))],
+      )
+      expect(text).toContain('| idle | 1 | offline absences | 0 | 0 | 0 |')
+      expect(text).toContain('| idle | 1 | offline cash earned away | 4000 | 6000 | +2000 |')
+      expect(text).toContain('| idle | 1 | offline boost cash | 500 | 0 | -500 |')
+      expect(text).toContain('| idle | 1 | offline welcome bonus (x2) | 8000 | 10000 | +2000 |')
+    })
+
+    it('shows n/a for a region the run did not complete', () => {
+      const text = compareReports([withOffline(offline())], [withOffline(offline({ regionComplete: null }))])
+      expect(text).toContain('| idle | 1 | offline region complete, wall (s) | 500 | n/a | n/a |')
+    })
+
+    it('adds no offline row when neither report has the section', () => {
+      expect(compareReports([withOffline(undefined)], [withOffline(undefined)])).not.toMatch(/offline/)
+    })
+
+    it('shows n/a on the side without the section when only one has it', () => {
+      const text = compareReports([withOffline(undefined)], [withOffline(offline())])
+      expect(text).toContain('| idle | 1 | offline share lost | n/a | 0.1 | n/a |')
+    })
+
+    it('shows n/a for a total past double range, not a crash', () => {
+      const text = compareReports([withOffline(offline())], [withOffline(offline({ welcomeBonus: '1e400' }))])
+      expect(text).toContain('| idle | 1 | offline welcome bonus (x2) | 8000 | n/a | n/a |')
+    })
+
+    it('shows n/a for a section whose fields are the wrong type, not a crash', () => {
+      const hollow = { ...make('idle', 1), offline: { absences: 'x', shareLost: 'y' } } as unknown as Report
+      const text = compareReports([withOffline(offline())], [hollow])
+      expect(text).toContain('| idle | 1 | offline absences | 0 | n/a | n/a |')
+      expect(text).toContain('| idle | 1 | offline share lost | 0.1 | n/a | n/a |')
+    })
   })
 
   it('refuses an empty side', () => {
