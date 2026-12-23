@@ -146,11 +146,17 @@ describe('winCheck over random play (property, OD4(a))', () => {
               ['cash', state.cash],
               ['shares', state.shares],
               ['sharesEarned', state.sharesEarned],
+              ['cashEarned', state.cashEarned],
+              ['highestIncome', state.highestIncome],
             ] as const) {
               expect(isFinite(value), `${name} is finite`).toBe(true)
               expect(gte(value, ZERO), `${name} is not negative`).toBe(true)
             }
             expect(noLess(state.sharesEarned, before.sharesEarned), 'sharesEarned never decreases').toBe(true)
+            // Story 8.1, OD6: the new counters are monotone too, to the same one-ulp allowance, even across a Move on.
+            expect(noLess(state.cashEarned, before.cashEarned), 'cashEarned never decreases').toBe(true)
+            expect(noLess(state.highestIncome, before.highestIncome), 'highestIncome never decreases').toBe(true)
+            expect(state.clicks).toBeGreaterThanOrEqual(before.clicks)
             // Exact, with no rounding allowance: purchases only subtract from `shares`.
             expect(gte(state.sharesEarned, state.shares), 'sharesEarned is at least shares').toBe(true)
           }

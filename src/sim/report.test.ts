@@ -47,10 +47,63 @@ describe('report dividend guard', () => {
   })
 })
 
+describe('achievement counts in the report (Story 8.1, OD4)', () => {
+  const withList = createCore({
+    ...config,
+    achievements: [
+      { id: 'first-click', name: 'First click', condition: { kind: 'counter', counter: 'clicks', threshold: 1 } },
+      { id: 'never', name: 'Never', condition: { kind: 'counter', counter: 'customersServed', threshold: 1 } },
+    ],
+  })
+  const reportOf = (c: typeof core) =>
+    buildReport({
+      core: c,
+      profile: PROFILES.active!,
+      seed: 2,
+      phase: 1,
+      result: runOne(c, PROFILES.active!, 2, { endTime: 300 }),
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+
+  it('counts the unlocked achievements, names them and carries the counters at the end of the run', () => {
+    const r = reportOf(withList)
+    const a = r.stats.achievements
+    expect([a.unlocked, a.total, a.ids]).toEqual([1, 2, ['first-click']])
+    expect(a.counters.clicks).toBe(r.stats.clicks)
+    expect(a.counters.clicks).toBeGreaterThan(0)
+    expect(a.counters.customersServed).toBe(0)
+    expect(a.counters.locationsConquered).toBe(r.stats.conquered.length)
+    for (const key of ['cashEarned', 'sharesEarned', 'highestIncomePerSecond'] as const)
+      expect(typeof a.counters[key]).toBe('string')
+    expect(Number(a.counters.cashEarned)).toBeGreaterThan(0)
+    expect(JSON.parse(JSON.stringify(r))).toEqual(r)
+  })
+
+  it('counts against the shipped list, whatever its length, and still carries the counters', () => {
+    const a = report().stats.achievements
+    expect(a.total).toBe(config.achievements.length)
+    expect(a.unlocked).toBe(a.ids.length)
+    expect(a.counters.clicks).toBeGreaterThan(0)
+  })
+
+  it("prints an Achievements section with each run's counts", () => {
+    const md = toMarkdown([reportOf(withList)])
+    expect(md).toContain('## Achievements')
+    expect(md).toMatch(/\| active \| 2 \| 1 \| 2 \|/)
+  })
+
+  it('is the same on a second run of the same seed (determinism)', () => {
+    expect(reportOf(withList).stats.achievements).toEqual(reportOf(withList).stats.achievements)
+  })
+})
+
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()
-    expect(r.reportVersion).toBe(7)
+    expect(r.reportVersion).toBe(8)
     expect(r.meta).toEqual({
       gameVersion: '0.0.0',
       configHash: core.configHash,

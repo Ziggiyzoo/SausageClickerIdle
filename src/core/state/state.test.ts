@@ -68,7 +68,7 @@ describe('initialState', () => {
 describe('GameEvent', () => {
   it('names the six audio hooks beside the other events', () => {
     const hooks = ['click', 'buy', 'milestone', 'win', 'customerArrived', 'eventStart'] satisfies GameEvent['type'][]
-    const others = ['achievement', 'toast', 'beforeMoveOn'] satisfies GameEvent['type'][]
+    const others = ['achievementUnlocked', 'toast', 'beforeMoveOn'] satisfies GameEvent['type'][]
     expect(hooks.length + others.length).toBe(9)
   })
 })

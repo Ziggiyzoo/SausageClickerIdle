@@ -4,6 +4,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { ZERO, encodeBig, gt, gte } from '../core/big/index.ts'
 import { SCHEMA_VERSION, createCore, serializeState } from '../core/index.ts'
 import { restoreRng } from '../core/rng/index.ts'
 import { config } from '../data/index.ts'
@@ -44,6 +45,24 @@ describe('every released schema version keeps a fixture (AC 3)', () => {
   })
 })
 
+describe('v1.json under the v2 reader (Story 8.1)', () => {
+  it('migrates, takes the defaults for the fields it lacks, and plays a minute', () => {
+    expect(Object.keys((JSON.parse(read(1)) as Envelope).payload)).not.toContain('achievements')
+    const loaded = core.save.decode(read(1))
+    expect(loaded.meta.schemaVersion).toBe(1)
+    expect(core.save.schemaVersion).toBe(2)
+    expect(loaded.state.achievements).toEqual([])
+    expect(loaded.state.customersServed).toBe(0)
+    expect(encodeBig(loaded.state.cashEarned)).toBe('0')
+    const after = minute(loaded.state)
+    expect(after.time).toBe(loaded.state.time + 60)
+    // The load's evaluation lifts the highest income to what the saved state earns, and play only raises it.
+    expect(gt(loaded.state.highestIncome, ZERO)).toBe(true)
+    expect(gte(after.highestIncome, loaded.state.highestIncome)).toBe(true)
+    expect(gt(after.cashEarned, ZERO)).toBe(true)
+  })
+})
+
 describe('the current fixture is a real run, not a stub (AC 3)', () => {
   const state = core.save.decode(read(SCHEMA_VERSION)).state
   const payload = (JSON.parse(read(SCHEMA_VERSION)) as Envelope).payload
@@ -55,10 +74,11 @@ describe('the current fixture is a real run, not a stub (AC 3)', () => {
     expect(state.rng).not.toEqual(core.initialState(state.seed).rng)
   })
 
-  // A field that is null or empty is a field whose shape nothing compares, so none may be, bar the one a real run cannot
-  // fill: no handler owns a saved boundary kind yet (the reader refuses one), so a boundary has its own test below.
-  it('has no field that is null or empty, so every nested shape is in it, bar boundaries', () => {
-    expect(unsetFields(payload)).toEqual(['boundaries'])
+  // A field that is null or empty is a field whose shape nothing compares, so none may be, bar the two a real run cannot
+  // fill: no handler owns a saved boundary kind yet (the reader refuses one), so a boundary has its own test below, and the
+  // shipped achievement list is empty until Story 8.2, so no run unlocks one (a unlock round trip has its own test).
+  it('has no field that is null or empty, so every nested shape is in it, bar achievements and boundaries', () => {
+    expect([...unsetFields(payload)].sort()).toEqual(['achievements', 'boundaries'])
   })
 
   // The full 7,000 s recipe is built once, with room for a slower hosted runner. A second full build is not worth its
