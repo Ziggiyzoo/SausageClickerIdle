@@ -1600,3 +1600,8 @@ Recorded 2026-12-16, from the owner.
   summary: With the sim option on, `active` and `baseline` complete region 1 in 3,253 to 3,266 s, 13 s above the 3,240 s lower bound, because the unlock also carries its achievement's 1% bonus (seeds 1 to 5). No target fails, but a later retune of anything that speeds region 1 can push a run with the option on below the bound; the nightly and per-PR runs do not use the option, so only `src/sim/auto-counter.test.ts` would notice.
   evidence: Story 8.5 harness runs with `--auto-counter`.
   owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
+  summary: The redraw that shows the Buy amount control the moment bulk-buy unlocks (`runtime.subscribe` in `mount`, `src/app/main.ts`) has no test: deleting it leaves every test green, because the unit and e2e tests start from a game that already holds the unlock. Test it with the Epic 10 screens, or extract the watcher and test it with a fake runtime.
+  evidence: Story 8.5 build review, Verification Gap and Blind Hunter (finding 11 of the triage log).
+  owner: epic 10
+

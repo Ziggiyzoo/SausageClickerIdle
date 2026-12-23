@@ -28,6 +28,7 @@ let settings: ReturnType<typeof createSettingsController> | undefined
 let reducedSetting = () => false
 // The unlock is in the loaded game, which does not exist until boot is done; the settings screen asks for it when it draws.
 let bulkBuy = () => false
+let stopWatchingBulkBuy = () => {}
 
 const show = createRenderGuard({
   mountPoint,
@@ -99,7 +100,9 @@ function mount(game: BootReady) {
   // The Buy amount control appears the moment bulk-buy unlocks, not at the next change of a setting (Story 8.5).
   bulkBuy = () => bulkBuyUnlocked(core, runtime.getSnapshot().state)
   let bulkBuyShown = bulkBuy()
-  runtime.subscribe(() => {
+  // A second mount (a new game after a failed boot) replaces the first one's listener instead of adding to it.
+  stopWatchingBulkBuy()
+  stopWatchingBulkBuy = runtime.subscribe(() => {
     const now = bulkBuy()
     if (now === bulkBuyShown) return
     bulkBuyShown = now

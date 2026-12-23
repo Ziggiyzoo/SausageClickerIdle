@@ -93,11 +93,13 @@ export const createStep = (
         // Carry the unspent time; the next call resumes from the last boundary's time.
         return deepFreeze({ ...current, pending: end - current.time, rng: rng.snapshot() })
       }
-      const handler = Object.hasOwn(handlers, next!.kind) ? handlers[next!.kind] : undefined
-      if (handler === undefined) throw new StateError(`no handler for boundary kind "${next!.kind}"`)
-      const at = Math.max(next!.at, current.time)
+      // Only a due boundary reaches here, but the compiler cannot see that through two flags.
+      if (next === undefined) break
+      const handler = Object.hasOwn(handlers, next.kind) ? handlers[next.kind] : undefined
+      if (handler === undefined) throw new StateError(`no handler for boundary kind "${next.kind}"`)
+      const at = Math.max(next.at, current.time)
       const due = advanceTo(current, at)
-      const result = handler(deepFreeze({ ...due, boundaries: due.boundaries.slice(1) }), next!, rng)
+      const result = handler(deepFreeze({ ...due, boundaries: due.boundaries.slice(1) }), next, rng)
       if (result.time !== at) throw new StateError(`handler for "${next.kind}" changed time`)
       if (result.pending !== due.pending) throw new StateError(`handler for "${next.kind}" changed pending`)
       if (result.boundaries.some((b) => !Number.isFinite(b.at)))

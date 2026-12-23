@@ -111,8 +111,8 @@ export const createApply = (
       item === GRILL_MASTER_ID ? state.grillMaster : Object.hasOwn(state.owned, item) ? state.owned[item]! : 0
     // A level a save cannot hold is not bought.
     const room = Number.MAX_SAFE_INTEGER - level
+    if (room < (wanted === 'max' ? 1 : wanted)) return { state, result: 'capped' }
     const count = wanted === 'max' ? bulk.affordable(first, state.cash, room) : wanted
-    if (count > room) return { state, result: 'capped' }
     if (count === 0) return { state, result: 'insufficient' }
     const cost = bulk.cost(first, count)
     if (!gte(state.cash, cost)) return { state, result: 'insufficient' }

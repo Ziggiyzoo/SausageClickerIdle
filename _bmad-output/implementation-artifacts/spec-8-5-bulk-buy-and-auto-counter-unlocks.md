@@ -82,6 +82,32 @@ context: []
 
 ## Review Triage Log
 
+**Build's own review (bmad-build step 4).** Layers that ran, as subagents (general-purpose, sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. The Acceptance Auditor is not a layer of this step; it runs in the independent `bmad-code-review` pass, which is recorded below when it has run. Mutants run by the Verification Gap layer: 18, in a throwaway worktree, removed afterwards.
+
+| # | Layer | Finding | Verdict | Disposition |
+|---|-------|---------|---------|-------------|
+| 1 | Verification Gap | The auto-counter's goal reads `locationIncomeBeforeEvents`; no test tells it from `incomeBeforeEvents` (mutant survived) | medium | patch: a conquered-location test; mutant now killed |
+| 2 | Verification Gap, Blind | `counterStrength` factor untested (mutant survived; test title promised it) | medium | patch: a hook-of-2 test; mutant killed |
+| 3 | Verification Gap, Blind | The auto end runs no verified win check or achievement evaluation | medium | patch: a win-at-the-end test (the achievement-only test could not tell, since the end-of-step evaluation also sees the outbox, so the win test is the one that kills the mutant) |
+| 4 | Verification Gap, Edge Case | `capped` refusal untested; `max` at the level limit read `insufficient` | low | patch: `room` is checked before the count for every amount; two tests |
+| 5 | Verification Gap, Blind | `bulk.ts` growth 1, growth below 1 and zero-price branches untested | low | patch: four tests |
+| 6 | Edge Case | `dueAt` with a click value of 0 returns the current time, so every event is countered at once while clicks could never counter it | medium | patch: null when the rate is not above 0; test |
+| 7 | Edge Case, Blind | A run with `--auto-counter` leaves no mark in the report | medium | patch: `meta.autoCounter: true` only when the option is on, so every other report keeps its bytes (golden unchanged); CLI test |
+| 8 | Edge Case, Blind | `mount` can run twice (new game after a failed boot) and stack `runtime.subscribe` listeners | low | patch: the first listener is stopped before the next is added |
+| 9 | Blind, Verification Gap | `step.ts` mixes `next!.` and `next.`; the compiler cannot narrow through two flags | low | patch: one `next === undefined` break, no assertions |
+| 10 | Blind | The milestone bound is asserted as at most 2,000 | low | patch: exactly `MAX_MILESTONE_EVENTS` |
+| 11 | Verification Gap, Blind | The mid-play redraw when bulk-buy unlocks (`runtime.subscribe` in `main.ts`) has no test; deleting it leaves every test green | medium | defer: owner epic 10 (a mid-play unlock needs the screens or a route that the story forbids; the e2e covers the unlocked first draw only) |
+| 12 | Blind | No live announcement when the control appears (WCAG 4.1.3) | medium | defer: already recorded, owner epic 10 |
+| 13 | Edge Case | The exact-compare corrections stop after eight steps; a larger estimate error would under-buy | false | the estimate is within one level at every size a save can hold (a 1e300000 cash and the 9e15 limit are tested); the loop is a bound, not a path |
+| 14 | Edge Case | Auto-counter ends do not count towards the boundary cap, so the loop is unbounded | false | an end needs an active event and only a counted boundary (`eventStart`) makes one; the cap-1 test cases of `run.test.ts` pin that this does not loop |
+| 15 | Edge Case | Float rounding could leave the counter just under the goal at the end of a call | low | rejected: the event then ends at the start of the next call (`dueAt` returns the current time); a fix adds a tolerance that no one would meet |
+| 16 | Edge Case | `capped` is not in the spec's refusal order | low | rejected: the order is in architecture 6.4; the spec's frozen text lists the four refusals players meet |
+| 17 | Blind | Oracle in `bulk-buy.test.ts` hard-codes the item base cost 10; the ArrowDown e2e is Chromium only; `BUY_AMOUNTS` is written twice; `withAutoCounter` does not freeze | low | rejected: the config is `tinyConfig`, the e2e projects are Chromium, a test pins the two lists, `setAttention` freezes the state |
+| 18 | Blind | The 13 s margin deferred entry has no owner; the story spec and triage are not in the diff | low | rejected: the entry carries `owner: unassigned` as AGENTS.md allows; the spec was left out of the reviewed diff on purpose |
+| 19 | Verification Gap | Tie-break of a boundary at the counter's due time untested | low | rejected: no observable difference was found |
+
+**Independent `bmad-code-review` pass:** not yet run (the review agent records it here).
+
 ## Verification
 
 **Commands:**

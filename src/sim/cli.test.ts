@@ -628,4 +628,14 @@ describe('--auto-counter (Story 8.5)', () => {
     expect(new Set(optionsSeen([]))).toEqual(new Set([undefined]))
     expect(new Set(optionsSeen(['--auto-counter']))).toEqual(new Set([true]))
   })
+
+  it('marks the report meta, and leaves it unmarked otherwise so the golden bytes do not change', () => {
+    const metaOf = (argv: string[]) => {
+      const out = join(dir(), 'r.json')
+      main(['run', '--profile', 'idle', '--seeds', '1', ...argv, '--out', out, ...SHORT], WINDOW)
+      return (JSON.parse(readFileSync(out, 'utf8')) as Report[]).map((r) => r.meta)
+    }
+    expect(metaOf(['--auto-counter']).every((m) => (m as { autoCounter?: boolean }).autoCounter === true)).toBe(true)
+    expect(metaOf([]).some((m) => 'autoCounter' in m)).toBe(false)
+  })
 })

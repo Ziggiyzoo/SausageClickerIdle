@@ -165,6 +165,7 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
       nodeVersion: process.version,
       phaseExit: args.phaseExit,
       maxSimDays: args.maxSimDays,
+      ...(args.autoCounter ? { autoCounter: true } : {}),
       ...(partner === null ? {} : { partnerCompletedRegion: partner.stages.some((s) => s.kind === 'region') }),
     })
     return report

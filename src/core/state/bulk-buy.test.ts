@@ -5,7 +5,7 @@ import { fromNumber, fromString, isFinite, toNumber } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
-import { GRILL_MASTER_ID, createCore } from '../index.ts'
+import { GRILL_MASTER_ID, MAX_MILESTONE_EVENTS, createCore } from '../index.ts'
 import type { Action, Core, GameState } from '../index.ts'
 import { deepFreeze } from './freeze.ts'
 
@@ -184,7 +184,7 @@ describe('AC3: a bulk purchase counts every milestone it crosses', () => {
 
   it('keeps the work and the outbox bounded for a huge purchase', () => {
     const out = buy(unlocked(fromString('1e300000')), 'max').state
-    expect(out.outbox.length).toBeLessThanOrEqual(2_000)
+    expect(out.outbox.filter((e) => e.type === 'milestone')).toHaveLength(MAX_MILESTONE_EVENTS)
   })
 
   it('finds an achievement threshold a bulk purchase jumps over', () => {
@@ -204,5 +204,52 @@ describe('AC3: a bulk purchase counts every milestone it crosses', () => {
     expect(tray.achievements).toContain('big-tray')
     const gm = c.applyResult(s, { type: 'buy', item: GRILL_MASTER_ID, amount: 'max' }).state
     expect(gm.achievements).toContain('big-master')
+  })
+})
+
+describe('the edges of the closed form', () => {
+  const with_ = (balance: Partial<GameConfig['balance']>): Core => {
+    const base = tinyConfig()
+    return createCore({ ...base, achievements: [fete], balance: { ...base.balance, ...balance } })
+  }
+  const heldBy = (c: Core, cash: Big): GameState => deepFreeze({ ...c.initialState(1), cash, achievements: ['fete'] })
+
+  it('refuses a purchase that would pass the levels a save can hold, as capped, and the same state', () => {
+    const s = unlocked(fromNumber(1e300), { owned: { 'bun-tray': Number.MAX_SAFE_INTEGER - 5 } })
+    const out = buy(s, 10)
+    expect(out.result).toBe('capped')
+    expect(out.state).toBe(s)
+  })
+
+  it('reports capped for max at the level limit too, not insufficient', () => {
+    const s = unlocked(fromNumber(1e300), { owned: { 'bun-tray': Number.MAX_SAFE_INTEGER } })
+    expect(buy(s, 'max').result).toBe('capped')
+  })
+
+  it('prices levels at a flat cost when the growth is 1', () => {
+    const c = with_({ ITEM_COST_GROWTH: 1 })
+    const out = c.applyResult(heldBy(c, fromNumber(105)), { type: 'buy', item: 'bun-tray', amount: 'max' })
+    expect(out.state.owned['bun-tray']).toBe(10)
+    expect(toNumber(out.state.cash)).toBeCloseTo(5, 9)
+    expect(c.applyResult(heldBy(c, fromNumber(95)), { type: 'buy', item: 'bun-tray', amount: 10 }).result).toBe(
+      'insufficient',
+    )
+  })
+
+  it('buys every level once the cash passes the total of falling prices (growth below 1)', () => {
+    const c = with_({ ITEM_COST_GROWTH: 0.5 })
+    // The prices 10, 5, 2.5 ... sum to 20, so 1e6 covers any count.
+    const out = c.applyResult(heldBy(c, fromNumber(1e6)), { type: 'buy', item: 'bun-tray', amount: 'max' })
+    expect(out.result).toBe('ok')
+    expect(out.state.owned['bun-tray']).toBe(Number.MAX_SAFE_INTEGER)
+    const some = c.applyResult(heldBy(c, fromNumber(17.5)), { type: 'buy', item: 'bun-tray', amount: 'max' })
+    expect(some.state.owned['bun-tray']).toBe(2 + 1)
+  })
+
+  it('takes one level of a free price for max, and none of it for an unaffordable one', () => {
+    const c = with_({ GRILL_MASTER_BASE_COST: 0 })
+    const out = c.applyResult(heldBy(c, fromNumber(0)), { type: 'buy', item: GRILL_MASTER_ID, amount: 'max' })
+    expect(out.result).toBe('ok')
+    expect(out.state.grillMaster).toBe(1)
   })
 })

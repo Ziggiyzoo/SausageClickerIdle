@@ -1,4 +1,4 @@
-import { add, div, fromNumber, gte, mul, sub, toNumber } from '../big/index.ts'
+import { ZERO, add, div, fromNumber, gt, gte, mul, sub, toNumber } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import { NO_CONTEXT } from './context.ts'
@@ -52,6 +52,8 @@ export const createAutoCounter = (
       // The goal is the one a click's counter is held to: this location's income before events.
       const goal = mul(now.derived.locationIncomeBeforeEvents, fromNumber(now.event.counterFactor))
       if (gte(now.event.counter, goal)) return state.time
+      // No click value means no progress; dividing by it would read as an event that is countered at once.
+      if (!gt(now.rate, ZERO)) return null
       const seconds = toNumber(div(sub(goal, now.event.counter), now.rate))
       return Number.isFinite(seconds) && seconds >= 0 ? state.time + seconds : null
     },
