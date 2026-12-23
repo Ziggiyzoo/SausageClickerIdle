@@ -2,7 +2,7 @@
 title: 'Fix the remaining damaged-current findings from the second review of PR #80'
 type: 'bugfix'
 created: '2026-12-23'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: 'b0d08ca982c2b6df8d43a6c3aac813c756272da4'
