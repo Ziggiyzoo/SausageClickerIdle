@@ -9,7 +9,7 @@
   evidence: Edge Case Hunter, post-epic 7 build review; `showFailure` in `src/app/show-failure.ts` builds no diagnostics controller.
   owner: story 10.1
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
-  summary: Nothing tests the `reportError` wiring in `src/app/main.ts` and `src/app/show-failure.ts`: replacing it with a no-op at either `createTransferController` or either `commitToGame` and `commitToFailed` call leaves every test green (mutants M9 and M10). Extract the wiring into a testable factory with the `main.ts` split (Epic 7 retro action 3), or add an e2e test with a rejecting import that checks the Copy diagnostics text.
+  summary: Nothing tests the `reportError` wiring in `src/app/main.ts`: replacing it with a no-op at its `createTransferController` or its `commitToGame` call leaves every test green (mutant M9). The failure screen's half (M10) is covered by `src/app/show-failure.test.ts` since the runtime split. What remains is a unit test of the `main.ts` game-screen wiring, which needs that wiring extracted into a factory like `createShowFailure`, or an e2e test with a rejecting import that checks the Copy diagnostics text.
   evidence: Verification Gap reviewer, post-epic 7 build review.
   owner: story 10.1
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
@@ -1310,3 +1310,4 @@ Recorded 2026-12-16, from the owner.
   summary: `createRenderGuard` (`src/app/render-guard.ts`) and `createShowFailure` (`src/app/show-failure.ts`) have no unit tests; the guard's re-entrancy block, the `broken` latch and the plain-message fallback are covered only by e2e. Both are factories now, so a test can build them with fakes.
   evidence: Blind Hunter, build review of the runtime split; no file under `src/` or `tests/` imports either module.
   owner: story 10.1
+  resolved: agent/fix/runtime-split (PR #82), 2026-12-23: `src/app/render-guard.test.ts` and `src/app/show-failure.test.ts` cover the re-entrancy block, the `broken` latch, the plain alert, `setRedraw`, the confirm step, the deferred `leave` and the `reportError` hand-off; each was mutation-checked.
