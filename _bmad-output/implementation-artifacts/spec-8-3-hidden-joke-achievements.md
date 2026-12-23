@@ -102,7 +102,27 @@ context: []
 | 16 | Edge | Narrowed hand-made assertions (`toBe(3)`, `toHaveLength(2)`) | low, patched: `hidden-achievements.test.ts` pins the whole idle and active sets |
 | 17 | Edge | v2 default loses a chance for a later-location save | low, rejected: stated and intended (the conservative reading) |
 
-**Independent review (bmad-code-review):** recorded by that pass.
+**Independent review (bmad-code-review, 2026-12-23).** Layers that ran, as independent subagents (Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor. Auditor verdict: PASS WITH FINDINGS. The Verification Gap reviewer ran 12 mutants; 3 survived (findings 2, 3, 4). The Edge Case Hunter briefly edited the real checkout (no `rsync`), restored it; git was clean. Dispositions were applied by the resolve and fix agent.
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | Scenario mini-config carries no achievements | patched (docs): owner-to-confirm entry in deferred-work and the PR comment; margin about 0.9% even with none; owner decision |
+| 2 | Mutant giving 0 to a not-yet-won v2 save survived | patched: `hidden-save.test.ts` migrates a no-win save with 5 clicks and expects 5; mutation-checked |
+| 3 | `clickTrain` count mutant survived | patched: `hidden.test.ts` batch of 3 with 1 token counts 1; mutation-checked |
+| 4 | Offline settle voiding Mushy Pea Soup untested | patched: `hidden.test.ts` settles past the end and expects no `eventExpired`, no unlock; mutation-checked |
+| 5 | "unlocks all three" test never fired `eventExpired` | patched: renamed to the two state-based jokes |
+| 6 | v2 test title overclaimed | patched: retitled and pointed at `src/sim/save-fixtures.test.ts`, which decodes `v2.json` and asserts no Cod Almighty |
+| 7 | Idle list-size check tautological | patched: `hidden-achievements.test.ts` pins 14; the idle test points at it |
+| 8 | Harness rows seed 1 only, "once" asserted nothing | patched: baseline and activeHeld over seeds 1 to 5, "once" dropped; mutation-checked |
+| 9 | Architecture stale | patched: condition kinds, `eventExpired`, Move on reset list, "stays 2" worded as Story 8.2's; the GDD Move on reset row (about line 328) is the owner's to update |
+| 10 | "What moved" incomplete | patched: testing.md, epics.md and the PR body list idle first-region-complete, active and baseline first-region-complete, and the `activeHeld` stall ratio |
+| 11 | Restating comments | patched: trimmed in moveon.ts, achievements.ts, payload.ts, data/achievements.ts, schema.ts, types.ts and hidden.test.ts |
+| 12 | Code Map named `default-chain.test.ts` | patched: removed |
+| 13 | `move-on-delay` near 0.9, last location won about 16 s after arrival | deferred: owner decision; the story 8.4 entry stays |
+| 14 | Wrong Sauce reached by no harness profile | deferred: owner decision |
+| 15 | Batch player could earn Cod Almighty in the driver's step-then-clickBatch order | deferred: unassigned (known limit) |
+| 16 | Commit subject over 72 characters | deferred: owner decision (pushed history cannot be rewritten) |
+| 17 | Dismissed: hidden locked name in `list` (epic 10), recorder does not count `eventExpired`, v2 save in a later location, Wrong Sauce reachability | dismissed or already deferred |
 
 ## Design Notes
 
