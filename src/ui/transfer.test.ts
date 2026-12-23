@@ -137,7 +137,8 @@ describe('ImportSave, the preview and the confirm step (AC 3, WCAG 3.3.6)', () =
     expect(words).toContain('Village Fete')
     expect(words).toContain('Parish Green')
     expect(words).toContain(new Date(preview.savedAt).toLocaleString())
-    expect(words).toMatch(/copy of your current game is kept as backup 1/i)
+    expect(words).toMatch(/copy of your current game is kept in your backups first/i)
+    expect(words).not.toMatch(/as backup 1/i)
     expect(on.onConfirm).not.toHaveBeenCalled()
     expect(byType(tree, 'textarea')).toHaveLength(0)
   })
@@ -153,10 +154,10 @@ describe('ImportSave, the preview and the confirm step (AC 3, WCAG 3.3.6)', () =
     expect(on.onConfirm).toHaveBeenCalledTimes(1)
   })
 
-  it('on the failed screen it says the damaged saves are replaced and the current save text is copied to backup 1 first', () => {
+  it('on the failed screen it says the damaged saves are replaced and the current save text is copied to backup 1 first if it can be read', () => {
     const words = text(importing({ stage: 'preview', preview, replaces: 'saves' }))
     expect(words).toMatch(/replaces the saves listed above/i)
-    expect(words).toMatch(/text of the current save is copied into backup 1 first/i)
+    expect(words).toMatch(/text of the current save is copied into backup 1 first, if it can be read,/i)
     expect(words).not.toMatch(/copy of your current game is kept/i)
   })
 

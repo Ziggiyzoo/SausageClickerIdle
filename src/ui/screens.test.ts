@@ -76,7 +76,9 @@ describe('LoadFailed (AC 6)', () => {
   it('confirming shows what is replaced, and only the yes button starts the game', () => {
     const on = handlers()
     const tree = expand(h(LoadFailed, { failures, confirming: true, ...on }))
-    expect(text(tree)).toMatch(/This replaces the saves listed above.*copied into backup 1 first.*Start a new game\?/)
+    expect(text(tree)).toMatch(
+      /This replaces the saves listed above.*copied into backup 1 first, if it can be read, and.*Start a new game\?/,
+    )
     const [yes, no, ...others] = buttons(tree)
     expect(others).toHaveLength(0)
     click(no)

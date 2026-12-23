@@ -2,9 +2,10 @@
 title: 'Fix the remaining damaged-current findings from the second review of PR #80'
 type: 'bugfix'
 created: '2026-12-23'
-status: 'draft'
+status: 'in-progress'
 route: 'dispatch'
 review_loop_iteration: 0
+baseline_commit: 'b0d08ca982c2b6df8d43a6c3aac813c756272da4'
 context:
   - '{project-root}/_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md'
   - '{project-root}/_bmad-output/planning-artifacts/game-architecture.md'
