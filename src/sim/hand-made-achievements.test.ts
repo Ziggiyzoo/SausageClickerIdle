@@ -18,7 +18,8 @@ const base = (patch: Partial<GameState> = {}): GameState => {
   const s = core.initialState(7)
   return deepFreeze({ ...s, time: 400, revision: s.revision + 1, ...patch })
 }
-const held = (c: Core, s: GameState) => c.checkWin(s).achievements
+// The hidden jokes also fire on a state with a win and no clicks; they have their own test file.
+const held = (c: Core, s: GameState) => handMade(c.checkWin(s).achievements)
 const record = (location: number) => ({
   region: 0,
   location,
@@ -201,8 +202,7 @@ describe('Dividend Day reads the conquered records (conquered.length), and Fete 
       { gameVersion: '0.0.0', savedAt: 1, highWater: 1 },
     )
     const loaded = core.save.decode(saved).state
-    expect(loaded.achievements).toEqual(expect.arrayContaining(['dividend-day', 'fete-worse-than-death']))
-    expect(loaded.achievements).toHaveLength(2)
+    expect(handMade(loaded.achievements).sort()).toEqual(['dividend-day', 'fete-worse-than-death'])
   })
 })
 

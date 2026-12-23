@@ -3,11 +3,12 @@ import { deepFreeze } from '../../state/freeze.ts'
 import { ZERO, encodeBig } from '../../big/index.ts'
 import { SaveError } from '../error.ts'
 import { v1PayloadSchema } from './v1.schema.ts'
+import { v2PayloadSchema } from './v2.schema.ts'
 
 // The payload version this build writes and reads (architecture 9.1). It bumps with every payload change, and a change to
 // what a saved value may be (a retune that a saved value could break) counts: the step is in `migrations` below, and the
 // bump commits the fixture of the new version beside the one it leaves (architecture 9.3).
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 
 // `input` is the schema of version N, frozen with it: a later change to the current schema must not loosen what an old
 // save has to look like.
@@ -34,6 +35,10 @@ export const migration = <S extends v.GenericSchema>(input: S, up: (old: v.Infer
 // unlocked, Cash earned starts at 0 (what was earned before is unknown, so it counts from here), the highest income starts
 // at 0 and the load's first evaluation raises it to what the saved state earns, and no customer has been served (customers
 // arrive in Epic 9). Zero is the starting value of each counter in a new game too.
+// 2 -> 3 (Story 8.3) adds `locationClicks`, the counted clicks in the location being played, which Cod Almighty reads. A
+// version 2 save does not say how many of its clicks fell in this location, so the step takes all of them: a count too high
+// can only withhold Cod Almighty from the location the save was made in, while a count too low (0) would let a location
+// that was clicked unlock it. A save with no click yet holds 0, which is exact. Move on resets it from there.
 export const migrations: Readonly<Record<number, Migration>> = {
   1: migration(v1PayloadSchema, (old) => ({
     ...old,
@@ -42,6 +47,7 @@ export const migrations: Readonly<Record<number, Migration>> = {
     highestIncome: encodeBig(ZERO),
     customersServed: 0,
   })),
+  2: migration(v2PayloadSchema, (old) => ({ ...old, locationClicks: old.clicks })),
 }
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}...` : text)

@@ -99,7 +99,7 @@ export type Core = {
   // The win check apply and step run after an income change, for a caller that changes income itself.
   // It also evaluates the achievements, since an unlock lifts income and an income change may win.
   readonly checkWin: (state: GameState) => GameState
-  readonly achievements: Pick<ReturnType<typeof createAchievements>, 'unlocked'>
+  readonly achievements: Pick<ReturnType<typeof createAchievements>, 'unlocked' | 'list'>
   // `awaySeconds` has already passed the clock guard.
   readonly settleOffline: ReturnType<typeof createSettle>
   readonly clockGuard: ReturnType<typeof createClockGuard>
@@ -220,7 +220,7 @@ export const createCore = (
     rival,
     dominance,
     checkWin: (state: GameState) => check(state, context()),
-    achievements: { unlocked: achievements.unlocked },
+    achievements: { unlocked: achievements.unlocked, list: achievements.list },
     settleOffline: createSettle(config, derive, rival, context, settleAchievements(false)),
     clockGuard: createClockGuard(config),
     bands,

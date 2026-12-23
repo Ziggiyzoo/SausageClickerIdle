@@ -508,6 +508,7 @@ describe('review patches (Story 8.1)', () => {
       regionComplete: true,
       eventStart: true,
       eventCountered: true,
+      eventExpired: true,
       achievementUnlocked: true,
       toast: true,
       beforeMoveOn: true,

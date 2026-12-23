@@ -118,7 +118,7 @@ describe('config: the new condition shapes are refused with the path when they c
       'Invalid key',
     ],
     ['an unknown item', sauce({ item: 'nope' }), 'condition.item', 'unknown item "nope"'],
-    ['a missing item', sauce({ item: undefined }), 'condition.item', 'Invalid key'],
+    ['a missing item', sauce({ item: undefined }), 'condition.item', 'Expected string'],
     ['a zero threshold', sauce({ threshold: 0 }), 'condition.threshold', 'Expected >='],
     [
       'a fractional threshold on a whole counter',
@@ -243,7 +243,7 @@ function conquered(): GameState['conquered'] {
 
 describe('AC2: Mushy Pea Soup unlocks when the promotion runs its full duration uncountered', () => {
   const events = tinyConfig().events
-  const running = (core: Core, id: string, patch: Partial<GameState> = {}) =>
+  const running = (core: Core, id: string, patch: Partial<GameState> = {}, counterFactor = 0.3) =>
     owning(
       core,
       { 'bun-tray': 5 },
@@ -253,7 +253,7 @@ describe('AC2: Mushy Pea Soup unlocks when the promotion runs its full duration 
           id,
           target: 'yours',
           multiplier: 0.7,
-          counterFactor: 0.3,
+          counterFactor,
           counter: ZERO,
           startedAt: 400,
           endsAt: 440,
@@ -294,14 +294,9 @@ describe('AC2: Mushy Pea Soup unlocks when the promotion runs its full duration 
   })
 
   it('lets clicks that do not counter it fall short, and still unlocks at the end', () => {
+    const core = plain([MUSHY])
     // A goal no click reaches in time: the factor is far above the income.
-    const base = tinyConfig()
-    const core = createCore({
-      ...base,
-      events: base.events.map((e) => (e.id === 'free-mushy-peas' ? { ...e, counterFactor: 1e6 } : e)),
-      achievements: [MUSHY],
-    })
-    let s = running(core, 'free-mushy-peas')
+    let s = running(core, 'free-mushy-peas', {}, 1e6)
     s = tap(core, s)
     expect(s.activeEvent).not.toBeNull()
     expect(advance(core, s, 41).achievements).toEqual(['mushy'])

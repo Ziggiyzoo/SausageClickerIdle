@@ -46,14 +46,18 @@ export const createEvents = (
     return emit(started, { type: 'eventStart', at: state.time, id: def.id })
   }
 
-  // An end with no event running is stray; scheduling from it would start a second chain of events.
+  // An end with no event running is stray; scheduling from it would start a second chain of events. The `eventExpired`
+  // event marks the natural end that a counter, Move on and a reload (which drop the boundary) never reach.
   const eventEnd: BoundaryHandler = (state, _boundary, rng) =>
     state.activeEvent === null
       ? state
-      : schedule(bumpRevision(deepFreeze({ ...state, activeEvent: null })), {
-          at: state.time + gap(rng),
-          kind: 'eventStart',
-        })
+      : emit(
+          schedule(bumpRevision(deepFreeze({ ...state, activeEvent: null })), {
+            at: state.time + gap(rng),
+            kind: 'eventStart',
+          }),
+          { type: 'eventExpired', at: state.time, id: state.activeEvent.id },
+        )
 
   // Runs at the start of every step: while the game is open and no event is running or scheduled,
   // draw the first gap. This is how events begin, and how they resume after a hidden start was

@@ -162,6 +162,7 @@ describe('time advances only through step', () => {
       'grillMaster',
       'highestIncome',
       'location',
+      'locationClicks',
       'minigameReadyAt',
       'owned',
       'pending',

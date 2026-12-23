@@ -62,8 +62,7 @@ describe('migrations[2]: v2 payload to v3', () => {
     expect(old.clicks).toBeGreaterThan(0)
     const up = migratePayload(chain, 2, old) as Json
     expect(up.locationClicks).toBe(old.clicks)
-    const { locationClicks: _added, ...rest } = up
-    expect(rest).toEqual(old)
+    expect(Object.fromEntries(Object.entries(up).filter(([key]) => key !== 'locationClicks'))).toEqual(old)
   })
 
   it('gives a save that never clicked 0, so a location won with no click so far can still earn Cod Almighty', () => {

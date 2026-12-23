@@ -10,8 +10,8 @@ import type { Conquered, Derived, DeriveContext, GameState } from './types.ts'
 
 export type MoveOnResult = 'ok' | 'notWon' | 'noNext'
 
-// What Move on clears and keeps is decision D16 (GDD "Prestige and Reset Mechanics"): Cash, items
-// and Grill Master reset, as do the in-flight effects of the old location; counters, achievements,
+// What Move on clears and keeps is decision D16 (GDD "Prestige and Reset Mechanics"): Cash, items,
+// Grill Master and the location's click count reset, as do the in-flight effects of the old location; counters, achievements,
 // the mini-game cooldown, a waiting before-you-go boost and the
 // welcome-back record stay.
 // Trap: `boundaries` keeps every kind but the rival event's, which are dropped with the event
@@ -42,6 +42,8 @@ export const createMoveOn = (
       cash: add(fromNumber(START_CASH), float),
       owned: {},
       grillMaster: 0,
+      // The count of the location left, for Cod Almighty; the total in `clicks` stays.
+      locationClicks: 0,
       // Cleared (D16), not refilled: a refill would grant a free burst at every Move on and break the
       // cap's bound of CLICK_CAP * t + CLICK_BURST clicks. The bucket refills from this moment.
       clickTokens: 0,

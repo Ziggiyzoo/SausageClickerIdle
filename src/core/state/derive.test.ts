@@ -140,6 +140,7 @@ describe('derive memo key covers every state field derive reads', () => {
     'clicks',
     // Story 7.1: a count for achievements and the save; it feeds nothing.
     'eventsCountered',
+    'locationClicks',
     // Story 8.1: the other achievement counters; they unlock achievements (which are in the key) and feed no income.
     'customersServed',
     'cashEarned',

@@ -11,7 +11,10 @@ import type { RunOptions } from './run.ts'
 // and, since Story 4.2, the location targets (first-location-win, location-attainable, stall-ratio).
 const HORIZON_S = 2400
 // The rival is pinned here, so a retune of the shipped placeholders does not move the scenario. A
-// location step of 3 puts the three-location region's completion inside the region targets.
+// location step of 3.1 puts the three-location region's completion inside the region targets. It was 3 until Story 8.3:
+// Mushy Pea Soup (+1% in an active run) moved the active completion from 3,257 s to 3,215 s, under the 3,240 s bound, and
+// any bonus a later story adds moves it again. The achievements are not pinned, so the scenario keeps testing the bots
+// against the shipped list; 3.1 gives 3,252 s (the bound's margin was 17 s before and is 12 s now).
 const miniOf = (overrides: Partial<typeof config.balance> = {}) =>
   createCore({
     ...config,
@@ -19,7 +22,7 @@ const miniOf = (overrides: Partial<typeof config.balance> = {}) =>
       ...config.balance,
       INCOME_CURVE_HORIZON_S: HORIZON_S,
       RIVAL_REGION_BASE: 50,
-      RIVAL_LOCATION_STEP: 3,
+      RIVAL_LOCATION_STEP: 3.1,
       RIVAL_LIMIT_RATIO: 10,
       RIVAL_GROWTH: 0.002,
       ...overrides,
