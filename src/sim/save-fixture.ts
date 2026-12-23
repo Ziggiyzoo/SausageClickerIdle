@@ -14,8 +14,9 @@ export const SAVE_FIXTURE_SEED = 20_261_222
 const META = { gameVersion: '0.0.0', savedAt: 1_765_470_000_000, highWater: 1_765_470_000_000 }
 const RUN_SECONDS = 7000
 
-export const buildSaveFixture = (core: Core = createCore(config)): string =>
-  core.save.encode(runOne(core, PROFILES.active!, SAVE_FIXTURE_SEED, { endTime: RUN_SECONDS }).finalState, META)
+// `seconds` exists so a test can rebuild the recipe cheaply, to check it is deterministic.
+export const buildSaveFixture = (core: Core = createCore(config), seconds: number = RUN_SECONDS): string =>
+  core.save.encode(runOne(core, PROFILES.active!, SAVE_FIXTURE_SEED, { endTime: seconds }).finalState, META)
 
 // The shape of a payload: its keys and the kinds of its values, not the values. A map from an id to a value (what is
 // owned, the levels) is one shape whatever ids it holds. `initialState` has `win`, `conquered` and the like unset, so

@@ -3,14 +3,11 @@
 // current one (`npm run fixture:save`).
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { SCHEMA_VERSION, createCore, serializeState } from '../core/index.ts'
 import { restoreRng } from '../core/rng/index.ts'
 import { config } from '../data/index.ts'
 import { SAVE_FIXTURE_SEED, buildSaveFixture, covers, sameShape, shapeOf, unsetFields } from './save-fixture.ts'
-
-// The recipe is a 7,000 s harness run, a second or so locally and several times that on a hosted runner.
-vi.setConfig({ testTimeout: 30_000 })
 
 const core = createCore(config)
 const dir = fileURLToPath(new URL('../../tests/fixtures/saves/', import.meta.url))
@@ -64,12 +61,22 @@ describe('the current fixture is a real run, not a stub (AC 3)', () => {
     expect(unsetFields(payload)).toEqual(['boundaries'])
   })
 
+  // The full 7,000 s recipe is built once, with room for a slower hosted runner. A second full build is not worth its
+  // time: the determinism test below rebuilds the same recipe, seed and encode over a short run instead.
+  let text = ''
+  beforeAll(() => {
+    text = buildSaveFixture(core)
+  }, 10_000)
+
+  // `npm run fixture:save` is only reproducible if the recipe is. `run.test.ts` covers seed 3, not this seed or `encode`.
+  it('rebuilds the same text from the recipe at its own seed (short run)', () => {
+    expect(buildSaveFixture(core, 600)).toBe(buildSaveFixture(core, 600))
+  })
+
   it('is what the recipe in sim/save-fixture.ts makes, up to the values play can change', () => {
-    const text = buildSaveFixture(core)
     const made = JSON.parse(text) as Envelope
     expect(core.save.decode(text).meta.schemaVersion).toBe(SCHEMA_VERSION)
     expect(sameShape(shapeOf(made.payload), shapeOf(payload))).toBe(true)
-    expect(buildSaveFixture(core)).toBe(text)
   })
 
   // The strict reader refuses a field the payload lost, gained or renamed anywhere inside, and writing what it read gives

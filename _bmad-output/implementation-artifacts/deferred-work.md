@@ -251,6 +251,7 @@
   summary: Property counterexample, now covered by a 1e-12 relative bound: rival base 1, growth 0, cash 999999999.9999975, steps `time dt=4.761904761904762e-9` then `clickBatch count 0`, seed 7. The loaded `cash` was not exactly equal to the live one, because `encodeBig` normalizes an unnormalized mantissa through `fromParts` (an ulp).
   evidence: Found while tightening `save-property.test.ts` to compare Big fields by value, not through `encodeBig` (review finding 12); an ulp, not a logic error.
   owner: unassigned
+  resolved: `spec-fix-save-e2e-tests.md`, 2026-12-23: the 1e-12 bound is gone. `expectSameBig` is exact against the library's canonical form plus at most 2 x 2^-52 for the live value, and a fixed test pins `add(99999.99999999975, 1e-13)`; the one-ulp difference itself stays (owner decision Q13: no Big canonicalisation).
 
 ## Deferred from: Story 6.4 (2026-12-22)
 
@@ -1347,3 +1348,11 @@ Recorded 2026-12-16, from the owner.
   summary: `sim compare` ignores the other stage times, the `moveOn` and dividend stage values, `counterSeconds` and `stats.formulas` in the report; only the totals and region-complete times of the `offline` section gain rows.
   evidence: Build report follow-ups and independent review of PR #84, finding 16.
   owner: unassigned
+
+## Deferred from: spec-fix-save-e2e-tests (2026-12-23)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-save-e2e-tests.md`
+  summary: The import e2e tests (`transfer.spec.ts` an import shows a preview, `saves.spec.ts` new-page and backup tests) still read `(await probe(page))!.time` with a plain evaluate straight after a poll that a pre-reload page can already satisfy, so a reload between the two can throw. The race test no longer does.
+  evidence: Same race the poll hardening addresses, on a plain read; not seen failing in four e2e runs. Turning the read into a tolerant poll would close it.
+  owner: unassigned
+

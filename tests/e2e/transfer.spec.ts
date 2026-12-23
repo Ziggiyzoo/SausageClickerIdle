@@ -19,6 +19,18 @@ const TEXT_BOX = 'Save code or save file text'
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe?: () => Probe }).__sausageProbe?.())
 const stored = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key)
+// For polls that can straddle a reload: a confirmed import ends in one, and `page.evaluate` then throws "Execution context
+// was destroyed", which `expect.poll` does not retry. The value a poll treats as "not yet" is returned instead (`undefined`
+// for a missing probe, `null` for a missing key), so the poll retries and its assertion is unchanged.
+const navigating = (error: unknown): boolean =>
+  /Execution context was destroyed|Cannot find context with specified id/.test(String(error))
+const tolerant = <T>(read: () => Promise<T>, notYet: T): Promise<T> =>
+  read().catch((error: unknown) => {
+    if (!navigating(error)) throw error
+    return notYet
+  })
+const pollProbe = (page: Page) => tolerant(() => probe(page), undefined)
+const pollStored = (page: Page, key: string) => tolerant(() => stored(page, key), null)
 const seed = (page: Page, entries: Record<string, string>) =>
   page.addInitScript((items: Record<string, string>) => {
     if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
@@ -32,7 +44,7 @@ const exportFromGame = async (browser: Browser): Promise<string> => {
   try {
     const page = await context.newPage()
     await page.goto('/')
-    await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(1.2)
+    await expect.poll(async () => (await pollProbe(page))?.time ?? 0, POLL).toBeGreaterThan(1.2)
     await page.getByRole('button', { name: 'Show save text' }).click()
     return await page.getByLabel('Save text').inputValue()
   } finally {
@@ -63,7 +75,7 @@ const check = async (page: Page, text: string) => {
 
 test('export as text gives SC1: and the base64url of the envelope', async ({ page }) => {
   await page.goto('/')
-  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+  await expect.poll(async () => (await pollProbe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
   await page.getByRole('button', { name: 'Show save text' }).click()
   const code = await page.getByLabel('Save text').inputValue()
   expect(code).toMatch(/^SC1:[A-Za-z0-9_-]+$/)
@@ -83,7 +95,7 @@ test('copying the text says so', async ({ page, context }) => {
 
 test('export as a file downloads sausage-clicker-<date>.json with the same envelope', async ({ page }) => {
   await page.goto('/')
-  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+  await expect.poll(async () => (await pollProbe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
   const download = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Download save file' }).click()
   const file = await download
@@ -105,7 +117,7 @@ test('an import shows a preview, changes nothing until confirmed, then replaces 
   const savedTime = (decoded(code).payload as { time: number }).time
   await seed(page, { [SETTINGS]: SETTINGS_RAW })
   await page.goto('/')
-  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+  await expect.poll(async () => (await pollProbe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
   const before = { current: await stored(page, CURRENT), backup: await stored(page, BACKUP_1) }
 
   await check(page, code)
@@ -126,8 +138,8 @@ test('an import shows a preview, changes nothing until confirmed, then replaces 
   await check(page, code)
   const liveTime = (await probe(page))!.time
   await page.getByRole('button', { name: 'Replace my game with this save' }).click()
-  await expect.poll(() => stored(page, BACKUP_1), POLL).not.toBeNull()
-  await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThanOrEqual(savedTime)
+  await expect.poll(() => pollStored(page, BACKUP_1), POLL).not.toBeNull()
+  await expect.poll(async () => (await pollProbe(page))?.time ?? 0, POLL).toBeGreaterThanOrEqual(savedTime)
   expect((await probe(page))!.time).toBeLessThan(savedTime + 60)
   expect(await stored(page, SETTINGS)).toBe(SETTINGS_RAW)
   // The imported game still plays under my own settings (Story 7.6, owner decision OD3b).
@@ -163,7 +175,7 @@ for (const [name, text, message] of REFUSED) {
   test(`${name} is refused with a message and the game is untouched`, async ({ page }) => {
     await seed(page, { [SETTINGS]: SETTINGS_RAW })
     await page.goto('/')
-    await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+    await expect.poll(async () => (await pollProbe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
     await check(page, text())
     const alert = page.getByRole('alert')
     await expect(alert).toContainText(message)
@@ -219,8 +231,53 @@ test('the all-keys-failed screen carries the import control, and importing from 
   await expect(page.getByText('This replaces the saves listed above')).toBeVisible()
   expect(await stored(page, CURRENT)).toBe('not a save')
   await page.getByRole('button', { name: 'Replace my game with this save' }).click()
-  await expect.poll(async () => (await probe(page))?.time ?? -1, POLL).toBeGreaterThanOrEqual(savedTime)
+  await expect.poll(async () => (await pollProbe(page))?.time ?? -1, POLL).toBeGreaterThanOrEqual(savedTime)
   expect(await stored(page, SETTINGS)).toBe(SETTINGS_RAW)
+})
+
+// Retro D6: the guards in `show-failure.ts` (`controller.leave` in `onNewGame`). `commitImport` settles in microtasks, so the
+// page cannot be paused while the import is written; both buttons are pressed in one task instead, so the commit cannot
+// finish between them and the second press arrives while the import is still being written. A game started then would
+// autosave over the import. The evaluate is not wrapped: nothing navigates until the import is committed, after both presses.
+test('starting a new game while the import is being written does nothing, and the imported game wins', async ({
+  page,
+  browser,
+}) => {
+  const code = await exportFromGame(browser)
+  const savedTime = (decoded(code).payload as { time: number }).time
+  await seed(page, { [CURRENT]: 'not a save', [SETTINGS]: SETTINGS_RAW })
+  await page.goto('/')
+  await expect(page.getByRole('alert').first()).toContainText('could not be loaded', POLL)
+  await page.getByRole('button', { name: 'Start a new game' }).click()
+  await expect(page.getByRole('button', { name: 'Yes, start a new game' })).toBeVisible()
+  await check(page, code)
+  await expect(page.getByRole('button', { name: 'Replace my game with this save' })).toBeVisible()
+  const gameStarted = await page.evaluate(() => {
+    const press = (name: string) =>
+      [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === name)!.click()
+    press('Replace my game with this save')
+    press('Yes, start a new game')
+    return (window as unknown as { __sausageProbe?: () => unknown }).__sausageProbe !== undefined
+  })
+  expect(gameStarted).toBe(false)
+  // The imported game, not a new one: its clock starts at the saved time, a new game's at 0. The poll reads through the
+  // import's reload, so one reading is never taken by a plain evaluate that could meet it.
+  await expect.poll(async () => (await pollProbe(page))?.time ?? -1, POLL).toBeGreaterThanOrEqual(savedTime)
+  await expect.poll(async () => (await pollProbe(page))?.time ?? Infinity, POLL).toBeLessThan(savedTime + 60)
+})
+
+// A reload mid-poll must be retried and any other error must still fail the test (the wrappers above). The reload is
+// forced inside an evaluate that never returns, so the navigation error is certain, not a matter of timing.
+test('a poll that meets a reload retries, and any other error still throws', async ({ page }) => {
+  await page.goto('/')
+  const reloadAndHang = () =>
+    page.evaluate(() => {
+      location.reload()
+      return new Promise<never>(() => undefined)
+    })
+  expect(await tolerant(reloadAndHang, 'not yet')).toBe('not yet')
+  await expect(tolerant(() => Promise.reject(new Error('boom')), 'not yet')).rejects.toThrow('boom')
+  await expect.poll(() => pollProbe(page), POLL).toBeDefined()
 })
 
 test('the controls are reachable by keyboard in reading order, and labeled', async ({ page }) => {
