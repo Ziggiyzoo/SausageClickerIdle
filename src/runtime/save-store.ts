@@ -231,10 +231,14 @@ export const createSaveStore = ({
       const failedKeys = rejected.filter((k): k is string => k !== null)
       if (failedKeys.length > 0) stale = true
       if (failed !== null) {
-        // The picture was set when the write was issued, and an urgent save skips the re-read that would correct it: backup 1
-        // does not hold the text, so the next save must write it.
-        if (failedKeys.includes(KEYS[1])) raws[1] = null
-        if (!failedKeys.includes(KEYS[0])) damaged = null
+        // The picture said backup 1 held the text from the moment the copy was issued, and a later save in the same tick
+        // relied on that. An urgent save skips the re-read that would correct it, so the text is pending again until a save
+        // has stored both it and `current`.
+        if (failedKeys.includes(KEYS[1])) {
+          raws[1] = null
+          damaged = failed
+        }
+        if (!failedKeys.includes(KEYS[0]) && (raws[1] === failed || unreadable[1])) damaged = null
       }
       return { ok: failedKeys.length === 0, failedKeys }
     })

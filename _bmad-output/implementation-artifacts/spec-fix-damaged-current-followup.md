@@ -2,7 +2,7 @@
 title: 'Fix the remaining damaged-current findings from the second review of PR #80'
 type: 'bugfix'
 created: '2026-12-23'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: 'b0d08ca982c2b6df8d43a6c3aac813c756272da4'
@@ -49,7 +49,7 @@ context:
 **Execution:**
 - [x] `src/app/damaged-current.test.ts` -- (finding 1) two same-tick urgent saves with every write rejected, then a third; a retry past the interval with the text already in backup 1; (finding 4) the crash test checks loadability with `broken.save.decode` and that the text is in backup 1 once `current` is written, plus reload after a partial rotation then a save; (finding 5) a test that fails if `send` stops clearing `kept`, or the surviving mutants are shown equivalent and their guards removed; behaviour names for the tests -- test first, `test:` commit, seen failing
 - [x] `src/ui/screens.test.ts`, `src/ui/transfer.test.ts` -- (findings 9, 10) the new wording -- in the same `test:` commit
-- [x] `src/runtime/save-store.ts` -- (1) `send` takes the pending text and whether this save wrote the copy; `issue` does not clear `damaged`; `send` clears it when a settled write stored `current`; a rejected copy resets the picture of backup 1 (5) drop equivalent `kept` guards (6) `plan().write` pushes (7) rename the shadowing `kept` in `load` (8) comments keep only decisions
+- [x] `src/runtime/save-store.ts` -- (1) `send` takes the pending text; `issue` does not clear `damaged`; `send` clears it when a settled write stored `current`; a rejected copy resets the picture of backup 1 (5) drop equivalent `kept` guards (6) `plan().write` pushes (7) rename the shadowing `kept` in `load` (8) comments keep only decisions
 - [x] `src/ui/LoadFailed.tsx`, `src/ui/ImportSave.tsx` -- (9) "if it can be read" (10) the copy of a running game is "kept in your backups" without naming backup 1
 - [x] architecture 9.2 and the spec of the first fix (2, 3, 11), `epics.md` Story 7.2 pointer (11), `deferred-work.md` (11, resolved lines)
 
@@ -61,6 +61,7 @@ context:
 ## Implementation Notes
 
 - Finding 1: `issue` no longer clears `damaged`; `send` takes it as `failed` and clears it when a settled write stored `current` (`!failedKeys.includes(KEYS[0])`). A rejected backup 1 write resets `raws[1]`, because an urgent save skips the re-read that would correct the picture. The `copied` parameter and the `issued === mine` guard are gone: with `damaged` kept until stored, `copied && ...` was equivalent (only a copy writes backup 1 while a text is pending) and the guard had nothing left to guard.
+- Review round 1 (three reviewers) found the same-tick case with a mixed outcome: a save that skipped the copy because an earlier save in the tick had issued it, and the earlier one was rejected. `send` now keeps the text pending until `current` is stored and backup 1 holds the text (`raws[1] === failed`, or backup 1 is unreadable), and a rejected backup 1 write re-arms it. A side effect, owner-to-confirm: the documented gap "copy rejected, `current` stored" (finding 12) is now retried by the next save, so the text is lost only if the page closes first.
 - Finding 5, mutants: `damaged === failed` and `copied &&` were equivalent and are removed. `kept = null` in `send` and the two `kept` resets in `remember` and `load` could not be told from a stale `kept` (it is read only while `raws[1] === kept.text`, and a copy sets it again), so they are removed too. The surviving-mutant check was re-run by hand on `send`: removing the `raws[1]` reset fails three tests; the pending clear fails seven.
 - Findings 2 and 3 are wording: architecture 9.2, the first fix's spec and the open deferred entries. The behaviour (a forced save in the session that kept the text writes its new save over backup 1; backups 2 and 3 follow 7.2) is unchanged. Owner-to-confirm, recommended accept.
 - Finding 10: the preview now says the game is "kept in your backups first", true when `current` failed and a backup was restored (backup 1 is then the failed text, the game's source is backup 2). The same untruth in `src/app/transfer.ts` (failed import write message) is deferred.
@@ -69,6 +70,20 @@ context:
 ## Spec Change Log
 
 ## Review Triage Log
+
+Three layers ran as subagents (Blind Hunter, Edge Case Hunter, Verification Gap; sonnet, high). One pass, no loopback.
+
+| Finding | Verdict | Evidence / route |
+|---|---|---|
+| Same-tick pair: the first save's copy and `current` rejected, the second (copy skipped) stores `current`, so the text is lost (all three layers) | medium | Reproduced in a test (failed first). Patch: `send` clears the pending text only when `current` is stored and backup 1 holds the text, and a rejected backup 1 write re-arms it. Tests: "later one in the same tick stores current", "settles after a later save has stored current". |
+| The removed `issued === mine` guard lets a late settlement act on a newer picture | low | The re-arm and the `raws[1]` reset are correct whenever they run: a rejected copy always means backup 1 lacks the text, and a later copy sets `raws[1]` again. Mutation: removing the re-arm fails the out-of-order test. No change. |
+| `issued` may be a dead counter | false | `write` reads it (`issued !== before`) to skip a stale re-read. |
+| No test that each key is written once per save | low | Rejected: the crash test counts the stored writes per step (3 or 4) and the forced test asserts unique keys; no path writes a key twice. |
+| Removing the `kept` resets rests on an argument | low | Rejected: `due` reads `kept` only while `raws[1] === kept.text`, and a copy that sets `raws[1]` to that text sets `kept` too. |
+| Wording changes (findings 2, 3) have no tests | low | Wording only, by the owner guidance; nothing to execute. Owner-to-confirm in the PR. |
+| The `transfer.ts` import-failure message has the same untruth | low | Deferred (`owner: unassigned`): outside findings 1 to 11. |
+| Screen copy promises more than the store guarantees | low | Findings 9 and 10 ask for exactly this hedge; a rejected copy is now retried. |
+| Spec bookkeeping (edited after `done`, empty logs, `note:` field) | low | Finding 11 asks for the front matter fix; this log is the fill. No change. |
 
 ## Verification
 

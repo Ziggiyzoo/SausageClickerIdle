@@ -420,6 +420,28 @@ describe('the store alone: rejected writes, urgent saves, unreadable keys', () =
     expect(v2.save.decode(memory.dump()[CURRENT]!).state.clicks).toBe(4)
   })
 
+  it('keeps the text when the rejection of the save that was to copy it settles after a later save has stored current', async () => {
+    const memory = createMemoryStorage()
+    await memory.write(CURRENT, TRUNC)
+    await memory.write(B1, GOOD1)
+    let calls = 0
+    const seen = {
+      ...memory,
+      write: (key: string, value: string) =>
+        ++calls <= 3
+          ? new Promise<void>((_, reject) => setTimeout(() => reject(new Error('full')), 5))
+          : memory.write(key, value),
+    }
+    const store = createSaveStore({ storage: seen, save: v2.save, gameVersion: '0.1.0' })
+    await store.load()
+    await Promise.all([
+      store.write(state(2), meta(0, { urgent: true })),
+      store.write(state(3), meta(0, { urgent: true })),
+    ])
+    void store.write(state(4), meta(1000, { urgent: true }))
+    expect(memory.dump()[B1]).toBe(TRUNC)
+  })
+
   it('keeps the text through a rejected save and an ordinary retry', async () => {
     const { storage, store } = await open({ [CURRENT]: TRUNC, [B1]: GOOD1 })
     storage.failAfter(0)

@@ -1284,7 +1284,7 @@ Recorded 2026-12-16, from the owner.
   evidence: `issue` and `due` in `src/runtime/save-store.ts`; tests "is replaced by the next ordinary rotation a full interval later", "after a reload backup 1 reads as damaged" and "replaces another failed text in backup 1" in `src/app/damaged-current.test.ts` pin the limits.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md`
-  summary: The failed text and the new `current` are issued together, without waiting (a `pagehide` handler cannot wait). If only the backup 1 write is rejected (a quota error on one key) while `current` stores, the failed text is gone: the store still holds it in memory but does not write it again. Awaiting the copy on non-urgent saves would close it and would hold a `pagehide` save back, so it is the owner's call.
+  summary: The failed text and the new `current` are issued together, without waiting (a `pagehide` handler cannot wait). If only the backup 1 write is rejected (a quota error on one key) while `current` stores, the store keeps the text pending and the next save writes it again (`spec-fix-damaged-current-followup.md`); it is gone only if the page closes before that save. Awaiting the copy on non-urgent saves would close it and would hold a `pagehide` save back, so it is the owner's call.
   evidence: `send` in `src/runtime/save-store.ts` clears the pending text when a settled write stored `current`; `src/app/damaged-current.test.ts` covers a crash and rejected writes that include `current`, not one rejected write among accepted ones.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md`
