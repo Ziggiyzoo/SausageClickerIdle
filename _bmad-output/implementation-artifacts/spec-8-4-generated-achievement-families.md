@@ -3,7 +3,7 @@ title: 'Story 8.4: Generated achievement families'
 type: 'feature'
 created: '2026-12-23'
 baseline_commit: 'e34724c6b6d61c6aa247c145fd72dda910e24b15'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -60,16 +60,19 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Tests first in their own `test:` commit (red for the right reason).
-- [ ] Config, data, core families, state, derive, save payload, `migrations[3]`, `v4.json`.
-- [ ] Harness report, before and after, retune only within OD3 / OD3b if a target fails, golden regenerated with the exact "what moved" statement.
-- [ ] Docs (architecture 6.6, 6.7, 9; testing.md; epics.md as built), deferred-work entries owned by 8.4 closed or re-owned, spec and sprint status.
+- [x] Tests first in their own `test:` commit (red for the right reason).
+- [x] Config, data, core families, state, derive, save payload, `migrations[3]`, `v4.json`.
+- [x] Harness report, before and after, retune only within OD3 / OD3b if a target fails, golden regenerated with the exact "what moved" statement.
+- [x] Docs (architecture 6.6, 6.7, 9; testing.md; epics.md as built), deferred-work entries owned by 8.4 closed or re-owned, spec and sprint status.
 
 **Acceptance Criteria:** the six Given/When/Then blocks of epics.md Story 8.4, each mapped to a test in the PR.
 
 ## Implementation Notes
 
-(filled in at the end)
+- `SCHEMA_VERSION` 3 -> 4: the payload gains `familyCounts` (unlocked thresholds by family id). `migrations[3]` sets `{}` in the step: it has no config, so it cannot know the thresholds, and a copy of the constants in the step would drift from the config. The load's first evaluation (the save's `finish` hook) raises each count to what the saved counters justify, which pays each threshold once (the bonus reads the stored count, never adds per unlock; a test loads a v3-style save twice and compares). The reader refuses an unlisted family and a count above `crossedBy` of the saved counter (with the Shares slack). `v3.json` and earlier are untouched; `v4.json` comes from `npm run fixture:save`.
+- Count by logarithm: `crossedBy` takes `floor((log10(value) - log10(base)) / log10(step)) + 1` and corrects it with exact compares against `thresholdOf`, so a counter of 1e3000000001 is found in a few operations. Events are raised for the newest 64 thresholds only (`MAX_EVENTS_PER_FAMILY`), because a crafted save could otherwise raise billions on load.
+- Balance (OD3, OD3b): no retune. Every target passes on all four profiles over seeds 1 to 5, and `npm run sim:nightly` passes. The golden report moved (see the PR for the exact statement). `active` and `baseline` complete region 1 in 3,383 to 3,385 s, below the nominal 3,600 s minimum and inside the tolerance bound of 3,240 s; owner to confirm (an alternative: raise the highest-income and total-clicks bases to 1e5). `move-on-delay` rose from 0.969-1.003 to 1.044-1.049. The three-location mini-config in `scenario.test.ts` holds no families either, for the reason it holds no achievements.
+- Report version 9: `stats.achievements.families` (`total`, `byFamily`), a Family unlocks column and a `compare` row.
 
 ## Spec Change Log
 
@@ -78,7 +81,7 @@ context: []
 ## Design Notes
 
 **Owner-to-confirm readings** (documents silent; simplest reading taken):
-- Name pools are placeholders (five names per family, then the pool repeats with a lap number).
+- Name pools are placeholders (five names per family, then the pool repeats with the lap number).
 - The cap on events raised per family per evaluation (a load or a settle that crosses many at once) is an implementation limit; the count and the bonus are exact.
 - The generated unlock event carries the id `family:<family-id>:<n>`.
 - A v3 save catches up on its first evaluation instead of in `migrations[3]`.

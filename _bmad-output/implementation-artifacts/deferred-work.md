@@ -1434,6 +1434,7 @@ Recorded 2026-12-16, from the owner.
   summary: `evaluate` filters the whole achievement list and event conditions scan the outbox on every action, boundary and step end. Generated families (Story 8.4) must keep one cursor per family (the next threshold), not one list entry per threshold, or the cost grows without bound.
   evidence: Story 8.1 build review (Blind Hunter); the shipped list is empty, so nothing measures it yet.
   owner: story 8.4
+  resolved: Story 8.4, 2026-12-23: each family keeps one stored count (`familyCounts`) and `evaluate` compares the counter with that family's next threshold (cached per count), so the cost while nothing is crossed is one compare per family, and for a crossing the logarithm plus at most 64 events (`MAX_EVENTS_PER_FAMILY`). Tests: AC5 in `src/core/achievements/families.test.ts` (a counter of 1e3000000001 would need a billion steps from 0).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: Event conditions are not retroactive: `met` reads only the unsaved outbox, so a saved win does not raise `regionComplete` for an achievement added later, and a config that gains an event-conditioned achievement never unlocks it for history that predates it. Story 8.2 prefers state-derived conditions where state exists (for example region complete from `endOfSlice` or the win state) so they hold on load, and records any event condition that cannot be.
@@ -1462,6 +1463,7 @@ Recorded 2026-12-16, from the owner.
   summary: Generated achievement ids are validated on load by construction: the saved `achievements` list holds hand-made ids only, because Story 8.4 stores only the counters and the count of unlocked thresholds per family and recomputes generated names and thresholds on load (its AC). The reader's refusal of an id the config does not list (`payload.ts`) therefore stands. Story 8.4 must not write generated ids into `achievements`.
   evidence: Story 8.1 independent review question 3, settled from the Story 8.4 acceptance criteria. A note, no code now.
   owner: story 8.4
+  resolved: Story 8.4, 2026-12-23: the save holds `familyCounts` and never a generated id in `achievements`; a test saves a state with counts, checks `achievements` is empty and that an `achievements` entry of the form `family:...` is refused (`src/core/save/families-save.test.ts`). The config also refuses a hand-made id in that form.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: Story 8.2 retuned `ITEM_COST_GROWTH` from 1.07 to 1.0735 under owner decision OD3b. The GDD, the seed and architecture row 83 now carry 1.0735 with a retune note; the owner confirms or rejects the value on PR #89. Rejecting it needs a different retune, because `active` and `baseline` fall below the region-1 bound at 1.07.
@@ -1505,6 +1507,7 @@ Recorded 2026-12-16, from the owner.
   summary: With Mushy Pea Soup (and the 1% it adds) the `activeHeld` profile completes region 1 936 to 1,083 s sooner on every seed (4,600 to 4,648 s before, 3,565 to 3,694 s now), because the last location's win sits on a knife-edge. `move-on-delay` (held region time over the active time, minimum 0.9) moved from 1.24 to 1.26 down to 0.969 to 1.003 and still passes, but Story 8.4's families add bonuses and may push it under 0.9. Watch `move-on-delay` in 8.4 and retune within OD3b if it fails, preferring a change that moves the last location off the edge.
   evidence: Story 8.3 harness before and after (golden report diff).
   owner: story 8.4
+  resolved: Story 8.4, 2026-12-23: with the families `move-on-delay` is 1.044 to 1.049 on seeds 1 to 5 (0.969 to 1.003 before, minimum 0.9) and the held region time is 3,535 to 3,552 s, the last location no longer bimodal across seeds. No retune.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
   summary: Mushy Pea Soup unlocks when the promotion ends by itself, including in a tab hidden while it runs (a running event is not paused, D26) and for an `idle` player who never clicks, so a player who ignores events earns it. Recorded as the reading of "let a promotion run its full length". Owner to confirm.
   evidence: Story 8.3 reading; GDD hidden jokes.
@@ -1541,3 +1544,19 @@ Recorded 2026-12-16, from the owner.
   summary: The commit "docs: record Story 8.3 in the architecture, testing standard and deferred work" has a subject of 78 characters, over the 72 limit. Pushed history cannot be rewritten (force pushes are blocked), so it stays; a squash merge by the owner can set a shorter subject.
   evidence: Story 8.3 independent review finding 16.
   owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
+  summary: With the families `active` and `baseline` complete region 1 in 3,383 to 3,385 s (3,672 to 3,685 s before), below the nominal 3,600 s minimum of `first-region-complete` and inside its tolerance bound of 3,240 s (margin 143 to 145 s, 4.4%). No target fails, so no retune was made (owner decisions OD3 and OD3b allow one only on a failure). Raising the bases of highest income per second and total clicks from 1e3 and 1000 to 1e5 puts `active` back at 3,645 to 3,663 s, `idle` at 6,748 to 6,852 s, and `move-on-delay` at 0.972 to 0.976 (all pass).
+  evidence: Story 8.4 harness before and after, and the alternative run with `--set families.1.base=100000 --set families.2.base=100000` over seeds 1 to 5.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
+  summary: The six non-Cash family constants are OD2 placeholders, the name pools (five placeholder names per family, lap number after the first lap) and the cap of 64 notices per family per evaluation are readings of the documents, not requirements. A load or a settle that crosses more than 64 thresholds of one family raises 64 `achievementUnlocked` events; the count and the bonus are exact.
+  evidence: Story 8.4 build; the GDD names the Cash family only, and the architecture says names live in `data/`.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
+  summary: The per-PR harness reaches only three of the seven families (Cash earned and highest income on every profile, total clicks where the bot clicks); customers served (Epic 9), events countered (100 needed, `active` meets 9 to 14), locations conquered (5 needed, region 1 has 4) and Shares earned (1e3 needed, about 78 earned) are covered by unit tests only.
+  evidence: Story 8.4 harness report, Achievements section.
+  owner: epic 9
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
+  summary: `familyCounts` is whole-game state like `conquered`: the Phase 2 dimension reset must keep it, or give it a monotonic copy with its own schema bump, before clearing the counters it reads.
+  evidence: Story 8.4 design; same reading as the `conquered` entry from Story 8.1.
+  owner: P2-E2 (dimension prestige)
