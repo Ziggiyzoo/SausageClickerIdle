@@ -1470,11 +1470,14 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: At 1.0735 an item at level 1000 costs about 26 times more than at 1.07, and no check covers level-1000 reachability (`milestone-1000-reachable` is not yet available), so Thousand Island and the Huge tier are unchecked. Active first-region-complete is 3,689 to 3,698 s against a nominal minimum of 3,600 s (2.4%), and Stories 8.3 and 8.4 add bonuses. Re-check first-region-complete and level-1000 reachability when 8.3 adds its achievements.
   evidence: Story 8.2 independent review finding 4.
-  owner: story 8.3
+  owner: owner decision
+  resolved: Story 8.3, 2026-12-23, first-region-complete: re-checked after the three hidden jokes. `active` and `baseline` finish region 1 at 3,672 to 3,685 s on seeds 1 to 5 (3,688.6 to 3,697.9 s before), 2.0% over the 3,600 s nominal minimum, so the margin is 0.4 points thinner and every target still passes; Story 8.4 adds more bonuses and will move it again.
+  re-owned: Story 8.3, 2026-12-23, level-1000 reachability: to owner decision. The harness cannot check it (`milestone-1000-reachable` is not yet available). Measured on `active` seed 1: after 86,400 s the Bun Tray is at level 250, Condiment Station 240, Second Griddle 230 and Tea Urn 220, so level 1000 (and Thousand Island, the Huge tier) is out of reach at 1.0735 and was at 1.07 (about 2.3e29 times the base cost). Whether level 1000 should be reachable in Phase 1 is a design call.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: `src/sim/night-shift-policy.test.ts` (lateGame) and `src/sim/offline-profiles.test.ts` ("stops the run as a fault when a settle wins a location") hard-code the achievement ids their setups hold, so they break silently when a story adds achievements. Hold `config.achievements.map((a) => a.id)` instead.
   evidence: Story 8.2 independent review finding 11.
   owner: story 8.3
+  resolved: Story 8.3, 2026-12-23: both setups hold `config.achievements.map((a) => a.id)`, so a story that adds achievements cannot break them silently (`src/sim/night-shift-policy.test.ts`, `src/sim/offline-profiles.test.ts`).
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: A load unlocks achievements the saved state already satisfies (a v1 fixture load raises four `achievementUnlocked` events at once). A toast UI must treat events from a load as retroactive and not burst one toast each; nothing says so yet. Story 8.5 builds no toast.
   evidence: Story 8.2 independent review finding 15; the decode test in `src/core/achievements/conditions.test.ts` now pins the events and the revision.
@@ -1499,3 +1502,15 @@ Recorded 2026-12-16, from the owner.
   summary: The per-PR harness reaches only three or four of the eleven achievements; Regular Custom, Not Today, Chippy, Back in Business (per-PR profiles have no absence) and Thousand Island are met by unit tests only. Epic 9 (customers) and a longer run profile would exercise more of them.
   evidence: Story 8.2 harness run: `idle` unlocks three, `active`, `baseline` and `activeHeld` four.
   owner: epic 9
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
+  summary: With Mushy Pea Soup (and the 1% it adds) the `activeHeld` profile completes region 1 936 to 1,083 s sooner on every seed (4,600 to 4,648 s before, 3,565 to 3,694 s now), because the last location's win sits on a knife-edge. `move-on-delay` (held region time over the active time, minimum 0.9) moved from 1.24 to 1.26 down to 0.969 to 1.003 and still passes, but Story 8.4's families add bonuses and may push it under 0.9. Watch `move-on-delay` in 8.4 and retune within OD3b if it fails, preferring a change that moves the last location off the edge.
+  evidence: Story 8.3 harness before and after (golden report diff).
+  owner: story 8.4
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
+  summary: The three-location mini-config in `src/sim/scenario.test.ts` completes `active` in 3,252 s against a 3,240 s bound after `RIVAL_LOCATION_STEP` went from 3 to 3.1 (a 12 s margin; it was 17 s). Every bonus Story 8.4 adds will move it again. Consider pinning the achievement list in that scenario, as the rival is pinned, so the scenario tests the bots and not the bonus count.
+  evidence: Story 8.3 scenario failure (3,215 s) and the fix.
+  owner: story 8.4
+- source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
+  summary: Mushy Pea Soup unlocks when the promotion ends by itself, including in a tab hidden while it runs (a running event is not paused, D26) and for an `idle` player who never clicks, so a player who ignores events earns it. Recorded as the reading of "let a promotion run its full length". Owner to confirm.
+  evidence: Story 8.3 reading; GDD hidden jokes.
+  owner: owner decision

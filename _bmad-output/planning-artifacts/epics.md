@@ -1943,6 +1943,8 @@ So that playing oddly is rewarded with a smile.
 **When** a table test drives it
 **Then** it fires at the right time and not otherwise
 
+**As built (Story 8.3; not an acceptance criterion):** see architecture 6.7 and 9.1. Cod Almighty reads a new saved counter, `locationClicks` (the clicks counted in the location run, reset by Move on), so `SCHEMA_VERSION` goes 2 -> 3 with `migrations[2]` (the default is the save's total `clicks`, so a v2 save cannot falsely earn it) and `v3.json` beside the unchanged `v1.json` and `v2.json`. Mushy Pea Soup waits for the new `eventExpired` core event, so a counter, Move on or a reload prevents it. Wrong Sauce reads Grill Master and Condiment Station levels of the location run. `hidden` is a flag on the config entry, carried by `core.achievements.list(state)`. In the harness `idle` earns Cod Almighty and Mushy Pea Soup and the other profiles Mushy Pea Soup; the held profile's region time fell by 936 to 1,083 s on every seed (the last location's win sits on a knife-edge, see the PR).
+
 ### Story 8.4: Generated achievement families ⚖
 
 As a player,
