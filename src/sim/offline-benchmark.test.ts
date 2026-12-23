@@ -35,6 +35,23 @@ describe('offline settle benchmark (Story 6.1)', () => {
     expect(performance.now() - start).toBeLessThan(1000)
   })
 
+  // A month is 2.6 million seconds. The closed form takes about 0.3 ms; a loop over those seconds costs about 10 ms
+  // even on plain numbers (so 5 ms catches it) and seconds once it touches a Big or `derive`. The best of several runs
+  // is read, so one scheduler pause or a cold first run on a loaded machine cannot fail it. A loop over the credited
+  // seconds, which the cap holds to 8 hours, is invisible to any time bound; the call-count test below is its guard.
+  it('settles a 30 day absence in under 5 ms, best of 7 runs: not a loop over the seconds', () => {
+    const best = Math.min(
+      ...Array.from({ length: 7 }, () => {
+        const fresh = createCore(config)
+        const s = mid()
+        const start = performance.now()
+        fresh.settleOffline(s, 30 * 86_400)
+        return performance.now() - start
+      }),
+    )
+    expect(best).toBeLessThan(5)
+  })
+
   it('does the same work for an hour, 8 hours and a month: a closed form, not a loop over the seconds', () => {
     // Counts calls, not time, so it cannot flake. A fresh core per measure: derive memoizes, so a second settle of
     // the same state would do less work than the first and hide a difference.
