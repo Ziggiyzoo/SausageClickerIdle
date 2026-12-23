@@ -2,7 +2,7 @@
 title: 'Offline config rules: welcome-back minimum below the cap, passive-only ceiling message'
 type: 'bugfix'
 created: '2026-12-23'
-status: 'in-review'
+status: 'done'
 route: 'oneshot'
 review_loop_iteration: 0
 context:
