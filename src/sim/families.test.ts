@@ -37,8 +37,8 @@ describe('AC1 and AC2: the seven Phase 1 families, each a counter with its own b
     expect([cash.base, cash.step]).toEqual([config.balance.FAMILY_BASE, config.balance.FAMILY_STEP])
     expect([cash.base, cash.step]).toEqual([1e6, 1000])
     expect(FAMILY_CONSTANTS).toEqual({
-      'highest-income': { base: 1e3, step: 1000 },
-      'total-clicks': { base: 1000, step: 10 },
+      'highest-income': { base: 1e5, step: 1000 },
+      'total-clicks': { base: 1e5, step: 10 },
       'locations-conquered': { base: 5, step: 2 },
       'events-countered': { base: 100, step: 10 },
       'customers-served': { base: 50, step: 10 },
@@ -74,15 +74,19 @@ describe('AC1 and AC2: the seven Phase 1 families, each a counter with its own b
 
 describe('AC3: every crossed threshold of a shipped family unlocks', () => {
   it.each([
-    ['total-clicks', { clicks: 999 }, 0],
-    ['total-clicks', { clicks: 1000 }, 1],
-    ['total-clicks', { clicks: 100_000 }, 3],
+    ['total-clicks', { clicks: 1000 }, 0],
+    ['total-clicks', { clicks: 99_999 }, 0],
+    ['total-clicks', { clicks: 100_000 }, 1],
+    ['total-clicks', { clicks: 10_000_000 }, 3],
     ['events-countered', { eventsCountered: 100 }, 1],
     ['customers-served', { customersServed: 49 }, 0],
     ['customers-served', { customersServed: 5000 }, 3],
     ['cash-earned', { cashEarned: fromNumber(1e6) }, 1],
     ['cash-earned', { cashEarned: fromNumber(1e12) }, 3],
-    ['highest-income', { highestIncome: fromNumber(1e3) }, 1],
+    ['highest-income', { highestIncome: fromNumber(1e3) }, 0],
+    ['highest-income', { highestIncome: fromNumber(99_999) }, 0],
+    ['highest-income', { highestIncome: fromNumber(1e5) }, 1],
+    ['highest-income', { highestIncome: fromNumber(1e8) }, 2],
     ['shares-earned', { sharesEarned: fromNumber(1e6) }, 2],
     ['shares-earned', { shares: fromNumber(1e9), sharesEarned: fromNumber(10) }, 0],
   ])('%s with %j holds %i', (id, patch, expected) => {
