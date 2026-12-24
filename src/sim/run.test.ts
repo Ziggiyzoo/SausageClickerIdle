@@ -630,7 +630,10 @@ describe('runOne dominance', () => {
       expect(stage!.value!, profile.name).toBeLessThan(1)
       // From arrival at location 2 (the first win's Move on) to the Move on after location 3's win.
       expect(stage!.reachedAtSec, profile.name).toBeGreaterThanOrEqual(wins[2]!.reachedAtSec)
-      expect(stage!.reachedAtSec - stage!.durationSec, profile.name).toBeGreaterThanOrEqual(wins[0]!.reachedAtSec)
+      // The start is rebuilt by a subtraction, so it can sit one ulp under the win time it equals.
+      expect(stage!.reachedAtSec - stage!.durationSec, profile.name).toBeGreaterThanOrEqual(
+        wins[0]!.reachedAtSec - 1e-9,
+      )
       // Equal only when the last location is won on arrival (Float in the Till): the Move on and the win share an instant.
       if (wins[3]!.durationSec === 0)
         expect(stage!.reachedAtSec, profile.name).toBeLessThanOrEqual(wins[3]!.reachedAtSec)
