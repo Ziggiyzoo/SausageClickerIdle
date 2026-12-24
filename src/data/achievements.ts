@@ -104,10 +104,11 @@ export const achievements: GameConfig['achievements'] = [
 
 // The generated families (Story 8.4): threshold `n`, from 0, is `base * step^n`. The Cash family is the GDD's and reads
 // FAMILY_BASE and FAMILY_STEP from balance.ts. These six are placeholders (owner decision OD2); the harness may retune
-// them (OD3), each change an owner-to-confirm item.
+// them (OD3), each change an owner-to-confirm item. Highest income and total clicks start at 1e5 (owner decision P0 #91
+// Q1): at 1e3 and 1000 the bot completed region 1 only 4.4% above the lower bound of `first-region-complete`.
 export const FAMILY_CONSTANTS = {
-  'highest-income': { base: 1e3, step: 1000 },
-  'total-clicks': { base: 1000, step: 10 },
+  'highest-income': { base: 1e5, step: 1000 },
+  'total-clicks': { base: 1e5, step: 10 },
   'locations-conquered': { base: 5, step: 2 },
   'events-countered': { base: 100, step: 10 },
   'customers-served': { base: 50, step: 10 },
