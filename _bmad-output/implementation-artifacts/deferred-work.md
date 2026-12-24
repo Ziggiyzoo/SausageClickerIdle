@@ -1549,12 +1549,13 @@ Recorded 2026-12-16, from the owner.
   summary: With the families `active` and `baseline` complete region 1 in 3,383 to 3,385 s (3,672 to 3,685 s before), below the nominal 3,600 s minimum of `first-region-complete` and above its tolerance bound of 3,240 s (margin 143 to 145 s, 4.4%). No target fails, so no retune was made (owner decisions OD3 and OD3b allow one only on a failure). Raising the bases of highest income per second and total clicks from 1e3 and 1000 to 1e5 puts `active` back at 3,645 to 3,663 s, `idle` at 6,748 to 6,852 s, and `move-on-delay` at 0.972 to 0.976 (all pass). Once v4 has shipped, any change to a family's base or step needs a migration that clamps `familyCounts` (architecture 9.3), so the owner should decide before release.
   evidence: Story 8.4 harness before and after, and the alternative run with `--set families.1.base=100000 --set families.2.base=100000` over seeds 1 to 5.
   owner: owner decision
+  resolved: 2026-12-24, post-Epic-8 fix (branch `agent/post-epic-8`): the owner chose 1e5 (P0 #91 Q1) and `FAMILY_CONSTANTS` now holds it for highest income and total clicks. `active` and `baseline` complete region 1 in 3,645 to 3,663 s, `idle` in 6,748 to 6,852 s, `move-on-delay` is 0.972 to 0.976, and every target passes. v4 was unreleased, so `SCHEMA_VERSION` stays 4 with no clamping migration.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
   summary: The six non-Cash family constants are OD2 placeholders, the name pools (five placeholder names per family, lap number after the first lap) and the cap of 64 notices per family per evaluation are readings of the documents, not requirements. A load or a settle that crosses more than 64 thresholds of one family raises 64 `achievementUnlocked` events (at most 7 x 64 = 448 in one evaluation, with no total cap or summary event); honest play cannot reach the cap (Cash earned about 1e195 and total clicks about 1e67 would be needed), so only a crafted save does; the count and the bonus are exact. Architecture 6.7 and 9.1 state the cap. Epic 10's toast handling owns any retroactive notice.
   evidence: Story 8.4 build; the GDD names the Cash family only, and the architecture says names live in `data/`.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
-  summary: The per-PR harness reaches only three of the seven families (Cash earned and highest income on every profile, total clicks where the bot clicks); customers served (Epic 9), events countered (100 needed, `active` meets 9 to 14), locations conquered (5 needed, region 1 has 4) and Shares earned (1e3 needed, about 78 earned) are covered by unit tests only.
+  summary: The per-PR harness reaches only three of the seven families (Cash earned and highest income on every profile, total clicks where the bot clicks); customers served (Epic 9), events countered (100 needed, `active` meets 9 to 14), locations conquered (5 needed, region 1 has 4) and Shares earned (1e3 needed, about 78 earned) are covered by unit tests only. Since the post-Epic-8 fix (1e5 bases of highest income and total clicks) the per-PR harness reaches the Cash family only.
   evidence: Story 8.4 harness report, Achievements section.
   owner: epic 9
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
@@ -1563,6 +1564,7 @@ Recorded 2026-12-16, from the owner.
   owner: P2-E2 (dimension prestige)
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
   summary: `activeHeld` seed 1 moves into the last location of region 1 at t=3534.88 with the peak share 0.9512 already over `WIN_THRESHOLD` 0.95, so the win is stamped at arrival (`heldSince` equals `arrivedAt`) with 0 location clicks, and Cod Almighty unlocks (activeHeld now earns 6 hand-made unlocks, was 5). The Story 8.3 reading (zero counted clicks in the location run) is met literally; whether a win met on arrival is the GDD's "win a location without ever clicking" is for the owner. Recommended: keep. It is the same knife-edge as the Story 8.3 `move-on-delay` entry.
+  update: 2026-12-24, post-Epic-8 fix: with the 1e5 bases `activeHeld` earns 5 hand-made unlocks on every seed (Cod Almighty is not earned at arrival), so the case no longer occurs in the harness; the reading itself stays for the owner.
   evidence: Story 8.4 independent review finding 4 and question 2; harness golden report (activeHeld seed 1).
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
@@ -1577,6 +1579,7 @@ Recorded 2026-12-16, from the owner.
   summary: `settleAchievements` in `src/core/index.ts` has no round cap, and the config schema does not cross-check a family `step` against `ACHIEVEMENT_BONUS`: a highest-income family with a step near 1.01 could cascade (each unlock lifts income past the next threshold) for many rounds. The shipped step of 1000 is safe. Fix: a round guard, or a schema check that the bonus of one unlock cannot reach the next threshold.
   evidence: Story 8.4 independent review finding 14.
   owner: unassigned
+  resolved: 2026-12-24, post-Epic-8 fix (branch `agent/post-epic-8`): `settleAchievements` stops after `MAX_SETTLE_ROUNDS` (64) rounds, pinned by a 104-family cascade test in `families.test.ts`. The schema cross-check of `step` against `ACHIEVEMENT_BONUS` is not built: the cap bounds the cost and the next evaluation resumes the cascade.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
   summary: `generatedName` numbers laps after the first (`X`, then `X 2`), so a pool holding both `X` and `X 2` can name two thresholds the same. Names are display only. Fix: a schema refinement on the pool, or a different lap numbering.
   evidence: Story 8.4 independent review finding 18.

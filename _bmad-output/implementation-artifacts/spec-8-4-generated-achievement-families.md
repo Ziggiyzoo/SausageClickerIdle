@@ -76,6 +76,8 @@ context: []
 
 ## Spec Change Log
 
+- 2026-12-24 (post-Epic-8 fix, branch `agent/post-epic-8`): the owner took the alternative the build proposed (P0 #91 Q1). The frozen OD2 values for highest income per second and total clicks (1e3 / 1000 and 1000 / 10) became 1e5 / 1000 and 1e5 / 10 in `FAMILY_CONSTANTS`, before v4 shipped. The frozen text above and the build's own notes (Implementation Notes, triage rows I-3 and I-23) record the build as it was and are not rewritten. `SCHEMA_VERSION` stays 4 (no field changed and v4 was never released, so no migration clamps `familyCounts`); `tests/fixtures/saves/v4.json` and the golden report were regenerated. Also in that fix: `settleAchievements` stops after `MAX_SETTLE_ROUNDS` (64) rounds (review finding 14).
+
 ## Review Triage Log
 
 **Build's own review (bmad-build step 4, 2026-12-23).** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. The first launch was killed by a usage limit and all three were relaunched. The Acceptance Auditor is not a layer of bmad-build's review; the acceptance mapping is in the PR. The independent `bmad-code-review` pass (four layers, with the Auditor's verdict) is recorded by that pass. The Verification Gap reviewer ran 24 mutants; 5 findings (rows 1, 6, 8, 9, 10).

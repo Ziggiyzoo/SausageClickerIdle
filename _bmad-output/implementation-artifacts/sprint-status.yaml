@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-23-2026 23:54
+last_updated: 12-24-2026 22:57
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -615,7 +615,7 @@ action_items:
       regenerate v4.json and the golden report, and hold the deploy approval for 9ab8267
       until it merges (fix list now)"
     owner: "Agent, then owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
   - id: "epic-8-retro-item-68-add-a-total-achievement-bonus-budget-to"
     epic: 8
@@ -642,7 +642,9 @@ action_items:
   - id: "epic-8-retro-item-71-add-an-item_cost_growth-minimum-to-the-c"
     epic: 8
     action: "Add an ITEM_COST_GROWTH minimum to the config schema and a round cap
-      to settleAchievements (fix list now)"
+      to settleAchievements (fix list now). The round cap is done (post-Epic-8 fix);
+      the minimum stays deferred as an owner decision until the retune rules are
+      next revisited"
     owner: "Agent"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
