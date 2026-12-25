@@ -67,8 +67,13 @@ export const createDriver = (
       const started = apply({ type: 'startCustomerGame', gameId: game.id })
       if (started !== live.state) {
         live.state = started
-        live.state = apply({ type: 'claimCustomerGame', gameId: game.id, score: scriptedScore })
-        return
+        const claimed = apply({ type: 'claimCustomerGame', gameId: game.id, score: scriptedScore })
+        if (claimed !== live.state) {
+          live.state = claimed
+          return
+        }
+        // A refused claim must not leave the customer held, or every later serve would be refused too.
+        live.state = apply({ type: 'endCustomerGame' })
       }
     }
     live.state = apply({ type: 'serveCustomer' })

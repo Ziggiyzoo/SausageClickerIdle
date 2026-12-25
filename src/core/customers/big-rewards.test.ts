@@ -109,6 +109,36 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])(
       }
     })
 
+    it('keeps the duration of a critic boost at the free one or above, whatever the retune (review finding V1)', () => {
+      if (type !== 'food-critic') return
+      const short = make(type, { CUSTOMER_CRITIC_BIG_SECONDS: 5 })
+      const s = playing(short)
+      const { state } = short.applyResult(s, claim(1e6))
+      expect(state.customerBoost!.endsAt).toBe(s.time + short.config.balance.CUSTOMER_CRITIC_FREE_SECONDS)
+      expect(short.customerReward('food-critic', GAME, 1e6).seconds).toBe(
+        short.config.balance.CUSTOMER_CRITIC_FREE_SECONDS,
+      )
+    })
+
+    it('runs the win check on the claim itself, so a win already due is recorded there (review finding V3)', () => {
+      const open = core.apply(core.initialState(1), { type: 'setAttention', on: true })
+      const threshold = core.config.balance.WIN_THRESHOLD
+      let stale: GameState | null = null
+      for (let k = 1; k < 5000 && stale === null; k++) {
+        const held = deepFreeze({ ...open, owned: { 'bun-tray': k }, revision: open.revision + 1 })
+        if (core.rival.share(held, core.context()) >= threshold) stale = held
+      }
+      expect(stale).not.toBeNull()
+      const present = deepFreeze({
+        ...stale!,
+        customer: { type, arrivedAt: 0, leavesAt: 15, session: { gameId: GAME, seed: 1, remaining: 15 } },
+      })
+      const { state, result } = core.applyResult(present, claim(1e6))
+      expect(result).toBe('ok')
+      expect(state.win).not.toBeNull()
+      expect(state.outbox.some((e) => e.type === 'win')).toBe(true)
+    })
+
     it('is never below the free reward for any score (property)', () => {
       const free = make(type)
       fc.assert(

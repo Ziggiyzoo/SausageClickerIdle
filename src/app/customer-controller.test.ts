@@ -346,4 +346,52 @@ describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
     controller.props().onTake()
     expect(dispatch).toHaveBeenCalledWith({ type: 'serveCustomer' })
   })
+
+  it('keeps the explanation of a rejected claim through the host closing after it (review finding V2)', () => {
+    const { controller, dispatch, move, miniGame, options } = setup(critic)
+    dispatch.mockImplementationOnce(() => move(critic2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce(() => move(critic2, false, { time: 130, minigameReadyAt: 160 }))
+    claimWith(options, 30)
+    dispatch.mockImplementationOnce(() => move(critic))
+    miniGame.close()
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'endCustomerGame' })
+    expect(controller.props().announcement).toBe('Sausage Catch is resting. Try again in 30 seconds. Nothing was paid.')
+  })
+
+  it('does not carry a refusal over to a later close when the customer went in between (review finding B7)', () => {
+    const { controller, dispatch, move, miniGame, options } = setup(critic)
+    dispatch.mockImplementationOnce(() => move(critic2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce(() => move(critic2, false, { time: 130, minigameReadyAt: 160 }))
+    claimWith(options, 30)
+    move(null)
+    expect(miniGame.close).toHaveBeenCalled()
+    move(bulk)
+    dispatch.mockImplementationOnce(() => move(bulk2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce(() => move(bulk))
+    miniGame.close()
+    expect(controller.props().announcement).toBe(
+      'Sausage Catch closed. Nothing was paid, and the Bulk order is still waiting.',
+    )
+  })
+
+  it('says 1 second, not 1 seconds (review finding B8)', () => {
+    const { controller, move } = setup(critic)
+    move(critic, false, { time: 100, minigameReadyAt: 100.4 })
+    controller.props().onPlay()
+    expect(controller.props().announcement).toContain('Try again in 1 second.')
+  })
+
+  it('ends the session in the core when the host cannot open, and says so (review finding E1)', () => {
+    const { controller, dispatch, move, miniGame } = setup(critic)
+    miniGame.open.mockImplementationOnce(() => {
+      throw new Error('a mini-game session is already open')
+    })
+    dispatch.mockImplementationOnce(() => move(critic2))
+    expect(() => controller.props().onPlay()).toThrow('already open')
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'endCustomerGame' })
+    expect(controller.props().announcement).toBe('Sausage Catch could not open. Nothing was paid.')
+  })
 })

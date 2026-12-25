@@ -85,7 +85,11 @@ export const createCustomerController = ({
   miniGame.onOpenChange((isOpen) => {
     if (isOpen) return
     const state = store.getSnapshot().state
-    if (sessionOf(state) === undefined) return
+    if (sessionOf(state) === undefined) {
+      // The customer went before the host closed: an old refusal must not be read out at the next close.
+      refusal = null
+      return
+    }
     const name = nameOf(state.customer!.type)
     dispatch({ type: 'endCustomerGame' })
     announcement = refusal ?? `Sausage Catch closed. Nothing was paid, and the ${name} is still waiting.`
@@ -95,10 +99,13 @@ export const createCustomerController = ({
 
   const cooldownText = (state: GameState): string | null => {
     const wait = state.minigameReadyAt - state.time
-    return wait > 0 ? `Sausage Catch is resting. Try again in ${Math.ceil(wait)} seconds.` : null
+    if (wait <= 0) return null
+    const seconds = Math.ceil(wait)
+    return `Sausage Catch is resting. Try again in ${seconds} ${seconds === 1 ? 'second' : 'seconds'}.`
   }
 
   const claim = (type: CustomerType, claimed: { readonly gameId: string; readonly score: number }) => {
+    refusal = null
     const before = store.getSnapshot().state
     const paid = reward(type, claimed.gameId, claimed.score)
     taken = {
@@ -157,13 +164,22 @@ export const createCustomerController = ({
           return
         }
         open = false
-        miniGame.open(game, {
-          seed: session.seed,
-          rewards: 'claim',
-          // The customer's buttons are not drawn while the game is open, so focus goes to the region (WCAG 2.4.3).
-          returnFocus: focusRegion,
-          onClaim: (claimed) => claim(type, claimed),
-        })
+        try {
+          miniGame.open(game, {
+            seed: session.seed,
+            rewards: 'claim',
+            // The customer's buttons are not drawn while the game is open, so focus goes to the region (WCAG 2.4.3).
+            returnFocus: focusRegion,
+            onClaim: (claimed) => claim(type, claimed),
+          })
+        } catch (error) {
+          // The core holds a session no host will end (another session is open, or the seed was refused), and with no buttons
+          // drawn the customer would be stuck.
+          if (sessionOf(store.getSnapshot().state) !== undefined) dispatch({ type: 'endCustomerGame' })
+          announcement = 'Sausage Catch could not open. Nothing was paid.'
+          redraw()
+          throw error
+        }
       },
       onDismiss: () => {
         dispatch({ type: 'dismissCustomer' })

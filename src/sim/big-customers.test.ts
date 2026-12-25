@@ -113,3 +113,21 @@ describe('the profiles with an absence (Story 9.5, owner to confirm)', () => {
     },
   )
 })
+
+describe('a claim the core refuses (review finding B11)', () => {
+  it('ends the session and takes the free reward, so the bot never keeps a held customer', () => {
+    const actions: string[] = []
+    const refusing: Core = {
+      ...core,
+      apply: (state, action, rng) => {
+        actions.push(action.type)
+        const out = action.type === 'claimCustomerGame' ? state : core.apply(state, action, rng)
+        return out
+      },
+    }
+    const result = runOne(refusing, PROFILES.active!, 1, { endTime: 1500 })
+    expect(result.fault).toBeNull()
+    expect(actions).toContain('endCustomerGame')
+    expect(result.stats.achievements.counters.customersServed).toBeGreaterThan(0)
+  })
+})
