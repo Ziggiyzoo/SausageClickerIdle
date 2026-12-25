@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { tapGame, TEST_GAME_MARKER } from '../../src/minigames/fixture.testing.ts'
 
 // The script takes an existing build folder as its argument, so the fixtures need no Vite build.
 const dirs: string[] = []
@@ -24,16 +25,22 @@ describe('scripts/check-release-bundle.mjs', () => {
     expect(r.status).toBe(0)
   })
 
-  it.each(['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__'])('fails when %s is in a script, naming the file', (marker) => {
-    const r = check(bundle({ 'index.html': '<html></html>', 'assets/app.js': `x="${marker}"` }))
-    expect(r.status).toBe(1)
-    expect(r.stderr).toContain('app.js')
-    expect(r.stderr).toContain(marker)
-  })
+  it.each(['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__', '__SC_TEST_GAME__'])(
+    'fails when %s is in a script, naming the file',
+    (marker) => {
+      const r = check(bundle({ 'index.html': '<html></html>', 'assets/app.js': `x="${marker}"` }))
+      expect(r.status).toBe(1)
+      expect(r.stderr).toContain('app.js')
+      expect(r.stderr).toContain(marker)
+    },
+  )
 
-  it.each(['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__'])('fails when %s is in the html', (marker) => {
-    expect(check(bundle({ 'index.html': `<p>${marker}</p>`, 'assets/app.js': '1' })).status).toBe(1)
-  })
+  it.each(['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__', '__SC_TEST_GAME__'])(
+    'fails when %s is in the html',
+    (marker) => {
+      expect(check(bundle({ 'index.html': `<p>${marker}</p>`, 'assets/app.js': '1' })).status).toBe(1)
+    },
+  )
 
   it('scans .mjs scripts too, and counts one as a built script', () => {
     expect(check(bundle({ 'assets/app.mjs': 'x="__SC_DEBUG_HOOKS__"' })).status).toBe(1)
@@ -106,4 +113,13 @@ describe('scripts/check-release-bundle.mjs', () => {
       expect(r.stderr).toContain('locked.js')
     },
   )
+})
+
+describe('the test game marker', () => {
+  it('is one the release-bundle script looks for, and the test game carries it', () => {
+    const script = readFileSync('scripts/check-release-bundle.mjs', 'utf8')
+    const list = /const MARKERS = \[([^\]]*)\]/.exec(script)?.[1] ?? ''
+    expect(list).toContain(`'${TEST_GAME_MARKER}'`)
+    expect(JSON.stringify(tapGame.init(1, { timeScale: 1 }))).toContain(TEST_GAME_MARKER)
+  })
 })

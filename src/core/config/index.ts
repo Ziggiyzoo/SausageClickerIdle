@@ -18,5 +18,5 @@ export {
   SIGNATURE_ITEMS,
   SIGNATURE_ITEM_IDS,
 } from './schema.ts'
-export type { BalanceConfig, CounterName, GameConfig } from './schema.ts'
+export type { BalanceConfig, CounterName, GameConfig, UnlockRule } from './schema.ts'
 export { validateConfig } from './validate.ts'

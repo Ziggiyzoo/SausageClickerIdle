@@ -7,6 +7,8 @@ export const minigames = [
   {
     id: 'sausage-catch',
     name: 'Sausage Catch',
+    // GDD "Mini-games": available from the start.
+    unlock: { kind: 'start' },
     bands: [
       { id: 'bad', minScore: 0, bandFraction: 0.4 },
       { id: 'ok', minScore: 10, bandFraction: 0.6 },

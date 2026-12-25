@@ -6,6 +6,8 @@ import { Diagnostics } from './Diagnostics.tsx'
 import type { DiagnosticsProps } from './Diagnostics.tsx'
 import { ImportSave } from './ImportSave.tsx'
 import type { ImportSaveProps } from './ImportSave.tsx'
+import { MiniGameHost } from './MiniGameHost.tsx'
+import type { MiniGameHostProps } from './MiniGameHost.tsx'
 import { LoadFailed } from './LoadFailed.tsx'
 import type { LoadFailedProps } from './LoadFailed.tsx'
 import { Problems } from './Problems.tsx'
@@ -31,6 +33,7 @@ export type AppProps = {
   readonly reducedMotion?: boolean
   // Story 9.1: a customer's visit, until Epic 10 gives it a place on the play screen.
   readonly customer?: CustomerProps
+  readonly miniGame?: MiniGameHostProps
 }
 
 export function App({
@@ -42,6 +45,7 @@ export function App({
   problems,
   reducedMotion,
   customer,
+  miniGame,
 }: AppProps = {}) {
   return (
     <main class={reducedMotion === true ? 'reduced-motion' : undefined}>
@@ -49,6 +53,7 @@ export function App({
       {notice === undefined ? null : <RestoredNotice {...notice} />}
       {failure === undefined ? <p>The shop is being built.</p> : <LoadFailed {...failure} />}
       {customer === undefined ? null : <Customer {...customer} />}
+      {miniGame === undefined ? null : <MiniGameHost {...miniGame} />}
       {problems === undefined ? null : <Problems {...problems} />}
       {settings === undefined ? null : <SettingsPanel {...settings} />}
       {transfer === undefined ? null : (

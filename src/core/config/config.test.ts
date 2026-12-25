@@ -243,6 +243,51 @@ describe('range classes', () => {
   })
 })
 
+describe('mini-game unlock rules and Relaxed timing (Story 9.3, OD7)', () => {
+  const game = (c: ReturnType<typeof tinyConfig>) => c.minigames[0] as unknown as Record<string, unknown>
+
+  it('carries an unlock rule on every game', () => {
+    expect(createCore(tinyConfig()).config.minigames.map((g) => g.unlock)).toEqual([{ kind: 'start' }])
+  })
+
+  it('rejects a game with no unlock rule, naming its path', () => {
+    const c = tinyConfig()
+    delete game(c).unlock
+    expect(failure(c).path).toBe('minigames.0.unlock')
+  })
+
+  it.each([
+    { kind: 'whenever' },
+    { kind: 'dimension' },
+    { kind: 'dimension', dimension: 1 },
+    { kind: 'dimension', dimension: 2.5 },
+    { kind: 'dimension', dimension: Infinity },
+    { kind: 'dimension', dimension: '2' },
+    { kind: 'start', x: 1 },
+  ])('rejects the unlock rule %j', (rule) => {
+    const c = tinyConfig()
+    game(c).unlock = rule
+    expect(failure(c).path).toMatch(/^minigames\.0\.unlock/)
+  })
+
+  it('accepts a dimension rule from dimension 2', () => {
+    const c = tinyConfig()
+    game(c).unlock = { kind: 'dimension', dimension: 2 }
+    expect(() => createCore(c)).not.toThrow()
+  })
+
+  it('requires Relaxed timing to lengthen, never shorten (RELAXED_TIME_SCALE at least 1)', () => {
+    for (const bad of [0.5, 0.99]) {
+      const c = tinyConfig()
+      c.balance.RELAXED_TIME_SCALE = bad
+      expect(failure(c).path).toBe('balance.RELAXED_TIME_SCALE')
+    }
+    const one = tinyConfig()
+    one.balance.RELAXED_TIME_SCALE = 1
+    expect(() => createCore(one)).not.toThrow()
+  })
+})
+
 describe('structure rules', () => {
   it('rejects a mini-game that does not have exactly the four bands', () => {
     const c = tinyConfig()
@@ -616,7 +661,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('70232e24c9fbe353')
+    expect(configHash(tinyConfig())).toBe('52bf555913e75739')
   })
 
   it('changes when any value changes', () => {
