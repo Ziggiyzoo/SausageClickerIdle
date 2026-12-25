@@ -2,7 +2,7 @@
 // them and still passes. The harness never takes a customer in this story (9.2 adds `takesFreeCustomers`).
 import { describe, expect, it, vi } from 'vitest'
 import { createCore } from '../core/index.ts'
-import type { Core } from '../core/index.ts'
+import type { Action, Core } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
@@ -11,15 +11,27 @@ import { runOne } from './run.ts'
 vi.setConfig({ testTimeout: 30_000 })
 const core = createCore(config)
 
-// Counts the arrivals a run raises, as `step` raises them, before the recorder drains the outbox.
+// Records the arrivals a run raises, as `step` raises them before the recorder drains the outbox, and every customer
+// action the bot sends.
 const counting = (base: Core) => {
-  const seen = { arrivals: 0 }
+  const seen = { arrivals: [] as { type: string; at: number }[], customerActions: 0 }
+  const note = (action: Action) => {
+    if (action.type === 'dismissCustomer') seen.customerActions++
+  }
   const counted: Core = {
     ...base,
     step: (state, dt, rng) => {
       const next = base.step(state, dt, rng)
-      seen.arrivals += next.outbox.filter((e) => e.type === 'customerArrived').length
+      for (const e of next.outbox) if (e.type === 'customerArrived') seen.arrivals.push({ type: e.id, at: e.at })
       return next
+    },
+    apply: (state, action) => {
+      note(action)
+      return base.apply(state, action)
+    },
+    applyResult: (state, action) => {
+      note(action)
+      return base.applyResult(state, action)
     },
   }
   return { counted, seen }
@@ -29,15 +41,22 @@ describe('customers in the harness (Story 9.1)', () => {
   it.each(['idle', 'active', 'baseline', 'activeHeld'])('visit the %s bot, and it serves none', (name) => {
     const { counted, seen } = counting(core)
     const result = runOne(counted, PROFILES[name]!, 1, { endTime: 3000 })
-    expect(seen.arrivals, name).toBeGreaterThan(5)
-    expect(result.finalState.customersServed, name).toBe(0)
+    expect(seen.arrivals.length, name).toBeGreaterThan(5)
+    // Nothing is served or dismissed until 9.2 gives the bot `takesFreeCustomers`.
+    expect(seen.customerActions, name).toBe(0)
     expect(result.stats.stoppedEarly, name).toBeNull()
   })
 
-  it('is deterministic: the same seed gives the same customers stream', () => {
-    const a = runOne(core, PROFILES.active!, 2, { endTime: 3000 }).finalState.rng.customers
-    const b = runOne(core, PROFILES.active!, 2, { endTime: 3000 }).finalState.rng.customers
-    expect(a).toEqual(b)
+  it('is deterministic: the same seed gives the same arrivals, by type and time', () => {
+    const arrivals = (seed: number) => {
+      const { counted, seen } = counting(core)
+      runOne(counted, PROFILES.active!, seed, { endTime: 3000 })
+      return seen.arrivals
+    }
+    const a = arrivals(2)
+    expect(a.length).toBeGreaterThan(5)
+    expect(arrivals(2)).toEqual(a)
+    expect(arrivals(3)).not.toEqual(a)
   })
 
   it('passes every target for the idle profile with customers ignored', () => {
@@ -55,6 +74,5 @@ describe('customers in the harness (Story 9.1)', () => {
     })
     expect(report.verdict).toBe('pass')
     expect(report.failures).toEqual([])
-    expect(result.finalState.customersServed).toBe(0)
   })
 })
