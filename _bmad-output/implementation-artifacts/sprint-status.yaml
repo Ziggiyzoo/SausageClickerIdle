@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-25-2026 23:40
+last_updated: 12-25-2026 23:43
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -102,7 +102,7 @@ development_status:
   8-5-bulk-buy-and-auto-counter-unlocks: done
   epic-8-retrospective: done
 
-  epic-9: in-progress
+  epic-9: done
   9-1-customers-visit-and-are-announced: done
   9-2-free-customer-rewards: done
   9-3-mini-game-interface-host-and-registry: done
@@ -280,7 +280,7 @@ action_items:
       the same for deploy.yaml; add an inline script and style check before the proposed
       _headers goes live"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-3-retro-2026-12-17.md"
   - id: "epic-3-retro-item-23-record-the-minor-deferrals-in-deferred-w"
     epic: 3
@@ -408,7 +408,7 @@ action_items:
       validation and win check on load, 6.1 offline Shares, 6.5 entitlement context
       and Float previous income, Epic 8 sharesEarned, Epic 9 Open Late"
     owner: "Owner"
-    status: in-progress
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-5-retro-2026-12-21.md"
   - id: "epic-5-retro-item-40-set-a-test-time-budget-or-a-smaller-gold"
     epic: 5
@@ -663,7 +663,7 @@ action_items:
       and count eventExpired in the recorder (already covered by the Epic 9 entries
       and story 9.1)"
     owner: "Epic 9"
-    status: open
+    status: in-progress
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
   - id: "epic-8-retro-item-74-tea-test-review-cannot-fail-assertions-t"
     epic: 8
@@ -747,7 +747,7 @@ action_items:
       10 welcome-back controllers; add an owner: story 10.5 deferred entry (upcoming
       story 10.5)"
     owner: "Agent"
-    status: open
+    status: in-progress
     ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
   - id: "epic-9-retro-item-85-watch-src-core-state-apply-ts-489-lines"
     epic: 9
@@ -761,7 +761,7 @@ action_items:
     action: "Add As built notes for Stories 9.1 to 9.6 to epics.md and fix the Story
       7.6 timeScale note (fix list now, docs only)"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
   - id: "epic-9-retro-item-87-run-the-maintain-skill-for-the-6-npm-aud"
     epic: 9
@@ -776,5 +776,5 @@ action_items:
       epic-3-retro-item-22 and epic-5-retro-item-39 to done and epic-8-retro-item-73
       to in-progress (fix list now)"
     owner: "Agent"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
