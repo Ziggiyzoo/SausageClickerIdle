@@ -144,7 +144,7 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 | `SHARES_DOMINANCE_MAX` | 0.5 | Largest fractional bonus to shares per second (0.5 = +50%) |
 | `RIVAL_REGION_BASE` | 50 | Rival income at region 1, location 1, t = 0 |
 | `RIVAL_REGION_STEP` | 14 | Rival base growth per region |
-| `RIVAL_LOCATION_STEP` | 2 | Rival base growth per location within a region |
+| `RIVAL_LOCATION_STEP` | 2.11 (was 2, Story 9.2, D30) | Rival base growth per location within a region |
 | `RIVAL_GROWTH` | 0.002 per s | Rate at which the rival approaches its ceiling (about 8 min per e-fold; varies by location in config) |
 | `RIVAL_LIMIT_RATIO` | 10 | Ceiling over base; one ratio, the ceiling is computed per location |
 | `LOCATION_MAX_SECONDS` | 5400 | Longest the idle profile may take to win one location (D23) |
@@ -239,6 +239,7 @@ Appear every `CUSTOMER_INTERVAL` (about 180 s, placeholder) and stay about 15 s.
 - The rival spy appears only while a rival event is active **[ASSUMPTION D9]**, so it appears on the event's schedule, not the customer interval.
 - Mini-game route: has a cooldown (`MINIGAME_COOLDOWN`, 180 s, placeholder) and pays at most `MINIGAME_REWARD_CAP` (0.8) of the ad reward (placeholder). Ads have no cooldown.
 - Customers never pay Dimension currency or anything permanent. None appear offline.
+- **Free rewards as built (Story 9.2, D30):** taking a reward counts one customer served. The Food critic's boost multiplies `incomePerSecond` for its duration, is not saved, is cleared by Move on and by an offline settle, and a second critic during a boost refreshes it instead of stacking. It does not count towards market share: a win is permanent and a customer pays nothing permanent. The Bulk order's Cash is `CUSTOMER_BULK_FREE_SECONDS` of the current `incomePerSecond` (a running event or boost included).
 
 *Traceability: seed §4, §12.4; phase map Phases 1 to 3.*
 
@@ -407,6 +408,8 @@ All values are placeholders and live in the balance config. Constants defined in
 | `SIG_URN_EVENT` | 0.5 | Tea Urn signature: rival event duration and impact multiplier |
 | `AUTO_COUNTER_RATE` | 2 equivalent clicks per s | Auto-counter progress, counted as `AUTO_COUNTER_RATE * clickValue * counterStrength` per second, bypassing the click bucket (placeholder) |
 | `CUSTOMER_WEIGHT_CRITIC` / `CUSTOMER_WEIGHT_BULK` | 50 / 50 | Relative chance of each Phase 1 customer type (placeholder) |
+| `CUSTOMER_CRITIC_FREE_MULTIPLIER` / `CUSTOMER_CRITIC_FREE_SECONDS` | 2 / 30 s | Food critic free reward: income multiplier and its duration (Story 9.2) |
+| `CUSTOMER_BULK_FREE_SECONDS` | 60 s | Bulk order free reward: Cash of this many seconds of current income (Story 9.2) |
 | `START_CASH` | 10 | Cash at the start of a game and of each location, enough for one Bun Tray so an idle player can start (D19) |
 | `CUSTOMER_STAY_SECONDS` | 15 | How long a customer stays (D19) |
 | `RELAXED_TIME_SCALE` | 2 | Multiplier on customer stay and mini-game time under Relaxed timing (D19) |
@@ -738,6 +741,7 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D27 | Countering: `COUNTER_STRENGTH_BASE` is 1; the goal reads your income before events, live; a counted click still pays its Cash; an event with a zero goal is countered by the first counted click (these four owner-confirmed 2026-12-18); the batch-counting rule and the Franchise hook through which the tree multiplies `counterStrength` were resolved from the documents, not asked | Rival events; `epics.md` Story 4.6 |
 | D28 | Epic 4 readings confirmed: one shared `RIVAL_LIMIT_RATIO`; the retuned rival placeholders (OD1); `conquered` is an append-only list, and the final location's record is not refreshed in Phase 1; an event cuts `incomePerSecond` and not click income; CI runs `activeHeld`; an exit run needs a stall ratio only on a profile that has a stall target (owner, 2026-12-18) | Market share and the rival; Rival events; Win/Loss Conditions |
 | D29 | Rival events cost the `active` profile 0.5 to 1.5% of region 1 time on every seed, by `EVENT_INTERVAL` 120; the seconds-to-counter test is retired (owner, 2026-12-21) | Rival events |
+| D30 | Free customer rewards (Story 9.2): a Food critic's boost does not count towards market share; `RIVAL_LOCATION_STEP` 2 to 2.11 keeps `active` inside the targets and the events cost band (agent-proposed, owner to confirm) | Customers; Balance constants |
 
 ### Dependencies
 

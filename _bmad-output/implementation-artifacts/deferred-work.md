@@ -1156,7 +1156,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: The bot never buys Open Late, so its harness effect is untested end to end. Value Open Late by customer income when customers land.
   evidence: Open Late is consumed only in Epic 9; it is tested in core (factor, cost, limit).
-  owner: epic 9
+  owner: unassigned
+  note: re-owned from epic 9 (Story 9.2, 2026-12-25, OD12): not simple. Open Late (15 x 2.4^level Shares) is worth a shorter customer gap, so its payback needs an expected-reward model (a critic's boost is worth income x1 for 30 s, a Bulk order 60 s of income, each about every 180 s, and the gap is jittered), and the bot has 76 to 100 Shares by the end of region 1, which the Franchise Handbook already takes by payback. Adding the model would also move the golden report a second time. Core tests cover the interval factor (`src/core/customers/customers.test.ts`, "applies the Condiment Station signature and Open Late to the interval").
 - source_spec: same
   summary: The save loader must validate `franchiseLevels` (an object of the four ids with whole levels from 0 to each `maxLevel`) and reject Shares spent beyond `sharesEarned`.
   evidence: `derive` throws a `StateError` for an unknown id or an out-of-range level as a backstop, but only the loader sees a corrupt save.
@@ -1426,6 +1427,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Epic 9 builds customers; Story 8.1's tests set the counter directly (the epics' Regular Custom criterion allows that).
   owner: story 9.2
   note: re-owned from story 9.1 (Story 9.1, 2026-12-25, OD12): 9.1 serves no customer (its customers pay nothing and are dismissed or expire), so no serve exists to count; Story 9.2's free reward is the first serve.
+  resolved: Story 9.2, 2026-12-25: `serveCustomer` raises `customersServed` by one in the same state change as the reward and the customer's removal (`serve` in `src/core/customers/customers.ts`), and `src/sim/free-customers.test.ts` ("Regular Custom through real serves") serves 22 to 25 through the action on the shipped config and sees Regular Custom unlock on the 25th, in the same action. `src/core/customers/rewards.test.ts` pins one increment per serve.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: `sim compare` (`src/sim/compare.ts`) shows no achievement row, so a change in unlocks between two reports is visible only in the Markdown and the JSON. Add an "achievements unlocked" row (tolerating a report without `stats.achievements`) when Story 8.2 makes the count non-zero.
   evidence: Story 8.1 added `stats.achievements` (report version 8) while the shipped list is empty, so a row would read 0 on both sides.
@@ -1467,8 +1469,10 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: The click path in `src/core/state/apply.ts` computes `mul(clickValue, times.length)` twice (hoist a const), and no property asserts that the change in Cash equals the change in `cashEarned` on every non-spend action.
   evidence: Story 8.1 independent review finding 17.
-  owner: story 9.2
+  owner: unassigned
   note: re-owned from story 9.1 (Story 9.1, 2026-12-25, OD12): 9.1 added `dismissCustomer` to `apply.ts` but did not touch the click path or any Cash-paying action; Story 9.2 adds the first customer payout there, so it takes the Cash-versus-`cashEarned` property (and the hoist if it touches the click path).
+  resolved: the property half, by Story 9.2 (2026-12-25): `src/core/customers/rewards.test.ts` ("moves Cash and Cash earned by the same amount") asserts the change in Cash equals the change in `cashEarned` for the serve and the click that follows it, over seeds and holdings. It covers those two actions, not every non-spend action.
+  note: the hoist half is re-owned (Story 9.2, 2026-12-25): the story added `serveCustomer` beside the click path in `apply.ts` and did not touch `clickTrain`, so the double `mul(clickValue, times.length)` stays for the next story that edits it.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: Generated achievement ids are validated on load by construction: the saved `achievements` list holds hand-made ids only, because Story 8.4 stores only the counters and the count of unlocked thresholds per family and recomputes generated names and thresholds on load (its AC). The reader's refusal of an id the config does not list (`payload.ts`) therefore stands. Story 8.4 must not write generated ids into `achievements`.
   evidence: Story 8.1 independent review question 3, settled from the Story 8.4 acceptance criteria. A note, no code now.
@@ -1666,6 +1670,7 @@ Recorded 2026-12-16, from the owner.
   summary: The customer button opens a placeholder line ("Their offer is not ready yet"). Story 9.2 replaces it with the free reward and Story 9.5 with the claim choice.
   evidence: Story 9.1 spec, Implementation Notes (the epic's criterion names a button and announcement, not an offer).
   owner: story 9.2
+  resolved: Story 9.2, 2026-12-25: the offer line states the free reward from the config ("Income x2 for 30 seconds." or "Cash worth 60 seconds of your income.") beside a native "Take the free reward" button (`src/ui/Customer.tsx`, `src/app/customer-controller.ts`; `src/ui/customer.test.ts`, `src/app/customer-controller.test.ts`, `tests/e2e/customers.spec.ts`). Story 9.5 still replaces it with the claim choice.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
   summary: The debug skip-bound reasoning (the comment in `src/runtime/debug-hooks.ts` and the `src/app/debug.test.ts` test "only lengthens") assumes `RELAXED_TIME_SCALE` is at least 1, but the config schema only requires it to be positive. Either require `>= 1` in `src/core/config/schema.ts`, or soften the comments and use `min(1, RELAXED_TIME_SCALE)` in the test.
   evidence: Story 9.1 independent review, finding 8 (Edge Case Hunter).
@@ -1682,6 +1687,7 @@ Recorded 2026-12-16, from the owner.
   summary: `dismissCustomer` does not bump `revision`, which is right while a dismissal pays nothing. When Story 9.2 attaches a reward whose effect changes derived income (a timed multiplier), the action that applies it must bump `revision` so derive's memo is not stale.
   evidence: Story 9.1 independent review, finding 15 (Verification Gap).
   owner: story 9.2
+  resolved: Story 9.2, 2026-12-25: `serveCustomer` bumps the revision for a Food critic (the boost changes derived income) and the `customerBoostEnd` boundary bumps it at the end (step bumps after every boundary); `src/core/customers/rewards.test.ts` ("bumps the revision") warms the memo first. A dismissal still pays nothing and still does not bump. A Bulk order pays Cash only, so it does not bump either.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
   summary: The step guard in `src/core/state/step.ts` decides "made by a handler during the call" by boundary object identity (`queued.includes(next)`). A handler that re-adds its own object would read as queued, and boundaries `prepare` adds in the auto-counter branch are not in `queued`. Add a note to the `queued` comment and, optionally, a step test.
   evidence: Story 9.1 independent review, finding 17 (Blind Hunter).
