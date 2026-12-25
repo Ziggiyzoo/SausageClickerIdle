@@ -12,7 +12,6 @@ export function mountDebugPanel(deps: {
   hooks: DebugHooks
   store: Store
   items: readonly DebugItem[]
-  bands: readonly string[]
   miniGame?: MiniGameCheckDeps
 }): void {
   // A second mount (a hot reload re-running main) would stack a second panel with the same ids.

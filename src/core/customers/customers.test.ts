@@ -401,7 +401,8 @@ describe('Move on (Story 9.1; GDD D16; deferred entry "Move on boundary kinds")'
 
   it('holds no mini-game session or boundary kind for Move on to drop (Story 9.3; a key-name check, the next test runs Move on)', () => {
     const state = moving.initialState(1)
-    expect(Object.keys(state).filter((k) => /session|minigame/i.test(k))).toEqual(['minigameReadyAt'])
+    // Story 9.6: `offlineSession` is the game open for an offer Move on keeps (the test below), not for the place it leaves.
+    expect(Object.keys(state).filter((k) => /session|minigame/i.test(k))).toEqual(['minigameReadyAt', 'offlineSession'])
     expect([...UNSAVED_BOUNDARY_KINDS].filter((k) => /minigame|session/i.test(k))).toEqual([])
   })
 
@@ -424,6 +425,14 @@ describe('Move on (Story 9.1; GDD D16; deferred entry "Move on boundary kinds")'
     expect(moved.beforeYouGo).toEqual(kept.beforeYouGo)
     expect(moved.customersServed).toBe(7)
     expect(moved.welcomeBack).toEqual(kept.welcomeBack)
+  })
+
+  it('keeps the game open for a welcome-back or a boost, whose offers it keeps (Story 9.6)', () => {
+    const s = wonWithCustomer()
+    const kept = owning(s, { offlineSession: { route: 'beforeYouGo', gameId: 'sausage-catch', seed: 9 } })
+    const moved = moving.applyResult(kept, { type: 'moveOn' })
+    expect(moved.result).toBe('ok')
+    expect(moved.state.offlineSession).toEqual(kept.offlineSession)
   })
 })
 

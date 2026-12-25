@@ -47,26 +47,55 @@ export const createDriver = (
     settle()
     return core.apply(live.state, action, rng)
   }
+  const applyResult = (action: Action) => {
+    settle()
+    return core.applyResult(live.state, action, rng)
+  }
 
   // The scripted band of a profile is a score: the lowest score that reaches it. The harness never plays the mini-game
   // (architecture 13.4), so it opens a session and hands the core that score, as a shell hands it the host's.
   const game = core.config.minigames[0]!
-  // A profile with an absence leaves the cooldown to its offline claims, which share it (Story 9.6 settles how); it takes the
-  // free reward, as before.
-  const scriptedScore = ((): number | null => {
-    if (profile.miniGameBand === undefined || profile.absence !== undefined) return null
-    const band = game.bands.find((b) => b.id === profile.miniGameBand)
-    if (band === undefined) throw new Error(`profile ${profile.name}: ${game.id} has no band "${profile.miniGameBand}"`)
+  const scoreOf = (id: string, name: string): number => {
+    const band = game.bands.find((b) => b.id === id)
+    if (band === undefined) throw new Error(`profile ${name}: ${game.id} has no band "${id}"`)
     return band.minScore
-  })()
+  }
+  const scriptedScore = profile.miniGameBand === undefined ? null : scoreOf(profile.miniGameBand, profile.name)
+  const boostScore = profile.beforeYouGoBand === undefined ? null : scoreOf(profile.beforeYouGoBand, profile.name)
+
+  // One session on one of the offline routes, played to the end at once; a refusal at either step leaves nothing open.
+  const claimOffline = (route: 'welcomeBack' | 'beforeYouGo', score: number): boolean => {
+    const started = applyResult({ type: 'startOfflineGame', route, gameId: game.id })
+    if (started.result !== 'ok') return false
+    live.state = started.state
+    const claimed = applyResult({ type: 'claimOfflineGame', gameId: game.id, score })
+    if (claimed.result !== 'ok') {
+      live.state = apply({ type: 'endOfflineGame' })
+      return false
+    }
+    live.state = claimed.state
+    return true
+  }
+
+  // The customer route and the offline claims share one cooldown (Story 9.6). A bot that will leave at a time it knows takes a
+  // customer's free reward when the bigger one's cooldown would still be running as it goes, so the claim it leaves with is
+  // not refused. A profile that leaves at its first win cannot foresee that moment, so it takes free rewards until it has left.
+  // The end of the window is no departure: holding rewards back before it moved `active` region 1 by up to 156 s, which its
+  // knife-edge targets (owner decision OD16) cannot take, so a full run's end-of-run claim is left to the cooldown.
+  const bigRewardAllowed = (): boolean => {
+    if (scriptedScore === null || live.state.time < live.state.minigameReadyAt) return false
+    if (absence === undefined) return true
+    if (absence.atFirstWin === true && records.length === 0) return false
+    return live.state.time + core.config.balance.MINIGAME_COOLDOWN <= nextAbsenceAt()
+  }
 
   // The core refuses a start inside the cooldown, so a refused start falls back to the free reward and nothing is lost.
   const serveCustomer = () => {
-    if (scriptedScore !== null && live.state.time >= live.state.minigameReadyAt) {
+    if (bigRewardAllowed()) {
       const started = apply({ type: 'startCustomerGame', gameId: game.id })
       if (started !== live.state) {
         live.state = started
-        const claimed = apply({ type: 'claimCustomerGame', gameId: game.id, score: scriptedScore })
+        const claimed = apply({ type: 'claimCustomerGame', gameId: game.id, score: scriptedScore! })
         if (claimed !== live.state) {
           live.state = claimed
           return
@@ -128,11 +157,8 @@ export const createDriver = (
   let claims = 0
   const claimWelcomeBack = (): void => {
     const offer = live.state.welcomeBack
-    if (profile.miniGameBand === undefined || offer === null || offer.claimed) return
-    settle()
-    const claimed = core.applyResult(live.state, { type: 'claimWelcomeBack', band: profile.miniGameBand })
-    if (claimed.result !== 'ok') return
-    live.state = claimed.state
+    if (scriptedScore === null || offer === null || offer.claimed) return
+    if (!claimOffline('welcomeBack', scriptedScore)) return
     claims++
     const last = records.at(-1)
     const bonus = live.state.welcomeBack?.bonus
@@ -143,12 +169,8 @@ export const createDriver = (
   // The player leaves: a refusal (a boost already waiting, or the cooldown) just means no claim.
   let boosts = 0
   const claimBeforeYouGo = (): void => {
-    if (profile.beforeYouGoBand === undefined || live.state.beforeYouGo !== null) return
-    settle()
-    const claimed = core.applyResult(live.state, { type: 'claimBeforeYouGo', band: profile.beforeYouGoBand })
-    if (claimed.result !== 'ok') return
-    live.state = claimed.state
-    boosts++
+    if (boostScore === null || live.state.beforeYouGo !== null) return
+    if (claimOffline('beforeYouGo', boostScore)) boosts++
   }
 
   const nextAbsenceAt = (): number =>

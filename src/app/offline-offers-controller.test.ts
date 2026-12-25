@@ -2,7 +2,7 @@
 // offers component shows and announces, asks the core to open a session, opens the host in claim mode with that session's seed,
 // and hands the finished score to the core, never a band. WCAG 2.2.1 (no timer), 2.4.3 (focus), 4.1.3 (polite announcements).
 import { describe, expect, it, vi } from 'vitest'
-import { fromNumber, toNumber } from '../core/big/index.ts'
+import { ZERO, fromNumber, toNumber } from '../core/big/index.ts'
 import type { Action, GameState } from '../core/index.ts'
 import type { RegistryEntry } from '../minigames/registry.ts'
 import type { Snapshot } from '../runtime/store.ts'
@@ -17,6 +17,11 @@ const summary = (cash: number, extra: Record<string, unknown> = {}) => ({
   creditedSeconds: 8 * 3600,
   cashEarned: fromNumber(cash),
   capped: false,
+  sharesEarned: ZERO,
+  rate: 0.5,
+  shareBefore: 0,
+  shareAfter: 0,
+  boostCashEarned: ZERO,
   ...extra,
 })
 const offer = (cash = 5000, claimed = false, bonus: number | null = null, extra: Record<string, unknown> = {}) => ({
@@ -62,7 +67,7 @@ const setup = (first: Patch = { welcomeBack: offer() }) => {
   }
   // What the runtime does with an action, as far as the controller can tell: a test says what the next dispatch leaves behind.
   const next: { patch: Patch | null } = { patch: null }
-  const dispatch = vi.fn<(action: Action) => void>((_action) => {
+  const dispatch = vi.fn<(action: Action) => void>(() => {
     if (next.patch !== null) set(next.patch)
   })
   const redraw = vi.fn()
@@ -207,6 +212,38 @@ describe('the refusals of the welcome-back route, by what the core left behind (
   })
 })
 
+describe('offers arriving and changing (WCAG 4.1.3)', () => {
+  it('announces a welcome-back offer already pending when the shell is built', () => {
+    const { controller } = setup()
+    expect(controller.props().announcement).toBe(controller.props().welcomeBack!.text)
+  })
+
+  it('announces a welcome-back that arrives, once, and asks for a redraw', () => {
+    const { controller, set, redraw } = setup({ welcomeBack: null })
+    expect(controller.props().announcement).toBe('')
+    set({ welcomeBack: offer(2500) })
+    expect(controller.props().announcement).toBe(
+      'Welcome back. You were away 8 hours and earned 2500 Cash. Play Sausage Catch to claim up to 2000 more.',
+    )
+    expect(redraw).toHaveBeenCalled()
+  })
+
+  it('redraws, without announcing, when a boost starts to wait or is spent', () => {
+    const { controller, set, redraw } = setup({ welcomeBack: null })
+    set({ beforeYouGo: { band: 'ok', fraction: 0.6 } })
+    expect(redraw).toHaveBeenCalledTimes(1)
+    expect(controller.props().announcement).toBe('')
+    set({ beforeYouGo: null })
+    expect(redraw).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not redraw for a change that leaves the offers as they were', () => {
+    const { set, redraw } = setup()
+    set({ time: 120 })
+    expect(redraw).not.toHaveBeenCalled()
+  })
+})
+
 describe('the before-you-go offer (Story 9.6, AC 2)', () => {
   it('is always on offer when no boost waits, with the best it can earn against the plain rate', () => {
     const { controller } = setup({ welcomeBack: null })
@@ -317,7 +354,7 @@ describe('closing, and the game being taken away (Story 9.6)', () => {
   })
 
   it('ignores a session that is not its own: the customer’s game opening and closing says nothing here', () => {
-    const { controller, dispatch, miniGame } = setup()
+    const { controller, dispatch, miniGame } = setup({ welcomeBack: null })
     miniGame.open(ENTRY, { seed: 1, rewards: 'claim', onClaim: () => {} })
     miniGame.close()
     expect(dispatch).not.toHaveBeenCalled()

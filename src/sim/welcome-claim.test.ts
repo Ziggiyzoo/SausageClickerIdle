@@ -52,7 +52,8 @@ describe('the harness claim', () => {
     } as typeof core
     runOne(spied, PROFILES.active!, 1, { start: returned(), endTime: 120 })
     const good = config.minigames[0]!.bands.find((b) => b.id === 'good')!
-    expect(seen).toEqual([
+    // The run's last act, a before-you-go claim, is refused by the cooldown this one started: a third action, not asserted here.
+    expect(seen.slice(0, 2)).toEqual([
       { type: 'startOfflineGame', route: 'welcomeBack', gameId: 'sausage-catch' },
       { type: 'claimOfflineGame', gameId: 'sausage-catch', score: good.minScore },
     ])

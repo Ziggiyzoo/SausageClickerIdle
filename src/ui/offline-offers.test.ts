@@ -134,6 +134,8 @@ describe('the offline offers component (Story 9.6)', () => {
     expect(
       all(expand(h(App, { offlineOffers: props() }))).some((e) => e.props['aria-label'] === 'Offline offers'),
     ).toBe(true)
-    expect(all(expand(h(App, {}))).some((e) => e.props['aria-label'] === 'Offline offers')).toBe(false)
+    expect(all(expand(h(App, { reducedMotion: false }))).some((e) => e.props['aria-label'] === 'Offline offers')).toBe(
+      false,
+    )
   })
 })

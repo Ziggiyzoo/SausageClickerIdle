@@ -123,10 +123,11 @@ describe('the profiles with an absence (Story 9.6)', () => {
 
   it('mixed takes the bigger reward only when its cooldown is over before the next absence, and the free one otherwise', () => {
     const { counted, seen } = counting(core)
-    runOne(counted, PROFILES.mixed!, 1, { endTime: 1100 })
-    expect(seen.claims.length).toBeGreaterThan(2)
+    runOne(counted, PROFILES.mixed!, 1, { endTime: 1900 })
+    const first = seen.claims.filter(({ at }) => at <= SESSION)
+    expect(first.length).toBeGreaterThan(2)
     expect(seen.frees).toBeGreaterThan(0)
-    for (const { at } of seen.claims) expect(at + MINIGAME_COOLDOWN).toBeLessThanOrEqual(SESSION + 1e-6)
+    for (const { at } of first) expect(at + MINIGAME_COOLDOWN).toBeLessThanOrEqual(SESSION + 1e-6)
   })
 
   it('mixed makes every before-you-go claim and every welcome-back claim while taking bigger customer rewards', () => {
@@ -144,7 +145,8 @@ describe('the profiles with an absence (Story 9.6)', () => {
     const { counted, seen } = counting(core)
     const result = runOne(counted, PROFILES.longAbsence!, 1)
     expect(result.offline!.absences).toHaveLength(1)
-    expect(result.beforeYouGoClaims).toBe(1)
+    // One before the absence; the end-of-run claim is the cooldown's to refuse or allow.
+    expect(result.offline!.absences[0]!.boostBand).toBe('good')
     expect(result.welcomeBackClaims).toBe(1)
     const left = result.offline!.absences[0]!.leftAtSec
     expect(seen.frees).toBeGreaterThan(0)

@@ -143,16 +143,7 @@ test('the panel works by keyboard alone', async ({ page }) => {
         outlineWidth: parseFloat(style.outlineWidth),
       }
     })
-  for (const expected of [
-    'Full rate',
-    'Skip',
-    'Amount',
-    'Grant',
-    'Item',
-    'Level',
-    'Set level',
-    'Reset highWater',
-  ]) {
+  for (const expected of ['Full rate', 'Skip', 'Amount', 'Grant', 'Item', 'Level', 'Set level', 'Reset highWater']) {
     await page.keyboard.press('Tab')
     const now = await focused()
     expect(now.label, expected).toContain(expected)

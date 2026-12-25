@@ -136,6 +136,8 @@ describe('derive memo key covers every state field derive reads', () => {
     'minigameReadyAt',
     // Story 9.1: the customer present; no income reads it (Story 9.2's rewards act through timed effects and Cash).
     'customer',
+    // Story 9.6: the mini-game open for an offline reward; it is a seed and a route, and feeds no income.
+    'offlineSession',
     'time',
     'pending',
     'cash',

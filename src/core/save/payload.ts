@@ -84,6 +84,7 @@ export type SavedState = Omit<
   | 'welcomeBack'
   | 'activeEvent'
   | 'customer'
+  | 'offlineSession'
   | 'customerBoost'
   | 'attention'
   | 'outbox'

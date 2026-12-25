@@ -113,8 +113,19 @@ const BIG_FIELDS = ['cash', 'shares', 'sharesEarned'] as const
 // mantissa outside [1, 10), equal in value to the normalized one a load produces, and `encodeBig` must not be the
 // judge of its own output.
 const minusDropped = (s: GameState) => {
-  const { revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, customer, attention, outbox, ...rest } = s
-  void [revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, customer, attention, outbox]
+  const {
+    revision,
+    clickTokens,
+    clickTokenAt,
+    welcomeBack,
+    activeEvent,
+    customer,
+    offlineSession,
+    attention,
+    outbox,
+    ...rest
+  } = s
+  void [revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, customer, offlineSession, attention, outbox]
   const { cash, shares, sharesEarned, ...others } = rest
   void [cash, shares, sharesEarned]
   return { ...others, boundaries: s.boundaries.filter((b) => !UNSAVED_BOUNDARY_KINDS.includes(b.kind)) }
@@ -193,7 +204,7 @@ describe('save round trip over random play (property, AC 4)', () => {
                 ? core.step(state, s.dt, rng)
                 : s.kind === 'away'
                   ? core.settleOffline(state, s.seconds).state
-                  : core.apply(state, s.action)
+                  : core.apply(state, s.action, rng)
             const text = core.save.encode(state, META)
             const loaded = core.save.decode(text).state
             // Where an event ran or a settle happened the load's win check may legitimately differ, so the reference runs

@@ -17,7 +17,7 @@ import { createMilestones } from './milestone.ts'
 import { createMoveOn } from './moveon.ts'
 import type { MoveOnResult } from './moveon.ts'
 import { bumpRevision, dividendKey, emit } from './state.ts'
-import type { Conquered, Derived, DeriveContext, GameState, WinCheck } from './types.ts'
+import type { Conquered, Derived, DeriveContext, GameState, OfflineRoute, WinCheck } from './types.ts'
 
 // `buy` takes an `amount` of 1 (the default), 10, 100 or `max`; all but 1 need the achievement that unlocks bulk-buy
 // (Story 8.5). `setAttention` is how the runtime reports the lifecycle. A click counts only if the bucket has a
@@ -32,8 +32,9 @@ export type Action =
   | { readonly type: 'buyDividend'; readonly region: number; readonly location: number }
   | { readonly type: 'buyFranchise'; readonly id: string }
   | { readonly type: 'buyNightShift' }
-  | { readonly type: 'claimWelcomeBack'; readonly band: string }
-  | { readonly type: 'claimBeforeYouGo'; readonly band: string }
+  | { readonly type: 'startOfflineGame'; readonly route: OfflineRoute; readonly gameId: string }
+  | { readonly type: 'claimOfflineGame'; readonly gameId: string; readonly score: number }
+  | { readonly type: 'endOfflineGame' }
   | { readonly type: 'dismissCustomer' }
   | { readonly type: 'serveCustomer' }
   | { readonly type: 'startCustomerGame'; readonly gameId: string }
@@ -45,10 +46,13 @@ export type Action =
 // `noNext` are Move on's: the location is not won yet, or it is the region's last (D17). A dividend upgrade is
 // `unknown` for a place outside the config or a payload that is not two integers, `notConquered` for a place that pays
 // no dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while income is 0
-// (an unpriced upgrade). A welcome-back claim is `unknown` for a band that is not one of the four, `noOffer` with no
-// pending record, `claimed` when the offer was taken, and `cooldown` while the shared mini-game cooldown runs. A
-// before-you-go claim is `unknown` for the same bands, `claimed` while a boost already waits for the next absence, and
-// `cooldown` as above. Dismissing a customer is `noCustomer` when none is present (Story 9.1); so is taking its free reward (Story 9.2).
+// (an unpriced upgrade). The two offline rewards (Story 9.6) are claimed from a finished session, as a customer's bigger reward
+// is: `startOfflineGame` opens it for a route (`welcomeBack` or `beforeYouGo`) and a game, and is `noOffer` with no pending
+// welcome-back record, `claimed` when that offer was taken or a boost already waits for the next absence, `emptyOffer` for a
+// welcome-back that earned no Cash (owner decision OD10), `cooldown` while the shared mini-game cooldown runs and `inSession`
+// while any session is open, a customer's or an offline one. `claimOfflineGame` takes the game and the score the host produced,
+// never a band, and pays by the route the session was opened for; it is `noSession` with none open and `unknown` for another
+// game or a score that is not a finite number of at least 0. `endOfflineGame` closes the session unpaid. Dismissing a customer is `noCustomer` when none is present (Story 9.1); so is taking its free reward (Story 9.2).
 // The bigger reward (Story 9.5): `startCustomerGame` opens a session for the present customer and is `unknown` for a game that is
 // not in the config, `inSession` when one is open, `cooldown` as above. `claimCustomerGame` takes the game and the score the host
 // produced, never a band: `noSession` with none open, `unknown` for another game or a score that is not a finite number of at
@@ -63,6 +67,7 @@ export type ApplyResult =
   | 'notConquered'
   | 'maxed'
   | 'noOffer'
+  | 'emptyOffer'
   | 'claimed'
   | 'cooldown'
   | 'noCustomer'
@@ -220,40 +225,38 @@ export const createApply = (
     return { state: emit(bumpRevision(bought), { type: 'buy', at: state.time }), result: 'ok' }
   }
 
-  // The band is the only input: the mini-game that produced it is Epic 9's, and tests and the debug panel supply it
-  // until then. Cash only, so no revision bump (derive does not read it). Every refusal returns the same state object.
-  const claimWelcomeBack = (state: GameState, band: unknown): { state: GameState; result: ApplyResult } => {
-    const fraction = bands.fractionOf(band)
-    if (fraction === undefined) return { state, result: 'unknown' }
-    const offer = state.welcomeBack
-    if (offer === null) return { state, result: 'noOffer' }
-    if (offer.claimed) return { state, result: 'claimed' }
-    if (state.time < state.minigameReadyAt) return { state, result: 'cooldown' }
+  // What an offer needs before a game opens for it and again before it pays, in the order a refusal is reported. One cooldown
+  // serves all three reward routes (owner decision OD5), so a claim on one starts it for the others.
+  const offerRefusal = (state: GameState, route: OfflineRoute): ApplyResult | null => {
+    if (route === 'welcomeBack') {
+      const offer = state.welcomeBack
+      if (offer === null) return 'noOffer'
+      if (offer.claimed) return 'claimed'
+      // A claim of nothing would pay nothing and still burn the cooldown (owner decision OD10).
+      if (!gt(offer.summary.cashEarned, ZERO)) return 'emptyOffer'
+    } else if (state.beforeYouGo !== null) {
+      // Checked before the cooldown, so a second claim reads as claimed, not as too soon.
+      return 'claimed'
+    }
+    return state.time < state.minigameReadyAt ? 'cooldown' : null
+  }
+
+  // Cash only for the x2, so no revision bump (derive does not read it). The boost is read by derive, so it bumps.
+  const payOffline = (state: GameState, route: OfflineRoute, gameId: string, score: number): GameState => {
+    const band = bands.resolveBand(gameId, score)
+    const fraction = bands.fractionOf(band)!
+    const cooldown = { offlineSession: null, minigameReadyAt: state.time + MINIGAME_COOLDOWN }
+    if (route === 'beforeYouGo')
+      return bumpRevision(deepFreeze({ ...state, ...cooldown, beforeYouGo: { band, fraction } }))
+    const offer = state.welcomeBack!
     const bonus = mul(offer.summary.cashEarned, fromNumber(MINIGAME_REWARD_CAP * fraction))
-    const paid = deepFreeze({
+    return deepFreeze({
       ...state,
+      ...cooldown,
       cash: add(state.cash, bonus),
       cashEarned: add(state.cashEarned, bonus),
       welcomeBack: { ...offer, claimed: true, bonus },
-      minigameReadyAt: state.time + MINIGAME_COOLDOWN,
     })
-    return { state: paid, result: 'ok' }
-  }
-
-  // Shares the cooldown with the x2 claim (owner decision OD5) and takes its band the same way. A boost already waiting
-  // is refused before the cooldown, so a second claim reads as claimed, not as too soon. Derive reads the boost, so the
-  // revision bumps.
-  const claimBeforeYouGo = (state: GameState, band: unknown): { state: GameState; result: ApplyResult } => {
-    const fraction = bands.fractionOf(band)
-    if (fraction === undefined) return { state, result: 'unknown' }
-    if (state.beforeYouGo !== null) return { state, result: 'claimed' }
-    if (state.time < state.minigameReadyAt) return { state, result: 'cooldown' }
-    const boosted = deepFreeze({
-      ...state,
-      beforeYouGo: { band: band as string, fraction },
-      minigameReadyAt: state.time + MINIGAME_COOLDOWN,
-    })
-    return { state: bumpRevision(boosted), result: 'ok' }
   }
 
   // Counts `count` clicks at times from `first` in steps of `gap`, each needing a token. Returns the
@@ -341,6 +344,46 @@ export const createApply = (
     return { seed, rng: rng.snapshot() }
   }
 
+  const startOfflineGame = (
+    state: GameState,
+    route: unknown,
+    gameId: unknown,
+    live: Rng | undefined,
+  ): { state: GameState; result: ApplyResult } => {
+    // Untrusted input (ASVS 2.2.1): the route and the game are checked before either is used as a key.
+    if ((route !== 'welcomeBack' && route !== 'beforeYouGo') || !bands.hasGame(gameId))
+      return { state, result: 'unknown' }
+    // One session at a time over all three routes: a claim on one route can then never block the game that is open.
+    if (state.offlineSession !== null || state.customer?.session !== undefined) return { state, result: 'inSession' }
+    const refusal = offerRefusal(state, route)
+    if (refusal !== null) return { state, result: refusal }
+    const drawn = drawSeed(state, live)
+    return {
+      state: deepFreeze({ ...state, offlineSession: { route, gameId, seed: drawn.seed }, rng: drawn.rng }),
+      result: 'ok',
+    }
+  }
+
+  // The band comes from the score through the config's table, as for a customer's: the caller never names one.
+  const claimOfflineGame = (
+    state: GameState,
+    action: { readonly gameId?: unknown; readonly score?: unknown },
+  ): { state: GameState; result: ApplyResult } => {
+    const session = state.offlineSession
+    if (session === null) return { state, result: 'noSession' }
+    const { gameId, score } = action
+    if (gameId !== session.gameId || typeof score !== 'number' || !Number.isFinite(score) || score < 0)
+      return { state, result: 'unknown' }
+    const refusal = offerRefusal(state, session.route)
+    if (refusal !== null) return { state, result: refusal }
+    return { state: payOffline(state, session.route, session.gameId, score), result: 'ok' }
+  }
+
+  const endOfflineGame = (state: GameState): { state: GameState; result: ApplyResult } =>
+    state.offlineSession === null
+      ? { state, result: 'noSession' }
+      : { state: deepFreeze({ ...state, offlineSession: null }), result: 'ok' }
+
   const startCustomerGame = (
     state: GameState,
     gameId: unknown,
@@ -349,7 +392,7 @@ export const createApply = (
     if (!bands.hasGame(gameId)) return { state, result: 'unknown' }
     const customer = state.customer
     if (customer === null) return { state, result: 'noCustomer' }
-    if (customer.session !== undefined) return { state, result: 'inSession' }
+    if (customer.session !== undefined || state.offlineSession !== null) return { state, result: 'inSession' }
     if (state.time < state.minigameReadyAt) return { state, result: 'cooldown' }
     const drawn = drawSeed(state, live)
     return { state: deepFreeze({ ...customerGame.open(state, gameId, drawn.seed), rng: drawn.rng }), result: 'ok' }
@@ -406,10 +449,12 @@ export const createApply = (
         return buyFranchise(state, action.id)
       case 'buyNightShift':
         return buyNightShift(state)
-      case 'claimWelcomeBack':
-        return claimWelcomeBack(state, action.band)
-      case 'claimBeforeYouGo':
-        return claimBeforeYouGo(state, action.band)
+      case 'startOfflineGame':
+        return startOfflineGame(state, action.route, action.gameId, live)
+      case 'claimOfflineGame':
+        return claimOfflineGame(state, action)
+      case 'endOfflineGame':
+        return endOfflineGame(state)
       case 'dismissCustomer': {
         if (state.customer === null) return { state, result: 'noCustomer' }
         if (state.customer.session !== undefined) return { state, result: 'inSession' }

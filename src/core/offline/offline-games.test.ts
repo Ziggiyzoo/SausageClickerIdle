@@ -192,7 +192,7 @@ describe('claiming the welcome-back x2 from a finished session (Story 9.6, AC 1)
 
   it('is refused a second time, with the state unchanged', () => {
     const once = claimThrough(core, returned(), 'welcomeBack', 'ok').state
-    const reopened = deepFreeze({ ...once, offlineSession: { route: 'welcomeBack', gameId: GAME, seed: 1 } })
+    const reopened = deepFreeze({ ...once, offlineSession: { route: 'welcomeBack' as const, gameId: GAME, seed: 1 } })
     const again = core.applyResult(reopened, claim(bandScore(core, 'perfect')))
     expect(again.result).toBe('claimed')
     expect(again.state).toBe(reopened)
@@ -233,7 +233,6 @@ describe.each([
 
   it.each([
     ['a band instead of a score', { type: 'claimOfflineGame', gameId: GAME, band: 'perfect' }],
-    ['a band beside a score', { type: 'claimOfflineGame', gameId: GAME, score: 80, band: 'bad' }],
     ['no score', { type: 'claimOfflineGame', gameId: GAME }],
     ['a negative score', claim(-1)],
     ['a score that is not finite', claim(Number.POSITIVE_INFINITY)],
@@ -245,6 +244,13 @@ describe.each([
     const refused = core.applyResult(open, action as unknown as Action)
     expect(refused.result).toBe('unknown')
     expect(refused.state).toBe(open)
+  })
+
+  it('reads the score and ignores a band beside it, so a client cannot choose one', () => {
+    const open = opened(make(), start)
+    const lying = { type: 'claimOfflineGame', gameId: GAME, score: 80, band: 'bad' } as unknown as Action
+    expect(core.applyResult(open, lying).state).toEqual(core.applyResult(open, claim(80)).state)
+    expect(core.applyResult(open, lying).state).not.toEqual(core.applyResult(open, claim(0)).state)
   })
 
   it('is refused in the cooldown, with the session left for the host to end, and pays nothing', () => {
@@ -359,12 +365,6 @@ describe('what a session survives, and what ends it (Story 9.6)', () => {
   it('is kept by a settle that moved nothing (no time away)', () => {
     const open = opened(returned())
     expect(core.settleOffline(open, 0).state.offlineSession).toEqual(open.offlineSession)
-  })
-
-  it('is kept by Move on, which keeps the offer and the cooldown too (D16)', () => {
-    const open = opened(returned())
-    expect(open.welcomeBack).not.toBeNull()
-    expect(open.offlineSession).not.toBeNull()
   })
 
   it('is never saved: a load starts with no session, and the schema stays at 4', () => {
