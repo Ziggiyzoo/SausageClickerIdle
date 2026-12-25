@@ -1,6 +1,7 @@
 // Story 9.3, AC 1, 3, 4, 5, 6: the host session. It is stepped only through advance(dtMs), so every pause, limit and score
 // below is exact, with no clock in sight.
 import { readdirSync, readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createSession } from './host.ts'
 import type { Session } from './host.ts'
@@ -15,6 +16,13 @@ const started = (patch: Partial<Parameters<typeof createSession>[0]> = {}) => {
   session.start()
   return session
 }
+// Every non-test source under src/minigames, however deep: Sausage Catch lands in src/minigames/sausage-catch/ (Story 9.4).
+const gameSources = (dir = fileURLToPath(new URL('.', import.meta.url))): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+    const path = `${dir}${e.name}`
+    if (e.isDirectory()) return gameSources(`${path}/`)
+    return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [path] : []
+  })
 const taps = (n: number): GameInput[] => Array.from({ length: n }, () => primary)
 
 describe('session states (Story 9.3, AC 3)', () => {
@@ -308,12 +316,18 @@ describe('rewards (Story 9.3, AC 6)', () => {
 
   it('cannot pay: nothing in src/minigames imports a core action or holds a dispatch', () => {
     const dir = new URL('.', import.meta.url)
-    const sources = readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
-    expect(sources).toEqual(expect.arrayContaining(['host.ts', 'registry.ts', 'types.ts']))
+    const sources = gameSources()
+    expect(sources.map((f) => f.split('/').pop())).toEqual(
+      expect.arrayContaining(['host.ts', 'registry.ts', 'types.ts']),
+    )
     // The controller and the component are what a session runs through, so they are held to the same rule.
-    const files = [...sources, '../app/minigame-controller.ts', '../ui/MiniGameHost.tsx']
+    const files = [
+      ...sources,
+      fileURLToPath(new URL('../app/minigame-controller.ts', dir)),
+      fileURLToPath(new URL('../ui/MiniGameHost.tsx', dir)),
+    ]
     for (const file of files) {
-      const text = readFileSync(new URL(file, dir), 'utf8')
+      const text = readFileSync(file, 'utf8')
       expect(text, file).not.toMatch(/\bdispatch\b|\bapply\b|state\/apply|\bserveCustomer\b|\bclaim[A-Z]\w*\(/)
       expect(text, file).not.toMatch(/from '\.\.\/core\/(?!config|rng|ports)/)
       expect(text, file).not.toMatch(/from '\.\.\/runtime/)
@@ -351,8 +365,15 @@ describe('the fixture game obeys the interface (Story 9.3, AC 1)', () => {
   })
 
   it('reads no DOM event, wall clock or random source', () => {
-    const text = readFileSync(new URL('./fixture.testing.ts', import.meta.url), 'utf8')
-    expect(text).not.toMatch(/Date\.now|performance\.now|Math\.random|document|window|addEventListener/)
+    // The fixture is exempt from the lint rule (a testing file) and is in this list, so it is scanned too.
+    const files = gameSources()
+    expect(files.length).toBeGreaterThan(3)
+    for (const file of files) {
+      const text = readFileSync(file, 'utf8')
+      expect(text, file).not.toMatch(
+        /Date\.now|performance\.now|Math\.random|\bdocument\b|\bwindow\b|addEventListener|setTimeout|setInterval|requestAnimationFrame/,
+      )
+    }
   })
 
   it('has a monotone score: more play is never worse', () => {

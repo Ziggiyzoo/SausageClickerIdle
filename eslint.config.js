@@ -194,6 +194,29 @@ export default tseslint.config(
       ],
     },
   },
+  // AC1 (Story 9.3): a game reads no DOM event, wall clock or random source. The test game is a testing file and is scanned by
+  // host.test.ts instead.
+  {
+    files: ['src/minigames/**/*.ts'],
+    ignores: ['src/minigames/**/*.test.ts', 'src/minigames/**/*.testing.ts'],
+    rules: {
+      'no-restricted-globals': [
+        'error',
+        ...coreGlobals.map((name) => ({
+          name,
+          message: `a mini-game is pure: ${name} is banned (architecture 11). Time and input arrive through step.`,
+        })),
+      ],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'Math',
+          property: 'random',
+          message: 'Math.random is banned: a game draws from its seed (architecture 11).',
+        },
+      ],
+    },
+  },
   {
     files: [
       'src/ui/**/*.{ts,tsx}',
