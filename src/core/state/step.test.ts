@@ -140,6 +140,57 @@ describe('step', () => {
     expect(() => step(first, 0, rng)).toThrow(/same time|current time/)
   })
 
+  // Epic 4 retro item 32 (Story 9.1, OD11): a burst queued at the call's own start instant is work, not a runaway.
+  it('fires each boundary of a same-instant burst above the cap once, carrying the rest to the next call', () => {
+    const step = createStep(config, derive, { m: marker })
+    let s = initialState(config, 1)
+    const total = cap + 20
+    for (let i = 0; i < total; i++) s = schedule(s, { at: 0, kind: 'm' })
+    const rng = createRng(1)
+    s = step(s, 0, rng)
+    expect(s.outbox.length).toBe(cap)
+    expect(s.boundaries.length).toBe(20)
+    s = step(s, 0, rng)
+    expect(s.outbox.length).toBe(total)
+    expect(s.boundaries.length).toBe(0)
+  })
+
+  it('carries a burst at the start instant whatever the dt of the call', () => {
+    const step = createStep(config, derive, { m: marker })
+    let s = initialState(config, 1)
+    for (let i = 0; i < cap * 2 + 5; i++) s = schedule(s, { at: 0, kind: 'm' })
+    const rng = createRng(1)
+    for (let i = 0; i < 5 && (i === 0 || s.pending > 0 || s.boundaries.length > 0); i++) s = step(s, 10, rng)
+    expect(s.outbox.length).toBe(cap * 2 + 5)
+    expect(s.time).toBe(10)
+  })
+
+  it('still throws for a handler that reschedules itself at the current time among queued boundaries', () => {
+    const loop: BoundaryHandler = (s) => schedule(s, { at: s.time, kind: 'loop' })
+    const step = createStep(config, derive, { m: marker, loop })
+    let s = initialState(config, 1)
+    for (let i = 0; i < 10; i++) s = schedule(s, { at: 0, kind: 'm' })
+    s = schedule(s, { at: 0, kind: 'loop' })
+    const rng = createRng(1)
+    expect(() => {
+      for (let i = 0; i < 5; i++) s = step(s, 0, rng)
+    }).toThrow(StateError)
+  })
+
+  it('carries a same-instant burst of customer and event boundaries through the wired core', async () => {
+    const { createCore, drainOutbox, restoreRng } = await import('../index.ts')
+    const core = createCore(config)
+    let s = core.apply(core.initialState(1), { type: 'setAttention', on: true })
+    const total = cap + 20
+    for (let i = 0; i < total; i++) s = schedule(s, { at: 0, kind: i % 2 === 0 ? 'customerSpawn' : 'eventStart' })
+    const rng = restoreRng(s.rng)
+    s = core.step(s, 0, rng)
+    expect(s.boundaries.filter((b) => b.at === 0).length).toBe(20)
+    s = core.step(s, 0, rng)
+    expect(s.boundaries.filter((b) => b.at === 0)).toEqual([])
+    expect(drainOutbox(s).events.filter((e) => e.type === 'customerArrived')).toHaveLength(1)
+  })
+
   it('does not mistake many boundaries at distinct times for a runaway', () => {
     const step = createStep(config, derive, { m: marker })
     let s = initialState(config, 1)

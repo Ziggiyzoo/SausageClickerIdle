@@ -1,0 +1,78 @@
+import { test, expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+
+// Story 9.1 in a real browser: a customer arrives as a native button reachable by keyboard, is announced through a polite
+// live region and can be dismissed; Relaxed timing stretches the stay. The e2e build is a debug build, so the panel's Skip
+// moves the game to just after the next arrival (the probe says when it is due).
+type Probe = {
+  time: number
+  customer: { type: string; stay: number } | null
+  nextCustomerAt: number | null
+}
+const POLL = { timeout: 15_000 }
+const probe = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
+const seedSettings = (page: Page, relaxedTiming: boolean) =>
+  page.addInitScript(
+    (value: string) => {
+      if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
+      sessionStorage.setItem('sc-e2e-seeded', '1')
+      localStorage.setItem('sc:settings', value)
+    },
+    JSON.stringify({
+      version: 1,
+      numberFormat: 'named',
+      buyAmount: 1,
+      reducedMotion: false,
+      sound: true,
+      relaxedTiming,
+      keyboardShortcuts: true,
+    }),
+  )
+
+// Skips to a second or two past the next arrival, well inside the 15 s stay.
+const visit = async (page: Page) => {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  await expect.poll(async () => (await probe(page)).nextCustomerAt, POLL).not.toBeNull()
+  const { time, nextCustomerAt } = await probe(page)
+  const seconds = Math.ceil(nextCustomerAt! - time) + 1
+  await page.getByLabel('Seconds').fill(String(seconds))
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText(`Skipped ${seconds} seconds.`)
+}
+
+test('a customer is a keyboard-reachable button, announced politely, that opens and can be dismissed', async ({
+  page,
+}) => {
+  await visit(page)
+  const region = page.getByRole('region', { name: 'Customer' })
+  const customer = region.getByRole('button').first()
+  await expect(customer).toHaveText(/^(Food critic|Bulk order)$/, POLL)
+  await expect(region.locator('[aria-live="polite"]')).toHaveText(/^An? (Food critic|Bulk order) has arrived\.$/)
+
+  await customer.focus()
+  await expect(customer).toBeFocused()
+  await expect(customer).toHaveAttribute('aria-expanded', 'false')
+  await page.keyboard.press('Enter')
+  await expect(customer).toHaveAttribute('aria-expanded', 'true')
+
+  await page.keyboard.press('Tab')
+  const dismiss = region.getByRole('button', { name: /^Dismiss / })
+  await expect(dismiss).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(region.getByRole('button')).toHaveCount(0)
+  await expect(region.locator('[aria-live="polite"]')).toHaveText(/has left\.$/)
+  expect((await probe(page)).customer).toBeNull()
+})
+
+test('the stay is 15 s by default and stretched under Relaxed timing', async ({ page }) => {
+  await visit(page)
+  expect((await probe(page)).customer?.stay).toBe(15)
+})
+
+test('Relaxed timing doubles the stay', async ({ page }) => {
+  await seedSettings(page, true)
+  await visit(page)
+  expect((await probe(page)).customer?.stay).toBe(30)
+})

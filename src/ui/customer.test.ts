@@ -1,0 +1,101 @@
+// Story 9.1, AC 5 and WCAG 2.1.1, 2.2.1, 4.1.3: the customer component as a plain component (no hooks; the controller owns
+// the state). Playwright (tests/e2e/customers.spec.ts) checks it in a real browser.
+import { h } from 'preact'
+import type { ComponentChildren, VNode } from 'preact'
+import { describe, expect, it, vi } from 'vitest'
+import { App } from './App.tsx'
+import { Customer } from './Customer.tsx'
+import type { CustomerProps } from './Customer.tsx'
+
+type Tree = { type: string; props: Record<string, unknown>; children: Tree[] } | string
+type El = Exclude<Tree, string>
+
+const expand = (node: ComponentChildren): Tree[] => {
+  if (node === null || node === undefined || typeof node === 'boolean') return []
+  if (Array.isArray(node)) return node.flatMap(expand)
+  if (typeof node === 'string' || typeof node === 'number') return [String(node)]
+  const vnode = node as VNode<Record<string, unknown>>
+  if (typeof vnode.type === 'function') {
+    const render = vnode.type as (props: Record<string, unknown>) => ComponentChildren
+    return expand(render(vnode.props))
+  }
+  const { children, ...props } = vnode.props
+  return [{ type: String(vnode.type), props, children: expand(children as ComponentChildren) }]
+}
+const text = (trees: Tree[]): string =>
+  trees
+    .map((t) => (typeof t === 'string' ? t : ` ${text(t.children)} `))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+const all = (trees: Tree[]): El[] => trees.flatMap((t) => (typeof t === 'string' ? [] : [t, ...all(t.children)]))
+const buttons = (trees: Tree[]) => all(trees).filter((e) => e.type === 'button')
+
+const props = (patch: Partial<CustomerProps> = {}): CustomerProps => ({
+  customer: { type: 'food-critic', name: 'Food critic' },
+  announcement: 'A Food critic has arrived.',
+  open: false,
+  onOpen: () => {},
+  onDismiss: () => {},
+  ...patch,
+})
+const render = (p: CustomerProps) => expand(h(Customer, p))
+
+describe('the customer component (Story 9.1, AC 5)', () => {
+  it('shows the customer as a native button, and a native button to dismiss it', () => {
+    const tree = render(props())
+    const named = buttons(tree).map((b) => text(b.children))
+    expect(named).toEqual(['Food critic', 'Dismiss Food critic'])
+    for (const b of buttons(tree)) expect(b.props.type).toBe('button')
+    // Native buttons are keyboard operable: nothing takes them out of the tab order or fakes a role.
+    for (const b of buttons(tree)) {
+      expect(b.props.tabIndex).toBeUndefined()
+      expect(b.props.role).toBeUndefined()
+      expect(b.props.disabled).toBeUndefined()
+    }
+  })
+
+  it('announces through a polite live region that is present before any customer arrives', () => {
+    const empty = render(props({ customer: null, announcement: '' }))
+    const live = all(empty).find((e) => e.props['aria-live'] === 'polite')
+    expect(live).toBeDefined()
+    expect(buttons(empty)).toEqual([])
+    const arrived = all(render(props())).find((e) => e.props['aria-live'] === 'polite')
+    expect(text(arrived!.children)).toBe('A Food critic has arrived.')
+  })
+
+  it('does not use role="status", which the debug panel owns, and is a named region', () => {
+    const tree = render(props())
+    expect(all(tree).some((e) => e.props.role === 'status')).toBe(false)
+    expect(all(tree).some((e) => e.type === 'section' && e.props['aria-label'] === 'Customer')).toBe(true)
+  })
+
+  it('opens the offer line from the customer button and says it is expanded', () => {
+    const onOpen = vi.fn()
+    const closed = render(props({ onOpen }))
+    const opener = buttons(closed)[0]!
+    expect(opener.props['aria-expanded']).toBe(false)
+    ;(opener.props.onClick as () => void)()
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    const open = render(props({ open: true }))
+    expect(buttons(open)[0]!.props['aria-expanded']).toBe(true)
+    const target = buttons(open)[0]!.props['aria-controls']
+    expect(all(open).find((e) => e.props.id === target)).toBeDefined()
+  })
+
+  it('dismisses from its own button', () => {
+    const onDismiss = vi.fn()
+    ;(buttons(render(props({ onDismiss })))[1]!.props.onClick as () => void)()
+    expect(onDismiss).toHaveBeenCalledTimes(1)
+  })
+
+  it('names the Bulk order too', () => {
+    const tree = render(props({ customer: { type: 'bulk-order', name: 'Bulk order' } }))
+    expect(buttons(tree).map((b) => text(b.children))).toEqual(['Bulk order', 'Dismiss Bulk order'])
+  })
+
+  it('is part of the App when the shell supplies it', () => {
+    expect(all(expand(h(App, { customer: props() }))).some((e) => e.props['aria-label'] === 'Customer')).toBe(true)
+    expect(all(expand(h(App, {}))).some((e) => e.props['aria-label'] === 'Customer')).toBe(false)
+  })
+})
