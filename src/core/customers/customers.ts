@@ -11,7 +11,6 @@ import type { ActiveCustomer, CustomerType, Derived, DeriveContext, GameState } 
 // the shell and can change while the game runs.
 export type TimeScale = () => number
 
-// Weight order is draw order: a draw below the critic's share of the total is a Food critic.
 const TYPES: readonly CustomerType[] = ['food-critic', 'bulk-order']
 
 // Customers (GDD "Customers"), a chain of boundaries like the rival events'. A spawn picks the type and the next gap from
@@ -60,8 +59,7 @@ export const createCustomers = (
   const customerLeave: BoundaryHandler = (state) =>
     state.customer === null || state.customer.leavesAt > state.time ? state : deepFreeze({ ...state, customer: null })
 
-  // Runs at the start of every step: while the game is open and no customer is present or scheduled, draw the first gap.
-  // This is how customers begin, and how they resume after a hidden spawn was dropped, Move on or a settle cleared them.
+  // Customers begin here, and resume after a hidden spawn was dropped or Move on or a settle cleared them.
   const prepare = (state: GameState, rng: Rng): GameState => {
     if (!state.attention || state.customer !== null) return state
     if (state.boundaries.some((b) => CUSTOMER_BOUNDARY_KINDS.includes(b.kind))) return state

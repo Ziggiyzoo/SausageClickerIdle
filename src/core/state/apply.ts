@@ -81,7 +81,6 @@ export const createApply = (
   // `winCheck` never sees (a click, a claim), and an unlock lifts income. The core passes its evaluator.
   after: WinCheck = (state) => state,
   bulkBuyUnlocked: (state: GameState) => boolean = () => false,
-  // Sends the present customer away, paying nothing (Story 9.1); the same state object when there is none.
   dismissCustomer: (state: GameState) => GameState = (state) => state,
 ) => {
   const milestones = createMilestones(config)

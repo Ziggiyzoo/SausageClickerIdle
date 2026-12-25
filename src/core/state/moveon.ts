@@ -10,10 +10,9 @@ import type { Conquered, Derived, DeriveContext, GameState } from './types.ts'
 
 export type MoveOnResult = 'ok' | 'notWon' | 'noNext'
 
-// What Move on clears and keeps is decision D16 (GDD "Prestige and Reset Mechanics"): Cash, items,
-// Grill Master and the location's click count reset, as do the in-flight effects of the old location (the event and the customer); counters, achievements,
-// the mini-game cooldown, a waiting before-you-go boost and the
-// welcome-back record stay.
+// What Move on clears and keeps is decision D16 (GDD "Prestige and Reset Mechanics"): Cash, items, Grill Master and the
+// location's click count reset, as do the in-flight effects of the old location (the event and the customer); counters,
+// achievements, the mini-game cooldown, a waiting before-you-go boost and the welcome-back record stay.
 // Trap: `boundaries` keeps every kind but the rival event's and the customer's, which are dropped with the event and the
 // customer themselves (the next step schedules a fresh gap). A later boost boundary kind must drop its own here, and the
 // mini-game cooldown and a waiting before-you-go boost must not be among them.
