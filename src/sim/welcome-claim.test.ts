@@ -21,10 +21,9 @@ const returned = (): GameState => {
 }
 
 describe('the harness claim', () => {
-  it('scripts a band for active and the two offline profiles that play as it does, and for no other', () => {
+  it('scripts a band for every clicking profile, and for idle and longRun none (OD15)', () => {
     expect(PROFILES.active!.miniGameBand).toBe('good')
-    for (const [name, profile] of Object.entries(PROFILES))
-      if (name !== 'active' && name !== 'mixed' && name !== 'longAbsence') expect(profile.miniGameBand).toBeUndefined()
+    for (const name of ['idle', 'longRun']) expect(PROFILES[name]!.miniGameBand).toBeUndefined()
     expect(core.bands.fractionOf(PROFILES.active!.miniGameBand)).toBeGreaterThan(0)
   })
 

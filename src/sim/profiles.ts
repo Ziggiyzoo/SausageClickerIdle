@@ -60,6 +60,7 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
     clicksPerSecond: 8,
     moveOnDelaySeconds: 'dominanceCap',
     pairedWith: 'active',
+    miniGameBand: 'good',
     takesFreeCustomers: true,
   },
   // The non-paying, ad-free profile (NFR9): `active` plus a Night Shift pattern. It matches `active` only because the
@@ -69,6 +70,7 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
     clicksPerSecond: 8,
     moveOnDelaySeconds: 0,
     nightShift: { sessionHours: 1, awayHours: 12 },
+    miniGameBand: 'good',
     takesFreeCustomers: true,
   },
   // The basis for the "1 to 2 days of mixed play" check (architecture 13.4).

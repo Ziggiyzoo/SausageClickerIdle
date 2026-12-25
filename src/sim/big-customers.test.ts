@@ -39,10 +39,14 @@ describe('the shipped values (Story 9.5, OD1)', () => {
 })
 
 describe('miniGameBand on the profiles (Story 9.5, AC 7, OD3)', () => {
-  it('is set on the profiles that already claim welcome-back bands, and not on idle, baseline, activeHeld or longRun', () => {
-    for (const name of ['active', 'mixed', 'longAbsence']) expect(PROFILES[name]!.miniGameBand, name).toBe('good')
-    for (const name of ['idle', 'baseline', 'activeHeld', 'longRun'])
-      expect(PROFILES[name]!.miniGameBand, name).toBeUndefined()
+  it("is 'good' on every clicking profile, and absent on idle and longRun (OD3, OD15)", () => {
+    for (const name of ['active', 'activeHeld', 'baseline', 'mixed', 'longAbsence'])
+      expect(PROFILES[name]!.miniGameBand, name).toBe('good')
+    for (const name of ['idle', 'longRun']) expect(PROFILES[name]!.miniGameBand, name).toBeUndefined()
+  })
+
+  it("gives activeHeld active's band (OD15)", () => {
+    expect(PROFILES.activeHeld!.miniGameBand).toBe(PROFILES.active!.miniGameBand)
   })
 })
 
@@ -67,11 +71,20 @@ describe('the harness takes the bigger reward (Story 9.5, AC 7)', () => {
     expect(result.stats.stoppedEarly).toBeNull()
   })
 
-  it.each(['idle', 'baseline', 'activeHeld'])('the %s bot never takes it', (name) => {
+  it('the idle bot never takes it', () => {
     const { counted, seen } = counting(core)
-    runOne(counted, PROFILES[name]!, 1, { endTime: 2500 })
-    expect(seen.starts, name).toBe(0)
-    expect(seen.claims, name).toHaveLength(0)
+    runOne(counted, PROFILES.idle!, 1, { endTime: 2500 })
+    expect(seen.starts).toBe(0)
+    expect(seen.claims).toHaveLength(0)
+  })
+
+  it.each(['baseline', 'activeHeld'])("the %s bot takes it with active's band (OD15)", (name) => {
+    const { counted, seen } = counting(core)
+    runOne(counted, PROFILES[name]!, 1, { endTime: 3000 })
+    const good = config.minigames[0]!.bands.find((b) => b.id === 'good')!
+    expect(seen.claims.length, name).toBeGreaterThan(3)
+    for (const { action } of seen.claims)
+      expect(action).toEqual({ type: 'claimCustomerGame', gameId: 'sausage-catch', score: good.minScore })
   })
 
   it('is deterministic: the same seed claims at the same moments', () => {
