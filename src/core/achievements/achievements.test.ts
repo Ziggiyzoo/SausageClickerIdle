@@ -8,6 +8,7 @@ import type { GameConfig } from '../config/index.ts'
 import { createCore } from '../index.ts'
 import type { Core, GameEvent, GameState } from '../index.ts'
 import { restoreRng } from '../rng/index.ts'
+import { claimThrough } from '../state/claim-by-band.testing.ts'
 import { deepFreeze } from '../state/freeze.ts'
 
 type Achievement = GameConfig['achievements'][number]
@@ -314,7 +315,7 @@ describe('AC5: the counters', () => {
     const bought = core.apply(deepFreeze({ ...clicked, cash: fromNumber(1000) }), { type: 'buy', item: 'bun-tray' })
     expect(toNumber(bought.cashEarned)).toBe(toNumber(clicked.cashEarned))
     const away = core.settleOffline(clicked, 3600).state
-    const claimed = core.apply(away, { type: 'claimWelcomeBack', band: 'perfect' })
+    const claimed = claimThrough(core, away, 'welcomeBack', 'perfect').state
     expect(toNumber(claimed.cashEarned) - toNumber(away.cashEarned)).toBeCloseTo(
       toNumber(away.welcomeBack!.summary.cashEarned) * core.config.balance.MINIGAME_REWARD_CAP,
       6,

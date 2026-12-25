@@ -101,19 +101,23 @@ describe('an older record and an absence that earned no Cash', () => {
   })
 })
 
+const GAME = 'sausage-catch'
+
 describe('claiming through dispatch (AC 2, 4)', () => {
   it('pays the bonus, marks the offer claimed and starts the cooldown, once', () => {
     const { runtime, wake } = setup()
     wake(600)
     const before = state(runtime)
-    runtime.dispatch({ type: 'claimWelcomeBack', band: 'ok' })
+    runtime.dispatch({ type: 'startOfflineGame', route: 'welcomeBack', gameId: GAME })
+    runtime.dispatch({ type: 'claimOfflineGame', gameId: GAME, score: 25 })
     const after = state(runtime)
     const earned = toNumber(before.welcomeBack!.summary.cashEarned)
     expect(toNumber(after.cash) - toNumber(before.cash)).toBeCloseTo(earned * MINIGAME_REWARD_CAP * 0.6, 4)
     expect(after.welcomeBack!.claimed).toBe(true)
     expect(after.minigameReadyAt).toBeCloseTo(after.time + MINIGAME_COOLDOWN, 6)
     const cash = after.cash
-    runtime.dispatch({ type: 'claimWelcomeBack', band: 'perfect' })
+    runtime.dispatch({ type: 'startOfflineGame', route: 'welcomeBack', gameId: GAME })
+    runtime.dispatch({ type: 'claimOfflineGame', gameId: GAME, score: 75 })
     expect(state(runtime).cash).toBe(cash)
   })
 })

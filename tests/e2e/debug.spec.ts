@@ -15,7 +15,6 @@ test('a debug build shows the strip and the panel with its controls named', asyn
   await expect(panel).toBeVisible()
   await expect(panel.getByRole('button', { name: 'Skip', exact: true })).toBeEnabled()
   await expect(panel.getByRole('button', { name: 'Grant' })).toBeEnabled()
-  await expect(panel.getByRole('button', { name: 'Claim' })).toBeEnabled()
   await expect(panel.getByRole('button', { name: 'Set level' })).toBeEnabled()
   // The sentinel is what scripts/check-release-bundle.mjs looks for: prove a debug build emits it,
   // or that check could pass for the wrong reason.
@@ -85,60 +84,6 @@ test('an offline skip past the cap says what the cap credited, not that the whol
   await expect(page.getByRole('status')).toContainText('Skipped 100000 seconds offline; the cap credited')
 })
 
-test('the welcome-back x2 is claimed with a band the panel supplies, once, and a second claim says why not', async ({
-  page,
-}) => {
-  await page.goto('/')
-  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
-  await page.getByRole('button', { name: 'Claim' }).click()
-  await expect(page.getByRole('status')).toHaveText('Not done: Cannot claim: no welcome-back offer is pending')
-  expect((await probe(page)).debugUsed).toBe(false)
-  await page.getByLabel('Item').selectOption({ label: 'Bun Tray' })
-  await page.getByLabel('Level').fill('10')
-  await page.getByRole('button', { name: 'Set level' }).click()
-  await expect(page.getByRole('status')).toHaveText('Set Bun Tray to level 10.')
-  await page.getByRole('radio', { name: 'Offline' }).check()
-  const beforeSkip = await probe(page)
-  await page.getByLabel('Seconds').fill('3600')
-  await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('Skipped 3600 seconds offline.')
-  const before = await probe(page)
-  await page.getByLabel('Band').selectOption('perfect')
-  await page.getByRole('button', { name: 'Claim' }).click()
-  await expect(page.getByRole('status')).toHaveText('Claimed the welcome-back x2 with the perfect band.')
-  // The skip's Cash is the offer's cashEarned; the perfect band pays MINIGAME_REWARD_CAP (0.8) of it. A lower band
-  // would pay 0.32 to 0.64, so the ratio tells the bands apart; the margin covers live income between probes.
-  const earned = before.cash - beforeSkip.cash
-  const ratio = ((await probe(page)).cash - before.cash) / earned
-  expect(ratio).toBeGreaterThan(0.76)
-  expect(ratio).toBeLessThan(0.84)
-  await page.getByRole('button', { name: 'Claim' }).click()
-  await expect(page.getByRole('status')).toContainText('already claimed')
-})
-
-test('the before-you-go boost is claimed with a panel band, once, and the next absence uses it and clears it', async ({
-  page,
-}) => {
-  await page.goto('/')
-  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
-  await expect(page.getByRole('button', { name: 'Boost' })).toHaveAccessibleDescription(/next absence/)
-  await expect(page.getByRole('button', { name: 'Claim', exact: true })).toHaveAccessibleDescription(/welcome-back x2/)
-  await page.getByLabel('Band').selectOption('perfect')
-  await page.getByRole('button', { name: 'Boost' }).click()
-  await expect(page.getByRole('status')).toHaveText('Claimed the before-you-go boost with the perfect band.')
-  expect((await probe(page)).debugUsed).toBe(true)
-  await page.getByRole('button', { name: 'Boost' }).click()
-  await expect(page.getByRole('status')).toContainText(
-    'Not done: Cannot claim: a before-you-go boost is already waiting',
-  )
-  await page.getByRole('radio', { name: 'Offline' }).check()
-  await page.getByLabel('Seconds').fill('100000')
-  await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('Skipped 100000 seconds offline; the cap credited 40320 seconds.')
-  await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('Skipped 100000 seconds offline; the cap credited 28800 seconds.')
-})
-
 test('a refused action says what is wrong and changes nothing', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
@@ -206,9 +151,6 @@ test('the panel works by keyboard alone', async ({ page }) => {
     'Item',
     'Level',
     'Set level',
-    'Band',
-    'Claim',
-    'Boost',
     'Reset highWater',
   ]) {
     await page.keyboard.press('Tab')

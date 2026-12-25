@@ -1,0 +1,326 @@
+// Story 9.6: the welcome-back and before-you-go offers play Sausage Catch. The controller turns the runtime's state into what the
+// offers component shows and announces, asks the core to open a session, opens the host in claim mode with that session's seed,
+// and hands the finished score to the core, never a band. WCAG 2.2.1 (no timer), 2.4.3 (focus), 4.1.3 (polite announcements).
+import { describe, expect, it, vi } from 'vitest'
+import { fromNumber, toNumber } from '../core/big/index.ts'
+import type { Action, GameState } from '../core/index.ts'
+import type { RegistryEntry } from '../minigames/registry.ts'
+import type { Snapshot } from '../runtime/store.ts'
+import type { MiniGameController, OpenOptions } from './minigame-controller.ts'
+import { createOfflineOffersController } from './offline-offers-controller.ts'
+
+type Patch = Partial<
+  Pick<GameState, 'welcomeBack' | 'beforeYouGo' | 'offlineSession' | 'customer' | 'time' | 'minigameReadyAt'>
+>
+const summary = (cash: number, extra: Record<string, unknown> = {}) => ({
+  awaySeconds: 8 * 3600,
+  creditedSeconds: 8 * 3600,
+  cashEarned: fromNumber(cash),
+  capped: false,
+  ...extra,
+})
+const offer = (cash = 5000, claimed = false, bonus: number | null = null, extra: Record<string, unknown> = {}) => ({
+  summary: summary(cash, extra),
+  claimed,
+  bonus: bonus === null ? null : fromNumber(bonus),
+})
+const snapshot = (patch: Patch): Snapshot => ({
+  state: {
+    welcomeBack: null,
+    beforeYouGo: null,
+    offlineSession: null,
+    customer: null,
+    time: 100,
+    minigameReadyAt: 0,
+    ...patch,
+  } as unknown as GameState,
+  derived: {} as Snapshot['derived'],
+})
+const ENTRY = { name: 'Sausage Catch', game: { id: 'sausage-catch' } } as unknown as RegistryEntry
+const SESSION = { route: 'welcomeBack', gameId: 'sausage-catch', seed: 4242 } as const
+const BALANCE = {
+  OFFLINE_CAP_HOURS: 8,
+  OFFLINE_RATE: 0.5,
+  BEFORE_YOU_GO_CAP_HOURS: 4,
+  BEFORE_YOU_GO_RATE: 0.25,
+  MINIGAME_REWARD_CAP: 0.8,
+}
+
+const setup = (first: Patch = { welcomeBack: offer() }) => {
+  let current = snapshot(first)
+  const listeners = new Set<() => void>()
+  const store = {
+    getSnapshot: () => current,
+    subscribe: (l: () => void) => {
+      listeners.add(l)
+      return () => void listeners.delete(l)
+    },
+  }
+  const set = (patch: Patch) => {
+    current = snapshot({ ...current.state, ...patch } as Patch)
+    for (const l of [...listeners]) l()
+  }
+  // What the runtime does with an action, as far as the controller can tell: a test says what the next dispatch leaves behind.
+  const next: { patch: Patch | null } = { patch: null }
+  const dispatch = vi.fn<(action: Action) => void>((_action) => {
+    if (next.patch !== null) set(next.patch)
+  })
+  const redraw = vi.fn()
+  const focusRegion = vi.fn()
+  const openListeners = new Set<(open: boolean) => void>()
+  let isOpen = false
+  const options: { current: OpenOptions | null } = { current: null }
+  const miniGame = {
+    isOpen: () => isOpen,
+    open: vi.fn((_entry: RegistryEntry, opts: OpenOptions) => {
+      isOpen = true
+      options.current = opts
+      for (const l of [...openListeners]) l(true)
+    }),
+    close: vi.fn(() => {
+      if (!isOpen) return
+      isOpen = false
+      for (const l of [...openListeners]) l(false)
+      options.current?.returnFocus?.()
+    }),
+    onOpenChange: (l: (open: boolean) => void) => {
+      openListeners.add(l)
+      return () => void openListeners.delete(l)
+    },
+  }
+  const controller = createOfflineOffersController({
+    store,
+    dispatch,
+    redraw,
+    focusRegion,
+    balance: BALANCE,
+    topFraction: 1,
+    miniGame: miniGame as unknown as Pick<MiniGameController, 'isOpen' | 'open' | 'close' | 'onOpenChange'>,
+    game: ENTRY,
+    formatCash: (cash) => String(toNumber(cash)),
+    bandOf: (_gameId, score) => (score >= 16 ? 'good' : 'bad'),
+  })
+  return { controller, dispatch, redraw, focusRegion, set, next, miniGame, options, current: () => current.state }
+}
+const actions = (dispatch: { mock: { calls: unknown[][] } }) => dispatch.mock.calls.map((c) => c[0])
+
+describe('the welcome-back offer (Story 9.6, AC 1)', () => {
+  it('says what was earned and what Sausage Catch can add, with a native button to play', () => {
+    const { controller } = setup()
+    expect(controller.props().welcomeBack).toMatchObject({
+      text: 'Welcome back. You were away 8 hours and earned 5000 Cash. Play Sausage Catch to claim up to 4000 more.',
+      label: 'Play Sausage Catch to claim the welcome-back bonus',
+      canPlay: true,
+    })
+  })
+
+  it('says how much counted when the absence was capped', () => {
+    const { controller } = setup({ welcomeBack: offer(5000, false, null, { awaySeconds: 20 * 3600, capped: true }) })
+    expect(controller.props().welcomeBack!.text).toContain('You were away 20 hours')
+    expect(controller.props().welcomeBack!.text).toContain('Only the first 8 hours counted.')
+  })
+
+  it('shows nothing when there is no offer', () => {
+    expect(setup({ welcomeBack: null }).controller.props().welcomeBack).toBeNull()
+  })
+
+  it('shows what was claimed, with no button, once the offer is taken', () => {
+    const { controller } = setup({ welcomeBack: offer(5000, true, 3200) })
+    expect(controller.props().welcomeBack).toMatchObject({
+      text: 'Welcome back. You were away 8 hours and earned 5000 Cash. You claimed 3200 more with Sausage Catch.',
+      canPlay: false,
+    })
+  })
+
+  it('says there is nothing to claim for an offer that earned no Cash, and offers no game (owner decision OD10)', () => {
+    const { controller } = setup({ welcomeBack: offer(0) })
+    expect(controller.props().welcomeBack).toMatchObject({
+      text: 'Welcome back. You were away 8 hours, but earned no Cash, so there is nothing to claim.',
+      canPlay: false,
+    })
+  })
+
+  it('asks the core to open a session, then opens the host in claim mode with the session seed and a way back for focus', () => {
+    const { controller, dispatch, next, miniGame, options, focusRegion } = setup()
+    next.patch = { offlineSession: SESSION }
+    controller.props().welcomeBack!.onPlay()
+    expect(actions(dispatch)).toEqual([{ type: 'startOfflineGame', route: 'welcomeBack', gameId: 'sausage-catch' }])
+    expect(miniGame.open).toHaveBeenCalledTimes(1)
+    expect(miniGame.open.mock.calls[0]![0]).toBe(ENTRY)
+    expect(options.current).toMatchObject({ seed: 4242, rewards: 'claim' })
+    options.current!.returnFocus!()
+    expect(focusRegion).toHaveBeenCalled()
+  })
+
+  it('hands the finished score to the core as a game and a score, never a band, and announces what was paid', () => {
+    const { controller, dispatch, next, options, miniGame, current } = setup()
+    next.patch = { offlineSession: SESSION }
+    controller.props().welcomeBack!.onPlay()
+    next.patch = { offlineSession: null, welcomeBack: offer(5000, true, 3200), minigameReadyAt: 280 }
+    ;(options.current as { onClaim: (c: { gameId: string; score: number }) => void }).onClaim({
+      gameId: 'sausage-catch',
+      score: 18,
+    })
+    expect(actions(dispatch).at(-1)).toEqual({ type: 'claimOfflineGame', gameId: 'sausage-catch', score: 18 })
+    expect(Object.keys(actions(dispatch).at(-1) as object)).not.toContain('band')
+    // The host closes after the handler; the session is already gone, so nothing more is dispatched.
+    miniGame.close()
+    expect(dispatch).toHaveBeenCalledTimes(2)
+    expect(controller.props().announcement).toBe(
+      'Sausage Catch (good, score 18): you claimed 3200 more Cash from your welcome-back.',
+    )
+    expect(current().welcomeBack!.claimed).toBe(true)
+  })
+})
+
+describe('the refusals of the welcome-back route, by what the core left behind (Story 9.6)', () => {
+  const refused = (patch: Patch) => {
+    const harness = setup()
+    harness.next.patch = patch
+    harness.controller.props().welcomeBack!.onPlay()
+    return harness
+  }
+
+  it.each<[string, Patch, string]>([
+    ['the cooldown', { minigameReadyAt: 137.2 }, 'Sausage Catch is resting. Try again in 38 seconds.'],
+    ['one second left', { minigameReadyAt: 100.4 }, 'Sausage Catch is resting. Try again in 1 second.'],
+    ['a claimed offer', { welcomeBack: offer(5000, true, 100) }, 'The welcome-back bonus is already claimed.'],
+    ['an empty offer', { welcomeBack: offer(0) }, 'Your welcome-back earned no Cash, so there is nothing to claim.'],
+    ['no offer', { welcomeBack: null }, 'There is no welcome-back offer to claim.'],
+    [
+      'a customer game',
+      {
+        customer: {
+          type: 'food-critic',
+          arrivedAt: 1,
+          leavesAt: 9,
+          session: { gameId: 'x', seed: 1, remaining: 3 },
+        } as never,
+      },
+      'Finish the customer’s game first.',
+    ],
+  ])('announces %s and opens no game', (_name, patch, text) => {
+    const { controller, miniGame, dispatch } = refused(patch)
+    expect(controller.props().announcement).toBe(text)
+    expect(miniGame.open).not.toHaveBeenCalled()
+    expect(actions(dispatch)).toHaveLength(1)
+  })
+})
+
+describe('the before-you-go offer (Story 9.6, AC 2)', () => {
+  it('is always on offer when no boost waits, with the best it can earn against the plain rate', () => {
+    const { controller } = setup({ welcomeBack: null })
+    expect(controller.props().beforeYouGo).toMatchObject({
+      text: 'Before you go: play Sausage Catch to lift what you earn while you are away, by your score. At best you earn 70% of your income for up to 11.2 hours, instead of 50% for 8.',
+      label: 'Play Sausage Catch for a before-you-go boost',
+      canPlay: true,
+    })
+  })
+
+  it('says a boost is waiting, from its band, and offers no second one', () => {
+    const { controller } = setup({ welcomeBack: null, beforeYouGo: { band: 'good', fraction: 0.8 } })
+    expect(controller.props().beforeYouGo).toMatchObject({
+      text: 'Your before-you-go boost is waiting for your next absence: 66% of your income for up to 10.56 hours.',
+      canPlay: false,
+    })
+  })
+
+  it('opens the session on the boost route, and claims with a score', () => {
+    const { controller, dispatch, next, options, miniGame } = setup({ welcomeBack: null })
+    next.patch = { offlineSession: { ...SESSION, route: 'beforeYouGo' } }
+    controller.props().beforeYouGo.onPlay()
+    expect(actions(dispatch)).toEqual([{ type: 'startOfflineGame', route: 'beforeYouGo', gameId: 'sausage-catch' }])
+    next.patch = { offlineSession: null, beforeYouGo: { band: 'good', fraction: 0.8 }, minigameReadyAt: 280 }
+    ;(options.current as { onClaim: (c: { gameId: string; score: number }) => void }).onClaim({
+      gameId: 'sausage-catch',
+      score: 20,
+    })
+    expect(actions(dispatch).at(-1)).toEqual({ type: 'claimOfflineGame', gameId: 'sausage-catch', score: 20 })
+    miniGame.close()
+    expect(controller.props().announcement).toBe(
+      'Sausage Catch (good, score 20): your next absence will earn 66% of your income for up to 10.56 hours.',
+    )
+  })
+
+  it.each<[string, Patch, string]>([
+    ['the cooldown', { minigameReadyAt: 160 }, 'Sausage Catch is resting. Try again in 60 seconds.'],
+    [
+      'a boost already waiting',
+      { beforeYouGo: { band: 'ok', fraction: 0.6 } },
+      'A before-you-go boost is already waiting for your next absence.',
+    ],
+  ])('announces %s and opens no game', (_name, patch, text) => {
+    const { controller, next, miniGame } = setup({ welcomeBack: null })
+    next.patch = patch
+    controller.props().beforeYouGo.onPlay()
+    expect(controller.props().announcement).toBe(text)
+    expect(miniGame.open).not.toHaveBeenCalled()
+  })
+})
+
+describe('closing, and the game being taken away (Story 9.6)', () => {
+  it('closing unfinished ends the session, pays nothing and says so, and the offer is still there', () => {
+    const { controller, dispatch, next, miniGame, set } = setup()
+    next.patch = { offlineSession: SESSION }
+    controller.props().welcomeBack!.onPlay()
+    next.patch = null
+    // The core still holds the session when the host closes.
+    miniGame.close()
+    expect(actions(dispatch).at(-1)).toEqual({ type: 'endOfflineGame' })
+    set({ offlineSession: null })
+    expect(controller.props().announcement).toBe('Sausage Catch closed. Nothing was paid.')
+    expect(controller.props().welcomeBack!.canPlay).toBe(true)
+  })
+
+  it('hides the buttons while the game is open, so nothing is pressed under it', () => {
+    const { controller, next } = setup()
+    expect(controller.props().playing).toBe(false)
+    next.patch = { offlineSession: SESSION }
+    controller.props().welcomeBack!.onPlay()
+    expect(controller.props().playing).toBe(true)
+  })
+
+  it('closes the host unpaid, and says why, when the session is taken away (a settle while it was open)', () => {
+    const { controller, next, miniGame, set } = setup()
+    next.patch = { offlineSession: SESSION }
+    controller.props().welcomeBack!.onPlay()
+    set({ offlineSession: null, welcomeBack: offer(9000) })
+    expect(miniGame.close).toHaveBeenCalled()
+    expect(controller.props().announcement).toBe(
+      'Your offer changed while the game was open. Sausage Catch closed and nothing was paid.',
+    )
+  })
+
+  it('announces a claim the core refused (the cooldown started meanwhile) and leaves the offer to try again', () => {
+    const { controller, next, options, miniGame, set } = setup()
+    next.patch = { offlineSession: SESSION }
+    controller.props().welcomeBack!.onPlay()
+    next.patch = { minigameReadyAt: 130 }
+    ;(options.current as { onClaim: (c: { gameId: string; score: number }) => void }).onClaim({
+      gameId: 'sausage-catch',
+      score: 30,
+    })
+    miniGame.close()
+    set({ offlineSession: null })
+    expect(controller.props().announcement).toBe('Sausage Catch is resting. Try again in 30 seconds. Nothing was paid.')
+  })
+
+  it('ends the core session and rethrows when the host will not open, so the offer is not left held', () => {
+    const { controller, dispatch, next, miniGame } = setup()
+    miniGame.open.mockImplementationOnce(() => {
+      throw new Error('a mini-game session is already open')
+    })
+    next.patch = { offlineSession: SESSION }
+    expect(() => controller.props().welcomeBack!.onPlay()).toThrow(/already open/)
+    expect(actions(dispatch).at(-1)).toEqual({ type: 'endOfflineGame' })
+    expect(controller.props().announcement).toBe('Sausage Catch could not open. Nothing was paid.')
+  })
+
+  it('ignores a session that is not its own: the customer’s game opening and closing says nothing here', () => {
+    const { controller, dispatch, miniGame } = setup()
+    miniGame.open(ENTRY, { seed: 1, rewards: 'claim', onClaim: () => {} })
+    miniGame.close()
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(controller.props().announcement).toBe('')
+  })
+})

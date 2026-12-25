@@ -3,7 +3,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { toNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
-import type { GameState } from '../core/index.ts'
+import type { Action, GameState, Rng } from '../core/index.ts'
+import { claimThrough } from '../core/state/claim-by-band.testing.ts'
 import { config } from '../data/index.ts'
 import { PROFILES, withoutBand } from './profiles.ts'
 import type { Profile } from './profiles.ts'
@@ -32,15 +33,16 @@ describe('the harness boost', () => {
     expect(run.finalState.beforeYouGo!.band).toBe('good')
   })
 
-  // Disclosed in Story 9.5 (review finding 3): the shared cooldown is still running when the shipped active run ends, so its
-  // end-of-run claim is refused. Story 9.6 decides how a customer's game and an offline claim share the cooldown. When it
-  // does, this test is the one to change.
-  it('makes no end-of-run claim through the shipped active profile over a full run (cooldown still running)', () => {
+  // Story 9.5 disclosed that the cooldown a customer's bigger reward started was still running when the run ended, so this claim
+  // was refused. Story 9.6 settles it: a bot that will leave at a known time (the end of its window) takes a customer's free
+  // reward instead of the bigger one when the bigger one's cooldown would still be running then, as a player who means to
+  // leave with the boost would.
+  it('claims through the shipped active profile over a full run, because it holds the last bigger reward back (Story 9.6)', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const run = runOne(core, PROFILES.active!, seed)
       expect(run.fault, `seed ${seed}`).toBeNull()
-      expect(run.beforeYouGoClaims, `seed ${seed}`).toBe(0)
-      expect(run.finalState.minigameReadyAt, `seed ${seed}`).toBeGreaterThan(run.finalState.time)
+      expect(run.beforeYouGoClaims, `seed ${seed}`).toBe(1)
+      expect(run.finalState.minigameReadyAt, `seed ${seed}`).toBe(run.finalState.time + MINIGAME_COOLDOWN)
     }
   }, 60_000)
 
@@ -67,21 +69,25 @@ describe('the harness boost', () => {
     )
   })
 
-  it('claims with the profile band, not any other', () => {
-    const applied: unknown[] = []
+  it("opens a session and claims with the profile band's lowest score, never a band (Story 9.6)", () => {
+    const seen: Action[] = []
     const spied = {
       ...core,
-      applyResult: (state: GameState, action: Parameters<typeof core.applyResult>[1]) => {
-        if (action.type === 'claimBeforeYouGo') applied.push(action.band)
-        return core.applyResult(state, action)
+      applyResult: (state: GameState, action: Action, rng?: Rng) => {
+        if (action.type.endsWith('OfflineGame')) seen.push(action)
+        return core.applyResult(state, action, rng)
       },
     } as typeof core
     runOne(spied, leaving, 1, { endTime: 120 })
-    expect(applied).toEqual(['perfect'])
+    const perfect = config.minigames[0]!.bands.find((b) => b.id === 'perfect')!
+    expect(seen).toEqual([
+      { type: 'startOfflineGame', route: 'beforeYouGo', gameId: 'sausage-catch' },
+      { type: 'claimOfflineGame', gameId: 'sausage-catch', score: perfect.minScore },
+    ])
   })
 
   it('does not claim a boost that is already waiting', () => {
-    const start = core.apply(core.initialState(1), { type: 'claimBeforeYouGo', band: 'ok' })
+    const start = claimThrough(core, core.initialState(1), 'beforeYouGo', 'ok').state
     const run = runOne(core, leaving, 1, { start, endTime: 300 })
     expect(run.beforeYouGoClaims).toBe(0)
     expect(run.finalState.beforeYouGo!.band).toBe('ok')
@@ -108,7 +114,7 @@ describe('the harness boost', () => {
     const throwing = {
       ...core,
       applyResult: (state: GameState, action: Parameters<typeof core.applyResult>[1]) => {
-        if (action.type === 'claimBeforeYouGo') throw new Error('claim blew up')
+        if (action.type === 'claimOfflineGame') throw new Error('claim blew up')
         return core.applyResult(state, action)
       },
     } as typeof core

@@ -114,17 +114,44 @@ describe('the harness takes the bigger reward (Story 9.5, AC 7)', () => {
   })
 })
 
-describe('the profiles with an absence (Story 9.5, owner to confirm)', () => {
-  it.each(['mixed', 'longAbsence'])(
-    '%s takes free rewards only, so the shared cooldown stays for its offline claims',
-    (name) => {
-      const { counted, seen } = counting(core)
-      runOne(counted, PROFILES[name]!, 1, { endTime: 2500 })
-      expect(seen.starts, name).toBe(0)
-      expect(seen.claims, name).toHaveLength(0)
-      expect(seen.frees, name).toBeGreaterThan(0)
-    },
-  )
+// Story 9.6 (owner to confirm): the customer route and the offline claims share one cooldown. A bot that is about to leave
+// takes a customer's free reward when the bigger one's cooldown would still be running as it goes, so its before-you-go claim
+// is not refused; once it is back, or when the departure is far off, it takes the bigger reward as `active` does.
+describe('the profiles with an absence (Story 9.6)', () => {
+  const { MINIGAME_COOLDOWN } = config.balance
+  const SESSION = PROFILES.mixed!.absence!.sessionSeconds
+
+  it('mixed takes the bigger reward only when its cooldown is over before the next absence, and the free one otherwise', () => {
+    const { counted, seen } = counting(core)
+    runOne(counted, PROFILES.mixed!, 1, { endTime: 1100 })
+    expect(seen.claims.length).toBeGreaterThan(2)
+    expect(seen.frees).toBeGreaterThan(0)
+    for (const { at } of seen.claims) expect(at + MINIGAME_COOLDOWN).toBeLessThanOrEqual(SESSION + 1e-6)
+  })
+
+  it('mixed makes every before-you-go claim and every welcome-back claim while taking bigger customer rewards', () => {
+    const { counted, seen } = counting(core)
+    const result = runOne(counted, PROFILES.mixed!, 1)
+    expect(seen.claims.length).toBeGreaterThan(5)
+    const absences = result.offline!.absences.length
+    expect(absences).toBeGreaterThanOrEqual(2)
+    expect(result.welcomeBackClaims).toBe(absences)
+    expect(result.beforeYouGoClaims).toBeGreaterThanOrEqual(absences)
+    expect(result.offline!.absences.every((a) => a.boostBand === 'good')).toBe(true)
+  })
+
+  it('longAbsence leaves at a win it cannot foresee, so it takes free rewards until it has left, and bigger ones after', () => {
+    const { counted, seen } = counting(core)
+    const result = runOne(counted, PROFILES.longAbsence!, 1)
+    expect(result.offline!.absences).toHaveLength(1)
+    expect(result.beforeYouGoClaims).toBe(1)
+    expect(result.welcomeBackClaims).toBe(1)
+    const left = result.offline!.absences[0]!.leftAtSec
+    expect(seen.frees).toBeGreaterThan(0)
+    expect(seen.claims.length).toBeGreaterThan(0)
+    // The wall clock includes the time away, so a bigger reward before the departure would be dated before `left`.
+    for (const { at } of seen.claims) expect(at).toBeGreaterThan(left - 1e-6)
+  })
 })
 
 describe('a claim the core refuses (review finding B11)', () => {
