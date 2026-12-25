@@ -66,6 +66,7 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     beforeYouGo: null,
     activeEvent: null,
     customer: null,
+    offlineSession: null,
     customerBoost: null,
     boundaries: [],
     rng: createRng(seed).snapshot(),

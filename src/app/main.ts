@@ -9,7 +9,10 @@ import '../ui/app.css'
 import { bootGame } from './boot.ts'
 import type { BootReady } from './boot.ts'
 import { createCustomerController } from './customer-controller.ts'
+import { createOfflineOffersController, offerFigures } from './offline-offers-controller.ts'
 import { createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
+import { format } from '../ui/format/index.ts'
+import type { NumberFormat } from '../ui/format/index.ts'
 import { createMiniGameController } from './minigame-controller.ts'
 import type { FocusTarget } from './minigame-controller.ts'
 import { createProblems } from './problems.ts'
@@ -38,6 +41,9 @@ let stopWatchingBulkBuy = () => {}
 // The customer's visit, once a game runs (Story 9.1), and the time scale Relaxed timing sets: 1 until the settings store exists.
 let customer: ReturnType<typeof createCustomerController> | undefined
 let timeScale = () => 1
+// The welcome-back and before-you-go offers (Story 9.6), once a game runs, and the player's number format for them.
+let offlineOffers: ReturnType<typeof createOfflineOffersController> | undefined
+let numberFormat: () => NumberFormat = () => 'named'
 let miniGame: ReturnType<typeof createMiniGameController> | undefined
 let characterKeys = () => true
 
@@ -47,6 +53,7 @@ const show = createRenderGuard({
   reducedMotion: () => reducedSetting() || motionQuery?.matches === true,
   settingsProps: () => (settings === undefined ? {} : { settings: settings.props() }),
   customerProps: () => (customer === undefined ? {} : { customer: customer.props() }),
+  offlineOffersProps: () => (offlineOffers === undefined ? {} : { offlineOffers: offlineOffers.props() }),
   miniGameProps: () => {
     const props = miniGame?.props()
     return props === null || props === undefined ? {} : { miniGame: props }
@@ -130,6 +137,9 @@ function mount(game: BootReady) {
           boost: state.customerBoost,
           nextCustomerAt: state.boundaries.find((b) => b.kind === 'customerSpawn')?.at ?? null,
           minigameReadyAt: state.minigameReadyAt,
+          welcomeBack: state.welcomeBack === null ? null : { claimed: state.welcomeBack.claimed },
+          beforeYouGo: state.beforeYouGo === null ? null : state.beforeYouGo.band,
+          offlineHeld: state.offlineSession !== null,
         }
       },
     })
@@ -171,6 +181,20 @@ function mount(game: BootReady) {
     miniGame,
     game: miniGames.get(SAUSAGE_CATCH_ID)!,
     reward: (type, gameId, score) => core.customerReward(type, gameId, score),
+  })
+
+  // The welcome-back and before-you-go offers play the same game as a customer's bigger reward. Their wording quotes the
+  // balance config, so a line cannot drift from what the core pays.
+  offlineOffers = createOfflineOffersController({
+    store: runtime,
+    dispatch: (action) => runtime.dispatch(action),
+    redraw: () => redraw(),
+    focusRegion: () => document.querySelector<HTMLElement>('section[aria-label="Offline offers"]')?.focus(),
+    ...offerFigures(core.config.balance, config.minigames, SAUSAGE_CATCH_ID),
+    miniGame,
+    game: miniGames.get(SAUSAGE_CATCH_ID)!,
+    formatCash: (cash) => format(cash, { numberFormat: numberFormat() }),
+    bandOf: (gameId, score) => core.bands.resolveBand(gameId, score),
   })
 
   // The Buy amount control appears the moment bulk-buy unlocks, not at the next change of a setting (Story 8.5).
@@ -237,7 +261,6 @@ function mount(game: BootReady) {
   if (__DEBUG__ && runtime.debugHooks) {
     const hooks = runtime.debugHooks
     const items = [{ id: GRILL_MASTER_ID, name: 'Grill Master' }, ...config.items.map(({ id, name }) => ({ id, name }))]
-    const bands = config.minigames[0]!.bands.map((b) => b.id)
     const host = miniGame
     // The test game is only ever imported here, so a release build carries none (scripts/check-release-bundle.mjs).
     const gameFor = (which: 'test' | typeof SAUSAGE_CATCH_ID) =>
@@ -273,7 +296,7 @@ function mount(game: BootReady) {
       },
     }
     import('../debug/index.ts')
-      .then(({ mountDebugPanel }) => mountDebugPanel({ hooks, store: runtime, items, bands, miniGame: miniGameCheck }))
+      .then(({ mountDebugPanel }) => mountDebugPanel({ hooks, store: runtime, items, miniGame: miniGameCheck }))
       .catch((error: unknown) => {
         console.error(error)
         // A dev who sees no panel would otherwise not know why.
@@ -318,6 +341,7 @@ readSettings(platform.storage)
       reportError,
     })
     reducedSetting = () => store.get().reducedMotion
+    numberFormat = () => store.get().numberFormat
     timeScale = () => store.timeScale()
     characterKeys = () => store.get().keyboardShortcuts
     settings = createSettingsController({ store, bulkBuyUnlocked: () => bulkBuy(), redraw: () => redraw() })

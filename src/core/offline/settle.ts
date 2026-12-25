@@ -118,7 +118,12 @@ export const createSettle = (
     // earned nothing makes none: a claim would pay 0 and still burn the shared cooldown.
     const welcomed =
       offersWelcomeBack(credited) && gt(cashEarned, ZERO)
-        ? deepFreeze({ ...settled, welcomeBack: { summary, claimed: false, bonus: null } })
+        ? deepFreeze({
+            ...settled,
+            welcomeBack: { summary, claimed: false, bonus: null },
+            // A game open for the old offer would pay on the new one: it closes. A boost game needs nothing that was replaced.
+            offlineSession: settled.offlineSession?.route === 'welcomeBack' ? null : settled.offlineSession,
+          })
         : settled
     return { state: after(welcomed, ctx, awaySeconds), summary }
   }

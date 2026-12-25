@@ -3,6 +3,7 @@ import { ZERO, add, eq, fromNumber, gt, mul, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { createCore } from '../index.ts'
 import type { GameState } from '../index.ts'
+import { claimThrough } from '../state/claim-by-band.testing.ts'
 import { deepFreeze } from '../state/freeze.ts'
 import { serializeState } from '../state/state.ts'
 
@@ -15,8 +16,7 @@ const playing = (patch: Partial<GameState> = {}): GameState => {
   return deepFreeze({ ...s, time: 400, owned: { 'bun-tray': 50 }, revision: s.revision + 1, ...patch })
 }
 const returned = (patch: Partial<GameState> = {}): GameState => core.settleOffline(playing(patch), 3600).state
-const claim = (state: GameState, band: unknown) =>
-  core.applyResult(state, { type: 'claimWelcomeBack', band: band as never })
+const claim = (state: GameState, band: string) => claimThrough(core, state, 'welcomeBack', band)
 
 describe('the pending welcome-back record (Story 6.3)', () => {
   it('starts with none, and a cooldown that has passed', () => {
@@ -104,7 +104,7 @@ describe('the pending welcome-back record (Story 6.3)', () => {
   })
 })
 
-describe('apply claimWelcomeBack', () => {
+describe('claiming the welcome-back x2 through a session (Story 9.6)', () => {
   it('pays cashEarned * MINIGAME_REWARD_CAP * bandFraction, marks the offer claimed and starts the cooldown', () => {
     const before = returned()
     const { state, result } = claim(before, 'good')
@@ -170,30 +170,11 @@ describe('apply claimWelcomeBack', () => {
     expect(eq(after.sharesEarned, before.sharesEarned)).toBe(true)
   })
 
-  it('says unknown, not noOffer, for a bad band when there is no offer', () => {
-    expect(claim(playing(), 'great').result).toBe('unknown')
-  })
-
   it('rejects a claim with no offer', () => {
     const s = playing()
     const r = claim(s, 'good')
     expect(r.result).toBe('noOffer')
     expect(r.state).toBe(s)
-  })
-
-  it.each(['great', '', 'toString', '__proto__', 3, null, undefined, { id: 'bad' }])(
-    'rejects the band %j as unknown with the state unchanged (ASVS 2.2.1)',
-    (band) => {
-      const s = returned()
-      const r = claim(s, band)
-      expect(r.result).toBe('unknown')
-      expect(r.state).toBe(s)
-    },
-  )
-
-  it('takes the band only from the action, so a claim is deterministic', () => {
-    const s = returned()
-    expect(claim(s, 'ok').state).toEqual(claim(s, 'ok').state)
   })
 })
 

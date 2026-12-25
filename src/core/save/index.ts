@@ -167,6 +167,7 @@ export const createSave = (
           welcomeBack: null,
           activeEvent: null,
           customer: null,
+          offlineSession: null,
           customerBoost: null,
           attention: false,
           outbox: [],

@@ -295,7 +295,7 @@ describe('debug hooks that settle before they change', () => {
     expect(runtime.getSnapshot().state.pending).toBe(0)
   })
 
-  it('finishes pending time before a claim', () => {
+  it('finishes pending time before a session opens', () => {
     const { overrides, arm } = pendingCore()
     const { runtime, frame } = setup(overrides)
     runtime.debugHooks!.skip(3600, 'offline')
@@ -303,23 +303,18 @@ describe('debug hooks that settle before they change', () => {
     frame(TICK_MS)
     arm(false)
     expect(runtime.getSnapshot().state.pending).toBeGreaterThan(0)
-    runtime.debugHooks!.claimWelcomeBack('good')
+    runtime.dispatch({ type: 'startOfflineGame', route: 'welcomeBack', gameId: 'sausage-catch' })
     expect(runtime.getSnapshot().state.pending).toBe(0)
   })
 
-  it('credits an open gap before a claim', () => {
+  it('credits an open gap before a session opens', () => {
     const { overrides, dts } = pendingCore()
     const { runtime, platform } = setup(overrides)
     runtime.debugHooks!.skip(3600, 'offline')
     dts.length = 0
     platform.clock.advance(500)
-    runtime.debugHooks!.claimWelcomeBack('good')
+    runtime.dispatch({ type: 'startOfflineGame', route: 'welcomeBack', gameId: 'sausage-catch' })
     expect(dts.some((dt) => Math.abs(dt - 0.5) < 1e-9)).toBe(true)
-  })
-
-  it('names a refusal the table does not know by its result', () => {
-    const { runtime } = setup({ applyResult: () => ({ result: 'odd', state: core.initialState(1) }) as never })
-    expect(() => runtime.debugHooks!.claimWelcomeBack('good')).toThrow('Cannot claim: refused (odd)')
   })
 
   it('checks for a win after Grill Master is set', () => {

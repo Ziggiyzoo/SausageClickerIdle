@@ -77,6 +77,14 @@ export type ActiveCustomer = {
 
 export type CustomerSession = { readonly gameId: string; readonly seed: number; readonly remaining: number }
 
+// Which offline reward a session is played for (Story 9.6): the welcome-back x2 or the before-you-go boost.
+export type OfflineRoute = 'welcomeBack' | 'beforeYouGo'
+
+// The mini-game session the core opened for one of the offline rewards, its seed drawn from the `minigame` stream by the
+// action that opened it. At most one session is open across all three reward routes, which is what lets a claim never block
+// the game that is open. Never saved, like a customer's session.
+export type OfflineSession = { readonly route: OfflineRoute; readonly gameId: string; readonly seed: number }
+
 // A Food critic's free reward: income x `multiplier` until `endsAt`, which a `customerBoostEnd` boundary ends. Never saved
 // (D16 clears timed boosts at Move on; a load starts with none).
 export type CustomerBoost = { readonly multiplier: number; readonly endsAt: number }
@@ -192,6 +200,8 @@ export type GameState = {
   readonly activeEvent: ActiveEvent | null
   // null when no customer is present. Not part of derive's memo key (no income reads it), and not saved.
   readonly customer: ActiveCustomer | null
+  // null when no mini-game is open for the welcome-back or the before-you-go boost. Not part of derive's memo key. Not saved.
+  readonly offlineSession: OfflineSession | null
   // null when no Food critic's boost runs. Part of derive's memo key. Not saved.
   readonly customerBoost: CustomerBoost | null
   // Sorted by `at`, then insertion order.

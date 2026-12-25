@@ -3,7 +3,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { toNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
-import type { GameState } from '../core/index.ts'
+import type { Action, GameState, Rng } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES, withoutBand } from './profiles.ts'
 import { runOne } from './run.ts'
@@ -41,17 +41,23 @@ describe('the harness claim', () => {
     expect(spent(run)).toBeGreaterThan(spent(plain))
   })
 
-  it('claims with the profile band, not any other', () => {
-    const applied: unknown[] = []
+  it("opens a session and claims with the profile band's lowest score, never a band (Story 9.6)", () => {
+    const seen: Action[] = []
     const spied = {
       ...core,
-      applyResult: (state: GameState, action: Parameters<typeof core.applyResult>[1]) => {
-        if (action.type === 'claimWelcomeBack') applied.push(action.band)
-        return core.applyResult(state, action)
+      applyResult: (state: GameState, action: Action, rng?: Rng) => {
+        if (action.type.endsWith('OfflineGame')) seen.push(action)
+        return core.applyResult(state, action, rng)
       },
     } as typeof core
     runOne(spied, PROFILES.active!, 1, { start: returned(), endTime: 120 })
-    expect(applied).toEqual(['good'])
+    const good = config.minigames[0]!.bands.find((b) => b.id === 'good')!
+    // The run's last act is the end-of-run before-you-go start, which the cooldown this claim started refuses: the whole list is pinned.
+    expect(seen).toEqual([
+      { type: 'startOfflineGame', route: 'welcomeBack', gameId: 'sausage-catch' },
+      { type: 'claimOfflineGame', gameId: 'sausage-catch', score: good.minScore },
+      { type: 'startOfflineGame', route: 'beforeYouGo', gameId: 'sausage-catch' },
+    ])
   })
 
   it('claims in the closing loop when the cooldown ends after the decision loop has stopped', () => {

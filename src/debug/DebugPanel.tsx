@@ -7,8 +7,7 @@ import type { DebugHooks, Store } from '../runtime/index.ts'
 export const SENTINEL = '__SC_DEBUG_PANEL__'
 
 export type DebugItem = { readonly id: string; readonly name: string }
-// `bands` are the reward band ids, lowest first: the claim's band comes from here until the real mini-game (Epic 9).
-type Props = { hooks: DebugHooks; store: Store; items: readonly DebugItem[]; bands: readonly string[] }
+type Props = { hooks: DebugHooks; store: Store; items: readonly DebugItem[] }
 
 // 44 CSS px high targets (WCAG 2.5.5) that wrap rather than scroll at 320 px (1.4.10).
 const control = {
@@ -44,7 +43,7 @@ export function DebugStrip() {
   )
 }
 
-export function DebugPanel({ hooks, store, items, bands }: Props) {
+export function DebugPanel({ hooks, store, items }: Props) {
   const id = useId()
   const [message, setMessage] = useState('')
   const [used, setUsed] = useState(store.getSnapshot().state.debugUsed)
@@ -57,7 +56,6 @@ export function DebugPanel({ hooks, store, items, bands }: Props) {
   const [cash, setCash] = useState('1e6')
   const [itemId, setItemId] = useState(items[0]?.id ?? '')
   const [level, setLevel] = useState('10')
-  const [band, setBand] = useState(bands[0] ?? '')
 
   useEffect(() => {
     // The value may have changed between render and subscribe.
@@ -205,44 +203,6 @@ export function DebugPanel({ hooks, store, items, bands }: Props) {
             <button type="submit" disabled={itemId === ''} style={control}>
               Set level
             </button>
-          </div>
-        </fieldset>
-      </form>
-
-      <form
-        noValidate
-        onSubmit={attempt(() => {
-          hooks.claimWelcomeBack(band)
-          return `Claimed the welcome-back x2 with the ${band} band.`
-        })}
-      >
-        <fieldset style={{ minWidth: 0 }}>
-          <legend>Claim with a band</legend>
-          <div style={row}>
-            <label for={`${id}-b`}>Band</label>
-            <select id={`${id}-b`} value={band} onChange={(e) => setBand(e.currentTarget.value)} style={control}>
-              {bands.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
-            <button type="submit" disabled={band === ''} aria-describedby={`${id}-bb`} style={control}>
-              Claim
-            </button>
-            <button
-              type="button"
-              disabled={band === ''}
-              aria-describedby={`${id}-bb`}
-              onClick={attempt(() => {
-                hooks.claimBeforeYouGo(band)
-                return `Claimed the before-you-go boost with the ${band} band.`
-              })}
-              style={control}
-            >
-              Boost
-            </button>
-            <span id={`${id}-bb`}>Claim takes the welcome-back x2; Boost is for the next absence.</span>
           </div>
         </fieldset>
       </form>

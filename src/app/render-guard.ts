@@ -11,6 +11,7 @@ export type RenderGuardDeps = {
   readonly settingsProps: () => Pick<AppProps, 'settings'>
   // Empty until a game is running (Story 9.1).
   readonly customerProps?: () => Pick<AppProps, 'customer'>
+  readonly offlineOffersProps?: () => Pick<AppProps, 'offlineOffers'>
   readonly miniGameProps?: () => Pick<AppProps, 'miniGame'>
 }
 
@@ -22,6 +23,7 @@ export const createRenderGuard = ({
   reducedMotion,
   settingsProps,
   customerProps = () => ({}),
+  offlineOffersProps = () => ({}),
   miniGameProps = () => ({}),
 }: RenderGuardDeps) => {
   let drawing = false
@@ -39,6 +41,7 @@ export const createRenderGuard = ({
           problems: { ...problems.props(), canReport: props.diagnostics !== undefined },
           ...settingsProps(),
           ...customerProps(),
+          ...offlineOffersProps(),
           ...miniGameProps(),
         }),
         mountPoint,

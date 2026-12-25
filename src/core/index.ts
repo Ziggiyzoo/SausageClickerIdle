@@ -85,6 +85,8 @@ export type {
   GameEvent,
   GameState,
   NightShiftLine,
+  OfflineRoute,
+  OfflineSession,
   ShareLine,
   WelcomeBack,
   Win,

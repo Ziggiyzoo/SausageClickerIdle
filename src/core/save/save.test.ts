@@ -6,6 +6,7 @@ import type { GameConfig } from '../config/index.ts'
 import { SAVE_FORMAT, SCHEMA_VERSION, SaveError, createCore, schedule } from '../index.ts'
 import type { Core, GameState, SaveErrorCode } from '../index.ts'
 import { restoreRng } from '../rng/index.ts'
+import { claimThrough } from '../state/claim-by-band.testing.ts'
 import { deepFreeze } from '../state/freeze.ts'
 import { MAX_SAVE_CHARS, createSave } from './index.ts'
 
@@ -97,7 +98,7 @@ const richState = (core: Core): GameState => {
   s = core.apply(s, { type: 'buyDividend', region: 0, location: 0 })
   s = advance(core, s, 37.5)
   const settled = core.settleOffline(s, 7200).state
-  s = core.apply(settled, { type: 'claimBeforeYouGo', band: 'good' })
+  s = claimThrough(core, settled, 'beforeYouGo', 'good').state
   return deepFreeze({ ...s, debugUsed: true, minigameReadyAt: -250 })
 }
 

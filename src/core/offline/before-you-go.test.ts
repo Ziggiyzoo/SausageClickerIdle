@@ -1,9 +1,10 @@
-// Story 6.4: the before-you-go boost. The band is a test input here, as in Story 6.3.
+// Story 6.4: the before-you-go boost. The band is played through a real session, as the harness does (Story 9.6).
 import { describe, expect, it } from 'vitest'
 import { ZERO, add, eq, fromNumber, gt, mul, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { createCore } from '../index.ts'
 import type { GameState } from '../index.ts'
+import { claimThrough } from '../state/claim-by-band.testing.ts'
 import { deepFreeze } from '../state/freeze.ts'
 import { serializeState } from '../state/state.ts'
 
@@ -23,10 +24,8 @@ const playing = (patch: Partial<GameState> = {}): GameState => {
   const s = core.initialState(7)
   return deepFreeze({ ...s, time: 400, owned: { 'bun-tray': 50 }, revision: s.revision + 1, ...patch })
 }
-const boost = (state: GameState, band: unknown) =>
-  core.applyResult(state, { type: 'claimBeforeYouGo', band: band as never })
-const claimX2 = (state: GameState, band: unknown) =>
-  core.applyResult(state, { type: 'claimWelcomeBack', band: band as never })
+const boost = (state: GameState, band: string) => claimThrough(core, state, 'beforeYouGo', band)
+const claimX2 = (state: GameState, band: string) => claimThrough(core, state, 'welcomeBack', band)
 const boosted = (band = 'perfect', patch: Partial<GameState> = {}): GameState => boost(playing(patch), band).state
 const HOUR = 3600
 
@@ -44,7 +43,7 @@ describe('the config keys (AC 1)', () => {
   })
 })
 
-describe('apply claimBeforeYouGo (AC 2)', () => {
+describe('claiming the before-you-go boost through a session (AC 2)', () => {
   it('stores the boost, starts the shared cooldown and bumps the revision', () => {
     const before = playing()
     const { state, result } = boost(before, 'good')
@@ -99,17 +98,7 @@ describe('apply claimBeforeYouGo (AC 2)', () => {
     expect(boost(deepFreeze({ ...waiting, time: 1000 }), 'good').result).toBe('ok')
   })
 
-  it.each(['great', '', 'toString', '__proto__', 3, null, undefined, { id: 'bad' }])(
-    'rejects the band %j as unknown with the state unchanged (ASVS 2.2.1)',
-    (band) => {
-      const s = playing()
-      const r = boost(s, band)
-      expect(r.result).toBe('unknown')
-      expect(r.state).toBe(s)
-    },
-  )
-
-  it('is deterministic: the band is the only input', () => {
+  it('is deterministic: the same state and the same band claim to the same state', () => {
     const s = playing()
     expect(boost(s, 'ok').state).toEqual(boost(s, 'ok').state)
   })
@@ -128,10 +117,6 @@ describe('a second claim before leaving (AC 4)', () => {
     const later = deepFreeze({ ...once, time: once.time + MINIGAME_COOLDOWN * 10 })
     expect(boost(later, 'perfect').result).toBe('claimed')
     expect(boost(later, 'perfect').state).toBe(later)
-  })
-
-  it('reports an unknown band before a repeat', () => {
-    expect(boost(boosted(), 'great').result).toBe('unknown')
   })
 })
 

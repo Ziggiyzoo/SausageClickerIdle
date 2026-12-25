@@ -49,7 +49,9 @@ type Step =
 
 const item = fc.constantFrom('bun-tray', 'condiment-station', 'second-griddle', 'tea-urn', 'grill-master')
 const franchise = fc.constantFrom('franchise-handbook', 'float-in-the-till', 'sharper-tongs', 'open-late')
-const band = fc.constantFrom('bad', 'ok', 'good', 'perfect')
+const route = fc.constantFrom('welcomeBack', 'beforeYouGo')
+// One score in each band of the tiny config (0, 25, 50, 75), so every stored boost band is reached.
+const score = fc.constantFrom(0, 30, 60, 80)
 const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 4, arbitrary: item.map((i): Step => ({ kind: 'act', action: { type: 'buy', item: i } })) },
   { weight: 2, arbitrary: franchise.map((id): Step => ({ kind: 'act', action: { type: 'buyFranchise', id } })) },
@@ -67,8 +69,21 @@ const step: fc.Arbitrary<Step> = fc.oneof(
   },
   { weight: 1, arbitrary: fc.constant<Step>({ kind: 'act', action: { type: 'moveOn' } }) },
   { weight: 1, arbitrary: fc.constant<Step>({ kind: 'act', action: { type: 'buyNightShift' } }) },
-  { weight: 1, arbitrary: band.map((b): Step => ({ kind: 'act', action: { type: 'claimBeforeYouGo', band: b } })) },
-  { weight: 1, arbitrary: band.map((b): Step => ({ kind: 'act', action: { type: 'claimWelcomeBack', band: b } })) },
+  {
+    weight: 1,
+    arbitrary: route.map((r): Step => ({
+      kind: 'act',
+      action: { type: 'startOfflineGame', route: r, gameId: 'sausage-catch' },
+    })),
+  },
+  {
+    weight: 2,
+    arbitrary: score.map((n): Step => ({
+      kind: 'act',
+      action: { type: 'claimOfflineGame', gameId: 'sausage-catch', score: n },
+    })),
+  },
+  { weight: 1, arbitrary: fc.constant<Step>({ kind: 'act', action: { type: 'endOfflineGame' } }) },
   {
     weight: 4,
     arbitrary: fc
@@ -99,8 +114,19 @@ const BIG_FIELDS = ['cash', 'shares', 'sharesEarned'] as const
 // mantissa outside [1, 10), equal in value to the normalized one a load produces, and `encodeBig` must not be the
 // judge of its own output.
 const minusDropped = (s: GameState) => {
-  const { revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, customer, attention, outbox, ...rest } = s
-  void [revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, customer, attention, outbox]
+  const {
+    revision,
+    clickTokens,
+    clickTokenAt,
+    welcomeBack,
+    activeEvent,
+    customer,
+    offlineSession,
+    attention,
+    outbox,
+    ...rest
+  } = s
+  void [revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, customer, offlineSession, attention, outbox]
   const { cash, shares, sharesEarned, ...others } = rest
   void [cash, shares, sharesEarned]
   return { ...others, boundaries: s.boundaries.filter((b) => !UNSAVED_BOUNDARY_KINDS.includes(b.kind)) }
@@ -179,7 +205,7 @@ describe('save round trip over random play (property, AC 4)', () => {
                 ? core.step(state, s.dt, rng)
                 : s.kind === 'away'
                   ? core.settleOffline(state, s.seconds).state
-                  : core.apply(state, s.action)
+                  : core.apply(state, s.action, rng)
             const text = core.save.encode(state, META)
             const loaded = core.save.decode(text).state
             // Where an event ran or a settle happened the load's win check may legitimately differ, so the reference runs

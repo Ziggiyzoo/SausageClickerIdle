@@ -15,7 +15,9 @@ const T0 = 1_765_470_000_000
 const SECOND = 1000
 const profile = PROFILES.longAbsence!
 const awaySeconds = profile.absence!.awaySeconds
-const band = profile.miniGameBand!
+// The harness plays a band as the lowest score that reaches it (architecture 13.4).
+const score = (id: string) => config.minigames[0]!.bands.find((b) => b.id === id)!.minScore
+const GAME = config.minigames[0]!.id
 
 type Direct = {
   // The state the driver held just before it claimed the boost and left: the wake-up route starts here.
@@ -36,11 +38,11 @@ const driveDirect = (): Direct => {
   let after: GameState | undefined
   const spy: Core = {
     ...real,
-    applyResult: (state, action) => {
-      if (action.type === 'claimBeforeYouGo' && before === undefined) before = state
-      const out = real.applyResult(state, action)
+    applyResult: (state, action, rng) => {
+      if (action.type === 'startOfflineGame' && action.route === 'beforeYouGo' && before === undefined) before = state
+      const out = real.applyResult(state, action, rng)
       if (action.type === 'moveOn' && returned && out.result === 'ok') moved = true
-      if (action.type === 'claimWelcomeBack' && moved && out.result === 'ok') {
+      if (action.type === 'claimOfflineGame' && moved && out.result === 'ok') {
         after = out.state
         throw new Captured()
       }
@@ -83,7 +85,8 @@ describe('one longAbsence absence through the runtime wake-up', () => {
     runtime.onWelcomeBack((summary) => offered.push(summary))
     runtime.start()
 
-    runtime.dispatch({ type: 'claimBeforeYouGo', band: profile.beforeYouGoBand! })
+    runtime.dispatch({ type: 'startOfflineGame', route: 'beforeYouGo', gameId: GAME })
+    runtime.dispatch({ type: 'claimOfflineGame', gameId: GAME, score: score(profile.beforeYouGoBand!) })
     platform.lifecycle.hide()
     platform.clock.advance(awaySeconds * SECOND)
     platform.lifecycle.show()
@@ -98,7 +101,8 @@ describe('one longAbsence absence through the runtime wake-up', () => {
     expect(via.boostCashEarned.m).toBeGreaterThan(0)
 
     runtime.dispatch({ type: 'moveOn' })
-    runtime.dispatch({ type: 'claimWelcomeBack', band })
+    runtime.dispatch({ type: 'startOfflineGame', route: 'welcomeBack', gameId: GAME })
+    runtime.dispatch({ type: 'claimOfflineGame', gameId: GAME, score: score(profile.miniGameBand!) })
     expect(reportError).not.toHaveBeenCalled()
     expect(game(runtime.getSnapshot().state)).toEqual(game(direct.after))
   })
