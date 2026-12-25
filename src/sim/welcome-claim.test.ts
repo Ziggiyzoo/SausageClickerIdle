@@ -52,12 +52,12 @@ describe('the harness claim', () => {
     } as typeof core
     runOne(spied, PROFILES.active!, 1, { start: returned(), endTime: 120 })
     const good = config.minigames[0]!.bands.find((b) => b.id === 'good')!
-    // The run's last act, a before-you-go claim, is refused by the cooldown this one started: a third action, not asserted here.
-    expect(seen.slice(0, 2)).toEqual([
+    // The run's last act is the end-of-run before-you-go start, which the cooldown this claim started refuses: the whole list is pinned.
+    expect(seen).toEqual([
       { type: 'startOfflineGame', route: 'welcomeBack', gameId: 'sausage-catch' },
       { type: 'claimOfflineGame', gameId: 'sausage-catch', score: good.minScore },
+      { type: 'startOfflineGame', route: 'beforeYouGo', gameId: 'sausage-catch' },
     ])
-    for (const action of seen) expect(Object.keys(action)).not.toContain('band')
   })
 
   it('claims in the closing loop when the cooldown ends after the decision loop has stopped', () => {

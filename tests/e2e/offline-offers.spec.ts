@@ -103,7 +103,7 @@ test('a finished game pays the welcome-back by its band, announces it, and start
   const band = bandOf((await region.locator('[aria-live="polite"]').textContent())!)
   const ratio = (after.cash - before.cash) / earned
   expect(ratio).toBeGreaterThan(0.8 * FRACTION[band]! - 0.01)
-  expect(ratio).toBeLessThan(0.8 * FRACTION[band]! + 0.05)
+  expect(ratio).toBeLessThan(0.8 * FRACTION[band]! + 0.04)
   await expect(region).toContainText('You claimed')
   await expect(region.getByRole('button', { name: WELCOME })).toHaveCount(0)
   // The cooldown is shared, so the boost is refused and the reason is said, politely.
