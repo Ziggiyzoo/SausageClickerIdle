@@ -139,6 +139,11 @@ export const createCustomers = (
     // A new type must be given its reward on purpose, not the critic's by falling through.
     if (customer.type !== 'food-critic')
       throw new StateError(`no free reward for customer type "${String(customer.type)}"`)
+    // A weaker new boost never replaces a stronger running one: that one stays until its own end (GDD D30, OD17). An equal or
+    // stronger one replaces it.
+    const running = state.customerBoost
+    if (running !== null && running.endsAt > state.time && running.multiplier > grant.multiplier!)
+      return deepFreeze(served)
     const endsAt = state.time + grant.seconds
     // A second critic refreshes the boost rather than stacking it, so its old end must not cut the new one short.
     const boosted = {

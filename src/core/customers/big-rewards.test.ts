@@ -174,6 +174,64 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])(
   },
 )
 
+describe('a new customer boost never replaces a stronger running one (OD17, GDD D30)', () => {
+  const core = make('food-critic')
+  const b = core.config.balance
+  const best = bands(core).at(-1)!
+  const worst = bands(core)[0]!
+  const strongest = 1 + (b.CUSTOMER_CRITIC_BIG_MULTIPLIER - 1) * CAP * best.bandFraction
+
+  // The cooldown (180 s) outlasts a bigger boost (60 s), so a second bigger claim over one needs the cooldown cleared by hand.
+  const ready = (s: GameState): GameState => deepFreeze({ ...s, minigameReadyAt: 0 })
+
+  // A running bigger boost, then a second critic at the table `gap` seconds later.
+  const second = (score: number, gap: number) => {
+    const first = core.applyResult(playing(core), claim(score)).state
+    const rng = restoreRng(first.rng)
+    const later = deepFreeze({
+      ...core.step(first, gap, rng),
+      customer: { type: 'food-critic' as const, arrivedAt: 0, leavesAt: first.time + gap + 99 },
+    })
+    return { first, later }
+  }
+
+  it('keeps the stronger boost and its end when a free Take comes while it runs, and still serves the customer', () => {
+    const { first, later } = second(best.minScore, 10)
+    expect(first.customerBoost!.multiplier).toBe(strongest)
+    expect(strongest).toBeGreaterThan(b.CUSTOMER_CRITIC_FREE_MULTIPLIER)
+    const out = core.applyResult(later, { type: 'serveCustomer' })
+    expect(out.result).toBe('ok')
+    expect(out.state.customerBoost).toEqual(first.customerBoost)
+    expect(out.state.boundaries.filter((x) => x.kind === 'customerBoostEnd')).toEqual([
+      { at: first.customerBoost!.endsAt, kind: 'customerBoostEnd' },
+    ])
+    expect(out.state.customersServed).toBe(later.customersServed + 1)
+    expect(out.state.customer).toBeNull()
+  })
+
+  it('keeps it against a weaker bigger reward too, and replaces it with an equal or a stronger one', () => {
+    const { first, later } = second(best.minScore, 10)
+    const weaker = core.applyResult(playing(core, ready(later)), claim(worst.minScore)).state
+    expect(weaker.customerBoost).toEqual(first.customerBoost)
+    const { later: again } = second(worst.minScore, 10)
+    const stronger = core.applyResult(playing(core, ready(again)), claim(best.minScore)).state
+    expect(stronger.customerBoost).toEqual({
+      multiplier: strongest,
+      endsAt: again.time + b.CUSTOMER_CRITIC_BIG_SECONDS,
+    })
+    const equal = core.applyResult(playing(core, ready(later)), claim(best.minScore)).state
+    expect(equal.customerBoost).toEqual({ multiplier: strongest, endsAt: later.time + b.CUSTOMER_CRITIC_BIG_SECONDS })
+    expect(equal.boundaries.filter((x) => x.kind === 'customerBoostEnd')).toHaveLength(1)
+  })
+
+  it('lets a free Take set the boost again once the stronger one has ended', () => {
+    const { later } = second(best.minScore, b.CUSTOMER_CRITIC_BIG_SECONDS + 1)
+    expect(later.customerBoost).toBeNull()
+    const out = core.applyResult(later, { type: 'serveCustomer' }).state
+    expect(out.customerBoost!.multiplier).toBe(b.CUSTOMER_CRITIC_FREE_MULTIPLIER)
+  })
+})
+
 describe('a boost never feeds market share (OD13) after the bigger reward', () => {
   it('leaves the income before the boost alone', () => {
     const core = make('food-critic')
