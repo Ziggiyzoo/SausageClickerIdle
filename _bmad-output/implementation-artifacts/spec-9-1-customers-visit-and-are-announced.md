@@ -1,0 +1,90 @@
+---
+title: 'Story 9.1: Customers visit and are announced'
+type: 'feature'
+created: '2026-12-25'
+baseline_commit: 'cd281c057c05a0fc3e16e1e7da4468d453187e78'
+status: 'in-progress'
+route: 'dispatch'
+review_loop_iteration: 0
+context: []
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Active play has nothing to notice between rival events: no customer visits. Serves FR40, G1 (epics.md, Story 9.1). WCAG 2.2.1 and 4.1.3; adopted 2.2.6 holds because no customer timeout loses entered data. No reward is paid here (9.2). Payload unchanged: `SCHEMA_VERSION` stays 4. Nothing saved is new: the active customer and the customer boundaries are never saved (they are dropped on a save as event boundaries are), the `customers` stream's words are already in every payload since version 1, and `customersServed` is unchanged. Not balance-affecting by design (nobody takes a customer); if the harness or golden report moves, the PR says exactly what and runs the full balance set (OD4).
+
+**Approach:** A customer chain of two boundary kinds, `customerSpawn` and `customerLeave`, run like the rival events' chain. A spawn due while `attention` is true and no customer is present draws the type (Food critic, Bulk order, by `CUSTOMER_WEIGHT_CRITIC` and `CUSTOMER_WEIGHT_BULK`) and the next gap from the `customers` stream, sets `state.customer`, schedules its leave `CUSTOMER_STAY_SECONDS x timeScale` later, schedules the next spawn, and raises `customerArrived` (with the type id). The core reads `timeScale` from a supplier the shell passes to `createCore`, as it does entitlements. A new `dismissCustomer` action ends a visit with nothing paid. A plain Preact component shows the customer as a native button, a dismiss button and a persistent polite live region.
+
+## Boundaries & Constraints
+
+**Always:**
+- Gap: `(0.5 + u) x CUSTOMER_INTERVAL x customerIntervalMultiplier` seconds with `u` from `customers`, so the mean is `CUSTOMER_INTERVAL` (as D26 does for events; owner to confirm the jitter). The next spawn is at `max(arrival + gap, leavesAt)`, so one customer is present at a time and a spawn never finds one. Open Late and the Condiment Station signature are in `customerIntervalMultiplier` (derive).
+- The stay is fixed at spawn: `CUSTOMER_STAY_SECONDS x timeScale()`. A changed setting does not alter a customer already present. The supplier must return a finite number above 0, else a `TypeError` (a wiring fault, not a default).
+- A spawn due while `attention` is false is dropped, not delayed, and nothing is rescheduled; `prepare` draws a fresh gap once `attention` returns and no customer boundary or customer exists. No customer appears offline: `settleOffline` clears `customer` and the customer boundaries, as it does the event's.
+- Never saved: `serializeState` omits `customer` and the customer boundary kinds; the reader skips those kinds if a payload holds them; `decode` sets `customer: null`; a restored state schedules afresh.
+- Move on sets `customer: null` and drops the customer boundaries (GDD D16); it never touches `minigameReadyAt`, `beforeYouGo` or `welcomeBack`. A counter ending an event never drops them.
+- A customer who leaves, expires or is dismissed pays nothing and moves no counter (`customersServed` is 9.2's).
+- Step guard (OD11): a same-instant burst of boundaries above `MAX_BOUNDARIES_PER_STEP` fires each once and carries the rest. The burst test shows the current guard throws on a burst at the call's start instant, so the guard gains a same-head check: it throws only when the boundary left at the cap was created by a handler during this call, never when it was queued at the call's start.
+- UI: the customer is a native `<button>` (keyboard reachable) that toggles a short offer line; a second native button dismisses it; a persistent `aria-live="polite"` region (no `role="status"`, which the debug panel already uses) announces the arrival and the leaving. Plain components with no hooks; the controller owns the state.
+- Relaxed timing's `timeScale` stretches the stay in the shipped app: `main.ts` passes `() => settingsStore.timeScale()` (1 until the store exists).
+
+**Never:** Pay or offer a reward (9.2), count a serve, build the mini-game host (9.3), save the next spawn, change `.github/workflows/`, add a dependency, change a harness target or tolerance, or style beyond accessibility.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected | Error Handling |
+|----------|--------------|----------|----------------|
+| Arrival | attention true, time passes | one customer within `[0.5, 1.5] x CUSTOMER_INTERVAL`, `customerArrived` with the type id | N/A |
+| Hidden | attention false when a spawn is due | no customer, nothing scheduled; arrives later once attention returns | N/A |
+| Offline | `settleOffline` of any length | no customer, no customer boundary, `time` unmoved | N/A |
+| Types | weights 50/50; 0/1; 1/0 | both types; only Bulk order; only Food critic | schema keeps the sum above 0 |
+| Stay | `timeScale` 1; 2 | `leavesAt - arrivedAt` is 15; 30 | non-finite or non-positive supplier: `TypeError` |
+| Expiry | stay ends | `customer` null, no counter moves, next spawn kept | N/A |
+| Dismiss | customer present; none | customer and its leave boundary removed, `ok`; same state object and `noCustomer` | N/A |
+| Move on | customer present, cooldown running | customer and customer boundaries gone, cooldown kept, next step re-seeds | N/A |
+| Save | state with a customer | payload holds no customer and no customer boundary; decode gives `customer: null` | N/A |
+| Burst | `cap + 20` boundaries at the call's start instant | each fires once, the rest carry, no throw | runaway handler still throws |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/core/state/types.ts` -- add `ActiveCustomer`, `CustomerType`, `GameState.customer`; `customerArrived` gains `id`.
+- `src/core/state/state.ts` -- `initialState` `customer: null`; `CUSTOMER_BOUNDARY_KINDS` and `UNSAVED_BOUNDARY_KINDS` beside `EVENT_BOUNDARY_KINDS`; `serializeState` filters unsaved kinds. Do not touch `endCountered`'s use of the event list.
+- `src/core/customers/customers.ts` (new) -- `createCustomers(config, derive, timeScale, context)`: `customerSpawn`, `customerLeave`, `prepare`, `dismiss`. Mirrors `src/core/rival/events.ts`.
+- `src/core/state/step.ts` -- the cap guard (`fired === cap`); compose `prepare` in `createCore`.
+- `src/core/state/apply.ts` -- `dismissCustomer` action, `noCustomer` result.
+- `src/core/state/moveon.ts`, `src/core/offline/settle.ts` -- drop `customer` and customer boundaries.
+- `src/core/save/payload.ts`, `src/core/save/index.ts` -- skip unsaved kinds; `decode` sets `customer: null`.
+- `src/core/index.ts` -- sixth `createCore` parameter `timeScale`, wiring, exports.
+- `src/runtime/debug-hooks.ts`, `src/app/debug.test.ts` -- `MAX_DEBUG_SKIP_SECONDS` bound now counts customer cycles.
+- `src/ui/Customer.tsx` (new), `src/ui/App.tsx`, `src/app/customer-controller.ts` (new), `src/app/main.ts`, `src/app/render-guard.ts` -- the component, its controller and the wiring.
+- `tests/e2e/customers.spec.ts` (new), `src/app/main.ts` probe -- browser check.
+- `_bmad-output/implementation-artifacts/deferred-work.md` -- close or re-own this story's entries.
+
+## Tasks & Acceptance
+
+**Execution:**
+- [ ] `src/core/customers/customers.test.ts`, `src/core/state/step.test.ts`, `src/core/save/customers-save.test.ts`, `src/app/customer-controller.test.ts`, `src/ui/customer.test.ts`, `src/app/debug.test.ts`, `src/sim/customers.test.ts`, `tests/e2e/customers.spec.ts` -- failing tests first, in their own commit -- ATDD
+- [ ] `src/core/**` -- the customer chain, `dismissCustomer`, Move on and settle clearing, unsaved kinds, `timeScale` supplier, step guard -- the core behaviour
+- [ ] `src/ui/Customer.tsx`, `src/app/**`, `src/runtime/debug-hooks.ts` -- component, controller, wiring, skip bound
+- [ ] `_bmad-output/implementation-artifacts/deferred-work.md` -- resolve or re-own entries; `docs/standards/testing.md` and architecture notes where behaviour changed
+
+**Acceptance Criteria:**
+- Given the AC list of Story 9.1 in epics.md, when the tests run, then each criterion maps to a named test (the PR table).
+
+## Implementation Notes
+
+## Spec Change Log
+
+## Review Triage Log
+
+## Verification
+
+**Commands:**
+- `scripts/toolchain-check.sh` -- expected: pass
+- `make lint unit` -- expected: pass
+- `npm run test:e2e` -- expected: pass
+- `npm run sim -- --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5`, `npm run sim:nightly`, `make integration` -- expected: pass (run because the harness moves)
