@@ -184,6 +184,16 @@ describe('no tunable literals outside data', () => {
   })
 })
 
+describe('mini-game unlock rules (Story 9.3, OD7)', () => {
+  it('unlocks Sausage Catch from the start (GDD "Mini-games")', () => {
+    expect(config.minigames.find((g) => g.id === 'sausage-catch')!.unlock).toEqual({ kind: 'start' })
+  })
+
+  it('has an unlock rule on every game', () => {
+    for (const game of config.minigames) expect(game.unlock).toBeDefined()
+  })
+})
+
 describe('reward bands (Story 6.3)', () => {
   it("carries the GDD's band fractions, and a lowest band that starts at 0 so it is always paid", () => {
     for (const game of config.minigames) {

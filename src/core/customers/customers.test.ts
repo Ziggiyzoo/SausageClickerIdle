@@ -4,7 +4,7 @@ import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
-import { createCore, drainOutbox, restoreRng } from '../index.ts'
+import { UNSAVED_BOUNDARY_KINDS, createCore, drainOutbox, restoreRng } from '../index.ts'
 import type { Core, GameEvent, GameState, WelcomeBack } from '../index.ts'
 import { deepFreeze } from '../state/freeze.ts'
 
@@ -397,6 +397,12 @@ describe('Move on (Story 9.1; GDD D16; deferred entry "Move on boundary kinds")'
     expect(customerKinds(moved.state)).toEqual([])
     const out = run(moving, moved.state, 600, 1)
     expect(out.arrivals.length).toBeGreaterThan(0)
+  })
+
+  it('holds no mini-game session or boundary kind for Move on to drop (Story 9.3; sessions are never saved)', () => {
+    const state = moving.initialState(1)
+    expect(Object.keys(state).filter((k) => /session|minigame/i.test(k))).toEqual(['minigameReadyAt'])
+    expect([...UNSAVED_BOUNDARY_KINDS].filter((k) => /minigame|session/i.test(k))).toEqual([])
   })
 
   it('never touches the mini-game cooldown, a waiting before-you-go boost or the welcome-back record', () => {
