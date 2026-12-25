@@ -2,7 +2,7 @@ import type { GameInput } from '../../minigames/types.ts'
 
 export type Rect = { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
 
-// A press inside the play area, as 0..1 of its width and height. Pointer Events unify mouse, touch and pen.
+// Pointer Events unify mouse, touch and pen.
 export const pointToInput = (clientX: number, clientY: number, rect: Rect): GameInput | null => {
   if (![clientX, clientY, rect.left, rect.top, rect.width, rect.height].every(Number.isFinite)) return null
   if (rect.width <= 0 || rect.height <= 0) return null

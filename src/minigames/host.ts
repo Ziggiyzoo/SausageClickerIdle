@@ -28,7 +28,6 @@ export type Session<S> = {
   readonly rewards: Rewards
   status(): SessionStatus
   start(): void
-  // The only way time moves. Ignored unless playing, so a paused session loses nothing and gains nothing.
   advance(dtMs: number, inputs?: readonly GameInput[]): void
   pause(): void
   resume(): void

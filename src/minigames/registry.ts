@@ -29,9 +29,7 @@ const validUnlock = (rule: unknown): rule is UnlockRule => {
   return r.kind === 'dimension' && typeof r.dimension === 'number' && Number.isInteger(r.dimension) && r.dimension >= 2
 }
 
-// The architecture's startup assertions (11), run when the registry is built and by a test, so a game over the limit or with
-// no unlock rule cannot be registered. Validated config already carries an unlock on every game; this also holds a test or
-// a future caller to it.
+// Validated config already has an unlock on every game; the check here guards a caller that builds its own config list.
 export const createRegistry = (games: readonly MiniGame[], config: GameConfig['minigames']): Registry => {
   const entries: RegistryEntry[] = []
   const seen = new Set<string>()

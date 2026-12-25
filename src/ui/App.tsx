@@ -33,7 +33,6 @@ export type AppProps = {
   readonly reducedMotion?: boolean
   // Story 9.1: a customer's visit, until Epic 10 gives it a place on the play screen.
   readonly customer?: CustomerProps
-  // Story 9.3: a mini-game session while one is open.
   readonly miniGame?: MiniGameHostProps
 }
 

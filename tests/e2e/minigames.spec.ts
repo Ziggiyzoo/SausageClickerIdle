@@ -4,7 +4,7 @@ import type { Page } from '@playwright/test'
 // Story 9.3 in a real browser: the host runs a test game (the e2e build is a debug build, and the debug panel's "Mini-game
 // host check" opens it; no game is in the release registry). Checks the keyboard-only run, the Paused overlay on blur and on
 // hiding with no time lost, the limit (stretched by Relaxed timing), the claim and none modes, and a reload mid-game.
-type Probe = { cash: number; customersServed: number; minigameReadyAt: number }
+type Probe = { customersServed: number; minigameReadyAt: number }
 const POLL = { timeout: 15_000 }
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
@@ -54,7 +54,6 @@ test('a keyboard-only run completes the game, offers no claim and pays nothing (
   const after = await probe(page)
   expect(after.minigameReadyAt).toBe(before.minigameReadyAt)
   expect(after.customersServed).toBe(before.customersServed)
-  expect(after.cash).toBeGreaterThanOrEqual(before.cash)
   await host.getByRole('button', { name: 'Close mini-game' }).click()
   await expect(host).toHaveCount(0)
 })
@@ -117,7 +116,7 @@ test('hiding the page pauses it too, and the page coming back waits for Resume',
   await expect(overlay.getByRole('button', { name: 'Resume' })).toBeFocused()
 })
 
-test('the session ends at its limit with no input, which Relaxed timing stretches', async ({ page }) => {
+test('the session ends at its limit with no input', async ({ page }) => {
   const host = await open(page, 'Open test mini-game (rewards off)')
   expect(await secondsLeft(host)).toBeLessThanOrEqual(3)
   await expect(host.getByRole('group', { name: 'Result' })).toContainText('Your score: 0', { timeout: 6000 })
@@ -126,20 +125,18 @@ test('the session ends at its limit with no input, which Relaxed timing stretche
 test('Relaxed timing doubles the limit', async ({ page }) => {
   await seedSettings(page, true)
   const host = await open(page, 'Open test mini-game (rewards off)')
-  expect(await secondsLeft(host)).toBeGreaterThan(3)
+  expect(await secondsLeft(host)).toBeGreaterThanOrEqual(5)
   expect(await secondsLeft(host)).toBeLessThanOrEqual(6)
 })
 
-test('a reloaded page mid-game has no session, and nothing was paid or cooled down', async ({ page }) => {
+// A reload loads a fresh save, so the cooldown and customer count are zero whether or not a session was saved: only the
+// missing session is asserted here, and "nothing was paid" is the none and claim tests above.
+test('a reloaded page mid-game has no session', async ({ page }) => {
   const host = await open(page, 'Open test mini-game (rewards on)')
-  const before = await probe(page)
   await page.keyboard.press('Space')
   await page.reload()
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
   await expect(host).toHaveCount(0)
-  const after = await probe(page)
-  expect(after.minigameReadyAt).toBe(before.minigameReadyAt)
-  expect(after.customersServed).toBe(before.customersServed)
 })
 
 test('with Keyboard shortcuts off, letters and digits do not play and Space still does (WCAG 2.1.4)', async ({

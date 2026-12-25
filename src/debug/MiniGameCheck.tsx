@@ -1,8 +1,7 @@
 import { useState } from 'preact/hooks'
 
-// Opens the test mini-game in the host (Story 9.3), so the host can be seen and driven before Sausage Catch exists. `report`
-// says what happened here, because a claim arrives after the click has returned. It is its own section, outside the debug
-// panel, so the panel's own tab order and button names are untouched.
+// Its own section, outside the debug panel, so the panel's tab order and button names are untouched. `report` says what
+// happened here because a claim arrives after the click has returned.
 export type MiniGameCheckDeps = {
   open(rewards: 'none' | 'claim', report: (text: string) => void): void
 }

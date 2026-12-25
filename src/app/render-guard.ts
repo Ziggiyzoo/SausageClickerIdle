@@ -11,7 +11,6 @@ export type RenderGuardDeps = {
   readonly settingsProps: () => Pick<AppProps, 'settings'>
   // Empty until a game is running (Story 9.1).
   readonly customerProps?: () => Pick<AppProps, 'customer'>
-  // Empty while no mini-game session is open (Story 9.3).
   readonly miniGameProps?: () => Pick<AppProps, 'miniGame'>
 }
 

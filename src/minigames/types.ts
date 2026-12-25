@@ -7,7 +7,8 @@ export const MAX_DURATION_MS = 30_000
 export const ACTION_NAMES = ['primary', 'left', 'right', 'up', 'down', 'confirm', 'cancel'] as const
 export type ActionName = (typeof ACTION_NAMES)[number]
 
-// Every game is playable from `action` and `select` alone, which is what makes it keyboard-completable (WCAG 2.1.1).
+// A game must be completable from `action` alone (WCAG 2.1.1). `select` is reached only through the digit keys, which follow the
+// "Keyboard shortcuts" setting, so a game that needs `select` is not keyboard-completable with it off (deferred: phase 3).
 export type GameInput =
   | { readonly kind: 'action'; readonly name: ActionName }
   | { readonly kind: 'select'; readonly index: number }
@@ -17,7 +18,6 @@ export type GameInput =
 export type MiniGame<S = unknown> = {
   readonly id: string
   readonly maxDurationMs: number
-  // Text for the accessible instructions: what to do, and which keys do it.
   readonly hint: { readonly primary: string; readonly keys: string }
   // `timeScale` is at least 1; a game slows its own pace by it (Relaxed timing).
   init(seed: number, opts: { readonly timeScale: number }): S

@@ -71,9 +71,9 @@ const miniGames = createRegistry(GAMES, config.minigames)
 
 // Where each part of a running session puts focus (WCAG 2.4.3). Looked up after the redraw that drew it.
 const FOCUS_SELECTORS: Readonly<Record<FocusTarget, string>> = {
-  playArea: '[aria-label^="Play area"]',
-  resume: '[aria-label="Paused"] button',
-  result: '[aria-label="Result"]',
+  playArea: 'section[aria-label="Mini-game"] [aria-label^="Play area"]',
+  resume: 'section[aria-label="Mini-game"] [aria-label="Paused"] button',
+  result: 'section[aria-label="Mini-game"] [aria-label="Result"]',
 }
 
 // The file goes through a link that the page clicks, so no markup is built from it.

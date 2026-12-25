@@ -28,7 +28,7 @@ export type MiniGameControllerDeps = {
 // `claim` mode hands the score to `onClaim` once; `none` mode (the Arcade, Phase 2) offers no claim and has no handler.
 export type OpenOptions = {
   readonly seed: number
-  // Where focus goes when the session is closed.
+  // Without one, focus falls to the body on close; Story 9.5's caller must pass it (deferred-work).
   readonly returnFocus?: () => void
 } & ({ readonly rewards: 'none' } | { readonly rewards: 'claim'; readonly onClaim: (claim: Claim) => void })
 
@@ -192,7 +192,7 @@ export const createMiniGameController = ({
       }
     },
     close,
-    // Closes any open session and stops listening, for a shell that builds a new controller (a second mount, a hot reload).
+    // A second mount or hot reload builds a new controller.
     dispose: () => {
       close()
       for (const stop of stops) stop()
