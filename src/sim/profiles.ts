@@ -97,6 +97,14 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
   longRun: { name: 'longRun', clicksPerSecond: 8, moveOnDelaySeconds: 0 },
 }
 
+// A profile that takes no bigger rewards (and makes no welcome-back claim), for the tests and the save-fixture recipe that
+// need a run whose cooldown no customer started. Typed, unlike a cast, so a renamed field breaks the build.
+export const withoutBand = (profile: Profile): Profile => {
+  const { miniGameBand, ...rest } = profile
+  void miniGameBand
+  return rest
+}
+
 export const findProfile = (name: string): Profile | undefined =>
   Object.hasOwn(PROFILES, name) ? PROFILES[name] : undefined
 

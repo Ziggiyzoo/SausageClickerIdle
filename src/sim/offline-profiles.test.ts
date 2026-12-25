@@ -7,7 +7,7 @@ import type { GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { createDriver } from './driver.ts'
 import { holdingEverything } from './held.testing.ts'
-import { PROFILES, findProfile } from './profiles.ts'
+import { PROFILES, findProfile, withoutBand } from './profiles.ts'
 import type { Profile } from './profiles.ts'
 import { createRecorder } from './recorder.ts'
 import { buildReport, toMarkdown } from './report.ts'
@@ -552,7 +552,7 @@ describe('the claims around an absence, on a state with nothing else going on (A
       num(a.cashEarned) * MINIGAME_REWARD_CAP * core.bands.fractionOf('good')!,
       6,
     )
-    const bandless = runOne(core, { ...atOnce(), miniGameBand: undefined } as Profile, 1, { start, endTime: 120 })
+    const bandless = runOne(core, withoutBand(atOnce()), 1, { start, endTime: 120 })
     expect(bandless.welcomeBackClaims).toBe(0)
     expect(bandless.offline!.absences[0]!.welcomeBonus).toBeNull()
   })
