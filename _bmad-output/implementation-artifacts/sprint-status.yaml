@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-25-2026 21:16
+last_updated: 12-25-2026 21:54
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -108,7 +108,7 @@ development_status:
   9-3-mini-game-interface-host-and-registry: done
   9-4-sausage-catch: done
   9-5-bigger-customer-rewards-through-the-mini-game: done
-  9-6-offline-claims-through-sausage-catch: backlog
+  9-6-offline-claims-through-sausage-catch: in-progress
   epic-9-retrospective: optional
 
   epic-10: backlog

@@ -277,6 +277,7 @@
   summary: `claimBeforeYouGo` takes its band from the action and the release build can dispatch it, as the x2 claim can. Epic 9 must take the band from a finished session only before any screen offers it, and replaces the stub for the boost (Story 9.6).
   evidence: Story 6.4 scope: band from tests and the debug panel (OD6).
   owner: epic 9
+  resolved: Story 9.6 (2026-12-25): `claimBeforeYouGo` is gone. `startOfflineGame` opens a core session on the boost route and `claimOfflineGame` takes `{ gameId, score }`, resolving the band in the core (`src/core/state/apply.ts`); the shipped Before-you-go offer plays Sausage Catch (`src/app/offline-offers-controller.ts`); tests: `src/core/offline/offline-games.test.ts` ("claiming the before-you-go boost from a finished session", "no action takes a band"), `src/app/debug-claim.test.ts`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-4-before-you-go-boost.md`
   summary: The welcome-back screen should show `summary.boostCashEarned` ("your boost added ..."), and a "boost waiting" state with a claim control before the player leaves. Nothing outside the debug panel shows or claims it.
   evidence: Story 6.4 is data and core only (UX-DR7); the screen is Epic 10's.
@@ -331,6 +332,7 @@
   summary: The claim takes its band from the action, and the release build can dispatch it. No UI calls it yet, but Epic 9 must take the band from a finished session only (never from a client choice) before any screen offers the claim, and add a test that the band source is the game.
   evidence: Story 6.3 review (blind hunter); owner decision OD6: the band comes from tests and the debug panel until then.
   owner: epic 9
+  resolved: Story 9.6 (2026-12-25): `claimWelcomeBack` is gone; the x2 is claimed through `startOfflineGame` and `claimOfflineGame` from a core-opened session, and the test that the band source is the game is `src/core/offline/offline-games.test.ts` ("reads the score and ignores a band beside it", "has no claimWelcomeBack action any more") with `src/sim/welcome-claim.test.ts` (the harness passes the band's `minScore`, never a band).
 - source_spec: same
   summary: The harness has no absences yet, so the `active` claim runs only in tests that start from a returned state (`RunOptions.start`). `mixed` and `longAbsence` must drive real absences and claim, per Story 6.6.
   evidence: Owner decision OD1 (2026-12-22): the `mixed` part of Story 6.3's harness criterion is met in Story 6.6.
@@ -345,6 +347,7 @@
   summary: An offer whose `cashEarned` is 0 can be claimed, pays 0 and still starts the shared cooldown. Either `settle` skips the record when `cashEarned` is 0, or the claim refuses it; the owner decides.
   evidence: Story 6.3 review finding 16 and question 2.
   owner: epic 9
+  resolved: Story 9.6 (2026-12-25, owner decision OD10): the core also refuses it. A welcome-back whose `cashEarned` is 0 is `emptyOffer` at `startOfflineGame` and at `claimOfflineGame`, with the state unchanged and no cooldown (`offline-games.test.ts`, "refuses an offer whose cashEarned is 0"); the shell says there is nothing to claim.
   resolved: owner, 2026-12-22, all recommended: `settle` skips the record when `cashEarned` is 0, and the runtime queues no offer for it (`welcome-back.test.ts`, `src/app/welcomeback.test.ts`; spec-post-epic-6-fixes.md).
 
 ## Deferred from: Story 6.2 (2026-12-22)
@@ -1508,6 +1511,7 @@ Recorded 2026-12-16, from the owner.
   summary: `docs/standards/testing.md` says the nightly `mixed` and `longAbsence` profiles unlock Back in Business, but no test pins it. Soften the wording or add a nightly assertion.
   evidence: Story 8.2 independent review finding 20.
   owner: epic 9
+  resolved: Story 9.6 (2026-12-25): the wording was right (the 8 hour absence of `mixed` and the 72 hour one of `longAbsence` are both over the 4 hour threshold); pinned by "unlocks Back in Business" in `src/sim/offline-profiles.test.ts` for both profiles.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: Idle first-location-win is 1,840 to 1,908 s on seeds 1 to 5, above the 1,800 s nominal maximum and inside the shipped TOLERANCE (72 s, 3.7% to the 1,980 s limit on seed 5). The mean was inside nominal at 1.07. Owner to accept; revisit in the Story 10.8 playthrough.
   evidence: Story 8.2 independent review finding 3 and question 3.
@@ -1860,10 +1864,12 @@ Recorded 2026-12-16, from the owner.
   summary: The profiles with an absence (`mixed`, `longAbsence`) take only free customer rewards, because the cooldown is shared with their before-you-go and welcome-back claims (OD5) and a customer's bigger reward would often leave the cooldown running when they leave, so the offline claims the nightly profiles exist to measure would be refused (`src/sim/offline-profiles.test.ts`). Story 9.6 decides how the customer route and the offline claims share the cooldown in the harness (for example a bot that holds a customer's bigger reward back when an absence is due).
   evidence: Story 9.5 harness: with `mixed` taking bigger rewards, four tests that claim a boost before each absence failed.
   owner: story 9.6
+  resolved: Story 9.6 (2026-12-25): `mixed` takes a customer's bigger reward when `now + MINIGAME_COOLDOWN` is no later than its next absence, and the free one otherwise, so its before-you-go claim is never refused by a customer's cooldown; `longAbsence` leaves at its first win, which the bot cannot foresee, so it takes free rewards until it has left and bigger ones after (`bigRewardAllowed` in `src/sim/driver.ts`; `src/sim/big-customers.test.ts`, "the profiles with an absence"). The nightly expectations pass unchanged. Owner to confirm: the alternative for `longAbsence`, waiting out the cooldown before leaving, would move the first-win timing the profile measures.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
   summary: A welcome-back x2 or before-you-go claim made while a customer's game is open starts the shared cooldown, so the finished game's own claim is then refused (`cooldown`, nothing paid) and the controller says so. Today only the debug panel can make that claim; once Story 9.6 puts them on the shipped paths, decide whether the customer route refuses them while a session is open, or the other way round.
   evidence: Story 9.5 independent build review (Edge Case Hunter); no test covers the order.
   owner: story 9.6
+  resolved: Story 9.6 (2026-12-25): neither route is refused for the other's sake: one session is open at a time over all three routes, a start is `inSession` while another is open, and a claim needs its own session, so no claim can start the cooldown under an open game (`offline-games.test.ts`, "one session at a time across the three routes").
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
   summary: Nothing pins that the offer line the shell builds from the shipped config (`src/app/main.ts`: x4.2 for 60 seconds, 720 seconds of income) equals the best a claim pays; the wording and the payment are each tested, the glue is not. The e2e test checks only the "Play Sausage Catch for up to" prefix, and no e2e test shows a Bulk order's Cash lump or a good band through the UI.
   evidence: Story 9.5 independent build review (Verification Gap).
@@ -1880,3 +1886,4 @@ Recorded 2026-12-16, from the owner.
   summary: The shipped `active` profile no longer makes its end-of-run before-you-go claim: the cooldown a customer's bigger reward started is still running when the run ends (`beforeYouGoClaims` 1 to 0 on all five seeds). `src/sim/before-you-go-claim.test.ts` pins the current outcome over a full run and uses a bandless profile for the claim itself. Story 9.6 decides how the customer route and the offline claims share the cooldown, and restores or retires the claim.
   evidence: Story 9.5 independent review, finding 3.
   owner: story 9.6
+  resolved: Story 9.6 (2026-12-25): retired in effect, decided by the harness. Holding a customer's bigger reward back before the end of the window so the claim fits moved `active` region 1 by up to 156 s and the events cost out of its band (OD16 forbids), so the end of the window is not a departure and the claim is left to the cooldown. It is still made whenever the cooldown allows (short runs, every absence of `mixed` and `longAbsence`); `src/sim/before-you-go-claim.test.ts` pins both. Owner to confirm.

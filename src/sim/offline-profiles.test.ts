@@ -174,6 +174,11 @@ describe('a mixed run (AC 1, AC 4)', () => {
     expect(run.incomeFinite).toBe(true)
   })
 
+  // Pins what docs/standards/testing.md says of the nightly profiles (Story 9.6, deferred entry from Story 8.2).
+  it('unlocks Back in Business, which its 8 hour absence earns', () => {
+    expect(run.stats.achievements.ids).toContain('back-in-business')
+  })
+
   it('leaves for the same time away each session, session after session', () => {
     const { absences } = run.offline!
     expect(absences.length).toBeGreaterThanOrEqual(2)
@@ -271,6 +276,10 @@ describe('a longAbsence run (AC 2)', () => {
   let run: RunResult
   beforeAll(() => {
     run = runOne(core, PROFILES.longAbsence!, 1)
+  })
+
+  it('unlocks Back in Business, which its three day absence earns (docs/standards/testing.md)', () => {
+    expect(run.stats.achievements.ids).toContain('back-in-business')
   })
 
   it('plays a session, is away three days once, and plays on to the end of the region', () => {
