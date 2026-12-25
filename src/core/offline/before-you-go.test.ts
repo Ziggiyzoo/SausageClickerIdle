@@ -98,7 +98,7 @@ describe('claiming the before-you-go boost through a session (AC 2)', () => {
     expect(boost(deepFreeze({ ...waiting, time: 1000 }), 'good').result).toBe('ok')
   })
 
-  it('is deterministic: the score is the only input', () => {
+  it('is deterministic: the same state and the same band claim to the same state', () => {
     const s = playing()
     expect(boost(s, 'ok').state).toEqual(boost(s, 'ok').state)
   })
