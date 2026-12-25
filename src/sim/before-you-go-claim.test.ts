@@ -13,7 +13,13 @@ vi.setConfig({ testTimeout: 30_000 })
 
 const core = createCore(config)
 const { BEFORE_YOU_GO_RATE, MINIGAME_COOLDOWN, MINIGAME_REWARD_CAP, OFFLINE_RATE } = config.balance
-const leaving: Profile = { ...PROFILES.active!, name: 'leaving', beforeYouGoBand: 'perfect' }
+// Free rewards only: a customer's bigger reward (Story 9.5) would start the cooldown the end-of-run claim needs.
+const leaving: Profile = {
+  ...PROFILES.active!,
+  name: 'leaving',
+  beforeYouGoBand: 'perfect',
+  miniGameBand: undefined,
+} as Profile
 
 describe('the harness boost', () => {
   it('scripts a band for active and the two offline profiles that play as it does, and for no other', () => {

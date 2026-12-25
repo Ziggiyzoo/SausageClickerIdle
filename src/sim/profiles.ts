@@ -26,7 +26,8 @@ export type Profile = {
   readonly pairedWith?: string
   // The reward band this profile claims a welcome-back x2 and a customer's bigger reward with (architecture 13.4: the harness
   // does not play the mini-games, so the band is scripted). A customer's bigger reward is taken when the cooldown allows it,
-  // else the free one. Absent: it never claims, and takes only free rewards.
+  // else the free one, unless the profile has an absence: the cooldown is shared with its offline claims (Story 9.6 decides
+  // how they share it). Absent: it never claims, and takes only free rewards.
   readonly miniGameBand?: BandId
   // The band this profile claims the before-you-go boost with as it leaves: before each absence, and at the end of its
   // window (Story 6.4). Absent: it never claims.

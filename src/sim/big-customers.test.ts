@@ -100,3 +100,16 @@ describe('the harness takes the bigger reward (Story 9.5, AC 7)', () => {
     expect(report.verdict).toBe('pass')
   })
 })
+
+describe('the profiles with an absence (Story 9.5, owner to confirm)', () => {
+  it.each(['mixed', 'longAbsence'])(
+    '%s takes free rewards only, so the shared cooldown stays for its offline claims',
+    (name) => {
+      const { counted, seen } = counting(core)
+      runOne(counted, PROFILES[name]!, 1, { endTime: 2500 })
+      expect(seen.starts, name).toBe(0)
+      expect(seen.claims, name).toHaveLength(0)
+      expect(seen.frees, name).toBeGreaterThan(0)
+    },
+  )
+})

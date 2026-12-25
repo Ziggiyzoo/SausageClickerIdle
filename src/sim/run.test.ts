@@ -195,8 +195,10 @@ describe('runOne market share', () => {
   })
 
   it('has a held run pay more of its income as dividends than a run that leaves at the win', () => {
-    const quick = runOne(core, PROFILES.active!, 1, { endTime: 4000 })
-    const held = runOne(core, PROFILES.activeHeld!, 1, { endTime: 4000 })
+    // Late enough that the held run has taken its waits at every win: the rival step retune of Story 9.5 slowed it, and at 4000 s
+    // it was still waiting at the third location.
+    const quick = runOne(core, PROFILES.active!, 1, { endTime: 5500 })
+    const held = runOne(core, PROFILES.activeHeld!, 1, { endTime: 5500 })
     const end = (r: typeof quick) => r.samples[r.samples.length - 1]!.dividendShare
     expect(end(held)).toBeGreaterThan(end(quick))
   })

@@ -211,6 +211,14 @@ describe('the result (Story 9.3, AC 6)', () => {
     expect(onClaim).toHaveBeenCalledOnce()
   })
 
+  it('names the close button for what it does when a reward is waiting (Story 9.5, deferred 9.3)', () => {
+    const waiting = render(props({ status: 'finished', result: { score: 7, claimable: true }, onClaim: () => {} }))
+    expect(named(waiting)).toContain('Close without claiming')
+    expect(named(waiting)).not.toContain('Close mini-game')
+    const nothing = render(props({ status: 'finished', result: { score: 7, claimable: false } }))
+    expect(named(nothing)).toContain('Close mini-game')
+  })
+
   it('closes from the button', () => {
     const onClose = vi.fn()
     const tree = render(props({ onClose }))

@@ -51,8 +51,10 @@ export const createDriver = (
   // The scripted band of a profile is a score: the lowest score that reaches it. The harness never plays the mini-game
   // (architecture 13.4), so it opens a session and hands the core that score, as a shell hands it the host's.
   const game = core.config.minigames[0]!
+  // A profile with an absence leaves the cooldown to its offline claims, which share it (Story 9.6 settles how); it takes the
+  // free reward, as before.
   const scriptedScore = ((): number | null => {
-    if (profile.miniGameBand === undefined) return null
+    if (profile.miniGameBand === undefined || profile.absence !== undefined) return null
     const band = game.bands.find((b) => b.id === profile.miniGameBand)
     if (band === undefined) throw new Error(`profile ${profile.name}: ${game.id} has no band "${profile.miniGameBand}"`)
     return band.minScore
