@@ -1887,3 +1887,22 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 9.5 independent review, finding 3.
   owner: story 9.6
   resolved: Story 9.6 (2026-12-25): retired in effect, decided by the harness. Holding a customer's bigger reward back before the end of the window so the claim fits moved `active` region 1 by up to 156 s and the events cost out of its band (OD16 forbids), so the end of the window is not a departure and the claim is left to the cooldown. It is still made whenever the cooldown allows (short runs, every absence of `mixed` and `longAbsence`); `src/sim/before-you-go-claim.test.ts` pins both. Owner to confirm.
+
+## Deferred from: Story 9.6 (2026-12-25)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
+  summary: `longAbsence` takes free customer rewards until it has left, and the shipped `active` makes no end-of-run before-you-go claim over a full run. Both are harness readings, not player rules: a player who sees the cooldown could wait it out before leaving. If the owner wants the profiles to model that, a bot that waits out the cooldown before leaving would move the first-win timing `longAbsence` measures.
+  evidence: Story 9.6 build: holding rewards back before the end of the window moved `active` region 1 by up to 156 s (seed 5, 3,470 to 3,626 s) and the events cost to 3.4% (OD16).
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
+  summary: The e2e suite is now about 170 s (budget 90 s): the customer claim test and the two offline claim tests each play a real 30 s game, in two projects. A test-only game length (a build-time time scale) would keep the real claim path and cut the time.
+  evidence: Story 9.6 `npm run test:e2e`: 2 m 49 s.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
+  summary: The before-you-go offer is drawn from the first second of every game, because a boost can be claimed at any time the cooldown allows; Epic 10 decides where it sits on the play screen and whether a new player sees it at once. The Play buttons are always enabled, so the cooldown is learned by pressing (it is announced politely), as for the customer's button.
+  evidence: Story 9.6 independent build review (Blind Hunter); the offers component has no first-run state.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
+  summary: The score the host hands the core is the client's and the core cannot replay inputs (as for the customer route, an existing owner-decision entry), so a release-build console call can start an offline session and claim the top band with any score. "No action takes a band" removes the band parameter; it does not make the score trustworthy.
+  evidence: Story 9.6 independent build review (Blind Hunter); `offline-games.test.ts` pays the top band for 1e9.
+  owner: owner decision

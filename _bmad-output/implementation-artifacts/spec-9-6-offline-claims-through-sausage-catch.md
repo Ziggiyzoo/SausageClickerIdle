@@ -71,7 +71,7 @@ context: []
 
 ## Implementation Notes
 
-Built 2026-12-25 on `agent/story/9-6-offline-claims-through-sausage-catch`, stacked on `agent/story/9-5-bigger-customer-rewards-through-the-mini-game` (PR #101, open). Red `test:` commit `5572cab`, feature commit follows it.
+Built 2026-12-25 on `agent/story/9-6-offline-claims-through-sausage-catch`, stacked on `agent/story/9-5-bigger-customer-rewards-through-the-mini-game` (PR #101, open). Red `test:` commit `5572cab`, feature commit `3dfa5e2`, review patches after it.
 
 - **Schema decision (OD5):** `SCHEMA_VERSION` stays 4. The session is a new unsaved `GameState` field (`offlineSession`), dropped from `SavedState` and set to null on load, like `customer`. The saved fields keep their shape: `minigameReadyAt` (a number) and `beforeYouGo` (`{ band, fraction }`, written by the claim from the band the core resolved). No migration step, no fixture; `v4.json` is untouched.
 - **One action trio for both routes, with the route in the start.** The route is a closed pair checked in the core (`unknown` otherwise); it is not a band. The claim pays by the route the session was opened for, so a client cannot claim the boost with an x2 session.
@@ -84,13 +84,42 @@ Built 2026-12-25 on `agent/story/9-6-offline-claims-through-sausage-catch`, stac
 - **Debug build (AC 4):** the claim hooks, the band select and the Claim and Boost buttons are removed from the panel. An offline Skip still makes an offer, and the shell's own offers play the real game, which is what the e2e tests do. The host check panel (Story 9.3) already opens Sausage Catch.
 - **Test helper:** `src/core/state/claim-by-band.testing.ts` plays a band as the harness does (start, then claim with the band's lowest score), so the Epic 6 claim tests keep their bands without an action that takes one. The tests that named a bad band (`great`, `__proto__`) are replaced by bad-score and bad-route tests in `offline-games.test.ts`.
 - **Existing tests changed, and why:** `save-property.test.ts` applies with the live generator (a start draws a seed, as `step` requires) and lists `offlineSession` among the dropped fields; `derive.test.ts` lists it as not an input; `customers.test.ts` names the new key and shows Move on keeps it; the runtime-split tests that used the debug claim now open a session through `dispatch`. No target, tolerance, property or e2e assertion was loosened; the debug e2e tests of the removed controls are replaced by `offline-offers.spec.ts`.
+- **Settle and the open game (review, narrowed):** only a settle that makes a new welcome-back record clears a welcome-back session; see the Spec Change Log.
 - **Failure paths (docs/standards/failure-paths.md):** a host that will not open ends the core session, announces, and rethrows; a session taken away by a settle closes the host unpaid and says so; a core refusal at the claim leaves the session for the host's close to end; bad input is the matrix's `unknown`; stop and restart is not applicable (no new loop).
 - **Vacuous criteria:** none. The e2e tests play two real 30 s games (about 30 s each; the soft e2e budget of 90 s was already exceeded by Story 9.5 and is now about 170 s).
 - **Accessibility:** native buttons, polite live region for arrival, result and every refusal, no timer, focus to the play area on open and back to the offers region on close, nothing pressed under an open game.
 
 ## Spec Change Log
 
+- **2026-12-25, build review (Blind Hunter, finding 1):** the frozen Always line "A settle clears the session" and the matrix row "Settle while open" are narrowed in the build: a settle clears a welcome-back session only when it makes a new welcome-back record (the only case where the game would pay on a different offer); a shorter absence, and any settle with a boost session open, keeps it. Clearing it for every settle closed the player's game and announced "Your offer changed" when nothing had. Applied in `src/core/offline/settle.ts`; tests in `offline-games.test.ts` (three). The frozen text is left as approved.
+
 ## Review Triage Log
+
+**Build's own review (bmad-build step 4), 2026-12-25.** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter (14 findings), Edge Case Hunter (5), Verification Gap (2). bmad-build has no Acceptance Auditor layer; the author checked every criterion of Story 9.6 against a named test (the PR table). The independent `bmad-code-review` pass with its four layers is recorded by the review step that follows this build. Five mutants of the patched code were run by the author in a throwaway worktree (claim-paid check, settle always clearing, the customer's refusal text, the open-game pre-check, the top-fraction lookup): all killed.
+
+| # | Layer | Finding | Verdict | Disposition |
+|---|-------|---------|---------|-------------|
+| 1 | Blind Hunter | A settle closes the game and says "offer changed" even for a short absence that replaced nothing | medium | patch: only a settle that makes a new welcome-back record clears a welcome-back session (three tests); Spec Change Log |
+| 2 | Blind Hunter, Edge Case Hunter | `claim` takes "session gone" for "paid" and throws a TypeError when a settle landed first (the dispatch catches the clock up) | medium | patch: paid is read from the state; otherwise it announces that nothing was paid (3 tests) |
+| 3 | Blind Hunter, Edge Case Hunter | No refusal text for an offline session already open; a start would open the host on the other route's session | low | patch: a press while a game is open asks for nothing and says so (test); the boost route's customer-game refusal is the same code |
+| 4 | Verification Gap | The customer's Play button answers a generic "could not start" when an offline game is open | low | patch: "Finish the other Sausage Catch game first." (test) |
+| 5 | Verification Gap | The offers' "up to" and "at best" figures depend on `main.ts` wiring no test reads | medium | patch: `offerFigures` (largest band fraction) used by `main.ts`, and a test that the shipped core pays what the offers say at the top band |
+| 6 | Blind Hunter | The e2e tests assert less than the debug tests they replace (no paid ratio, no boost applied) | medium | patch: the ratio by the announced band, and the next absence's credited cap |
+| 7 | Blind Hunter | "instead of 50% for 8" drops its unit | low | patch (both texts) |
+| 8 | Blind Hunter | The save property's scores reach only the lowest band of the tiny config | low | patch: 0, 30, 60, 80 reach every band |
+| 9 | Blind Hunter | Test names that changed meaning (`apply claimBeforeYouGo`, the Move on key-name check) | low | patch: renamed |
+| 10 | Blind Hunter | Architecture 6.3 and 6.4 still describe the band actions | low | patch: each paragraph points to the Story 9.6 one |
+| 11 | Blind Hunter | `bands.at(-1)` assumes the table is ordered | low | patch: the largest fraction |
+| 12 | Blind Hunter | The client-supplied score has no bound | medium | deferred: an existing owner-decision entry (the customer route), extended with an entry for the offline routes (owner decision) |
+| 13 | Blind Hunter | The e2e suite is about 170 s | low | deferred (unassigned) |
+| 14 | Blind Hunter | The before-you-go offer is drawn from the first second; Play buttons always enabled | low | deferred (epic 10) |
+| 15 | Blind Hunter | Two "owner to confirm" items filed as `resolved:` | low | not patched: both entries keep their `owner: story 9.6` line and say "Owner to confirm"; a new owner-decision entry records the open question |
+| 16 | Blind Hunter | AC 5 has no labelled test; the spec's status and the Triage Log are not yet filled | low | the PR table maps AC 5; the log and the status sync are this step |
+| 17 | Blind Hunter | `mixed makes every before-you-go claim` uses `>=`; the welcome-claim spy checks the first two actions | false | each absence's `boostBand` is asserted, so a missing claim fails; the third action is the refused end-of-run claim (commented) |
+| 18 | Blind Hunter | The test helper's "only in tests" is only a comment | false | it is a `.testing.ts` file nothing in `src` outside tests imports; the same convention as `held.testing.ts` |
+| 19 | Blind Hunter | `focusRegion` finds its section by an aria-label string | low | dismissed: the customer controller does the same; the e2e checks focus |
+| 20 | Edge Case Hunter | The Play button is drawn under the open game once a paid claim clears the session | false | the host closes in the same turn the claim handler returns (`minigame-controller`), so no redraw shows the buttons under it |
+| 21 | Verification Gap | The driver's `endOfflineGame` after a refused claim is unreachable | false | the start succeeded in the same instant; kept as the customer route's twin guard |
 
 ## Verification
 
