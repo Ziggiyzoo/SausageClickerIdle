@@ -1696,3 +1696,27 @@ Recorded 2026-12-16, from the owner.
   summary: WCAG 2.2.1 Timing Adjustable asks that a time limit can be adjusted, turned off or extended (extend means at least 10 times). Phase 1 offers Relaxed timing (x2) and Dismiss, and a missed customer loses no data or progress (adopted 2.2.6). Input for the Epic 10 accessibility correct-course session: decide whether x2 plus Dismiss suffices once Story 9.2 attaches a reward to the stay, or an extend control is needed.
   evidence: Story 9.1 independent review, question 4; owner to confirm in PR #97.
   owner: epic 10
+
+## Deferred from: Story 9.2 (2026-12-25)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
+  summary: A running Food critic boost has no indicator and no remaining time, and its end is not announced; the serve announcement says "income x2 for 30 seconds" once. The Bulk order announcement states the seconds of income, not the Cash paid. Epic 10's play screen should show the boost with its time left (WCAG 4.1.3) and the amount paid.
+  evidence: Story 9.2 build review (Blind Hunter); the e2e probe exposes `boost`, the UI does not.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
+  summary: The `customerBoostEnd` handler's `endsAt > state.time` guard (a stray earlier end must not clear a refreshed boost) is untested: a refresh removes the old boundary, so no action reaches it. A direct-state test would pin dead code; add one only if a path that leaves an old end boundary behind is ever added.
+  evidence: Story 9.2 build review (Verification Gap, mutant survived), triaged as defensive and unreachable by design.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
+  summary: A Bulk order served while `incomePerSecond` is 0 (arrival at a new location with nothing owned) is consumed and counted as served with 0 Cash paid, and announced as Cash added. Decide whether the offer should say so, or the customer wait.
+  evidence: Story 9.2 build review (Edge Case Hunter); the acceptance criterion says Cash rises by the seconds of current income, which is 0.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
+  summary: `RIVAL_LOCATION_STEP` 2.11 puts all five seeds of the events-cost band (0.5 to 1.5%) inside it, but the band is sensitive to the second decimal (2.10 gives seed 5 0.40%, 2.12 gives seed 1 1.72%), so a later balance-affecting story (9.5, 9.6) will need to re-check it and may need to move the step again. If the owner wants a sturdier setting, widen what moves the cost (for example `EVENT_INTERVAL`) rather than keep nudging the step.
+  evidence: Story 9.2 retune (decision-log D30); `src/sim/run.test.ts` pins the band.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
+  summary: `tests/e2e/customers.spec.ts` "taking the free reward" runs whichever customer type arrives (50/50), so a run covers one reward branch in the browser; the core and controller tests cover both. Force the type with a seeded game or run it once per type when the e2e fixtures allow it.
+  evidence: Story 9.2 build review (Blind Hunter).
+  owner: unassigned
+
