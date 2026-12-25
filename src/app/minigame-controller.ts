@@ -5,6 +5,8 @@ import type { GameInput, MiniGame } from '../minigames/types.ts'
 import { createInputQueue } from '../ui/input/index.ts'
 import type { MiniGameHostProps } from '../ui/MiniGameHost.tsx'
 
+const PAUSED = 'Paused. Choose Resume to carry on.'
+
 export type FocusTarget = 'playArea' | 'resume' | 'result'
 
 export type MiniGameControllerDeps = {
@@ -16,7 +18,6 @@ export type MiniGameControllerDeps = {
   readonly onBlur: (cb: () => void) => Unsubscribe
   // What Relaxed timing multiplies by, read once when a session opens.
   readonly timeScale: () => number
-  // The "Keyboard shortcuts" setting.
   readonly characterKeys: () => boolean
   readonly redraw: () => void
   // Moves focus into the drawn session (WCAG 2.4.3); the shell looks the element up after the redraw.
@@ -39,8 +40,8 @@ type Open = {
   claimed: boolean
 }
 
-// Runs one session at a time on the frame scheduler and pauses it when the page hides or the window blurs. It holds no
-// dispatch and pays nothing: a claim goes to the caller. The session is in memory only, so a closed or reloaded tab has none
+// Runs one session at a time on the frame scheduler and pauses it when the page hides or the window blurs. It reaches
+// no core action and pays nothing: a claim goes to the caller. The session is in memory only, so a closed or reloaded tab has none
 // (architecture 11).
 export const createMiniGameController = ({
   frames,
@@ -68,25 +69,29 @@ export const createMiniGameController = ({
   const schedule = () => {
     handle = frames.request(() => {
       handle = null
-      pump()
+      // A game that throws would leave a session that looks alive and never moves, so it is closed before the error goes on.
+      try {
+        pump()
+      } catch (error) {
+        close()
+        throw error
+      }
       if (current?.session.status() === 'playing') schedule()
     })
   }
-  // Plays the time since the last pump, then notices a finish.
+  const finished = (open: Open) => {
+    open.announcement = `Finished. Your score is ${open.session.result()!.score}.`
+    stopFrames()
+    redraw()
+    focus('result')
+  }
   const pump = () => {
     if (current === null || current.session.status() !== 'playing') return
     const now = clock.monotonicNow()
     // The clock never goes backwards (the port's contract); the floor keeps a bad reading from throwing in the host.
     current.session.advance(Math.max(0, now - last), queue.drain())
     last = now
-    if (current.session.status() === 'finished') {
-      const score = current.session.result()!.score
-      current.announcement = `Finished. Your score is ${score}.`
-      stopFrames()
-      redraw()
-      focus('result')
-      return
-    }
+    if (current.session.status() === 'finished') return finished(current)
     redraw()
   }
   const pause = () => {
@@ -97,8 +102,10 @@ export const createMiniGameController = ({
     stopFrames()
     queue.clear()
     current.session.pause()
-    current.announcement = 'Paused. Choose Resume to carry on.'
+    current.announcement = PAUSED
     redraw()
+    // A blur sends no visibility event, and the play area has just left the page, so focus would fall to the body.
+    focus('resume')
   }
   const resume = () => {
     if (current === null || current.session.status() !== 'paused') return
@@ -116,15 +123,20 @@ export const createMiniGameController = ({
     queue.clear()
     current = null
     redraw()
-    notify(false)
-    options.returnFocus?.()
+    try {
+      notify(false)
+    } finally {
+      options.returnFocus?.()
+    }
   }
 
-  lifecycle.onHidden(pause)
-  lifecycle.onVisible(() => {
-    if (current?.session.status() === 'paused') focus('resume')
-  })
-  onBlur(pause)
+  const stops = [
+    lifecycle.onHidden(pause),
+    lifecycle.onVisible(() => {
+      if (current?.session.status() === 'paused') focus('resume')
+    }),
+    onBlur(pause),
+  ]
 
   return {
     isOpen: () => current !== null,
@@ -135,6 +147,8 @@ export const createMiniGameController = ({
     },
     open: (entry: { readonly game: MiniGame; readonly name: string }, options: OpenOptions) => {
       if (current !== null) throw new Error('a mini-game session is already open')
+      if (options.rewards === 'claim' && typeof options.onClaim !== 'function')
+        throw new TypeError('claim mode needs an onClaim handler')
       const session = createSession({
         game: entry.game,
         seed: options.seed,
@@ -153,14 +167,26 @@ export const createMiniGameController = ({
       queue.clear()
       last = clock.monotonicNow()
       notify(true)
+      // A game can be finished the moment it starts, and a page opened in the background starts paused.
+      if (session.status() === 'finished') return finished(current)
       if (lifecycle.isHidden()) {
         session.pause()
-        current.announcement = 'Paused. Choose Resume to carry on.'
-      } else schedule()
+        current.announcement = PAUSED
+        redraw()
+        focus('resume')
+        return
+      }
+      schedule()
       redraw()
-      focus(session.status() === 'paused' ? 'resume' : 'playArea')
+      focus('playArea')
     },
     close,
+    // Closes any open session and stops listening, for a shell that builds a new controller (a second mount, a hot reload).
+    dispose: () => {
+      close()
+      for (const stop of stops) stop()
+      listeners.clear()
+    },
     props: (): MiniGameHostProps | null => {
       if (current === null) return null
       const open = current

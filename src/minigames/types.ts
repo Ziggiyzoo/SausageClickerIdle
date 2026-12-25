@@ -11,7 +11,7 @@ export type ActionName = (typeof ACTION_NAMES)[number]
 export type GameInput =
   | { readonly kind: 'action'; readonly name: ActionName }
   | { readonly kind: 'select'; readonly index: number }
-  // Normalised 0..1 within the play area.
+  // A fraction of the play area, so a game never sees pixels or the layout.
   | { readonly kind: 'point'; readonly x: number; readonly y: number }
 
 export type MiniGame<S = unknown> = {

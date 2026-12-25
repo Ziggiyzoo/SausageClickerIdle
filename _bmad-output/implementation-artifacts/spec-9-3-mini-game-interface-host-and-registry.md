@@ -3,7 +3,7 @@ title: 'Story 9.3: Mini-game interface, host and registry'
 type: 'feature'
 created: '2026-12-25'
 baseline_commit: 'a3ed7b4b2a9195bac2a04cd9785cd0fa2252c066'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -58,7 +58,7 @@ context: []
 - `src/ui/input/` -- new: `keys.ts`, `pointer.ts`, `queue.ts`. `src/ui/MiniGameHost.tsx` -- play area, on-screen buttons, Paused overlay, result. `src/ui/App.tsx` -- `miniGame` prop. `src/app/render-guard.ts` -- `miniGameProps`.
 - `src/app/minigame-controller.ts` -- session on `frames` and `clock`, hidden and blur, focus, `isOpen` and `onOpenChange` (for 9.5). `src/app/main.ts`, `src/debug/` -- wiring; debug-build "Mini-game host check" opens the fixture game; e2e probe gains `minigameReadyAt`.
 - `src/core/state/moveon.ts` and its tests -- the cooldown survives Move on (test only).
-- `_bmad-output/implementation-artifacts/deferred-work.md`, architecture 11, GDD, `docs/standards/testing.md` -- entries, wording.
+- `_bmad-output/implementation-artifacts/deferred-work.md`, architecture 11 -- entries, as-built notes (the GDD and `docs/standards/testing.md` needed no change).
 
 ## Tasks & Acceptance
 
@@ -92,7 +92,41 @@ Built 2026-12-25 on `agent/story/9-3-mini-game-interface-host-and-registry`, **s
 
 ## Spec Change Log
 
+- 2026-12-25 (build review): the frozen Boundaries say a game is stepped in 50 ms slices "so the result does not depend on the frame rate". Built and tested as: elapsed time is frame-rate independent; a frame's inputs go with its first slice, so input timing is not (a 120 ms frame and four 30 ms frames place one press at different game times). The frozen sentence is left as written and the architecture 11 note and the `host.ts` comment say the narrower thing.
+
 ## Review Triage Log
+
+**Build's own review (bmad-build step 4), 2026-12-25.** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. Verification Gap read the diff and the tests and ran no mutants this time (it filed gaps from reading). bmad-build has no Acceptance Auditor layer; the author checked every criterion of Story 9.3 against a named test (the PR table). The independent `bmad-code-review` pass with its four layers is recorded by the review step that follows this build, not here.
+
+| # | Layer | Finding | Verdict | Disposition |
+|---|-------|---------|---------|-------------|
+| 1 | Verification Gap, Edge Case Hunter | A blur pause does not focus Resume (only hidden then visible does), and the e2e test focused Resume itself | medium | patch: `pause` focuses Resume; e2e asserts it with no manual focus; controller test |
+| 2 | Verification Gap | The Result group's focus is not asserted; the Keyboard-shortcuts setting is not checked end to end | medium | patch: e2e asserts the result is focused, and a new e2e test seeds the setting off |
+| 3 | Blind Hunter | A game finished at `start()` is opened as playing (wrong announcement, focus on a missing play area) | medium | patch: `open` shows it as finished; test |
+| 4 | Blind Hunter, Edge Case Hunter | The keyboard-run test passes with no input reaching the game (the limit finishes it) | medium | patch: the test game must end by itself (`finishedBy: 'game'`) from keys alone; the loop over `GAMES` stays vacuous until 9.4 (stated) |
+| 5 | Blind Hunter, Edge Case Hunter | "Frame-rate independent result" is overstated: inputs go with each advance's first slice | medium | patch: comment, architecture note and Spec Change Log say elapsed time only; the frozen sentence is not edited |
+| 6 | Verification Gap, Blind Hunter | The cannot-pay scan covers only `src/minigames` | medium | patch: also scans the controller and `MiniGameHost.tsx` (and no `runtime` import) |
+| 7 | Blind Hunter, Edge Case Hunter | The second `mount` leaves the old controller's session, frames and listeners running | medium | patch: `dispose()`, called before a new mount and on hot reload; test |
+| 8 | Edge Case Hunter | A game that throws in a frame leaves a session that looks alive and never moves | medium | patch: close, then rethrow; test |
+| 9 | Edge Case Hunter | Claim mode without a handler shows a claim button that throws; a throwing close listener skips `returnFocus` | low | patch: `open` throws a TypeError; `close` uses `finally`; tests |
+| 10 | Edge Case Hunter | `createSession` with a non-finite or non-positive `maxDurationMs` never advances | low | patch: RangeError; test |
+| 11 | Edge Case Hunter | A game finishing on the limit slice is reported `limit` | low | patch: `game` wins; test |
+| 12 | Blind Hunter, Edge Case Hunter | Right-click and a second finger count as presses | low | patch: primary button and primary pointer only; test |
+| 13 | All three | UK spellings (`normalised`, `normalises`, `honours`, `labelled`) and restating comments | low | patch |
+| 14 | Edge Case Hunter | The debug build imports the test game eagerly, so a failure is an unhandled rejection at mount | low | patch: imported on first click |
+| 15 | Edge Case Hunter | The release-bundle test's html case lists two markers | low | patch: third marker added |
+| 16 | Blind Hunter | `registry.test.ts` "lets Relaxed timing pass" and the "reloaded tab is a new controller" test assert nothing | low | patch: the first now builds a 2 x session (limit 60000); the second removed (the e2e reload test covers it) |
+| 17 | Blind Hunter | `event.repeat` is not ignored | low | deferred (story 9.4: depends on Sausage Catch's controls) |
+| 18 | Blind Hunter | No on-demand pause; closing an unclaimed finished session forfeits silently | medium | deferred (story 9.5) |
+| 19 | Edge Case Hunter | The first live-region message is inserted with its text | low | deferred (epic 10) |
+| 20 | Blind Hunter | No upper bound on `timeScale` or a game's scaled limit | low | deferred (unassigned) |
+| 21 | Blind Hunter | `validUnlock` duplicates the schema | low | dismissed: `minigames/` may not import valibot (architecture 5.1); the config is already validated, the registry check guards a caller that builds its own list |
+| 22 | Blind Hunter | `phase1.json`, `testing.md` and the GDD are in the Code Map but not in the diff | false | the reviewers' diff excluded the golden report; the 20 `configHash` lines are in the PR; `testing.md` and the GDD needed no change (no behaviour they state moved) and the Code Map line is now accurate about that |
+| 23 | Blind Hunter | `FOCUS_SELECTORS` duplicate aria-labels | low | dismissed: the e2e tests assert focus on the play area, Resume and the result, so a rename fails them |
+| 24 | Edge Case Hunter | A huge frame gap with no hidden event ends the session at its limit | low | dismissed: a stalled thread is real time lost, as a stalled customer stay is; a suspending page sends hidden first |
+| 25 | Edge Case Hunter | `select` index has no upper bound; registry accepts no null game; `idle` maps to `playing` in props | low | dismissed: typed callers, a game guards its own indexes, and `open` always starts the session |
+| 26 | Blind Hunter | The AC-to-test table is not in the spec | low | dismissed: the criteria table is in the PR, as for 9.2 |
+| 27 | Blind Hunter | The e2e pause test uses `waitForTimeout(3500)` | low | dismissed: it must outlast the 3 s limit to prove a running session would have ended |
 
 ## Verification
 

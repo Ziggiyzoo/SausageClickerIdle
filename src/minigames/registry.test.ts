@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { minigames as shipped } from '../data/minigames.ts'
+import { createSession } from './host.ts'
 import { createRegistry, GAMES } from './registry.ts'
 import { tapGame, tapGameConfig } from './fixture.testing.ts'
 import type { MiniGame } from './types.ts'
@@ -63,8 +64,9 @@ describe('the mini-game registry (Story 9.3, AC 2)', () => {
     expect(GAMES.map((g) => g.id)).not.toContain('tap-test')
   })
 
-  it('lets Relaxed timing pass the limit: the scaled duration is not asserted', () => {
-    expect(() => createRegistry([over({ maxDurationMs: 30_000 })], config)).not.toThrow()
-    expect(30_000 * 2).toBeGreaterThan(MAX_DURATION_MS)
+  it('lets Relaxed timing stretch a registered game past 30 s: only the raw limit is asserted', () => {
+    const game = over({ maxDurationMs: 30_000 })
+    expect(() => createRegistry([game], config)).not.toThrow()
+    expect(createSession({ game, seed: 1, timeScale: 2, rewards: 'none' }).limitMs()).toBe(60_000)
   })
 })

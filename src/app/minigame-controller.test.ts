@@ -90,15 +90,6 @@ describe('opening and closing (Story 9.3, AC 3 and 5)', () => {
     expect(returnFocus).toHaveBeenCalledOnce()
     expect(controller.props()).toBeNull()
   })
-
-  it('a reloaded tab is a new controller: no session, so nothing to pay or cool down', () => {
-    const first = setup()
-    first.controller.open(entry, { seed: 1, rewards: 'claim', onClaim: () => {} })
-    first.frame(1000)
-    const second = setup()
-    expect(second.controller.isOpen()).toBe(false)
-    expect(second.controller.props()).toBeNull()
-  })
 })
 
 describe('stepping on the frame loop (Story 9.3, AC 3)', () => {
@@ -247,6 +238,67 @@ describe('pausing (Story 9.3, AC 4)', () => {
     controller.props()!.onResume()
     frame(16)
     expect(controller.props()!.score).toBe(0)
+  })
+})
+
+describe('failure paths (Story 9.3, review)', () => {
+  it('focuses Resume after a blur pause, where no visibility event follows', () => {
+    const { controller, blur, focus } = setup()
+    controller.open(entry, noClaim)
+    blur()
+    expect(focus).toHaveBeenLastCalledWith('resume')
+  })
+
+  it('closes the session and rethrows when the game throws in a frame', () => {
+    const { controller, frame } = setup()
+    const broken = {
+      ...tapGame,
+      step: () => {
+        throw new Error('boom')
+      },
+    } as unknown as MiniGame
+    controller.open({ game: broken, name: 'Broken' }, noClaim)
+    expect(() => frame(16)).toThrow('boom')
+    expect(controller.isOpen()).toBe(false)
+  })
+
+  it('shows a game that is finished at its start as finished, not playing', () => {
+    const { controller, frames, focus } = setup()
+    const done = { ...tapGame, isFinished: () => true } as unknown as MiniGame
+    controller.open({ game: done, name: 'Done' }, noClaim)
+    expect(controller.props()).toMatchObject({ status: 'finished', announcement: 'Finished. Your score is 0.' })
+    expect(frames.pending()).toBe(0)
+    expect(focus).toHaveBeenLastCalledWith('result')
+  })
+
+  it('gives focus back even if a close listener throws', () => {
+    const { controller } = setup()
+    const returnFocus = vi.fn()
+    controller.onOpenChange((open) => {
+      if (!open) throw new Error('listener')
+    })
+    controller.open(entry, { ...noClaim, returnFocus })
+    expect(() => controller.close()).toThrow('listener')
+    expect(returnFocus).toHaveBeenCalledOnce()
+  })
+
+  it('refuses claim mode with no handler, so no claim button can throw', () => {
+    const { controller } = setup()
+    expect(() => controller.open(entry, { seed: 1, rewards: 'claim' } as never)).toThrow(/onClaim/)
+    expect(controller.isOpen()).toBe(false)
+  })
+
+  it('dispose closes the session and stops listening for hidden, visible and blur', () => {
+    const { controller, lifecycle, blur, frames } = setup()
+    controller.open(entry, noClaim)
+    controller.dispose()
+    expect(controller.isOpen()).toBe(false)
+    expect(frames.pending()).toBe(0)
+    lifecycle.hide()
+    blur()
+    lifecycle.show()
+    controller.open(entry, noClaim)
+    expect(controller.props()!.status).toBe('playing')
   })
 })
 

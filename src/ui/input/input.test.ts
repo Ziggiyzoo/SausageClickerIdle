@@ -52,7 +52,7 @@ describe('keyboard to GameInput (Story 9.3, AC 7)', () => {
 describe('pointer to GameInput (Story 9.3, AC 7)', () => {
   const rect = { left: 100, top: 50, width: 200, height: 100 }
 
-  it('normalises a press inside the play area to 0..1', () => {
+  it('normalizes a press inside the play area to 0..1', () => {
     expect(pointToInput(100, 50, rect)).toEqual({ kind: 'point', x: 0, y: 0 })
     expect(pointToInput(300, 150, rect)).toEqual({ kind: 'point', x: 1, y: 1 })
     expect(pointToInput(200, 75, rect)).toEqual({ kind: 'point', x: 0.5, y: 0.25 })

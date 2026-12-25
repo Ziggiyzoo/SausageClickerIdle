@@ -37,7 +37,6 @@ let stopWatchingBulkBuy = () => {}
 // The customer's visit, once a game runs (Story 9.1), and the time scale Relaxed timing sets: 1 until the settings store exists.
 let customer: ReturnType<typeof createCustomerController> | undefined
 let timeScale = () => 1
-// The mini-game host (Story 9.3) and the "Keyboard shortcuts" setting its input layer follows.
 let miniGame: ReturnType<typeof createMiniGameController> | undefined
 let characterKeys = () => true
 
@@ -101,6 +100,7 @@ function mount(game: BootReady) {
   import.meta.hot?.dispose(() => {
     autosave.stop()
     runtime.stop()
+    miniGame?.dispose()
   })
 
   // Test-only: Vite replaces MODE at build time, so the production bundle drops this branch
@@ -130,7 +130,8 @@ function mount(game: BootReady) {
     })
   }
 
-  // The sessions are in memory only: a new mount drops any open one, as a reload does (architecture 11).
+  // Sessions are in memory only (architecture 11): a new mount closes the old controller's session and listeners.
+  miniGame?.dispose()
   miniGame = createMiniGameController({
     frames: platform.frames,
     clock: platform.clock,
@@ -225,18 +226,19 @@ function mount(game: BootReady) {
     const bands = config.minigames[0]!.bands.map((b) => b.id)
     const host = miniGame
     // The test game is only ever imported here, so a release build carries none (scripts/check-release-bundle.mjs).
-    const testGame = import('../minigames/fixture.testing.ts').then(({ tapGame, tapGameConfig }) =>
-      createRegistry([...miniGames.list().map((e) => e.game), tapGame], [...config.minigames, tapGameConfig]).get(
-        tapGame.id,
-      )!,
-    )
+    const testGame = () =>
+      import('../minigames/fixture.testing.ts').then(({ tapGame, tapGameConfig }) =>
+        createRegistry([...miniGames.list().map((e) => e.game), tapGame], [...config.minigames, tapGameConfig]).get(
+          tapGame.id,
+        )!,
+      )
     const miniGameCheck = {
       open: (rewards: 'none' | 'claim', report: (text: string) => void) => {
         const from = document.activeElement
         const returnFocus = () => {
           if (from instanceof HTMLElement && from.isConnected) from.focus()
         }
-        testGame
+        testGame()
           .then((entry) =>
             host.open(
               entry,

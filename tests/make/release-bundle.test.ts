@@ -34,9 +34,12 @@ describe('scripts/check-release-bundle.mjs', () => {
     },
   )
 
-  it.each(['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__'])('fails when %s is in the html', (marker) => {
-    expect(check(bundle({ 'index.html': `<p>${marker}</p>`, 'assets/app.js': '1' })).status).toBe(1)
-  })
+  it.each(['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__', '__SC_TEST_GAME__'])(
+    'fails when %s is in the html',
+    (marker) => {
+      expect(check(bundle({ 'index.html': `<p>${marker}</p>`, 'assets/app.js': '1' })).status).toBe(1)
+    },
+  )
 
   it('scans .mjs scripts too, and counts one as a built script', () => {
     expect(check(bundle({ 'assets/app.mjs': 'x="__SC_DEBUG_HOOKS__"' })).status).toBe(1)

@@ -87,6 +87,20 @@ describe('the duration limit (Story 9.3, AC 3)', () => {
     expect(s.status()).toBe('finished')
   })
 
+  it.each([0, -1, Number.NaN, Number.POSITIVE_INFINITY])('refuses a game limit of %s', (maxDurationMs) => {
+    expect(() => make({ game: { ...tapGame, maxDurationMs } as MiniGame })).toThrow(RangeError)
+  })
+
+  it('reports finishedBy game when the game finishes on the slice that reaches the limit', () => {
+    const edge = {
+      ...tapGame,
+      isFinished: (s: { elapsedMs: number }) => s.elapsedMs >= tapGame.maxDurationMs,
+    } as MiniGame
+    const s = started({ game: edge })
+    s.advance(tapGame.maxDurationMs)
+    expect(s.result()?.finishedBy).toBe('game')
+  })
+
   it.each([0.5, 0, -1, Number.NaN, Number.POSITIVE_INFINITY])('refuses a timeScale of %s', (timeScale) => {
     expect(() => make({ timeScale })).toThrow(RangeError)
   })
@@ -263,10 +277,13 @@ describe('rewards (Story 9.3, AC 6)', () => {
     const dir = new URL('.', import.meta.url)
     const sources = readdirSync(dir).filter((f) => f.endsWith('.ts') && !f.endsWith('.test.ts'))
     expect(sources).toEqual(expect.arrayContaining(['host.ts', 'registry.ts', 'types.ts']))
-    for (const file of sources) {
+    // The controller and the component are what a session runs through, so they are held to the same rule.
+    const files = [...sources, '../app/minigame-controller.ts', '../ui/MiniGameHost.tsx']
+    for (const file of files) {
       const text = readFileSync(new URL(file, dir), 'utf8')
       expect(text, file).not.toMatch(/\bdispatch\b|\bapply\b|state\/apply|\bserveCustomer\b|\bclaim[A-Z]\w*\(/)
       expect(text, file).not.toMatch(/from '\.\.\/core\/(?!config|rng|ports)/)
+      expect(text, file).not.toMatch(/from '\.\.\/runtime/)
     }
   })
 

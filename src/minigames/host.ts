@@ -39,8 +39,9 @@ export type Session<S> = {
   result(): SessionResult | null
 }
 
-// A game is stepped in slices no longer than this, so a slow frame cannot make a falling object skip through the catcher and
-// the game sees the same steps at any frame rate.
+// A game is stepped in slices no longer than this, so a slow frame cannot make a falling object skip through the catcher.
+// Slices restart with each `advance`, and a frame's inputs go with its first slice, so a press still lands at the start of its
+// frame: the elapsed time is frame-rate independent, input timing is not.
 export const MAX_STEP_MS = 50
 export const MAX_INPUTS_PER_ADVANCE = 64
 
@@ -62,6 +63,8 @@ const isValid = (input: unknown): input is GameInput => {
 export const createSession = <S>({ game, seed, timeScale, rewards }: SessionDeps<S>): Session<S> => {
   if (!Number.isInteger(seed) || seed < 0 || seed >= SEED_LIMIT)
     throw new RangeError(`seed must be an integer in [0, 2^32), got ${String(seed)}`)
+  if (!Number.isFinite(game.maxDurationMs) || game.maxDurationMs <= 0)
+    throw new RangeError(`maxDurationMs must be a finite number above 0, got ${String(game.maxDurationMs)}`)
   if (!Number.isFinite(timeScale) || timeScale < 1)
     throw new RangeError(`timeScale must be a finite number of at least 1, got ${String(timeScale)}`)
   const limit = game.maxDurationMs * timeScale
@@ -102,8 +105,8 @@ export const createSession = <S>({ game, seed, timeScale, rewards }: SessionDeps
         pending = []
         left -= slice
         elapsed = slice === remaining ? limit : elapsed + slice
-        if (elapsed >= limit) finish('limit')
-        else if (game.isFinished(state)) finish('game')
+        if (game.isFinished(state)) finish('game')
+        else if (elapsed >= limit) finish('limit')
       }
     },
     pause: () => {

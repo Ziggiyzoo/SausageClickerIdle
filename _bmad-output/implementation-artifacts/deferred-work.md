@@ -1764,3 +1764,20 @@ Recorded 2026-12-16, from the owner.
   summary: The Paused overlay and the result are in the shell's plain layout (OD8); the play area has no styling beyond a border and the browser's focus ring, and a frame redraws the whole app (the render guard rebuilds every prop each frame while a session is playing).
   evidence: Story 9.3 spec, Implementation Notes. A per-frame redraw of the whole page is cheap for one session but Epic 10's shell should scope it.
   owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
+  summary: A held key sends a `primary` or direction input at key-repeat rate (the keydown handler does not check `event.repeat`) and there is no key-up input, so a tap-counting game can be scored by holding Space. The queue (64) and the host (64 per advance) bound the cost only. Story 9.4 decides, from Sausage Catch's controls, whether repeats are ignored or are how a held direction works.
+  evidence: Story 9.3 independent-review pass, Blind Hunter and Edge Case Hunter.
+  owner: story 9.4
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
+  summary: There is no on-demand pause (Escape is the game's `cancel`), only page hidden and window blur, and "Close mini-game" on a finished, unclaimed session forfeits the reward with no confirmation. WCAG 2.2.1 is met by Relaxed timing and the blur pause; whether to add a Pause button and a close confirmation is a design choice for Story 9.5 (where a reward is at stake) and Epic 10.
+  evidence: Story 9.3 build review, Blind Hunter.
+  owner: story 9.5
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
+  summary: The first announcement ("<name> started." or "Paused...") arrives in the polite live region as it is inserted with its text, which some screen readers do not speak; the region is mounted with the session, not before it. Epic 10's shell should keep an always-mounted region.
+  evidence: Story 9.3 build review, Edge Case Hunter (low confidence).
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
+  summary: `RELAXED_TIME_SCALE` and a game's scaled limit have no upper bound (schema: at least 1), and one very long `advance` steps a game about limit / 50 times synchronously. Not reachable with the shipped value 2.
+  evidence: Story 9.3 build review, Blind Hunter.
+  owner: unassigned
+

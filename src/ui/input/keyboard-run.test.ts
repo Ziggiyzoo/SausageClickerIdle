@@ -41,7 +41,11 @@ describe('a keyboard-only run (Story 9.3, AC 7)', () => {
     expect(s.elapsedMs()).toBeLessThanOrEqual(2 * tapGame.maxDurationMs)
   })
 
-  it('reaches a score from the keyboard alone', () => {
-    expect(run(tapGame as MiniGame, false, 1).result()!.score).toBeGreaterThan(0)
+  it('reaches the game by keyboard alone: the test game ends itself, which only its own input can do', () => {
+    for (const characterKeys of [true, false]) {
+      const result = run(tapGame as MiniGame, characterKeys, 1).result()!
+      expect(result.finishedBy).toBe('game')
+      expect(result.score).toBeGreaterThanOrEqual(5)
+    }
   })
 })

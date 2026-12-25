@@ -31,7 +31,7 @@ const text = (trees: Tree[]): string =>
 const all = (trees: Tree[]): El[] => trees.flatMap((t) => (typeof t === 'string' ? [] : [t, ...all(t.children)]))
 const buttons = (trees: Tree[]) => all(trees).filter((e) => e.type === 'button')
 const named = (trees: Tree[]) => buttons(trees).map((b) => text(b.children))
-const labelled = (trees: Tree[], label: string) => all(trees).find((e) => e.props['aria-label'] === label)
+const labeled = (trees: Tree[], label: string) => all(trees).find((e) => e.props['aria-label'] === label)
 
 const props = (patch: Partial<MiniGameHostProps> = {}): MiniGameHostProps => ({
   gameId: 'tap-test',
@@ -52,9 +52,9 @@ const props = (patch: Partial<MiniGameHostProps> = {}): MiniGameHostProps => ({
 const render = (p: MiniGameHostProps) => expand(h(MiniGameHost, p))
 
 describe('the mini-game host component (Story 9.3)', () => {
-  it('is a labelled region with the name and both hint lines as text', () => {
+  it('is a labeled region with the name and both hint lines as text', () => {
     const tree = render(props())
-    expect(labelled(tree, 'Mini-game')?.type).toBe('section')
+    expect(labeled(tree, 'Mini-game')?.type).toBe('section')
     expect(text(tree)).toContain('Tap test')
     expect(text(tree)).toContain('Tap as fast as you can.')
     expect(text(tree)).toContain('Space or Enter taps.')
@@ -79,7 +79,7 @@ describe('the mini-game host component (Story 9.3)', () => {
 
 describe('input from the play area (Story 9.3, AC 7)', () => {
   it('is a focusable group that stops the page scrolling under a touch', () => {
-    const area = labelled(render(props()), 'Play area: Tap test')!
+    const area = labeled(render(props()), 'Play area: Tap test')!
     expect(area.props.tabIndex).toBe(0)
     expect(area.props.role).toBe('group')
     expect((area.props.style as { touchAction: string }).touchAction).toBe('none')
@@ -87,7 +87,7 @@ describe('input from the play area (Story 9.3, AC 7)', () => {
 
   it('turns a key into GameInput and stops its default, and leaves other keys alone', () => {
     const onInput = vi.fn()
-    const area = labelled(render(props({ onInput })), 'Play area: Tap test')!
+    const area = labeled(render(props({ onInput })), 'Play area: Tap test')!
     const keydown = area.props.onKeyDown as (e: unknown) => void
     const handled = { key: ' ', preventDefault: vi.fn() }
     keydown(handled)
@@ -99,9 +99,9 @@ describe('input from the play area (Story 9.3, AC 7)', () => {
     expect(tab.preventDefault).not.toHaveBeenCalled()
   })
 
-  it('honours the character-keys setting for letters and digits', () => {
+  it('honors the character-keys setting for letters and digits', () => {
     const onInput = vi.fn()
-    const area = labelled(render(props({ onInput, characterKeys: false })), 'Play area: Tap test')!
+    const area = labeled(render(props({ onInput, characterKeys: false })), 'Play area: Tap test')!
     const keydown = area.props.onKeyDown as (e: unknown) => void
     keydown({ key: 'a', preventDefault: vi.fn() })
     keydown({ key: '1', preventDefault: vi.fn() })
@@ -112,14 +112,26 @@ describe('input from the play area (Story 9.3, AC 7)', () => {
 
   it('turns a pointer press into a point inside the area', () => {
     const onInput = vi.fn()
-    const area = labelled(render(props({ onInput })), 'Play area: Tap test')!
+    const area = labeled(render(props({ onInput })), 'Play area: Tap test')!
     const press = area.props.onPointerDown as (e: unknown) => void
     press({
+      button: 0,
+      isPrimary: true,
       clientX: 150,
       clientY: 75,
       currentTarget: { getBoundingClientRect: () => ({ left: 100, top: 50, width: 100, height: 50 }) },
     })
     expect(onInput).toHaveBeenCalledWith({ kind: 'point', x: 0.5, y: 0.5 })
+  })
+
+  it('ignores a right-click and a second finger', () => {
+    const onInput = vi.fn()
+    const area = labeled(render(props({ onInput })), 'Play area: Tap test')!
+    const press = area.props.onPointerDown as (e: unknown) => void
+    const rect = () => ({ left: 0, top: 0, width: 100, height: 100 })
+    press({ button: 2, isPrimary: true, clientX: 5, clientY: 5, currentTarget: { getBoundingClientRect: rect } })
+    press({ button: 0, isPrimary: false, clientX: 5, clientY: 5, currentTarget: { getBoundingClientRect: rect } })
+    expect(onInput).not.toHaveBeenCalled()
   })
 
   it('has native on-screen buttons for Left, Right and Action that send the matching action', () => {
@@ -150,16 +162,16 @@ describe('the Paused overlay (Story 9.3, AC 4)', () => {
 
   it('says Paused, offers a native Resume button and takes the play controls away', () => {
     const tree = render(paused)
-    const overlay = labelled(tree, 'Paused')!
+    const overlay = labeled(tree, 'Paused')!
     expect(text(overlay.children)).toContain('Paused')
     expect(named(overlay.children)).toEqual(['Resume'])
-    expect(labelled(tree, 'Play area: Tap test')).toBeUndefined()
+    expect(labeled(tree, 'Play area: Tap test')).toBeUndefined()
     expect(named(tree)).not.toContain('Action')
   })
 
   it('resumes from the button', () => {
     const onResume = vi.fn()
-    const overlay = labelled(render({ ...paused, onResume }), 'Paused')!
+    const overlay = labeled(render({ ...paused, onResume }), 'Paused')!
     ;(buttons(overlay.children)[0]!.props.onClick as () => void)()
     expect(onResume).toHaveBeenCalledOnce()
   })
@@ -172,10 +184,10 @@ describe('the Paused overlay (Story 9.3, AC 4)', () => {
 describe('the result (Story 9.3, AC 6)', () => {
   it('shows the score and Close, and no claim when none is offered', () => {
     const tree = render(props({ status: 'finished', result: { score: 7, claimable: false } }))
-    expect(text(labelled(tree, 'Result')!.children)).toContain('Your score: 7')
+    expect(text(labeled(tree, 'Result')!.children)).toContain('Your score: 7')
     expect(named(tree)).toContain('Close mini-game')
     expect(named(tree).filter((n) => /claim/i.test(n))).toEqual([])
-    expect(labelled(tree, 'Play area: Tap test')).toBeUndefined()
+    expect(labeled(tree, 'Play area: Tap test')).toBeUndefined()
   })
 
   it('offers a native Claim button only when the host hands a claim over', () => {

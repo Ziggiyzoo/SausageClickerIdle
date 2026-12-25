@@ -8,7 +8,7 @@ type Probe = { cash: number; customersServed: number; minigameReadyAt: number }
 const POLL = { timeout: 15_000 }
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
-const seedSettings = (page: Page, relaxedTiming: boolean) =>
+const seedSettings = (page: Page, relaxedTiming: boolean, keyboardShortcuts = true) =>
   page.addInitScript(
     (value: string) => {
       if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
@@ -22,7 +22,7 @@ const seedSettings = (page: Page, relaxedTiming: boolean) =>
       reducedMotion: false,
       sound: true,
       relaxedTiming,
-      keyboardShortcuts: true,
+      keyboardShortcuts,
     }),
   )
 
@@ -48,6 +48,7 @@ test('a keyboard-only run completes the game, offers no claim and pays nothing (
   for (let i = 0; i < 5; i++) await page.keyboard.press('Space')
   const result = host.getByRole('group', { name: 'Result' })
   await expect(result).toContainText('Your score: 5')
+  await expect(result).toBeFocused()
   await expect(host.locator('[aria-live="polite"]')).toHaveText('Finished. Your score is 5.')
   await expect(host.getByRole('button', { name: /claim/i })).toHaveCount(0)
   const after = await probe(page)
@@ -93,7 +94,8 @@ test('blur pauses behind a Paused overlay and Resume carries on with no time los
   await expect(overlay).toBeVisible()
   expect(await secondsLeft(host)).toBe(left)
   const resume = overlay.getByRole('button', { name: 'Resume' })
-  await resume.focus()
+  // A blur sends no visibility event, so the overlay itself has to move focus to Resume.
+  await expect(resume).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(overlay).toHaveCount(0)
   await expect(host.getByRole('group', { name: 'Play area: Tap test' })).toBeFocused()
@@ -138,4 +140,16 @@ test('a reloaded page mid-game has no session, and nothing was paid or cooled do
   const after = await probe(page)
   expect(after.minigameReadyAt).toBe(before.minigameReadyAt)
   expect(after.customersServed).toBe(before.customersServed)
+})
+
+test('with Keyboard shortcuts off, letters and digits do not play and Space still does (WCAG 2.1.4)', async ({
+  page,
+}) => {
+  await seedSettings(page, false, false)
+  const host = await open(page, 'Open test mini-game (rewards off)')
+  await page.keyboard.press('1')
+  await page.keyboard.press('a')
+  await expect(host).toContainText('Score: 0')
+  await page.keyboard.press('Space')
+  await expect(host).toContainText('Score: 1')
 })

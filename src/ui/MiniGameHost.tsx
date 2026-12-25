@@ -88,6 +88,8 @@ export function MiniGameHost({
               onInput(input)
             }}
             onPointerDown={(event) => {
+              // The main button or first finger only: a right-click or a second finger is not a press.
+              if (event.button !== 0 || !event.isPrimary) return
               const input = pointToInput(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect())
               if (input !== null) onInput(input)
             }}
