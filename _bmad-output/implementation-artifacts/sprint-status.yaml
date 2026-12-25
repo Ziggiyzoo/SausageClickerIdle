@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-24-2026 22:57
+last_updated: 12-25-2026 13:48
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -613,7 +613,8 @@ action_items:
     epic: 8
     action: "Apply the 1e5 bases for the highest-income and total-clicks families,
       regenerate v4.json and the golden report, and hold the deploy approval for 9ab8267
-      until it merges (fix list now)"
+      until it merges (fix list now). Done for total clicks only: at 1e5 for both the
+      owner's event-cost band failed, and the owner chose clicks only on 2026-12-25"
     owner: "Agent, then owner"
     status: done
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
