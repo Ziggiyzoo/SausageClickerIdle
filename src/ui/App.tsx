@@ -53,7 +53,7 @@ export function App({
       {notice === undefined ? null : <RestoredNotice {...notice} />}
       {failure === undefined ? <p>The shop is being built.</p> : <LoadFailed {...failure} />}
       {customer === undefined ? null : <Customer {...customer} />}
-      {miniGame === undefined ? null : <MiniGameHost {...miniGame} />}
+      {miniGame === undefined ? null : <MiniGameHost {...miniGame} reducedMotion={reducedMotion === true} />}
       {problems === undefined ? null : <Problems {...problems} />}
       {settings === undefined ? null : <SettingsPanel {...settings} />}
       {transfer === undefined ? null : (

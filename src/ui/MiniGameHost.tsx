@@ -1,5 +1,8 @@
 import type { ActionName, GameInput } from '../minigames/types.ts'
+import { SAUSAGE_CATCH_ID } from '../minigames/sausage-catch/game.ts'
+import type { CatchState } from '../minigames/sausage-catch/game.ts'
 import { keyToInput, pointToInput } from './input/index.ts'
+import { SausageCatchView } from './SausageCatchView.tsx'
 
 // A running mini-game (WCAG 2.1.1, 2.2.1, 4.1.3). A plain component: the controller owns the session. The play area is a
 // focusable group and not a button, so Space plays the game instead of also activating a control; the on-screen buttons are
@@ -12,8 +15,10 @@ export type MiniGameHostProps = {
   readonly announcement: string
   readonly score: number
   readonly secondsLeft: number
-  // For the game's own view (Story 9.4); the generic text is enough for any game until then.
+  // The game's own view reads it; any other game gets the generic text.
   readonly gameState: unknown
+  // The app's reduced-motion setting (or the device's): the view draws a fall in steps.
+  readonly reducedMotion?: boolean
   // The "Keyboard shortcuts" setting: whether letter and digit keys play (WCAG 2.1.4).
   readonly characterKeys: boolean
   readonly result: { readonly score: number; readonly claimable: boolean } | null
@@ -36,7 +41,8 @@ const row = { display: 'flex', flexWrap: 'wrap', gap: '8px', margin: '8px 0' } a
 const area = {
   minHeight: '120px',
   border: '2px solid currentColor',
-  padding: '8px',
+  // No padding: a press maps to a lane by its fraction of this box, so the lanes must fill it.
+  padding: 0,
   boxSizing: 'border-box',
   touchAction: 'none',
 } as const
@@ -47,13 +53,23 @@ const ON_SCREEN: readonly { readonly label: string; readonly name: ActionName }[
   { label: 'Action', name: 'primary' },
 ]
 
+// A pointer click on a button leaves focus there, so the play area's key handler would stop hearing the keys. A keyboard
+// activation has no pointer (detail 0) and keeps its focus, so Space on a button does not turn into the game's own Space.
+const refocusPlayArea = (event: { detail: number; currentTarget: HTMLElement }) => {
+  if (event.detail === 0) return
+  event.currentTarget.closest('section')?.querySelector<HTMLElement>('[aria-label^="Play area"]')?.focus()
+}
+
 export function MiniGameHost({
+  gameId,
   name,
   hint,
   status,
   announcement,
   score,
   secondsLeft,
+  gameState,
+  reducedMotion,
   characterKeys,
   result,
   onInput,
@@ -92,8 +108,18 @@ export function MiniGameHost({
               const input = pointToInput(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect())
               if (input !== null) onInput(input)
             }}
+            // A held press that moves is a drag (touch and mouse); a hover is not.
+            onPointerMove={(event) => {
+              if ((event.buttons & 1) === 0 || !event.isPrimary) return
+              const input = pointToInput(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect())
+              if (input !== null) onInput(input)
+            }}
           >
-            Play here.
+            {gameId === SAUSAGE_CATCH_ID ? (
+              <SausageCatchView state={gameState as CatchState} reducedMotion={reducedMotion === true} />
+            ) : (
+              <p style={{ margin: '8px' }}>Play here.</p>
+            )}
           </div>
           <div style={row}>
             {ON_SCREEN.map(({ label, name: action }) => (
@@ -101,7 +127,10 @@ export function MiniGameHost({
                 key={action}
                 type="button"
                 style={control}
-                onClick={() => onInput({ kind: 'action', name: action })}
+                onClick={(event) => {
+                  onInput({ kind: 'action', name: action })
+                  refocusPlayArea(event)
+                }}
               >
                 {label}
               </button>

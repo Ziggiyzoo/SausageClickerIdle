@@ -1,10 +1,14 @@
-import type { GameConfig, UnlockRule } from '../core/config/index.ts'
+import type { BalanceConfig, GameConfig, UnlockRule } from '../core/config/index.ts'
+import { createSausageCatch, sausageCatchParams } from './sausage-catch/game.ts'
 import { MAX_DURATION_MS } from './types.ts'
 import type { MiniGame } from './types.ts'
 
-// One line per game: Story 9.4 adds Sausage Catch here. A game that is not here cannot be opened, so a test game never
-// ships in the release build; the test game lives in `fixture.testing.ts` and reaches only the debug build.
-export const GAMES: readonly MiniGame[] = []
+// One line per game. A game takes its parameters from the config and `minigames/` may not import `data/`, so the shell calls
+// this with the loaded balance. A game that is not here cannot be opened, so a test game never ships in the release build;
+// the test game lives in `fixture.testing.ts` and reaches only the debug build.
+export const createGames = (balance: BalanceConfig): readonly MiniGame[] => [
+  createSausageCatch(sausageCatchParams(balance)) as MiniGame,
+]
 
 export type RegistryEntry = {
   readonly game: MiniGame
@@ -52,6 +56,9 @@ export const createRegistry = (games: readonly MiniGame[], config: GameConfig['m
     if (entry === undefined) throw new Error(`mini-game "${id}" has no entry in the config`)
     if (!validUnlock(entry.unlock)) throw new Error(`mini-game "${id}" has no valid unlock rule in the config`)
     entries.push({ game, name: entry.name, unlock: entry.unlock })
+  }
+  for (const c of config) {
+    if (!seen.has(c.id)) throw new Error(`mini-game "${c.id}" is in the config but has no implementation`)
   }
   const byId = new Map(entries.map((e) => [e.game.id, e]))
   return {

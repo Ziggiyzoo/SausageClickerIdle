@@ -184,7 +184,9 @@ test('Sausage Catch shows its hint, a catcher and falling sausages, and the keyb
   await expect(area.locator('[data-kind="catcher"]')).toContainText('Catcher')
 })
 
-test('a press or a drag in the play area moves the catcher, and the buttons keep the keys working', async ({ page }) => {
+test('a press or a drag in the play area moves the catcher, and the buttons keep the keys working', async ({
+  page,
+}) => {
   const host = await open(page, 'Open Sausage Catch (rewards off)')
   const area = host.getByRole('group', { name: AREA })
   const box = (await area.boundingBox())!

@@ -2,7 +2,7 @@
 import { GRILL_MASTER_ID, createCore } from '../core/index.ts'
 import { toNumber } from '../core/big/index.ts'
 import { config } from '../data/index.ts'
-import { GAMES, createRegistry } from '../minigames/registry.ts'
+import { createGames, createRegistry } from '../minigames/registry.ts'
 import { createWebPlatform } from '../platform/index.ts'
 import '../ui/app.css'
 import { bootGame } from './boot.ts'
@@ -67,7 +67,7 @@ window.addEventListener('unhandledrejection', (event) => {
 const core = createCore(config, {}, {}, undefined, undefined, () => timeScale())
 const platform = createWebPlatform()
 // Asserts every registered game's limit and unlock rule at startup (architecture 11). Empty until Story 9.4.
-const miniGames = createRegistry(GAMES, config.minigames)
+const miniGames = createRegistry(createGames(config.balance), config.minigames)
 
 // Where each part of a running session puts focus (WCAG 2.4.3). Looked up after the redraw that drew it.
 const FOCUS_SELECTORS: Readonly<Record<FocusTarget, string>> = {
@@ -226,19 +226,21 @@ function mount(game: BootReady) {
     const bands = config.minigames[0]!.bands.map((b) => b.id)
     const host = miniGame
     // The test game is only ever imported here, so a release build carries none (scripts/check-release-bundle.mjs).
-    const testGame = () =>
-      import('../minigames/fixture.testing.ts').then(({ tapGame, tapGameConfig }) =>
-        createRegistry([...miniGames.list().map((e) => e.game), tapGame], [...config.minigames, tapGameConfig]).get(
-          tapGame.id,
-        )!,
-      )
+    const gameFor = (game: 'test' | 'sausage-catch') =>
+      game === 'sausage-catch'
+        ? Promise.resolve(miniGames.get('sausage-catch')!)
+        : import('../minigames/fixture.testing.ts').then(({ tapGame, tapGameConfig }) =>
+            createRegistry([...miniGames.list().map((e) => e.game), tapGame], [...config.minigames, tapGameConfig]).get(
+              tapGame.id,
+            )!,
+          )
     const miniGameCheck = {
-      open: (rewards: 'none' | 'claim', report: (text: string) => void) => {
+      open: (game: 'test' | 'sausage-catch', rewards: 'none' | 'claim', report: (text: string) => void) => {
         const from = document.activeElement
         const returnFocus = () => {
           if (from instanceof HTMLElement && from.isConnected) from.focus()
         }
-        testGame()
+        gameFor(game)
           .then((entry) =>
             host.open(
               entry,

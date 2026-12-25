@@ -314,6 +314,7 @@
   evidence: Owner decision OD5 (2026-12-22): placeholders to confirm; `data/minigames.ts`.
   owner: epic 9
   resolved: owner, 2026-12-22, all recommended: `data/minigames.ts` carries the GDD's Sausage Catch scores 0 / 10 / 16 / 22 (`data.test.ts`); the golden report's config hash moved. Story 9.4 reads them as an input and may retune by playtest.
+  resolved (Story 9.4, 2026-12-25): kept at the GDD's 0 / 10 / 16 / 22; `game.test.ts` ("keeps the shipped bands reachable") shows a run that avoids every burnt sausage reaches the top band on the shipped numbers (the game deals 36 sausages, about 29 good). Playtest retunes stay a config change.
 - source_spec: same
   summary: The runtime still offers a welcome-back through `onWelcomeBack` as well as holding the record in `GameState.welcomeBack`. The screen should read the state (it survives a missed listener) and the listener can then go.
   evidence: Story 6.2 owner-to-confirm 8 left the choice to 6.3; both are kept so no caller changes in this story.
@@ -1756,6 +1757,7 @@ Recorded 2026-12-16, from the owner.
   summary: Once Story 9.4 registers Sausage Catch in `GAMES` (`src/minigames/registry.ts`), assert that every game in the config `minigames` list is registered (a data entry with no game fails startup), and add its view to `MiniGameHost` (the props carry `gameId` and `gameState` for it). Also re-check on registration: the keyboard-only run in `src/ui/input/keyboard-run.test.ts` and the `GAMES` loops in `src/minigames/registry.test.ts` are vacuous until a game is registered (the registry-wide assertions of AC1, AC2 and AC7 start to bite then), and the DOM, clock and `Math.random` bans (`eslint.config.js` block for `src/minigames/**`, the recursive scan in `src/minigames/host.test.ts`) cover Sausage Catch's folder.
   evidence: The registry asserts what is registered against the config, not the reverse, because the release registry is empty until 9.4 and the config already lists Sausage Catch.
   owner: story 9.4
+  resolved: Story 9.4, 2026-12-25: `GAMES` became `createGames(balance)` (a game takes its parameters from the config and `minigames/` may not import `data/`) and registers Sausage Catch; `createRegistry` now throws for a config game with no implementation (`registry.test.ts`, "fails a config game that has no implementation"); `MiniGameHost` draws `SausageCatchView` for it; the loops in `registry.test.ts` and `keyboard-run.test.ts` now run over the real game (and `host.test.ts` scans `src/minigames/sausage-catch/` recursively, which found nothing); the eslint block for `src/minigames/**` covers the folder (lint passes).
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
   summary: The on-screen button set is Left, Right and Action. A game that uses `up`, `down`, `confirm`, `cancel` or `select` (Order Memory, Phase 3) has keyboard routes but no touch buttons, because `MiniGame` (architecture 11) carries no declaration of which controls it uses.
   evidence: Story 9.3 spec, Boundaries (input layer); no Phase 1 game needs more.
@@ -1768,6 +1770,7 @@ Recorded 2026-12-16, from the owner.
   summary: A held key sends a `primary` or direction input at key-repeat rate (the keydown handler does not check `event.repeat`) and there is no key-up input, so a tap-counting game can be scored by holding Space. The queue (64) and the host (64 waiting for a slice) bound the cost only. Story 9.4 decides, from Sausage Catch's controls, whether repeats are ignored or are how a held direction works.
   evidence: Story 9.3 build review (triage row 17), Blind Hunter and Edge Case Hunter.
   owner: story 9.4
+  resolved: Story 9.4, 2026-12-25: Sausage Catch moves one lane per `left` or `right`, so a repeat is a press and a held arrow is how the catcher slides (`game.test.ts`, "treats repeated presses as moves"); no score counts presses (Space only centres the catcher), so holding a key gains nothing. `event.repeat` is not filtered; a future tap-counting game must score from game state it cannot get by holding a key, or the input layer must drop repeats for it.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
   summary: There is no on-demand pause (Escape is the game's `cancel`), only page hidden and window blur, and "Close mini-game" on a finished, unclaimed session forfeits the reward with no confirmation. WCAG 2.2.1 is met by Relaxed timing and the blur pause; whether to add a Pause button and a close confirmation is a design choice for Story 9.5 (where a reward is at stake) and Epic 10.
   evidence: Story 9.3 build review, Blind Hunter.
@@ -1784,6 +1787,7 @@ Recorded 2026-12-16, from the owner.
   summary: The on-screen Left, Right and Action buttons keep focus after a click, so arrows, Space and digits stop reaching the game (the key handler is on the play area). Refocus the play area after a button press, or let Sausage Catch's view decide.
   evidence: Story 9.3 independent review, finding 19 (Edge Case Hunter).
   owner: story 9.4
+  resolved: Story 9.4, 2026-12-25: a pointer click (`detail > 0`) on an on-screen button returns focus to the play area; a keyboard activation keeps it (`src/ui/MiniGameHost.tsx` `refocusPlayArea`; `minigame-host.test.ts`; e2e "a press or a drag in the play area moves the catcher, and the buttons keep the keys working").
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
   summary: The digit keys (`select`) are gated by the "Keyboard shortcuts" setting and `select` is reachable by no other key, so a game that needs `select` is not keyboard-completable with the setting off (WCAG 2.1.1). Order Memory (Phase 3) must either use `action` alone, or the shortcut gating must be reconsidered (WCAG 2.1.4 exempts a shortcut that works only while its component has focus, as these do). The `GameInput` comment now says so.
   evidence: Story 9.3 independent review, finding 20; owner-to-confirm 4 (build) and question 2 (review) in PR #99.
@@ -1796,3 +1800,11 @@ Recorded 2026-12-16, from the owner.
   summary: `OpenOptions.returnFocus` is optional, so a caller that omits it leaves focus on the body when a session closes (WCAG 2.4.3). Story 9.5's customer caller must pass one (or `open` defaults to `document.activeElement` at the call).
   evidence: Story 9.3 independent review, finding 22 (Edge Case Hunter).
   owner: story 9.5
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
+  summary: Sausage Catch is a picture: its field is hidden from assistive technology (it changes every frame) and the only non-visual information is the catcher's lane and the counts as plain text. A player who cannot see the screen cannot play it, though the keyboard reaches every control (WCAG 2.1.1). The mini-game is never required (the free reward is always offered), but Epic 10's accessibility story should decide whether to add a non-visual mode (spoken cues for a catch and a miss, or a lane readout of the next sausage) or to state the exception.
+  evidence: Story 9.4 build, WCAG 1.4.1, 2.1.1 and 2.2.1 are met; no criterion in epics.md asks for a screen-reader route.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
+  summary: Sausage Catch's fall time (2 s) and lane count (5) are constants in `src/minigames/sausage-catch/game.ts`, not config keys, and Action centres the catcher; the GDD fixes only the spawn gap, burnt share, points and penalty. Playtest may want the fall time and lanes as keys and a different Action.
+  evidence: Story 9.4 build; epics.md names five parameters as config keys and no more.
+  owner: owner decision

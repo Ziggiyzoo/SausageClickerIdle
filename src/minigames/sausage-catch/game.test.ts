@@ -64,7 +64,9 @@ const oracle =
 
 describe('the game obeys the interface (Story 9.4, AC 1)', () => {
   it('has the members architecture 11 names, a 30 s limit and hint text for both lines', () => {
-    expect(Object.keys(game).sort()).toEqual(['hint', 'id', 'init', 'isFinished', 'maxDurationMs', 'score', 'step'].sort())
+    expect(Object.keys(game).sort()).toEqual(
+      ['hint', 'id', 'init', 'isFinished', 'maxDurationMs', 'score', 'step'].sort(),
+    )
     expect(game.id).toBe(SAUSAGE_CATCH_ID)
     expect(game.id).toBe(minigames[0]!.id)
     expect(game.maxDurationMs).toBe(MAX_DURATION_MS)
@@ -101,7 +103,10 @@ describe('determinism (Story 9.4, AC 1)', () => {
   })
 
   it('deals different sausages for different seeds', () => {
-    const lanes = (seed: number) => started(seed).gameState().dealt.map((d) => `${d.lane}${d.burnt ? 'b' : ''}`)
+    const lanes = (seed: number) =>
+      started(seed)
+        .gameState()
+        .dealt.map((d) => `${d.lane}${d.burnt ? 'b' : ''}`)
     expect(lanes(1)).not.toEqual(lanes(2))
   })
 
@@ -168,7 +173,11 @@ describe('the parameters are config keys (Story 9.4, AC 2)', () => {
       [1, true],
     ] as const) {
       const g = createSausageCatch({ ...params, burntShare })
-      expect(started(4, 1, g).gameState().dealt.every((d) => d.burnt === expected)).toBe(true)
+      expect(
+        started(4, 1, g)
+          .gameState()
+          .dealt.every((d) => d.burnt === expected),
+      ).toBe(true)
     }
   })
 

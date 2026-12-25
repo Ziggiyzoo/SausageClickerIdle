@@ -71,7 +71,11 @@ describe('the mini-game registry (Story 9.3, AC 2)', () => {
 
   it('registers Sausage Catch, so every GAMES check covers a real game (Story 9.4)', () => {
     expect(GAMES.map((g) => g.id)).toEqual(['sausage-catch'])
-    expect(createRegistry(GAMES, shipped).unlocked({ dimension: 1 }).map((e) => e.name)).toEqual(['Sausage Catch'])
+    expect(
+      createRegistry(GAMES, shipped)
+        .unlocked({ dimension: 1 })
+        .map((e) => e.name),
+    ).toEqual(['Sausage Catch'])
     expect(createRegistry(GAMES, tinyConfig().minigames).get('sausage-catch')?.game).toBe(GAMES[0])
   })
 
