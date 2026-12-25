@@ -431,9 +431,14 @@ describe('the settle loop is bounded: a cascade that outlasts the round cap stop
     )
   })
 
-  it('is deterministic: the same state settles to the same result', () => {
-    const { core, start } = chain()
-    expect(core.checkWin(start)).toEqual(core.checkWin(start))
+  it('is shipped at 64 rounds, the figure the architecture and deferred-work state', () => {
+    expect(MAX_SETTLE_ROUNDS).toBe(64)
+  })
+
+  it('is deterministic: two cores built apart settle the same state to the same result', () => {
+    const a = chain()
+    const b = chain()
+    expect(a.core.checkWin(a.start)).toEqual(b.core.checkWin(b.start))
   })
 
   it('resumes on the next evaluation and ends once the whole cascade is held', () => {
