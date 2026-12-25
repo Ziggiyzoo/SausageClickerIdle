@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-25-2026 22:48
+last_updated: 12-25-2026 23:40
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -109,7 +109,7 @@ development_status:
   9-4-sausage-catch: done
   9-5-bigger-customer-rewards-through-the-mini-game: done
   9-6-offline-claims-through-sausage-catch: done
-  epic-9-retrospective: optional
+  epic-9-retrospective: done
 
   epic-10: backlog
   10-1-shell-layout-and-store-hook: backlog
@@ -613,8 +613,8 @@ action_items:
     epic: 8
     action: "Apply the 1e5 bases for the highest-income and total-clicks families,
       regenerate v4.json and the golden report, and hold the deploy approval for 9ab8267
-      until it merges (fix list now). Done for total clicks only: at 1e5 for both the
-      owner's event-cost band failed, and the owner chose clicks only on 2026-12-25"
+      until it merges (fix list now). Done for total clicks only: at 1e5 for both
+      the owner's event-cost band failed, and the owner chose clicks only on 2026-12-25"
     owner: "Agent, then owner"
     status: done
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
@@ -644,8 +644,8 @@ action_items:
     epic: 8
     action: "Add an ITEM_COST_GROWTH minimum to the config schema and a round cap
       to settleAchievements (fix list now). The round cap is done (post-Epic-8 fix);
-      the minimum stays deferred as an owner decision until the retune rules are
-      next revisited"
+      the minimum stays deferred as an owner decision until the retune rules are next
+      revisited"
     owner: "Agent"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
@@ -686,3 +686,95 @@ action_items:
     owner: "Agent"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
+  - id: "epic-9-retro-item-77-region-1-targets-events-cost-band-and-ni"
+    epic: 9
+    action: "Region-1 targets, events-cost band and nightly bounds: run bmad-correct-course
+      on the drift and the tolerance-only pass (OD16; proposal for the owner)"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
+  - id: "epic-9-retro-item-78-accessibility-correct-course-bmad-correc"
+    epic: 9
+    action: "Accessibility correct-course (bmad-correct-course) with the Epic 9 inputs:
+      WCAG 2.2.1 extend, Take behind the offer, 320 px reflow and text spacing, keyboard-only
+      top band, 19 Epic 10 entries (proposal for the owner; covers epic-7-retro-item-62)"
+    owner: "Owner session, agent prepares"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
+  - id: "epic-9-retro-item-79-propose-agent-rules-gh-pr-checks-watch-a"
+    epic: 9
+    action: "Propose agent rules: gh pr checks --watch and other waits foreground-only,
+      never Monitor or tail -f, no 2>&1 on git push (process rule for CLAUDE.md; breached
+      twice in Epic 9)"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
+  - id: "epic-9-retro-item-80-propose-a-rule-a-changed-bound-time-or-c"
+    epic: 9
+    action: "Propose a rule: a changed bound, time or count in an existing test is
+      listed in the PR with before and after (process rule for AGENTS.md; loosened
+      checks found in 9.4, 9.5, 9.6)"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
+  - id: "epic-9-retro-item-81-propose-a-spec-step-rule-frozen-behaviou"
+    epic: 9
+    action: "Propose a spec-step rule: frozen behaviour claims are checked or tied
+      to a named test, and a build that must deviate records it before building on
+      it (process rule; four frozen specs needed a Spec Change Log entry)"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
+  - id: "epic-9-retro-item-82-decide-the-test-time-budgets-or-shrink-t"
+    epic: 9
+    action: "Decide the test-time budgets or shrink the claim e2e tests (game-length
+      scale or page.clock) before story 10.6; e2e about 169 s against 90 s, integration
+      about 4 min against 120 s"
+    owner: "Owner decides, agent implements"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
+  - id: "epic-9-retro-item-83-tea-test-review-extend-epic-8-retro-item"
+    epic: 9
+    action: "TEA test review: extend epic-8-retro-item-74 with cannot-fail assertions
+      found in all six Epic 9 reviews and the weak claim e2e tests (follow-up for
+      bmad-testarch-test-review)"
+    owner: "TEA"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
+  - id: "epic-9-retro-item-84-share-one-claim-flow-helper-between-the"
+    epic: 9
+    action: "Share one claim-flow helper between the customer, offline-offer and Epic
+      10 welcome-back controllers; add an owner: story 10.5 deferred entry (upcoming
+      story 10.5)"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
+  - id: "epic-9-retro-item-85-watch-src-core-state-apply-ts-489-lines"
+    epic: 9
+    action: "Watch src/core/state/apply.ts (489 lines, +40% in Epic 9); split by action
+      family past about 600 lines (no action now)"
+    owner: "Next retro"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
+  - id: "epic-9-retro-item-86-add-as-built-notes-for-stories-9-1-to-9"
+    epic: 9
+    action: "Add As built notes for Stories 9.1 to 9.6 to epics.md and fix the Story
+      7.6 timeScale note (fix list now, docs only)"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
+  - id: "epic-9-retro-item-87-run-the-maintain-skill-for-the-6-npm-aud"
+    epic: 9
+    action: "Run the maintain skill for the 6 npm audit findings (4 moderate, 2 high)
+      still open after Epic 9 (fix list now)"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
+  - id: "epic-9-retro-item-88-sprint-status-housekeeping-epic-9-done-w"
+    epic: 9
+    action: "Sprint-status housekeeping: epic-9 done; with owner confirmation move
+      epic-3-retro-item-22 and epic-5-retro-item-39 to done and epic-8-retro-item-73
+      to in-progress (fix list now)"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
