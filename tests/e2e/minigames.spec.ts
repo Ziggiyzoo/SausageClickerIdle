@@ -184,7 +184,7 @@ test('Sausage Catch shows its hint, a catcher and falling sausages, and the keyb
   await expect(area.locator('[data-kind="catcher"]')).toContainText('Catcher')
 })
 
-test('a press or a drag in the play area moves the catcher, and the buttons keep the keys working', async ({
+test('a press and a drag in the play area move the catcher, and the buttons keep the keys working', async ({
   page,
 }) => {
   const host = await open(page, 'Open Sausage Catch (rewards off)')
@@ -193,6 +193,16 @@ test('a press or a drag in the play area moves the catcher, and the buttons keep
   await area.click({ position: { x: 4, y: box.height / 2 } })
   await expect.poll(() => laneOf(host)).toBe(1)
   await area.click({ position: { x: box.width - 4, y: box.height / 2 } })
+  await expect.poll(() => laneOf(host)).toBe(5)
+  // A drag: press at the left edge, move to the right edge, and the catcher follows to the last lane.
+  const at = await area.boundingBox()
+  await page.mouse.move(at!.x + 4, at!.y + at!.height / 2)
+  await page.mouse.down()
+  await expect.poll(() => laneOf(host)).toBe(1)
+  await page.mouse.move(at!.x + at!.width - 4, at!.y + at!.height / 2, { steps: 5 })
+  await expect.poll(() => laneOf(host)).toBe(5)
+  await page.mouse.move(at!.x + at!.width + 200, at!.y + at!.height / 2)
+  await page.mouse.up()
   await expect.poll(() => laneOf(host)).toBe(5)
   const left = host.getByRole('button', { name: 'Left', exact: true })
   await left.click()
@@ -207,7 +217,7 @@ test('a press or a drag in the play area moves the catcher, and the buttons keep
   await expect.poll(() => laneOf(host)).toBe(3)
 })
 
-test('a burnt sausage is marked by shape and word, not only by colour (WCAG 1.4.1)', async ({ page }) => {
+test('a burnt sausage is marked by shape and word, not only by color (WCAG 1.4.1)', async ({ page }) => {
   const host = await open(page, 'Open Sausage Catch (rewards off)')
   const burnt = host.locator('[data-kind="burnt"]').first()
   await expect(burnt).toBeVisible({ timeout: 20_000 })
@@ -240,12 +250,19 @@ test('reduced motion draws the fall in steps of a fifth', async ({ page }) => {
   const host = await open(page, 'Open Sausage Catch (rewards off)')
   const sausage = host.locator('[data-kind="sausage"], [data-kind="burnt"]').first()
   await expect(sausage).toBeVisible()
-  for (let i = 0; i < 8; i++) {
-    const top = await sausage.evaluate((el) => (el as HTMLElement).style.top)
-    const percent = parseFloat(top)
-    expect(Math.abs(percent / 20 - Math.round(percent / 20))).toBeLessThan(0.001)
+  const seen = new Set<number>()
+  for (let i = 0; i < 10; i++) {
+    const tops = await host
+      .locator('[data-kind="sausage"], [data-kind="burnt"]')
+      .evaluateAll((els) => els.map((el) => parseFloat((el as HTMLElement).style.top)))
+    for (const percent of tops) {
+      expect(Math.abs(percent / 20 - Math.round(percent / 20))).toBeLessThan(0.001)
+      seen.add(Math.round(percent))
+    }
     await page.waitForTimeout(150)
   }
+  // Over 1.5 s a sausage falls through more than one row, so a glide would show non-multiples above and a stuck view one value.
+  expect(seen.size).toBeGreaterThanOrEqual(2)
 })
 
 test('a keyboard-only run of the whole game ends with a score, offers no claim in none mode and pays nothing', async ({
@@ -272,10 +289,11 @@ test('in claim mode the finished game hands its score over once and pays nothing
   const host = await open(page, 'Open Sausage Catch (rewards on)')
   const before = await probe(page)
   await page.clock.runFor(31_000)
+  const shown = /Your score: (\d+)/.exec((await host.getByRole('group', { name: 'Result' }).textContent()) ?? '')![1]
   await host.getByRole('button', { name: 'Claim reward' }).click()
   await expect(host).toHaveCount(0)
   await expect(page.getByRole('region', { name: 'Mini-game host check' }).locator('[aria-live="polite"]')).toHaveText(
-    /Claim handed over: sausage-catch, score \d+\. The host paid nothing\./,
+    `Claim handed over: sausage-catch, score ${shown}. The host paid nothing.`,
   )
   const after = await probe(page)
   expect(after.minigameReadyAt).toBe(before.minigameReadyAt)

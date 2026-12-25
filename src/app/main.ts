@@ -3,6 +3,7 @@ import { GRILL_MASTER_ID, createCore } from '../core/index.ts'
 import { toNumber } from '../core/big/index.ts'
 import { config } from '../data/index.ts'
 import { createGames, createRegistry } from '../minigames/registry.ts'
+import { SAUSAGE_CATCH_ID } from '../minigames/sausage-catch/game.ts'
 import { createWebPlatform } from '../platform/index.ts'
 import '../ui/app.css'
 import { bootGame } from './boot.ts'
@@ -226,21 +227,21 @@ function mount(game: BootReady) {
     const bands = config.minigames[0]!.bands.map((b) => b.id)
     const host = miniGame
     // The test game is only ever imported here, so a release build carries none (scripts/check-release-bundle.mjs).
-    const gameFor = (game: 'test' | 'sausage-catch') =>
-      game === 'sausage-catch'
-        ? Promise.resolve(miniGames.get('sausage-catch')!)
+    const gameFor = (which: 'test' | typeof SAUSAGE_CATCH_ID) =>
+      which === SAUSAGE_CATCH_ID
+        ? Promise.resolve(miniGames.get(SAUSAGE_CATCH_ID)!)
         : import('../minigames/fixture.testing.ts').then(({ tapGame, tapGameConfig }) =>
             createRegistry([...miniGames.list().map((e) => e.game), tapGame], [...config.minigames, tapGameConfig]).get(
               tapGame.id,
             )!,
           )
     const miniGameCheck = {
-      open: (game: 'test' | 'sausage-catch', rewards: 'none' | 'claim', report: (text: string) => void) => {
+      open: (kind: 'test' | typeof SAUSAGE_CATCH_ID, rewards: 'none' | 'claim', report: (text: string) => void) => {
         const from = document.activeElement
         const returnFocus = () => {
           if (from instanceof HTMLElement && from.isConnected) from.focus()
         }
-        gameFor(game)
+        gameFor(kind)
           .then((entry) =>
             host.open(
               entry,

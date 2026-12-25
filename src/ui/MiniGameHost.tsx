@@ -15,9 +15,7 @@ export type MiniGameHostProps = {
   readonly announcement: string
   readonly score: number
   readonly secondsLeft: number
-  // The game's own view reads it; any other game gets the generic text.
   readonly gameState: unknown
-  // The app's reduced-motion setting (or the device's): the view draws a fall in steps.
   readonly reducedMotion?: boolean
   // The "Keyboard shortcuts" setting: whether letter and digit keys play (WCAG 2.1.4).
   readonly characterKeys: boolean
@@ -105,13 +103,17 @@ export function MiniGameHost({
             }}
             onPointerDown={(event) => {
               if (event.button !== 0 || !event.isPrimary) return
+              // Capture ties the drag to this press: a mouse keeps sending moves after it leaves the box, and a press that
+              // began on a button and slid in never moves the catcher.
+              event.currentTarget.setPointerCapture(event.pointerId)
               const input = pointToInput(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect())
               if (input !== null) onInput(input)
             }}
-            // A held press that moves is a drag (touch and mouse); a hover is not. A touch keeps delivering moves after
-            // it leaves the box, so they are clamped to the edge and a drag past it lands in the edge lane.
+            // A drag is a move while this box holds the pointer (see onPointerDown); past the box it is clamped, so it
+            // lands in the edge lane.
             onPointerMove={(event) => {
               if ((event.buttons & 1) === 0 || !event.isPrimary) return
+              if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
               const rect = event.currentTarget.getBoundingClientRect()
               const clamp = (n: number, from: number, size: number) => Math.min(Math.max(n, from), from + size)
               const input = pointToInput(

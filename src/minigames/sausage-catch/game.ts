@@ -6,12 +6,15 @@ import type { GameInput, MiniGame } from '../types.ts'
 export const SAUSAGE_CATCH_ID = 'sausage-catch'
 export const LANES = 5
 // Not a config key: the GDD fixes only the spawn gap, burnt share, points and penalty. How long a sausage takes to fall is
-// part of the game's feel and is tuned by playtest with them (owner to confirm).
+// part of the game's feel and is tuned by playtest with them.
 export const FALL_MS = 2000
+// The host slices time at 50 ms (`MAX_STEP_MS`, which `minigames/` games may not import). A smaller gap would land several
+// sausages in one slice, all judged by the final lane, and deal a huge list.
+export const MIN_SPAWN_MS = 50
 
 // Float slack for comparing game time that came from a division by `timeScale`.
 const SLACK = 1e-6
-const CENTRE = Math.floor(LANES / 2)
+const CENTER = Math.floor(LANES / 2)
 
 // The GDD's placeholders (`SC_*` in the balance config, "Mini-games"), in the units the game uses.
 export type SausageCatchParams = {
@@ -40,15 +43,15 @@ export type CatchState = {
   readonly elapsedMs: number
   readonly lane: number
   readonly dealt: readonly Dealt[]
-  // How many sausages have landed, in order; the rest are still falling or not yet dealt out.
   readonly landed: number
   readonly caught: number
   readonly burntCaught: number
+  // Clamped at 0 at every catch, in order, so a good catch always raises it (AC 3) and a burnt one cannot take it below 0.
+  readonly score: number
 }
 
-// Never below 0, and never lower for one more sausage caught.
-export const catchScore = (params: SausageCatchParams, caught: number, burntCaught: number): number =>
-  Math.max(0, caught * params.points - burntCaught * params.burntPenalty)
+export const scoreAfter = (params: SausageCatchParams, score: number, burnt: boolean): number =>
+  Math.max(0, burnt ? score - params.burntPenalty : score + params.points)
 
 const limitOf = (s: CatchState) => MAX_DURATION_MS * s.timeScale
 
@@ -57,46 +60,52 @@ const move = (lane: number, input: GameInput): number => {
   if (input.kind !== 'action') return lane
   if (input.name === 'left') return Math.max(0, lane - 1)
   if (input.name === 'right') return Math.min(LANES - 1, lane + 1)
-  if (input.name === 'primary') return CENTRE
+  if (input.name === 'primary') return CENTER
   return lane
 }
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-export const createSausageCatch = (params: SausageCatchParams): MiniGame<CatchState> => ({
-  id: SAUSAGE_CATCH_ID,
-  maxDurationMs: MAX_DURATION_MS,
-  hint: {
-    primary: `Catch the falling sausages with the catcher: each is worth ${plural(params.points, 'point')}. A burnt sausage costs you ${plural(params.burntPenalty, 'point')}, so let it fall.`,
-    keys: 'The left and right arrow keys move the catcher (A and D too, when keyboard shortcuts are on). Press or drag in the play area to move it there. Space or the Action button centres it.',
-  },
-  init: (seed, { timeScale }) => {
-    const stream = createRng(seed).stream('minigame')
-    const count = Math.floor((MAX_DURATION_MS - FALL_MS + SLACK) / params.spawnMs) + 1
-    const dealt: Dealt[] = []
-    for (let k = 0; k < count; k++) dealt.push({ lane: stream.int(LANES), burnt: stream.next() < params.burntShare })
-    return { params, timeScale, elapsedMs: 0, lane: CENTRE, dealt, landed: 0, caught: 0, burntCaught: 0 }
-  },
-  step: (s, dtMs, input) => {
-    if (s.elapsedMs + SLACK >= limitOf(s)) return s
-    let lane = s.lane
-    for (const i of input) lane = move(lane, i)
-    const elapsedMs = Math.min(s.elapsedMs + dtMs, limitOf(s))
-    const t = elapsedMs / s.timeScale
-    let { landed, caught, burntCaught } = s
-    while (landed < s.dealt.length && landed * s.params.spawnMs + FALL_MS <= t + SLACK) {
-      const sausage = s.dealt[landed]!
-      if (sausage.lane === lane) {
-        if (sausage.burnt) burntCaught++
-        else caught++
+export const createSausageCatch = (params: SausageCatchParams): MiniGame<CatchState> => {
+  if (!(params.spawnMs >= MIN_SPAWN_MS))
+    throw new RangeError(`Sausage Catch needs a spawn gap of at least ${MIN_SPAWN_MS} ms`)
+  return {
+    id: SAUSAGE_CATCH_ID,
+    maxDurationMs: MAX_DURATION_MS,
+    hint: {
+      primary: `Catch the falling sausages with the catcher: each is worth ${plural(params.points, 'point')}. A burnt sausage costs you ${plural(params.burntPenalty, 'point')}, so let it fall.`,
+      keys: 'The left and right arrow keys move the catcher (A and D too, when keyboard shortcuts are on). Press or drag in the play area to move it there. Space or the Action button centers it.',
+    },
+    init: (seed, { timeScale }) => {
+      const stream = createRng(seed).stream('minigame')
+      const count = Math.floor((MAX_DURATION_MS - FALL_MS + SLACK) / params.spawnMs) + 1
+      const dealt: Dealt[] = []
+      for (let k = 0; k < count; k++) dealt.push({ lane: stream.int(LANES), burnt: stream.next() < params.burntShare })
+      return { params, timeScale, elapsedMs: 0, lane: CENTER, dealt, landed: 0, caught: 0, burntCaught: 0, score: 0 }
+    },
+    step: (s, dtMs, input) => {
+      if (s.elapsedMs + SLACK >= limitOf(s)) return s
+      let lane = s.lane
+      // Moves are read before landings, so a move in the same 50 ms slice as a landing counts.
+      for (const i of input) lane = move(lane, i)
+      const elapsedMs = Math.min(s.elapsedMs + dtMs, limitOf(s))
+      const t = elapsedMs / s.timeScale
+      let { landed, caught, burntCaught, score } = s
+      while (landed < s.dealt.length && landed * s.params.spawnMs + FALL_MS <= t + SLACK) {
+        const sausage = s.dealt[landed]!
+        if (sausage.lane === lane) {
+          if (sausage.burnt) burntCaught++
+          else caught++
+          score = scoreAfter(s.params, score, sausage.burnt)
+        }
+        landed++
       }
-      landed++
-    }
-    return { ...s, elapsedMs, lane, landed, caught, burntCaught }
-  },
-  isFinished: (s) => s.elapsedMs + SLACK >= limitOf(s),
-  score: (s) => catchScore(s.params, s.caught, s.burntCaught),
-})
+      return { ...s, elapsedMs, lane, landed, caught, burntCaught, score }
+    },
+    isFinished: (s) => s.elapsedMs + SLACK >= limitOf(s),
+    score: (s) => s.score,
+  }
+}
 
 // `index` is the sausage's place in the deal, which stays the same while it falls (a stable key for the view).
 export type FallingView = {
@@ -115,7 +124,6 @@ export type CatchView = {
   readonly falling: readonly FallingView[]
 }
 
-// `steps` draws the fall in that many jumps (reduced motion): what the player sees changes only when a sausage crosses one.
 export const catchView = (s: CatchState, steps?: number): CatchView => {
   const t = s.elapsedMs / s.timeScale
   const falling: FallingView[] = []

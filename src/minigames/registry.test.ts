@@ -90,6 +90,14 @@ describe('the mini-game registry (Story 9.3, AC 2)', () => {
     expect(dealt(createGames(slower)[0]!)).toBeLessThan(dealt(GAMES[0]!))
   })
 
+  it('passes the burnt share, points and penalty through to the game and its hint', () => {
+    const tuned = createGames({ ...balance, SC_BURNT_SHARE: 1, SC_POINTS: 3, SC_BURNT_PENALTY: 5 })[0]!
+    const state = tuned.init(1, { timeScale: 1 }) as { dealt: { burnt: boolean }[] }
+    expect(state.dealt.every((d) => d.burnt)).toBe(true)
+    expect(tuned.hint.primary).toContain('3 points')
+    expect(tuned.hint.primary).toContain('5 points')
+  })
+
   it('lets Relaxed timing stretch a registered game past 30 s: only the raw limit is asserted', () => {
     const game = over({ maxDurationMs: 30_000 })
     expect(() => createRegistry([game], config)).not.toThrow()

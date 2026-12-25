@@ -1808,11 +1808,22 @@ Recorded 2026-12-16, from the owner.
   summary: Sausage Catch's fall time (2 s) and lane count (5) are constants in `src/minigames/sausage-catch/game.ts`, not config keys, and Action centres the catcher; the GDD fixes only the spawn gap, burnt share, points and penalty. Playtest may want the fall time and lanes as keys and a different Action, and should check that a keyboard-only player (one lane per press, key repeat) can reach the higher bands: the tests prove it only for a player who reads the deal and points straight at a lane.
   evidence: Story 9.4 build; epics.md names five parameters as config keys and no more.
   owner: owner decision
+  note: Story 9.4 independent review, question 1 (dynamic programming over seeds 1-300 with perfect foresight): one lane per 800 ms reaches the top band (22) on 20% of seeds, 2 lanes 90%, 3 lanes 98%, 4 lanes 99.7%, so a keyboard-only player needs about 2.5-4 presses a second with no misses, or a held arrow slide; a mouse or touch player reaches it easily. Recommended: keep the GDD bands and controls and take it to the Phase 1 playtest.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
   summary: The "Burnt" word and the cross sit in a 32 px high, one-fifth-wide box with `overflow: hidden`; at 200% text size or with text-spacing overrides (WCAG 1.4.4, 1.4.12) the word or the cross can clip. No test uses a narrow viewport or enlarged text.
   evidence: Story 9.4 build review, Blind Hunter. Normal and 320 px widths fit.
   owner: epic 10
+  note: Story 9.4 independent review (finding 22) adds that the view hard-codes hex colors (no `forced-colors` handling) and a 0.75rem font in the one-fifth-wide box; Epic 10 checks both with this entry.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
   summary: `SC_SPAWN_INTERVAL` is only required to be positive, so a tiny typo value makes `createSausageCatch.init` deal an enormous list of sausages and the view scan it every frame. The shipped 0.8 is safe; a floor in the schema or a cap on the deal would close it.
   evidence: Story 9.4 build review, Blind Hunter and Edge Case Hunter.
   owner: unassigned
+  resolved: Story 9.4 fix, 2026-12-25: `createSausageCatch` throws a `RangeError` for a spawn gap under 50 ms (one host slice, `MIN_SPAWN_MS`), which also bounds the deal (`game.test.ts`, "refuses a gap under one host slice"). The schema still only requires a positive value, so a typo shows at startup, not at config load.
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
+  summary: The e2e test "a burnt sausage is marked by shape and word" waits up to 20 s of real time for a burnt sausage on seed 1 and does not pin the seed's deal. Use `page.clock` (as the whole-game tests do) or rely on the unit test with `SC_BURNT_SHARE` 1.
+  evidence: Story 9.4 independent review, finding 17 (Verification Gap).
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
+  summary: `refocusPlayArea` in `src/ui/MiniGameHost.tsx` returns focus only for a pointer click (`detail > 0`); a synthetic or assistive-technology click (`detail` 0) leaves focus on the button, so the keys stop reaching the play area until focus returns. Also `MiniGameHost` hard-codes `gameId === SAUSAGE_CATCH_ID` and casts `gameState as CatchState`; a second game wants a view map keyed by game id.
+  evidence: Story 9.4 independent review, findings 18 and 23 (Blind Hunter, Edge Case Hunter).
+  owner: epic 10

@@ -2,7 +2,7 @@ import { catchView } from '../minigames/sausage-catch/game.ts'
 import type { CatchState } from '../minigames/sausage-catch/game.ts'
 
 // Sausage Catch's picture (Story 9.4). A sausage and a burnt sausage differ in shape (rounded against square with a cross) and
-// in their word, so colour is never the only cue (WCAG 1.4.1). The field is hidden from assistive technology because it
+// in their word, so color is never the only cue (WCAG 1.4.1). The field is hidden from assistive technology because it
 // changes every frame; the lane and the counts are plain text, and the hint explains the game. Under reduced motion a sausage
 // jumps between a few rows and nothing glides (WCAG 2.3.3); the game itself needs the fall, which is why it is stepped rather
 // than removed.

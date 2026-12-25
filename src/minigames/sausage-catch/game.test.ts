@@ -17,17 +17,21 @@ import type { GameInput, MiniGame } from '../types.ts'
 import {
   FALL_MS,
   LANES,
+  MIN_SPAWN_MS,
   SAUSAGE_CATCH_ID,
-  catchScore,
   catchView,
   createSausageCatch,
   sausageCatchParams,
+  scoreAfter,
 } from './game.ts'
-import type { CatchState } from './game.ts'
+import type { CatchState, Dealt } from './game.ts'
+import { MAX_STEP_MS } from '../host.ts'
 
 const params = sausageCatchParams(balance)
 const game = createSausageCatch(params)
 const asGame = (g: MiniGame<CatchState>) => g as MiniGame
+// Measured: seeds 1-100 with the oracle, on the shipped numbers. A change to the deal or the timing moves it on purpose.
+const REACHED_OF_100 = 100
 const left: GameInput = { kind: 'action', name: 'left' }
 const right: GameInput = { kind: 'action', name: 'right' }
 const primary: GameInput = { kind: 'action', name: 'primary' }
@@ -41,7 +45,6 @@ const started = (seed: number, timeScale = 1, g: MiniGame<CatchState> = game) =>
   return s
 }
 
-// Plays to the end with 50 ms frames, one input list per frame.
 const play = (session: Session<CatchState>, script: (frame: number, s: CatchState) => GameInput[]) => {
   for (let frame = 0; session.status() === 'playing'; frame++) {
     if (frame > 10_000) throw new Error('the run never finished')
@@ -50,7 +53,7 @@ const play = (session: Session<CatchState>, script: (frame: number, s: CatchStat
   return session
 }
 
-// Moves to the lane of the next sausage to land that is worth catching, and away from a burnt one.
+// Reads the deal from the state, which a player cannot: it shows what a perfect player could reach, not what is easy.
 const oracle =
   (catchBurnt: boolean) =>
   (_frame: number, s: CatchState): GameInput[] => {
@@ -110,13 +113,28 @@ describe('determinism (Story 9.4, AC 1)', () => {
     expect(lanes(1)).not.toEqual(lanes(2))
   })
 
-  it('does not depend on the frame rate: one press in a long frame or in short ones', () => {
-    const slow = started(9)
-    slow.advance(120, [right])
-    const fast = started(9)
-    for (let i = 0; i < 4; i++) fast.advance(30, i === 0 ? [right] : [])
-    expect(slow.gameState().lane).toBe(fast.gameState().lane)
-    expect(slow.gameState().elapsedMs).toBe(fast.gameState().elapsedMs)
+  it('does not depend on the frame rate: the same script by game time scores the same at 16, 50 and 120 ms frames', () => {
+    // One move per sausage, 300 ms before it lands, so no frame size reorders a move and a landing.
+    const run = (frameMs: number) => {
+      const s = started(11)
+      const dealt = s.gameState().dealt
+      for (let t = 0; s.status() === 'playing'; t += frameMs) {
+        const inputs: GameInput[] = []
+        dealt.forEach((d, k) => {
+          const at = k * 800 + FALL_MS - 300
+          if (at >= t && at < t + frameMs) inputs.push(laneX(d.lane))
+        })
+        s.advance(frameMs, inputs)
+      }
+      return s
+    }
+    const reference = run(50)
+    expect(reference.score()).toBeGreaterThan(0)
+    for (const frameMs of [16, 120]) {
+      const other = run(frameMs)
+      expect(other.score()).toBe(reference.score())
+      expect(other.gameState()).toEqual(reference.gameState())
+    }
   })
 
   it('deals every sausage at init and never changes the deal while playing', () => {
@@ -181,10 +199,10 @@ describe('the parameters are config keys (Story 9.4, AC 2)', () => {
     }
   })
 
-  it('leaves the top band within reach on almost every seed, for a player who sees the whole deal', () => {
+  it('leaves the top band within reach on the measured seeds, for a player who sees the whole deal and can jump', () => {
     let reached = 0
     for (let seed = 1; seed <= 100; seed++) if (play(started(seed), oracle(false)).score() >= 22) reached++
-    expect(reached).toBeGreaterThanOrEqual(95)
+    expect(reached).toBe(REACHED_OF_100)
   })
 
   it('keeps the shipped bands reachable: a perfect run on the shipped numbers is the top band', () => {
@@ -197,6 +215,20 @@ describe('the parameters are config keys (Story 9.4, AC 2)', () => {
 })
 
 describe('catching and scoring (Story 9.4, AC 3)', () => {
+  const fresh = (dealt: Dealt[], g: MiniGame<CatchState> = game) => ({ ...g.init(1, { timeScale: 1 }), dealt })
+  // Lands the sausages one by one with the catcher in the middle lane, and returns the score after each.
+  const scoresAfterEach = (dealt: Dealt[], g: MiniGame<CatchState> = game) => {
+    let state = g.step(fresh(dealt, g), FALL_MS, [])
+    const scores = [g.score(state)]
+    for (let i = 1; i < dealt.length; i++) {
+      state = g.step(state, 800, [])
+      scores.push(g.score(state))
+    }
+    return scores
+  }
+  const good: Dealt = { lane: 2, burnt: false }
+  const burnt: Dealt = { lane: 2, burnt: true }
+
   it('lands a sausage after its fall and counts it only if the catcher is in its lane', () => {
     const first = started(6).gameState().dealt[0]!
     const here = started(6)
@@ -211,27 +243,54 @@ describe('catching and scoring (Story 9.4, AC 3)', () => {
     expect(elsewhere.gameState().caught + elsewhere.gameState().burntCaught).toBe(0)
   })
 
+  it.each([2, 3, 10])('lands sausage %i at its own time and not a slice before, at 1x and at 2x', (k) => {
+    for (const timeScale of [1, 2]) {
+      const s = started(6, timeScale)
+      s.advance(50, [laneX(s.gameState().dealt[k]!.lane)])
+      const due = (k * params.spawnMs + FALL_MS) * timeScale
+      s.advance(due - 100)
+      expect(s.gameState().landed).toBe(k)
+      const before = s.gameState().caught + s.gameState().burntCaught
+      s.advance(50)
+      expect(s.gameState().landed).toBe(k + 1)
+      expect(s.gameState().caught + s.gameState().burntCaught).toBe(before + 1)
+    }
+  })
+
   it('does not land a sausage early', () => {
     const s = started(6)
     s.advance(FALL_MS - 50)
     expect(s.gameState().landed).toBe(0)
   })
 
-  it('raises the score by the points for a sausage and lowers it by the penalty for a burnt one, never below 0', () => {
-    expect(catchScore(params, 0, 0)).toBe(0)
-    expect(catchScore(params, 5, 0)).toBe(5)
-    expect(catchScore(params, 5, 1)).toBe(3)
-    expect(catchScore(params, 1, 3)).toBe(0)
-    expect(catchScore(params, 0, 9)).toBe(0)
+  it('raises the score by the points for every sausage caught, even after a burnt one has held it at 0', () => {
+    expect(scoresAfterEach([good, good, good])).toEqual([1, 2, 3])
+    expect(scoresAfterEach([burnt, good])).toEqual([0, params.points])
+    expect(scoresAfterEach([burnt, burnt, good, good])).toEqual([0, 0, 1, 2])
+    expect(scoresAfterEach([good, burnt, good])).toEqual([1, 0, 1])
   })
 
-  it('scores a run that catches everything as caught minus the penalty for each burnt one', () => {
+  it('lowers the score by the penalty for a burnt one, never below 0', () => {
+    const g = createSausageCatch({ ...params, points: 3, burntPenalty: 5 })
+    expect(scoresAfterEach([good, good, burnt], g)).toEqual([3, 6, 1])
+    expect(scoresAfterEach([good, burnt, burnt, good], g)).toEqual([3, 0, 0, 3])
+  })
+
+  it('reads the score from the running state, so the game and the session agree', () => {
     const s = play(started(2), oracle(true))
-    const { caught, burntCaught } = s.gameState()
+    expect(game.score(s.gameState())).toBe(s.score())
     const dealt = s.gameState().dealt
-    expect(caught).toBe(dealt.filter((d) => !d.burnt).length)
-    expect(burntCaught).toBe(dealt.filter((d) => d.burnt).length)
-    expect(s.score()).toBe(Math.max(0, caught * params.points - burntCaught * params.burntPenalty))
+    let fold = 0
+    for (const d of dealt) fold = scoreAfter(params, fold, d.burnt)
+    expect(s.score()).toBe(fold)
+  })
+
+  it('floors a run that catches only burnt sausages at 0, and says it caught them', () => {
+    const g = createSausageCatch({ ...params, burntShare: 1 })
+    const s = play(started(2, 1, g), oracle(true))
+    expect(s.gameState().burntCaught).toBeGreaterThan(5)
+    expect(g.score(s.gameState())).toBe(0)
+    expect(s.score()).toBe(0)
   })
 
   it('scores a run that avoids every burnt sausage as the sausages dealt', () => {
@@ -240,57 +299,75 @@ describe('catching and scoring (Story 9.4, AC 3)', () => {
     expect(s.score()).toBe(s.gameState().dealt.filter((d) => !d.burnt).length)
   })
 
-  it('has a score that is never below 0 and never lower for one more sausage caught (property)', () => {
+  it('scores a run that catches everything as the running total, with the floor at each burnt catch', () => {
+    const s = play(started(2), oracle(true))
+    const { caught, burntCaught, dealt } = s.gameState()
+    expect(caught).toBe(dealt.filter((d) => !d.burnt).length)
+    expect(burntCaught).toBe(dealt.filter((d) => d.burnt).length)
+    expect(s.score()).toBeLessThanOrEqual(caught * params.points)
+  })
+
+  it('has a score that is never below 0 and rises by the points on each catch and falls by at most the penalty (property)', () => {
+    let catches = 0
     fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 2 ** 32 - 1 }),
         fc.array(fc.array(fc.constantFrom(left, right, primary, laneX(0), laneX(2), laneX(4)), { maxLength: 3 }), {
-          minLength: 1,
-          maxLength: 600,
+          minLength: 130,
+          maxLength: 130,
         }),
         (seed, frames) => {
           const s = started(seed)
           let previous = s.gameState()
           for (const inputs of frames) {
             if (s.status() !== 'playing') break
-            s.advance(50, inputs)
+            const before = s.score()
+            s.advance(250, inputs)
             const next = s.gameState()
-            expect(s.score()).toBeGreaterThanOrEqual(0)
             expect(Number.isFinite(s.score())).toBe(true)
-            const score = (state: CatchState) => catchScore(params, state.caught, state.burntCaught)
-            if (next.burntCaught === previous.burntCaught && next.caught > previous.caught)
-              expect(score(next)).toBeGreaterThanOrEqual(score(previous))
-            if (next.caught === previous.caught && next.burntCaught > previous.burntCaught)
-              expect(score(next)).toBeLessThanOrEqual(score(previous))
-            expect(next.caught).toBeGreaterThanOrEqual(previous.caught)
-            expect(next.burntCaught).toBeGreaterThanOrEqual(previous.burntCaught)
+            expect(s.score()).toBeGreaterThanOrEqual(0)
+            const goodNew = next.caught - previous.caught
+            const burntNew = next.burntCaught - previous.burntCaught
+            expect(goodNew).toBeGreaterThanOrEqual(0)
+            expect(burntNew).toBeGreaterThanOrEqual(0)
+            if (goodNew > 0) catches++
+            // One slice lands at most one sausage at the shipped gap.
+            if (goodNew === 1 && burntNew === 0) expect(s.score()).toBe(before + params.points)
+            if (burntNew === 1 && goodNew === 0) expect(s.score()).toBe(Math.max(0, before - params.burntPenalty))
             previous = next
           }
         },
       ),
       { numRuns: 60 },
     )
+    expect(catches).toBeGreaterThan(0)
   })
 
-  it('has a scoring function that is monotone in sausages caught and in burnt ones avoided (property)', () => {
+  it('has a step that raises the score for a good catch and never goes below 0 (property)', () => {
     fc.assert(
       fc.property(
-        fc.nat(60),
-        fc.nat(60),
-        fc.nat(60),
-        fc.nat(60),
+        fc.double({ min: 0, max: 1000, noNaN: true }),
         fc.double({ min: 0.1, max: 5, noNaN: true }),
         fc.double({ min: 0.1, max: 5, noNaN: true }),
-        (a, b, c, d, points, burntPenalty) => {
+        fc.boolean(),
+        (score, points, burntPenalty, isBurnt) => {
           const p = { ...params, points, burntPenalty }
-          const [lowCaught, highCaught] = [Math.min(a, b), Math.max(a, b)]
-          const [lowBurnt, highBurnt] = [Math.min(c, d), Math.max(c, d)]
-          expect(catchScore(p, highCaught, c)).toBeGreaterThanOrEqual(catchScore(p, lowCaught, c))
-          expect(catchScore(p, a, lowBurnt)).toBeGreaterThanOrEqual(catchScore(p, a, highBurnt))
-          expect(catchScore(p, a, c)).toBeGreaterThanOrEqual(0)
+          const next = scoreAfter(p, score, isBurnt)
+          expect(next).toBeGreaterThanOrEqual(0)
+          if (isBurnt) expect(next).toBeLessThanOrEqual(score)
+          else expect(next).toBeGreaterThan(score)
         },
       ),
     )
+  })
+})
+
+describe('a spawn gap the host cannot slice (Story 9.4)', () => {
+  it('refuses a gap under one host slice, because several sausages would be judged by the final lane', () => {
+    expect(MIN_SPAWN_MS).toBe(MAX_STEP_MS)
+    expect(() => createSausageCatch({ ...params, spawnMs: MIN_SPAWN_MS - 1 })).toThrow(RangeError)
+    expect(() => createSausageCatch({ ...params, spawnMs: Number.NaN })).toThrow(RangeError)
+    expect(() => createSausageCatch({ ...params, spawnMs: MIN_SPAWN_MS })).not.toThrow()
   })
 })
 
@@ -317,7 +394,7 @@ describe('the controls (Story 9.4, AC 4)', () => {
     expect(lane([{ kind: 'point', x: 0.41, y: 0.5 }])).toBe(2)
   })
 
-  it('applies the inputs of a slice in order, and centres on the primary action', () => {
+  it('applies the inputs of a slice in order, and centers on the primary action', () => {
     expect(lane([left, left, right])).toBe(1)
     expect(lane([left, left, primary])).toBe(2)
   })
@@ -371,7 +448,6 @@ describe('the view model (Story 9.4, AC 5)', () => {
     s.advance(1000)
     const view = catchView(s.gameState())
     expect(view.lane).toBe(2)
-    // Oldest first.
     expect(view.falling.map((f) => [f.lane, f.burnt])).toEqual(dealt.slice(0, 2).map((d) => [d.lane, d.burnt]))
     expect(view.falling[0]!.fall).toBeCloseTo(0.5, 5)
     expect(view.falling[1]!.fall).toBeCloseTo(0.1, 5)
@@ -391,7 +467,7 @@ describe('the view model (Story 9.4, AC 5)', () => {
     }
   })
 
-  it('shows nothing falling at the start and after the last sausage has landed', () => {
+  it('shows the first sausage at the start and nothing after the last has landed', () => {
     expect(catchView(started(1).gameState()).falling).toHaveLength(1)
     const done = play(started(1), () => [])
     expect(catchView(done.gameState()).falling).toEqual([])
