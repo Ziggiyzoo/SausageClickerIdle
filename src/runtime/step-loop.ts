@@ -184,6 +184,8 @@ export const createStepLoop = ({
       lastPublish = lastWake
       accMs = 0
     },
+    // The live generator, for an action that draws (Story 9.5). It is replaced when a failed call rebuilds it, so it is read at each use.
+    rng: () => rng,
     hasOffers: () => offers.length > 0,
     guarded,
     stepBy,

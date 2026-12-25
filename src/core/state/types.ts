@@ -69,7 +69,13 @@ export type ActiveCustomer = {
   readonly type: CustomerType
   readonly arrivedAt: number
   readonly leavesAt: number
+  // Present while the customer's bigger reward is being played (Story 9.5, OD6). The stay stops: `customerLeave` is gone, and
+  // `leavesAt` is stale until the session ends, which schedules it again `remaining` seconds on. The seed is the session's,
+  // drawn from the `minigame` stream by the action that opened it. Never saved, like the customer.
+  readonly session?: CustomerSession
 }
+
+export type CustomerSession = { readonly gameId: string; readonly seed: number; readonly remaining: number }
 
 // A Food critic's free reward: income x `multiplier` until `endsAt`, which a `customerBoostEnd` boundary ends. Never saved
 // (D16 clears timed boosts at Move on; a load starts with none).

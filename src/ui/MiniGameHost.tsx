@@ -167,7 +167,9 @@ export function MiniGameHost({
         </div>
       ) : null}
       <button type="button" style={control} onClick={onClose}>
-        Close mini-game
+        {status === 'finished' && result?.claimable === true && onClaim !== undefined
+          ? 'Close without claiming'
+          : 'Close mini-game'}
       </button>
     </section>
   )

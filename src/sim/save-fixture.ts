@@ -1,7 +1,7 @@
 import { createCore } from '../core/index.ts'
 import type { Core } from '../core/index.ts'
 import { config } from '../data/index.ts'
-import { PROFILES } from './profiles.ts'
+import { PROFILES, withoutBand } from './profiles.ts'
 import { runOne } from './run.ts'
 
 // The recipe for `tests/fixtures/saves/v<N>.json` (architecture 9.3, Story 7.3): a real run of the harness's `active`
@@ -15,8 +15,12 @@ const META = { gameVersion: '0.0.0', savedAt: 1_765_470_000_000, highWater: 1_76
 const RUN_SECONDS = 7000
 
 // `seconds` exists so a test can rebuild the recipe cheaply, to check it is deterministic.
+// The recipe's bot takes only the free customer rewards: a bigger reward (Story 9.5) starts the cooldown, and whether the
+// end-of-run boost claim then finds it free depends on timing, so the fixture would only sometimes hold a pending boost.
+const RECIPE_PROFILE = withoutBand(PROFILES.active!)
+
 export const buildSaveFixture = (core: Core = createCore(config), seconds: number = RUN_SECONDS): string =>
-  core.save.encode(runOne(core, PROFILES.active!, SAVE_FIXTURE_SEED, { endTime: seconds }).finalState, META)
+  core.save.encode(runOne(core, RECIPE_PROFILE, SAVE_FIXTURE_SEED, { endTime: seconds }).finalState, META)
 
 // The shape of a payload: its keys and the kinds of its values, not the values. A map from an id to a value (what is
 // owned, the levels) is one shape whatever ids it holds. `initialState` has `win`, `conquered` and the like unset, so

@@ -5,6 +5,8 @@ import { StateError } from './error.ts'
 import { createFranchise } from './franchise.ts'
 import { deepFreeze } from './freeze.ts'
 import { createBands } from '../rewards/bands.ts'
+import { restoreRng } from '../rng/index.ts'
+import type { Rng } from '../rng/index.ts'
 import { createDominance } from '../rival/dominance.ts'
 import { NO_CONTEXT } from './context.ts'
 import type { ContextSource } from './context.ts'
@@ -34,6 +36,9 @@ export type Action =
   | { readonly type: 'claimBeforeYouGo'; readonly band: string }
   | { readonly type: 'dismissCustomer' }
   | { readonly type: 'serveCustomer' }
+  | { readonly type: 'startCustomerGame'; readonly gameId: string }
+  | { readonly type: 'claimCustomerGame'; readonly gameId: string; readonly score: number }
+  | { readonly type: 'endCustomerGame' }
 
 // Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy of an item outside
 // the current region's `itemIds`. `notUnlocked` is a buy amount above 1 before bulk-buy is unlocked. `notWon` and
@@ -44,6 +49,10 @@ export type Action =
 // pending record, `claimed` when the offer was taken, and `cooldown` while the shared mini-game cooldown runs. A
 // before-you-go claim is `unknown` for the same bands, `claimed` while a boost already waits for the next absence, and
 // `cooldown` as above. Dismissing a customer is `noCustomer` when none is present (Story 9.1); so is taking its free reward (Story 9.2).
+// The bigger reward (Story 9.5): `startCustomerGame` opens a session for the present customer and is `unknown` for a game that is
+// not in the config, `inSession` when one is open, `cooldown` as above. `claimCustomerGame` takes the game and the score the host
+// produced, never a band: `noSession` with none open, `unknown` for another game or a score that is not a finite number of at
+// least 0. `endCustomerGame` closes the session unpaid. Take, Dismiss and a second start are `inSession` while one is open.
 export type ApplyResult =
   | 'ok'
   | 'insufficient'
@@ -57,8 +66,12 @@ export type ApplyResult =
   | 'claimed'
   | 'cooldown'
   | 'noCustomer'
+  | 'noSession'
+  | 'inSession'
   | MoveOnResult
 
+// A session seed is an integer in [0, 2^32), which the host's `createSession` requires.
+const SEED_RANGE = 2 ** 32
 // Payload bound (ASVS 2.2.1): a batch loops once per click, so an absurd count must not hang the core.
 export const MAX_BATCH = 1_000_000
 // Float slack so a token that arrives "exactly" on a boundary is not lost to rounding. It cannot
@@ -69,8 +82,15 @@ const TOKEN_EPSILON = 1e-9
 // the notification stops.
 export const MAX_MILESTONE_EVENTS = 1000
 
-// The runtime has already stepped the core to now (architecture 7.1). Actions that draw from an
-// rng stream add the parameter with the story that needs it.
+export type CustomerGame = {
+  readonly claim: (state: GameState, fraction: number) => GameState
+  readonly open: (state: GameState, gameId: string, seed: number) => GameState
+  readonly end: (state: GameState) => GameState
+}
+const NO_CUSTOMER_GAME: CustomerGame = { claim: (state) => state, open: (state) => state, end: (state) => state }
+
+// The runtime has already stepped the core to now (architecture 7.1). `live` is the generator an action that draws from a
+// stream shares with `step`.
 export const createApply = (
   config: GameConfig,
   derive: (state: GameState, ctx: DeriveContext) => Derived,
@@ -84,6 +104,7 @@ export const createApply = (
   bulkBuyUnlocked: (state: GameState) => boolean = () => false,
   dismissCustomer: (state: GameState) => GameState = (state) => state,
   serveCustomer: (state: GameState) => GameState = (state) => state,
+  customerGame: CustomerGame = NO_CUSTOMER_GAME,
 ) => {
   const milestones = createMilestones(config)
   const bulk = createBulk(config)
@@ -309,7 +330,60 @@ export const createApply = (
     return clickTrain(state, count, state.time - window + gap, gap)
   }
 
-  const applyOne = (state: GameState, action: Action): { state: GameState; result: ApplyResult } => {
+  // The session's seed comes from the `minigame` stream, which lives in state.rng. A caller with a live generator passes it, so
+  // it stays in step with the state as `step` requires; without one the stream is restored from the state, which gives the
+  // same seed.
+  const drawSeed = (state: GameState, live: Rng | undefined): { seed: number; rng: GameState['rng'] } => {
+    if (live !== undefined && JSON.stringify(live.snapshot()) !== JSON.stringify(state.rng))
+      throw new StateError('rng does not match state.rng')
+    const rng = live ?? restoreRng(state.rng)
+    const seed = Math.floor(rng.stream('minigame').next() * SEED_RANGE)
+    return { seed, rng: rng.snapshot() }
+  }
+
+  const startCustomerGame = (
+    state: GameState,
+    gameId: unknown,
+    live: Rng | undefined,
+  ): { state: GameState; result: ApplyResult } => {
+    if (!bands.hasGame(gameId)) return { state, result: 'unknown' }
+    const customer = state.customer
+    if (customer === null) return { state, result: 'noCustomer' }
+    if (customer.session !== undefined) return { state, result: 'inSession' }
+    if (state.time < state.minigameReadyAt) return { state, result: 'cooldown' }
+    const drawn = drawSeed(state, live)
+    return { state: deepFreeze({ ...customerGame.open(state, gameId, drawn.seed), rng: drawn.rng }), result: 'ok' }
+  }
+
+  // The band comes from the score through the config's table: the caller never names one (ASVS 2.2.1 for the payload).
+  const claimCustomerGame = (
+    state: GameState,
+    action: { readonly gameId?: unknown; readonly score?: unknown },
+  ): { state: GameState; result: ApplyResult } => {
+    const customer = state.customer
+    if (customer === null) return { state, result: 'noCustomer' }
+    const session = customer.session
+    if (session === undefined) return { state, result: 'noSession' }
+    const { gameId, score } = action
+    if (gameId !== session.gameId || typeof score !== 'number' || !Number.isFinite(score) || score < 0)
+      return { state, result: 'unknown' }
+    if (state.time < state.minigameReadyAt) return { state, result: 'cooldown' }
+    const fraction = bands.fractionOf(bands.resolveBand(session.gameId, score))!
+    const paid = customerGame.claim(state, fraction)
+    // The win check runs on the paid state, as for a free serve: a boost does not feed share, so it only catches a win already due.
+    return {
+      state: winCheck(deepFreeze({ ...paid, minigameReadyAt: state.time + MINIGAME_COOLDOWN }), context()),
+      result: 'ok',
+    }
+  }
+
+  const endCustomerGame = (state: GameState): { state: GameState; result: ApplyResult } => {
+    if (state.customer === null) return { state, result: 'noCustomer' }
+    if (state.customer.session === undefined) return { state, result: 'noSession' }
+    return { state: customerGame.end(state), result: 'ok' }
+  }
+
+  const applyOne = (state: GameState, action: Action, live?: Rng): { state: GameState; result: ApplyResult } => {
     if (action === null || typeof action !== 'object') throw new StateError('an action must be an object')
     switch (action.type) {
       case 'setAttention':
@@ -338,26 +412,34 @@ export const createApply = (
         return claimBeforeYouGo(state, action.band)
       case 'dismissCustomer': {
         if (state.customer === null) return { state, result: 'noCustomer' }
+        if (state.customer.session !== undefined) return { state, result: 'inSession' }
         return { state: dismissCustomer(state), result: 'ok' }
       }
       case 'serveCustomer': {
         if (state.customer === null) return { state, result: 'noCustomer' }
+        if (state.customer.session !== undefined) return { state, result: 'inSession' }
         // Share ignores the boost (Derived.incomeBeforeBoost), so this catches a win already due, on the serve's own state.
         return { state: winCheck(serveCustomer(state), context()), result: 'ok' }
       }
+      case 'startCustomerGame':
+        return startCustomerGame(state, action.gameId, live)
+      case 'claimCustomerGame':
+        return claimCustomerGame(state, action)
+      case 'endCustomerGame':
+        return endCustomerGame(state)
       default:
         throw new StateError(`unknown action "${String((action as { type?: unknown }).type)}"`)
     }
   }
 
-  const applyResult = (state: GameState, action: Action): { state: GameState; result: ApplyResult } => {
-    const done = applyOne(state, action)
+  const applyResult = (state: GameState, action: Action, live?: Rng): { state: GameState; result: ApplyResult } => {
+    const done = applyOne(state, action, live)
     return done.state === state ? done : { state: after(done.state, context()), result: done.result }
   }
 
   return {
     applyResult,
-    apply: (state: GameState, action: Action): GameState => applyResult(state, action).state,
+    apply: (state: GameState, action: Action, live?: Rng): GameState => applyResult(state, action, live).state,
     buyable,
   }
 }

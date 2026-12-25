@@ -25,13 +25,13 @@ const counting = (base: Core) => {
       for (const e of next.outbox) if (e.type === 'customerArrived') seen.arrivals.push({ type: e.id, at: e.at })
       return next
     },
-    apply: (state, action) => {
+    apply: (state, action, rng) => {
       note(action)
-      return base.apply(state, action)
+      return base.apply(state, action, rng)
     },
-    applyResult: (state, action) => {
+    applyResult: (state, action, rng) => {
       note(action)
-      return base.applyResult(state, action)
+      return base.applyResult(state, action, rng)
     },
   }
   return { counted, seen }

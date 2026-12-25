@@ -20,6 +20,10 @@ export const createBands = (config: GameConfig) => {
       for (const band of table) if (score >= band.minScore) reached = band.id
       return reached
     },
+    // Untrusted input (ASVS 2.2.1): a game id from a client is checked before it is used as a key.
+    hasGame(gameId: unknown): gameId is string {
+      return typeof gameId === 'string' && games.has(gameId)
+    },
     // Untrusted input (ASVS 2.2.1): anything but one of the four ids is undefined, whatever its type.
     fractionOf(band: unknown): number | undefined {
       return typeof band === 'string' ? fractions.get(band as BandId) : undefined

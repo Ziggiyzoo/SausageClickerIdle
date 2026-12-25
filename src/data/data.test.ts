@@ -51,6 +51,9 @@ const GDD_KEYS = [
   'CUSTOMER_CRITIC_FREE_MULTIPLIER',
   'CUSTOMER_CRITIC_FREE_SECONDS',
   'CUSTOMER_BULK_FREE_SECONDS',
+  'CUSTOMER_CRITIC_BIG_MULTIPLIER',
+  'CUSTOMER_CRITIC_BIG_SECONDS',
+  'CUSTOMER_BULK_BIG_SECONDS',
   'START_CASH',
   'HARNESS_MAX_JUMP',
   'MILESTONE_LOOKAHEAD',
@@ -151,7 +154,7 @@ describe('shipped data', () => {
       ['rain-shower', 'yours', 0.5, 20, 58],
     ])
     expect(config.events.map((e) => e.name)).toEqual(['Fish Friday rush', 'Free mushy peas promotion', 'Rain shower'])
-    expect(config.balance.EVENT_INTERVAL).toBe(120)
+    expect(config.balance.EVENT_INTERVAL).toBe(105)
   })
 
   it('has region 1 to 3 items and 12 locations', () => {

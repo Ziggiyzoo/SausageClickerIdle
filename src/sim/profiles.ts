@@ -24,8 +24,10 @@ export type Profile = {
   readonly moveOnDelaySeconds: number | 'dominanceCap'
   // The profile whose run, on the same seed, this one is compared with for the move-on ratio (Story 5.2).
   readonly pairedWith?: string
-  // The reward band this profile claims a welcome-back x2 with (architecture 13.4: the harness does not play the
-  // mini-games, so the band is scripted). Absent: it never claims.
+  // The reward band this profile claims a welcome-back x2 and a customer's bigger reward with (architecture 13.4: the harness
+  // does not play the mini-games, so the band is scripted). A customer's bigger reward is taken when the cooldown allows it,
+  // else the free one, unless the profile has an absence: the cooldown is shared with its offline claims (Story 9.6 decides
+  // how they share it). Absent: it never claims, and takes only free rewards.
   readonly miniGameBand?: BandId
   // The band this profile claims the before-you-go boost with as it leaves: before each absence, and at the end of its
   // window (Story 6.4). Absent: it never claims.
@@ -58,6 +60,7 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
     clicksPerSecond: 8,
     moveOnDelaySeconds: 'dominanceCap',
     pairedWith: 'active',
+    miniGameBand: 'good',
     takesFreeCustomers: true,
   },
   // The non-paying, ad-free profile (NFR9): `active` plus a Night Shift pattern. It matches `active` only because the
@@ -67,6 +70,7 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
     clicksPerSecond: 8,
     moveOnDelaySeconds: 0,
     nightShift: { sessionHours: 1, awayHours: 12 },
+    miniGameBand: 'good',
     takesFreeCustomers: true,
   },
   // The basis for the "1 to 2 days of mixed play" check (architecture 13.4).
@@ -91,6 +95,14 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
   // `active` with no targets today. It is for later regions: no later location exists yet, so
   // the milestone-1000-reachable row (on idle and active) is not-yet-available.
   longRun: { name: 'longRun', clicksPerSecond: 8, moveOnDelaySeconds: 0 },
+}
+
+// A profile that takes no bigger rewards (and makes no welcome-back claim), for the tests and the save-fixture recipe that
+// need a run whose cooldown no customer started. Typed, unlike a cast, so a renamed field breaks the build.
+export const withoutBand = (profile: Profile): Profile => {
+  const { miniGameBand, ...rest } = profile
+  void miniGameBand
+  return rest
 }
 
 export const findProfile = (name: string): Profile | undefined =>

@@ -2,13 +2,18 @@
 // announces, and sends the dismissal as a core action.
 import { describe, expect, it, vi } from 'vitest'
 import type { Action, GameState } from '../core/index.ts'
+import type { RegistryEntry } from '../minigames/registry.ts'
 import type { Snapshot } from '../runtime/store.ts'
 import { createCustomerController } from './customer-controller.ts'
+import type { MiniGameController } from './minigame-controller.ts'
+import type { OpenOptions } from './minigame-controller.ts'
 
-const state = (customer: GameState['customer'], customersServed = 0): Snapshot => ({
-  state: { customer, customersServed } as unknown as GameState,
+type Extra = { time?: number; minigameReadyAt?: number }
+const state = (customer: GameState['customer'], customersServed = 0, extra: Extra = {}): Snapshot => ({
+  state: { customer, customersServed, time: 100, minigameReadyAt: 0, ...extra } as unknown as GameState,
   derived: {} as Snapshot['derived'],
 })
+const ENTRY = { name: 'Sausage Catch', game: { id: 'sausage-catch' } } as unknown as RegistryEntry
 
 const setup = (first: GameState['customer'] = null, focusRegion: () => void = () => {}) => {
   let snapshot = state(first)
@@ -22,21 +27,57 @@ const setup = (first: GameState['customer'] = null, focusRegion: () => void = ()
   }
   const dispatch = vi.fn<(action: Action) => void>()
   const redraw = vi.fn()
+  // A stand-in for the mini-game controller: it records what the customer asks of it and lets a test close it.
+  const openListeners = new Set<(open: boolean) => void>()
+  let isOpen = false
+  const options: { current: OpenOptions | null } = { current: null }
+  const miniGame = {
+    isOpen: () => isOpen,
+    open: vi.fn((_entry: RegistryEntry, opts: OpenOptions) => {
+      isOpen = true
+      options.current = opts
+      for (const l of [...openListeners]) l(true)
+    }),
+    close: vi.fn(() => {
+      if (!isOpen) return
+      isOpen = false
+      for (const l of [...openListeners]) l(false)
+      options.current?.returnFocus?.()
+    }),
+    onOpenChange: (l: (open: boolean) => void) => {
+      openListeners.add(l)
+      return () => void openListeners.delete(l)
+    },
+  }
   const controller = createCustomerController({
     store,
     dispatch,
     redraw,
     focusRegion,
-    rewards: { criticMultiplier: 2, criticSeconds: 30, bulkSeconds: 60 },
+    rewards: {
+      criticMultiplier: 2,
+      criticSeconds: 30,
+      bulkSeconds: 60,
+      bigCriticBest: 4.2,
+      bigCriticSeconds: 60,
+      bigBulkBestSeconds: 720,
+    },
+    miniGame: miniGame as unknown as Pick<MiniGameController, 'isOpen' | 'open' | 'close' | 'onOpenChange'>,
+    game: ENTRY,
+    reward: (type, _gameId, score) => ({
+      band: score >= 16 ? 'good' : 'bad',
+      multiplier: type === 'food-critic' ? 3.56 : null,
+      seconds: type === 'food-critic' ? 60 : 576,
+    }),
   })
   let served = 0
   // `serves`: the move is a serve, which raises the counter the controller checks before announcing a reward.
-  const move = (customer: GameState['customer'], serves = false) => {
+  const move = (customer: GameState['customer'], serves = false, extra: Extra = {}) => {
     if (serves) served++
-    snapshot = state(customer, served)
+    snapshot = state(customer, served, extra)
     for (const l of [...listeners]) l()
   }
-  return { controller, dispatch, redraw, move }
+  return { controller, dispatch, redraw, move, miniGame, options, redrawn: () => redraw.mock.calls.length }
 }
 const critic = { type: 'food-critic', arrivedAt: 10, leavesAt: 25 } as const
 const bulk = { type: 'bulk-order', arrivedAt: 300, leavesAt: 315 } as const
@@ -166,5 +207,228 @@ describe('the customer controller (Story 9.1, AC 5)', () => {
     dispatch.mockImplementation(() => move(null))
     controller.props().onTake()
     expect(controller.props().announcement).toBe('The Food critic has left.')
+  })
+})
+
+const claimWith = (options: { current: OpenOptions | null }, score: number) => {
+  const opened = options.current
+  if (opened === null || opened.rewards !== 'claim') throw new Error('the host was not opened in claim mode')
+  opened.onClaim({ gameId: 'sausage-catch', score })
+}
+const session = { gameId: 'sausage-catch', seed: 77, remaining: 12 }
+const critic2 = { ...critic, session }
+const bulk2 = { ...bulk, session }
+
+describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
+  it('words the bigger offer from the config', () => {
+    expect(setup(critic).controller.props().bigOffer).toBe(
+      'Play Sausage Catch for up to income x4.2 for 60 seconds, by your score.',
+    )
+    expect(setup(bulk).controller.props().bigOffer).toBe(
+      'Play Sausage Catch for up to Cash worth 720 seconds of your income, by your score.',
+    )
+  })
+
+  it('starts through a core action, then opens the host in claim mode with the core seed and a way back for focus', () => {
+    const order: string[] = []
+    const { controller, dispatch, move, miniGame, options } = setup(critic, () => order.push('focus'))
+    dispatch.mockImplementation((action) => {
+      order.push(action.type)
+      move(critic2)
+    })
+    controller.props().onPlay()
+    expect(dispatch).toHaveBeenCalledWith({ type: 'startCustomerGame', gameId: 'sausage-catch' })
+    expect(miniGame.open).toHaveBeenCalledTimes(1)
+    expect(miniGame.open.mock.calls[0]![0]).toBe(ENTRY)
+    expect(options.current).toMatchObject({ seed: 77, rewards: 'claim' })
+    expect(typeof options.current!.returnFocus).toBe('function')
+    options.current!.returnFocus!()
+    expect(order).toEqual(['startCustomerGame', 'focus'])
+  })
+
+  it('shows the customer as playing while its session is open, and not otherwise', () => {
+    const { controller, move } = setup(critic)
+    expect(controller.props().playing).toBe(false)
+    move(critic2)
+    expect(controller.props().playing).toBe(true)
+  })
+
+  it('does not open the host when the start was refused, and explains a cooldown with the wait', () => {
+    const { controller, dispatch, move, miniGame } = setup(critic)
+    move(critic, false, { time: 100, minigameReadyAt: 145.2 })
+    controller.props().onPlay()
+    expect(dispatch).toHaveBeenCalledWith({ type: 'startCustomerGame', gameId: 'sausage-catch' })
+    expect(miniGame.open).not.toHaveBeenCalled()
+    expect(controller.props().announcement).toBe(
+      'Sausage Catch is resting. Try again in 46 seconds. The Food critic is still waiting.',
+    )
+  })
+
+  it('explains a refused start that is not the cooldown (the customer had gone)', () => {
+    const { controller, miniGame } = setup(critic)
+    controller.props().onPlay()
+    expect(miniGame.open).not.toHaveBeenCalled()
+    expect(controller.props().announcement).toBe('Sausage Catch could not start. Nothing was paid.')
+  })
+
+  it('claims what the host handed over (a game and a score, never a band) and announces the reward politely', () => {
+    const { controller, dispatch, move, options } = setup(critic)
+    dispatch.mockImplementationOnce(() => move(critic2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce((action) => {
+      expect(action).toEqual({ type: 'claimCustomerGame', gameId: 'sausage-catch', score: 18 })
+      move(null, true, { minigameReadyAt: 280 })
+    })
+    claimWith(options, 18)
+    expect(controller.props()).toMatchObject({
+      customer: null,
+      announcement: 'Food critic served with Sausage Catch (good, score 18): income x3.56 for 60 seconds.',
+    })
+  })
+
+  it('announces a Bulk order claim as seconds of income', () => {
+    const { controller, dispatch, move, options } = setup(bulk)
+    dispatch.mockImplementationOnce(() => move(bulk2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce(() => move(null, true))
+    claimWith(options, 4)
+    expect(controller.props().announcement).toBe(
+      'Bulk order served with Sausage Catch (bad, score 4): Cash worth 576 seconds of your income added.',
+    )
+  })
+
+  it('explains a rejected claim and says nothing was paid', () => {
+    const { controller, dispatch, move, options } = setup(critic)
+    dispatch.mockImplementationOnce(() => move(critic2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce(() => move(critic2, false, { time: 130, minigameReadyAt: 160 }))
+    claimWith(options, 30)
+    expect(controller.props().announcement).toBe('Sausage Catch is resting. Try again in 30 seconds. Nothing was paid.')
+  })
+
+  it('ends the session in the core when the host closes with the customer still there, and says nothing was paid', () => {
+    const { controller, dispatch, move, miniGame } = setup(critic)
+    dispatch.mockImplementationOnce(() => move(critic2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce((action) => {
+      expect(action).toEqual({ type: 'endCustomerGame' })
+      move(critic)
+    })
+    miniGame.close()
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'endCustomerGame' })
+    expect(controller.props().announcement).toBe(
+      'Sausage Catch closed. Nothing was paid, and the Food critic is still waiting.',
+    )
+  })
+
+  it('does not end a session that a claim already used: the customer is gone when the host closes', () => {
+    const { controller, dispatch, move, miniGame, options } = setup(critic)
+    dispatch.mockImplementationOnce(() => move(critic2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce(() => move(null, true))
+    claimWith(options, 18)
+    const calls = dispatch.mock.calls.length
+    miniGame.close()
+    expect(dispatch.mock.calls.length).toBe(calls)
+  })
+
+  it('closes the host unpaid when the customer goes while it is open (Move on, a settle)', () => {
+    const { controller, dispatch, move, miniGame } = setup(critic)
+    dispatch.mockImplementationOnce(() => move(critic2))
+    controller.props().onPlay()
+    move(null)
+    expect(miniGame.close).toHaveBeenCalled()
+    expect(controller.props().announcement).toBe('The Food critic has left. Sausage Catch closed and nothing was paid.')
+  })
+
+  it('sends a Take and a Dismiss to the core as they are, even while a session is open: the core refuses them', () => {
+    const { controller, dispatch } = setup(critic2)
+    controller.props().onTake()
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'serveCustomer' })
+    controller.props().onDismiss()
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'dismissCustomer' })
+  })
+
+  it('says nothing more when the customer went before the claim reached the core (review finding 6)', () => {
+    const { controller, dispatch, move, miniGame, options } = setup(critic)
+    dispatch.mockImplementationOnce(() => move(critic2))
+    controller.props().onPlay()
+    // The settle that cleared the customer arrives with the claim: the subscriber closes the host and says so.
+    dispatch.mockImplementationOnce(() => move(null))
+    claimWith(options, 18)
+    expect(controller.props().announcement).toBe('The Food critic has left. Sausage Catch closed and nothing was paid.')
+    // And leaves no refusal behind for a later close to read out.
+    move(bulk)
+    dispatch.mockImplementationOnce(() => move(bulk2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce(() => move(bulk))
+    miniGame.close()
+    expect(controller.props().announcement).toBe(
+      'Sausage Catch closed. Nothing was paid, and the Bulk order is still waiting.',
+    )
+  })
+
+  it('announces a second unfinished close of the same customer afresh, so the polite region reads it again (review finding 7)', () => {
+    const { controller, dispatch, move, miniGame } = setup(critic)
+    const closed = 'Sausage Catch closed. Nothing was paid, and the Food critic is still waiting.'
+    // The text is cleared when the host opens, so the second close is a change the live region announces (WCAG 4.1.3).
+    const states: string[] = []
+    for (let i = 0; i < 2; i++) {
+      dispatch.mockImplementationOnce(() => move(critic2))
+      controller.props().onPlay()
+      states.push(controller.props().announcement)
+      dispatch.mockImplementationOnce(() => move(critic))
+      miniGame.close()
+      states.push(controller.props().announcement)
+    }
+    expect(states).toEqual(['', closed, '', closed])
+  })
+
+  it('keeps the explanation of a rejected claim through the host closing after it (review finding V2)', () => {
+    const { controller, dispatch, move, miniGame, options } = setup(critic)
+    dispatch.mockImplementationOnce(() => move(critic2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce(() => move(critic2, false, { time: 130, minigameReadyAt: 160 }))
+    claimWith(options, 30)
+    dispatch.mockImplementationOnce(() => move(critic))
+    miniGame.close()
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'endCustomerGame' })
+    expect(controller.props().announcement).toBe('Sausage Catch is resting. Try again in 30 seconds. Nothing was paid.')
+  })
+
+  it('does not carry a refusal over to a later close when the customer went in between (review finding B7)', () => {
+    const { controller, dispatch, move, miniGame, options } = setup(critic)
+    dispatch.mockImplementationOnce(() => move(critic2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce(() => move(critic2, false, { time: 130, minigameReadyAt: 160 }))
+    claimWith(options, 30)
+    move(null)
+    expect(miniGame.close).toHaveBeenCalled()
+    move(bulk)
+    dispatch.mockImplementationOnce(() => move(bulk2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce(() => move(bulk))
+    miniGame.close()
+    expect(controller.props().announcement).toBe(
+      'Sausage Catch closed. Nothing was paid, and the Bulk order is still waiting.',
+    )
+  })
+
+  it('says 1 second, not 1 seconds (review finding B8)', () => {
+    const { controller, move } = setup(critic)
+    move(critic, false, { time: 100, minigameReadyAt: 100.4 })
+    controller.props().onPlay()
+    expect(controller.props().announcement).toContain('Try again in 1 second.')
+  })
+
+  it('ends the session in the core when the host cannot open, and says so (review finding E1)', () => {
+    const { controller, dispatch, move, miniGame } = setup(critic)
+    miniGame.open.mockImplementationOnce(() => {
+      throw new Error('a mini-game session is already open')
+    })
+    dispatch.mockImplementationOnce(() => move(critic2))
+    expect(() => controller.props().onPlay()).toThrow('already open')
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'endCustomerGame' })
+    expect(controller.props().announcement).toBe('Sausage Catch could not open. Nothing was paid.')
   })
 })

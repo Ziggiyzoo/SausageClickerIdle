@@ -49,13 +49,14 @@ type Seen = { serves: number; dismisses: number }
 const counting = (base: Core) => {
   const seen: Seen = { serves: 0, dismisses: 0 }
   const note = (action: Action) => {
-    if (action.type === 'serveCustomer') seen.serves++
+    // A claim of the bigger reward serves the customer too (Story 9.5), and `active` takes it when the cooldown allows.
+    if (action.type === 'serveCustomer' || action.type === 'claimCustomerGame') seen.serves++
     if (action.type === 'dismissCustomer') seen.dismisses++
   }
   const counted: Core = {
     ...base,
-    apply: (state, action) => (note(action), base.apply(state, action)),
-    applyResult: (state, action) => (note(action), base.applyResult(state, action)),
+    apply: (state, action, rng) => (note(action), base.apply(state, action, rng)),
+    applyResult: (state, action, rng) => (note(action), base.applyResult(state, action, rng)),
   }
   return { counted, seen }
 }

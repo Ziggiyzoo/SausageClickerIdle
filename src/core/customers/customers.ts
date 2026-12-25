@@ -32,6 +32,10 @@ export const createCustomers = (
     CUSTOMER_CRITIC_FREE_MULTIPLIER,
     CUSTOMER_CRITIC_FREE_SECONDS,
     CUSTOMER_BULK_FREE_SECONDS,
+    CUSTOMER_CRITIC_BIG_MULTIPLIER,
+    CUSTOMER_CRITIC_BIG_SECONDS,
+    CUSTOMER_BULK_BIG_SECONDS,
+    MINIGAME_REWARD_CAP,
   } = config.balance
   const total = CUSTOMER_WEIGHT_CRITIC + CUSTOMER_WEIGHT_BULK
 
@@ -66,8 +70,11 @@ export const createCustomers = (
   }
 
   // Dismissal removes its own leaving boundary, but one that is left over must not clear a customer it was not made for.
+  // A customer at the Sausage Catch table has no leaving; a stray one must not clear it.
   const customerLeave: BoundaryHandler = (state) =>
-    state.customer === null || state.customer.leavesAt > state.time ? state : deepFreeze({ ...state, customer: null })
+    state.customer === null || state.customer.session !== undefined || state.customer.leavesAt > state.time
+      ? state
+      : deepFreeze({ ...state, customer: null })
 
   // Customers begin here, and resume after a hidden spawn was dropped or Move on or a settle cleared them.
   const prepare = (state: GameState, rng: Rng): GameState => {
@@ -92,10 +99,31 @@ export const createCustomers = (
       ? state
       : deepFreeze({ ...state, customerBoost: null })
 
-  // The free reward (GDD "Customers"). Everything happens in this one state change, so a serve is counted once and never
-  // without its reward; the caller runs the win check on the result. A Food critic's boost pays no currency and changes
-  // income, so the revision bumps; a Bulk order pays Cash only, from the income at the moment of the serve.
-  const serve = (state: GameState): GameState => {
+  // What a reward is, before it is paid: a Food critic's boost (a multiplier for some seconds) or a Bulk order's seconds of
+  // income. The free and the bigger rewards differ only in these numbers.
+  type Grant = { readonly multiplier: number | null; readonly seconds: number }
+
+  // The bigger reward at a band fraction (GDD D18): the multiplier scales as `1 + (m - 1) * cap * f` for the same duration, a
+  // Cash lump scales linearly, and neither falls below the free reward's.
+  const bigGrant = (type: CustomerType, fraction: number): Grant => {
+    const scale = MINIGAME_REWARD_CAP * fraction
+    if (type === 'bulk-order')
+      return { multiplier: null, seconds: Math.max(CUSTOMER_BULK_FREE_SECONDS, CUSTOMER_BULK_BIG_SECONDS * scale) }
+    if (type !== 'food-critic') throw new StateError(`no bigger reward for customer type "${String(type)}"`)
+    return {
+      multiplier: Math.max(CUSTOMER_CRITIC_FREE_MULTIPLIER, 1 + (CUSTOMER_CRITIC_BIG_MULTIPLIER - 1) * scale),
+      seconds: Math.max(CUSTOMER_CRITIC_FREE_SECONDS, CUSTOMER_CRITIC_BIG_SECONDS),
+    }
+  }
+  const freeGrant = (type: CustomerType): Grant =>
+    type === 'bulk-order'
+      ? { multiplier: null, seconds: CUSTOMER_BULK_FREE_SECONDS }
+      : { multiplier: CUSTOMER_CRITIC_FREE_MULTIPLIER, seconds: CUSTOMER_CRITIC_FREE_SECONDS }
+
+  // Pays a reward. Everything happens in this one state change, so a serve is counted once and never without its reward; the
+  // caller runs the win check on the result. A Food critic's boost pays no currency and changes income, so the revision
+  // bumps; a Bulk order pays Cash only, from the income at the moment of the serve.
+  const pay = (state: GameState, grant: Grant): GameState => {
     const customer = state.customer
     if (customer === null) return state
     const served = {
@@ -105,20 +133,53 @@ export const createCustomers = (
       boundaries: state.boundaries.filter((b) => b.kind !== 'customerLeave'),
     }
     if (customer.type === 'bulk-order') {
-      const lump = mul(derive(state, context()).incomePerSecond, fromNumber(CUSTOMER_BULK_FREE_SECONDS))
+      const lump = mul(derive(state, context()).incomePerSecond, fromNumber(grant.seconds))
       return deepFreeze({ ...served, cash: add(state.cash, lump), cashEarned: add(state.cashEarned, lump) })
     }
     // A new type must be given its reward on purpose, not the critic's by falling through.
     if (customer.type !== 'food-critic')
       throw new StateError(`no free reward for customer type "${String(customer.type)}"`)
-    const endsAt = state.time + CUSTOMER_CRITIC_FREE_SECONDS
+    // A weaker new boost never replaces a stronger running one: that one stays until its own end (GDD D30, OD17). An equal or
+    // stronger one replaces it.
+    const running = state.customerBoost
+    if (running !== null && running.endsAt > state.time && running.multiplier > grant.multiplier!)
+      return deepFreeze(served)
+    const endsAt = state.time + grant.seconds
     // A second critic refreshes the boost rather than stacking it, so its old end must not cut the new one short.
     const boosted = {
       ...served,
-      customerBoost: { multiplier: CUSTOMER_CRITIC_FREE_MULTIPLIER, endsAt },
+      customerBoost: { multiplier: grant.multiplier!, endsAt },
       boundaries: served.boundaries.filter((b) => !CUSTOMER_BOOST_BOUNDARY_KINDS.includes(b.kind)),
     }
     return bumpRevision(schedule(deepFreeze(boosted), { at: endsAt, kind: 'customerBoostEnd' }))
+  }
+
+  const serve = (state: GameState): GameState =>
+    state.customer === null ? state : pay(state, freeGrant(state.customer.type))
+
+  // The bigger reward, for a band the core resolved from a finished session's score. The caller starts the cooldown.
+  const claim = (state: GameState, fraction: number): GameState =>
+    state.customer === null ? state : pay(state, bigGrant(state.customer.type, fraction))
+
+  // OD6: the stay stops while the session is open. The leaving is dropped and what is left of the stay is kept, so closing
+  // the session unpaid gives the customer the rest of its stay, and the paused game costs the player none of it.
+  const openSession = (state: GameState, gameId: string, seed: number): GameState => {
+    const customer = state.customer
+    if (customer === null) return state
+    const remaining = Math.max(0, customer.leavesAt - state.time)
+    return deepFreeze({
+      ...state,
+      customer: { ...customer, session: { gameId, seed, remaining } },
+      boundaries: state.boundaries.filter((b) => b.kind !== 'customerLeave'),
+    })
+  }
+
+  const endSession = (state: GameState): GameState => {
+    const customer = state.customer
+    if (customer === null || customer.session === undefined) return state
+    const { session: held, ...rest } = customer
+    const leavesAt = state.time + held.remaining
+    return schedule(deepFreeze({ ...state, customer: { ...rest, leavesAt } }), { at: leavesAt, kind: 'customerLeave' })
   }
 
   return {
@@ -126,5 +187,9 @@ export const createCustomers = (
     prepare,
     dismiss,
     serve,
+    claim,
+    bigGrant,
+    openSession,
+    endSession,
   }
 }

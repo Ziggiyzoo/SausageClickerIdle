@@ -5,8 +5,7 @@ import { toNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import type { GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
-import { PROFILES } from './profiles.ts'
-import type { Profile } from './profiles.ts'
+import { PROFILES, withoutBand } from './profiles.ts'
 import { runOne } from './run.ts'
 
 vi.setConfig({ testTimeout: 30_000 })
@@ -21,10 +20,9 @@ const returned = (): GameState => {
 }
 
 describe('the harness claim', () => {
-  it('scripts a band for active and the two offline profiles that play as it does, and for no other', () => {
+  it('scripts a band for every clicking profile, and for idle and longRun none (OD15)', () => {
     expect(PROFILES.active!.miniGameBand).toBe('good')
-    for (const [name, profile] of Object.entries(PROFILES))
-      if (name !== 'active' && name !== 'mixed' && name !== 'longAbsence') expect(profile.miniGameBand).toBeUndefined()
+    for (const name of ['idle', 'longRun']) expect(PROFILES[name]!.miniGameBand).toBeUndefined()
     expect(core.bands.fractionOf(PROFILES.active!.miniGameBand)).toBeGreaterThan(0)
   })
 
@@ -37,8 +35,7 @@ describe('the harness claim', () => {
     expect(run.welcomeBackClaims).toBe(1)
     const bonus = toNumber(offer.summary.cashEarned) * MINIGAME_REWARD_CAP * 0.8
     expect(bonus).toBeGreaterThan(1e3)
-    const withoutBand = { ...PROFILES.active!, miniGameBand: undefined } as Profile
-    const plain = runOne(core, withoutBand, 1, { start, endTime: 300 })
+    const plain = runOne(core, withoutBand(PROFILES.active!), 1, { start, endTime: 300 })
     expect(plain.welcomeBackClaims).toBe(0)
     const spent = (r: typeof run) => Object.values(r.stats.purchases).reduce((a, b) => a + b, 0)
     expect(spent(run)).toBeGreaterThan(spent(plain))

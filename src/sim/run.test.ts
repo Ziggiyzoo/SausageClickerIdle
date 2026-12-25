@@ -195,11 +195,17 @@ describe('runOne market share', () => {
   })
 
   it('has a held run pay more of its income as dividends than a run that leaves at the win', () => {
-    const quick = runOne(core, PROFILES.active!, 1, { endTime: 4000 })
-    const held = runOne(core, PROFILES.activeHeld!, 1, { endTime: 4000 })
-    const end = (r: typeof quick) => r.samples[r.samples.length - 1]!.dividendShare
-    expect(end(held)).toBeGreaterThan(end(quick))
-  })
+    // Each run is read at its own `dividend` stage, the same state in both (the dividend share when the third location is won),
+    // not at a clock time: the held run reaches it later, and a clock moves with every retune of the economy.
+    const stageShare = (name: 'active' | 'activeHeld', seed: number): number => {
+      const r = runOne(core, PROFILES[name]!, seed, { endTime: 8000 })
+      const stage = r.stages.find((s) => s.kind === 'dividend')
+      expect(stage, `${name} seed ${seed}`).toBeDefined()
+      return stage!.value!
+    }
+    for (const seed of [1, 2, 3, 4, 5])
+      expect(stageShare('activeHeld', seed), `seed ${seed}`).toBeGreaterThan(stageShare('active', seed))
+  }, 60_000)
 
   it('samples Shares over time: none until a location is conquered, then growing at the summed rate', () => {
     const r = runOne(core, PROFILES.active!, 1, { endTime: 4000 })
@@ -338,7 +344,7 @@ describe('runOne refused clicks', () => {
   it('counts click applies the core refused', () => {
     const refusing: Core = {
       ...core,
-      apply: (state, action) => (action.type === 'clickBatch' ? state : core.apply(state, action)),
+      apply: (state, action, rng) => (action.type === 'clickBatch' ? state : core.apply(state, action, rng)),
     }
     const r = runOne(refusing, PROFILES.active!, 1, { endTime: 30 })
     expect(r.stats.refusedClicks).toBeGreaterThan(0)
@@ -815,13 +821,13 @@ describe('runOne with rival events', () => {
         if (next.pending > 0) carried++
         return next
       },
-      apply: (state, action) => {
+      apply: (state, action, rng) => {
         if (state.pending > 0) appliedWhileCarried++
-        return crowded.apply(state, action)
+        return crowded.apply(state, action, rng)
       },
-      applyResult: (state, action) => {
+      applyResult: (state, action, rng) => {
         if (state.pending > 0) appliedWhileCarried++
-        return crowded.applyResult(state, action)
+        return crowded.applyResult(state, action, rng)
       },
     }
     const r = runOne(spying, PROFILES.active!, 1, { endTime: 120 })

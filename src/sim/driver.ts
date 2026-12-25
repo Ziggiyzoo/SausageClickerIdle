@@ -45,7 +45,37 @@ export const createDriver = (
   }
   const apply = (action: Action) => {
     settle()
-    return core.apply(live.state, action)
+    return core.apply(live.state, action, rng)
+  }
+
+  // The scripted band of a profile is a score: the lowest score that reaches it. The harness never plays the mini-game
+  // (architecture 13.4), so it opens a session and hands the core that score, as a shell hands it the host's.
+  const game = core.config.minigames[0]!
+  // A profile with an absence leaves the cooldown to its offline claims, which share it (Story 9.6 settles how); it takes the
+  // free reward, as before.
+  const scriptedScore = ((): number | null => {
+    if (profile.miniGameBand === undefined || profile.absence !== undefined) return null
+    const band = game.bands.find((b) => b.id === profile.miniGameBand)
+    if (band === undefined) throw new Error(`profile ${profile.name}: ${game.id} has no band "${profile.miniGameBand}"`)
+    return band.minScore
+  })()
+
+  // The core refuses a start inside the cooldown, so a refused start falls back to the free reward and nothing is lost.
+  const serveCustomer = () => {
+    if (scriptedScore !== null && live.state.time >= live.state.minigameReadyAt) {
+      const started = apply({ type: 'startCustomerGame', gameId: game.id })
+      if (started !== live.state) {
+        live.state = started
+        const claimed = apply({ type: 'claimCustomerGame', gameId: game.id, score: scriptedScore })
+        if (claimed !== live.state) {
+          live.state = claimed
+          return
+        }
+        // A refused claim must not leave the customer held, or every later serve would be refused too.
+        live.state = apply({ type: 'endCustomerGame' })
+      }
+    }
+    live.state = apply({ type: 'serveCustomer' })
   }
 
   // Held time counts the seconds credited while away (A-6): the settle moves `heldSince` back by them, so after an absence
@@ -198,8 +228,7 @@ export const createDriver = (
       live.state = core.step(live.state, part, rng)
       settle()
       // Served as soon as the step ends: a customer's stay is short, and a bot that waited would let some expire.
-      if (profile.takesFreeCustomers === true && live.state.customer !== null)
-        live.state = apply({ type: 'serveCustomer' })
+      if (profile.takesFreeCustomers === true && live.state.customer !== null) serveCustomer()
       clickCarry += profile.clicksPerSecond * part
       const count = Math.floor(clickCarry)
       clickCarry -= count
