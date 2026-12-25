@@ -3,7 +3,7 @@ title: 'Story 9.5: Bigger customer rewards through the mini-game'
 type: 'feature'
 created: '2026-12-25'
 baseline_commit: '4bd9dbde2fbdd80cb61bb74781249976a7a8e7ab'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
