@@ -39,11 +39,11 @@ export type Session<S> = {
   result(): SessionResult | null
 }
 
-// A game is stepped in slices no longer than this, so a slow frame cannot make a falling object skip through the catcher.
-// Slices restart with each `advance`, and a frame's inputs go with its first slice, so a press still lands at the start of its
-// frame: the elapsed time is frame-rate independent, input timing is not.
+// The host steps a game in fixed slices of this length, carrying the remainder to the next `advance`, so a slow frame cannot
+// make a falling object skip through the catcher and the same input script gives the same result at any frame rate. An input
+// waits for the next slice that runs; only the last slice before the limit is shorter.
 export const MAX_STEP_MS = 50
-export const MAX_INPUTS_PER_ADVANCE = 64
+export const MAX_WAITING_INPUTS = 64
 
 const SEED_LIMIT = 2 ** 32
 
@@ -71,6 +71,8 @@ export const createSession = <S>({ game, seed, timeScale, rewards }: SessionDeps
   let state = game.init(seed, { timeScale })
   let status: SessionStatus = 'idle'
   let elapsed = 0
+  let carry = 0
+  let waiting: readonly GameInput[] = []
   let finishedBy: 'game' | 'limit' | null = null
 
   // The score is what a band is resolved from, and `resolveBand` refuses anything that is not finite and at least 0.
@@ -95,16 +97,16 @@ export const createSession = <S>({ game, seed, timeScale, rewards }: SessionDeps
       if (!Number.isFinite(dtMs) || dtMs < 0)
         throw new RangeError(`dtMs must be a finite number >= 0, got ${String(dtMs)}`)
       if (status !== 'playing') return
-      let pending: readonly GameInput[] = inputs.filter(isValid).slice(0, MAX_INPUTS_PER_ADVANCE)
-      let left = dtMs
-      // Each pass takes time off `left` or clears `pending`, so the loop ends; a zero dt still delivers its inputs.
-      while (status === 'playing' && (left > 0 || pending.length > 0)) {
-        const remaining = limit - elapsed
-        const slice = Math.min(MAX_STEP_MS, left, remaining)
-        state = game.step(state, slice, pending)
-        pending = []
-        left -= slice
-        elapsed = slice === remaining ? limit : elapsed + slice
+      waiting = [...waiting, ...inputs.filter(isValid)].slice(0, MAX_WAITING_INPUTS)
+      carry += dtMs
+      // Each pass spends a whole slice of `carry`, so the loop ends.
+      while (status === 'playing') {
+        const slice = Math.min(MAX_STEP_MS, limit - elapsed)
+        if (carry < slice) break
+        state = game.step(state, slice, waiting)
+        waiting = []
+        carry -= slice
+        elapsed = slice === limit - elapsed ? limit : elapsed + slice
         if (game.isFinished(state)) finish('game')
         else if (elapsed >= limit) finish('limit')
       }

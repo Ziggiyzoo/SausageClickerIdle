@@ -132,20 +132,48 @@ describe('the duration limit (Story 9.3, AC 3)', () => {
     expect(s.result()).toEqual(before)
   })
 
-  it('gives the game the same elapsed time whatever the frame rate', () => {
-    const fine = started({ seed: 3 })
-    const coarse = started({ seed: 3 })
-    fine.advance(120, [primary])
-    for (const dt of [30, 30, 30, 30]) coarse.advance(dt, dt === 30 && coarse.elapsedMs() === 0 ? [primary] : [])
-    expect((fine.gameState() as { elapsedMs: number }).elapsedMs).toBe(120)
-    expect((coarse.gameState() as { elapsedMs: number }).elapsedMs).toBe(120)
-    expect(coarse.score()).toBe(fine.score())
+  it('gives the same result whatever the frame rate: one press in a 120 ms frame or in four 30 ms frames', () => {
+    const run = (frames: readonly number[]) => {
+      const s = started({ seed: 3 })
+      frames.forEach((dt, i) => s.advance(dt, i === 0 ? [primary] : []))
+      return { elapsed: s.elapsedMs(), score: s.score(), state: s.gameState() }
+    }
+    const coarse = run([120])
+    const fine = run([30, 30, 30, 30])
+    expect(coarse.elapsed).toBe(100)
+    expect(fine).toEqual(coarse)
   })
 
-  it('feeds the game in slices of at most 50 ms', () => {
+  it('carries the time under one slice into the next advance', () => {
+    const s = started()
+    s.advance(30)
+    expect(s.elapsedMs()).toBe(0)
+    s.advance(30)
+    expect(s.elapsedMs()).toBe(50)
+    s.advance(40)
+    expect(s.elapsedMs()).toBe(100)
+  })
+
+  it('holds an input until a slice runs, so advance(0) loses none', () => {
+    const s = started()
+    s.advance(0, taps(2))
+    expect(s.score()).toBe(0)
+    s.advance(50)
+    expect(s.score()).toBe(2)
+  })
+
+  it('reaches the limit exactly with fractional frames', () => {
+    const s = started()
+    for (let i = 0; i < 1000 && s.status() === 'playing'; i++) s.advance(33.3)
+    expect(s.result()?.finishedBy).toBe('limit')
+    expect(s.elapsedMs()).toBe(s.limitMs())
+  })
+
+  it('feeds the game fixed slices of 50 ms, and a shorter one only for the time left to the limit', () => {
     const seen: number[] = []
     const probe: MiniGame<number> = {
       ...tapGame,
+      maxDurationMs: 130,
       init: () => 0,
       step: (s, dt) => {
         seen.push(dt)
@@ -157,10 +185,13 @@ describe('the duration limit (Story 9.3, AC 3)', () => {
     const s = createSession({ game: probe, seed: 1, timeScale: 1, rewards: 'none' })
     s.start()
     s.advance(120)
-    expect(seen).toEqual([50, 50, 20])
+    expect(seen).toEqual([50, 50])
+    s.advance(40)
+    expect(seen).toEqual([50, 50, 30])
+    expect(s.status()).toBe('finished')
   })
 
-  it('delivers the inputs with the first slice only', () => {
+  it('delivers the inputs with the first slice that runs, and only once', () => {
     const batches: number[] = []
     const probe: MiniGame<number> = {
       ...tapGame,
@@ -175,7 +206,7 @@ describe('the duration limit (Story 9.3, AC 3)', () => {
     const s = createSession({ game: probe, seed: 1, timeScale: 1, rewards: 'none' })
     s.start()
     s.advance(120, taps(2))
-    expect(batches).toEqual([2, 0, 0])
+    expect(batches).toEqual([2, 0])
   })
 })
 
@@ -196,9 +227,9 @@ describe('pausing loses no time (Story 9.3, AC 4)', () => {
   it('does not count inputs sent while paused', () => {
     const s = started()
     s.pause()
-    s.advance(10, taps(4))
+    s.advance(50, taps(4))
     s.resume()
-    s.advance(10)
+    s.advance(50)
     expect(s.score()).toBe(0)
   })
 })
@@ -232,13 +263,15 @@ describe('what the host accepts (Story 9.3, edge cases)', () => {
     const s = createSession({ game: probe, seed: 1, timeScale: 1, rewards: 'none' })
     s.start()
     const good: GameInput[] = [primary, { kind: 'point', x: 0, y: 1 }, { kind: 'select', index: 0 }]
-    s.advance(10, [...bad, ...good])
+    s.advance(50, [...bad, ...good])
     expect(seen).toEqual(good)
   })
 
-  it('takes at most 64 inputs from one advance', () => {
+  it('keeps at most 64 inputs waiting for a slice', () => {
     const s = started()
-    s.advance(10, taps(500))
+    s.advance(0, taps(500))
+    s.advance(0, taps(500))
+    s.advance(50)
     expect(s.score()).toBe(64)
   })
 
