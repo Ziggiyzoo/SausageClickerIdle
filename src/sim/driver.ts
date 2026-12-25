@@ -197,6 +197,9 @@ export const createDriver = (
       const part = Math.min(left, slice, eventLimit())
       live.state = core.step(live.state, part, rng)
       settle()
+      // Before the click batch, so the boost a Food critic gives is in force for the clicks that follow it.
+      if (profile.takesFreeCustomers === true && live.state.customer !== null)
+        live.state = apply({ type: 'serveCustomer' })
       clickCarry += profile.clicksPerSecond * part
       const count = Math.floor(clickCarry)
       clickCarry -= count

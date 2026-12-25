@@ -53,7 +53,7 @@ describe('achievement counts in the report (Story 8.1, OD4)', () => {
     ...config,
     achievements: [
       { id: 'first-click', name: 'First click', condition: { kind: 'counter', counter: 'clicks', threshold: 1 } },
-      { id: 'never', name: 'Never', condition: { kind: 'counter', counter: 'customersServed', threshold: 1 } },
+      { id: 'never', name: 'Never', condition: { kind: 'counter', counter: 'eventsCountered', threshold: 1_000_000 } },
     ],
   })
   const reportOf = (c: typeof core) =>

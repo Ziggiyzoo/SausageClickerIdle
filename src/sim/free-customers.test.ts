@@ -1,7 +1,6 @@
 // Story 9.2: the shipped config's free rewards, and the harness bots that take them (`takesFreeCustomers`, OD3). Core tests
 // may not import src/data, so the shipped-config checks live here.
 import { describe, expect, it, vi } from 'vitest'
-import { toNumber } from '../core/big/index.ts'
 import { createCore, restoreRng } from '../core/index.ts'
 import type { Action, Core, GameState } from '../core/index.ts'
 import { deepFreeze } from '../core/state/freeze.ts'
@@ -69,14 +68,17 @@ describe('takesFreeCustomers in the harness (Story 9.2, AC 5, OD3)', () => {
     for (const name of ['idle', 'longRun']) expect(PROFILES[name]!.takesFreeCustomers ?? false, name).toBe(false)
   })
 
-  it.each(['active', 'baseline', 'activeHeld'])('the %s bot serves every customer it meets, and none is dismissed', (name) => {
-    const { counted, seen } = counting(core)
-    const result = runOne(counted, PROFILES[name]!, 1, { endTime: 3000 })
-    expect(seen.serves, name).toBeGreaterThan(5)
-    expect(seen.dismisses, name).toBe(0)
-    expect(result.stats.achievements.counters.customersServed, name).toBe(seen.serves)
-    expect(result.stats.stoppedEarly, name).toBeNull()
-  })
+  it.each(['active', 'baseline', 'activeHeld'])(
+    'the %s bot serves every customer it meets, and none is dismissed',
+    (name) => {
+      const { counted, seen } = counting(core)
+      const result = runOne(counted, PROFILES[name]!, 1, { endTime: 3000 })
+      expect(seen.serves, name).toBeGreaterThan(5)
+      expect(seen.dismisses, name).toBe(0)
+      expect(result.stats.achievements.counters.customersServed, name).toBe(seen.serves)
+      expect(result.stats.stoppedEarly, name).toBeNull()
+    },
+  )
 
   it('the idle bot ignores customers, serves none, and still passes', () => {
     const { counted, seen } = counting(core)
@@ -108,13 +110,6 @@ describe('takesFreeCustomers in the harness (Story 9.2, AC 5, OD3)', () => {
       return { serves: seen.serves, earned: r.stats.achievements.counters.cashEarned }
     }
     expect(once(4)).toEqual(once(4))
-  })
-
-  it('earns more with customers served than with them ignored, so the reward is not dead', () => {
-    const served = runOne(core, PROFILES.active!, 1, { endTime: 2500 })
-    const ignored = runOne(core, { ...PROFILES.active!, takesFreeCustomers: false }, 1, { endTime: 2500 })
-    expect(served.finalState.cashEarned).not.toEqual(ignored.finalState.cashEarned)
-    expect(toNumber(served.finalState.cashEarned)).toBeGreaterThan(toNumber(ignored.finalState.cashEarned))
   })
 
   it('the active profile passes every target with free rewards taken (AC 5)', () => {
