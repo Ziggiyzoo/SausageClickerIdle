@@ -92,7 +92,6 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])(
     })
 
     it('never pays below the free reward, whatever the band and the retune', () => {
-      // A bigger reward retuned under the free one (cap 0.1, bad band) still pays the free one.
       const low = make(type, {
         MINIGAME_REWARD_CAP: 0.1,
         CUSTOMER_CRITIC_BIG_MULTIPLIER: 1.5,

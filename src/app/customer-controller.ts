@@ -60,7 +60,6 @@ export const createCustomerController = ({
   store.subscribe(() => {
     const { customer: now, customersServed } = store.getSnapshot().state
     if (now?.type === shown?.type && now?.arrivedAt === shown?.arrivedAt) {
-      // The same customer: only a session opening or ending changes what is drawn.
       if (now?.session !== shown?.session) {
         shown = now
         redraw()
@@ -80,8 +79,7 @@ export const createCustomerController = ({
     redraw()
   })
 
-  // The host closing with the customer still at the table (Close, or a finished game left unclaimed): the core gives it the
-  // rest of its stay, and nothing is paid and no cooldown starts.
+  // Closing the host with the customer still there pays nothing and starts no cooldown.
   miniGame.onOpenChange((isOpen) => {
     if (isOpen) {
       // The same words twice are no change to a polite live region, so a second close of this customer would go unread.

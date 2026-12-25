@@ -118,9 +118,7 @@ export type Core = {
   readonly settleOffline: ReturnType<typeof createSettle>
   readonly clockGuard: ReturnType<typeof createClockGuard>
   readonly bands: ReturnType<typeof createBands>
-  // What the bigger reward of a customer is for a score in a game (Story 9.5): the band the core resolves, and the boost's
-  // multiplier (null for a Bulk order) and its seconds, or the seconds of income a Bulk order pays. The claim pays exactly this;
-  // the shell uses it to say so. Throws for a game that is not in the config or a score that is not a finite number of at least 0.
+  // Throws for a game that is not in the config or a score that is not a finite number of at least 0.
   readonly customerReward: (
     type: CustomerType,
     gameId: string,

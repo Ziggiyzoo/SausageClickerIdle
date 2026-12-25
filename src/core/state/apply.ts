@@ -82,7 +82,6 @@ const TOKEN_EPSILON = 1e-9
 // the notification stops.
 export const MAX_MILESTONE_EVENTS = 1000
 
-// What the customers module gives the actions of the bigger reward (Story 9.5).
 export type CustomerGame = {
   readonly claim: (state: GameState, fraction: number) => GameState
   readonly open: (state: GameState, gameId: string, seed: number) => GameState
@@ -90,8 +89,8 @@ export type CustomerGame = {
 }
 const NO_CUSTOMER_GAME: CustomerGame = { claim: (state) => state, open: (state) => state, end: (state) => state }
 
-// The runtime has already stepped the core to now (architecture 7.1). Actions that draw from an
-// rng stream add the parameter with the story that needs it.
+// The runtime has already stepped the core to now (architecture 7.1). `live` is the generator an action that draws from a
+// stream shares with `step`.
 export const createApply = (
   config: GameConfig,
   derive: (state: GameState, ctx: DeriveContext) => Derived,

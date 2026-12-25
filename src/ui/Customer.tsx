@@ -4,7 +4,6 @@ export type CustomerProps = {
   readonly customer: { readonly type: string; readonly name: string } | null
   readonly announcement: string
   readonly offer: string
-  // The bigger reward through the mini-game (Story 9.5), worded from the config.
   readonly bigOffer: string
   // True while the customer's Sausage Catch session is open: its stay is stopped, so there is nothing to take or dismiss.
   readonly playing: boolean

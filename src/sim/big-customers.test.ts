@@ -51,7 +51,7 @@ describe('miniGameBand on the profiles (Story 9.5, AC 7, OD3)', () => {
 })
 
 describe('the harness takes the bigger reward (Story 9.5, AC 7)', () => {
-  it('the active bot opens and claims with its scripted band, honours the cooldown, and takes the free reward between', () => {
+  it('the active bot opens and claims with its scripted band, honors the cooldown, and takes the free reward between', () => {
     const { counted, seen } = counting(core)
     const result = runOne(counted, PROFILES.active!, 1, { endTime: 3000 })
     expect(seen.claims.length).toBeGreaterThan(3)

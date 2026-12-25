@@ -35,8 +35,8 @@ export const balance = {
   DIM_SCALE: 10,
   DIM_REFERENCE: 1000,
   DIM_EXPONENT: 0.5,
-  // 105 and RIVAL_LOCATION_STEP 2.45 are the Story 9.5 retune (decision-log D31): the bigger customer rewards sped `active` up
-  // and moved the cost of events out of its band; neighbouring values fail, so retune both together.
+  // 105 and RIVAL_LOCATION_STEP 2.45 are the Story 9.5 retune (GDD decision D31): the bigger customer rewards sped `active` up
+  // and moved the cost of events out of its band; neighboring values fail, so retune both together.
   EVENT_INTERVAL: 105,
   CUSTOMER_INTERVAL: 180,
   CUSTOMER_STAY_SECONDS: 15,

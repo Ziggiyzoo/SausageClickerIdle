@@ -60,8 +60,7 @@ export const createDriver = (
     return band.minScore
   })()
 
-  // A present customer: the bigger reward when the profile has a band and the cooldown allows it, else the free one. The core
-  // refuses a start inside the cooldown, so a refused start falls back to the free reward and nothing is lost.
+  // The core refuses a start inside the cooldown, so a refused start falls back to the free reward and nothing is lost.
   const serveCustomer = () => {
     if (scriptedScore !== null && live.state.time >= live.state.minigameReadyAt) {
       const started = apply({ type: 'startCustomerGame', gameId: game.id })
