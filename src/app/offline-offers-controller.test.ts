@@ -111,6 +111,8 @@ const setup = (first: Patch = { welcomeBack: offer() }) => {
   })
   return { controller, dispatch, redraw, focusRegion, set, next, miniGame, options, current: () => current.state }
 }
+const CHANGED = 'Your offer changed while the game was open. Sausage Catch closed and nothing was paid.'
+const FRESH = 'Welcome back. You were away 8 hours and earned 9000 Cash. Play Sausage Catch to claim up to 7200 more.'
 const actions = (dispatch: { mock: { calls: unknown[][] } }) => dispatch.mock.calls.map((c) => c[0])
 
 describe('the welcome-back offer (Story 9.6, AC 1)', () => {
@@ -249,10 +251,10 @@ describe('offers arriving and changing (WCAG 4.1.3)', () => {
 })
 
 describe('a claim the core did not pay, though the session is gone (review: a settle inside the claim)', () => {
-  it.each<[string, Patch]>([
-    ['the offer was replaced by a fresh one', { offlineSession: null, welcomeBack: offer(9000) }],
-    ['the offer is gone', { offlineSession: null, welcomeBack: null }],
-  ])('announces that nothing was paid, and does not throw, when %s', (_name, gone) => {
+  it.each<[string, Patch, string]>([
+    ['the offer was replaced by a fresh one', { offlineSession: null, welcomeBack: offer(9000) }, FRESH],
+    ['the offer is gone', { offlineSession: null, welcomeBack: null }, ''],
+  ])('announces that nothing was paid, and does not throw, when %s', (_name, gone, fresh) => {
     const { controller, next, options, miniGame } = setup()
     next.patch = { offlineSession: SESSION }
     controller.props().welcomeBack!.onPlay()
@@ -264,9 +266,7 @@ describe('a claim the core did not pay, though the session is gone (review: a se
       }),
     ).not.toThrow()
     miniGame.close()
-    expect(controller.props().announcement).toBe(
-      'Your offer changed while the game was open. Sausage Catch closed and nothing was paid.',
-    )
+    expect(controller.props().announcement).toBe(`${CHANGED} ${fresh}`.trim())
   })
 
   it('does the same on the boost route, where no boost came to wait', () => {
@@ -409,9 +409,17 @@ describe('closing, and the game being taken away (Story 9.6)', () => {
     controller.props().welcomeBack!.onPlay()
     set({ offlineSession: null, welcomeBack: offer(9000) })
     expect(miniGame.close).toHaveBeenCalled()
-    expect(controller.props().announcement).toBe(
-      'Your offer changed while the game was open. Sausage Catch closed and nothing was paid.',
-    )
+    // The new offer's figures are read out too (WCAG 4.1.3): the player never saw them.
+    expect(controller.props().announcement).toBe(`${CHANGED} ${FRESH}`)
+  })
+
+  it('says only that it changed when the offer is gone, with no figures to read', () => {
+    const { controller, next, miniGame, set } = setup()
+    next.patch = { offlineSession: SESSION }
+    controller.props().welcomeBack!.onPlay()
+    set({ offlineSession: null, welcomeBack: null })
+    expect(miniGame.close).toHaveBeenCalled()
+    expect(controller.props().announcement).toBe(CHANGED)
   })
 
   it('announces a claim the core refused (the cooldown started meanwhile) and leaves the offer to try again', () => {

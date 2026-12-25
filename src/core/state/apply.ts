@@ -54,7 +54,7 @@ export type Action =
 // never a band, and pays by the route the session was opened for; it is `noSession` with none open and `unknown` for another
 // game or a score that is not a finite number of at least 0. `endOfflineGame` closes the session unpaid. Dismissing a customer is `noCustomer` when none is present (Story 9.1); so is taking its free reward (Story 9.2).
 // The bigger reward (Story 9.5): `startCustomerGame` opens a session for the present customer and is `unknown` for a game that is
-// not in the config, `inSession` when one is open, `cooldown` as above. `claimCustomerGame` takes the game and the score the host
+// not in the config, `inSession` when any session is open (the customer's, or an offline one), `cooldown` as above. `claimCustomerGame` takes the game and the score the host
 // produced, never a band: `noSession` with none open, `unknown` for another game or a score that is not a finite number of at
 // least 0. `endCustomerGame` closes the session unpaid. Take, Dismiss and a second start are `inSession` while one is open.
 export type ApplyResult =
@@ -364,7 +364,6 @@ export const createApply = (
     }
   }
 
-  // The band comes from the score through the config's table, as for a customer's: the caller never names one.
   const claimOfflineGame = (
     state: GameState,
     action: { readonly gameId?: unknown; readonly score?: unknown },

@@ -20,7 +20,6 @@ export type OfflineOffersControllerDeps = {
     readonly BEFORE_YOU_GO_RATE: number
     readonly MINIGAME_REWARD_CAP: number
   }
-  // The top band's fraction: what a perfect score pays, for "up to".
   readonly topFraction: number
   readonly miniGame: Pick<MiniGameController, 'isOpen' | 'open' | 'close' | 'onOpenChange'>
   readonly game: RegistryEntry
@@ -64,9 +63,15 @@ export const createOfflineOffersController = ({
   let announcement = ''
   // Why a claim was refused, kept until the host closes after it, so closing does not replace the explanation.
   let refusal: string | null = null
-  // What a paid claim says, kept only while its dispatch runs: the subscriber reads it, so the session vanishing because it was
-  // paid is not taken for the game being taken away.
+  // True only while a claim's dispatch runs, so the session vanishing because it was paid is not taken for the game being taken away.
   let claiming = false
+  // The welcome-back offer the open session started with: a different one by the time it is taken away is read out in full.
+  let openedWith = store.getSnapshot().state.welcomeBack
+  const changedText = (state: GameState): string => {
+    const offer = state.welcomeBack
+    const fresh = offer !== null && offer !== openedWith && !offer.claimed ? (welcome(state)?.text ?? '') : ''
+    return `${CHANGED} ${fresh}`.trim()
+  }
   let held = sessionOf(store.getSnapshot().state)
 
   const boostLine = (fraction: number): string => {
@@ -92,7 +97,6 @@ export const createOfflineOffersController = ({
     return null
   }
 
-  // A welcome-back that arrives is announced once (WCAG 4.1.3), and any change to the offers is drawn.
   let seenOffer = store.getSnapshot().state.welcomeBack
   let seenBoost = store.getSnapshot().state.beforeYouGo
   const arrived = (state: GameState) => {
@@ -117,12 +121,11 @@ export const createOfflineOffersController = ({
     // The offer was taken away while the game was open (a settle replaced it): a claim for it can never be paid.
     if (miniGame.isOpen()) {
       miniGame.close()
-      announcement = CHANGED
+      announcement = changedText(state)
       redraw()
     }
   })
 
-  // Closing the host with the session still open pays nothing and starts no cooldown.
   miniGame.onOpenChange((isOpen) => {
     if (isOpen) {
       // The same words twice are no change to a polite live region, so a second close would go unread.
@@ -160,7 +163,7 @@ export const createOfflineOffersController = ({
         ? after.welcomeBack?.claimed === true && after.welcomeBack.bonus !== null
         : after.beforeYouGo !== null
     if (held === null && !paid) {
-      announcement = CHANGED
+      announcement = changedText(after)
       redraw()
       return
     }
@@ -187,6 +190,7 @@ export const createOfflineOffersController = ({
       redraw()
       return
     }
+    openedWith = store.getSnapshot().state.welcomeBack
     dispatch({ type: 'startOfflineGame', route, gameId: game.game.id })
     const state = store.getSnapshot().state
     const session = sessionOf(state)
@@ -257,7 +261,6 @@ export const createOfflineOffersController = ({
     }
   }
 
-  // An offer already pending when the shell is built is announced too.
   const first = store.getSnapshot().state
   if (first.welcomeBack !== null && !first.welcomeBack.claimed) announcement = welcome(first)?.text ?? ''
 
