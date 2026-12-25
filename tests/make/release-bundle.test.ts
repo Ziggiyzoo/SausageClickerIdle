@@ -1,8 +1,9 @@
 import { spawnSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { tapGame, TEST_GAME_MARKER } from '../../src/minigames/fixture.testing.ts'
 
 // The script takes an existing build folder as its argument, so the fixtures need no Vite build.
 const dirs: string[] = []
@@ -112,4 +113,13 @@ describe('scripts/check-release-bundle.mjs', () => {
       expect(r.stderr).toContain('locked.js')
     },
   )
+})
+
+describe('the test game marker', () => {
+  it('is one the release-bundle script looks for, and the test game carries it', () => {
+    const script = readFileSync('scripts/check-release-bundle.mjs', 'utf8')
+    const list = /const MARKERS = \[([^\]]*)\]/.exec(script)?.[1] ?? ''
+    expect(list).toContain(`'${TEST_GAME_MARKER}'`)
+    expect(JSON.stringify(tapGame.init(1, { timeScale: 1 }))).toContain(TEST_GAME_MARKER)
+  })
 })
