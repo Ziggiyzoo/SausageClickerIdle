@@ -2,7 +2,7 @@
 title: 'Epic 8 post-epic fixes'
 type: 'bugfix'
 created: '2026-12-25'
-status: 'in-review'
+status: 'done'
 baseline_commit: '00a11cf1c8a525b763791639191de22e1c4051b4'
 route: 'dispatch'
 review_loop_iteration: 0
