@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
-import { createCore, createRng, restoreRng, serializeState } from '../index.ts'
+import { createCore, restoreRng, serializeState } from '../index.ts'
 import type { Action, Core, CustomerType, GameState } from '../index.ts'
 import { deepFreeze } from '../state/freeze.ts'
 
@@ -109,17 +109,6 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])(
       }
     })
 
-    it('keeps the duration of a critic boost at the free one or above, whatever the retune (review finding V1)', () => {
-      if (type !== 'food-critic') return
-      const short = make(type, { CUSTOMER_CRITIC_BIG_SECONDS: 5 })
-      const s = playing(short)
-      const { state } = short.applyResult(s, claim(1e6))
-      expect(state.customerBoost!.endsAt).toBe(s.time + short.config.balance.CUSTOMER_CRITIC_FREE_SECONDS)
-      expect(short.customerReward('food-critic', GAME, 1e6).seconds).toBe(
-        short.config.balance.CUSTOMER_CRITIC_FREE_SECONDS,
-      )
-    })
-
     it('runs the win check on the claim itself, so a win already due is recorded there (review finding V3)', () => {
       const open = core.apply(core.initialState(1), { type: 'setAttention', on: true })
       const threshold = core.config.balance.WIN_THRESHOLD
@@ -173,6 +162,18 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])(
     })
   },
 )
+
+describe('the duration of a critic boost (Story 9.5, AC 2)', () => {
+  it('keeps the duration of a critic boost at the free one or above, whatever the retune (review finding V1)', () => {
+    const short = make('food-critic', { CUSTOMER_CRITIC_BIG_SECONDS: 5 })
+    const s = playing(short)
+    const { state } = short.applyResult(s, claim(1e6))
+    expect(state.customerBoost!.endsAt).toBe(s.time + short.config.balance.CUSTOMER_CRITIC_FREE_SECONDS)
+    expect(short.customerReward('food-critic', GAME, 1e6).seconds).toBe(
+      short.config.balance.CUSTOMER_CRITIC_FREE_SECONDS,
+    )
+  })
+})
 
 describe('a new customer boost never replaces a stronger running one (OD17, GDD D30)', () => {
   const core = make('food-critic')
@@ -395,10 +396,57 @@ describe('the claim (Story 9.5, AC 5 and 6)', () => {
     }
   })
 
-  it('a session from before a Move on cannot be claimed after it', () => {
-    const s = playing(core)
-    const moved = deepFreeze({ ...s, customer: null, customerBoost: null })
-    expect(core.applyResult(moved, claim(1e6)).result).toBe('noCustomer')
+  describe('a session whose customer a Move on or a settle cleared', () => {
+    const base = tinyConfig()
+    const moving = createCore({
+      ...base,
+      balance: {
+        ...base.balance,
+        START_CASH: 1000,
+        RIVAL_REGION_BASE: 0.1,
+        RIVAL_LOCATION_STEP: 2,
+        RIVAL_LIMIT_RATIO: 100,
+        ...ONLY['food-critic'],
+      },
+      regions: [
+        {
+          ...base.regions[0]!,
+          locations: ['a', 'b', 'c'].map((id) => ({
+            id,
+            name: id,
+            rivalName: `Batterside ${id}`,
+            rivalGrowthScale: 1,
+          })),
+        },
+      ],
+    })
+    // Won first, so waiting for the customer cannot lose the win; then a session is open on the customer.
+    const wonPlaying = (): GameState => {
+      let s = moving.apply(moving.initialState(1), { type: 'setAttention', on: true })
+      for (let i = 0; i < 100 && s.win === null; i++) s = moving.apply(s, { type: 'buy', item: 'bun-tray' })
+      expect(s.win).not.toBeNull()
+      const rng = restoreRng(s.rng)
+      while (s.customer === null) s = moving.step(s, 1, rng)
+      return playing(moving, s)
+    }
+
+    it('is refused after a real Move on, with the same state object', () => {
+      const open = wonPlaying()
+      const moved = moving.applyResult(open, { type: 'moveOn' })
+      expect(moved.result).toBe('ok')
+      expect(moved.state.customer).toBeNull()
+      const out = moving.applyResult(moved.state, claim(1e6))
+      expect(out.result).toBe('noCustomer')
+      expect(out.state).toBe(moved.state)
+    })
+
+    it('is refused after a real offline settle, with the same state object', () => {
+      const settled = moving.settleOffline(wonPlaying(), 3600).state
+      expect(settled.customer).toBeNull()
+      const out = moving.applyResult(settled, claim(1e6))
+      expect(out.result).toBe('noCustomer')
+      expect(out.state).toBe(settled)
+    })
   })
 
   it('keeps the unsaved things unsaved: the session never reaches a save', () => {
@@ -406,11 +454,21 @@ describe('the claim (Story 9.5, AC 5 and 6)', () => {
     expect(JSON.stringify(serializeState(s))).not.toContain('session')
   })
 
-  it('the stream is the only saved thing a start changes, and the same seed draws the same session seed', () => {
-    const a = playing(core, visited(core, 30, 5))
+  it('the minigame stream and the unsaved session are all a start changes, and the same seed draws the same session seed', () => {
+    const before = visited(core, 30, 5)
+    const a = playing(core, before)
     const b = playing(core, visited(core, 30, 5))
     expect(a.customer!.session!.seed).toBe(b.customer!.session!.seed)
-    expect(createRng(5).stream('minigame').state()).toBeDefined()
+    const changed = (Object.keys(a) as (keyof GameState)[]).filter((key) => !Object.is(a[key], before[key]))
+    for (const key of changed) expect(['customer', 'rng', 'boundaries'], String(key)).toContain(key)
+    expect(a.rng.minigame).not.toEqual(before.rng.minigame)
+    expect({ ...a.rng, minigame: null }).toEqual({ ...before.rng, minigame: null })
+  })
+
+  it('draws nothing when the session ends: only a start moves the stream', () => {
+    const open = playing(core)
+    const { state } = core.applyResult(open, { type: 'endCustomerGame' })
+    expect(state.rng).toBe(open.rng)
   })
 })
 
