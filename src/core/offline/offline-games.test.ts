@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { ZERO, add, eq, fromNumber, gt, mul, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
-import { createCore, restoreRng, serializeState } from '../index.ts'
+import { createCore, restoreRng } from '../index.ts'
 import type { Action, GameState } from '../index.ts'
 import { bandScore, claimThrough } from '../state/claim-by-band.testing.ts'
 import { deepFreeze } from '../state/freeze.ts'
