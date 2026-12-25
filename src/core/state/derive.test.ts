@@ -116,6 +116,8 @@ describe('derive memo key covers every state field derive reads', () => {
     'owned',
     'grillMaster',
     'activeEvent',
+    // Story 9.2: a Food critic's boost multiplies income.
+    'customerBoost',
     'conquered',
     'dividendLevels',
     'franchiseLevels',

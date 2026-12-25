@@ -52,6 +52,7 @@ export { SECONDS_PER_HOUR, SECONDS_PER_MINUTE } from './state/time-units.ts'
 export type { Action, ApplyResult } from './state/apply.ts'
 export { StateError } from './state/error.ts'
 export {
+  CUSTOMER_BOOST_BOUNDARY_KINDS,
   CUSTOMER_BOUNDARY_KINDS,
   DIMENSION_SCOPE_KEYS,
   EVENT_BOUNDARY_KINDS,
@@ -72,6 +73,7 @@ export type {
   ActiveEvent,
   Boundary,
   Conquered,
+  CustomerBoost,
   CustomerType,
   Derived,
   DeriveContext,
@@ -185,6 +187,7 @@ export const createCore = (
     evaluate,
     (state) => achievements.unlocked(state, 'bulk-buy'),
     customers.dismiss,
+    customers.serve,
   )
   const autoCounter = createAutoCounter(
     config,

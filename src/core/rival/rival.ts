@@ -71,7 +71,7 @@ export const createRival = (config: GameConfig, derive: (state: GameState, ctx: 
   }
 
   const share = (state: GameState, ctx: DeriveContext): number =>
-    shareOf(derive(state, ctx).incomePerSecond, income(state))
+    shareOf(derive(state, ctx).incomeBeforeBoost, income(state))
 
   return { base, limit, growth, incomeAt, income, share }
 }

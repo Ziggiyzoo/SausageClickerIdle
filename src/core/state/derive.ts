@@ -40,6 +40,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       // What derive reads of the active event. Its counter changes with every click and must not evict the memo.
       eventTarget: 'yours' | 'rival' | null
       eventMultiplier: number
+      // Keyed like the event's multiplier, so a state forked without a revision bump cannot read a stale income.
+      boostMultiplier: number
       // Keyed because Move on replaces the list, and a fork from one revision can carry a different
       // one. `region` and `location` are keyed because the skip of the current location's record depends on them.
       conquered: GameState['conquered']
@@ -59,6 +61,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     const event = state.activeEvent
     const eventTarget = event === null ? null : event.target
     const eventMultiplier = event === null ? 1 : event.multiplier
+    const boostMultiplier = state.customerBoost === null ? 1 : state.customerBoost.multiplier
     const hit = cache.get(ctx.entitlements)
     if (
       hit !== undefined &&
@@ -67,6 +70,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       hit.grillMaster === state.grillMaster &&
       hit.eventTarget === eventTarget &&
       hit.eventMultiplier === eventMultiplier &&
+      hit.boostMultiplier === boostMultiplier &&
       hit.conquered === state.conquered &&
       hit.dividendLevels === state.dividendLevels &&
       hit.franchiseLevels === state.franchiseLevels &&
@@ -122,10 +126,13 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     const earning = shares(state)
     // A rival event on your income scales the total: the click's flat part and its income share
     // above are fixed from the income before the event, and the rival's own events act in core.rival.
-    const incomePerSecond =
+    const afterEvent =
       event !== null && event.target === 'yours'
         ? mul(totalBeforeEvents, fromNumber(event.multiplier))
         : totalBeforeEvents
+    // A Food critic's free reward (Story 9.2) scales the same total, and like an event stays out of `incomeBeforeEvents`,
+    // so the income curve, dividends and an offline settle never read it.
+    const incomePerSecond = boostMultiplier === 1 ? afterEvent : mul(afterEvent, fromNumber(boostMultiplier))
     const hook = hooks.counterStrength === undefined ? 1 : hooks.counterStrength(state)
     if (!Number.isFinite(hook) || hook <= 0)
       throw new StateError(`the counterStrength hook must return a positive finite number, got ${String(hook)}`)
@@ -135,6 +142,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     const result = deepFreeze({
       achievementMultiplier,
       incomePerSecond,
+      incomeBeforeBoost: afterEvent,
       incomeBeforeEvents: totalBeforeEvents,
       locationIncomeBeforeEvents: locationIncome,
       dividends: lines,
@@ -162,6 +170,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       grillMaster: state.grillMaster,
       eventTarget,
       eventMultiplier,
+      boostMultiplier,
       conquered: state.conquered,
       dividendLevels: state.dividendLevels,
       franchiseLevels: state.franchiseLevels,

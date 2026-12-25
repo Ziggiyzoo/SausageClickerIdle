@@ -3,7 +3,8 @@ import type { Rng } from '../rng/index.ts'
 import { NO_CONTEXT } from '../state/context.ts'
 import type { ContextSource } from '../state/context.ts'
 import { deepFreeze } from '../state/freeze.ts'
-import { CUSTOMER_BOUNDARY_KINDS, emit, schedule } from '../state/state.ts'
+import { add, fromNumber, mul } from '../big/index.ts'
+import { CUSTOMER_BOUNDARY_KINDS, CUSTOMER_BOOST_BOUNDARY_KINDS, bumpRevision, emit, schedule } from '../state/state.ts'
 import type { BoundaryHandler } from '../state/step.ts'
 import type { ActiveCustomer, CustomerType, Derived, DeriveContext, GameState } from '../state/types.ts'
 
@@ -22,7 +23,15 @@ export const createCustomers = (
   timeScale: TimeScale,
   context: ContextSource = NO_CONTEXT,
 ) => {
-  const { CUSTOMER_INTERVAL, CUSTOMER_STAY_SECONDS, CUSTOMER_WEIGHT_CRITIC, CUSTOMER_WEIGHT_BULK } = config.balance
+  const {
+    CUSTOMER_INTERVAL,
+    CUSTOMER_STAY_SECONDS,
+    CUSTOMER_WEIGHT_CRITIC,
+    CUSTOMER_WEIGHT_BULK,
+    CUSTOMER_CRITIC_FREE_MULTIPLIER,
+    CUSTOMER_CRITIC_FREE_SECONDS,
+    CUSTOMER_BULK_FREE_SECONDS,
+  } = config.balance
   const total = CUSTOMER_WEIGHT_CRITIC + CUSTOMER_WEIGHT_BULK
 
   // Uniform in [0.5, 1.5] x the interval, as D26 does for events, so the mean is the interval. Open Late and the Condiment
@@ -75,9 +84,42 @@ export const createCustomers = (
           boundaries: state.boundaries.filter((b) => b.kind !== 'customerLeave'),
         })
 
+  // A stray end must not cut short a boost it was not made for (a refreshed boost has its own, later one).
+  const customerBoostEnd: BoundaryHandler = (state) =>
+    state.customerBoost === null || state.customerBoost.endsAt > state.time
+      ? state
+      : deepFreeze({ ...state, customerBoost: null })
+
+  // The free reward (GDD "Customers"). Everything happens in this one state change, so a serve is counted once and never
+  // without its reward; the caller runs the win check on the result. A Food critic's boost pays no currency and changes
+  // income, so the revision bumps; a Bulk order pays Cash only, from the income at the moment of the serve.
+  const serve = (state: GameState): GameState => {
+    const customer = state.customer
+    if (customer === null) return state
+    const served = {
+      ...state,
+      customer: null,
+      customersServed: state.customersServed + 1,
+      boundaries: state.boundaries.filter((b) => b.kind !== 'customerLeave'),
+    }
+    if (customer.type === 'bulk-order') {
+      const lump = mul(derive(state, context()).incomePerSecond, fromNumber(CUSTOMER_BULK_FREE_SECONDS))
+      return deepFreeze({ ...served, cash: add(state.cash, lump), cashEarned: add(state.cashEarned, lump) })
+    }
+    const endsAt = state.time + CUSTOMER_CRITIC_FREE_SECONDS
+    // A second critic refreshes the boost rather than stacking it, so its old end must not cut the new one short.
+    const boosted = {
+      ...served,
+      customerBoost: { multiplier: CUSTOMER_CRITIC_FREE_MULTIPLIER, endsAt },
+      boundaries: served.boundaries.filter((b) => !CUSTOMER_BOOST_BOUNDARY_KINDS.includes(b.kind)),
+    }
+    return bumpRevision(schedule(deepFreeze(boosted), { at: endsAt, kind: 'customerBoostEnd' }))
+  }
+
   return {
-    handlers: { customerSpawn, customerLeave } as Readonly<Record<string, BoundaryHandler>>,
+    handlers: { customerSpawn, customerLeave, customerBoostEnd } as Readonly<Record<string, BoundaryHandler>>,
     prepare,
     dismiss,
+    serve,
   }
 }

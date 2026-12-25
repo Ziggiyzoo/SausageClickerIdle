@@ -121,7 +121,9 @@ describe('the customer component (Story 9.1, AC 5)', () => {
 
   it('takes the reward from the Take button, which is a plain keyboard-operable button', () => {
     const onTake = vi.fn()
-    const take = buttons(render(props({ open: true, onTake }))).find((b) => text(b.children) === 'Take the free reward')!
+    const take = buttons(render(props({ open: true, onTake }))).find(
+      (b) => text(b.children) === 'Take the free reward',
+    )!
     expect(take.props.type).toBe('button')
     expect(take.props.tabIndex).toBeUndefined()
     expect(take.props.disabled).toBeUndefined()

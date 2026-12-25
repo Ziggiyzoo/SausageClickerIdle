@@ -78,7 +78,15 @@ const rngSchema = v.strictObject(
 
 export type SavedState = Omit<
   GameState,
-  'revision' | 'clickTokens' | 'clickTokenAt' | 'welcomeBack' | 'activeEvent' | 'customer' | 'attention' | 'outbox'
+  | 'revision'
+  | 'clickTokens'
+  | 'clickTokenAt'
+  | 'welcomeBack'
+  | 'activeEvent'
+  | 'customer'
+  | 'customerBoost'
+  | 'attention'
+  | 'outbox'
 >
 
 const MAX_RECORDS = 10_000

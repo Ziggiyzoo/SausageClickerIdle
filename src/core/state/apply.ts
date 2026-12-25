@@ -33,6 +33,7 @@ export type Action =
   | { readonly type: 'claimWelcomeBack'; readonly band: string }
   | { readonly type: 'claimBeforeYouGo'; readonly band: string }
   | { readonly type: 'dismissCustomer' }
+  | { readonly type: 'serveCustomer' }
 
 // Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy of an item outside
 // the current region's `itemIds`. `notUnlocked` is a buy amount above 1 before bulk-buy is unlocked. `notWon` and
@@ -42,7 +43,7 @@ export type Action =
 // (an unpriced upgrade). A welcome-back claim is `unknown` for a band that is not one of the four, `noOffer` with no
 // pending record, `claimed` when the offer was taken, and `cooldown` while the shared mini-game cooldown runs. A
 // before-you-go claim is `unknown` for the same bands, `claimed` while a boost already waits for the next absence, and
-// `cooldown` as above. Dismissing a customer is `noCustomer` when none is present (Story 9.1).
+// `cooldown` as above. Dismissing a customer is `noCustomer` when none is present (Story 9.1); so is taking its free reward (Story 9.2).
 export type ApplyResult =
   | 'ok'
   | 'insufficient'
@@ -82,6 +83,7 @@ export const createApply = (
   after: WinCheck = (state) => state,
   bulkBuyUnlocked: (state: GameState) => boolean = () => false,
   dismissCustomer: (state: GameState) => GameState = (state) => state,
+  serveCustomer: (state: GameState) => GameState = (state) => state,
 ) => {
   const milestones = createMilestones(config)
   const bulk = createBulk(config)
@@ -337,6 +339,11 @@ export const createApply = (
       case 'dismissCustomer': {
         if (state.customer === null) return { state, result: 'noCustomer' }
         return { state: dismissCustomer(state), result: 'ok' }
+      }
+      case 'serveCustomer': {
+        if (state.customer === null) return { state, result: 'noCustomer' }
+        // The boost lifts income and so share: the win check sees it on the serve's own revision.
+        return { state: winCheck(serveCustomer(state), context()), result: 'ok' }
       }
       default:
         throw new StateError(`unknown action "${String((action as { type?: unknown }).type)}"`)
