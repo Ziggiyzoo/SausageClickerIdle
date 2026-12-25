@@ -412,3 +412,63 @@ describe('Move on (Story 9.1; GDD D16; deferred entry "Move on boundary kinds")'
     expect(moved.customersServed).toBe(7)
   })
 })
+
+describe('a countered rival event leaves the customer alone (Story 9.1 review, finding 1)', () => {
+  const chippy: GameConfig['achievements'][number] = {
+    id: 'chippy',
+    name: 'Chippy',
+    condition: { kind: 'counter', counter: 'eventsCountered', threshold: 50 },
+    unlock: 'auto-counter',
+  }
+  const withEvent = (
+    counterFactor: number,
+    held: boolean,
+  ): { c: Core; s: GameState; rng: ReturnType<typeof restoreRng> } => {
+    const base = tinyConfig()
+    const rival = {
+      id: 'fish-friday-rush',
+      name: 'Fish Friday rush',
+      target: 'rival' as const,
+      multiplier: 1.5,
+      durationSeconds: 30,
+      counterFactor,
+    }
+    const c = createCore({ ...base, events: [rival], achievements: held ? [chippy] : [] })
+    let s = owning(attended(c), { owned: { 'bun-tray': 20 }, achievements: held ? ['chippy'] : [] })
+    const rng = restoreRng(s.rng)
+    for (
+      let i = 0;
+      i < 100_000 && !(s.customer !== null && s.activeEvent !== null && s.customer.leavesAt - s.time > 10);
+      i++
+    )
+      s = c.step(s, 1, rng)
+    expect(s.customer).not.toBeNull()
+    expect(s.activeEvent).not.toBeNull()
+    return { c, s: drainOutbox(s).state, rng }
+  }
+  const keepsCustomer = (after: GameState, before: GameState) => {
+    expect(after.activeEvent).toBeNull()
+    expect(after.customer).toEqual(before.customer)
+    for (const kind of ['customerLeave', 'customerSpawn'])
+      expect(after.boundaries.filter((b) => b.kind === kind)).toEqual(before.boundaries.filter((b) => b.kind === kind))
+    expect(after.boundaries.some((b) => b.kind === 'eventEnd')).toBe(false)
+  }
+
+  it('by a click: the customer, its leaving and the next arrival stay', () => {
+    const { c, s } = withEvent(0.25, false)
+    let after = s
+    for (let i = 0; i < 500 && after.activeEvent !== null; i++)
+      after = c.apply(deepFreeze({ ...after, clickTokens: 2, clickTokenAt: after.time }), { type: 'click' })
+    expect(after.eventsCountered).toBe(s.eventsCountered + 1)
+    keepsCustomer(after, s)
+  })
+
+  it('by the auto-counter: the customer, its leaving and the next arrival stay', () => {
+    const { c, s, rng } = withEvent(1, true)
+    let after = s
+    for (let i = 0; i < 60 && after.activeEvent !== null; i++) after = c.step(after, 0.25, rng)
+    expect(after.eventsCountered).toBe(s.eventsCountered + 1)
+    expect(after.time - s.time).toBeLessThan(s.customer!.leavesAt - s.time)
+    keepsCustomer(after, s)
+  })
+})
