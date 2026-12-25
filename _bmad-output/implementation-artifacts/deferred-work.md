@@ -44,6 +44,7 @@
   owner: story 9.3
   resolved: the customer half, by Story 9.1 (2026-12-25): `createCore`'s sixth parameter is a `timeScale` supplier, `main.ts` passes `() => settingsStore.timeScale()`, a customer's stay is `CUSTOMER_STAY_SECONDS x timeScale()` read at its arrival (`src/core/customers/customers.ts`), tested in `src/core/customers/customers.test.ts` ("time scale") and in `tests/e2e/customers.spec.ts` (stay 15, and 30 with Relaxed timing stored).
   note: re-owned to story 9.3 for the mini-game half (OD12): the host stretches `maxDurationMs` by the same supplier, with a test that the session limit follows it.
+  resolved: the mini-game half, by Story 9.3 (2026-12-25): `main.ts` passes `() => timeScale()` (the settings store's `timeScale()`) to `createMiniGameController`, which reads it once when a session opens and gives it to `createSession`; the session's limit is `maxDurationMs x timeScale` and the game is handed the scale in `init`. Tested in `src/minigames/host.test.ts` ("the duration limit"), `src/app/minigame-controller.test.ts` ("stretches the limit by the time scale read when the session opened") and `tests/e2e/minigames.spec.ts` ("Relaxed timing doubles the limit").
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: The `sound` and `keyboardShortcuts` settings are stored and switchable but nothing reads them: there is no audio and no keyboard map before Story 10.4. Story 10.4 must make the digit and `B` shortcuts honour `keyboardShortcuts` (D20, WCAG 2.1.4) and whatever plays sound must honour `sound`, each with a test.
   evidence: Story 7.6 acceptance criterion 1 asks only for the switches; the switches change nothing today.
@@ -808,6 +809,7 @@ Recorded 2026-12-16, from the owner.
   owner: story 9.3
   resolved: the customer kinds, by Story 9.1 (2026-12-25): Move on sets `customer: null` and drops `customerSpawn` and `customerLeave` (`UNSAVED_BOUNDARY_KINDS` in `src/core/state/moveon.ts`), keeping `minigameReadyAt`, `beforeYouGo` and `welcomeBack`; tested in `src/core/customers/customers.test.ts` ("Move on").
   note: Story 9.3 still adds its own Move on test that no mini-game state it holds is dropped and the cooldown is kept (the cooldown is a time, not a boundary kind).
+  resolved: the mini-game kinds, by Story 9.3 (2026-12-25): the core holds no mini-game boundary kind and no session (a session is shell memory and is never saved), so Move on has nothing of 9.3's to drop; `src/core/customers/customers.test.ts` ("holds no mini-game session or boundary kind for Move on to drop") pins that, beside the existing test that Move on never touches `minigameReadyAt`. A mini-game boundary kind added later needs its own Move on test.
 - source_spec: same
   summary: `src/core/rival/win.test.ts` asserts that `boundaries` survive Move on, which will fail correctly once Stories 4.5, 9.1 and 9.3 clear their own kinds.
   evidence: Low. Those stories should change that test to use a stand-in kind that is kept, or update it with their own Move on tests; the trap is noted in `src/core/state/moveon.ts`.
@@ -1675,6 +1677,7 @@ Recorded 2026-12-16, from the owner.
   summary: The debug skip-bound reasoning (the comment in `src/runtime/debug-hooks.ts` and the `src/app/debug.test.ts` test "only lengthens") assumes `RELAXED_TIME_SCALE` is at least 1, but the config schema only requires it to be positive. Either require `>= 1` in `src/core/config/schema.ts`, or soften the comments and use `min(1, RELAXED_TIME_SCALE)` in the test.
   evidence: Story 9.1 independent review, finding 8 (Edge Case Hunter).
   owner: story 9.3
+  resolved: Story 9.3 (2026-12-25): `RELAXED_TIME_SCALE` must be at least 1 in `src/core/config/schema.ts` (architecture 11: `timeScale >= 1` implements Relaxed timing, and the host refuses a lower one), so the skip-bound comment holds; `src/core/config/config.test.ts` ("requires Relaxed timing to lengthen").
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
   summary: A `settleOffline` of exactly 0 s keeps a present customer (early return at `awaySeconds === 0`), while the frozen spec's Offline matrix row says "of any length". Kept, as for a running event: no time was missed. Owner to confirm (PR #97 comment).
   evidence: Story 9.1 independent review, finding 11 and question 2.
@@ -1741,4 +1744,23 @@ Recorded 2026-12-16, from the owner.
   summary: `src/ui/Customer.tsx` shows Take only after the offer is opened (Tab, Enter, Tab, Enter within the 15 s stay), which is tight under WCAG 2.2.1 now that a reward is at stake. Input for the Epic 10 accessibility session (alongside the extend-control entry): show Take with the offer line, or keep the offer open.
   evidence: Story 9.2 independent review, finding 18; owner question 5 in PR #98.
   owner: epic 10
-
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
+  summary: A session's seed is a literal supplied by the caller. Architecture 11 says the host draws it from the `minigame` RNG stream, but that stream lives in saved state (`state.rng`), so drawing it is a core action that advances a saved value. Story 9.5 (the first real session) decides the action, and whether an Arcade or a session closed unfinished advances the stream.
+  evidence: Story 9.3 builds the host with no core action (it never pays and has nothing to dispatch); the debug build's test game uses seed 1.
+  owner: story 9.5
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
+  summary: OD6 needs the customer's stay to stop while a session is open, and a Move on (or a dismiss) while a session is open must close it or be refused. Story 9.3 exposes `controller.isOpen()` and `onOpenChange(listener)` (`src/app/minigame-controller.ts`) and builds nothing of the customer side; the open session is shell memory and the core cannot see it.
+  evidence: Story 9.3 spec, Approach and Implementation Notes; OD6.
+  owner: story 9.5
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
+  summary: Once Story 9.4 registers Sausage Catch in `GAMES` (`src/minigames/registry.ts`), assert that every game in the config `minigames` list is registered (a data entry with no game fails startup), and add its view to `MiniGameHost` (the props carry `gameId` and `gameState` for it).
+  evidence: The registry asserts what is registered against the config, not the reverse, because the release registry is empty until 9.4 and the config already lists Sausage Catch.
+  owner: story 9.4
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
+  summary: The on-screen button set is Left, Right and Action. A game that uses `up`, `down`, `confirm`, `cancel` or `select` (Order Memory, Phase 3) has keyboard routes but no touch buttons, because `MiniGame` (architecture 11) carries no declaration of which controls it uses.
+  evidence: Story 9.3 spec, Boundaries (input layer); no Phase 1 game needs more.
+  owner: phase 3
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
+  summary: The Paused overlay and the result are in the shell's plain layout (OD8); the play area has no styling beyond a border and the browser's focus ring, and a frame redraws the whole app (the render guard rebuilds every prop each frame while a session is playing).
+  evidence: Story 9.3 spec, Implementation Notes. A per-frame redraw of the whole page is cheap for one session but Epic 10's shell should scope it.
+  owner: epic 10

@@ -26,13 +26,13 @@ const seedSettings = (page: Page, relaxedTiming: boolean) =>
     }),
   )
 
-const open = async (page: Page, name: 'Open test mini-game' | 'Open claimable test mini-game') => {
+const open = async (page: Page, name: 'Open test mini-game (rewards off)' | 'Open test mini-game (rewards on)') => {
   await page.goto('/')
-  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  await expect(page.getByRole('region', { name: 'Mini-game host check' })).toBeVisible(POLL)
   const button = page.getByRole('button', { name, exact: true })
   await button.focus()
   await page.keyboard.press('Enter')
-  const host = page.getByRole('region', { name: 'Mini-game' })
+  const host = page.getByRole('region', { name: 'Mini-game', exact: true })
   await expect(host).toBeVisible()
   return host
 }
@@ -40,7 +40,7 @@ const secondsLeft = async (host: ReturnType<Page['getByRole']>) =>
   Number(/Time left: (\d+) seconds/.exec((await host.textContent()) ?? '')![1])
 
 test('a keyboard-only run completes the game, offers no claim and pays nothing (none mode)', async ({ page }) => {
-  const host = await open(page, 'Open test mini-game')
+  const host = await open(page, 'Open test mini-game (rewards off)')
   const before = await probe(page)
   const area = host.getByRole('group', { name: 'Play area: Tap test' })
   await expect(area).toBeFocused()
@@ -59,29 +59,30 @@ test('a keyboard-only run completes the game, offers no claim and pays nothing (
 })
 
 test('on-screen buttons and a pointer press reach the game too', async ({ page }) => {
-  const host = await open(page, 'Open test mini-game')
+  const host = await open(page, 'Open test mini-game (rewards off)')
   const action = host.getByRole('button', { name: 'Action', exact: true })
   for (let i = 0; i < 4; i++) await action.click()
   await expect(host).toContainText('Score: 4')
   await host.getByRole('group', { name: 'Play area: Tap test' }).click()
-  await expect(host).toContainText('Score: 5')
-  await expect(host.getByRole('group', { name: 'Result' })).toBeVisible()
+  await expect(host.getByRole('group', { name: 'Result' })).toContainText('Your score: 5')
 })
 
 test('the claim mode hands the score over and the host pays nothing', async ({ page }) => {
-  const host = await open(page, 'Open claimable test mini-game')
+  const host = await open(page, 'Open test mini-game (rewards on)')
   const before = await probe(page)
   for (let i = 0; i < 5; i++) await page.keyboard.press('Space')
   await host.getByRole('button', { name: 'Claim reward' }).click()
   await expect(host).toHaveCount(0)
-  await expect(page.getByRole('status')).toHaveText('Claim handed over: tap-test, score 5. The host paid nothing.')
+  await expect(page.getByRole('region', { name: 'Mini-game host check' }).locator('[aria-live="polite"]')).toHaveText(
+    'Claim handed over: tap-test, score 5. The host paid nothing.',
+  )
   const after = await probe(page)
   expect(after.minigameReadyAt).toBe(before.minigameReadyAt)
   expect(after.customersServed).toBe(before.customersServed)
 })
 
 test('blur pauses behind a Paused overlay and Resume carries on with no time lost', async ({ page }) => {
-  const host = await open(page, 'Open test mini-game')
+  const host = await open(page, 'Open test mini-game (rewards off)')
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   const overlay = host.getByRole('group', { name: 'Paused' })
   await expect(overlay).toBeVisible()
@@ -100,7 +101,7 @@ test('blur pauses behind a Paused overlay and Resume carries on with no time los
 })
 
 test('hiding the page pauses it too, and the page coming back waits for Resume', async ({ page }) => {
-  const host = await open(page, 'Open test mini-game')
+  const host = await open(page, 'Open test mini-game (rewards off)')
   const hide = (state: 'hidden' | 'visible') =>
     page.evaluate((value) => {
       Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => value })
@@ -115,20 +116,20 @@ test('hiding the page pauses it too, and the page coming back waits for Resume',
 })
 
 test('the session ends at its limit with no input, which Relaxed timing stretches', async ({ page }) => {
-  const host = await open(page, 'Open test mini-game')
+  const host = await open(page, 'Open test mini-game (rewards off)')
   expect(await secondsLeft(host)).toBeLessThanOrEqual(3)
   await expect(host.getByRole('group', { name: 'Result' })).toContainText('Your score: 0', { timeout: 6000 })
 })
 
 test('Relaxed timing doubles the limit', async ({ page }) => {
   await seedSettings(page, true)
-  const host = await open(page, 'Open test mini-game')
+  const host = await open(page, 'Open test mini-game (rewards off)')
   expect(await secondsLeft(host)).toBeGreaterThan(3)
   expect(await secondsLeft(host)).toBeLessThanOrEqual(6)
 })
 
 test('a reloaded page mid-game has no session, and nothing was paid or cooled down', async ({ page }) => {
-  const host = await open(page, 'Open claimable test mini-game')
+  const host = await open(page, 'Open test mini-game (rewards on)')
   const before = await probe(page)
   await page.keyboard.press('Space')
   await page.reload()

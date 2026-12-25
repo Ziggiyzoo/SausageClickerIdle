@@ -63,17 +63,32 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] failing tests first, in their own `test:` commit -- ATDD
-- [ ] config `unlock` and `RELAXED_TIME_SCALE >= 1`
-- [ ] `src/minigames/` types, registry, host, fixture game
-- [ ] `src/ui/input/`, `MiniGameHost.tsx`, controller, main and debug wiring
-- [ ] e2e: Paused overlay, keyboard-only run, closed tab, none mode
-- [ ] deferred-work entries, docs, schema decision
+- [x] failing tests first, in their own `test:` commit -- ATDD
+- [x] config `unlock` and `RELAXED_TIME_SCALE >= 1`
+- [x] `src/minigames/` types, registry, host, fixture game
+- [x] `src/ui/input/`, `MiniGameHost.tsx`, controller, main and debug wiring
+- [x] e2e: Paused overlay, keyboard-only run, closed tab, none mode
+- [x] deferred-work entries, docs, schema decision
 
 **Acceptance Criteria:**
 - Given the AC list of Story 9.3 in epics.md, when the tests run, then each criterion maps to a named test (the PR table).
 
 ## Implementation Notes
+
+Built 2026-12-25 on `agent/story/9-3-mini-game-interface-host-and-registry`, **stacked on PR #98 (Story 9.2, unmerged)** from `agent/story/9-2-free-customer-rewards` at `a3ed7b4`. Red `test:` commit `e803748`, then the feature commits.
+
+- **Schema decision (OD5):** `SCHEMA_VERSION` stays 4. A session is shell memory and never saved; the core gains no state and no action; the only new data is the config's `unlock` per game (config, not payload). The config hash changes, so `tests/fixtures/reports/phase1.json` was regenerated: only the 20 `configHash` lines moved (every profile and seed; no number, stage, target or verdict changed, the harness never plays a mini-game). `src/core/config/config.test.ts` re-pins the tiny config hash (`70232e24c9fbe353` to `52bf555913e75739`). No migration step, no fixture.
+- **Unlock rule (OD7):** `unlock: { kind: 'start' } | { kind: 'dimension', dimension >= 2 }` on each `minigames` entry (schema, `src/data/minigames.ts`, the tiny fixture). The `dimension` kind is the GDD's Order Memory ("Unlocked at dimension 2"); it has no player dimension to read before Phase 2, so `registry.unlocked({ dimension })` takes the dimension as a parameter and callers pass 1. Owner to confirm the shape.
+- **No fake game in the release registry (the architecture is silent, so the simplest reading):** `GAMES` is empty until 9.4. The test game (`fixture.testing.ts`) drives the unit tests, and the debug build's "Mini-game host check" (a section of its own in `src/debug/`, so the debug panel's tab order and button names are untouched) opens it in `none` and `claim` modes for the e2e tests. `__SC_TEST_GAME__` is a third marker in `scripts/check-release-bundle.mjs`; the e2e bundle contains it (checked), the production build does not.
+- **The registry asserts what it is given against the config, not the reverse** (a config game with no implementation is allowed until 9.4); a deferred-work entry for 9.4 asks for the reverse assertion once Sausage Catch is registered.
+- **Host decisions (not in architecture 11):** a game is stepped in slices of at most 50 ms (`MAX_STEP_MS`), so a slow frame cannot skip a game over a catcher and the result does not depend on the frame rate; inputs go with the first slice; at most 64 valid inputs per `advance`; a bad `dtMs` throws, a bad input is dropped; the reported score is finite and at least 0; the seed is an integer in [0, 2^32) and the caller supplies it (drawing from the `minigame` stream is a saved-state change, so it belongs to Story 9.5; deferred-work). All owner-to-confirm.
+- **Pause:** `onHidden` and window `blur` pause; the time played up to the pause is counted; a hidden page at open starts paused; the page coming back does not resume by itself. The lifecycle port has no blur event, and the port was left alone: `main.ts` supplies `onBlur` from `window`.
+- **Keyboard (WCAG 2.1.4):** arrows, Space, Enter and Escape always work; A, D, W, S and the digits follow the "Keyboard shortcuts" setting, so a game is completable with it off. Owner to confirm that reading of D20.
+- **On-screen buttons:** Left, Right and Action only (`MiniGame` declares no controls); see the deferred-work entry for Phase 3.
+- **What 9.5 needs (OD6), exposed and not built:** `controller.isOpen()` and `onOpenChange`. "Open" means from `open()` until `close()`, so a finished session awaiting its claim is still open; Move on or a dismiss while a session is open is Story 9.5's to decide (deferred-work).
+- **Test changes to existing tests, and why:** `config.test.ts` re-pins the tiny hash (above); `customers.test.ts` gains one test; `tests/make/release-bundle.test.ts` runs its marker case for the third marker. No target, tolerance, property or e2e assertion was loosened; the debug panel's own e2e tests pass unchanged.
+- **Deferred entries:** the three owned by 9.3 are resolved (`resolved:` lines in `deferred-work.md`); five new entries (seed, OD6 and Move on with a session, the 9.4 registration assertion and view, the Phase 3 buttons, the per-frame redraw for epic 10).
+- **Vacuous criteria:** none known. "Any registered game" in the keyboard-only AC is exercised for the test game only, because no real game is registered; the test loops over `GAMES` too, so Sausage Catch is held to it the day it is registered.
 
 ## Spec Change Log
 
