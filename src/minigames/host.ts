@@ -106,7 +106,8 @@ export const createSession = <S>({ game, seed, timeScale, rewards }: SessionDeps
         state = game.step(state, slice, waiting)
         waiting = []
         carry -= slice
-        elapsed = slice === limit - elapsed ? limit : elapsed + slice
+        // Whole slices keep `elapsed` exact, and the last slice is `limit - elapsed`, so this lands on the limit itself.
+        elapsed += slice
         if (game.isFinished(state)) finish('game')
         else if (elapsed >= limit) finish('limit')
       }
