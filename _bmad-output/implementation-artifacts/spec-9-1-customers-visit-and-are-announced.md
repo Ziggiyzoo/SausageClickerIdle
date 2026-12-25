@@ -92,6 +92,32 @@ Built 2026-12-25 on `agent/story/9-1-customers-visit-and-are-announced` (baselin
 
 ## Review Triage Log
 
+**Build's own review (bmad-build step 4), 2026-12-25.** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. bmad-build has no Acceptance Auditor layer; the author checked every criterion of Story 9.1 against a named test (the PR's table). The independent `bmad-code-review` pass with its four layers (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor) is recorded by the review step that follows this build, not here.
+
+| # | Layer | Finding | Verdict | Disposition |
+|---|-------|---------|---------|-------------|
+| 1 | Verification Gap | Controller's `arrivedAt` comparison unpinned (mutant survived): back-to-back same-type customers | medium | patch: controller tests for the direct transition and the announcement after the leaving; mutant now fails |
+| 2 | Verification Gap | Leave-before-spawn tie order unpinned (swapped schedule survived) | medium | patch: the 200 s-stay test counts ties (more than 10); swapped order now fails |
+| 3 | Blind Hunter, Edge Case Hunter | Focus falls to the page when the dismissed customer's buttons unmount (WCAG 2.4.3) | medium | patch: `focusRegion` dep, region `tabIndex -1`, unit and e2e assertions. Focus lost when a customer expires on its own is deferred (entry below) |
+| 4 | Blind Hunter, Edge Case Hunter | `src/sim/customers.test.ts` met the harness criterion only vacuously (`rng.customers` moves from the first `prepare`; `customersServed` is 0 by construction); `idle` and `active` only; duplicate `vitest` import | medium | patch: counts `customerArrived` through a wrapped `step` on all four profiles, one import |
+| 5 | Edge Case Hunter | `stay()` threw after two draws, advancing the stream past `state.rng` | low | patch: read first |
+| 6 | Edge Case Hunter | Skip-bound test took `max(gap, stay x RELAXED_TIME_SCALE)`, overstating the margin | low | patch: `max(gap, stay)`; about 41,000 boundaries against 50,000; comments and architecture corrected |
+| 7 | Edge Case Hunter | `settleOffline(state, 0)` keeps the customer, though the matrix says "any length" | low | patch: test pins the 0 s case (no time missed, as for a running event); the matrix row is read as any absence |
+| 8 | Edge Case Hunter | Stale comment in `settings.ts` ("nothing reads it before Epic 9") | low | patch |
+| 9 | Verification Gap | Stray-leave guard and leaving while hidden untested | low | patch: two tests; guard mutant now fails |
+| 10 | Blind Hunter | Comments restating the code (`run` helper, `dismiss`) | low | patch: removed |
+| 11 | Blind Hunter | Spec's one acceptance criterion cannot fail; AC mapping lives in the PR | false | The spec's criteria are Story 9.1's in epics.md; the mapping table is the PR template's job |
+| 12 | Blind Hunter | Golden report not in the diff | false | Left out of the review diff on purpose (2,874 lines); it is in the PR and `make unit` compares it with a fresh run |
+| 13 | Blind Hunter | `testing.md` pins run-specific figures | low | rejected: every earlier story's paragraph does the same; fixing it is a wider rewrite |
+| 14 | Blind Hunter | WCAG 2.2.1 rests on Relaxed timing and the player cannot reach it from the customer UI | false | Relaxed timing is the "adjust" option and is in Settings; dismissal is the "turn off"; the shell's layout is Epic 10 |
+| 15 | Blind Hunter | `CUSTOMER_NAMES` typed as `Record<string, string>` with a fallback | low | rejected: the type is a string in the UI props on purpose, and a new type is a core change that fails its own tests first |
+| 16 | Blind Hunter | Missing config-refusal test for both weights 0 | false | Existing `config.test.ts` covers the schema rule (`CUSTOMER_WEIGHT_CRITIC` sum above 0) |
+| 17 | Blind Hunter | `customerProps` optional, `timeScale` positional `undefined`s, probe fields | low | rejected: the probe sits inside the `MODE === 'e2e'` block; the optional prop keeps `render-guard` tests unchanged |
+| 18 | Edge Case Hunter | An already-present customer announced at construction may be silent in a live region that is inserted holding text | low | rejected: a new controller starts with no customer (a fresh runtime); nothing reaches that branch in play |
+| 19 | Edge Case Hunter, Verification Gap | Back-to-back same-type arrivals repeat the text, so a polite region may not re-announce | low | deferred (entry below, owner epic 10); reachable only with Relaxed timing and the strongest interval modifiers |
+| 20 | Edge Case Hunter | `queued` is recomputed per call, so a runaway behind a carried burst is caught one pass later | low | rejected: it is still caught, and the old guard also carried one pass |
+| 21 | Blind Hunter | Wired burst test dynamic import; the guard depends on boundary object identity | low | rejected: a test with a handler that spreads each boundary shows the conservative fallback (old behaviour); identity is pinned by the burst tests failing without it |
+
 ## Verification
 
 **Commands:**

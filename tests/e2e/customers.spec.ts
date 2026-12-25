@@ -62,6 +62,8 @@ test('a customer is a keyboard-reachable button, announced politely, that opens 
   await expect(dismiss).toBeFocused()
   await page.keyboard.press('Enter')
   await expect(region.getByRole('button')).toHaveCount(0)
+  // The button that held focus is gone, so focus goes to the region, not to the page (WCAG 2.4.3).
+  await expect(region).toBeFocused()
   await expect(region.locator('[aria-live="polite"]')).toHaveText(/has left\.$/)
   expect((await probe(page)).customer).toBeNull()
 })

@@ -1651,3 +1651,18 @@ Recorded 2026-12-16, from the owner.
   summary: `tests/fixtures/saves/v4.json` holds no nonzero total-clicks count that crosses nothing (56,000 clicks, below the 1e5 base), so no fixture-based test shows a total-clicks family count read from a save. Add a hand-built v4 case with a count of 100,000 or more, which needs no new fixture version.
   evidence: Post-Epic-8 independent review finding 10.
   owner: unassigned
+
+## Deferred from: Story 9.1 (2026-12-25)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
+  summary: When a customer expires on its own while its button holds keyboard focus, focus falls to the page (WCAG 2.4.3); only a dismissal puts focus on the customer region. The shell's focus management (Epic 10) should decide where focus goes when a control it holds disappears.
+  evidence: Story 9.1 build review (Blind Hunter and Edge Case Hunter); `src/app/customer-controller.ts` moves focus only in `onDismiss`.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
+  summary: Two customers of the same type arriving in one publish (the next spawn lands on the leaving, possible with Relaxed timing and the strongest interval modifiers) leave the live region's text unchanged, so a screen reader may not announce the second arrival. Epic 10's play screen should key or alternate the region.
+  evidence: Story 9.1 build review (Edge Case Hunter, Verification Gap); `createCustomerController` rebuilds the same sentence.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
+  summary: The customer button opens a placeholder line ("Their offer is not ready yet"). Story 9.2 replaces it with the free reward and Story 9.5 with the claim choice.
+  evidence: Story 9.1 spec, Implementation Notes (the epic's criterion names a button and announcement, not an offer).
+  owner: story 9.2
