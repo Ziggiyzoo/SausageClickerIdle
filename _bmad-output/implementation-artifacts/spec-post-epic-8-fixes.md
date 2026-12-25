@@ -73,7 +73,7 @@ Build restarted twice (owner pause, then the band conflict). The first build set
 
 ## Review Triage Log
 
-**Build's own review (bmad-build step 4, 2026-12-25).** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter (8 findings), Edge Case Hunter (7), Verification Gap (1 gap, 1 other; 10 mutants, the real checkout untouched). The Acceptance Auditor is not a layer of bmad-build's review. The independent `bmad-code-review` pass (four layers, with the Auditor's verdict) is not part of this PR's build and is recorded by whoever runs it. The reviewers read the diff of `00a11cf` to HEAD without the generated fixtures and package files.
+**Build's own review (bmad-build step 4, 2026-12-25).** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter (8 findings: rows 1, 2, 3, 4, 5, 6, 7, 8), Edge Case Hunter (5 rows: 3, 9, 10, 11, 12), Verification Gap (3 rows: 4, 13, 14; 10 mutants, the real checkout untouched). Rows shared by two layers appear once. The Acceptance Auditor is not a layer of bmad-build's review. Fourteen rows: 5 patched (1, 2, 4, 7 evidence, 13), 9 rejected or false with reasons. The reviewers read the diff of `00a11cf` to HEAD without the generated fixtures and package files.
 
 | # | Layer | Finding | Verdict and disposition |
 |---|-------|---------|-------------------------|
@@ -92,11 +92,31 @@ Build restarted twice (owner pause, then the band conflict). The first build set
 | 13 | VG | The value 64 is not pinned | medium, real. patched (`expect(MAX_SETTLE_ROUNDS).toBe(64)`) |
 | 14 | VG | Other: determinism test weak | duplicate of 4 |
 
+**Independent review (bmad-code-review, 2026-12-25).** Four layers ran (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor), Sonnet, high effort. Auditor verdict: pass with findings; no binding acceptance criterion violated; the golden "what moved" was reproduced, v1 to v3 fixtures are byte-identical, `configHash` `291f5a5a552c1c3a` matches in `v4.json` and the golden. Verification Gap ran 9 mutants, all killed except those of finding 8. The resolve-and-fix pass (same day) ran no further layers; its mutation checks are noted per row.
+
+| # | Finding | Disposition |
+|---|---------|-------------|
+| 1 | Low: build-review layer counts did not match the table | patched (counts above corrected) |
+| 2 | Medium: independent review not recorded | patched (this section) |
+| 3 | Low: resume-after-cap test did not check outbox events | patched (`families.test.ts` asserts `total` unique ids; mutant that drops an outbox entry fails it) |
+| 4 | Low: a win stamped in round 64 is not re-evaluated until the next boundary | deferred (unassigned, deferred-work); comment in `settleAchievements` names the limit; no code change per the orchestrator |
+| 5 | Low: `settleAchievements` comment gave a stale termination reason | patched (the cap is the guarantee) |
+| 6 | Low: `FAMILY_CONSTANTS` comment narrated stale run figures | patched (decision and trap kept, band test named) |
+| 7 | Low: `auto-counter.test.ts` comment false for the option run | patched (reason stated, figures dropped) |
+| 8 | Low: `is shipped at 64 rounds` never red, `is deterministic` cannot fail | dismissed (the literal pin is deliberate, a figure the architecture states, and was mutant-checked in the build review, row 13; the second test is a duplicate of build row 4) |
+| 9 | Low: AC3 table probed only the first threshold of retuned bases | patched (999,999 and 1,000,000 clicks, 999,999 income; mutants on both steps fail) |
+| 10 | Low: `v4.json` has no nonzero total-clicks count | deferred (unassigned, deferred-work) |
+| 11 | Low: cap entry dated 2026-12-24 against 2026-12-25 elsewhere | dismissed: `f26de53` was committed 2026-12-24T22:54:34Z, the date is right |
+| 12 | Low: `testing.md` read as a changelog; "392 s" was a range; retro B4 predicts 5 unlocks | patched in `testing.md` (and the retro keeps its dated record with a one-line update note under B4) |
+| 13 | Low: deferred entry "only three of the seven families" contradicted itself | patched (reworded to two) |
+| 14 | Low: thin event-cost margin 0.74% vs 0.5% had no deferred entry | patched (entry, owner decision) |
+| 15 | Info: a `test:` commit carries comment, deferred and spec changes; red commit failed on a missing export; retro not in Code Map | dismissed |
+
 VG also verified, by mutants that each fail a test: total clicks base back to 1000, highest income at 1e5 (fails the event-cost band), `AUTO_COUNTER_RATE=0` (fails the auto-counter test), dropping the win check between rounds.
 
 ## Verification
 
 **Commands:**
-- `scripts/toolchain-check.sh` and `make lint unit` -- expected: ok; 3,022 tests pass
+- `scripts/toolchain-check.sh` and `make lint unit` -- expected: ok; 3,025 tests pass
 - `npm run sim -- --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5` and `npm run sim:nightly` -- expected: verdict pass
 - `make migrate seed integration` -- expected: build, smoke, 116 e2e, harness and golden zero diff

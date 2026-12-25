@@ -1555,7 +1555,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 8.4 build; the GDD names the Cash family only, and the architecture says names live in `data/`.
   owner: owner decision
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
-  summary: The per-PR harness reaches only three of the seven families (Cash earned and highest income on every profile, total clicks where the bot clicks); customers served (Epic 9), events countered (100 needed, `active` meets 9 to 14), locations conquered (5 needed, region 1 has 4) and Shares earned (1e3 needed, about 78 earned) are covered by unit tests only. Since the post-Epic-8 fix (total clicks base 1e5) the per-PR harness reaches two families, Cash earned and highest income per second.
+  summary: The per-PR harness reaches only two of the seven families since the post-Epic-8 fix (Cash earned and highest income per second on every profile; total clicks, base 1e5, is not reached by the bot's 29,000 clicks); customers served (Epic 9), events countered (100 needed, `active` meets 9 to 14), locations conquered (5 needed, region 1 has 4) and Shares earned (1e3 needed, about 78 earned) are covered by unit tests only.
   evidence: Story 8.4 harness report, Achievements section.
   owner: epic 9
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
@@ -1630,3 +1630,15 @@ Recorded 2026-12-16, from the owner.
   summary: With `--auto-counter` (the unlock's 1% bonus from the start) `active` and `baseline` complete region 1 in 3,385 to 3,400 s against 3,632 to 3,646 s without it: a 1% bonus moves the region by about 250 s, so the last location sits near the win line (the Story 8.3 `move-on-delay` knife-edge). The margin to the 3,240 s tolerance bound is 145 s (4.5%; it was 13 s before the post-Epic-8 fix, 3,253 s, and 143 to 145 s for the runs without the option as built), and every target passes with the option (`src/sim/auto-counter.test.ts`). Whether a 1% bonus should be able to move the region this much is for the owner; the harness cannot tell a real player's response.
   evidence: Post-Epic-8 fix: `npm run sim -- --phase 1 --profile active,baseline --seeds 1-5 --auto-counter`, and the same with `--set balance.AUTO_COUNTER_RATE=0` (3,387 to 3,390 s).
   owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-8-fixes.md`
+  summary: Rival events cost the `active` bot 0.74 to 1.14% of region 1 time across seeds 1 to 5 (`src/sim/run.test.ts`, the owner's 0.5 to 1.5% band of 2026-12-21). The margin to the 0.5% floor is 0.24 points, so a change to a family base, an item cost or a rival placeholder can break the band (with both family bases at 1e5, seed 4 gave 0.399%). Accepting it keeps the code; a wider margin would need a retune of the family bases or the rival placeholders.
+  evidence: Post-Epic-8 fix harness run, seeds 1 to 5; independent review finding 14.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-8-fixes.md`
+  summary: `settleAchievements` in `src/core/index.ts` stops after `MAX_SETTLE_ROUNDS` (64) rounds. If the last round unlocks and the win check then stamps a win, the loop ends without a further evaluate, so an achievement waiting on that win (Cod Almighty's win without clicks) is evaluated at the next boundary or action, and a click landing first could miss it. Unreachable with the shipped config (honest play needs a handful of rounds). Fix if wanted: one more evaluate after the loop, which changes behaviour and needs its own test.
+  evidence: Post-Epic-8 independent review finding 4.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-8-fixes.md`
+  summary: `tests/fixtures/saves/v4.json` holds no nonzero total-clicks count that crosses nothing (56,000 clicks, below the 1e5 base), so no fixture-based test shows a total-clicks family count read from a save. Add a hand-built v4 case with a count of 100,000 or more, which needs no new fixture version.
+  evidence: Post-Epic-8 independent review finding 10.
+  owner: unassigned
