@@ -6,6 +6,7 @@ import { createWebPlatform } from '../platform/index.ts'
 import '../ui/app.css'
 import { bootGame } from './boot.ts'
 import type { BootReady } from './boot.ts'
+import { createCustomerController } from './customer-controller.ts'
 import { createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
 import { createProblems } from './problems.ts'
 import { createRenderGuard } from './render-guard.ts'
@@ -30,12 +31,16 @@ let reducedSetting = () => false
 // draws.
 let bulkBuy = () => false
 let stopWatchingBulkBuy = () => {}
+// The customer's visit, once a game runs (Story 9.1), and the time scale Relaxed timing sets: 1 until the settings store exists.
+let customer: ReturnType<typeof createCustomerController> | undefined
+let timeScale = () => 1
 
 const show = createRenderGuard({
   mountPoint,
   problems,
   reducedMotion: () => reducedSetting() || motionQuery?.matches === true,
   settingsProps: () => (settings === undefined ? {} : { settings: settings.props() }),
+  customerProps: () => (customer === undefined ? {} : { customer: customer.props() }),
 })
 // Safari before 14 has `matchMedia` but a `MediaQueryList` that only has `addListener`.
 if (typeof motionQuery?.addEventListener === 'function') motionQuery.addEventListener('change', () => redraw())
@@ -50,7 +55,7 @@ window.addEventListener('unhandledrejection', (event) => {
   if (event.reason !== null && event.reason !== undefined) problems.record(event.reason)
 })
 
-const core = createCore(config)
+const core = createCore(config, {}, {}, undefined, undefined, () => timeScale())
 const platform = createWebPlatform()
 
 // The file goes through a link that the page clicks, so no markup is built from it.
@@ -93,10 +98,22 @@ function mount(game: BootReady) {
           debugUsed: state.debugUsed,
           grillMaster: state.grillMaster,
           cash: toNumber(state.cash),
+          customer:
+            state.customer === null
+              ? null
+              : { type: state.customer.type, stay: state.customer.leavesAt - state.customer.arrivedAt },
+          nextCustomerAt: state.boundaries.find((b) => b.kind === 'customerSpawn')?.at ?? null,
         }
       },
     })
   }
+
+  // A second mount (a new game after a failed boot) replaces the controller, which listened to the first runtime.
+  customer = createCustomerController({
+    store: runtime,
+    dispatch: (action) => runtime.dispatch(action),
+    redraw: () => redraw(),
+  })
 
   // The Buy amount control appears the moment bulk-buy unlocks, not at the next change of a setting (Story 8.5).
   bulkBuy = () => bulkBuyUnlocked(core, runtime.getSnapshot().state)
@@ -209,6 +226,7 @@ readSettings(platform.storage)
       reportError,
     })
     reducedSetting = () => store.get().reducedMotion
+    timeScale = () => store.timeScale()
     settings = createSettingsController({ store, bulkBuyUnlocked: () => bulkBuy(), redraw: () => redraw() })
     return bootGame({
       core,

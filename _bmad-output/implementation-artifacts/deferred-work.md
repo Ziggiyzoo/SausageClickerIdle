@@ -41,7 +41,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: Relaxed timing exposes `timeScale` (`SettingsStore.timeScale()`, `timeScale` in `src/app/settings.ts`: `RELAXED_TIME_SCALE` when on, else 1) and nothing multiplies customer stay or mini-game time by it yet. Epic 9 must read it where customers and mini-games set their durations, with a test that the stay and the time limit follow it, and pass the store (or the value) into them.
   evidence: Owner decision OD3d; no customers or mini-games exist before Epic 9, so the criterion "exposed to customers and mini-games" is met by the exposure and its unit tests only.
-  owner: epic 9
+  owner: story 9.3
+  resolved: the customer half, by Story 9.1 (2026-12-25): `createCore`'s sixth parameter is a `timeScale` supplier, `main.ts` passes `() => settingsStore.timeScale()`, a customer's stay is `CUSTOMER_STAY_SECONDS x timeScale()` read at its arrival (`src/core/customers/customers.ts`), tested in `src/core/customers/customers.test.ts` ("time scale") and in `tests/e2e/customers.spec.ts` (stay 15, and 30 with Relaxed timing stored).
+  note: re-owned to story 9.3 for the mini-game half (OD12): the host stretches `maxDurationMs` by the same supplier, with a test that the session limit follows it.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: The `sound` and `keyboardShortcuts` settings are stored and switchable but nothing reads them: there is no audio and no keyboard map before Story 10.4. Story 10.4 must make the digit and `B` shortcuts honour `keyboardShortcuts` (D20, WCAG 2.1.4) and whatever plays sound must honour `sound`, each with a test.
   evidence: Story 7.6 acceptance criterion 1 asks only for the switches; the switches change nothing today.
@@ -207,7 +209,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: The save reader accepts non-event boundaries in time order but does not check that they are not already due, that no more than `MAX_BOUNDARIES_PER_STEP` are due at the loaded time, or that a kind scheduled once is not duplicated. Nor does it refuse a saved boundary whose `at` is earlier than the saved `time`. Today no non-event kind is saved, so none is reachable.
   evidence: Story 7.1 Edge Case Hunter finding (unverified: the first saved boundary kind makes it real).
-  owner: epic 9
+  owner: phase 2
+  note: re-owned from epic 9 (Story 9.1, 2026-12-25): customer boundaries (`customerSpawn`, `customerLeave`) are never saved, as the event kinds are not (`UNSAVED_BOUNDARY_KINDS`; the reader skips them and `src/core/save/customers-save.test.ts` pins it), so Epic 9 saves no boundary kind and the checks are still unreachable. The first saved kind is Phase 2's Auto-buy boundary (architecture 6.2), whose story must add the checks and a test for each.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: `core.save.encode` does not check that its text will decode (a non-finite value becomes `null`, a Big past the exponent limit throws, text over 1,048,576 characters would be refused as too large). Specifically: `encode` throws a raw `RangeError` (from `encodeBig`) for a non-finite Big, and writes a negative `cash` or a `NaN` time that `decode` then refuses. Autosave must not replace a good `current` with a save it cannot read back: verify with `decode` before writing, or run the shared rules.
   evidence: Story 7.1 review findings (Blind Hunter and Edge Case Hunter).
@@ -354,6 +357,7 @@
   evidence: Story 6.2 criterion "customers and events stay paused while hidden"; `customerArrived` is a GameEvent type but nothing raises it.
   owner: story 9.1
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage): from epic 8 to story 9.1, whose criterion "`attention` is false or the game is offline ... no customer appears" is where customers are built.
+  resolved: Story 9.1 (2026-12-25): a `customerSpawn` due while `attention` is false is dropped and `prepare` draws afresh when it returns; `settleOffline` clears the customer and its boundaries (`src/core/customers/customers.test.ts`, "attention and offline").
 - source_spec: same
   summary: The jump bound is permanent: a reading more than `CLOCK_JUMP_MAX_DAYS` past `highWater` is ignored and `highWater` never moves to it, so a real player who returns after more than a year (or loads a save that old), and a new game whose first wall reading is far from the true time, gets no offline credit at all and every later wake is measured from the stale `highWater`. Architecture 8.3 says "ignored"; it names the debug panel's Reset highWater as the recovery, but that control is dev-only and disabled. Decide whether a production re-anchor is wanted (adopt the far reading without credit, or credit the cap).
   evidence: Story 6.2 review (edge-case and blind hunters); `wakeup.test.ts` pins the current behaviour.
@@ -493,7 +497,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-6-platform-ports-and-adapters.md`
   summary: Add a controllable fake `AdProvider` to `platform/memory`.
   evidence: The memory platform has no `ads`, so a test cannot reach the available, rewarded, dismissed or failed paths. Add it with the first story that consumes ads (Epic 6 or 9).
-  owner: epic 9
+  owner: phase 4
+  note: re-owned from epic 9 (Story 9.1, 2026-12-25, OD12): ads are Phase 4 and Epic 9's bigger rewards come through the mini-game, so Epic 9 consumes no ad.
   note: re-owned by Story 6.3 (owner decision OD6, 2026-12-22): Epic 6 claims take a band from tests and the debug panel only, so no fake ad provider is built there.
 - source_spec: `_bmad-output/implementation-artifacts/spec-1-6-platform-ports-and-adapters.md`
   summary: Test the default browser-global wiring of the web adapters.
@@ -800,7 +805,9 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: Move on does not clear `boundaries`, because none exist; Stories 4.5, 9.1 and 9.3 must drop their own boundary kinds at Move on, never the mini-game cooldown.
   evidence: Recorded in `src/core/state/moveon.ts` and architecture 6.1; each of those stories needs a Move on test for its kind.
-  owner: story 9.1 and story 9.3
+  owner: story 9.3
+  resolved: the customer kinds, by Story 9.1 (2026-12-25): Move on sets `customer: null` and drops `customerSpawn` and `customerLeave` (`UNSAVED_BOUNDARY_KINDS` in `src/core/state/moveon.ts`), keeping `minigameReadyAt`, `beforeYouGo` and `welcomeBack`; tested in `src/core/customers/customers.test.ts` ("Move on").
+  note: Story 9.3 still adds its own Move on test that no mini-game state it holds is dropped and the cooldown is kept (the cooldown is a time, not a boundary kind).
 - source_spec: same
   summary: `src/core/rival/win.test.ts` asserts that `boundaries` survive Move on, which will fail correctly once Stories 4.5, 9.1 and 9.3 clear their own kinds.
   evidence: Low. Those stories should change that test to use a stand-in kind that is kept, or update it with their own Move on tests; the trap is noted in `src/core/state/moveon.ts`.
@@ -1417,7 +1424,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: `customersServed` is a saved counter that nothing raises yet. Story 9.1 (or the story that serves a customer) must add one per customer served, in the same transaction as the serve, and test that an achievement on it unlocks.
   evidence: Epic 9 builds customers; Story 8.1's tests set the counter directly (the epics' Regular Custom criterion allows that).
-  owner: story 9.1
+  owner: story 9.2
+  note: re-owned from story 9.1 (Story 9.1, 2026-12-25, OD12): 9.1 serves no customer (its customers pay nothing and are dismissed or expire), so no serve exists to count; Story 9.2's free reward is the first serve.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: `sim compare` (`src/sim/compare.ts`) shows no achievement row, so a change in unlocks between two reports is visible only in the Markdown and the JSON. Add an "achievements unlocked" row (tolerating a report without `stats.achievements`) when Story 8.2 makes the count non-zero.
   evidence: Story 8.1 added `stats.achievements` (report version 8) while the shipped list is empty, so a row would read 0 on both sides.
@@ -1459,7 +1467,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: The click path in `src/core/state/apply.ts` computes `mul(clickValue, times.length)` twice (hoist a const), and no property asserts that the change in Cash equals the change in `cashEarned` on every non-spend action.
   evidence: Story 8.1 independent review finding 17.
-  owner: story 9.1
+  owner: story 9.2
+  note: re-owned from story 9.1 (Story 9.1, 2026-12-25, OD12): 9.1 added `dismissCustomer` to `apply.ts` but did not touch the click path or any Cash-paying action; Story 9.2 adds the first customer payout there, so it takes the Cash-versus-`cashEarned` property (and the hoist if it touches the click path).
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: Generated achievement ids are validated on load by construction: the saved `achievements` list holds hand-made ids only, because Story 8.4 stores only the counters and the count of unlocked thresholds per family and recomputes generated names and thresholds on load (its AC). The reader's refusal of an id the config does not list (`payload.ts`) therefore stands. Story 8.4 must not write generated ids into `achievements`.
   evidence: Story 8.1 independent review question 3, settled from the Story 8.4 acceptance criteria. A note, no code now.

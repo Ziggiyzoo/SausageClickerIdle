@@ -96,6 +96,6 @@ describe('the customer component (Story 9.1, AC 5)', () => {
 
   it('is part of the App when the shell supplies it', () => {
     expect(all(expand(h(App, { customer: props() }))).some((e) => e.props['aria-label'] === 'Customer')).toBe(true)
-    expect(all(expand(h(App, {}))).some((e) => e.props['aria-label'] === 'Customer')).toBe(false)
+    expect(all(expand(h(App, { reducedMotion: false }))).some((e) => e.props['aria-label'] === 'Customer')).toBe(false)
   })
 })

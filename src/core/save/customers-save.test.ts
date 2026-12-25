@@ -21,7 +21,9 @@ const sorted = (value: unknown): unknown => {
   return value
 }
 const checksumOf = (payload: unknown): string =>
-  `crc32:${nodeCrc32(Buffer.from(JSON.stringify(sorted(payload)), 'utf8')).toString(16).padStart(8, '0')}`
+  `crc32:${nodeCrc32(Buffer.from(JSON.stringify(sorted(payload)), 'utf8'))
+    .toString(16)
+    .padStart(8, '0')}`
 
 type Json = Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
 

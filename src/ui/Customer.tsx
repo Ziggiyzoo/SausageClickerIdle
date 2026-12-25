@@ -1,0 +1,31 @@
+// A customer's visit (Story 9.1; WCAG 2.1.1, 2.2.1, 4.1.3). A plain component: the controller owns what is open and said.
+export type CustomerProps = {
+  readonly customer: { readonly type: string; readonly name: string } | null
+  // The sentence the live region holds. Empty before the first arrival.
+  readonly announcement: string
+  readonly open: boolean
+  readonly onOpen: () => void
+  readonly onDismiss: () => void
+}
+
+export function Customer({ customer, announcement, open, onOpen, onDismiss }: CustomerProps) {
+  return (
+    <section aria-label="Customer">
+      {/* Always in the page, so a screen reader has it before the first change. No role="status": the debug panel owns that. */}
+      <div aria-live="polite" aria-atomic="true">
+        {announcement}
+      </div>
+      {customer === null ? null : (
+        <div>
+          <button type="button" aria-expanded={open} aria-controls="customer-offer" onClick={onOpen}>
+            {customer.name}
+          </button>
+          <button type="button" onClick={onDismiss}>
+            Dismiss {customer.name}
+          </button>
+          {open ? <p id="customer-offer">{customer.name} is waiting. Their offer is not ready yet.</p> : null}
+        </div>
+      )}
+    </section>
+  )
+}

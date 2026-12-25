@@ -133,6 +133,8 @@ describe('derive memo key covers every state field derive reads', () => {
     // Story 6.3: a pending offer and a cooldown time; neither feeds income.
     'welcomeBack',
     'minigameReadyAt',
+    // Story 9.1: the customer present; no income reads it (Story 9.2's rewards act through timed effects and Cash).
+    'customer',
     'time',
     'pending',
     'cash',

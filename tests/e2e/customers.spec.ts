@@ -66,7 +66,7 @@ test('a customer is a keyboard-reachable button, announced politely, that opens 
   expect((await probe(page)).customer).toBeNull()
 })
 
-test('the stay is 15 s by default and stretched under Relaxed timing', async ({ page }) => {
+test('the stay is 15 s by default', async ({ page }) => {
   await visit(page)
   expect((await probe(page)).customer?.stay).toBe(15)
 })

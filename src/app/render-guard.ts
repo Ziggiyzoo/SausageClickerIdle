@@ -9,11 +9,19 @@ export type RenderGuardDeps = {
   readonly reducedMotion: () => boolean
   // Empty until the settings controller exists. Read last, after the problems, as a draw always has.
   readonly settingsProps: () => Pick<AppProps, 'settings'>
+  // Empty until a game is running (Story 9.1).
+  readonly customerProps?: () => Pick<AppProps, 'customer'>
 }
 
 // A render that throws leaves nothing Preact can safely update, so the page is replaced by a plain message, with no stack
 // (owner decision OD3e). `drawing` stops the error report from drawing again from inside the failed draw.
-export const createRenderGuard = ({ mountPoint, problems, reducedMotion, settingsProps }: RenderGuardDeps) => {
+export const createRenderGuard = ({
+  mountPoint,
+  problems,
+  reducedMotion,
+  settingsProps,
+  customerProps = () => ({}),
+}: RenderGuardDeps) => {
   let drawing = false
   let broken = false
   // `build` runs inside the guard, so a screen whose props cannot be made is the plain message too.
@@ -28,6 +36,7 @@ export const createRenderGuard = ({ mountPoint, problems, reducedMotion, setting
           reducedMotion: reducedMotion(),
           problems: { ...problems.props(), canReport: props.diagnostics !== undefined },
           ...settingsProps(),
+          ...customerProps(),
         }),
         mountPoint,
       )

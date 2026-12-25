@@ -5,8 +5,10 @@ import type { Action, GameState } from '../core/index.ts'
 import type { Snapshot } from '../runtime/store.ts'
 import { createCustomerController } from './customer-controller.ts'
 
-const state = (customer: GameState['customer']): Snapshot =>
-  ({ state: { customer } as unknown as GameState, derived: {} as Snapshot['derived'] })
+const state = (customer: GameState['customer']): Snapshot => ({
+  state: { customer } as unknown as GameState,
+  derived: {} as Snapshot['derived'],
+})
 
 const setup = (first: GameState['customer'] = null) => {
   let snapshot = state(first)

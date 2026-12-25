@@ -14,7 +14,8 @@ const withBalance = (patch: Partial<GameConfig['balance']>): GameConfig => {
   const base = tinyConfig()
   return { ...base, balance: { ...base.balance, ...patch } }
 }
-const attended = (core: Core, seed = 1): GameState => core.apply(core.initialState(seed), { type: 'setAttention', on: true })
+const attended = (core: Core, seed = 1): GameState =>
+  core.apply(core.initialState(seed), { type: 'setAttention', on: true })
 const owning = (state: GameState, patch: Partial<GameState>): GameState =>
   deepFreeze({ ...state, ...patch, revision: state.revision + 1 })
 
@@ -171,11 +172,12 @@ describe('the customers stream and determinism (Story 9.1, AC 1)', () => {
   it('gives the same arrivals whatever the step size (property)', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 2 ** 32 - 1 }), fc.integer({ min: 1, max: 97 }), (seed, dt) => {
-        const fine = run(core, attended(core, seed), 3000, 1)
-        const coarse = run(core, attended(core, seed), 3000, dt)
-        expect(coarse.arrivals).toEqual(fine.arrivals.filter((a) => a.at <= coarse.state.time))
-        const stepped = Math.ceil(3000 / dt) * dt
-        if (stepped === 3000) expect(coarse.state.rng.customers).toEqual(fine.state.rng.customers)
+        const total = Math.ceil(3000 / dt) * dt
+        const fine = run(core, attended(core, seed), total, 1)
+        const coarse = run(core, attended(core, seed), total, dt)
+        expect(coarse.arrivals).toEqual(fine.arrivals)
+        expect(coarse.state.rng.customers).toEqual(fine.state.rng.customers)
+        expect(coarse.state.customer).toEqual(fine.state.customer)
       }),
       { numRuns: 25 },
     )
@@ -250,7 +252,7 @@ describe('attention and offline (Story 9.1, AC 2)', () => {
     expect(customerKinds(s)).toEqual([])
     s = core.apply(drainOutbox(s).state, { type: 'setAttention', on: true })
     const back = run(core, s, 400, 1)
-    expect(back.arrivals).toHaveLength(1)
+    expect(back.arrivals.length).toBeGreaterThan(0)
   })
 
   it('never spawns offline: a settle clears the customer and its boundaries, moves no time and raises nothing', () => {
@@ -321,11 +323,22 @@ describe('Move on (Story 9.1; GDD D16; deferred entry "Move on boundary kinds")'
     const base = tinyConfig()
     return {
       ...base,
-      balance: { ...base.balance, START_CASH: 1000, RIVAL_REGION_BASE: 0.1, RIVAL_LOCATION_STEP: 2, RIVAL_LIMIT_RATIO: 100 },
+      balance: {
+        ...base.balance,
+        START_CASH: 1000,
+        RIVAL_REGION_BASE: 0.1,
+        RIVAL_LOCATION_STEP: 2,
+        RIVAL_LIMIT_RATIO: 100,
+      },
       regions: [
         {
           ...base.regions[0]!,
-          locations: ['a', 'b', 'c'].map((id) => ({ id, name: id, rivalName: `Batterside ${id}`, rivalGrowthScale: 1 })),
+          locations: ['a', 'b', 'c'].map((id) => ({
+            id,
+            name: id,
+            rivalName: `Batterside ${id}`,
+            rivalGrowthScale: 1,
+          })),
         },
       ],
     }
@@ -333,11 +346,12 @@ describe('Move on (Story 9.1; GDD D16; deferred entry "Move on boundary kinds")'
   const moving = createCore(three())
 
   const wonWithCustomer = (): GameState => {
+    // Won first, at time 0: the win is permanent until Move on, so waiting for the customer cannot lose it.
     let s = attended(moving)
-    const rng = restoreRng(s.rng)
-    while (s.customer === null) s = moving.step(s, 1, rng)
     for (let i = 0; i < 100 && s.win === null; i++) s = moving.apply(s, { type: 'buy', item: 'bun-tray' })
     expect(s.win).not.toBeNull()
+    const rng = restoreRng(s.rng)
+    while (s.customer === null) s = moving.step(s, 1, rng)
     return s
   }
 

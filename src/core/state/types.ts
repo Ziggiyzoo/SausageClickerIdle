@@ -11,9 +11,11 @@ export type Boundary = { readonly at: number; readonly kind: string }
 // region's last location; the end-of-slice screen and the achievements read it.
 export type GameEvent =
   | {
-      readonly type: 'click' | 'buy' | 'milestone' | 'win' | 'customerArrived' | 'regionComplete'
+      readonly type: 'click' | 'buy' | 'milestone' | 'win' | 'regionComplete'
       readonly at: number
     }
+  // `id` is the customer's type, so the UI and audio can tell the two apart (Story 9.1).
+  | { readonly type: 'customerArrived'; readonly at: number; readonly id: CustomerType }
   // `id` is the event's config id, so the UI and audio can tell the three apart.
   | { readonly type: 'eventStart'; readonly at: number; readonly id: string }
   // Raised when clicks end an event early (never by its natural end); `id` is as for eventStart.
@@ -56,6 +58,17 @@ export type ActiveEvent = {
   readonly counter: Big
   readonly startedAt: number
   readonly endsAt: number
+}
+
+// The customer types of Phase 1 (GDD "Customers"); the ids are what `customerArrived` carries.
+export type CustomerType = 'food-critic' | 'bulk-order'
+
+// The customer present, if any (Story 9.1). `leavesAt` is the arrival plus the stay, already stretched by the time scale of
+// the moment it arrived. Never saved: no customer appears offline, and a load starts with none.
+export type ActiveCustomer = {
+  readonly type: CustomerType
+  readonly arrivedAt: number
+  readonly leavesAt: number
 }
 
 // What a settle returns for the welcome-back screen (architecture 8.1).
@@ -167,6 +180,8 @@ export type GameState = {
   // null when no rival event is running. Read by derive (your income) and core.rival (the rival's),
   // so it is part of derive's memo key. Not saved.
   readonly activeEvent: ActiveEvent | null
+  // null when no customer is present. Not part of derive's memo key (no income reads it), and not saved.
+  readonly customer: ActiveCustomer | null
   // Sorted by `at`, then insertion order.
   readonly boundaries: readonly Boundary[]
   readonly rng: RngSnapshot

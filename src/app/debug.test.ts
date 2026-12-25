@@ -239,22 +239,25 @@ describe('runtime debug hooks', () => {
   it.each([
     ['the test config', core.config],
     ['the shipped config', shippedConfig],
-  ])('keeps the skip bound inside what the pending-pass limit can finish with events and customers recurring (%s)', (_name, cfg) => {
-    // Worst case: the shortest gap (0.5 x EVENT_INTERVAL) and the shortest event under the Tea Urn, two boundaries per cycle;
-    // and the shortest customer cycle (0.5 x CUSTOMER_INTERVAL under the Condiment Station and every Open Late level, never
-    // below the stay under Relaxed timing), a spawn and a leave per cycle (Story 9.1).
-    const { EVENT_INTERVAL, MAX_BOUNDARIES_PER_STEP, SIG_URN_EVENT } = cfg.balance
-    const shortest = Math.min(...cfg.events.map((e) => e.durationSeconds)) * SIG_URN_EVENT
-    const cycle = 0.5 * EVENT_INTERVAL + shortest
-    const openLate = cfg.franchise.find((f) => f.id === 'open-late')!
-    const { CUSTOMER_INTERVAL, CUSTOMER_STAY_SECONDS, RELAXED_TIME_SCALE, SIG_CONDIMENT_INTERVAL } = cfg.balance
-    const customerCycle = Math.max(
-      0.5 * CUSTOMER_INTERVAL * SIG_CONDIMENT_INTERVAL * openLate.effect ** openLate.maxLevel,
-      CUSTOMER_STAY_SECONDS * RELAXED_TIME_SCALE,
-    )
-    const boundaries = (2 * MAX_DEBUG_SKIP_SECONDS) / cycle + (2 * MAX_DEBUG_SKIP_SECONDS) / customerCycle
-    expect(boundaries).toBeLessThan(MAX_PENDING_PASSES * MAX_BOUNDARIES_PER_STEP)
-  })
+  ])(
+    'keeps the skip bound inside what the pending-pass limit can finish with events and customers recurring (%s)',
+    (_name, cfg) => {
+      // Worst case: the shortest gap (0.5 x EVENT_INTERVAL) and the shortest event under the Tea Urn, two boundaries per cycle;
+      // and the shortest customer cycle (0.5 x CUSTOMER_INTERVAL under the Condiment Station and every Open Late level, never
+      // below the stay under Relaxed timing), a spawn and a leave per cycle (Story 9.1).
+      const { EVENT_INTERVAL, MAX_BOUNDARIES_PER_STEP, SIG_URN_EVENT } = cfg.balance
+      const shortest = Math.min(...cfg.events.map((e) => e.durationSeconds)) * SIG_URN_EVENT
+      const cycle = 0.5 * EVENT_INTERVAL + shortest
+      const openLate = cfg.franchise.find((f) => f.id === 'open-late')!
+      const { CUSTOMER_INTERVAL, CUSTOMER_STAY_SECONDS, RELAXED_TIME_SCALE, SIG_CONDIMENT_INTERVAL } = cfg.balance
+      const customerCycle = Math.max(
+        0.5 * CUSTOMER_INTERVAL * SIG_CONDIMENT_INTERVAL * openLate.effect ** openLate.maxLevel,
+        CUSTOMER_STAY_SECONDS * RELAXED_TIME_SCALE,
+      )
+      const boundaries = (2 * MAX_DEBUG_SKIP_SECONDS) / cycle + (2 * MAX_DEBUG_SKIP_SECONDS) / customerCycle
+      expect(boundaries).toBeLessThan(MAX_PENDING_PASSES * MAX_BOUNDARIES_PER_STEP)
+    },
+  )
 
   it("keeps the harness limit on finishing carried time equal to the runtime's", () => {
     expect(SIM_MAX_PENDING_PASSES).toBe(MAX_PENDING_PASSES)

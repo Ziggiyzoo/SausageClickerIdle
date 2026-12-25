@@ -32,6 +32,7 @@ export type Action =
   | { readonly type: 'buyNightShift' }
   | { readonly type: 'claimWelcomeBack'; readonly band: string }
   | { readonly type: 'claimBeforeYouGo'; readonly band: string }
+  | { readonly type: 'dismissCustomer' }
 
 // Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy of an item outside
 // the current region's `itemIds`. `notUnlocked` is a buy amount above 1 before bulk-buy is unlocked. `notWon` and
@@ -41,7 +42,7 @@ export type Action =
 // (an unpriced upgrade). A welcome-back claim is `unknown` for a band that is not one of the four, `noOffer` with no
 // pending record, `claimed` when the offer was taken, and `cooldown` while the shared mini-game cooldown runs. A
 // before-you-go claim is `unknown` for the same bands, `claimed` while a boost already waits for the next absence, and
-// `cooldown` as above.
+// `cooldown` as above. Dismissing a customer is `noCustomer` when none is present (Story 9.1).
 export type ApplyResult =
   | 'ok'
   | 'insufficient'
@@ -54,6 +55,7 @@ export type ApplyResult =
   | 'noOffer'
   | 'claimed'
   | 'cooldown'
+  | 'noCustomer'
   | MoveOnResult
 
 // Payload bound (ASVS 2.2.1): a batch loops once per click, so an absurd count must not hang the core.
@@ -79,6 +81,8 @@ export const createApply = (
   // `winCheck` never sees (a click, a claim), and an unlock lifts income. The core passes its evaluator.
   after: WinCheck = (state) => state,
   bulkBuyUnlocked: (state: GameState) => boolean = () => false,
+  // Sends the present customer away, paying nothing (Story 9.1); the same state object when there is none.
+  dismissCustomer: (state: GameState) => GameState = (state) => state,
 ) => {
   const milestones = createMilestones(config)
   const bulk = createBulk(config)
@@ -331,6 +335,10 @@ export const createApply = (
         return claimWelcomeBack(state, action.band)
       case 'claimBeforeYouGo':
         return claimBeforeYouGo(state, action.band)
+      case 'dismissCustomer': {
+        if (state.customer === null) return { state, result: 'noCustomer' }
+        return { state: dismissCustomer(state), result: 'ok' }
+      }
       default:
         throw new StateError(`unknown action "${String((action as { type?: unknown }).type)}"`)
     }

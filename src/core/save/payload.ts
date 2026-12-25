@@ -8,7 +8,7 @@ import { crossedBy } from '../achievements/families.ts'
 import { STREAM_NAMES } from '../rng/index.ts'
 import type { RngSnapshot } from '../rng/index.ts'
 import { createDividends } from '../state/dividend.ts'
-import { EVENT_BOUNDARY_KINDS, dividendKey } from '../state/state.ts'
+import { UNSAVED_BOUNDARY_KINDS, dividendKey } from '../state/state.ts'
 import type { BeforeYouGo, Boundary, Conquered, GameState, Win } from '../state/types.ts'
 import { SaveError } from './error.ts'
 import { describeIssue } from './refusal.ts'
@@ -78,7 +78,7 @@ const rngSchema = v.strictObject(
 
 export type SavedState = Omit<
   GameState,
-  'revision' | 'clickTokens' | 'clickTokenAt' | 'welcomeBack' | 'activeEvent' | 'attention' | 'outbox'
+  'revision' | 'clickTokens' | 'clickTokenAt' | 'welcomeBack' | 'activeEvent' | 'customer' | 'attention' | 'outbox'
 >
 
 const MAX_RECORDS = 10_000
@@ -232,13 +232,13 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       issue('payload.franchiseLevels', 'more Shares were spent than were ever earned')
     }
 
-    // Event boundaries are never saved (the next step schedules a fresh gap); any other kind needs a handler.
+    // Event and customer boundaries are never saved (the next step schedules a fresh gap); any other kind needs a handler.
     const boundaries: Boundary[] = []
     let last = -Infinity
     for (const b of p.boundaries) {
       if (b.at < last) issue('payload.boundaries', 'boundaries are not in time order')
       last = b.at
-      if (EVENT_BOUNDARY_KINDS.includes(b.kind)) continue
+      if (UNSAVED_BOUNDARY_KINDS.includes(b.kind)) continue
       if (!boundaryKinds.includes(b.kind)) issue('payload.boundaries', 'a boundary has a kind this game does not know')
       boundaries.push({ at: b.at, kind: b.kind })
     }
