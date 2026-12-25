@@ -3,7 +3,7 @@ title: 'Story 9.3: Mini-game interface, host and registry'
 type: 'feature'
 created: '2026-12-25'
 baseline_commit: 'a3ed7b4b2a9195bac2a04cd9785cd0fa2252c066'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
