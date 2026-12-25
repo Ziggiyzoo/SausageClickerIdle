@@ -90,6 +90,8 @@ Built 2026-12-25 on `agent/story/9-1-customers-visit-and-are-announced` (baselin
 
 ## Spec Change Log
 
+- 2026-12-25 (resolve step): the frozen Offline matrix row says "settleOffline of any length"; a 0 s settle keeps the customer (no time was missed, as for a running event). Built and kept; owner to confirm in PR #97. No frozen text changed.
+
 ## Review Triage Log
 
 **Build's own review (bmad-build step 4), 2026-12-25.** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap. bmad-build has no Acceptance Auditor layer; the author checked every criterion of Story 9.1 against a named test (the PR's table). The independent `bmad-code-review` pass with its four layers (Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor) is recorded by the review step that follows this build, not here.
@@ -117,6 +119,31 @@ Built 2026-12-25 on `agent/story/9-1-customers-visit-and-are-announced` (baselin
 | 19 | Edge Case Hunter, Verification Gap | Back-to-back same-type arrivals repeat the text, so a polite region may not re-announce | low | deferred (entry below, owner epic 10); reachable only with Relaxed timing and the strongest interval modifiers |
 | 20 | Edge Case Hunter | `queued` is recomputed per call, so a runaway behind a carried burst is caught one pass later | low | rejected: it is still caught, and the old guard also carried one pass |
 | 21 | Blind Hunter | Wired burst test dynamic import; the guard depends on boundary object identity | low | rejected: a test with a handler that spreads each boundary shows the conservative fallback (old behaviour); identity is pinned by the burst tests failing without it |
+
+**Independent review (bmad-code-review), 2026-12-25.** Layers that ran, as independent subagents (sonnet, high): Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor. Acceptance Auditor verdict: PASS WITH FINDINGS. About 22 mutants were run: 20 killed, 1 equivalent survivor (`<=` against `<` in the type draw), 1 real survivor (finding 1).
+
+| # | Finding | Severity | Disposition |
+|---|---------|----------|-------------|
+| R1 | No test that a countered event leaves the customer and its boundaries alone (mutant swapping `EVENT_BOUNDARY_KINDS` for `UNSAVED_BOUNDARY_KINDS` in `endCountered` survived) | medium | patch: two tests in `customers.test.ts` (click and auto-counter paths); mutant now fails both |
+| R2 | `testing.md` golden paragraph figures inaccurate (max move 2.53e-6 s, stage name, counters) | low | patch: corrected |
+| R3 | Stale architecture wording (`MAX_DEBUG_SKIP_SECONDS` 1e6 in 13.4, step guard in 6.1) and spec "about 38,000" | low | patch: 4e5 s, 41,000 boundaries and the handler-made clause everywhere |
+| R4 | Triage item 12 said `make unit` compares the golden report | low | patch: reworded to `make integration` (`scripts/integration.mjs`) |
+| R5 | Move on test named the welcome-back record but never set it | low | patch: a pending record is seeded and asserted unchanged after Move on (a settle legitimately writes a record, so it is not asserted); mutant now fails |
+| R6 | `src/sim/customers.test.ts`: `customersServed === 0` true by construction; determinism compared only the final stream | low | patch: counts `dismissCustomer` actions the bot sends (a driver mutant that dismisses now fails) and compares the arrival sequence (type, time); a `Math.random` gap mutant now fails |
+| R7 | `aria-controls` pointed at an id that exists only when open | low | patch: `undefined` while closed, asserted in `customer.test.ts`; mutant now fails |
+| R8 | Skip-bound reasoning breaks if `RELAXED_TIME_SCALE < 1` | low | deferred (owner story 9.3) |
+| R9 | Restating comments (`prepare`, weight order, `customer-names.ts`, `Customer.tsx`, `dismissCustomer`) | low | patch: removed, decision and trap clauses kept |
+| R10 | Over-long comment lines (`debug-hooks.ts`, `moveon.ts`, `settings.ts`) | low | patch: rewrapped |
+| R11 | 0 s settle keeps the customer; matrix says "any length" | low | deferred (owner decision); recommended keep; Spec Change Log note |
+| R12 | `mount()` never unsubscribes the previous customer controller | low | deferred (owner epic 10) |
+| R13 | `onDismiss` focuses the region even on `noCustomer` | low | dismissed: harmless |
+| R14 | A bad `timeScale` supplier throws a `TypeError` in the spawn handler, leaving the spawn at the head | low | dismissed: required by the frozen spec; the config is validated |
+| R15 | `dismissCustomer` does not bump `revision` | low | deferred (owner story 9.2) |
+| R16 | Architecture 7.2 "Customers are paused while hidden" overstates | low | patch: reworded (new customers do not spawn while hidden; a present one leaves on time) |
+| R17 | Step guard compares boundary object identity | low | deferred (owner unassigned) |
+| R18 | Focus after expiry, repeated same-type announcements, WCAG 2.2.1 beyond Relaxed timing | info | already deferred (owner epic 10) |
+
+Questions to the owner (PR #97): jitter on the customer gap; 0 s settle; "paused while hidden" for a present customer (wording only recommended); WCAG 2.2.1 extend; `customersServed` pin (resolved by R6, not an owner question).
 
 ## Verification
 

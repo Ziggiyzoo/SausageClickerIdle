@@ -1666,3 +1666,27 @@ Recorded 2026-12-16, from the owner.
   summary: The customer button opens a placeholder line ("Their offer is not ready yet"). Story 9.2 replaces it with the free reward and Story 9.5 with the claim choice.
   evidence: Story 9.1 spec, Implementation Notes (the epic's criterion names a button and announcement, not an offer).
   owner: story 9.2
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
+  summary: The debug skip-bound reasoning (the comment in `src/runtime/debug-hooks.ts` and the `src/app/debug.test.ts` test "only lengthens") assumes `RELAXED_TIME_SCALE` is at least 1, but the config schema only requires it to be positive. Either require `>= 1` in `src/core/config/schema.ts`, or soften the comments and use `min(1, RELAXED_TIME_SCALE)` in the test.
+  evidence: Story 9.1 independent review, finding 8 (Edge Case Hunter).
+  owner: story 9.3
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
+  summary: A `settleOffline` of exactly 0 s keeps a present customer (early return at `awaySeconds === 0`), while the frozen spec's Offline matrix row says "of any length". Kept, as for a running event: no time was missed. Owner to confirm (PR #97 comment).
+  evidence: Story 9.1 independent review, finding 11 and question 2.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
+  summary: `mount()` in `src/app/main.ts` never unsubscribes the previous `createCustomerController` after a second mount. Keep `store.subscribe`'s unsubscribe and call it before replacing the controller.
+  evidence: Story 9.1 independent review, finding 12 (Edge Case Hunter).
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
+  summary: `dismissCustomer` does not bump `revision`, which is right while a dismissal pays nothing. When Story 9.2 attaches a reward whose effect changes derived income (a timed multiplier), the action that applies it must bump `revision` so derive's memo is not stale.
+  evidence: Story 9.1 independent review, finding 15 (Verification Gap).
+  owner: story 9.2
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
+  summary: The step guard in `src/core/state/step.ts` decides "made by a handler during the call" by boundary object identity (`queued.includes(next)`). A handler that re-adds its own object would read as queued, and boundaries `prepare` adds in the auto-counter branch are not in `queued`. Add a note to the `queued` comment and, optionally, a step test.
+  evidence: Story 9.1 independent review, finding 17 (Blind Hunter).
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
+  summary: WCAG 2.2.1 Timing Adjustable asks that a time limit can be adjusted, turned off or extended (extend means at least 10 times). Phase 1 offers Relaxed timing (x2) and Dismiss, and a missed customer loses no data or progress (adopted 2.2.6). Input for the Epic 10 accessibility correct-course session: decide whether x2 plus Dismiss suffices once Story 9.2 attaches a reward to the stay, or an extend control is needed.
+  evidence: Story 9.1 independent review, question 4; owner to confirm in PR #97.
+  owner: epic 10
