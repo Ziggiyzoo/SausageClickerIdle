@@ -1,6 +1,7 @@
 import type { Clock, FrameHandle, FrameScheduler, Lifecycle, Unsubscribe } from '../core/ports/index.ts'
 import { createSession } from '../minigames/host.ts'
 import type { Claim, Session } from '../minigames/host.ts'
+import type { RegistryEntry } from '../minigames/registry.ts'
 import type { GameInput, MiniGame } from '../minigames/types.ts'
 import { createInputQueue } from '../ui/input/index.ts'
 import type { MiniGameHostProps } from '../ui/MiniGameHost.tsx'
@@ -69,13 +70,7 @@ export const createMiniGameController = ({
   const schedule = () => {
     handle = frames.request(() => {
       handle = null
-      // A game that throws would leave a session that looks alive and never moves, so it is closed before the error goes on.
-      try {
-        pump()
-      } catch (error) {
-        close()
-        throw error
-      }
+      guardedPump()
       if (current?.session.status() === 'playing') schedule()
     })
   }
@@ -88,16 +83,26 @@ export const createMiniGameController = ({
   const pump = () => {
     if (current === null || current.session.status() !== 'playing') return
     const now = clock.monotonicNow()
-    // The clock never goes backwards (the port's contract); the floor keeps a bad reading from throwing in the host.
-    current.session.advance(Math.max(0, now - last), queue.drain())
+    // The port promises a clock that never goes backwards; a reading that breaks it counts as no time, not a throw in the host.
+    const gap = now - last
+    current.session.advance(Number.isFinite(gap) ? Math.max(0, gap) : 0, queue.drain())
     last = now
     if (current.session.status() === 'finished') return finished(current)
     redraw()
   }
+  // A game that throws would leave a session that looks alive and never moves, so it is closed before the error goes on.
+  const guardedPump = () => {
+    try {
+      pump()
+    } catch (error) {
+      close()
+      throw error
+    }
+  }
   const pause = () => {
     if (current === null || current.session.status() !== 'playing') return
     // Time up to this moment counts: what is lost is only what a pause skips.
-    pump()
+    guardedPump()
     if (current.session.status() !== 'playing') return
     stopFrames()
     queue.clear()
@@ -145,7 +150,7 @@ export const createMiniGameController = ({
       listeners.add(listener)
       return () => void listeners.delete(listener)
     },
-    open: (entry: { readonly game: MiniGame; readonly name: string }, options: OpenOptions) => {
+    open: (entry: RegistryEntry, options: OpenOptions) => {
       if (current !== null) throw new Error('a mini-game session is already open')
       if (options.rewards === 'claim' && typeof options.onClaim !== 'function')
         throw new TypeError('claim mode needs an onClaim handler')
@@ -166,19 +171,25 @@ export const createMiniGameController = ({
       }
       queue.clear()
       last = clock.monotonicNow()
-      notify(true)
       // A game can be finished the moment it starts, and a page opened in the background starts paused.
-      if (session.status() === 'finished') return finished(current)
-      if (lifecycle.isHidden()) {
+      if (session.status() === 'finished') finished(current)
+      else if (lifecycle.isHidden()) {
         session.pause()
         current.announcement = PAUSED
         redraw()
         focus('resume')
-        return
+      } else {
+        schedule()
+        redraw()
+        focus('playArea')
       }
-      schedule()
-      redraw()
-      focus('playArea')
+      // Last, so a listener that throws or closes the session finds it fully running (Story 9.5 closes it for a customer).
+      try {
+        notify(true)
+      } catch (error) {
+        close()
+        throw error
+      }
     },
     close,
     // Closes any open session and stops listening, for a shell that builds a new controller (a second mount, a hot reload).
@@ -204,7 +215,8 @@ export const createMiniGameController = ({
               try {
                 handler(claim)
               } finally {
-                close()
+                // The handler may have closed this session and opened another, which is not ours to close.
+                if (current === open) close()
               }
             }
           : undefined

@@ -3,12 +3,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Claim } from '../minigames/host.ts'
 import { tapGame, TAP_TARGET } from '../minigames/fixture.testing.ts'
+import type { RegistryEntry } from '../minigames/registry.ts'
 import type { GameInput, MiniGame } from '../minigames/types.ts'
 import { createFakeClock, createFakeLifecycle, createManualFrameScheduler } from '../platform/memory/index.ts'
 import { createMiniGameController } from './minigame-controller.ts'
 
 const primary: GameInput = { kind: 'action', name: 'primary' }
-const entry = { game: tapGame as MiniGame, name: 'Tap test' }
+const entry: RegistryEntry = { game: tapGame as MiniGame, name: 'Tap test', unlock: { kind: 'start' } }
 
 const setup = ({ scale = 1, hidden = false, characterKeys = true } = {}) => {
   const clock = createFakeClock()
@@ -126,8 +127,8 @@ describe('stepping on the frame loop (Story 9.3, AC 3)', () => {
     const { controller, frame } = setup()
     controller.open(entry, noClaim)
     controller.props()!.onInput(primary)
-    frame(16)
-    frame(16)
+    frame(50)
+    frame(50)
     expect(controller.props()!.score).toBe(1)
   })
 
@@ -213,6 +214,8 @@ describe('pausing (Story 9.3, AC 4)', () => {
     lifecycle.hide()
     blur()
     lifecycle.show()
+    expect(controller.props()).toBeNull()
+    expect(controller.isOpen()).toBe(false)
     controller.open(entry, noClaim)
     controller.props()!.onResume()
     frame(tapGame.maxDurationMs)
@@ -221,10 +224,18 @@ describe('pausing (Story 9.3, AC 4)', () => {
   })
 
   it('a second hidden or blur while paused does nothing more', () => {
-    const { controller, lifecycle, blur } = setup()
+    const { controller, lifecycle, blur, frames, focus, redraw, clock } = setup()
     controller.open(entry, noClaim)
+    clock.advance(500)
     lifecycle.hide()
+    const drawn = redraw.mock.calls.length
+    const focused = focus.mock.calls.length
     blur()
+    lifecycle.hide()
+    expect(frames.pending()).toBe(0)
+    expect(redraw.mock.calls.length).toBe(drawn)
+    expect(focus.mock.calls.length).toBe(focused)
+    expect(controller.props()!.secondsLeft).toBe(Math.ceil((tapGame.maxDurationMs - 500) / 1000))
     controller.props()!.onResume()
     expect(controller.props()!.status).toBe('playing')
   })
@@ -236,7 +247,7 @@ describe('pausing (Story 9.3, AC 4)', () => {
     controller.props()!.onInput(primary)
     lifecycle.show()
     controller.props()!.onResume()
-    frame(16)
+    frame(50)
     expect(controller.props()!.score).toBe(0)
   })
 })
@@ -257,15 +268,15 @@ describe('failure paths (Story 9.3, review)', () => {
         throw new Error('boom')
       },
     } as unknown as MiniGame
-    controller.open({ game: broken, name: 'Broken' }, noClaim)
-    expect(() => frame(16)).toThrow('boom')
+    controller.open({ ...entry, game: broken, name: 'Broken' }, noClaim)
+    expect(() => frame(50)).toThrow('boom')
     expect(controller.isOpen()).toBe(false)
   })
 
   it('shows a game that is finished at its start as finished, not playing', () => {
     const { controller, frames, focus } = setup()
     const done = { ...tapGame, isFinished: () => true } as unknown as MiniGame
-    controller.open({ game: done, name: 'Done' }, noClaim)
+    controller.open({ ...entry, game: done, name: 'Done' }, noClaim)
     expect(controller.props()).toMatchObject({ status: 'finished', announcement: 'Finished. Your score is 0.' })
     expect(frames.pending()).toBe(0)
     expect(focus).toHaveBeenLastCalledWith('result')
@@ -298,7 +309,82 @@ describe('failure paths (Story 9.3, review)', () => {
     blur()
     lifecycle.show()
     controller.open(entry, noClaim)
+    lifecycle.hide()
+    blur()
     expect(controller.props()!.status).toBe('playing')
+  })
+})
+
+describe('review patches (Story 9.3, independent review)', () => {
+  it('starts the frame loop before a listener hears the session open (a throwing listener closes it)', () => {
+    const { controller, frames } = setup()
+    controller.onOpenChange((open) => {
+      if (open) throw new Error('listener')
+    })
+    expect(() => controller.open(entry, noClaim)).toThrow('listener')
+    expect(controller.isOpen()).toBe(false)
+    expect(frames.pending()).toBe(0)
+  })
+
+  it('leaves a session that a listener closes on open closed, with no frame and no focus move', () => {
+    const { controller, frames, focus } = setup()
+    controller.onOpenChange((open) => {
+      if (open) controller.close()
+    })
+    controller.open(entry, noClaim)
+    expect(controller.isOpen()).toBe(false)
+    expect(frames.pending()).toBe(0)
+    expect(controller.props()).toBeNull()
+    expect(focus).not.toHaveBeenCalledWith('result')
+  })
+
+  it('closes and rethrows when the game throws while a hide pauses the session', () => {
+    const { controller, lifecycle, clock } = setup()
+    const broken = {
+      ...tapGame,
+      step: () => {
+        throw new Error('boom')
+      },
+    } as unknown as MiniGame
+    controller.open({ ...entry, game: broken, name: 'Broken' }, noClaim)
+    clock.advance(60)
+    expect(() => lifecycle.hide()).toThrow('boom')
+    expect(controller.isOpen()).toBe(false)
+  })
+
+  it('does not close a new session that its claim handler opened', () => {
+    const c = setup()
+    const first = vi.fn(() => {
+      c.controller.close()
+      c.controller.open(entry, noClaim)
+    })
+    c.controller.open(entry, { seed: 1, rewards: 'claim', onClaim: first })
+    for (let i = 0; i < TAP_TARGET; i++) c.controller.props()!.onInput(primary)
+    c.frame(100)
+    c.controller.props()!.onClaim!()
+    expect(first).toHaveBeenCalledOnce()
+    expect(c.controller.isOpen()).toBe(true)
+    expect(c.controller.props()).toMatchObject({ status: 'playing' })
+  })
+
+  it('treats a clock reading that is not a number as no time passing', () => {
+    const { controller, clock, frames } = setup()
+    controller.open(entry, noClaim)
+    controller.props()!.onInput(primary)
+    const real = clock.monotonicNow.bind(clock)
+    clock.monotonicNow = () => Number.NaN
+    expect(() => frames.tick(0)).not.toThrow()
+    clock.monotonicNow = real
+    expect(controller.isOpen()).toBe(true)
+  })
+
+  it('does not lose a press when a frame comes with no clock movement', () => {
+    const { controller, frame } = setup()
+    controller.open(entry, noClaim)
+    controller.props()!.onInput(primary)
+    frame(0)
+    frame(50)
+    expect(controller.props()!.score).toBe(1)
   })
 })
 
