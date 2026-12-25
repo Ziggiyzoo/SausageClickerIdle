@@ -3,7 +3,7 @@ title: 'Story 9.1: Customers visit and are announced'
 type: 'feature'
 created: '2026-12-25'
 baseline_commit: 'cd281c057c05a0fc3e16e1e7da4468d453187e78'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
