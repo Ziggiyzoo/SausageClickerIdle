@@ -446,6 +446,10 @@ describe('the settle loop is bounded: a cascade that outlasts the round cap stop
     let s = core.checkWin(start)
     for (let i = 0; i < 4 && held(s) < total; i++) s = core.checkWin(s)
     expect(held(s)).toBe(total)
+    // The outbox carries every notice once across the capped and the resumed settles: none lost, none repeated.
+    const ids = unlockedEvents(s).map((e) => e.id)
+    expect(ids).toHaveLength(total)
+    expect(new Set(ids).size).toBe(total)
     expect(core.checkWin(s)).toBe(s)
   })
 })
