@@ -12,8 +12,16 @@ export const EVENT_BOUNDARY_KINDS: readonly string[] = ['eventStart', 'eventEnd'
 // The boundary kinds of customers (Story 9.1), dropped as the events' are: the active customer is never saved either.
 export const CUSTOMER_BOUNDARY_KINDS: readonly string[] = ['customerSpawn', 'customerLeave']
 
+// The end of a Food critic's boost (Story 9.2). Not in CUSTOMER_BOUNDARY_KINDS: `prepare` reads that list to decide whether the
+// spawn chain is running, and a boost outlives the customer that gave it.
+export const CUSTOMER_BOOST_BOUNDARY_KINDS: readonly string[] = ['customerBoostEnd']
+
 // What Move on, a settle and a save drop. A counter ending an event drops only the event's own kinds.
-export const UNSAVED_BOUNDARY_KINDS: readonly string[] = [...EVENT_BOUNDARY_KINDS, ...CUSTOMER_BOUNDARY_KINDS]
+export const UNSAVED_BOUNDARY_KINDS: readonly string[] = [
+  ...EVENT_BOUNDARY_KINDS,
+  ...CUSTOMER_BOUNDARY_KINDS,
+  ...CUSTOMER_BOOST_BOUNDARY_KINDS,
+]
 
 // Every key of GameState.dimensionScope. Phase 2's reset replaces the scope with `initialDimensionScope`; the type below
 // fails to compile when a key is added to the scope and not listed here.
@@ -58,6 +66,7 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     beforeYouGo: null,
     activeEvent: null,
     customer: null,
+    customerBoost: null,
     boundaries: [],
     rng: createRng(seed).snapshot(),
     debugUsed: false,

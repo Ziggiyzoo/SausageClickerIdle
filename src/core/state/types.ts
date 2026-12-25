@@ -71,6 +71,10 @@ export type ActiveCustomer = {
   readonly leavesAt: number
 }
 
+// A Food critic's free reward: income x `multiplier` until `endsAt`, which a `customerBoostEnd` boundary ends. Never saved
+// (D16 clears timed boosts at Move on; a load starts with none).
+export type CustomerBoost = { readonly multiplier: number; readonly endsAt: number }
+
 // What a settle returns for the welcome-back screen (architecture 8.1).
 export type OfflineSummary = {
   readonly awaySeconds: number
@@ -182,6 +186,8 @@ export type GameState = {
   readonly activeEvent: ActiveEvent | null
   // null when no customer is present. Not part of derive's memo key (no income reads it), and not saved.
   readonly customer: ActiveCustomer | null
+  // null when no Food critic's boost runs. Part of derive's memo key. Not saved.
+  readonly customerBoost: CustomerBoost | null
   // Sorted by `at`, then insertion order.
   readonly boundaries: readonly Boundary[]
   readonly rng: RngSnapshot
@@ -234,6 +240,9 @@ export type NightShiftLine = {
 
 export type Derived = {
   readonly incomePerSecond: Big
+  // `incomePerSecond` without a Food critic's boost (Story 9.2): what market share reads, because a win is permanent and a
+  // customer pays nothing permanent (GDD "Customers"). Equal to `incomePerSecond` when no boost runs.
+  readonly incomeBeforeBoost: Big
   readonly clickValue: Big
   // `1 + n * ACHIEVEMENT_BONUS` for `n` unlocked achievements: additive, never multiplied. Already inside every income figure
   // below; kept apart for the UI and the harness.

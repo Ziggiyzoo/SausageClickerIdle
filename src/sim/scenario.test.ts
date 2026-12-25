@@ -22,6 +22,9 @@ const miniOf = (overrides: Partial<typeof config.balance> = {}) =>
     families: [],
     balance: {
       ...config.balance,
+      // No customer arrives in the scenario, for the same reason (Story 9.2): the free rewards move the three-location
+      // region's completion across its bound, and the real harness and the golden report exercise them on the shipped config.
+      CUSTOMER_INTERVAL: 1e12,
       INCOME_CURVE_HORIZON_S: HORIZON_S,
       RIVAL_REGION_BASE: 50,
       RIVAL_LOCATION_STEP: 3,

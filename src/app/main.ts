@@ -102,6 +102,8 @@ function mount(game: BootReady) {
             state.customer === null
               ? null
               : { type: state.customer.type, stay: state.customer.leavesAt - state.customer.arrivedAt },
+          customersServed: state.customersServed,
+          boost: state.customerBoost,
           nextCustomerAt: state.boundaries.find((b) => b.kind === 'customerSpawn')?.at ?? null,
         }
       },
@@ -114,6 +116,11 @@ function mount(game: BootReady) {
     dispatch: (action) => runtime.dispatch(action),
     redraw: () => redraw(),
     focusRegion: () => document.querySelector<HTMLElement>('section[aria-label="Customer"]')?.focus(),
+    rewards: {
+      criticMultiplier: core.config.balance.CUSTOMER_CRITIC_FREE_MULTIPLIER,
+      criticSeconds: core.config.balance.CUSTOMER_CRITIC_FREE_SECONDS,
+      bulkSeconds: core.config.balance.CUSTOMER_BULK_FREE_SECONDS,
+    },
   })
 
   // The Buy amount control appears the moment bulk-buy unlocks, not at the next change of a setting (Story 8.5).

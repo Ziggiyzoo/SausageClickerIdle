@@ -8,6 +8,8 @@ type Probe = {
   time: number
   customer: { type: string; stay: number } | null
   nextCustomerAt: number | null
+  customersServed: number
+  boost: { multiplier: number; endsAt: number } | null
 }
 const POLL = { timeout: 15_000 }
 const probe = (page: Page) =>
@@ -58,6 +60,8 @@ test('a customer is a keyboard-reachable button, announced politely, that opens 
   await expect(customer).toHaveAttribute('aria-expanded', 'true')
 
   await page.keyboard.press('Tab')
+  await expect(region.getByRole('button', { name: 'Take the free reward' })).toBeFocused()
+  await page.keyboard.press('Tab')
   const dismiss = region.getByRole('button', { name: /^Dismiss / })
   await expect(dismiss).toBeFocused()
   await page.keyboard.press('Enter')
@@ -66,6 +70,33 @@ test('a customer is a keyboard-reachable button, announced politely, that opens 
   await expect(region).toBeFocused()
   await expect(region.locator('[aria-live="polite"]')).toHaveText(/has left\.$/)
   expect((await probe(page)).customer).toBeNull()
+})
+
+test('taking the free reward from the keyboard pays it, announces it and returns focus to the region (Story 9.2)', async ({
+  page,
+}) => {
+  await visit(page)
+  const region = page.getByRole('region', { name: 'Customer' })
+  const customer = region.getByRole('button').first()
+  const name = (await customer.textContent())!
+  const before = await probe(page)
+  await customer.focus()
+  await page.keyboard.press('Enter')
+  const take = region.getByRole('button', { name: 'Take the free reward' })
+  await expect(region.locator('#customer-offer')).toContainText(
+    name === 'Food critic' ? 'Income x2 for 30 seconds.' : 'Cash worth 60 seconds of your income.',
+  )
+  await page.keyboard.press('Tab')
+  await expect(take).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(region.getByRole('button')).toHaveCount(0)
+  await expect(region).toBeFocused()
+  await expect(region.locator('[aria-live="polite"]')).toHaveText(new RegExp(`^${name} served: `))
+  const after = await probe(page)
+  expect(after.customer).toBeNull()
+  expect(after.customersServed).toBe(before.customersServed + 1)
+  if (name === 'Food critic') expect(after.boost).toMatchObject({ multiplier: 2 })
+  else expect(after.boost).toBeNull()
 })
 
 test('the stay is 15 s by default', async ({ page }) => {

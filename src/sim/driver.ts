@@ -197,6 +197,9 @@ export const createDriver = (
       const part = Math.min(left, slice, eventLimit())
       live.state = core.step(live.state, part, rng)
       settle()
+      // Served as soon as the step ends: a customer's stay is short, and a bot that waited would let some expire.
+      if (profile.takesFreeCustomers === true && live.state.customer !== null)
+        live.state = apply({ type: 'serveCustomer' })
       clickCarry += profile.clicksPerSecond * part
       const count = Math.floor(clickCarry)
       clickCarry -= count

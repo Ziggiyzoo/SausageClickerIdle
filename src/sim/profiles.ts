@@ -30,6 +30,9 @@ export type Profile = {
   // The band this profile claims the before-you-go boost with as it leaves: before each absence, and at the end of its
   // window (Story 6.4). Absent: it never claims.
   readonly beforeYouGoBand?: BandId
+  // Takes the free reward of every customer that visits, as soon as a step ends and one is present (OD3). The harness
+  // never plays the mini-game (architecture 13.4). `idle` and `longRun` leave customers alone.
+  readonly takesFreeCustomers?: boolean
   readonly absence?: Absence
   // Present: the bot buys Night Shift levels by payback (Story 6.5), valuing a level as the Cash the extra rate and cap
   // add to one absence of `awayHours` that follows each `sessionHours` of play. `baseline` has no absence to run, so
@@ -40,10 +43,23 @@ export type Profile = {
 
 export const PROFILES: Readonly<Record<string, Profile>> = {
   idle: { name: 'idle', clicksPerSecond: 0, moveOnDelaySeconds: 0 },
-  active: { name: 'active', clicksPerSecond: 8, moveOnDelaySeconds: 0, miniGameBand: 'good', beforeYouGoBand: 'good' },
+  active: {
+    name: 'active',
+    clicksPerSecond: 8,
+    moveOnDelaySeconds: 0,
+    miniGameBand: 'good',
+    beforeYouGoBand: 'good',
+    takesFreeCustomers: true,
+  },
   // `active` that waits the full dominance time cap at each win: the other end of the delay test
   // (architecture 13.4). Its Move on is late, so the run reaches fewer locations in the same horizon.
-  activeHeld: { name: 'activeHeld', clicksPerSecond: 8, moveOnDelaySeconds: 'dominanceCap', pairedWith: 'active' },
+  activeHeld: {
+    name: 'activeHeld',
+    clicksPerSecond: 8,
+    moveOnDelaySeconds: 'dominanceCap',
+    pairedWith: 'active',
+    takesFreeCustomers: true,
+  },
   // The non-paying, ad-free profile (NFR9): `active` plus a Night Shift pattern. It matches `active` only because the
   // shipped price buys no level in region 1; it uses the active targets.
   baseline: {
@@ -51,6 +67,7 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
     clicksPerSecond: 8,
     moveOnDelaySeconds: 0,
     nightShift: { sessionHours: 1, awayHours: 12 },
+    takesFreeCustomers: true,
   },
   // The basis for the "1 to 2 days of mixed play" check (architecture 13.4).
   mixed: {
@@ -59,6 +76,7 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
     moveOnDelaySeconds: 0,
     miniGameBand: 'good',
     beforeYouGoBand: 'good',
+    takesFreeCustomers: true,
     absence: { sessionSeconds: 20 * SECONDS_PER_MINUTE, awaySeconds: 8 * SECONDS_PER_HOUR, repeat: true },
   },
   longAbsence: {
@@ -67,6 +85,7 @@ export const PROFILES: Readonly<Record<string, Profile>> = {
     moveOnDelaySeconds: 0,
     miniGameBand: 'good',
     beforeYouGoBand: 'good',
+    takesFreeCustomers: true,
     absence: { sessionSeconds: 0, awaySeconds: 72 * SECONDS_PER_HOUR, repeat: false, atFirstWin: true },
   },
   // `active` with no targets today. It is for later regions: no later location exists yet, so

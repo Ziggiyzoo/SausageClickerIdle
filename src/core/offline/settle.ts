@@ -93,6 +93,7 @@ export const createSettle = (
         activeEvent: null,
         // No customer appears offline, and one present when the player left has gone by the time they are back.
         customer: null,
+        customerBoost: null,
         boundaries: state.boundaries.filter((b) => !UNSAVED_BOUNDARY_KINDS.includes(b.kind)),
         // Credited seconds count as time held for dominance (A-6); the record is made from `time - heldSince`.
         win: state.win === null ? null : { ...state.win, heldSince },

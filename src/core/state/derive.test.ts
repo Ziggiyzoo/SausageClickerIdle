@@ -116,6 +116,7 @@ describe('derive memo key covers every state field derive reads', () => {
     'owned',
     'grillMaster',
     'activeEvent',
+    'customerBoost',
     'conquered',
     'dividendLevels',
     'franchiseLevels',
@@ -199,6 +200,16 @@ describe('derive memo key covers every state field derive reads', () => {
       toNumber(quiet.incomePerSecond) * (1 + 3 * config.balance.ACHIEVEMENT_BONUS),
       9,
     )
+  })
+
+  it('serves a fresh result when only the customer boost differs on an unchanged revision (Story 9.2)', () => {
+    const derive = createDerive(config)
+    const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })
+    const plain = derive(base, ctx)
+    const boosted = derive(deepFreeze({ ...base, customerBoost: { multiplier: 2, endsAt: 30 } }), ctx)
+    expect(toNumber(boosted.incomePerSecond)).toBeCloseTo(toNumber(plain.incomePerSecond) * 2, 9)
+    expect(toNumber(boosted.incomeBeforeBoost)).toBeCloseTo(toNumber(plain.incomePerSecond), 9)
+    expect(derive(base, ctx).incomePerSecond).toEqual(plain.incomePerSecond)
   })
 
   it('serves a fresh result when only the pending boost differs on an unchanged revision', () => {

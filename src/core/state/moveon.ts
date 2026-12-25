@@ -51,6 +51,7 @@ export const createMoveOn = (
       win: null,
       activeEvent: null,
       customer: null,
+      customerBoost: null,
       boundaries: state.boundaries.filter((b) => !UNSAVED_BOUNDARY_KINDS.includes(b.kind)),
       // Taken from the state before the reset: the win and the clock are what dominance reads.
       conquered: [...state.conquered, conquer(state)],

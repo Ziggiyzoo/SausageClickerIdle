@@ -34,8 +34,10 @@ const buttons = (trees: Tree[]) => all(trees).filter((e) => e.type === 'button')
 const props = (patch: Partial<CustomerProps> = {}): CustomerProps => ({
   customer: { type: 'food-critic', name: 'Food critic' },
   announcement: 'A Food critic has arrived.',
+  offer: 'Income x2 for 30 seconds.',
   open: false,
   onOpen: () => {},
+  onTake: () => {},
   onDismiss: () => {},
   ...patch,
 })
@@ -101,5 +103,31 @@ describe('the customer component (Story 9.1, AC 5)', () => {
   it('is part of the App when the shell supplies it', () => {
     expect(all(expand(h(App, { customer: props() }))).some((e) => e.props['aria-label'] === 'Customer')).toBe(true)
     expect(all(expand(h(App, { reducedMotion: false }))).some((e) => e.props['aria-label'] === 'Customer')).toBe(false)
+  })
+
+  it('shows the offer and a native Take button only while the offer line is open (Story 9.2)', () => {
+    const closed = render(props({ open: false }))
+    expect(buttons(closed).map((b) => text(b.children))).toEqual(['Food critic', 'Dismiss Food critic'])
+    const open = render(props({ open: true }))
+    expect(buttons(open).map((b) => text(b.children))).toEqual([
+      'Food critic',
+      'Take the free reward',
+      'Dismiss Food critic',
+    ])
+    const offer = all(open).find((e) => e.props.id === 'customer-offer')!
+    expect(text(offer.children)).toBe('Food critic is waiting. Income x2 for 30 seconds.')
+    expect(text(open)).not.toContain('not ready yet')
+  })
+
+  it('takes the reward from the Take button, which is a plain keyboard-operable button', () => {
+    const onTake = vi.fn()
+    const take = buttons(render(props({ open: true, onTake }))).find(
+      (b) => text(b.children) === 'Take the free reward',
+    )!
+    expect(take.props.type).toBe('button')
+    expect(take.props.tabIndex).toBeUndefined()
+    expect(take.props.disabled).toBeUndefined()
+    ;(take.props.onClick as () => void)()
+    expect(onTake).toHaveBeenCalledTimes(1)
   })
 })
