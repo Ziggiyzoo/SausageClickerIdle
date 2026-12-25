@@ -83,6 +83,10 @@ describe('the customer component (Story 9.1, AC 5)', () => {
     expect(all(open).find((e) => e.props.id === target)).toBeDefined()
   })
 
+  it('points aria-controls at nothing while the offer line is not in the page', () => {
+    expect(buttons(render(props({ open: false })))[0]!.props['aria-controls']).toBeUndefined()
+  })
+
   it('dismisses from its own button', () => {
     const onDismiss = vi.fn()
     ;(buttons(render(props({ onDismiss })))[1]!.props.onClick as () => void)()

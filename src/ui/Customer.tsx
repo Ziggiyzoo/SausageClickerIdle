@@ -2,7 +2,6 @@
 // The section has tabIndex -1: not a tab stop, but where focus goes when a dismissed customer takes its buttons with it.
 export type CustomerProps = {
   readonly customer: { readonly type: string; readonly name: string } | null
-  // The sentence the live region holds. Empty before the first arrival.
   readonly announcement: string
   readonly open: boolean
   readonly onOpen: () => void
@@ -18,7 +17,12 @@ export function Customer({ customer, announcement, open, onOpen, onDismiss }: Cu
       </div>
       {customer === null ? null : (
         <div>
-          <button type="button" aria-expanded={open} aria-controls="customer-offer" onClick={onOpen}>
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={open ? 'customer-offer' : undefined}
+            onClick={onOpen}
+          >
             {customer.name}
           </button>
           <button type="button" onClick={onDismiss}>
