@@ -1519,8 +1519,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: The per-PR harness reaches only three or four of the eleven achievements; Regular Custom, Not Today, Chippy, Back in Business (per-PR profiles have no absence) and Thousand Island are met by unit tests only. Epic 9 (customers) and a longer run profile would exercise more of them.
   evidence: Story 8.2 harness run: `idle` unlocks three, `active`, `baseline` and `activeHeld` four.
-  owner: story 9.5
-  resolved: Story 9.5, 2026-12-25: Regular Custom is now reached by `activeHeld` on all five seeds (26 to 29 customers served; seed 4 only before). Not Today, Chippy and Thousand Island stay with the unit tests, and Back in Business is reached by the nightly `mixed` and `longAbsence` profiles; the per-PR harness unlocks five or six hand-made achievements per run.
+  owner: unassigned
+  note: Story 9.5, 2026-12-25 (re-owned with a reason): the build had Regular Custom reached by `activeHeld` on all five seeds (26 to 29 customers served), but once `activeHeld` took the bigger rewards like `active` (OD15) it finishes region 1 sooner and serves 18 to 24, under the 25 Regular Custom needs, so no per-PR profile reaches it again (as before Story 9.5, seed 4 apart). Not Today, Chippy and Thousand Island stay with the unit tests, and Back in Business is reached by the nightly `mixed` and `longAbsence` profiles; every per-PR profile unlocks five achievements, family unlocks included. A longer run profile would reach Regular Custom; no story owns one.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
   summary: With Mushy Pea Soup (and the 1% it adds) the `activeHeld` profile completes region 1 936 to 1,083 s sooner on every seed (4,600 to 4,648 s before, 3,565 to 3,694 s now), because the last location's win sits on a knife-edge. `move-on-delay` (held region time over the active time, minimum 0.9) moved from 1.24 to 1.26 down to 0.969 to 1.003 and still passes, but Story 8.4's families add bonuses and may push it under 0.9. Watch `move-on-delay` in 8.4 and retune within OD3b if it fails, preferring a change that moves the last location off the edge.
   evidence: Story 8.3 harness before and after (golden report diff).
@@ -1575,7 +1575,7 @@ Recorded 2026-12-16, from the owner.
   summary: The per-PR harness reaches only two of the seven families since the post-Epic-8 fix (Cash earned and highest income per second on every profile; total clicks, base 1e5, is not reached by the bot's 29,000 clicks); customers served (Epic 9), events countered (100 needed, `active` meets 9 to 14), locations conquered (5 needed, region 1 has 4) and Shares earned (1e3 needed, about 78 earned) are covered by unit tests only.
   evidence: Story 8.4 harness report, Achievements section.
   owner: unassigned
-  note: Story 9.5, 2026-12-25 (re-owned with a reason): customers served is now real, but the family's first threshold is 50 (`FAMILY_CONSTANTS`) and the per-PR bots serve 17 to 29 customers a run, so it is still not reached; the other families need a longer run profile, not a customer change, so no later story owns them.
+  note: Story 9.5, 2026-12-25 (re-owned with a reason): customers served is now real, but the family's first threshold is 50 (`FAMILY_CONSTANTS`) and the per-PR bots serve 17 to 24 customers a run, so it is still not reached; the other families need a longer run profile, not a customer change, so no later story owns them.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
   summary: `familyCounts` is whole-game state like `conquered`: the Phase 2 dimension reset must keep it, or give it a monotonic copy with its own schema bump, before clearing the counters it reads.
   evidence: Story 8.4 design; same reading as the `conquered` entry from Story 8.1.
@@ -1724,6 +1724,7 @@ Recorded 2026-12-16, from the owner.
   owner: story 9.5
   note: the owner accepted 2.11 for 9.2 (OD14, 2026-12-25) and asked Story 9.5 to re-check the events-cost margin when the bigger rewards land and to prefer a wider-margin retune there, within the OD2 limits.
   resolved: Story 9.5, 2026-12-25: re-checked with the bigger rewards in. At 2.11 `active` fell to 2,948 to 3,397 s (four seeds under the 3,240 s bound) and the cost left the band, so the step went to 2.45 and `EVENT_INTERVAL` from 120 to 105 (cost 0.61, 0.97, 1.07, 0.95, 1.41%). No wider margin exists to be had: the cost is the difference of two runs whose last win lands on a purchase or a customer's Cash, so it jumps with the second decimal of any knob, and about 1,500 settings of the step (2.15 to 2.9), the interval (90 to 220) and `ITEM_COST_GROWTH` were tried; the one all-five-seeds hit has a margin of 0.09 points of the band (the 9.2 setting had 0.07), and its neighbours (2.44, 2.46, intervals 104 and 106) fail. Owner to confirm, or choose an Epic 10 or later change that makes the cost less jumpy (the real fix is a less snapping bot, for example buying on a timer rather than on every Cash lump).
+  note: owner decision OD16, 2026-12-25: accepted for Epic 9; the owner runs `bmad-correct-course` on the region-1 targets and the events-cost band after Epic 9 (the entry below).
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
   summary: `tests/e2e/customers.spec.ts` "taking the free reward" runs whichever customer type arrives (50/50), so a run covers one reward branch in the browser; the core and controller tests cover both. Force the type with a seeded game or run it once per type when the e2e fixtures allow it. Likewise `takesFreeCustomers` on `mixed` and `longAbsence` is checked only as a flag; the nightly run exercises it.
   evidence: Story 9.2 build review (Blind Hunter); independent review finding 17.
@@ -1847,13 +1848,14 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 9.5 closes the 9.3 entry on on-demand pause and forfeit; the label now says what Close does.
   owner: epic 10
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
-  summary: The e2e claim test plays a real 30 s Sausage Catch (the host's clock cannot be skipped by the debug panel), so `npm run test:e2e` grows by about 35 s. A test hook that finishes a session early would need a debug-only path.
+  summary: The e2e claim test plays a real 30 s Sausage Catch (the host's clock cannot be skipped by the debug panel), so `npm run test:e2e` grows by about 35 s. A test hook that finishes a session early would need a debug-only path. The test also asserts only a multiplier of at least 2.28, its Bulk branch only that the boost is null, and the close test never asserts the remaining stay is restored: add a Bulk Cash delta and the stay-restored assertion (Story 9.5 review finding 17).
   evidence: Story 9.5 e2e (`tests/e2e/customers.spec.ts`); testing.md budget 90 s.
   owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
-  summary: `baseline` (the non-paying, ad-free profile, NFR9) has no `miniGameBand`, so it takes only free rewards (OD3 gives the bigger reward to profiles with a band); it now differs from `active`, and completes region 1 in 4,147 to 4,209 s against `active`'s 3,286 to 3,522 s. A free player does play the mini-game, so it could take a band too.
-  evidence: Story 9.5 harness; `src/sim/big-customers.test.ts` pins the current setting.
+  summary: `baseline` (the non-paying, ad-free profile, NFR9) had no `miniGameBand`, so it took only free rewards and completed region 1 in 4,147 to 4,209 s against `active`'s 3,286 to 3,522 s. A free player does play the mini-game, so it could take a band too.
+  evidence: Story 9.5 harness; `src/sim/big-customers.test.ts` pins the setting.
   owner: owner decision
+  resolved: owner decision OD15, 2026-12-25: `baseline` and `activeHeld` take `active`'s band (`good`), so the move-on-delay pair differs only by the delay and `baseline` (which plays the mini-game; it is not an ad or a payment) matches `active`. Applied in Story 9.5 (`src/sim/profiles.ts`, `src/sim/big-customers.test.ts`).
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
   summary: The profiles with an absence (`mixed`, `longAbsence`) take only free customer rewards, because the cooldown is shared with their before-you-go and welcome-back claims (OD5) and a customer's bigger reward would often leave the cooldown running when they leave, so the offline claims the nightly profiles exist to measure would be refused (`src/sim/offline-profiles.test.ts`). Story 9.6 decides how the customer route and the offline claims share the cooldown in the harness (for example a bot that holds a customer's bigger reward back when an absence is due).
   evidence: Story 9.5 harness: with `mixed` taking bigger rewards, four tests that claim a boost before each absence failed.
@@ -1866,4 +1868,15 @@ Recorded 2026-12-16, from the owner.
   summary: Nothing pins that the offer line the shell builds from the shipped config (`src/app/main.ts`: x4.2 for 60 seconds, 720 seconds of income) equals the best a claim pays; the wording and the payment are each tested, the glue is not. The e2e test checks only the "Play Sausage Catch for up to" prefix, and no e2e test shows a Bulk order's Cash lump or a good band through the UI.
   evidence: Story 9.5 independent build review (Verification Gap).
   owner: unassigned
-
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
+  summary: After Epic 9 the owner runs `bmad-correct-course` on the region-1 targets and the events-cost band. Today `active` completes region 1 in 3,286 to 3,522 s, under the nominal 3,600 s minimum on every seed and passing only on the 10% tolerance (seed 3 is 46 s above the 3,240 s effective bound); the events cost is 0.61 to 1.41% against a 0.5 to 1.5% band, 0.09 points from its edge; `RIVAL_LOCATION_STEP` 2.45 and `EVENT_INTERVAL` 105 are the only one of about 1,500 settings tried that passes, and each neighbour (2.44, 2.46, 104, 106) fails a seed; `idle` region 1 is about 40% longer than before the retune (9,459 to 9,612 s) and its first location win (1,824 to 1,892 s) is near its 1,980 s bound.
+  evidence: Story 9.5 harness before and after; owner decision OD16 (2026-12-25).
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
+  summary: The Play button is always enabled, so a player learns of the cooldown only by pressing it (the refusal is announced politely). Show the wait in the big offer text or reference it with `aria-describedby`.
+  evidence: Story 9.5 independent review, finding 18.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
+  summary: The shipped `active` profile no longer makes its end-of-run before-you-go claim: the cooldown a customer's bigger reward started is still running when the run ends (`beforeYouGoClaims` 1 to 0 on all five seeds). `src/sim/before-you-go-claim.test.ts` pins the current outcome over a full run and uses a bandless profile for the claim itself. Story 9.6 decides how the customer route and the offline claims share the cooldown, and restores or retires the claim.
+  evidence: Story 9.5 independent review, finding 3.
+  owner: story 9.6
