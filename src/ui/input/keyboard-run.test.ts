@@ -4,10 +4,12 @@
 import { describe, expect, it } from 'vitest'
 import { createSession } from '../../minigames/host.ts'
 import { tapGame } from '../../minigames/fixture.testing.ts'
-import { GAMES } from '../../minigames/registry.ts'
+import { createGames } from '../../minigames/registry.ts'
+import { balance } from '../../data/balance.ts'
 import type { MiniGame } from '../../minigames/types.ts'
 import { keyToInput } from './keys.ts'
 
+const GAMES = createGames(balance)
 const KEYS = [' ', 'ArrowLeft', 'ArrowRight', ' ', 'ArrowUp', 'ArrowDown', 'Enter', ' ', '1', '2', '3', 'Escape']
 
 const run = (game: MiniGame, characterKeys: boolean, timeScale: number) => {
@@ -33,7 +35,35 @@ describe('a keyboard-only run (Story 9.3, AC 7)', () => {
       expect(Number.isFinite(s.result()!.score)).toBe(true)
       // A timed game may end at its limit; the test game cannot, so the keys must have reached it.
       if (game === (tapGame as MiniGame)) expect(s.result()!.finishedBy).toBe('game')
+      expect(s.result()!.score).toBeGreaterThanOrEqual(0)
     }
+  })
+
+  it('completes Sausage Catch from the keyboard alone, by itself at its own end and with a score (Story 9.4)', () => {
+    const catching = GAMES.find((g) => g.id === 'sausage-catch') as MiniGame
+    for (const characterKeys of [true, false]) {
+      for (const timeScale of [1, 2]) {
+        const s = run(catching, characterKeys, timeScale)
+        expect(s.result()!.finishedBy).toBe('game')
+        expect(s.elapsedMs()).toBe(30_000 * timeScale)
+      }
+    }
+  })
+
+  it('moves the Sausage Catch catcher from arrow keys, with letter keys off', () => {
+    const catching = GAMES.find((g) => g.id === 'sausage-catch') as MiniGame
+    const session = createSession({ game: catching, seed: 1, timeScale: 1, rewards: 'none' })
+    session.start()
+    const press = (key: string) => {
+      const input = keyToInput({ key }, { characterKeys: false })
+      session.advance(50, input === null ? [] : [input])
+      return (session.gameState() as { lane: number }).lane
+    }
+    expect(press('a')).toBe(2)
+    expect(press('ArrowLeft')).toBe(1)
+    expect(press('ArrowRight')).toBe(2)
+    expect(press('ArrowRight')).toBe(3)
+    expect(press(' ')).toBe(2)
   })
 
   it('completes in Relaxed timing, inside the stretched limit', () => {

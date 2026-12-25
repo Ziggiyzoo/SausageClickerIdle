@@ -3,12 +3,15 @@ import { describe, expect, it } from 'vitest'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { minigames as shipped } from '../data/minigames.ts'
 import { createSession } from './host.ts'
-import { createRegistry, GAMES } from './registry.ts'
+import { balance } from '../data/balance.ts'
+import { createGames, createRegistry } from './registry.ts'
 import { tapGame, tapGameConfig } from './fixture.testing.ts'
 import type { MiniGame } from './types.ts'
 import { MAX_DURATION_MS } from './types.ts'
 
-const config = [...tinyConfig().minigames, tapGameConfig]
+// Only the test game: a config game with no implementation now fails, so the shipped game is not listed here.
+const config = [tapGameConfig]
+const GAMES = createGames(balance)
 const over = (patch: Partial<MiniGame>): MiniGame => ({ ...tapGame, ...patch }) as MiniGame
 
 describe('the mini-game registry (Story 9.3, AC 2)', () => {
@@ -64,6 +67,35 @@ describe('the mini-game registry (Story 9.3, AC 2)', () => {
 
   it('ships no test game in the release registry', () => {
     expect(GAMES.map((g) => g.id)).not.toContain('tap-test')
+  })
+
+  it('registers Sausage Catch, so every GAMES check covers a real game (Story 9.4)', () => {
+    expect(GAMES.map((g) => g.id)).toEqual(['sausage-catch'])
+    expect(
+      createRegistry(GAMES, shipped)
+        .unlocked({ dimension: 1 })
+        .map((e) => e.name),
+    ).toEqual(['Sausage Catch'])
+    expect(createRegistry(GAMES, tinyConfig().minigames).get('sausage-catch')?.game).toBe(GAMES[0])
+  })
+
+  it('fails a config game that has no implementation, naming it (Story 9.4)', () => {
+    expect(() => createRegistry([tapGame], [tapGameConfig, ...shipped])).toThrow(/sausage-catch.*no implementation/)
+    expect(() => createRegistry([], shipped)).toThrow(/sausage-catch/)
+  })
+
+  it('builds every game from the config it is given', () => {
+    const slower = { ...balance, SC_SPAWN_INTERVAL: 1.6 }
+    const dealt = (g: MiniGame) => (g.init(1, { timeScale: 1 }) as { dealt: unknown[] }).dealt.length
+    expect(dealt(createGames(slower)[0]!)).toBeLessThan(dealt(GAMES[0]!))
+  })
+
+  it('passes the burnt share, points and penalty through to the game and its hint', () => {
+    const tuned = createGames({ ...balance, SC_BURNT_SHARE: 1, SC_POINTS: 3, SC_BURNT_PENALTY: 5 })[0]!
+    const state = tuned.init(1, { timeScale: 1 }) as { dealt: { burnt: boolean }[] }
+    expect(state.dealt.every((d) => d.burnt)).toBe(true)
+    expect(tuned.hint.primary).toContain('3 points')
+    expect(tuned.hint.primary).toContain('5 points')
   })
 
   it('lets Relaxed timing stretch a registered game past 30 s: only the raw limit is asserted', () => {

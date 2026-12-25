@@ -2,7 +2,8 @@
 import { GRILL_MASTER_ID, createCore } from '../core/index.ts'
 import { toNumber } from '../core/big/index.ts'
 import { config } from '../data/index.ts'
-import { GAMES, createRegistry } from '../minigames/registry.ts'
+import { createGames, createRegistry } from '../minigames/registry.ts'
+import { SAUSAGE_CATCH_ID } from '../minigames/sausage-catch/game.ts'
 import { createWebPlatform } from '../platform/index.ts'
 import '../ui/app.css'
 import { bootGame } from './boot.ts'
@@ -66,8 +67,8 @@ window.addEventListener('unhandledrejection', (event) => {
 
 const core = createCore(config, {}, {}, undefined, undefined, () => timeScale())
 const platform = createWebPlatform()
-// Asserts every registered game's limit and unlock rule at startup (architecture 11). Empty until Story 9.4.
-const miniGames = createRegistry(GAMES, config.minigames)
+// Asserts every registered game's limit and unlock rule at startup (architecture 11), and that every config game is registered.
+const miniGames = createRegistry(createGames(config.balance), config.minigames)
 
 // Where each part of a running session puts focus (WCAG 2.4.3). Looked up after the redraw that drew it.
 const FOCUS_SELECTORS: Readonly<Record<FocusTarget, string>> = {
@@ -226,19 +227,21 @@ function mount(game: BootReady) {
     const bands = config.minigames[0]!.bands.map((b) => b.id)
     const host = miniGame
     // The test game is only ever imported here, so a release build carries none (scripts/check-release-bundle.mjs).
-    const testGame = () =>
-      import('../minigames/fixture.testing.ts').then(({ tapGame, tapGameConfig }) =>
-        createRegistry([...miniGames.list().map((e) => e.game), tapGame], [...config.minigames, tapGameConfig]).get(
-          tapGame.id,
-        )!,
-      )
+    const gameFor = (which: 'test' | typeof SAUSAGE_CATCH_ID) =>
+      which === SAUSAGE_CATCH_ID
+        ? Promise.resolve(miniGames.get(SAUSAGE_CATCH_ID)!)
+        : import('../minigames/fixture.testing.ts').then(({ tapGame, tapGameConfig }) =>
+            createRegistry([...miniGames.list().map((e) => e.game), tapGame], [...config.minigames, tapGameConfig]).get(
+              tapGame.id,
+            )!,
+          )
     const miniGameCheck = {
-      open: (rewards: 'none' | 'claim', report: (text: string) => void) => {
+      open: (kind: 'test' | typeof SAUSAGE_CATCH_ID, rewards: 'none' | 'claim', report: (text: string) => void) => {
         const from = document.activeElement
         const returnFocus = () => {
           if (from instanceof HTMLElement && from.isConnected) from.focus()
         }
-        testGame()
+        gameFor(kind)
           .then((entry) =>
             host.open(
               entry,
