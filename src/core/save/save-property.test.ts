@@ -50,7 +50,8 @@ type Step =
 const item = fc.constantFrom('bun-tray', 'condiment-station', 'second-griddle', 'tea-urn', 'grill-master')
 const franchise = fc.constantFrom('franchise-handbook', 'float-in-the-till', 'sharper-tongs', 'open-late')
 const route = fc.constantFrom('welcomeBack', 'beforeYouGo')
-const score = fc.constantFrom(0, 10, 16, 22, 30)
+// One score in each band of the tiny config (0, 25, 50, 75), so every stored boost band is reached.
+const score = fc.constantFrom(0, 30, 60, 80)
 const step: fc.Arbitrary<Step> = fc.oneof(
   { weight: 4, arbitrary: item.map((i): Step => ({ kind: 'act', action: { type: 'buy', item: i } })) },
   { weight: 2, arbitrary: franchise.map((id): Step => ({ kind: 'act', action: { type: 'buyFranchise', id } })) },

@@ -43,7 +43,7 @@ describe('the config keys (AC 1)', () => {
   })
 })
 
-describe('apply claimBeforeYouGo (AC 2)', () => {
+describe('claiming the before-you-go boost through a session (AC 2)', () => {
   it('stores the boost, starts the shared cooldown and bumps the revision', () => {
     const before = playing()
     const { state, result } = boost(before, 'good')

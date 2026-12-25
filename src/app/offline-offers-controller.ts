@@ -30,6 +30,7 @@ export type OfflineOffersControllerDeps = {
 }
 
 const NOT_PAID = 'Nothing was paid.'
+const CHANGED = `Your offer changed while the game was open. Sausage Catch closed and ${NOT_PAID.toLowerCase()}`
 
 // Two decimals at most, without a trailing zero: 10.56, not 10.559999999999999.
 const shown = (n: number): string => String(Number(n.toFixed(2)))
@@ -116,7 +117,7 @@ export const createOfflineOffersController = ({
     // The offer was taken away while the game was open (a settle replaced it): a claim for it can never be paid.
     if (miniGame.isOpen()) {
       miniGame.close()
-      announcement = `Your offer changed while the game was open. Sausage Catch closed and ${NOT_PAID.toLowerCase()}`
+      announcement = CHANGED
       redraw()
     }
   })
@@ -152,7 +153,17 @@ export const createOfflineOffersController = ({
     }
     const after = store.getSnapshot().state
     held = sessionOf(after)
-    // The core pays and ends the session in one change, so a session still there means it refused.
+    // The core pays and ends the session in one change, so a session still there means it refused. One that is gone with
+    // nothing paid is a settle that landed first (the dispatch catches the clock up), which replaced the offer under the game.
+    const paid =
+      route === 'welcomeBack'
+        ? after.welcomeBack?.claimed === true && after.welcomeBack.bonus !== null
+        : after.beforeYouGo !== null
+    if (held === null && !paid) {
+      announcement = CHANGED
+      redraw()
+      return
+    }
     if (held === null) {
       const band = bandOf(claimed.gameId, claimed.score)
       const head = `Sausage Catch (${band}, score ${claimed.score}): `
@@ -169,6 +180,13 @@ export const createOfflineOffersController = ({
   }
 
   const play = (route: OfflineRoute) => () => {
+    // The buttons are not drawn while a game is open; this is a press that raced the draw. Asking would answer `inSession`
+    // and the host would open on the session that is already there.
+    if (sessionOf(store.getSnapshot().state) !== null) {
+      announcement = 'Finish the game that is open first.'
+      redraw()
+      return
+    }
     dispatch({ type: 'startOfflineGame', route, gameId: game.game.id })
     const state = store.getSnapshot().state
     const session = sessionOf(state)
@@ -231,7 +249,7 @@ export const createOfflineOffersController = ({
         text: `Your before-you-go boost is waiting for your next absence: ${boostLine(state.beforeYouGo.fraction)}.`,
         canPlay: false,
       }
-    const plain = `${shown(balance.OFFLINE_RATE * 100)}% for ${shown(balance.OFFLINE_CAP_HOURS)}`
+    const plain = `${shown(balance.OFFLINE_RATE * 100)}% for ${plural(Number(shown(balance.OFFLINE_CAP_HOURS)), 'hour')}`
     return {
       ...base,
       text: `Before you go: play Sausage Catch to lift what you earn while you are away, by your score. At best you earn ${boostLine(topFraction)}, instead of ${plain}.`,
@@ -254,4 +272,16 @@ export const createOfflineOffersController = ({
       }
     },
   }
+}
+
+// What the offers quote, from the shipped config: the balance numbers and the best band's fraction (the largest, whatever the
+// order of the table). main.ts builds the controller from this, and a test pins it to what the core pays.
+export const offerFigures = (
+  balance: OfflineOffersControllerDeps['balance'],
+  minigames: readonly { readonly id: string; readonly bands: readonly { readonly bandFraction: number }[] }[],
+  gameId: string,
+): Pick<OfflineOffersControllerDeps, 'balance' | 'topFraction'> => {
+  const game = minigames.find((g) => g.id === gameId)
+  if (game === undefined) throw new Error(`no mini-game "${gameId}" in the config`)
+  return { balance, topFraction: Math.max(...game.bands.map((b) => b.bandFraction)) }
 }

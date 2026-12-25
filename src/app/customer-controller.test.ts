@@ -8,9 +8,16 @@ import { createCustomerController } from './customer-controller.ts'
 import type { MiniGameController } from './minigame-controller.ts'
 import type { OpenOptions } from './minigame-controller.ts'
 
-type Extra = { time?: number; minigameReadyAt?: number }
+type Extra = { time?: number; minigameReadyAt?: number; offlineSession?: GameState['offlineSession'] }
 const state = (customer: GameState['customer'], customersServed = 0, extra: Extra = {}): Snapshot => ({
-  state: { customer, customersServed, time: 100, minigameReadyAt: 0, ...extra } as unknown as GameState,
+  state: {
+    customer,
+    customersServed,
+    time: 100,
+    minigameReadyAt: 0,
+    offlineSession: null,
+    ...extra,
+  } as unknown as GameState,
   derived: {} as Snapshot['derived'],
 })
 const ENTRY = { name: 'Sausage Catch', game: { id: 'sausage-catch' } } as unknown as RegistryEntry
@@ -269,6 +276,18 @@ describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
     controller.props().onPlay()
     expect(miniGame.open).not.toHaveBeenCalled()
     expect(controller.props().announcement).toBe('Sausage Catch could not start. Nothing was paid.')
+  })
+
+  it('says another game is open when the start was refused for it (Story 9.6: one session over the three routes)', () => {
+    const { controller, move, miniGame } = setup(critic)
+    move(critic, false, {
+      offlineSession: { route: 'beforeYouGo', gameId: 'sausage-catch', seed: 1 },
+    })
+    controller.props().onPlay()
+    expect(miniGame.open).not.toHaveBeenCalled()
+    expect(controller.props().announcement).toBe(
+      'Finish the other Sausage Catch game first. The Food critic is still waiting.',
+    )
   })
 
   it('claims what the host handed over (a game and a score, never a band) and announces the reward politely', () => {

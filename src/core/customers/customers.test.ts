@@ -399,7 +399,7 @@ describe('Move on (Story 9.1; GDD D16; deferred entry "Move on boundary kinds")'
     expect(out.arrivals.length).toBeGreaterThan(0)
   })
 
-  it('holds no mini-game session or boundary kind for Move on to drop (Story 9.3; a key-name check, the next test runs Move on)', () => {
+  it('holds no mini-game session or boundary kind for Move on to drop except the offline one it keeps (Story 9.3, 9.6; a key-name check, the next tests run Move on)', () => {
     const state = moving.initialState(1)
     // Story 9.6: `offlineSession` is the game open for an offer Move on keeps (the test below), not for the place it leaves.
     expect(Object.keys(state).filter((k) => /session|minigame/i.test(k))).toEqual(['minigameReadyAt', 'offlineSession'])

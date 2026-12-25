@@ -164,10 +164,13 @@ export const createCustomerController = ({
         const session = sessionOf(state)
         if (session === undefined) {
           const wait = cooldownText(state)
+          // One game at a time over the customer route and the two offline offers (Story 9.6).
           announcement =
-            wait === null
-              ? 'Sausage Catch could not start. Nothing was paid.'
-              : `${wait} The ${nameOf(type)} is still waiting.`
+            state.offlineSession !== null
+              ? `Finish the other Sausage Catch game first. The ${nameOf(type)} is still waiting.`
+              : wait === null
+                ? 'Sausage Catch could not start. Nothing was paid.'
+                : `${wait} The ${nameOf(type)} is still waiting.`
           redraw()
           return
         }

@@ -9,7 +9,7 @@ import '../ui/app.css'
 import { bootGame } from './boot.ts'
 import type { BootReady } from './boot.ts'
 import { createCustomerController } from './customer-controller.ts'
-import { createOfflineOffersController } from './offline-offers-controller.ts'
+import { createOfflineOffersController, offerFigures } from './offline-offers-controller.ts'
 import { createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
 import { format } from '../ui/format/index.ts'
 import type { NumberFormat } from '../ui/format/index.ts'
@@ -190,8 +190,7 @@ function mount(game: BootReady) {
     dispatch: (action) => runtime.dispatch(action),
     redraw: () => redraw(),
     focusRegion: () => document.querySelector<HTMLElement>('section[aria-label="Offline offers"]')?.focus(),
-    balance: core.config.balance,
-    topFraction: config.minigames.find((g) => g.id === SAUSAGE_CATCH_ID)!.bands.at(-1)!.bandFraction,
+    ...offerFigures(core.config.balance, config.minigames, SAUSAGE_CATCH_ID),
     miniGame,
     game: miniGames.get(SAUSAGE_CATCH_ID)!,
     formatCash: (cash) => format(cash, { numberFormat: numberFormat() }),

@@ -7,7 +7,11 @@ import type { Action, GameState } from '../core/index.ts'
 import type { RegistryEntry } from '../minigames/registry.ts'
 import type { Snapshot } from '../runtime/store.ts'
 import type { MiniGameController, OpenOptions } from './minigame-controller.ts'
-import { createOfflineOffersController } from './offline-offers-controller.ts'
+import { createCore } from '../core/index.ts'
+import { claimThrough } from '../core/state/claim-by-band.testing.ts'
+import { config } from '../data/index.ts'
+import { format } from '../ui/format/index.ts'
+import { createOfflineOffersController, offerFigures } from './offline-offers-controller.ts'
 
 type Patch = Partial<
   Pick<GameState, 'welcomeBack' | 'beforeYouGo' | 'offlineSession' | 'customer' | 'time' | 'minigameReadyAt'>
@@ -244,11 +248,93 @@ describe('offers arriving and changing (WCAG 4.1.3)', () => {
   })
 })
 
+describe('a claim the core did not pay, though the session is gone (review: a settle inside the claim)', () => {
+  it.each<[string, Patch]>([
+    ['the offer was replaced by a fresh one', { offlineSession: null, welcomeBack: offer(9000) }],
+    ['the offer is gone', { offlineSession: null, welcomeBack: null }],
+  ])('announces that nothing was paid, and does not throw, when %s', (_name, gone) => {
+    const { controller, next, options, miniGame } = setup()
+    next.patch = { offlineSession: SESSION }
+    controller.props().welcomeBack!.onPlay()
+    next.patch = gone
+    expect(() =>
+      (options.current as { onClaim: (c: { gameId: string; score: number }) => void }).onClaim({
+        gameId: 'sausage-catch',
+        score: 30,
+      }),
+    ).not.toThrow()
+    miniGame.close()
+    expect(controller.props().announcement).toBe(
+      'Your offer changed while the game was open. Sausage Catch closed and nothing was paid.',
+    )
+  })
+
+  it('does the same on the boost route, where no boost came to wait', () => {
+    const { controller, next, options, miniGame } = setup({ welcomeBack: null })
+    next.patch = { offlineSession: { ...SESSION, route: 'beforeYouGo' } }
+    controller.props().beforeYouGo.onPlay()
+    next.patch = { offlineSession: null }
+    expect(() =>
+      (options.current as { onClaim: (c: { gameId: string; score: number }) => void }).onClaim({
+        gameId: 'sausage-catch',
+        score: 30,
+      }),
+    ).not.toThrow()
+    miniGame.close()
+    expect(controller.props().announcement).toBe(
+      'Your offer changed while the game was open. Sausage Catch closed and nothing was paid.',
+    )
+  })
+})
+
+describe('a start while a game is already open', () => {
+  it('asks for nothing and says to finish the open game, so the host never opens on another route’s session', () => {
+    const { controller, dispatch, miniGame } = setup({ welcomeBack: offer(), offlineSession: SESSION })
+    controller.props().welcomeBack!.onPlay()
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(miniGame.open).not.toHaveBeenCalled()
+    expect(controller.props().announcement).toBe('Finish the game that is open first.')
+  })
+})
+
+describe('the figures the shell quotes come from the shipped config (review: the main.ts wiring)', () => {
+  it('quotes what the shipped core pays at the top band, for both offers', () => {
+    const core = createCore(config)
+    const top = config.minigames[0]!.bands.at(-1)!
+    const figures = offerFigures(config.balance, config.minigames, 'sausage-catch')
+    expect(figures.topFraction).toBe(top.bandFraction)
+    const earning = { ...core.initialState(1), owned: { 'bun-tray': 30 } }
+    const back = core.settleOffline(earning, 3600).state
+    // What the core really pays for a perfect score is what "up to" says.
+    const paid = claimThrough(core, back, 'welcomeBack', top.id).state.welcomeBack!.bonus!
+    const snapshot = { state: back, derived: {} } as unknown as Snapshot
+    const controller = createOfflineOffersController({
+      store: { getSnapshot: () => snapshot, subscribe: () => () => {} },
+      dispatch: () => {},
+      redraw: () => {},
+      focusRegion: () => {},
+      ...figures,
+      miniGame: { isOpen: () => false, open: () => {}, close: () => {}, onOpenChange: () => () => {} },
+      game: ENTRY,
+      formatCash: (cash) => format(cash, { numberFormat: 'scientific' }),
+      bandOf: (gameId, score) => core.bands.resolveBand(gameId, score),
+    })
+    const offers = controller.props()
+    expect(offers.welcomeBack!.text).toContain(`claim up to ${format(paid, { numberFormat: 'scientific' })} more.`)
+    // The boost line: what the shipped balance gives at the top band (0.8 of 0.25 on 0.5, and 0.8 of 4 h on 8 h).
+    const boosted = claimThrough(core, core.initialState(1), 'beforeYouGo', top.id).state
+    const d = core.derive(boosted, core.context())
+    expect(offers.beforeYouGo.text).toContain(
+      `At best you earn ${Number((d.offlineRate * 100).toFixed(2))}% of your income for up to ${Number((d.offlineCapSeconds / 3600).toFixed(2))} hours, instead of 50% for 8 hours.`,
+    )
+  })
+})
+
 describe('the before-you-go offer (Story 9.6, AC 2)', () => {
   it('is always on offer when no boost waits, with the best it can earn against the plain rate', () => {
     const { controller } = setup({ welcomeBack: null })
     expect(controller.props().beforeYouGo).toMatchObject({
-      text: 'Before you go: play Sausage Catch to lift what you earn while you are away, by your score. At best you earn 70% of your income for up to 11.2 hours, instead of 50% for 8.',
+      text: 'Before you go: play Sausage Catch to lift what you earn while you are away, by your score. At best you earn 70% of your income for up to 11.2 hours, instead of 50% for 8 hours.',
       label: 'Play Sausage Catch for a before-you-go boost',
       canPlay: true,
     })

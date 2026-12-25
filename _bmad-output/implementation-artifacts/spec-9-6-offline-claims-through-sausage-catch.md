@@ -3,7 +3,7 @@ title: 'Story 9.6: Offline claims through Sausage Catch'
 type: 'feature'
 created: '2026-12-25'
 baseline_commit: '8915a74714491a7e1af431d1dc36c26879f969e0'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []

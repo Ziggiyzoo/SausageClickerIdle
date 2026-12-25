@@ -14,7 +14,7 @@ import { deepFreeze } from '../state/freeze.ts'
 const GAME = 'sausage-catch'
 const config = tinyConfig()
 const core = createCore(config)
-const { MINIGAME_COOLDOWN, MINIGAME_REWARD_CAP } = config.balance
+const { MINIGAME_COOLDOWN, MINIGAME_REWARD_CAP, WELCOME_BACK_MIN_SECONDS } = config.balance
 const bands = config.minigames[0]!.bands
 
 const playing = (patch: Partial<GameState> = {}): GameState => {
@@ -356,10 +356,23 @@ describe('one session at a time across the three routes (Story 9.6, deferred ent
 })
 
 describe('what a session survives, and what ends it (Story 9.6)', () => {
-  it('is cleared by a settle, because the offer it was for is replaced and the player was away', () => {
+  it('is cleared by a settle that replaces the welcome-back offer it was opened for', () => {
     const open = opened(returned())
     const away = core.settleOffline(open, 3600)
+    expect(away.state.welcomeBack).not.toBe(open.welcomeBack)
     expect(away.state.offlineSession).toBeNull()
+  })
+
+  it('is kept by a settle that is too short to make an offer, and that leaves the old one in place', () => {
+    const open = opened(returned())
+    const away = core.settleOffline(open, WELCOME_BACK_MIN_SECONDS - 1)
+    expect(away.state.welcomeBack).toBe(open.welcomeBack)
+    expect(away.state.offlineSession).toEqual(open.offlineSession)
+  })
+
+  it('keeps a boost session through any settle: nothing the boost needs is replaced', () => {
+    const open = opened(playing(), startBoost)
+    expect(core.settleOffline(open, 3600).state.offlineSession).toEqual(open.offlineSession)
   })
 
   it('is kept by a settle that moved nothing (no time away)', () => {
