@@ -3,7 +3,7 @@ title: 'Story 9.4: Sausage Catch'
 type: 'feature'
 created: '2026-12-25'
 baseline_commit: '71f74786f59fb7fb9514db43aa2841695e9df3cc'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
