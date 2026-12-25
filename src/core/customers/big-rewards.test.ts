@@ -307,6 +307,41 @@ describe('opening the session (Story 9.5, AC 4; OD6)', () => {
   })
 })
 
+describe('the edges of the start, the claim and the draw (Story 9.5, review finding 10)', () => {
+  const core = make('food-critic')
+
+  it('starts and claims at the very instant the cooldown ends, and not a moment before', () => {
+    const s = visited(core)
+    expect(s.time).toBeGreaterThan(0)
+    expect(core.applyResult(deepFreeze({ ...s, minigameReadyAt: s.time }), start).result).toBe('ok')
+    expect(core.applyResult(deepFreeze({ ...s, minigameReadyAt: s.time + 1e-6 }), start).result).toBe('cooldown')
+    const open = playing(core, s)
+    expect(core.applyResult(deepFreeze({ ...open, minigameReadyAt: open.time }), claim(1e6)).result).toBe('ok')
+    expect(core.applyResult(deepFreeze({ ...open, minigameReadyAt: open.time + 1e-6 }), claim(1e6)).result).toBe(
+      'cooldown',
+    )
+  })
+
+  it('refuses a live generator that has moved on from the state it was handed with', () => {
+    const s = visited(core)
+    const live = restoreRng(s.rng)
+    live.stream('minigame').next()
+    expect(() => core.applyResult(s, start, live)).toThrow(/rng does not match/)
+  })
+
+  it('ignores a stray leaving while a session is open: the customer at the game table is never cleared by it', () => {
+    const open = playing(core)
+    const leavesAt = open.customer!.leavesAt
+    const stray = deepFreeze({
+      ...open,
+      boundaries: [...open.boundaries, { at: leavesAt, kind: 'customerLeave' }].sort((a, b) => a.at - b.at),
+    })
+    const out = core.step(stray, leavesAt - stray.time + 5, restoreRng(stray.rng))
+    expect(out.time).toBeGreaterThan(leavesAt)
+    expect(out.customer?.session).toEqual(open.customer!.session)
+  })
+})
+
 describe('closing the session (Story 9.5, AC 4; OD6)', () => {
   const core = make('bulk-order')
 
