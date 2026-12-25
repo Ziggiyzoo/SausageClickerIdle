@@ -75,24 +75,25 @@ context: []
 
 ## Implementation Notes
 
-Built 2026-12-25 on `agent/story/9-3-mini-game-interface-host-and-registry`, **stacked on PR #98 (Story 9.2, unmerged)** from `agent/story/9-2-free-customer-rewards` at `a3ed7b4`. Red `test:` commit `e803748`, then the feature commits.
+Built 2026-12-25 on `agent/story/9-3-mini-game-interface-host-and-registry`, built from `agent/story/9-2-free-customer-rewards` at `a3ed7b4` while PR #98 (Story 9.2) was unmerged; #98 has since merged, and this branch carries a merge of `main`. Red `test:` commit `e803748`, then the feature commits.
 
 - **Schema decision (OD5):** `SCHEMA_VERSION` stays 4. A session is shell memory and never saved; the core gains no state and no action; the only new data is the config's `unlock` per game (config, not payload). The config hash changes, so `tests/fixtures/reports/phase1.json` was regenerated: only the 20 `configHash` lines moved (every profile and seed; no number, stage, target or verdict changed, the harness never plays a mini-game). `src/core/config/config.test.ts` re-pins the tiny config hash (`70232e24c9fbe353` to `52bf555913e75739`). No migration step, no fixture.
 - **Unlock rule (OD7):** `unlock: { kind: 'start' } | { kind: 'dimension', dimension >= 2 }` on each `minigames` entry (schema, `src/data/minigames.ts`, the tiny fixture). The `dimension` kind is the GDD's Order Memory ("Unlocked at dimension 2"); it has no player dimension to read before Phase 2, so `registry.unlocked({ dimension })` takes the dimension as a parameter and callers pass 1. Owner to confirm the shape.
 - **No fake game in the release registry (the architecture is silent, so the simplest reading):** `GAMES` is empty until 9.4. The test game (`fixture.testing.ts`) drives the unit tests, and the debug build's "Mini-game host check" (a section of its own in `src/debug/`, so the debug panel's tab order and button names are untouched) opens it in `none` and `claim` modes for the e2e tests. `__SC_TEST_GAME__` is a third marker in `scripts/check-release-bundle.mjs`; the e2e bundle contains it (checked), the production build does not.
 - **The registry asserts what it is given against the config, not the reverse** (a config game with no implementation is allowed until 9.4); a deferred-work entry for 9.4 asks for the reverse assertion once Sausage Catch is registered.
-- **Host decisions (not in architecture 11):** a game is stepped in slices of at most 50 ms (`MAX_STEP_MS`), so a slow frame cannot skip a game over a catcher and the result does not depend on the frame rate; inputs go with the first slice; at most 64 valid inputs per `advance`; a bad `dtMs` throws, a bad input is dropped; the reported score is finite and at least 0; the seed is an integer in [0, 2^32) and the caller supplies it (drawing from the `minigame` stream is a saved-state change, so it belongs to Story 9.5; deferred-work). All owner-to-confirm.
+- **Host decisions (not in architecture 11):** the host is fixed-step: a game is stepped in whole slices of 50 ms (`MAX_STEP_MS`), the remainder carried to the next `advance` (only the last slice before the limit is shorter), so a slow frame cannot skip a game over a catcher and the same input script gives the same result at any frame rate; an input waits for the next slice that runs, and at most 64 valid inputs wait; a bad `dtMs` throws, a bad input is dropped; the reported score is finite and at least 0; the seed is an integer in [0, 2^32) and the caller supplies it (drawing from the `minigame` stream is a saved-state change, so it belongs to Story 9.5; deferred-work). All owner-to-confirm.
 - **Pause:** `onHidden` and window `blur` pause; the time played up to the pause is counted; a hidden page at open starts paused; the page coming back does not resume by itself. The lifecycle port has no blur event, and the port was left alone: `main.ts` supplies `onBlur` from `window`.
 - **Keyboard (WCAG 2.1.4):** arrows, Space, Enter and Escape always work; A, D, W, S and the digits follow the "Keyboard shortcuts" setting, so a game is completable with it off. Owner to confirm that reading of D20.
 - **On-screen buttons:** Left, Right and Action only (`MiniGame` declares no controls); see the deferred-work entry for Phase 3.
 - **What 9.5 needs (OD6), exposed and not built:** `controller.isOpen()` and `onOpenChange`. "Open" means from `open()` until `close()`, so a finished session awaiting its claim is still open; Move on or a dismiss while a session is open is Story 9.5's to decide (deferred-work).
 - **Test changes to existing tests, and why:** `config.test.ts` re-pins the tiny hash (above); `customers.test.ts` gains one test; `tests/make/release-bundle.test.ts` runs its marker case for the third marker. No target, tolerance, property or e2e assertion was loosened; the debug panel's own e2e tests pass unchanged.
-- **Deferred entries:** the three owned by 9.3 are resolved (`resolved:` lines in `deferred-work.md`); five new entries (seed, OD6 and Move on with a session, the 9.4 registration assertion and view, the Phase 3 buttons, the per-frame redraw for epic 10).
-- **Vacuous criteria:** none known. "Any registered game" in the keyboard-only AC is exercised for the test game only, because no real game is registered; the test loops over `GAMES` too, so Sausage Catch is held to it the day it is registered.
+- **Deferred entries:** the three owned by 9.3 are resolved (`resolved:` lines in `deferred-work.md`); nine new entries from the build (seed, OD6 and Move on with a session, the 9.4 registration assertion and view, the Phase 3 buttons, the per-frame redraw for epic 10, key repeat, on-demand pause, the live region, the scaled-limit bound) and four from the independent review (button focus, `select` without shortcuts, `stopPropagation`, `returnFocus`).
+- **Vacuous criteria:** the "any registered game" parts of AC1, AC2 and AC7 are exercised for the test game only, because no real game is registered; the `GAMES` loops in `registry.test.ts` and `keyboard-run.test.ts` are vacuous until Story 9.4 registers Sausage Catch (a deferred-work entry owned by 9.4 re-checks them). AC7 for the test game also rests on the debug build's "Mini-game host check", which the e2e suite drives.
 
 ## Spec Change Log
 
-- 2026-12-25 (build review): the frozen Boundaries say a game is stepped in 50 ms slices "so the result does not depend on the frame rate". Built and tested as: elapsed time is frame-rate independent; a frame's inputs go with its first slice, so input timing is not (a 120 ms frame and four 30 ms frames place one press at different game times). The frozen sentence is left as written and the architecture 11 note and the `host.ts` comment say the narrower thing.
+- 2026-12-25 (build review, superseded): the build first read the frozen sentence "so the result does not depend on the frame rate" narrowly (elapsed time only, because each `advance` restarted its slices and gave its inputs to the first one).
+- 2026-12-25 (independent review, orchestrator guidance): the frozen sentence stands as written and Story 9.4's criterion (the same seed and input script give the same score) needs it, so the host was made fixed-step instead: it carries the sub-50 ms remainder across `advance` calls and applies an input to the next slice that runs. A test runs one press in a 120 ms frame and in four 30 ms frames and gets the same result. The architecture 11 note says the same. No frozen text changed.
 
 ## Review Triage Log
 
@@ -104,7 +105,7 @@ Built 2026-12-25 on `agent/story/9-3-mini-game-interface-host-and-registry`, **s
 | 2 | Verification Gap | The Result group's focus is not asserted; the Keyboard-shortcuts setting is not checked end to end | medium | patch: e2e asserts the result is focused, and a new e2e test seeds the setting off |
 | 3 | Blind Hunter | A game finished at `start()` is opened as playing (wrong announcement, focus on a missing play area) | medium | patch: `open` shows it as finished; test |
 | 4 | Blind Hunter, Edge Case Hunter | The keyboard-run test passes with no input reaching the game (the limit finishes it) | medium | patch: the test game must end by itself (`finishedBy: 'game'`) from keys alone; the loop over `GAMES` stays vacuous until 9.4 (stated) |
-| 5 | Blind Hunter, Edge Case Hunter | "Frame-rate independent result" is overstated: inputs go with each advance's first slice | medium | patch: comment, architecture note and Spec Change Log say elapsed time only; the frozen sentence is not edited |
+| 5 | Blind Hunter, Edge Case Hunter | "Frame-rate independent result" is overstated: inputs go with each advance's first slice | medium | patch (superseded by the independent review's finding 18: the host is now fixed-step and the frozen sentence holds) |
 | 6 | Verification Gap, Blind Hunter | The cannot-pay scan covers only `src/minigames` | medium | patch: also scans the controller and `MiniGameHost.tsx` (and no `runtime` import) |
 | 7 | Blind Hunter, Edge Case Hunter | The second `mount` leaves the old controller's session, frames and listeners running | medium | patch: `dispose()`, called before a new mount and on hot reload; test |
 | 8 | Edge Case Hunter | A game that throws in a frame leaves a session that looks alive and never moves | medium | patch: close, then rethrow; test |
@@ -127,6 +128,36 @@ Built 2026-12-25 on `agent/story/9-3-mini-game-interface-host-and-registry`, **s
 | 25 | Edge Case Hunter | `select` index has no upper bound; registry accepts no null game; `idle` maps to `playing` in props | low | dismissed: typed callers, a game guards its own indexes, and `open` always starts the session |
 | 26 | Blind Hunter | The AC-to-test table is not in the spec | low | dismissed: the criteria table is in the PR, as for 9.2 |
 | 27 | Blind Hunter | The e2e pause test uses `waitForTimeout(3500)` | low | dismissed: it must outlast the 3 s limit to prove a running session would have ended |
+
+**Independent `bmad-code-review` pass, 2026-12-25 (PR #99).** Layers that ran, as independent subagents (Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor. Acceptance Auditor verdict: PASS WITH FINDINGS (every criterion maps to a named test; the "any registered game" parts of AC1, AC2 and AC7 are vacuous until Story 9.4). Verification Gap ran 20 mutants: 18 killed, 1 equivalent, 1 survivor (finding 8). The golden report moved only in 20 `configHash` lines; no UK spellings, no loosened check; `SCHEMA_VERSION` 4 stated.
+
+| # | Finding | Severity | Disposition |
+|---|---------|----------|-------------|
+| 1 | The lint ban on DOM, clock and `Math.random` covers `src/core/**` only; the minigames scans are non-recursive | medium | patch: eslint block for `src/minigames/**` (not tests or `*.testing.ts`); both scans in `host.test.ts` recurse |
+| 2 | Nothing ties `TEST_GAME_MARKER` to the release-bundle `MARKERS` | medium | patch: `tests/make/release-bundle.test.ts` asserts the marker is listed and carried by `tapGame.init` |
+| 3 | `open` notifies before it schedules, so a throwing or closing listener leaves a dead session | medium | patch: notify last; a throwing listener closes the session and rethrows; two tests |
+| 4 | `pause` runs `pump` outside the close-and-rethrow guard | low | patch: one `guardedPump` for the frame and the pause; test |
+| 5 | A claim handler's `finally { close() }` closes a session the handler opened | low | patch: close only if still the same session; test |
+| 6 | A NaN clock reading reaches the host and throws | low | patch: a non-finite gap counts as no time; comment fixed; test |
+| 7 | No test for `advance(0, inputs)` | low | patch: host test and controller test (a press then a frame with no clock movement) |
+| 8 | Mutant `elapsed + slice` survived | low | patch: fractional-frame test added; the mutant is equivalent (whole 50 ms slices keep `elapsed` exact, so the expression is exact), so the code was simplified to `elapsed += slice` and the new mutations of it are killed |
+| 9 | The keyboard-run test is satisfied by the limit and calls plain objects "real key events" | low | patch: header fixed, tautological bounds dropped, `finishedBy: 'game'` asserted for the test game (a timed game may legitimately end at its limit, so not for every game) |
+| 10 | Weak controller tests (second hide, no-session hide, dispose) | low | patch: assert frames, redraw, focus and elapsed unchanged; `props()` null and `isOpen()` false; hide and blur after dispose leave a new session playing |
+| 11 | e2e: the `cash >=` check cannot detect payment, the reload test compares unchanged fields, a limit title overpromises, the Relaxed bound is loose | low | patch: cash check deleted; reload test keeps only the missing-session assertion (a fresh load leaves the other fields unchanged); title fixed; Relaxed bound is 5 to 6 s |
+| 12 | The Move on test is a key-name regex that never runs Move on | low | patch: renamed as a key-name check; new test runs Move on with a non-zero `minigameReadyAt` |
+| 13 | Only `dimension: 1` is pinned in the schema test | low | patch: 2.5, Infinity and `'2'` added; 2.5 added to the registry test |
+| 14 | Bookkeeping in the spec and deferred-work | low | patch: stacking note, entry counts, vacuous criteria, `event.repeat` source, spec-7-6 entry, 9.4 entry, this log |
+| 15 | Restating comments | low | patch: trimmed in the ten places named |
+| 16 | `FOCUS_SELECTORS` are page-global | low | patch: scoped under `section[aria-label="Mini-game"]` |
+| 17 | `open` takes `{ game, name }`, bypassing the registry's cap | low | patch: typed as `RegistryEntry` |
+| 18 | The frozen frame-rate sentence versus the host (inputs go with each advance's first slice) | medium | patch (orchestrator guidance: not an owner question): the host is fixed-step; test of one press in one 120 ms frame and four 30 ms frames; architecture note and Spec Change Log updated |
+| 19 | On-screen buttons keep focus after a click | low | deferred (story 9.4) |
+| 20 | `select` is reachable only through the gated digits | low | deferred (phase 3); the `GameInput` comment corrected now |
+| 21 | `onKeyDown` does not stop propagation | low | deferred (epic 10) |
+| 22 | `OpenOptions.returnFocus` is optional | low | deferred (story 9.5); a comment records it now |
+| D1 | `keys.ts` handles an undefined key; `props()` runs `score()` in the render guard; a session opens unfocused; queue and host both cap at 64; unused `gameId` and `gameState` props; the `host.ts` early-return mutant | n/a | dismissed by the reviewer (equivalent or intended; the unused props are for Story 9.4's view) |
+
+Questions from the review: (1) amend the sentence or make the host fixed-step: fixed-step, per finding 18. (2) digits and WASD gated by the setting: owner-to-confirm in PR #99, recommended keep. (3) the `unlock` shape: owner-to-confirm, recommended keep. (4) the debug host check counts for AC7: resolved, met for the test game now and owned by Story 9.4 for real games. (5) automation showing `__SC_TEST_GAME__` in the debug bundle: resolved, `tests/e2e/minigames.spec.ts` opens the test game from the debug build's host check, so it is present there, and `tests/make/release-bundle.test.ts` and `npm run check:release-bundle` show it absent from the release.
 
 ## Verification
 
