@@ -21,7 +21,7 @@ context: []
 
 **Always:**
 - Config (balance.ts, schema, fixture, data test): `CUSTOMER_CRITIC_FREE_MULTIPLIER` 2 (above 1), `CUSTOMER_CRITIC_FREE_SECONDS` 30, `CUSTOMER_BULK_FREE_SECONDS` 60 (OD1, the GDD's "Customers" table).
-- Food critic: `customerBoost = { multiplier, endsAt: time + seconds }` pays no currency. It multiplies `incomePerSecond` (so the rival's share rises with it, as a "yours" event moves it) and is NOT in `incomeBeforeEvents`, so the income curve, offline pricing and dividends never see it. A second critic while one runs replaces it (refreshed, never stacked; owner to confirm). The end boundary, Move on and a settle clear it; a stray end does nothing.
+- Food critic: `customerBoost = { multiplier, endsAt: time + seconds }` pays no currency. It multiplies `incomePerSecond` but market share ignores it (it reads `Derived.incomeBeforeBoost`; owner decision OD13, see the Spec Change Log) and it is NOT in `incomeBeforeEvents`, so the income curve, offline pricing and dividends never see it. A second critic while one runs replaces it (refreshed, never stacked; owner to confirm). The end boundary, Move on and a settle clear it; a stray end does nothing.
 - Bulk order: Cash and `cashEarned` rise by `incomePerSecond x CUSTOMER_BULK_FREE_SECONDS` (current income, as epics.md says; including a running event or boost; owner to confirm).
 - One transaction: the customer and its leave boundary go, `customersServed` rises by 1, `revision` bumps (a critic's boost changes derived income), the win check runs, then the achievements (`after`). A Regular Custom unlock at 25 served is reachable through this action.
 - Nothing permanent is paid: `shares`, `sharesEarned`, `dimensionScope`, `franchiseLevels`, `dividendLevels` and `achievements` (apart from an unlock the counter earns) are unchanged. Expiry and dismissal pay nothing and move no counter.
@@ -43,7 +43,7 @@ context: []
 | Replace | second critic during a boost | one boost, new end time | N/A |
 | None | no customer | `noCustomer`, same state | N/A |
 | Move on / settle | boost running | boost and its boundary cleared | N/A |
-| Win | the boost's income lifts share past the threshold | win recorded on the serve's state | N/A |
+| Win | a state already past the threshold with no win recorded (the boost never lifts share, OD13) | win recorded on the serve's state | N/A |
 | Regular Custom | 24 served, one more | achievement unlocks in the same action | N/A |
 
 </frozen-after-approval>
@@ -76,20 +76,21 @@ context: []
 
 ## Implementation Notes
 
-Built 2026-12-25 on `agent/story/9-2-free-customer-rewards`, stacked on PR #97 (Story 9.1, head `5d66f88`). Red `test:` commit `8d2b8e6`, then the feature commits.
+Built 2026-12-25 on `agent/story/9-2-free-customer-rewards`, based on `main` after PR #97 (Story 9.1) merged as `b960bf2`. Red `test:` commit `8d2b8e6`, then the feature commits.
 
-- **Schema decision (OD5):** `SCHEMA_VERSION` stays 4. `customerBoost` and `customerBoostEnd` are never saved (`SavedState` omits the field, the reader skips the boundary kind through `UNSAVED_BOUNDARY_KINDS`, `decode` sets `null`), `customersServed` was already saved, and no saved value's range changes. The new keys are config, not payload. The rival step retune changes no saved value's validity (no saved value is bounded by the rival curve). A reload within 30 s of a critic loses the rest of its boost, as it loses a running event; GDD D16 clears timed boosts at Move on. No fixture or migration. Owner to confirm.
-- **Market share ignores the boost (deviation from the frozen Approach, owner to confirm).** The frozen text says the boost raises share "as a yours event moves it". It was built that way first (`incomePerSecond` read by share), and measured: each location's win then fired inside a critic's window, `active` region 1 fell from 3,632 to 3,646 s to 2,070 to 2,684 s, and rival events cost `active` 0.0 to 0.4% of region time on most seeds and 13 to 22% on others, so the owner band of 0.5 to 1.5% (D29, fixed by OD2) could not be met at any retune tried (`RIVAL_LOCATION_STEP` 2.0 to 2.75, `RIVAL_GROWTH`, `RIVAL_LIMIT_RATIO`, `RIVAL_REGION_BASE`, growth scales). A win is permanent and the GDD says customers never pay anything permanent, so share reads `Derived.incomeBeforeBoost` (income with events, without the boost). The win check still runs on the serve's state (a state already past the threshold is won there; tested). Alternative if the owner wants boosts to win: drop `incomeBeforeBoost` from `rival.share`, and the cost band and `active` bounds need a new retune (numbers in decision-log D30).
-- **Retune (OD2):** `RIVAL_LOCATION_STEP` 2 to 2.11 (one value; GDD constant, the tiny test config already uses 2.5). With the free rewards and no retune `active` completes region 1 in 3,456 to 3,505 s (inside the tolerance bound of 3,240 s, under the nominal 3,600 s) and events cost 1.1 to 2.0% on seeds 2 and 3. At 2.11: 3,841 to 3,874 s and costs 0.81, 1.08, 0.70, 0.57 and 1.09%. The cost band is sensitive: 2.10 gives seed 5 0.40% and 2.12 seed 1 1.72%. `active` first location win is 393 to 403 s (405 to 407 before).
-- **Bulk order reads `incomePerSecond`** (current income, a running event or boost included), as epics.md says "current income". `incomeBeforeEvents` is the alternative. Owner to confirm.
-- **A second critic replaces a running boost** (refreshes its end, no stacking). Owner to confirm.
+- **Schema decision (OD5):** `SCHEMA_VERSION` stays 4. `customerBoost` and `customerBoostEnd` are never saved (`SavedState` omits the field, the reader skips the boundary kind through `UNSAVED_BOUNDARY_KINDS`, `decode` sets `null`), `customersServed` was already saved, and no saved value's range changes. The new keys are config, not payload. The rival step retune changes no saved value's validity (no saved value is bounded by the rival curve). A reload within 30 s of a critic loses the rest of its boost, as it loses a running event; GDD D16 clears timed boosts at Move on and the settle clears them as it clears events (architecture, settle step 5). No fixture or migration. Resolved from the documents.
+- **Market share ignores the boost (a deviation from the original frozen Approach, settled by owner decision OD13 on 2026-12-25).** The original text said the boost raises share "as a yours event moves it". It was built that way first (`incomePerSecond` read by share), and measured: each location's win then fired inside a critic's window, `active` region 1 fell from 3,632 to 3,646 s to 2,070 to 2,684 s, and rival events cost `active` 0.0 to 0.4% of region time on most seeds and 13 to 22% on others, so the owner band of 0.5 to 1.5% (D29, fixed by OD2) could not be met at any retune tried (`RIVAL_LOCATION_STEP` 2.0 to 2.75, `RIVAL_GROWTH`, `RIVAL_LIMIT_RATIO`, `RIVAL_REGION_BASE`, growth scales). A win is permanent and the GDD says customers never pay anything permanent, so share reads `Derived.incomeBeforeBoost` (income with events, without the boost). The win check still runs on the serve's state (a state already past the threshold is won there; tested).
+- **Retune (OD2; accepted by the owner, OD14, 2026-12-25):** `RIVAL_LOCATION_STEP` 2 to 2.11 (one value; GDD constant, the tiny test config already uses 2.5). With the free rewards and no retune `active` completes region 1 in 3,456 to 3,505 s (inside the tolerance bound of 3,240 s, under the nominal 3,600 s) and events cost 1.1 to 2.0% on seeds 2 and 3. At 2.11: 3,841 to 3,874 s and costs 0.81, 1.08, 0.70, 0.57 and 1.09%. The cost band is sensitive: 2.10 gives seed 5 0.40% and 2.12 seed 1 1.72%. `active` first location win is 393 to 403 s (405 to 407 before). The `activeHeld` shift (region 1 3,539 to 3,553 s -> 4,525 to 4,599 s) is the retune's, not the customers': on seed 1 a step of 2 with customers gives 3,957 s, 2.11 with customers 4,638 s and 2.11 without customers 4,716 s. `activeHeld` location 4 used to be won on arrival (duration 0, peak share 0.9503) and now takes about 1,068 s, the largest stage change; it loses Cod Almighty on all five seeds (still unlocked on every `idle` seed). Recommended and pending the owner: accept.
+- **Bulk order reads `incomePerSecond`** (current income, a running event or boost included), as epics.md says "current income" (the displayed income). Resolved from epics.md; no owner question.
+- **A second critic replaces a running boost** (refreshes its end, no stacking). Owner to confirm (recommended: keep).
 - **Test changes to existing tests, and why:** `scenario.test.ts` sets `CUSTOMER_INTERVAL` 1e12 in the three-location mini-config (as it has no achievements) because the free rewards moved its region time across a bound; `report.test.ts`'s never-unlocked achievement now waits on an event count nobody reaches (it was customers served, which the bot now raises); `run.test.ts` allows 1e-9 s of float slack in the dividend-stage start comparison (it failed by one ulp); `config.test.ts` re-pins the tiny config hash (three new keys); `derive.test.ts` lists `customerBoost` in the memo key; `tests/e2e/customers.spec.ts` tabs through the new Take button; `customers.test.ts` (9.1) says the bot never dismisses.
 - **Deferred entries:** the four owned by 9.2 are resolved or re-owned and Open Late re-owned `unassigned` (not simple; reason in the entry). See `deferred-work.md` (Story 9.2 dated lines).
 - **Vacuous harness criteria:** none new. Regular Custom is reached by the harness on `activeHeld` seed 4 (25 served) and not by the others; `src/sim/free-customers.test.ts` serves 25 through the action.
 
 ## Spec Change Log
 
-- 2026-12-25 (build): the frozen Approach and Boundaries say the Food critic's boost raises market share. Built so share ignores it (see Implementation Notes); the frozen text is unchanged, the owner is to confirm.
+- 2026-12-25 (build): the frozen Approach and Boundaries said the Food critic's boost raises market share. Built so share ignores it (see Implementation Notes).
+- 2026-12-25 (owner decision OD13, resolved by the owner): market share ignores the Food critic's boost; the boost raises Cash income only, and every later customer or mini-game reward keeps this (a reward never feeds market share directly). The frozen Boundaries line and the matrix Win row above are reworded to match; recorded in GDD D30. Also OD14: `RIVAL_LOCATION_STEP` 2.11 accepted for this story; Story 9.5 re-checks the events-cost margin (deferred-work entry, owner: story 9.5).
 
 ## Review Triage Log
 
@@ -115,12 +116,35 @@ Built 2026-12-25 on `agent/story/9-2-free-customer-rewards`, stacked on PR #97 (
 | 16 | Edge Case Hunter | A retune of the rival step needs a schema decision | low | rejected: no saved value's validity depends on the rival curve; the decision is in Implementation Notes |
 | 17 | Edge Case Hunter, Blind Hunter | Bulk order path does not bump the revision | low | rejected: income is unchanged; Cash is not in derive's key |
 | 18 | Edge Case Hunter | `CUSTOMER_CRITIC_FREE_SECONDS` near `Number.MAX_VALUE` overflows `endsAt` | low | rejected: configuration is validated at boot and no other duration has an upper bound |
-| 19 | Verification Gap | The `endsAt > time` guard in `customerBoostEnd` is untested | low | deferred (owner unassigned): unreachable by design |
+| 19 | Verification Gap | The `endsAt > time` guard in `customerBoostEnd` is untested | low | deferred (owner unassigned): unreachable by design; closed by the independent review's patch 4 |
 | 20 | Blind Hunter | `epic-9-context.md` outside the Code Map; `deferred-work.md` keys duplicated and `unassigned` for the hoist | low | rejected: every epic has a context file, the template for closed entries has `resolved:` and `note:` lines, and `unassigned` is an allowed owner |
 | 21 | Blind Hunter | The e2e serve test covers one type per run | low | deferred (owner unassigned) |
 | 22 | Blind Hunter | GDD table value `2.11 (was 2 ...)` mixes history into the table | low | rejected: the GDD's own constants table keeps "was" notes (EVENT_INTERVAL, Franchise costs) |
 
-Independent review (bmad-code-review): pending (the review step after this build).
+**Independent review (bmad-code-review), 2026-12-25.** Layers that ran, as independent subagents (Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor. Auditor verdict: PASS WITH FINDINGS (all five criteria map to tests; `SCHEMA_VERSION` 4 correct; retune within OD2; share-ignores-boost needed an owner ruling). Verification Gap ran 18 mutants; survivors were the `endsAt > time` stray-end guard, `customerLeave` also clearing the boost, and `customerBoostEnd` also clearing the active event (all three now killed, see patches 4 and 5). No UK spellings found in code.
+
+| # | Layer | Finding | Verdict | Disposition |
+|---|-------|---------|---------|-------------|
+| 1 | Acceptance Auditor, Blind Hunter | Share reads `incomeBeforeBoost`, contrary to the frozen Approach, Boundaries and Win row | medium | resolved by owner decision OD13: kept; frozen wording and GDD D30 updated |
+| 2 | Acceptance Auditor | `activeHeld` shift is the retune's, not the customers'; Cod Almighty lost on all five seeds; location 1.4 no longer won on arrival | medium | patch: Implementation Notes and testing.md state it |
+| 3 | Blind Hunter | `driver.ts` comment claims the boost is in force for the following clicks; false (click value ignores the boost) | medium | patch: comment replaced with the true reason |
+| 4 | Verification Gap | `endsAt > time` guard and "boost end changes only the boost" untested (two mutants survived) | medium | patch: comment reworded as defence for crafted or loaded states; test added; both mutants fail |
+| 5 | Verification Gap | Expiry test starts with no boost, so "boost unchanged" is vacuous | medium | patch: test serves a critic, then lets a second customer leave; the mutant fails |
+| 6 | Acceptance Auditor | Win-on-serve test is on a hand-built state and asserts no revision | medium | patch: labelled defensive, revision asserted; a bump mutant fails |
+| 7 | Verification Gap | Duration test has a plus or minus 2 s window | low | patch: `toBeCloseTo` the exact figure; a longer-boost mutant fails |
+| 8 | Verification Gap | Countered-event test never asserts the click countered | low | patch: asserts no active event and `eventsCountered` plus 1; a mutant fails |
+| 9 | All four | Restating or history comments in `Customer.tsx`, `derive.test.ts`, `customers.spec.ts`, `schema.ts`, `profiles.ts`, `free-customers.test.ts`, `customers.test.ts`, `types.ts` | low | patch: removed or reworded |
+| 10 | Acceptance Auditor | Docs drift: testing.md dividend range, "stacked on PR #97", deferred-work "22 to 25" and the hoist entry | low | patch: corrected (dividend about 0.12, 0.119 to 0.122) |
+| 11 | Edge Case Hunter | After a long catch-up a different customer may be served under the old type's wording | low | defer (unassigned) |
+| 12 | Edge Case Hunter | Bulk order served at zero income is consumed, counted and announced as Cash added | low | defer (owner decision; already deferred by the build) |
+| 13 | Blind Hunter | `recorder.sample` income includes a running boost | low | defer (unassigned) |
+| 14 | Verification Gap | No test that offline Cash is equal with and without a running boost | low | defer (unassigned) |
+| 15 | Edge Case Hunter | Driver serves only at step-part end; a jump of at least the stay would expire customers silently | low | defer (unassigned) |
+| 16 | Blind Hunter | 1e-9 s slack, `CUSTOMER_INTERVAL` 1e12 and the `eventsCountered` swap look like weakened checks | low | dismissed: setup and float-order changes with stated reasons; no target, tolerance or property changed (stays on the owner-confirm list) |
+| 17 | Verification Gap | e2e covers one customer type per run; `mixed` and `longAbsence` checked only as a flag | low | defer (unassigned; existing entry extended) |
+| 18 | Acceptance Auditor | Take is shown only after the offer is opened: tight inside the 15 s stay (WCAG 2.2.1) | low | defer (epic 10) |
+
+Owner questions raised by the review: Q1 (share) and Q3 (2.11 knife-edge) decided by OD13 and OD14; Q2 (Bulk reads displayed income), Q6 (a settle clears the boost, as for events) and Q7 (`sim:nightly` ran) resolved from the documents; Q4 (`activeHeld` side effects) and Q5 (Take behind the open offer) are on the owner-to-confirm list in the PR comment; Q8 (Open Late `unassigned`) allowed by OD12.
 
 ## Verification
 

@@ -1427,7 +1427,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Epic 9 builds customers; Story 8.1's tests set the counter directly (the epics' Regular Custom criterion allows that).
   owner: story 9.2
   note: re-owned from story 9.1 (Story 9.1, 2026-12-25, OD12): 9.1 serves no customer (its customers pay nothing and are dismissed or expire), so no serve exists to count; Story 9.2's free reward is the first serve.
-  resolved: Story 9.2, 2026-12-25: `serveCustomer` raises `customersServed` by one in the same state change as the reward and the customer's removal (`serve` in `src/core/customers/customers.ts`), and `src/sim/free-customers.test.ts` ("Regular Custom through real serves") serves 22 to 25 through the action on the shipped config and sees Regular Custom unlock on the 25th, in the same action. `src/core/customers/rewards.test.ts` pins one increment per serve.
+  resolved: Story 9.2, 2026-12-25: `serveCustomer` raises `customersServed` by one in the same state change as the reward and the customer's removal (`serve` in `src/core/customers/customers.ts`), and `src/sim/free-customers.test.ts` ("Regular Custom through real serves") starts at 22 served, serves three through the action on the shipped config and sees Regular Custom unlock on the 25th, in the same action. `src/core/customers/rewards.test.ts` pins one increment per serve.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: `sim compare` (`src/sim/compare.ts`) shows no achievement row, so a change in unlocks between two reports is visible only in the Markdown and the JSON. Add an "achievements unlocked" row (tolerating a report without `stats.achievements`) when Story 8.2 makes the count non-zero.
   evidence: Story 8.1 added `stats.achievements` (report version 8) while the shipped list is empty, so a row would read 0 on both sides.
@@ -1471,8 +1471,8 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 8.1 independent review finding 17.
   owner: unassigned
   note: re-owned from story 9.1 (Story 9.1, 2026-12-25, OD12): 9.1 added `dismissCustomer` to `apply.ts` but did not touch the click path or any Cash-paying action; Story 9.2 adds the first customer payout there, so it takes the Cash-versus-`cashEarned` property (and the hoist if it touches the click path).
-  resolved: the property half, by Story 9.2 (2026-12-25): `src/core/customers/rewards.test.ts` ("moves Cash and Cash earned by the same amount") asserts the change in Cash equals the change in `cashEarned` for the serve and the click that follows it, over seeds and holdings. It covers those two actions, not every non-spend action.
-  note: the hoist half is re-owned (Story 9.2, 2026-12-25): the story added `serveCustomer` beside the click path in `apply.ts` and did not touch `clickTrain`, so the double `mul(clickValue, times.length)` stays for the next story that edits it.
+  note: the property half is done by Story 9.2 (2026-12-25; the entry stays open for the hoist and the other actions): `src/core/customers/rewards.test.ts` ("moves Cash and Cash earned by the same amount") asserts the change in Cash equals the change in `cashEarned` for the serve and the click that follows it, over seeds and holdings. It covers those two actions, not every non-spend action.
+  note: the hoist half is re-owned (Story 9.2, 2026-12-25): the story did edit `apply.ts` (the `serveCustomer` case) but left the click path untouched, so the double `mul(clickValue, times.length)` stays for the next story that edits it.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: Generated achievement ids are validated on load by construction: the saved `achievements` list holds hand-made ids only, because Story 8.4 stores only the counters and the count of unlocked thresholds per family and recomputes generated names and thresholds on load (its AC). The reader's refusal of an id the config does not list (`payload.ts`) therefore stands. Story 8.4 must not write generated ids into `achievements`.
   evidence: Story 8.1 independent review question 3, settled from the Story 8.4 acceptance criteria. A note, no code now.
@@ -1704,9 +1704,10 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 9.2 build review (Blind Hunter); the e2e probe exposes `boost`, the UI does not.
   owner: epic 10
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
-  summary: The `customerBoostEnd` handler's `endsAt > state.time` guard (a stray earlier end must not clear a refreshed boost) is untested: a refresh removes the old boundary, so no action reaches it. A direct-state test would pin dead code; add one only if a path that leaves an old end boundary behind is ever added.
-  evidence: Story 9.2 build review (Verification Gap, mutant survived), triaged as defensive and unreachable by design.
+  summary: The `customerBoostEnd` handler's `endsAt > state.time` guard (a stray earlier end must not clear a refreshed boost) was untested: a refresh removes the old boundary, so no action reaches it.
+  evidence: Story 9.2 build review (Verification Gap, mutant survived); independent review finding 4.
   owner: unassigned
+  resolved: Story 9.2, 2026-12-25: `rewards.test.ts` ("ignores an end that comes before a running boost ends, and a real end changes only the boost") builds the state directly; mutants that drop the guard or clear the active event on a boost end now fail.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
   summary: A Bulk order served while `incomePerSecond` is 0 (arrival at a new location with nothing owned) is consumed and counted as served with 0 Cash paid, and announced as Cash added. Decide whether the offer should say so, or the customer wait.
   evidence: Story 9.2 build review (Edge Case Hunter); the acceptance criterion says Cash rises by the seconds of current income, which is 0.
@@ -1714,9 +1715,30 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
   summary: `RIVAL_LOCATION_STEP` 2.11 puts all five seeds of the events-cost band (0.5 to 1.5%) inside it, but the band is sensitive to the second decimal (2.10 gives seed 5 0.40%, 2.12 gives seed 1 1.72%), so a later balance-affecting story (9.5, 9.6) will need to re-check it and may need to move the step again. If the owner wants a sturdier setting, widen what moves the cost (for example `EVENT_INTERVAL`) rather than keep nudging the step.
   evidence: Story 9.2 retune (decision-log D30); `src/sim/run.test.ts` pins the band.
-  owner: owner decision
+  owner: story 9.5
+  note: the owner accepted 2.11 for 9.2 (OD14, 2026-12-25) and asked Story 9.5 to re-check the events-cost margin when the bigger rewards land and to prefer a wider-margin retune there, within the OD2 limits.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
-  summary: `tests/e2e/customers.spec.ts` "taking the free reward" runs whichever customer type arrives (50/50), so a run covers one reward branch in the browser; the core and controller tests cover both. Force the type with a seeded game or run it once per type when the e2e fixtures allow it.
-  evidence: Story 9.2 build review (Blind Hunter).
+  summary: `tests/e2e/customers.spec.ts` "taking the free reward" runs whichever customer type arrives (50/50), so a run covers one reward branch in the browser; the core and controller tests cover both. Force the type with a seeded game or run it once per type when the e2e fixtures allow it. Likewise `takesFreeCustomers` on `mixed` and `longAbsence` is checked only as a flag; the nightly run exercises it.
+  evidence: Story 9.2 build review (Blind Hunter); independent review finding 17.
   owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
+  summary: `src/app/customer-controller.ts` `onTake`/`taken`: after a long catch-up a different customer may be served than the one the player saw, and the announcement uses the old type's wording. The wording should come from the type the action served (for example in the action result or the outbox).
+  evidence: Story 9.2 independent review, finding 11.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
+  summary: `src/sim/recorder.ts` `sample` records income including a running Food critic boost (as it does a running event), so the end-of-run income sample may read doubled. Read `incomeBeforeBoost`-style income there, or note it in the report.
+  evidence: Story 9.2 independent review, finding 13.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
+  summary: `src/core/offline/settle.ts` credits `incomeBeforeEvents` (correct, the boost is not in it), but no test pins that offline Cash is equal with and without a running boost. Add one.
+  evidence: Story 9.2 independent review, finding 14.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
+  summary: `src/sim/driver.ts` serves only at the end of a step part, so if `HARNESS_MAX_JUMP` ever reaches `CUSTOMER_STAY_SECONDS` customers expire unserved without a sign. Assert it at driver creation.
+  evidence: Story 9.2 independent review, finding 15.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
+  summary: `src/ui/Customer.tsx` shows Take only after the offer is opened (Tab, Enter, Tab, Enter within the 15 s stay), which is tight under WCAG 2.2.1 now that a reward is at stake. Input for the Epic 10 accessibility session (alongside the extend-control entry): show Take with the offer line, or keep the offer open.
+  evidence: Story 9.2 independent review, finding 18; owner question 5 in PR #98.
+  owner: epic 10
 
