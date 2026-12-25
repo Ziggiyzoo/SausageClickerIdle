@@ -4,20 +4,39 @@ export type CustomerProps = {
   readonly customer: { readonly type: string; readonly name: string } | null
   readonly announcement: string
   readonly offer: string
+  // The bigger reward through the mini-game (Story 9.5), worded from the config.
+  readonly bigOffer: string
+  // True while the customer's Sausage Catch session is open: its stay is stopped, so there is nothing to take or dismiss.
+  readonly playing: boolean
   readonly open: boolean
   readonly onOpen: () => void
   readonly onTake: () => void
+  readonly onPlay: () => void
   readonly onDismiss: () => void
 }
 
-export function Customer({ customer, announcement, offer, open, onOpen, onTake, onDismiss }: CustomerProps) {
+export function Customer({
+  customer,
+  announcement,
+  offer,
+  bigOffer,
+  playing,
+  open,
+  onOpen,
+  onTake,
+  onPlay,
+  onDismiss,
+}: CustomerProps) {
   return (
     <section aria-label="Customer" tabIndex={-1}>
       {/* Always in the page, so a screen reader has it before the first change. No role="status": the debug panel owns that. */}
       <div aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
-      {customer === null ? null : (
+      {customer === null ? null : playing ? (
+        // No buttons: the game holds the stay, and Take or Dismiss would be refused while it is open (OD6).
+        <p>The {customer.name} is waiting while you play Sausage Catch. Their stay is paused.</p>
+      ) : (
         <div>
           <button
             type="button"
@@ -30,10 +49,13 @@ export function Customer({ customer, announcement, offer, open, onOpen, onTake, 
           {open ? (
             <>
               <p id="customer-offer">
-                {customer.name} is waiting. {offer}
+                {customer.name} is waiting. {offer} {bigOffer}
               </p>
               <button type="button" onClick={onTake}>
                 Take the free reward
+              </button>
+              <button type="button" onClick={onPlay}>
+                Play Sausage Catch for a bigger reward
               </button>
             </>
           ) : null}

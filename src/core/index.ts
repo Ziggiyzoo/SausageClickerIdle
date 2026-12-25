@@ -17,11 +17,12 @@ import type { TimeScale } from './customers/customers.ts'
 import { createSave } from './save/index.ts'
 import type { MigrationChain } from './save/migrations/index.ts'
 import { createBands } from './rewards/bands.ts'
+import type { BandId } from './rewards/bands.ts'
 import { createMilestones } from './state/milestone.ts'
 import { DIMENSION_SCOPE_KEYS, UNSAVED_BOUNDARY_KINDS, initialDimensionScope, initialState } from './state/state.ts'
 import { createStep } from './state/step.ts'
 import type { BoundaryHandler } from './state/step.ts'
-import type { DeriveContext, DimensionScope, GameState, WinCheck } from './state/types.ts'
+import type { CustomerType, DeriveContext, DimensionScope, GameState, WinCheck } from './state/types.ts'
 
 export {
   ConfigError,
@@ -74,6 +75,7 @@ export type {
   Boundary,
   Conquered,
   CustomerBoost,
+  CustomerSession,
   CustomerType,
   Derived,
   DeriveContext,
@@ -116,6 +118,14 @@ export type Core = {
   readonly settleOffline: ReturnType<typeof createSettle>
   readonly clockGuard: ReturnType<typeof createClockGuard>
   readonly bands: ReturnType<typeof createBands>
+  // What the bigger reward of a customer is for a score in a game (Story 9.5): the band the core resolves, and the boost's
+  // multiplier (null for a Bulk order) and its seconds, or the seconds of income a Bulk order pays. The claim pays exactly this;
+  // the shell uses it to say so. Throws for a game that is not in the config or a score that is not a finite number of at least 0.
+  readonly customerReward: (
+    type: CustomerType,
+    gameId: string,
+    score: number,
+  ) => { readonly band: BandId; readonly multiplier: number | null; readonly seconds: number }
   // Run by `save.decode`; exposed for a caller that builds a loaded state some other way.
   readonly normalizeLoaded: (state: GameState) => GameState
   // A screen shows a `SaveError`'s `message` only: the object still has a `.stack`, which must not reach the player.
@@ -188,6 +198,7 @@ export const createCore = (
     (state) => achievements.unlocked(state, 'bulk-buy'),
     customers.dismiss,
     customers.serve,
+    { claim: customers.claim, open: customers.openSession, end: customers.endSession },
   )
   const autoCounter = createAutoCounter(
     config,
@@ -272,6 +283,10 @@ export const createCore = (
     settleOffline: createSettle(config, derive, rival, context, settleAchievements(false)),
     clockGuard: createClockGuard(config),
     bands,
+    customerReward: (type, gameId, score) => {
+      const band = bands.resolveBand(gameId, score)
+      return { band, ...customers.bigGrant(type, bands.fractionOf(band)!) }
+    },
     normalizeLoaded,
     save,
   })

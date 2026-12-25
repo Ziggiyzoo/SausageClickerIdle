@@ -121,7 +121,11 @@ function mount(game: BootReady) {
           customer:
             state.customer === null
               ? null
-              : { type: state.customer.type, stay: state.customer.leavesAt - state.customer.arrivedAt },
+              : {
+                  type: state.customer.type,
+                  stay: state.customer.leavesAt - state.customer.arrivedAt,
+                  held: state.customer.session !== undefined,
+                },
           customersServed: state.customersServed,
           boost: state.customerBoost,
           nextCustomerAt: state.boundaries.find((b) => b.kind === 'customerSpawn')?.at ?? null,
@@ -147,6 +151,9 @@ function mount(game: BootReady) {
     focus: (target) => document.querySelector<HTMLElement>(FOCUS_SELECTORS[target])?.focus(),
   })
 
+  // What a perfect score pays, for the offer line: the core's own figures, so the line cannot drift from the payment.
+  const topScore = config.minigames.find((g) => g.id === SAUSAGE_CATCH_ID)!.bands.at(-1)!.minScore
+  const bestCritic = core.customerReward('food-critic', SAUSAGE_CATCH_ID, topScore)
   // A second mount (a new game after a failed boot) replaces the controller, which listened to the first runtime.
   customer = createCustomerController({
     store: runtime,
@@ -157,7 +164,13 @@ function mount(game: BootReady) {
       criticMultiplier: core.config.balance.CUSTOMER_CRITIC_FREE_MULTIPLIER,
       criticSeconds: core.config.balance.CUSTOMER_CRITIC_FREE_SECONDS,
       bulkSeconds: core.config.balance.CUSTOMER_BULK_FREE_SECONDS,
+      bigCriticBest: bestCritic.multiplier ?? 1,
+      bigCriticSeconds: bestCritic.seconds,
+      bigBulkBestSeconds: core.customerReward('bulk-order', SAUSAGE_CATCH_ID, topScore).seconds,
     },
+    miniGame,
+    game: miniGames.get(SAUSAGE_CATCH_ID)!,
+    reward: (type, gameId, score) => core.customerReward(type, gameId, score),
   })
 
   // The Buy amount control appears the moment bulk-buy unlocks, not at the next change of a setting (Story 8.5).

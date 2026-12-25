@@ -24,8 +24,9 @@ export type Profile = {
   readonly moveOnDelaySeconds: number | 'dominanceCap'
   // The profile whose run, on the same seed, this one is compared with for the move-on ratio (Story 5.2).
   readonly pairedWith?: string
-  // The reward band this profile claims a welcome-back x2 with (architecture 13.4: the harness does not play the
-  // mini-games, so the band is scripted). Absent: it never claims.
+  // The reward band this profile claims a welcome-back x2 and a customer's bigger reward with (architecture 13.4: the harness
+  // does not play the mini-games, so the band is scripted). A customer's bigger reward is taken when the cooldown allows it,
+  // else the free one. Absent: it never claims, and takes only free rewards.
   readonly miniGameBand?: BandId
   // The band this profile claims the before-you-go boost with as it leaves: before each absence, and at the end of its
   // window (Story 6.4). Absent: it never claims.

@@ -45,7 +45,31 @@ export const createDriver = (
   }
   const apply = (action: Action) => {
     settle()
-    return core.apply(live.state, action)
+    return core.apply(live.state, action, rng)
+  }
+
+  // The scripted band of a profile is a score: the lowest score that reaches it. The harness never plays the mini-game
+  // (architecture 13.4), so it opens a session and hands the core that score, as a shell hands it the host's.
+  const game = core.config.minigames[0]!
+  const scriptedScore = ((): number | null => {
+    if (profile.miniGameBand === undefined) return null
+    const band = game.bands.find((b) => b.id === profile.miniGameBand)
+    if (band === undefined) throw new Error(`profile ${profile.name}: ${game.id} has no band "${profile.miniGameBand}"`)
+    return band.minScore
+  })()
+
+  // A present customer: the bigger reward when the profile has a band and the cooldown allows it, else the free one. The core
+  // refuses a start inside the cooldown, so a refused start falls back to the free reward and nothing is lost.
+  const serveCustomer = () => {
+    if (scriptedScore !== null && live.state.time >= live.state.minigameReadyAt) {
+      const started = apply({ type: 'startCustomerGame', gameId: game.id })
+      if (started !== live.state) {
+        live.state = started
+        live.state = apply({ type: 'claimCustomerGame', gameId: game.id, score: scriptedScore })
+        return
+      }
+    }
+    live.state = apply({ type: 'serveCustomer' })
   }
 
   // Held time counts the seconds credited while away (A-6): the settle moves `heldSince` back by them, so after an absence
@@ -198,8 +222,7 @@ export const createDriver = (
       live.state = core.step(live.state, part, rng)
       settle()
       // Served as soon as the step ends: a customer's stay is short, and a bot that waited would let some expire.
-      if (profile.takesFreeCustomers === true && live.state.customer !== null)
-        live.state = apply({ type: 'serveCustomer' })
+      if (profile.takesFreeCustomers === true && live.state.customer !== null) serveCustomer()
       clickCarry += profile.clicksPerSecond * part
       const count = Math.floor(clickCarry)
       clickCarry -= count

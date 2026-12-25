@@ -55,85 +55,94 @@ describe('the bands behind a score (Story 9.5, AC 1)', () => {
   })
 })
 
-describe.each<CustomerType>(['food-critic', 'bulk-order'])('the bigger reward of a %s (Story 9.5, AC 2 and 3)', (type) => {
-  const core = make(type)
-  const b = core.config.balance
+describe.each<CustomerType>(['food-critic', 'bulk-order'])(
+  'the bigger reward of a %s (Story 9.5, AC 2 and 3)',
+  (type) => {
+    const core = make(type)
+    const b = core.config.balance
 
-  it.each(bands(core).map((band) => [band.id, band.minScore, band.bandFraction] as const))(
-    'pays the ad-equivalent x cap x the %s band fraction',
-    (_id, score, fraction) => {
-      const s = playing(core)
-      const rate = income(core, s)
-      const { state, result } = core.applyResult(s, claim(score))
-      expect(result).toBe('ok')
-      if (type === 'food-critic') {
-        const multiplier = 1 + (b.CUSTOMER_CRITIC_BIG_MULTIPLIER - 1) * CAP * fraction
-        expect(state.customerBoost).toEqual({ multiplier, endsAt: s.time + b.CUSTOMER_CRITIC_BIG_SECONDS })
-        expect(income(core, state)).toBeCloseTo(rate * multiplier, 6)
-        expect(state.cash).toEqual(s.cash)
-      } else {
-        const lump = rate * b.CUSTOMER_BULK_BIG_SECONDS * CAP * fraction
-        expect(toNumber(state.cash) - toNumber(s.cash)).toBeCloseTo(lump, 3)
-        expect(toNumber(state.cashEarned) - toNumber(s.cashEarned)).toBeCloseTo(lump, 3)
-        expect(state.customerBoost).toBeNull()
-      }
-    },
-  )
-
-  it('counts one customer served, removes the customer and starts the shared cooldown', () => {
-    const s = playing(core)
-    const { state } = core.applyResult(s, claim(0))
-    expect(state.customer).toBeNull()
-    expect(state.customersServed).toBe(s.customersServed + 1)
-    expect(state.minigameReadyAt).toBe(s.time + b.MINIGAME_COOLDOWN)
-    expect(state.boundaries.some((x) => x.kind === 'customerLeave')).toBe(false)
-  })
-
-  it('never pays below the free reward, whatever the band and the retune', () => {
-    // A bigger reward retuned under the free one (cap 0.1, bad band) still pays the free one.
-    const low = make(type, { MINIGAME_REWARD_CAP: 0.1, CUSTOMER_CRITIC_BIG_MULTIPLIER: 1.5, CUSTOMER_BULK_BIG_SECONDS: 100 })
-    const s = playing(low)
-    const rate = income(low, s)
-    const { state } = low.applyResult(s, claim(0))
-    if (type === 'food-critic') {
-      expect(state.customerBoost!.multiplier).toBe(low.config.balance.CUSTOMER_CRITIC_FREE_MULTIPLIER)
-    } else {
-      const free = rate * low.config.balance.CUSTOMER_BULK_FREE_SECONDS
-      expect(toNumber(state.cash) - toNumber(s.cash)).toBeCloseTo(free, 3)
-    }
-  })
-
-  it('is never below the free reward for any score (property)', () => {
-    const free = make(type)
-    fc.assert(
-      fc.property(fc.double({ min: 0, max: 500, noNaN: true }), (score) => {
-        const s = playing(free)
-        const rate = income(free, s)
-        const { state } = free.applyResult(s, claim(score))
+    it.each(bands(core).map((band) => [band.id, band.minScore, band.bandFraction] as const))(
+      'pays the ad-equivalent x cap x the %s band fraction',
+      (_id, score, fraction) => {
+        const s = playing(core)
+        const rate = income(core, s)
+        const { state, result } = core.applyResult(s, claim(score))
+        expect(result).toBe('ok')
         if (type === 'food-critic') {
-          expect(state.customerBoost!.multiplier).toBeGreaterThanOrEqual(b.CUSTOMER_CRITIC_FREE_MULTIPLIER)
+          const multiplier = 1 + (b.CUSTOMER_CRITIC_BIG_MULTIPLIER - 1) * CAP * fraction
+          expect(state.customerBoost).toEqual({ multiplier, endsAt: s.time + b.CUSTOMER_CRITIC_BIG_SECONDS })
+          expect(income(core, state)).toBeCloseTo(rate * multiplier, 6)
+          expect(state.cash).toEqual(s.cash)
         } else {
-          expect(toNumber(state.cash) - toNumber(s.cash)).toBeGreaterThanOrEqual(rate * b.CUSTOMER_BULK_FREE_SECONDS - 1e-6)
+          const lump = rate * b.CUSTOMER_BULK_BIG_SECONDS * CAP * fraction
+          expect(toNumber(state.cash) - toNumber(s.cash)).toBeCloseTo(lump, 3)
+          expect(toNumber(state.cashEarned) - toNumber(s.cashEarned)).toBeCloseTo(lump, 3)
+          expect(state.customerBoost).toBeNull()
         }
-      }),
-      { numRuns: 25 },
+      },
     )
-  })
 
-  it('pays no Shares, Dimension scope or anything permanent', () => {
-    const s = playing(core)
-    const { state } = core.applyResult(s, claim(1e6))
-    expect(state.shares).toEqual(s.shares)
-    expect(state.sharesEarned).toEqual(s.sharesEarned)
-    expect(state.dimensionScope).toEqual(s.dimensionScope)
-    expect(state.franchiseLevels).toEqual(s.franchiseLevels)
-    expect(state.dividendLevels).toEqual(s.dividendLevels)
-    expect(state.conquered).toEqual(s.conquered)
-    expect(state.achievements).toEqual(s.achievements)
-    expect(state.owned).toEqual(s.owned)
-    expect(state.grillMaster).toBe(s.grillMaster)
-  })
-})
+    it('counts one customer served, removes the customer and starts the shared cooldown', () => {
+      const s = playing(core)
+      const { state } = core.applyResult(s, claim(0))
+      expect(state.customer).toBeNull()
+      expect(state.customersServed).toBe(s.customersServed + 1)
+      expect(state.minigameReadyAt).toBe(s.time + b.MINIGAME_COOLDOWN)
+      expect(state.boundaries.some((x) => x.kind === 'customerLeave')).toBe(false)
+    })
+
+    it('never pays below the free reward, whatever the band and the retune', () => {
+      // A bigger reward retuned under the free one (cap 0.1, bad band) still pays the free one.
+      const low = make(type, {
+        MINIGAME_REWARD_CAP: 0.1,
+        CUSTOMER_CRITIC_BIG_MULTIPLIER: 1.5,
+        CUSTOMER_BULK_BIG_SECONDS: 100,
+      })
+      const s = playing(low)
+      const rate = income(low, s)
+      const { state } = low.applyResult(s, claim(0))
+      if (type === 'food-critic') {
+        expect(state.customerBoost!.multiplier).toBe(low.config.balance.CUSTOMER_CRITIC_FREE_MULTIPLIER)
+      } else {
+        const free = rate * low.config.balance.CUSTOMER_BULK_FREE_SECONDS
+        expect(toNumber(state.cash) - toNumber(s.cash)).toBeCloseTo(free, 3)
+      }
+    })
+
+    it('is never below the free reward for any score (property)', () => {
+      const free = make(type)
+      fc.assert(
+        fc.property(fc.double({ min: 0, max: 500, noNaN: true }), (score) => {
+          const s = playing(free)
+          const rate = income(free, s)
+          const { state } = free.applyResult(s, claim(score))
+          if (type === 'food-critic') {
+            expect(state.customerBoost!.multiplier).toBeGreaterThanOrEqual(b.CUSTOMER_CRITIC_FREE_MULTIPLIER)
+          } else {
+            expect(toNumber(state.cash) - toNumber(s.cash)).toBeGreaterThanOrEqual(
+              rate * b.CUSTOMER_BULK_FREE_SECONDS - 1e-6,
+            )
+          }
+        }),
+        { numRuns: 25 },
+      )
+    })
+
+    it('pays no Shares, Dimension scope or anything permanent', () => {
+      const s = playing(core)
+      const { state } = core.applyResult(s, claim(1e6))
+      expect(state.shares).toEqual(s.shares)
+      expect(state.sharesEarned).toEqual(s.sharesEarned)
+      expect(state.dimensionScope).toEqual(s.dimensionScope)
+      expect(state.franchiseLevels).toEqual(s.franchiseLevels)
+      expect(state.dividendLevels).toEqual(s.dividendLevels)
+      expect(state.conquered).toEqual(s.conquered)
+      expect(state.achievements).toEqual(s.achievements)
+      expect(state.owned).toEqual(s.owned)
+      expect(state.grillMaster).toBe(s.grillMaster)
+    })
+  },
+)
 
 describe('a boost never feeds market share (OD13) after the bigger reward', () => {
   it('leaves the income before the boost alone', () => {
@@ -242,8 +251,12 @@ describe('closing the session (Story 9.5, AC 4; OD6)', () => {
     const rng = restoreRng(s.rng)
     const later = core.step(s, 2000, rng)
     const { state } = core.applyResult(later, { type: 'endCustomerGame' })
-    const done = core.step(state, 100, rng)
-    expect(done.customer === null ? done.boundaries.some((b) => b.kind === 'customerSpawn') : true).toBe(true)
+    // The spawn that fell due while the customer was held was dropped, so the chain restarts from the next step's `prepare`.
+    let next: GameState = state
+    for (let i = 0; i < 3000 && (next.customer === null || next.customer.arrivedAt === state.customer!.arrivedAt); i++)
+      next = core.step(next, 1, rng)
+    expect(next.customer).not.toBeNull()
+    expect(next.customer!.arrivedAt).toBeGreaterThan(state.customer!.arrivedAt)
   })
 })
 
@@ -323,7 +336,9 @@ describe('the reward a shell can announce (Story 9.5, AC 3)', () => {
       seconds: 60,
     })
     const bulk = make('bulk-order')
-    expect(bulk.customerReward('bulk-order', GAME, 0)).toEqual({ band: 'bad', multiplier: null, seconds: 900 * CAP * 0.4 })
+    const lump = bulk.customerReward('bulk-order', GAME, 0)
+    expect(lump).toMatchObject({ band: 'bad', multiplier: null })
+    expect(lump.seconds).toBeCloseTo(900 * CAP * 0.4, 9)
   })
 
   it('refuses what a claim would refuse', () => {

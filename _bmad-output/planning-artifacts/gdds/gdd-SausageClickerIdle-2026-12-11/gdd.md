@@ -241,6 +241,8 @@ Appear every `CUSTOMER_INTERVAL` (about 180 s, placeholder) and stay about 15 s.
 - Customers never pay Dimension currency or anything permanent. None appear offline.
 - **Free rewards as built (Story 9.2, D30):** taking a reward counts one customer served. The Food critic's boost multiplies `incomePerSecond` for its duration, is not saved, is cleared by Move on and by an offline settle, and a second critic during a boost refreshes it instead of stacking. It does not count towards market share: a win is permanent and a customer pays nothing permanent. The Bulk order's Cash is `CUSTOMER_BULK_FREE_SECONDS` of the current `incomePerSecond` (a running event or boost included).
 
+- **Bigger rewards as built (Story 9.5, D31):** the offer has a second choice, "Play Sausage Catch for a bigger reward". Choosing it opens the game and stops the customer's stay (the customer waits as long as the game is open; closing it unfinished, or finished and unclaimed, pays nothing, starts no cooldown and gives the customer back the rest of its stay). A finished game claims `adEquivalent * MINIGAME_REWARD_CAP * bandFraction`: the Food critic's boost becomes `1 + (5 - 1) * 0.8 * f` for 60 s (x2.28 to x4.2), the Bulk order's Cash `900 * 0.8 * f` seconds of current income (288 to 720 s), never below the free reward. The claim starts `MINIGAME_COOLDOWN`; within it the choice is refused and says how long to wait. It pays no Shares or anything permanent, and a boost never counts towards market share (D30).
+
 *Traceability: seed §4, §12.4; phase map Phases 1 to 3.*
 
 ### Mini-games
@@ -410,6 +412,8 @@ All values are placeholders and live in the balance config. Constants defined in
 | `CUSTOMER_WEIGHT_CRITIC` / `CUSTOMER_WEIGHT_BULK` | 50 / 50 | Relative chance of each Phase 1 customer type (placeholder) |
 | `CUSTOMER_CRITIC_FREE_MULTIPLIER` / `CUSTOMER_CRITIC_FREE_SECONDS` | 2 / 30 s | Food critic free reward: income multiplier and its duration (Story 9.2) |
 | `CUSTOMER_BULK_FREE_SECONDS` | 60 s | Bulk order free reward: Cash of this many seconds of current income (Story 9.2) |
+| `CUSTOMER_CRITIC_BIG_MULTIPLIER` / `CUSTOMER_CRITIC_BIG_SECONDS` | 5 / 60 s | Food critic bigger (ad-equivalent) reward: income multiplier and its duration (Story 9.5) |
+| `CUSTOMER_BULK_BIG_SECONDS` | 900 s | Bulk order bigger (ad-equivalent) reward: Cash of this many seconds of current income (15 minutes; Story 9.5) |
 | `START_CASH` | 10 | Cash at the start of a game and of each location, enough for one Bun Tray so an idle player can start (D19) |
 | `CUSTOMER_STAY_SECONDS` | 15 | How long a customer stays (D19) |
 | `RELAXED_TIME_SCALE` | 2 | Multiplier on customer stay and mini-game time under Relaxed timing (D19) |

@@ -98,6 +98,9 @@ const BALANCE_SPEC = {
   CUSTOMER_CRITIC_FREE_MULTIPLIER: v.pipe(num, v.gtValue(1)),
   CUSTOMER_CRITIC_FREE_SECONDS: positive,
   CUSTOMER_BULK_FREE_SECONDS: positive,
+  CUSTOMER_CRITIC_BIG_MULTIPLIER: v.pipe(num, v.gtValue(1)),
+  CUSTOMER_CRITIC_BIG_SECONDS: positive,
+  CUSTOMER_BULK_BIG_SECONDS: positive,
   // Relaxed timing only ever gives more time (WCAG 2.2.1), and the debug skip bound relies on it.
   RELAXED_TIME_SCALE: v.pipe(num, v.minValue(1)),
   MINIGAME_COOLDOWN: nonNeg,

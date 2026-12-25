@@ -107,7 +107,7 @@ export const createRuntime = ({
     wake.catchUp(now, 'exact')
     step.finishPending()
     checkpoint({ reason: 'beforeAction', action })
-    step.guarded(() => core.apply(step.state(), action))
+    step.guarded(() => core.apply(step.state(), action, step.rng()))
     step.settle(now, true)
   }
 

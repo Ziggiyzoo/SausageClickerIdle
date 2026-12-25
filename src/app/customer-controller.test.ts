@@ -210,6 +210,11 @@ describe('the customer controller (Story 9.1, AC 5)', () => {
   })
 })
 
+const claimWith = (options: { current: OpenOptions | null }, score: number) => {
+  const opened = options.current
+  if (opened === null || opened.rewards !== 'claim') throw new Error('the host was not opened in claim mode')
+  opened.onClaim({ gameId: 'sausage-catch', score })
+}
 const session = { gameId: 'sausage-catch', seed: 77, remaining: 12 }
 const critic2 = { ...critic, session }
 const bulk2 = { ...bulk, session }
@@ -274,7 +279,7 @@ describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
       expect(action).toEqual({ type: 'claimCustomerGame', gameId: 'sausage-catch', score: 18 })
       move(null, true, { minigameReadyAt: 280 })
     })
-    options.current!.rewards === 'claim' && options.current!.onClaim({ gameId: 'sausage-catch', score: 18 })
+    claimWith(options, 18)
     expect(controller.props()).toMatchObject({
       customer: null,
       announcement: 'Food critic served with Sausage Catch (good, score 18): income x3.56 for 60 seconds.',
@@ -286,7 +291,7 @@ describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
     dispatch.mockImplementationOnce(() => move(bulk2))
     controller.props().onPlay()
     dispatch.mockImplementationOnce(() => move(null, true))
-    options.current!.rewards === 'claim' && options.current!.onClaim({ gameId: 'sausage-catch', score: 4 })
+    claimWith(options, 4)
     expect(controller.props().announcement).toBe(
       'Bulk order served with Sausage Catch (bad, score 4): Cash worth 576 seconds of your income added.',
     )
@@ -297,10 +302,8 @@ describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
     dispatch.mockImplementationOnce(() => move(critic2))
     controller.props().onPlay()
     dispatch.mockImplementationOnce(() => move(critic2, false, { time: 130, minigameReadyAt: 160 }))
-    options.current!.rewards === 'claim' && options.current!.onClaim({ gameId: 'sausage-catch', score: 30 })
-    expect(controller.props().announcement).toBe(
-      'Sausage Catch is resting. Try again in 30 seconds. Nothing was paid.',
-    )
+    claimWith(options, 30)
+    expect(controller.props().announcement).toBe('Sausage Catch is resting. Try again in 30 seconds. Nothing was paid.')
   })
 
   it('ends the session in the core when the host closes with the customer still there, and says nothing was paid', () => {
@@ -323,7 +326,7 @@ describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
     dispatch.mockImplementationOnce(() => move(critic2))
     controller.props().onPlay()
     dispatch.mockImplementationOnce(() => move(null, true))
-    options.current!.rewards === 'claim' && options.current!.onClaim({ gameId: 'sausage-catch', score: 18 })
+    claimWith(options, 18)
     const calls = dispatch.mock.calls.length
     miniGame.close()
     expect(dispatch.mock.calls.length).toBe(calls)

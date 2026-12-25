@@ -60,7 +60,9 @@ describe('the harness takes the bigger reward (Story 9.5, AC 7)', () => {
       expect(Object.keys(action)).not.toContain('band')
     }
     for (let i = 1; i < seen.claims.length; i++)
-      expect(seen.claims[i]!.at - seen.claims[i - 1]!.at).toBeGreaterThanOrEqual(config.balance.MINIGAME_COOLDOWN - 1e-6)
+      expect(seen.claims[i]!.at - seen.claims[i - 1]!.at).toBeGreaterThanOrEqual(
+        config.balance.MINIGAME_COOLDOWN - 1e-6,
+      )
     expect(result.stats.achievements.counters.customersServed).toBe(seen.claims.length + seen.frees)
     expect(result.stats.stoppedEarly).toBeNull()
   })
