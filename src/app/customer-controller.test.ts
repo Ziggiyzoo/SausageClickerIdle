@@ -22,7 +22,13 @@ const setup = (first: GameState['customer'] = null, focusRegion: () => void = ()
   }
   const dispatch = vi.fn<(action: Action) => void>()
   const redraw = vi.fn()
-  const controller = createCustomerController({ store, dispatch, redraw, focusRegion })
+  const controller = createCustomerController({
+    store,
+    dispatch,
+    redraw,
+    focusRegion,
+    rewards: { criticMultiplier: 2, criticSeconds: 30, bulkSeconds: 60 },
+  })
   const move = (customer: GameState['customer']) => {
     snapshot = state(customer)
     for (const l of [...listeners]) l()
@@ -112,5 +118,43 @@ describe('the customer controller (Story 9.1, AC 5)', () => {
     dispatch.mockImplementation(() => order.push('dismiss'))
     controller.props().onDismiss()
     expect(order).toEqual(['dismiss', 'focus'])
+  })
+
+  it('words the offer from the config: income for a duration, or Cash of seconds of income (Story 9.2)', () => {
+    expect(setup(critic).controller.props().offer).toBe('Income x2 for 30 seconds.')
+    expect(setup(bulk).controller.props().offer).toBe('Cash worth 60 seconds of your income.')
+  })
+
+  it('takes the reward through a core action, announces what was paid, then focuses the region (Story 9.2)', () => {
+    const order: string[] = []
+    const { controller, dispatch, move } = setup(critic, () => order.push('focus'))
+    dispatch.mockImplementation((action) => {
+      order.push(action.type)
+      move(null)
+    })
+    controller.props().onTake()
+    expect(dispatch).toHaveBeenCalledWith({ type: 'serveCustomer' })
+    expect(order).toEqual(['serveCustomer', 'focus'])
+    expect(controller.props()).toMatchObject({
+      customer: null,
+      announcement: 'Food critic served: income x2 for 30 seconds.',
+    })
+  })
+
+  it('announces the Bulk order reward, and the plain leaving for a customer who expires afterwards', () => {
+    const { controller, dispatch, move } = setup(bulk)
+    dispatch.mockImplementation(() => move(null))
+    controller.props().onTake()
+    expect(controller.props().announcement).toBe('Bulk order served: Cash worth 60 seconds of your income added.')
+    move({ ...bulk, arrivedAt: 600, leavesAt: 615 })
+    move(null)
+    expect(controller.props().announcement).toBe('The Bulk order has left.')
+  })
+
+  it('does not keep a stale reward announcement when the serve changed nothing (the customer had gone)', () => {
+    const { controller, move } = setup(critic)
+    controller.props().onTake()
+    move(null)
+    expect(controller.props().announcement).toBe('The Food critic has left.')
   })
 })

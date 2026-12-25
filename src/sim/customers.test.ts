@@ -1,5 +1,5 @@
 // Story 9.1, AC 6: customers visit the harness's bots (the game is open for the whole run), and the `idle` profile ignores
-// them and still passes. The harness never takes a customer in this story (9.2 adds `takesFreeCustomers`).
+// them and still passes. Story 9.2 gives the clicking profiles `takesFreeCustomers` (`free-customers.test.ts`).
 import { describe, expect, it, vi } from 'vitest'
 import { createCore } from '../core/index.ts'
 import type { Action, Core } from '../core/index.ts'
@@ -38,11 +38,11 @@ const counting = (base: Core) => {
 }
 
 describe('customers in the harness (Story 9.1)', () => {
-  it.each(['idle', 'active', 'baseline', 'activeHeld'])('visit the %s bot, and it serves none', (name) => {
+  it.each(['idle', 'active', 'baseline', 'activeHeld'])('visit the %s bot', (name) => {
     const { counted, seen } = counting(core)
     const result = runOne(counted, PROFILES[name]!, 1, { endTime: 3000 })
     expect(seen.arrivals.length, name).toBeGreaterThan(5)
-    // Nothing is served or dismissed until 9.2 gives the bot `takesFreeCustomers`.
+    // The bot never dismisses one: it serves it (`takesFreeCustomers`) or ignores it.
     expect(seen.customerActions, name).toBe(0)
     expect(result.stats.stoppedEarly, name).toBeNull()
   })
