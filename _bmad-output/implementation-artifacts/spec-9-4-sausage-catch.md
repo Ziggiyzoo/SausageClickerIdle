@@ -3,7 +3,7 @@ title: 'Story 9.4: Sausage Catch'
 type: 'feature'
 created: '2026-12-25'
 baseline_commit: '71f74786f59fb7fb9514db43aa2841695e9df3cc'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -55,16 +55,31 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] failing tests first, in their own `test:` commit -- ATDD
-- [ ] `src/minigames/sausage-catch/game.ts`, registry -- the game, `createGames`, the config-game assertion
-- [ ] `src/ui/SausageCatchView.tsx`, `MiniGameHost.tsx`, `App.tsx`, input -- view, drag, refocus, reduced motion
-- [ ] `src/app/main.ts`, `src/debug/MiniGameCheck.tsx` -- wiring and the debug route
-- [ ] e2e, deferred-work, docs, schema decision
+- [x] failing tests first, in their own `test:` commit -- ATDD
+- [x] `src/minigames/sausage-catch/game.ts`, registry -- the game, `createGames`, the config-game assertion
+- [x] `src/ui/SausageCatchView.tsx`, `MiniGameHost.tsx`, `App.tsx`, input -- view, drag, refocus, reduced motion
+- [x] `src/app/main.ts`, `src/debug/MiniGameCheck.tsx` -- wiring and the debug route
+- [x] e2e, deferred-work, docs, schema decision
 
 **Acceptance Criteria:**
 - Given the AC list of Story 9.4 in epics.md, when the tests run, then each criterion maps to a named test (the PR table).
 
 ## Implementation Notes
+
+Built 2026-12-25 on `agent/story/9-4-sausage-catch`, stacked on `agent/story/9-3-mini-game-interface-host-and-registry` (PR #99, open, based on `main`). Docs commit `f6e1d01`, red `test:` commit `1842ac5` (four test files failed to import `createGames` and `game.ts`), then the feature commit.
+
+- **Schema decision (OD5):** `SCHEMA_VERSION` stays 4. A session is shell memory and never saved; the core gains no state or action; no payload field or saved bound changes. No migration step, no fixture. The golden report did not move: the config is unchanged (the `SC_*` keys and band minimums were already there), and the harness never plays a mini-game.
+- **Config keys (AC 2), reading:** the four `SC_*` parameters already are validated config keys (`balance`, schema, GDD "Balance constants"), and the band `minScore` values are in `data/minigames.ts`. They are referenced, not moved: moving them would change the schema, the config hash, the golden report and the GDD's key table for no gain. `createGames(balance)` reads them through `sausageCatchParams`; a test overrides each key and the game follows. Owner to confirm.
+- **`GAMES` became `createGames(balance)`:** a game takes its parameters from the config and `minigames/` may not import `data/` (architecture 5.1), so the shell passes the loaded balance in. The 9.3 loops now run over `createGames(balance)`.
+- **Game design choices the documents leave open (owner to confirm):** five lanes; a 2 s fall (`FALL_MS`), both constants and not config keys; the first sausage appears at game time 0 and 36 are dealt in 30 s; a sausage counts if the catcher is in its lane at the landing slice; the score is read from counts (`max(0, caught x points - burntCaught x penalty)`), not clamped as it runs; `primary` (Space, the Action button) centres the catcher, because the host's on-screen set always has an Action button and the game has no use for one; `timeScale` slows the fall and the spawn gap, not the controls.
+- **Held keys (deferred entry):** repeats are presses; a held arrow slides the catcher, and nothing scores presses.
+- **Pointer:** a press or a held drag in the play area moves the catcher (`onPointerMove` with the primary button down). Padding was removed from the play area so a press maps to a lane by its fraction of the box.
+- **Focus (deferred entry):** a pointer click (`detail > 0`) on an on-screen button returns focus to the play area; a keyboard activation does not, so Space on a focused Left button does not become the game's Space.
+- **Reduced motion:** `App` passes its `reducedMotion` (the setting or the device) to the host; the view draws the fall in five jumps. The game's motion is essential, so it is stepped, not removed.
+- **Reaching the game before 9.5:** only the debug build's "Mini-game host check" (two new buttons, a fixed seed 1); the release has the game registered and no way to open it. Owner to confirm.
+- **Test changes to existing tests, and why:** `registry.test.ts` lists only the test game's config (a config game with no implementation now throws), `host.test.ts`'s cannot-pay import regex now matches `../../core` too (stronger), `minigame-host.test.ts` passes a `{ detail: 0 }` event to the button handler. No target, tolerance, property or e2e assertion was loosened.
+- **Deferred entries:** the three owned by 9.4 and the band `minScore` entry are resolved (`resolved:` lines); two new entries (a non-visual route, for epic 10; the fall time, lanes and Action, owner decision).
+- **Vacuous criteria:** none. The 9.3 `GAMES` loops (AC1, AC2, AC7) now cover a real game; the keyboard-only run for Sausage Catch finishes at its own end (`finishedBy: 'game'`).
 
 ## Spec Change Log
 
