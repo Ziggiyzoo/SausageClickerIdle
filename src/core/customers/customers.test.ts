@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore, drainOutbox, restoreRng } from '../index.ts'
-import type { Core, GameEvent, GameState } from '../index.ts'
+import type { Core, GameEvent, GameState, WelcomeBack } from '../index.ts'
 import { deepFreeze } from '../state/freeze.ts'
 
 type Arrival = { readonly at: number; readonly id: string }
@@ -405,11 +405,13 @@ describe('Move on (Story 9.1; GDD D16; deferred entry "Move on boundary kinds")'
       minigameReadyAt: s.time + 100,
       beforeYouGo: { band: 'good', fraction: 0.8 },
       customersServed: 7,
+      welcomeBack: { summary: {} as WelcomeBack['summary'], claimed: false, bonus: null },
     })
     const moved = moving.apply(kept, { type: 'moveOn' })
     expect(moved.minigameReadyAt).toBe(kept.minigameReadyAt)
     expect(moved.beforeYouGo).toEqual(kept.beforeYouGo)
     expect(moved.customersServed).toBe(7)
+    expect(moved.welcomeBack).toEqual(kept.welcomeBack)
   })
 })
 
