@@ -195,13 +195,17 @@ describe('runOne market share', () => {
   })
 
   it('has a held run pay more of its income as dividends than a run that leaves at the win', () => {
-    // Late enough that the held run has taken its waits at every win: the rival step retune of Story 9.5 slowed it, and at 4000 s
-    // it was still waiting at the third location.
-    const quick = runOne(core, PROFILES.active!, 1, { endTime: 5500 })
-    const held = runOne(core, PROFILES.activeHeld!, 1, { endTime: 5500 })
-    const end = (r: typeof quick) => r.samples[r.samples.length - 1]!.dividendShare
-    expect(end(held)).toBeGreaterThan(end(quick))
-  })
+    // Each run is read at its own `dividend` stage, the same state in both (the dividend share when the third location is won),
+    // not at a clock time: the held run reaches it later, and a clock moves with every retune of the economy.
+    const stageShare = (name: 'active' | 'activeHeld', seed: number): number => {
+      const r = runOne(core, PROFILES[name]!, seed, { endTime: 8000 })
+      const stage = r.stages.find((s) => s.kind === 'dividend')
+      expect(stage, `${name} seed ${seed}`).toBeDefined()
+      return stage!.value!
+    }
+    for (const seed of [1, 2, 3, 4, 5])
+      expect(stageShare('activeHeld', seed), `seed ${seed}`).toBeGreaterThan(stageShare('active', seed))
+  }, 60_000)
 
   it('samples Shares over time: none until a location is conquered, then growing at the summed rate', () => {
     const r = runOne(core, PROFILES.active!, 1, { endTime: 4000 })
