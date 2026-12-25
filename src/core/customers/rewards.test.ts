@@ -67,8 +67,7 @@ describe('Food critic free reward (Story 9.2, AC 1)', () => {
     expect(income(core, after)).toBeCloseTo(base, 6)
     const plain = core.step(s, SECONDS + 4, restoreRng(s.rng))
     const gained = toNumber(after.cash) - toNumber(plain.cash)
-    expect(gained).toBeGreaterThan(base * (FACTOR - 1) * (SECONDS - 2))
-    expect(gained).toBeLessThan(base * (FACTOR - 1) * (SECONDS + 2))
+    expect(gained).toBeCloseTo(base * (FACTOR - 1) * SECONDS, 3)
   })
 
   it('does not enter the income before events, so the income curve and dividends never see the boost', () => {
@@ -101,6 +100,35 @@ describe('Food critic free reward (Story 9.2, AC 1)', () => {
     })
     const out = core.step(stray, 5, restoreRng(stray.rng))
     expect(out.customerBoost).toBeNull()
+  })
+
+  it('ignores an end that comes before a running boost ends, and a real end changes only the boost', () => {
+    const s = visited(core)
+    const running = deepFreeze({
+      ...s,
+      customerBoost: { multiplier: FACTOR, endsAt: s.time + 10 },
+      boundaries: [...s.boundaries, { at: s.time + 1, kind: 'customerBoostEnd' }].sort((a, b) => a.at - b.at),
+    })
+    const early = core.step(running, 2, restoreRng(running.rng))
+    expect(early.customerBoost).toEqual(running.customerBoost)
+
+    const event = {
+      id: 'rain-shower',
+      target: 'yours',
+      multiplier: 0.5,
+      counterFactor: 0.0001,
+      counter: fromNumber(0),
+      startedAt: s.time,
+      endsAt: s.time + 100,
+    } as const
+    const due = deepFreeze({
+      ...running,
+      activeEvent: event,
+      customerBoost: { multiplier: FACTOR, endsAt: s.time + 1 },
+    })
+    const ended = core.step(due, 2, restoreRng(due.rng))
+    expect(ended.customerBoost).toBeNull()
+    expect(ended.activeEvent).toEqual(event)
   })
 })
 
@@ -174,7 +202,7 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])('serving a %s (Story 
     expect(core.applyResult(empty, { type: 'serveCustomer' })).toEqual({ state: empty, result: 'noCustomer' })
   })
 
-  it('runs the win check on the serve itself: a state already past the threshold with no win recorded is won there', () => {
+  it('defensive: runs the win check on the serve itself, so a state already past the threshold with no win recorded is won there', () => {
     const open = core.apply(core.initialState(1), { type: 'setAttention', on: true })
     const threshold = core.config.balance.WIN_THRESHOLD
     let stale: GameState | null = null
@@ -188,6 +216,8 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])('serving a %s (Story 
     const { state } = core.applyResult(present, { type: 'serveCustomer' })
     expect(state.win).not.toBeNull()
     expect(state.win!.heldSince).toBe(present.time)
+    // Recording the win adds no bump of its own: the serve's revision is the critic's one bump, or none for a Bulk order.
+    expect(state.revision).toBe(present.revision + (type === 'food-critic' ? 1 : 0))
     expect(state.outbox.some((e) => e.type === 'win')).toBe(true)
   })
 
@@ -285,6 +315,20 @@ describe('expiry unclaimed (Story 9.2, AC 4)', () => {
     },
   )
 
+  it('a second customer leaving unclaimed leaves a running boost and its end alone', () => {
+    const core = make('food-critic')
+    const served = core.applyResult(visited(core), { type: 'serveCustomer' }).state
+    const present = deepFreeze({
+      ...served,
+      customer: { type: 'food-critic' as const, arrivedAt: served.time, leavesAt: served.time + 5 },
+      boundaries: [...served.boundaries, { at: served.time + 5, kind: 'customerLeave' }].sort((a, b) => a.at - b.at),
+    })
+    const after = core.step(present, 6, restoreRng(present.rng))
+    expect(after.customer).toBeNull()
+    expect(after.customerBoost).toEqual(served.customerBoost)
+    expect(after.boundaries.filter((b) => b.kind === 'customerBoostEnd')).toHaveLength(1)
+  })
+
   it('a dismissal pays nothing either', () => {
     const core = make('bulk-order')
     const s = visited(core)
@@ -350,6 +394,8 @@ describe('the boost is in-flight state (Story 9.2; GDD D16)', () => {
     } as const
     const hit = deepFreeze({ ...s, activeEvent: event, revision: s.revision + 1 })
     const after = core.applyResult(hit, { type: 'click' }).state
+    expect(after.activeEvent).toBeNull()
+    expect(after.eventsCountered).toBe(hit.eventsCountered + 1)
     expect(after.customerBoost).toEqual(s.customerBoost)
   })
 })

@@ -85,7 +85,8 @@ export const createCustomers = (
           boundaries: state.boundaries.filter((b) => b.kind !== 'customerLeave'),
         })
 
-  // A stray end must not cut short a boost it was not made for (a refreshed boost has its own, later one).
+  // A serve removes the old end before it schedules the new one, so no stale end arises in play; this guards a crafted or
+  // loaded state, where an early end must not cut short a boost it was not made for.
   const customerBoostEnd: BoundaryHandler = (state) =>
     state.customerBoost === null || state.customerBoost.endsAt > state.time
       ? state
