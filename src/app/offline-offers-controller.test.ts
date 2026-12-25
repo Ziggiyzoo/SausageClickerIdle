@@ -413,6 +413,15 @@ describe('closing, and the game being taken away (Story 9.6)', () => {
     expect(controller.props().announcement).toBe(`${CHANGED} ${FRESH}`)
   })
 
+  it('does not read out an offer the player already had, when only a boost session is taken away', () => {
+    const { controller, next, miniGame, set } = setup()
+    next.patch = { offlineSession: { ...SESSION, route: 'beforeYouGo' } }
+    controller.props().beforeYouGo.onPlay()
+    set({ offlineSession: null })
+    expect(miniGame.close).toHaveBeenCalled()
+    expect(controller.props().announcement).toBe(CHANGED)
+  })
+
   it('says only that it changed when the offer is gone, with no figures to read', () => {
     const { controller, next, miniGame, set } = setup()
     next.patch = { offlineSession: SESSION }
