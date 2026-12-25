@@ -732,7 +732,7 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D13 | The six Phase 2 epics (the phase map names none) | Development Epics; `epics.md` |
 | D14 | Performance targets (frame rate, load time, offline catch-up) and the mini-game reward bands | Performance Requirements; Mini-games |
 | D15 | After a win the rival keeps growing, share keeps being derived, and `peakShare` and time held run until Move on | Market share and the rival |
-| D16 | Move on clears the active event, customer, timed boosts and click tokens; keeps counters, cooldown, a waiting before-you-go boost (owner-accepted 2026-12-22, Story 6.4) and the welcome-back record | Prestige and Reset Mechanics |
+| D16 | Move on clears the active event, customer, timed boosts and click tokens; keeps counters, cooldown, a waiting before-you-go boost (owner-accepted 2026-12-22, Story 6.4), the welcome-back record and an open offline Sausage Catch session (Story 9.6: the session is not saved, and Move on does not end it) | Prestige and Reset Mechanics |
 | D17 | The final location of region 1 is conquered at the win, with no Move on, and the player may keep playing | Win/Loss Conditions |
 | D18 | Mini-game band scaling for multipliers, Cash lumps and the before-you-go boost | Mini-games |
 | D19 | Placeholder values for `START_CASH`, Night Shift, `RELAXED_TIME_SCALE`, `CUSTOMER_STAY_SECONDS` and Sausage Catch | Balance constants; Mini-games |
