@@ -399,10 +399,16 @@ describe('Move on (Story 9.1; GDD D16; deferred entry "Move on boundary kinds")'
     expect(out.arrivals.length).toBeGreaterThan(0)
   })
 
-  it('holds no mini-game session or boundary kind for Move on to drop (Story 9.3; sessions are never saved)', () => {
+  it('holds no mini-game session or boundary kind for Move on to drop (Story 9.3; a key-name check, the next test runs Move on)', () => {
     const state = moving.initialState(1)
     expect(Object.keys(state).filter((k) => /session|minigame/i.test(k))).toEqual(['minigameReadyAt'])
     expect([...UNSAVED_BOUNDARY_KINDS].filter((k) => /minigame|session/i.test(k))).toEqual([])
+  })
+
+  it('runs Move on with a cooldown set and keeps it', () => {
+    const s = wonWithCustomer()
+    const moved = moving.apply(owning(s, { minigameReadyAt: s.time + 100 }), { type: 'moveOn' })
+    expect(moved.minigameReadyAt).toBe(s.time + 100)
   })
 
   it('never touches the mini-game cooldown, a waiting before-you-go boost or the welcome-back record', () => {

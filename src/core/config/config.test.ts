@@ -256,14 +256,19 @@ describe('mini-game unlock rules and Relaxed timing (Story 9.3, OD7)', () => {
     expect(failure(c).path).toBe('minigames.0.unlock')
   })
 
-  it.each([{ kind: 'whenever' }, { kind: 'dimension' }, { kind: 'dimension', dimension: 1 }, { kind: 'start', x: 1 }])(
-    'rejects the unlock rule %j',
-    (rule) => {
-      const c = tinyConfig()
-      game(c).unlock = rule
-      expect(failure(c).path).toMatch(/^minigames\.0\.unlock/)
-    },
-  )
+  it.each([
+    { kind: 'whenever' },
+    { kind: 'dimension' },
+    { kind: 'dimension', dimension: 1 },
+    { kind: 'dimension', dimension: 2.5 },
+    { kind: 'dimension', dimension: Infinity },
+    { kind: 'dimension', dimension: '2' },
+    { kind: 'start', x: 1 },
+  ])('rejects the unlock rule %j', (rule) => {
+    const c = tinyConfig()
+    game(c).unlock = rule
+    expect(failure(c).path).toMatch(/^minigames\.0\.unlock/)
+  })
 
   it('accepts a dimension rule from dimension 2', () => {
     const c = tinyConfig()

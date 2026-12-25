@@ -40,6 +40,8 @@ describe('the mini-game registry (Story 9.3, AC 2)', () => {
     expect(() => createRegistry([tapGame], stripped)).toThrow(/tap-test.*unlock/)
     const odd = [{ ...tapGameConfig, unlock: { kind: 'whenever' } }] as unknown as typeof config
     expect(() => createRegistry([tapGame], odd)).toThrow(/tap-test.*unlock/)
+    const fractional = [{ ...tapGameConfig, unlock: { kind: 'dimension', dimension: 2.5 } }] as unknown as typeof config
+    expect(() => createRegistry([tapGame], fractional)).toThrow(/tap-test.*unlock/)
   })
 
   it('fails a duplicate id and a game with no hint text', () => {
