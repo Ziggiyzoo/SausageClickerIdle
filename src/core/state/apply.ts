@@ -342,7 +342,7 @@ export const createApply = (
       }
       case 'serveCustomer': {
         if (state.customer === null) return { state, result: 'noCustomer' }
-        // The boost lifts income and so share: the win check sees it on the serve's own revision.
+        // Share ignores the boost (Derived.incomeBeforeBoost), so this catches a win already due, on the serve's own state.
         return { state: winCheck(serveCustomer(state), context()), result: 'ok' }
       }
       default:

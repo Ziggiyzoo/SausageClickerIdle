@@ -5,8 +5,8 @@ import type { Action, GameState } from '../core/index.ts'
 import type { Snapshot } from '../runtime/store.ts'
 import { createCustomerController } from './customer-controller.ts'
 
-const state = (customer: GameState['customer']): Snapshot => ({
-  state: { customer } as unknown as GameState,
+const state = (customer: GameState['customer'], customersServed = 0): Snapshot => ({
+  state: { customer, customersServed } as unknown as GameState,
   derived: {} as Snapshot['derived'],
 })
 
@@ -29,8 +29,11 @@ const setup = (first: GameState['customer'] = null, focusRegion: () => void = ()
     focusRegion,
     rewards: { criticMultiplier: 2, criticSeconds: 30, bulkSeconds: 60 },
   })
-  const move = (customer: GameState['customer']) => {
-    snapshot = state(customer)
+  let served = 0
+  // `serves`: the move is a serve, which raises the counter the controller checks before announcing a reward.
+  const move = (customer: GameState['customer'], serves = false) => {
+    if (serves) served++
+    snapshot = state(customer, served)
     for (const l of [...listeners]) l()
   }
   return { controller, dispatch, redraw, move }
@@ -130,7 +133,7 @@ describe('the customer controller (Story 9.1, AC 5)', () => {
     const { controller, dispatch, move } = setup(critic, () => order.push('focus'))
     dispatch.mockImplementation((action) => {
       order.push(action.type)
-      move(null)
+      move(null, true)
     })
     controller.props().onTake()
     expect(dispatch).toHaveBeenCalledWith({ type: 'serveCustomer' })
@@ -143,7 +146,7 @@ describe('the customer controller (Story 9.1, AC 5)', () => {
 
   it('announces the Bulk order reward, and the plain leaving for a customer who expires afterwards', () => {
     const { controller, dispatch, move } = setup(bulk)
-    dispatch.mockImplementation(() => move(null))
+    dispatch.mockImplementation(() => move(null, true))
     controller.props().onTake()
     expect(controller.props().announcement).toBe('Bulk order served: Cash worth 60 seconds of your income added.')
     move({ ...bulk, arrivedAt: 600, leavesAt: 615 })
@@ -155,6 +158,13 @@ describe('the customer controller (Story 9.1, AC 5)', () => {
     const { controller, move } = setup(critic)
     controller.props().onTake()
     move(null)
+    expect(controller.props().announcement).toBe('The Food critic has left.')
+  })
+
+  it('announces the leaving, not a reward, when the customer expired before the action ran', () => {
+    const { controller, dispatch, move } = setup(critic)
+    dispatch.mockImplementation(() => move(null))
+    controller.props().onTake()
     expect(controller.props().announcement).toBe('The Food critic has left.')
   })
 })

@@ -20,7 +20,6 @@ const ONLY: Record<CustomerType, Partial<GameConfig['balance']>> = {
 const make = (type: CustomerType, patch: Partial<GameConfig['balance']> = {}) =>
   createCore(withBalance({ ...ONLY[type], ...patch }))
 
-// A game with income, open, stepped to the first customer's arrival.
 const visited = (core: Core, owned = 30, seed = 1): GameState => {
   const start = core.apply(core.initialState(seed), { type: 'setAttention', on: true })
   let s: GameState = deepFreeze({ ...start, owned: { 'bun-tray': owned }, revision: start.revision + 1 })
@@ -46,7 +45,7 @@ describe('Food critic free reward (Story 9.2, AC 1)', () => {
     expect(state.cashEarned).toEqual(s.cashEarned)
   })
 
-  it('bumps the revision, so the memoised income is not stale (deferred 9.1 finding 15)', () => {
+  it('bumps the revision, so the memoized income is not stale (deferred 9.1 finding 15)', () => {
     const s = visited(core)
     const warm = income(core, s)
     const { state } = core.applyResult(s, { type: 'serveCustomer' })
@@ -60,7 +59,6 @@ describe('Food critic free reward (Story 9.2, AC 1)', () => {
     const { state } = core.applyResult(s, { type: 'serveCustomer' })
     const rng = restoreRng(state.rng)
     expect(state.boundaries.some((b) => b.kind === 'customerBoostEnd' && b.at === s.time + SECONDS)).toBe(true)
-    // Land just before the end, then across it: the extra Cash is the boosted rate for the whole duration only.
     const during = core.step(state, SECONDS - 1, rng)
     expect(during.customerBoost).not.toBeNull()
     const after = core.step(during, 5, rng)
@@ -193,28 +191,6 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])('serving a %s (Story 
     expect(state.outbox.some((e) => e.type === 'win')).toBe(true)
   })
 
-  it('never wins a location by itself: market share ignores the boost, because a win is permanent (GDD "Customers")', () => {
-    const open = core.apply(core.initialState(1), { type: 'setAttention', on: true })
-    const threshold = core.config.balance.WIN_THRESHOLD
-    let found: GameState | null = null
-    for (let k = 1; k < 5000 && found === null; k++) {
-      const plain = deepFreeze({ ...open, owned: { 'bun-tray': k }, revision: open.revision + 1 })
-      const share = core.rival.share(plain, core.context())
-      if (share >= threshold) break
-      // Without the boost's exclusion a doubled income would cross: the share is within a factor of two below the line.
-      if ((share * 2) / (1 + share) >= threshold) found = plain
-    }
-    expect(found).not.toBeNull()
-    const present = deepFreeze({ ...found!, customer: { type, arrivedAt: 0, leavesAt: 15 } })
-    const { state } = core.applyResult(present, { type: 'serveCustomer' })
-    expect(core.rival.share(state, core.context())).toBe(core.rival.share(present, core.context()))
-    expect(state.win).toBeNull()
-    expect(toNumber(core.derive(state, core.context()).incomeBeforeBoost)).toBeCloseTo(
-      toNumber(core.derive(present, core.context()).incomePerSecond),
-      9,
-    )
-  })
-
   it('raises the counter once per serve, over many serves (property)', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 12 }), (serves) => {
@@ -228,11 +204,11 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])('serving a %s (Story 
           for (let t = 0; t < 2000 && s.customer === null; t++) s = core.step(s, 1, rng)
         }
       }),
-      { numRuns: 5 },
+      { numRuns: 15 },
     )
   })
 
-  it('moves Cash and Cash earned by the same amount on every action that is not a spend (property, deferred 8.1)', () => {
+  it('moves Cash and Cash earned by the same amount on a serve and on the click after it (property, deferred 8.1)', () => {
     fc.assert(
       fc.property(fc.integer({ min: 1, max: 60 }), fc.integer({ min: 1, max: 7 }), (owned, seed) => {
         const s = visited(core, owned, seed)
@@ -248,6 +224,49 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])('serving a %s (Story 
       }),
       { numRuns: 20 },
     )
+  })
+})
+
+describe('market share and the boost (Story 9.2, D30)', () => {
+  const core = make('food-critic')
+
+  it('never wins a location by itself: market share ignores the boost, because a win is permanent (GDD "Customers")', () => {
+    const open = core.apply(core.initialState(1), { type: 'setAttention', on: true })
+    const threshold = core.config.balance.WIN_THRESHOLD
+    let found: GameState | null = null
+    for (let k = 1; k < 5000 && found === null; k++) {
+      const plain = deepFreeze({ ...open, owned: { 'bun-tray': k }, revision: open.revision + 1 })
+      const share = core.rival.share(plain, core.context())
+      if (share >= threshold) break
+      // Without the boost's exclusion a doubled income would cross: the share is within a factor of two below the line.
+      if ((share * 2) / (1 + share) >= threshold) found = plain
+    }
+    expect(found).not.toBeNull()
+    const present = deepFreeze({ ...found!, customer: { type: 'food-critic' as const, arrivedAt: 0, leavesAt: 15 } })
+    const { state } = core.applyResult(present, { type: 'serveCustomer' })
+    expect(core.rival.share(state, core.context())).toBe(core.rival.share(present, core.context()))
+    expect(state.win).toBeNull()
+    expect(toNumber(core.derive(state, core.context()).incomeBeforeBoost)).toBeCloseTo(
+      toNumber(core.derive(present, core.context()).incomePerSecond),
+      9,
+    )
+  })
+
+  it("pays a Bulk order from the boosted income when a critic's boost is still running", () => {
+    const bulk = make('bulk-order')
+    const s = visited(bulk)
+    const plain = income(bulk, s)
+    const boosted = deepFreeze({
+      ...s,
+      customerBoost: { multiplier: 2, endsAt: s.time + 20 },
+      revision: s.revision + 1,
+    })
+    const { state } = bulk.applyResult(boosted, { type: 'serveCustomer' })
+    expect(toNumber(state.cash) - toNumber(boosted.cash)).toBeCloseTo(
+      plain * 2 * bulk.config.balance.CUSTOMER_BULK_FREE_SECONDS,
+      3,
+    )
+    expect(state.customerBoost).toEqual(boosted.customerBoost)
   })
 })
 

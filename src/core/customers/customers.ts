@@ -4,6 +4,7 @@ import { NO_CONTEXT } from '../state/context.ts'
 import type { ContextSource } from '../state/context.ts'
 import { deepFreeze } from '../state/freeze.ts'
 import { add, fromNumber, mul } from '../big/index.ts'
+import { StateError } from '../state/error.ts'
 import { CUSTOMER_BOUNDARY_KINDS, CUSTOMER_BOOST_BOUNDARY_KINDS, bumpRevision, emit, schedule } from '../state/state.ts'
 import type { BoundaryHandler } from '../state/step.ts'
 import type { ActiveCustomer, CustomerType, Derived, DeriveContext, GameState } from '../state/types.ts'
@@ -106,6 +107,9 @@ export const createCustomers = (
       const lump = mul(derive(state, context()).incomePerSecond, fromNumber(CUSTOMER_BULK_FREE_SECONDS))
       return deepFreeze({ ...served, cash: add(state.cash, lump), cashEarned: add(state.cashEarned, lump) })
     }
+    // A new type must be given its reward on purpose, not the critic's by falling through.
+    if (customer.type !== 'food-critic')
+      throw new StateError(`no free reward for customer type "${String(customer.type)}"`)
     const endsAt = state.time + CUSTOMER_CRITIC_FREE_SECONDS
     // A second critic refreshes the boost rather than stacking it, so its old end must not cut the new one short.
     const boosted = {

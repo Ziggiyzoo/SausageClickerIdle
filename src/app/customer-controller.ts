@@ -21,13 +21,15 @@ export const createCustomerController = ({ store, dispatch, redraw, focusRegion,
   let announcement = shown === null ? '' : arrived(shown.type)
   let open = false
   // What taking the reward says, kept only while its dispatch runs: the store subscriber reads it, so a serve is announced
-  // as the reward and not as the customer leaving.
-  let taken: string | null = null
+  // as the reward and not as the customer leaving. It counts only if `customersServed` rose, because the runtime steps the
+  // game before the action and the customer may have expired by then, in which case nothing was paid.
+  let taken: { readonly text: string; readonly servedBefore: number } | null = null
 
   store.subscribe(() => {
-    const now = store.getSnapshot().state.customer
+    const { customer: now, customersServed } = store.getSnapshot().state
     if (now?.type === shown?.type && now?.arrivedAt === shown?.arrivedAt) return
-    announcement = now === null ? (taken ?? left(shown?.type ?? '')) : arrived(now.type)
+    const paid = taken !== null && customersServed > taken.servedBefore ? taken.text : null
+    announcement = now === null ? (paid ?? left(shown?.type ?? '')) : arrived(now.type)
     shown = now
     open = false
     redraw()
@@ -45,7 +47,7 @@ export const createCustomerController = ({ store, dispatch, redraw, focusRegion,
       offer: shown === null ? '' : offerOf(shown.type, rewards),
       onTake: () => {
         if (shown === null) return
-        taken = served(shown.type, rewards)
+        taken = { text: served(shown.type, rewards), servedBefore: store.getSnapshot().state.customersServed }
         try {
           dispatch({ type: 'serveCustomer' })
         } finally {
@@ -71,12 +73,22 @@ function left(type: string): string {
 
 type Rewards = CustomerControllerDeps['rewards']
 function offerOf(type: string, r: Rewards): string {
-  return type === 'food-critic'
-    ? `Income x${r.criticMultiplier} for ${r.criticSeconds} seconds.`
-    : `Cash worth ${r.bulkSeconds} seconds of your income.`
+  switch (type) {
+    case 'food-critic':
+      return `Income x${r.criticMultiplier} for ${r.criticSeconds} seconds.`
+    case 'bulk-order':
+      return `Cash worth ${r.bulkSeconds} seconds of your income.`
+    default:
+      throw new Error(`no offer wording for customer type "${type}"`)
+  }
 }
 function served(type: string, r: Rewards): string {
-  return type === 'food-critic'
-    ? `${nameOf(type)} served: income x${r.criticMultiplier} for ${r.criticSeconds} seconds.`
-    : `${nameOf(type)} served: Cash worth ${r.bulkSeconds} seconds of your income added.`
+  switch (type) {
+    case 'food-critic':
+      return `${nameOf(type)} served: income x${r.criticMultiplier} for ${r.criticSeconds} seconds.`
+    case 'bulk-order':
+      return `${nameOf(type)} served: Cash worth ${r.bulkSeconds} seconds of your income added.`
+    default:
+      throw new Error(`no served wording for customer type "${type}"`)
+  }
 }

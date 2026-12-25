@@ -72,6 +72,7 @@ describe('the active customer is never saved (Story 9.1, AC 4)', () => {
     envelope.payload.boundaries = [
       { at: 5, kind: 'customerSpawn' },
       { at: 9, kind: 'customerLeave' },
+      { at: 12, kind: 'customerBoostEnd' },
     ]
     envelope.checksum = checksumOf(envelope.payload)
     const loaded = core.save.decode(JSON.stringify(envelope)).state
