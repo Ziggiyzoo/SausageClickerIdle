@@ -5,7 +5,7 @@ import { fromNumber, fromString, mul, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { ConfigError, validateConfig } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
-import { createCore } from '../index.ts'
+import { MAX_SETTLE_ROUNDS, createCore } from '../index.ts'
 import type { Core, GameEvent, GameState } from '../index.ts'
 import { restoreRng } from '../rng/index.ts'
 import { crossedBy, thresholdOf } from './families.ts'
@@ -399,5 +399,57 @@ describe('an offline settle advances the earned totals, so a family catches up t
     expect(out.state.familyCounts.cash).toBeGreaterThanOrEqual(1)
     expect(unlockedEvents(out.state)[0]!.id).toBe('family:cash:0')
     expect(core.settleOffline(out.state, 0).state.familyCounts).toEqual(out.state.familyCounts)
+  })
+})
+
+describe('the settle loop is bounded: a cascade that outlasts the round cap stops, and the next evaluation resumes it', () => {
+  // Family k waits at the income that k unlocks produce, so each round unlocks exactly one more family: a config whose
+  // cascade is longer than any round cap. Each base sits a part in a billion under its trigger to clear float noise.
+  const owned = { 'bun-tray': 5 }
+  const chain = (): { core: Core; start: GameState; total: number } => {
+    const total = MAX_SETTLE_ROUNDS + 40
+    const plain = build([])
+    const income = toNumber(plain.derive(base(plain, { owned }), plain.context()).incomeBeforeEvents)
+    const { ACHIEVEMENT_BONUS } = plain.config.balance
+    const families = Array.from({ length: total }, (_, k) =>
+      family(`rung-${k}`, 'highestIncomePerSecond', income * (1 + k * ACHIEVEMENT_BONUS) * (1 - 1e-9), 1e6),
+    )
+    const core = build(families)
+    return { core, start: base(core, { owned }), total }
+  }
+  const held = (s: GameState) => Object.keys(s.familyCounts).length
+
+  it('stops after MAX_SETTLE_ROUNDS rounds, one unlock each, and returns a consistent state', () => {
+    const { core, start } = chain()
+    const s = core.checkWin(start)
+    expect(held(s)).toBe(MAX_SETTLE_ROUNDS)
+    expect(unlockedEvents(s)).toHaveLength(MAX_SETTLE_ROUNDS)
+    const { ACHIEVEMENT_BONUS } = core.config.balance
+    expect(core.derive(s, core.context()).achievementMultiplier).toBeCloseTo(
+      1 + MAX_SETTLE_ROUNDS * ACHIEVEMENT_BONUS,
+      9,
+    )
+  })
+
+  it('is shipped at 64 rounds, the figure the architecture and deferred-work state', () => {
+    expect(MAX_SETTLE_ROUNDS).toBe(64)
+  })
+
+  it('is deterministic: two cores built apart settle the same state to the same result', () => {
+    const a = chain()
+    const b = chain()
+    expect(a.core.checkWin(a.start)).toEqual(b.core.checkWin(b.start))
+  })
+
+  it('resumes on the next evaluation and ends once the whole cascade is held', () => {
+    const { core, start, total } = chain()
+    let s = core.checkWin(start)
+    for (let i = 0; i < 4 && held(s) < total; i++) s = core.checkWin(s)
+    expect(held(s)).toBe(total)
+    // The outbox carries every notice once across the capped and the resumed settles: none lost, none repeated.
+    const ids = unlockedEvents(s).map((e) => e.id)
+    expect(ids).toHaveLength(total)
+    expect(new Set(ids).size).toBe(total)
+    expect(core.checkWin(s)).toBe(s)
   })
 })

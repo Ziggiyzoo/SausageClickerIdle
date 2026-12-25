@@ -113,6 +113,10 @@ export type Core = {
   readonly save: ReturnType<typeof createSave>
 }
 
+// The most rounds one achievement settle runs. Shipped play needs a handful (the hand-made unlocks and a family or two);
+// 64 is far above that, and the cap bounds the cost of one settle.
+export const MAX_SETTLE_ROUNDS = 64
+
 // Validates once; an invalid config is a boot failure, never a silent default (architecture 6.5).
 // `extraHandlers` lets a test register a boundary kind before a story ships one.
 // `hooks` lets a caller fold more into derived values; the Franchise tree's own are built in.
@@ -142,17 +146,22 @@ export const createCore = (
   const events = createEvents(config, derive, context)
   const achievements = createAchievements(config, derive)
   // Evaluates until nothing more unlocks. An unlock raises income, which may win a location, and a win may be what the
-  // next achievement waits for, so the win check runs between rounds; each round adds an unlock, so it ends.
+  // next achievement waits for, so the win check runs between rounds. A config whose unlocks each lift income past the
+  // next threshold (a family step near its 1.01 floor) can run many rounds, so MAX_SETTLE_ROUNDS is what guarantees the
+  // loop ends. What is held is consistent, and the next action or boundary evaluates again from there, so a long
+  // cascade finishes over a few evaluations. Known limit: a win stamped in the last round is evaluated at that next
+  // boundary or action, late by at most one step (Story 8.1 Q4), not at once.
   // `withWin` is false offline: a settle never records a win (A-1) and never advances the highest income (OD6).
   const settleAchievements =
     (withWin: boolean) =>
     (state: GameState, ctx: DeriveContext, awayFor?: number): GameState => {
       let current = state
-      for (;;) {
+      for (let round = 0; round < MAX_SETTLE_ROUNDS; round++) {
         const next = achievements.evaluate(current, ctx, withWin, awayFor)
         if (next.achievements === current.achievements && next.familyCounts === current.familyCounts) return next
         current = withWin ? winCheck(next, ctx) : next
       }
+      return current
     }
   const evaluate = settleAchievements(true)
   const check: WinCheck = (state, ctx) => evaluate(winCheck(state, ctx), ctx)

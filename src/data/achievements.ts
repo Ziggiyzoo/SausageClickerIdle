@@ -104,10 +104,12 @@ export const achievements: GameConfig['achievements'] = [
 
 // The generated families (Story 8.4): threshold `n`, from 0, is `base * step^n`. The Cash family is the GDD's and reads
 // FAMILY_BASE and FAMILY_STEP from balance.ts. These six are placeholders (owner decision OD2); the harness may retune
-// them (OD3), each change an owner-to-confirm item.
+// them (OD3), each change an owner-to-confirm item. Total clicks starts at 1e5 and highest income at 1e3 (owner decision
+// 2026-12-25, "clicks only"). Trap: raising the highest-income base to 1e5 as well pushes the cost of rival events to the
+// active bot below the owner's 0.5% floor; the band test in src/sim/run.test.ts pins it, so a change here re-runs that test.
 export const FAMILY_CONSTANTS = {
   'highest-income': { base: 1e3, step: 1000 },
-  'total-clicks': { base: 1000, step: 10 },
+  'total-clicks': { base: 1e5, step: 10 },
   'locations-conquered': { base: 5, step: 2 },
   'events-countered': { base: 100, step: 10 },
   'customers-served': { base: 50, step: 10 },

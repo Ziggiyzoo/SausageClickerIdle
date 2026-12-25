@@ -23,12 +23,14 @@ describe('the sim option that unlocks the auto-counter from the start', () => {
 describe('the auto-counter counters events in a harness run', () => {
   // A mutant that stops the auto-counter running leaves the targets passing (its only other effect, the 1% bonus, is
   // small), so the events countered are compared: the same player clicks, and the option adds countered events on top.
+  // Both runs stop at the same fixed time: the option's 1% bonus completes the region sooner, and a run that stops at
+  // completion would have a shorter click window, so the click counts would differ.
   it('counters more events with the option than without, on the same clicks', () => {
     let on = 0
     let off = 0
     for (const seed of SEEDS) {
-      const a = runOne(core, PROFILES.active!, seed, { autoCounter: true })
-      const b = runOne(core, PROFILES.active!, seed, {})
+      const a = runOne(core, PROFILES.active!, seed, { autoCounter: true, endTime: 3600 })
+      const b = runOne(core, PROFILES.active!, seed, { endTime: 3600 })
       on += a.finalState.eventsCountered
       off += b.finalState.eventsCountered
       // The unlock's bonus shifts timings, so a click or so may land on either side of the run's end.

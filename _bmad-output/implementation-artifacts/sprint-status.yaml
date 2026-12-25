@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-23-2026 21:24
+last_updated: 12-25-2026 13:48
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -100,7 +100,7 @@ development_status:
   8-3-hidden-joke-achievements: done
   8-4-generated-achievement-families: done
   8-5-bulk-buy-and-auto-counter-unlocks: done
-  epic-8-retrospective: optional
+  epic-8-retrospective: done
 
   epic-9: backlog
   9-1-customers-visit-and-are-announced: backlog
@@ -609,3 +609,80 @@ action_items:
     owner: "Agent (fix branch)"
     status: done
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
+  - id: "epic-8-retro-item-67-apply-the-1e5-bases-for-the-highest-inco"
+    epic: 8
+    action: "Apply the 1e5 bases for the highest-income and total-clicks families,
+      regenerate v4.json and the golden report, and hold the deploy approval for 9ab8267
+      until it merges (fix list now). Done for total clicks only: at 1e5 for both the
+      owner's event-cost band failed, and the owner chose clicks only on 2026-12-25"
+    owner: "Agent, then owner"
+    status: done
+    ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
+  - id: "epic-8-retro-item-68-add-a-total-achievement-bonus-budget-to"
+    epic: 8
+    action: "Add a total achievement-bonus budget to the GDD so later stories tune
+      against one number (proposal for the owner via gds-gdd)"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
+  - id: "epic-8-retro-item-69-decide-the-pace-of-level-1000-and-a-targ"
+    epic: 8
+    action: "Decide the pace of level 1000 and a target that checks it; Thousand Island
+      and the Huge tier are unreachable at 1.0735 (proposal for the owner via gds-gdd
+      then gds-game-architecture)"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
+  - id: "epic-8-retro-item-70-reconcile-the-gdd-readings-move-on-reset"
+    epic: 8
+    action: "Reconcile the GDD readings: Move on reset row, Thousand Island for regions
+      2 and 3, Cod Almighty wording (proposal for the owner via gds-gdd)"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
+  - id: "epic-8-retro-item-71-add-an-item_cost_growth-minimum-to-the-c"
+    epic: 8
+    action: "Add an ITEM_COST_GROWTH minimum to the config schema and a round cap
+      to settleAchievements (fix list now). The round cap is done (post-Epic-8 fix);
+      the minimum stays deferred as an owner decision until the retune rules are
+      next revisited"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
+  - id: "epic-8-retro-item-72-feed-the-hidden-name-buy-amount-announce"
+    epic: 8
+    action: "Feed the hidden-name, Buy amount announcement, text spacing, toast burst
+      and redraw gaps into the Epic 10 accessibility story session (already covered
+      by epic-7-retro-item-62)"
+    owner: "Owner session, agent prepares"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
+  - id: "epic-8-retro-item-73-cover-the-achievements-and-families-the"
+    epic: 8
+    action: "Cover the achievements and families the per-PR harness never reaches,
+      and count eventExpired in the recorder (already covered by the Epic 9 entries
+      and story 9.1)"
+    owner: "Epic 9"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
+  - id: "epic-8-retro-item-74-tea-test-review-cannot-fail-assertions-t"
+    epic: 8
+    action: "TEA test review: cannot-fail assertions, the 5 s timeout seen in 8.3,
+      scenario.test mini-config, test-time budget, schema.ts size (follow-up for bmad-testarch-test-review)"
+    owner: "TEA"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
+  - id: "epic-8-retro-item-75-propose-agent-rules-name-gh-pr-checks-wa"
+    epic: 8
+    action: "Propose agent rules: name gh pr checks --watch, Monitor and 2>&1 on push
+      as forbidden or add a hook; stack story PRs at most two deep (process rule for
+      CLAUDE.md or AGENTS.md)"
+    owner: "Owner"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
+  - id: "epic-8-retro-item-76-run-the-maintain-skill-for-the-6-npm-aud"
+    epic: 8
+    action: "Run the maintain skill for the 6 npm audit findings (fix list now)"
+    owner: "Agent"
+    status: open
+    ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
