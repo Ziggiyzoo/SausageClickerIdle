@@ -1858,3 +1858,12 @@ Recorded 2026-12-16, from the owner.
   summary: The profiles with an absence (`mixed`, `longAbsence`) take only free customer rewards, because the cooldown is shared with their before-you-go and welcome-back claims (OD5) and a customer's bigger reward would often leave the cooldown running when they leave, so the offline claims the nightly profiles exist to measure would be refused (`src/sim/offline-profiles.test.ts`). Story 9.6 decides how the customer route and the offline claims share the cooldown in the harness (for example a bot that holds a customer's bigger reward back when an absence is due).
   evidence: Story 9.5 harness: with `mixed` taking bigger rewards, four tests that claim a boost before each absence failed.
   owner: story 9.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
+  summary: A welcome-back x2 or before-you-go claim made while a customer's game is open starts the shared cooldown, so the finished game's own claim is then refused (`cooldown`, nothing paid) and the controller says so. Today only the debug panel can make that claim; once Story 9.6 puts them on the shipped paths, decide whether the customer route refuses them while a session is open, or the other way round.
+  evidence: Story 9.5 independent build review (Edge Case Hunter); no test covers the order.
+  owner: story 9.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
+  summary: Nothing pins that the offer line the shell builds from the shipped config (`src/app/main.ts`: x4.2 for 60 seconds, 720 seconds of income) equals the best a claim pays; the wording and the payment are each tested, the glue is not. The e2e test checks only the "Play Sausage Catch for up to" prefix, and no e2e test shows a Bulk order's Cash lump or a good band through the UI.
+  evidence: Story 9.5 independent build review (Verification Gap).
+  owner: unassigned
+

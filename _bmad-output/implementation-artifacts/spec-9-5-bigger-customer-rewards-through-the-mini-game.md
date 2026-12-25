@@ -89,6 +89,36 @@ Built 2026-12-25 on `agent/story/9-5-bigger-customer-rewards-through-the-mini-ga
 
 ## Review Triage Log
 
+**Build's own review (bmad-build step 4), 2026-12-25.** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap (it ran 6 mutants in a throwaway worktree, deleted afterwards). bmad-build has no Acceptance Auditor layer; the author checked every criterion of Story 9.5 against a named test (the PR table). The independent `bmad-code-review` pass with its four layers is recorded by the review step that follows this build. Seven mutants of the patched code were run by the author after the patches (drop the refusal, skip its reset, drop the plural, skip the end on a failed open, plain critic duration, no end in the driver, no win check on the claim): all killed.
+
+| # | Layer | Finding | Verdict | Disposition |
+|---|-------|---------|---------|-------------|
+| 1 | Blind Hunter | Retune and schema statements not in the diff | false | the spec and PR state `SCHEMA_VERSION` stays 4 and why; architecture 6.8, GDD D31 and testing.md carry the retune |
+| 2 | Blind Hunter | No comment or pin for `RIVAL_LOCATION_STEP` 2.45 | low | patch: comment in `balance.ts` beside `EVENT_INTERVAL` (the golden report pins both) |
+| 3 | Blind Hunter | `run.test.ts` held-run test changed to 5,500 s | low | dismissed: the property (held pays more dividends than leaving at the win) is unchanged and holds at 5,500 s; the comment says why |
+| 4 | Blind Hunter | Cooldown conflict with the boost carved out of tests | medium | deferred (story 9.6): entry on `mixed` and `longAbsence` taking free rewards |
+| 5 | Blind Hunter, Verification Gap | Casts to strip `miniGameBand` | low | dismissed: type-checked by `tsc`; `v4.json` is untouched |
+| 6 | Blind Hunter, Edge Case Hunter | `onPlay` leaves a core session open when `miniGame.open` throws | medium | patch: ends the session, announces, rethrows (test) |
+| 7 | Blind Hunter, Edge Case Hunter | A stale refusal is announced at a later close | low | patch: reset on early return and at the start of a claim (test) |
+| 8 | Blind Hunter, Edge Case Hunter | "1 seconds" | low | patch (test) |
+| 9 | Blind Hunter | Game name hard-coded in announcements | low | dismissed: one game in Phase 1; the registry entry carries the name for Epic 10 |
+| 10 | Blind Hunter | `JSON.stringify` compare of generator state | low | dismissed: the same guard `step` uses |
+| 11 | Blind Hunter, Edge Case Hunter | Driver ignores a refused claim and keeps a held customer | low | patch: ends the session and takes the free reward (test) |
+| 12 | Blind Hunter | e2e magic number 2.28 and no Bulk or good-band e2e | low | patch: comment; deferred (unassigned) for the missing paths |
+| 13 | Blind Hunter | Band order assumed, any score above the top is perfect, `remaining` 0 at the last instant | low | dismissed: the schema orders bands, the score limit is a deferred owner-decision entry, and a customer that leaves at once is the stay ending |
+| 14 | Verification Gap | No test for the critic duration floor | medium | patch (test) |
+| 15 | Verification Gap | Refusal surviving the host close untested | medium | patch (test) |
+| 16 | Verification Gap | No win check test on the claim | medium | patch (test) |
+| 17 | Verification Gap | Offer figures in `main.ts` not pinned | low | deferred (unassigned) |
+| 18 | Verification Gap | `redraw` on a session change unasserted | low | dismissed: the paths after it redraw too |
+| 19 | Edge Case Hunter | `reward()` throws for a score the core refuses | low | dismissed: the host sanitises the score to a finite number of at least 0 |
+| 20 | Edge Case Hunter | Arrival text overwritten when a customer is replaced in one notification | low | dismissed: unreachable, the spawn is dropped while a customer is held |
+| 21 | Edge Case Hunter | A boost or x2 claimed during a session blocks the game's claim | medium | deferred (story 9.6) |
+| 22 | Edge Case Hunter | Claim pays the max of the product and the free reward | false | by design: the spec says never below the free reward (D18) |
+| 23 | Edge Case Hunter | e2e may close by the old label | false | `tests/e2e/minigames.spec.ts` closes an unfinished or none-mode session; all 160 e2e tests pass |
+
+**Independent review (`bmad-code-review`):** not yet run; the review step records it.
+
 ## Verification
 
 **Commands:**
