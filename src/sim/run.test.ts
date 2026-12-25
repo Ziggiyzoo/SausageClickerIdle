@@ -344,7 +344,7 @@ describe('runOne refused clicks', () => {
   it('counts click applies the core refused', () => {
     const refusing: Core = {
       ...core,
-      apply: (state, action) => (action.type === 'clickBatch' ? state : core.apply(state, action)),
+      apply: (state, action, rng) => (action.type === 'clickBatch' ? state : core.apply(state, action, rng)),
     }
     const r = runOne(refusing, PROFILES.active!, 1, { endTime: 30 })
     expect(r.stats.refusedClicks).toBeGreaterThan(0)
@@ -821,13 +821,13 @@ describe('runOne with rival events', () => {
         if (next.pending > 0) carried++
         return next
       },
-      apply: (state, action) => {
+      apply: (state, action, rng) => {
         if (state.pending > 0) appliedWhileCarried++
-        return crowded.apply(state, action)
+        return crowded.apply(state, action, rng)
       },
-      applyResult: (state, action) => {
+      applyResult: (state, action, rng) => {
         if (state.pending > 0) appliedWhileCarried++
-        return crowded.applyResult(state, action)
+        return crowded.applyResult(state, action, rng)
       },
     }
     const r = runOne(spying, PROFILES.active!, 1, { endTime: 120 })
