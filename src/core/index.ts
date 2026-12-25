@@ -12,11 +12,13 @@ import type { DeriveHooks } from './state/derive.ts'
 import { deepFreeze } from './state/freeze.ts'
 import { createSettle } from './offline/settle.ts'
 import { createClockGuard } from './offline/guard.ts'
+import { createCustomers } from './customers/customers.ts'
+import type { TimeScale } from './customers/customers.ts'
 import { createSave } from './save/index.ts'
 import type { MigrationChain } from './save/migrations/index.ts'
 import { createBands } from './rewards/bands.ts'
 import { createMilestones } from './state/milestone.ts'
-import { DIMENSION_SCOPE_KEYS, EVENT_BOUNDARY_KINDS, initialDimensionScope, initialState } from './state/state.ts'
+import { DIMENSION_SCOPE_KEYS, UNSAVED_BOUNDARY_KINDS, initialDimensionScope, initialState } from './state/state.ts'
 import { createStep } from './state/step.ts'
 import type { BoundaryHandler } from './state/step.ts'
 import type { DeriveContext, DimensionScope, GameState, WinCheck } from './state/types.ts'
@@ -50,8 +52,10 @@ export { SECONDS_PER_HOUR, SECONDS_PER_MINUTE } from './state/time-units.ts'
 export type { Action, ApplyResult } from './state/apply.ts'
 export { StateError } from './state/error.ts'
 export {
+  CUSTOMER_BOUNDARY_KINDS,
   DIMENSION_SCOPE_KEYS,
   EVENT_BOUNDARY_KINDS,
+  UNSAVED_BOUNDARY_KINDS,
   bumpRevision,
   dividendKey,
   drainOutbox,
@@ -62,10 +66,13 @@ export {
 } from './state/state.ts'
 export type { DeriveHooks } from './state/derive.ts'
 export type { BoundaryHandler } from './state/step.ts'
+export type { TimeScale } from './customers/customers.ts'
 export type {
+  ActiveCustomer,
   ActiveEvent,
   Boundary,
   Conquered,
+  CustomerType,
   Derived,
   DeriveContext,
   DimensionScope,
@@ -130,6 +137,9 @@ export const createCore = (
   entitlements: () => ReadonlySet<string> = () => EMPTY_ENTITLEMENTS,
   // `saveChain` lets a test run a save through a migration before the game has a second schema version.
   saveChain?: MigrationChain,
+  // What Relaxed timing multiplies a customer's stay by (D19): read at each arrival, and it must return a finite number
+  // above 0. The default is 1, for a caller with no such setting.
+  timeScale: TimeScale = () => 1,
 ): Core => {
   const config = deepFreeze(validateConfig(input))
   // A caller's counterStrength hook multiplies on top of Sharper Tongs.
@@ -144,6 +154,7 @@ export const createCore = (
   const bands = createBands(config)
   const winCheck = createWinCheck(config, rival, dominance.conquer)
   const events = createEvents(config, derive, context)
+  const customers = createCustomers(config, derive, timeScale, context)
   const achievements = createAchievements(config, derive)
   // Evaluates until nothing more unlocks. An unlock raises income, which may win a location, and a win may be what the
   // next achievement waits for, so the win check runs between rounds. A config whose unlocks each lift income past the
@@ -173,6 +184,7 @@ export const createCore = (
     context,
     evaluate,
     (state) => achievements.unlocked(state, 'bulk-buy'),
+    customers.dismiss,
   )
   const autoCounter = createAutoCounter(
     config,
@@ -215,10 +227,11 @@ export const createCore = (
           dimensionScope: rebuilt,
         })
   }
-  const handlerKinds = Object.keys({ ...events.handlers, ...extraHandlers })
+  const handlers = { ...events.handlers, ...customers.handlers, ...extraHandlers }
+  const handlerKinds = Object.keys(handlers)
   const save = createSave(config, {
     configHash: configHash(config),
-    boundaryKinds: handlerKinds.filter((k) => !EVENT_BOUNDARY_KINDS.includes(k)),
+    boundaryKinds: handlerKinds.filter((k) => !UNSAVED_BOUNDARY_KINDS.includes(k)),
     // A restored state has no running event, so its share may differ from the one it was saved with: the win check
     // records a win the save lacks, as `step` would have (Epic 4 retro F14).
     finish: (state) => check(normalizeLoaded(state), context()),
@@ -234,9 +247,9 @@ export const createCore = (
     step: createStep(
       config,
       derive,
-      { ...events.handlers, ...extraHandlers },
+      handlers,
       check,
-      events.prepare,
+      (state, rng) => customers.prepare(events.prepare(state, rng), rng),
       context,
       evaluate,
       autoCounter,

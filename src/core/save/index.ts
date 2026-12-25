@@ -166,6 +166,7 @@ export const createSave = (
           clickTokenAt: saved.time,
           welcomeBack: null,
           activeEvent: null,
+          customer: null,
           attention: false,
           outbox: [],
         }),

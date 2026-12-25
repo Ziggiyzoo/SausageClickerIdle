@@ -4,7 +4,7 @@ import { ONE, add, eq, fromNumber, mul } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
-import { EVENT_BOUNDARY_KINDS, SaveError, createCore } from '../index.ts'
+import { SaveError, UNSAVED_BOUNDARY_KINDS, createCore } from '../index.ts'
 import type { Action, Conquered, GameState } from '../index.ts'
 import { restoreRng } from '../rng/index.ts'
 import { deepFreeze } from '../state/freeze.ts'
@@ -99,11 +99,11 @@ const BIG_FIELDS = ['cash', 'shares', 'sharesEarned'] as const
 // mantissa outside [1, 10), equal in value to the normalized one a load produces, and `encodeBig` must not be the
 // judge of its own output.
 const minusDropped = (s: GameState) => {
-  const { revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, attention, outbox, ...rest } = s
-  void [revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, attention, outbox]
+  const { revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, customer, attention, outbox, ...rest } = s
+  void [revision, clickTokens, clickTokenAt, welcomeBack, activeEvent, customer, attention, outbox]
   const { cash, shares, sharesEarned, ...others } = rest
   void [cash, shares, sharesEarned]
-  return { ...others, boundaries: s.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)) }
+  return { ...others, boundaries: s.boundaries.filter((b) => !UNSAVED_BOUNDARY_KINDS.includes(b.kind)) }
 }
 // The oracle is the library's own normalizer, not the text codec: `mul(live, ONE)` runs `fromMantissaExponent` as the
 // codec's `fromParts` does (`fromParts` is not on the public surface of core/big, which lint holds tests to). An oracle

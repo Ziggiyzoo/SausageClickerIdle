@@ -324,7 +324,7 @@ describe('settleOffline timed effects (Story 6.1)', () => {
     const { state } = core.settleOffline(s, 100)
     expect(state.boundaries).toEqual([])
     const next = core.step(state, 1, createRng(7))
-    expect(next.boundaries.map((b) => b.kind)).toEqual(['eventStart'])
+    expect(next.boundaries.map((b) => b.kind).sort()).toEqual(['customerSpawn', 'eventStart'])
   })
 
   it('a rival event changes no Cash and is dropped; share reads the curve alone', () => {

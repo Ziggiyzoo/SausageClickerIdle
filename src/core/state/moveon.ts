@@ -5,18 +5,17 @@ import { createFranchise } from './franchise.ts'
 import { NO_CONTEXT } from './context.ts'
 import type { ContextSource } from './context.ts'
 import { deepFreeze } from './freeze.ts'
-import { EVENT_BOUNDARY_KINDS, bumpRevision, emit } from './state.ts'
+import { UNSAVED_BOUNDARY_KINDS, bumpRevision, emit } from './state.ts'
 import type { Conquered, Derived, DeriveContext, GameState } from './types.ts'
 
 export type MoveOnResult = 'ok' | 'notWon' | 'noNext'
 
-// What Move on clears and keeps is decision D16 (GDD "Prestige and Reset Mechanics"): Cash, items,
-// Grill Master and the location's click count reset, as do the in-flight effects of the old location; counters, achievements,
-// the mini-game cooldown, a waiting before-you-go boost and the
-// welcome-back record stay.
-// Trap: `boundaries` keeps every kind but the rival event's, which are dropped with the event
-// itself (the next step schedules a fresh gap). Later customer and boost boundary kinds must drop
-// their own here, and the mini-game cooldown and a waiting before-you-go boost must not be among them.
+// What Move on clears and keeps is decision D16 (GDD "Prestige and Reset Mechanics"): Cash, items, Grill Master and the
+// location's click count reset, as do the in-flight effects of the old location (the event and the customer); counters,
+// achievements, the mini-game cooldown, a waiting before-you-go boost and the welcome-back record stay.
+// Trap: `boundaries` keeps every kind but the rival event's and the customer's, which are dropped with the event and the
+// customer themselves (the next step schedules a fresh gap). A later boost boundary kind must drop its own here, and the
+// mini-game cooldown and a waiting before-you-go boost must not be among them.
 export const createMoveOn = (
   config: GameConfig,
   conquer: (state: GameState) => Conquered,
@@ -51,7 +50,8 @@ export const createMoveOn = (
       arrivedAt: state.time,
       win: null,
       activeEvent: null,
-      boundaries: state.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)),
+      customer: null,
+      boundaries: state.boundaries.filter((b) => !UNSAVED_BOUNDARY_KINDS.includes(b.kind)),
       // Taken from the state before the reset: the win and the clock are what dominance reads.
       conquered: [...state.conquered, conquer(state)],
     })

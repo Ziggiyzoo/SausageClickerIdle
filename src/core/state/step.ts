@@ -67,6 +67,9 @@ export const createStep = (
     if (JSON.stringify(rng.snapshot()) !== JSON.stringify(state.rng))
       throw new StateError('rng does not match state.rng')
     let current: GameState = prepare(state, rng)
+    // The boundaries queued before the first one fires. Handlers keep each queued boundary object as it is, so a boundary
+    // that is none of these was made by a handler during this call.
+    const queued = current.boundaries
     let fired = 0
     for (;;) {
       const next = current.boundaries[0]
@@ -85,9 +88,11 @@ export const createStep = (
       }
       if (next === undefined || !boundaryDue) break
       if (fired === cap) {
-        // A whole cap fired and time never left where the call began: a handler is rescheduling
-        // itself at the current time. Carrying on would burn one cap per call for ever.
-        if (current.time === state.time)
+        // A whole cap fired, time never left where the call began, and what is next was made by a handler during
+        // the call: a handler is rescheduling itself at the current time. Carrying on would burn one cap per call for ever.
+        // A burst that was already queued at that instant is work, not a runaway: it fires once each, across calls
+        // (Epic 4 retro item 32; Story 9.1).
+        if (current.time === state.time && !queued.includes(next))
           throw new StateError(
             `${cap} boundaries fired at the same time (${String(state.time)}); a handler reschedules itself at the current time`,
           )

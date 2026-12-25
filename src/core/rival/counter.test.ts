@@ -212,7 +212,14 @@ describe('an event ending early', () => {
 
   it('records the win on the click that ends the event, when the end lifts share past the threshold', () => {
     const base = tinyConfig()
-    const balance = { ...base.balance, RIVAL_REGION_BASE: 20, RIVAL_LIMIT_RATIO: 1000, RIVAL_GROWTH: 0 }
+    // No customer boundary before the event: its win check would record the win the search below needs unrecorded (Story 9.1).
+    const balance = {
+      ...base.balance,
+      RIVAL_REGION_BASE: 20,
+      RIVAL_LIMIT_RATIO: 1000,
+      RIVAL_GROWTH: 0,
+      CUSTOMER_INTERVAL: 1e12,
+    }
     const core = createCore({ ...base, events: [rival], balance })
     const open = core.apply(core.initialState(1), { type: 'setAttention', on: true })
     const threshold = balance.WIN_THRESHOLD

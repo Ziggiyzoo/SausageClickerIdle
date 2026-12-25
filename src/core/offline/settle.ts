@@ -5,7 +5,7 @@ import { NO_CONTEXT } from '../state/context.ts'
 import type { ContextSource } from '../state/context.ts'
 import { StateError } from '../state/error.ts'
 import { deepFreeze } from '../state/freeze.ts'
-import { EVENT_BOUNDARY_KINDS, bumpRevision } from '../state/state.ts'
+import { UNSAVED_BOUNDARY_KINDS, bumpRevision } from '../state/state.ts'
 import type { Derived, DeriveContext, GameState, OfflineSummary } from '../state/types.ts'
 import { createClockGuard } from './guard.ts'
 
@@ -91,7 +91,9 @@ export const createSettle = (
         sharesEarned: add(state.sharesEarned, sharesEarned),
         arrivedAt,
         activeEvent: null,
-        boundaries: state.boundaries.filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind)),
+        // No customer appears offline, and one present when the player left has gone by the time they are back.
+        customer: null,
+        boundaries: state.boundaries.filter((b) => !UNSAVED_BOUNDARY_KINDS.includes(b.kind)),
         // Credited seconds count as time held for dominance (A-6); the record is made from `time - heldSince`.
         win: state.win === null ? null : { ...state.win, heldSince },
         // Time away counts towards the shared mini-game cooldown: its end is a sim time and `time` did not move.

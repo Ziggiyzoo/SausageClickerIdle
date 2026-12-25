@@ -105,7 +105,8 @@ describe('scheduling', () => {
     expect(mean).toBeGreaterThan(0.95 * EVENT_INTERVAL)
     expect(mean).toBeLessThan(1.05 * EVENT_INTERVAL)
     const fresh = open(core).rng
-    for (const name of ['customers', 'minigame', 'generation', 'bot'] as const) expect(s.rng[name]).toEqual(fresh[name])
+    // `customers` has its own chain since Story 9.1; customers.test.ts pins that it leaves the events' draws alone.
+    for (const name of ['minigame', 'generation', 'bot'] as const) expect(s.rng[name]).toEqual(fresh[name])
     expect(s.rng.events).not.toEqual(fresh.events)
   })
 

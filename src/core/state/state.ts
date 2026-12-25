@@ -9,6 +9,12 @@ import type { Boundary, DimensionScope, GameEvent, GameState } from './types.ts'
 // active event is never saved (architecture 8) and a restored state schedules afresh.
 export const EVENT_BOUNDARY_KINDS: readonly string[] = ['eventStart', 'eventEnd']
 
+// The boundary kinds of customers (Story 9.1), dropped as the events' are: the active customer is never saved either.
+export const CUSTOMER_BOUNDARY_KINDS: readonly string[] = ['customerSpawn', 'customerLeave']
+
+// What Move on, a settle and a save drop. A counter ending an event drops only the event's own kinds.
+export const UNSAVED_BOUNDARY_KINDS: readonly string[] = [...EVENT_BOUNDARY_KINDS, ...CUSTOMER_BOUNDARY_KINDS]
+
 // Every key of GameState.dimensionScope. Phase 2's reset replaces the scope with `initialDimensionScope`; the type below
 // fails to compile when a key is added to the scope and not listed here.
 export const DIMENSION_SCOPE_KEYS = ['nightShift'] as const
@@ -51,6 +57,7 @@ export const initialState = (config: GameConfig, seed: number): GameState =>
     minigameReadyAt: 0,
     beforeYouGo: null,
     activeEvent: null,
+    customer: null,
     boundaries: [],
     rng: createRng(seed).snapshot(),
     debugUsed: false,
@@ -118,7 +125,7 @@ export const serializeState = (state: GameState) => ({
   beforeYouGo:
     state.beforeYouGo === null ? null : { band: state.beforeYouGo.band, fraction: state.beforeYouGo.fraction },
   boundaries: state.boundaries
-    .filter((b) => !EVENT_BOUNDARY_KINDS.includes(b.kind))
+    .filter((b) => !UNSAVED_BOUNDARY_KINDS.includes(b.kind))
     .map((b) => ({ at: b.at, kind: b.kind })),
   rng: state.rng,
   debugUsed: state.debugUsed,

@@ -1,5 +1,7 @@
 import { ExportSave } from './ExportSave.tsx'
 import type { ExportSaveProps } from './ExportSave.tsx'
+import { Customer } from './Customer.tsx'
+import type { CustomerProps } from './Customer.tsx'
 import { Diagnostics } from './Diagnostics.tsx'
 import type { DiagnosticsProps } from './Diagnostics.tsx'
 import { ImportSave } from './ImportSave.tsx'
@@ -27,14 +29,26 @@ export type AppProps = {
   readonly diagnostics?: DiagnosticsProps
   readonly problems?: ProblemsProps
   readonly reducedMotion?: boolean
+  // Story 9.1: a customer's visit, until Epic 10 gives it a place on the play screen.
+  readonly customer?: CustomerProps
 }
 
-export function App({ failure, notice, transfer, settings, diagnostics, problems, reducedMotion }: AppProps = {}) {
+export function App({
+  failure,
+  notice,
+  transfer,
+  settings,
+  diagnostics,
+  problems,
+  reducedMotion,
+  customer,
+}: AppProps = {}) {
   return (
     <main class={reducedMotion === true ? 'reduced-motion' : undefined}>
       <h1>Sausage Clicker Idle</h1>
       {notice === undefined ? null : <RestoredNotice {...notice} />}
       {failure === undefined ? <p>The shop is being built.</p> : <LoadFailed {...failure} />}
+      {customer === undefined ? null : <Customer {...customer} />}
       {problems === undefined ? null : <Problems {...problems} />}
       {settings === undefined ? null : <SettingsPanel {...settings} />}
       {transfer === undefined ? null : (
