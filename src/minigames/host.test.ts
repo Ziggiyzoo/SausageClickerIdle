@@ -328,7 +328,7 @@ describe('rewards (Story 9.3, AC 6)', () => {
     for (const file of files) {
       const text = readFileSync(file, 'utf8')
       expect(text, file).not.toMatch(/\bdispatch\b|\bapply\b|state\/apply|\bserveCustomer\b|\bclaim[A-Z]\w*\(/)
-      expect(text, file).not.toMatch(/from '\.\.\/core\/(?!config|rng|ports)/)
+      expect(text, file).not.toMatch(/from '(\.\.\/)+core\/(?!config|rng|ports)/)
       expect(text, file).not.toMatch(/from '\.\.\/runtime/)
     }
   })

@@ -4,6 +4,9 @@ import { h } from 'preact'
 import type { ComponentChildren, VNode } from 'preact'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
+import { balance } from '../data/balance.ts'
+import { createSausageCatch, sausageCatchParams } from '../minigames/sausage-catch/game.ts'
+import type { CatchState } from '../minigames/sausage-catch/game.ts'
 import { MiniGameHost } from './MiniGameHost.tsx'
 import type { MiniGameHostProps } from './MiniGameHost.tsx'
 
@@ -144,7 +147,7 @@ describe('input from the play area (Story 9.3, AC 7)', () => {
       ['Action', 'primary'],
     ] as const) {
       const button = buttons(tree).find((b) => text(b.children) === label)!
-      ;(button.props.onClick as () => void)()
+      ;(button.props.onClick as (e: unknown) => void)({ detail: 0 })
       expect(onInput).toHaveBeenLastCalledWith({ kind: 'action', name })
     }
   })
@@ -211,5 +214,130 @@ describe('in the app (Story 9.3)', () => {
   it('shows the host only when a session is open', () => {
     expect(text(expand(h(App, { reducedMotion: false })))).not.toContain('Tap test')
     expect(text(expand(h(App, { miniGame: props() })))).toContain('Tap test')
+  })
+})
+
+// Story 9.4: the game's own view, inside the same host.
+const catching = createSausageCatch(sausageCatchParams(balance))
+const catchState = (ms: number, burntShare = 0.2): CatchState => {
+  const g = createSausageCatch({ ...sausageCatchParams(balance), burntShare })
+  let state = g.init(1, { timeScale: 1 })
+  for (let t = 0; t < ms; t += 50) state = g.step(state, 50, [])
+  return state
+}
+const catchProps = (patch: Partial<MiniGameHostProps> = {}, state = catchState(1000)) =>
+  props({
+    gameId: 'sausage-catch',
+    name: 'Sausage Catch',
+    hint: catching.hint,
+    gameState: state,
+    ...patch,
+  })
+const AREA = 'Play area: Sausage Catch'
+const kinds = (trees: Tree[], kind: string) => all(trees).filter((e) => e.props['data-kind'] === kind)
+const topOf = (e: El) => parseFloat(String((e.props.style as { top: string }).top))
+
+describe('the Sausage Catch view (Story 9.4, AC 5)', () => {
+  it('shows both hint lines and the rules as text, inside the play area', () => {
+    const tree = render(catchProps())
+    expect(text(tree)).toContain(catching.hint.primary)
+    expect(text(tree)).toContain(catching.hint.keys)
+    const area = labeled(tree, AREA)!
+    expect(kinds(area.children, 'catcher')).toHaveLength(1)
+    expect(text(kinds(area.children, 'catcher')[0]!.children)).toContain('Catcher')
+  })
+
+  it('tells a burnt sausage from a good one by shape and by label, not by colour alone (WCAG 1.4.1)', () => {
+    const good = kinds(render(catchProps({}, catchState(1000, 0))), 'sausage')
+    const burnt = kinds(render(catchProps({}, catchState(1000, 1))), 'burnt')
+    expect(good.length).toBeGreaterThan(0)
+    expect(burnt.length).toBeGreaterThan(0)
+    for (const g of good) expect(text(g.children)).toContain('Sausage')
+    for (const b of burnt) {
+      expect(text(b.children)).toContain('Burnt')
+      expect(text(b.children)).toContain('\u2715')
+    }
+    const radius = (e: El) => (e.props.style as { borderRadius: string }).borderRadius
+    expect(radius(good[0]!)).not.toBe(radius(burnt[0]!))
+    expect(radius(burnt[0]!)).toBe('0')
+  })
+
+  it('explains the two shapes in words, with the penalty', () => {
+    const t = text(render(catchProps()))
+    expect(t).toMatch(/burnt/i)
+    expect(t).toContain(`${balance.SC_BURNT_PENALTY} points`)
+  })
+
+  it('draws the fall smoothly, and in steps under reduced motion', () => {
+    const state = catchState(1050, 0)
+    const smooth = topOf(kinds(render(catchProps({ reducedMotion: false }, state)), 'sausage')[0]!)
+    const stepped = topOf(kinds(render(catchProps({ reducedMotion: true }, state)), 'sausage')[0]!)
+    expect(smooth).toBeCloseTo(52.5, 1)
+    expect(stepped).toBeCloseTo(40, 5)
+  })
+
+  it('puts nothing in an animation or a transition', () => {
+    for (const e of all(render(catchProps({ reducedMotion: true })))) {
+      const style = (e.props.style ?? {}) as Record<string, unknown>
+      expect(style.animation).toBeUndefined()
+      expect(style.transition).toBeUndefined()
+    }
+  })
+
+  it('keeps the moving parts out of the reading order and gives a plain text summary of the catcher', () => {
+    const area = labeled(render(catchProps()), AREA)!
+    const field = all(area.children).find((e) => e.props['aria-hidden'] === 'true')!
+    expect(kinds(field.children, 'catcher')).toHaveLength(1)
+    expect(text(area.children)).toMatch(/Catcher in lane 3 of 5/)
+  })
+
+  it('is the generic text for any other game', () => {
+    expect(kinds(render(props()), 'catcher')).toHaveLength(0)
+  })
+})
+
+describe('the pointer and the on-screen buttons for Sausage Catch (Story 9.4, AC 4)', () => {
+  const rect = () => ({ left: 100, top: 0, width: 100, height: 50 })
+
+  it('moves the catcher while a press is held and the pointer moves, and not for a hover', () => {
+    const onInput = vi.fn()
+    const area = labeled(render(catchProps({ onInput })), AREA)!
+    const move = area.props.onPointerMove as (e: unknown) => void
+    move({ buttons: 1, isPrimary: true, clientX: 190, clientY: 10, currentTarget: { getBoundingClientRect: rect } })
+    expect(onInput).toHaveBeenCalledWith({ kind: 'point', x: 0.9, y: 0.2 })
+    onInput.mockClear()
+    move({ buttons: 0, isPrimary: true, clientX: 150, clientY: 10, currentTarget: { getBoundingClientRect: rect } })
+    move({ buttons: 1, isPrimary: false, clientX: 150, clientY: 10, currentTarget: { getBoundingClientRect: rect } })
+    expect(onInput).not.toHaveBeenCalled()
+  })
+
+  it('returns focus to the play area after a pointer click on an on-screen button, and not after a key press', () => {
+    const focus = vi.fn()
+    const container = { querySelector: vi.fn(() => ({ focus })) }
+    const tree = render(catchProps())
+    const leftButton = buttons(tree).find((b) => text(b.children) === 'Left')!
+    const click = leftButton.props.onClick as (e: unknown) => void
+    click({ detail: 0, currentTarget: { closest: () => container } })
+    expect(focus).not.toHaveBeenCalled()
+    click({ detail: 1, currentTarget: { closest: () => container } })
+    expect(focus).toHaveBeenCalledOnce()
+    expect(container.querySelector).toHaveBeenCalledWith('[aria-label^="Play area"]')
+  })
+
+  it('still sends the action when the click has no section to refocus', () => {
+    const onInput = vi.fn()
+    const leftButton = buttons(render(catchProps({ onInput }))).find((b) => text(b.children) === 'Left')!
+    ;(leftButton.props.onClick as (e: unknown) => void)({ detail: 1, currentTarget: { closest: () => null } })
+    expect(onInput).toHaveBeenCalledWith({ kind: 'action', name: 'left' })
+  })
+})
+
+describe('reduced motion reaches the host (Story 9.4, AC 5)', () => {
+  it('passes the app setting on to the host', () => {
+    const state = catchState(1050, 0)
+    const a = topOf(kinds(expand(h(App, { reducedMotion: true, miniGame: catchProps({}, state) })), 'sausage')[0]!)
+    const b = topOf(kinds(expand(h(App, { reducedMotion: false, miniGame: catchProps({}, state) })), 'sausage')[0]!)
+    expect(a).toBeCloseTo(40, 5)
+    expect(b).toBeCloseTo(52.5, 1)
   })
 })

@@ -26,7 +26,12 @@ const seedSettings = (page: Page, relaxedTiming: boolean, keyboardShortcuts = tr
     }),
   )
 
-const open = async (page: Page, name: 'Open test mini-game (rewards off)' | 'Open test mini-game (rewards on)') => {
+type Opener =
+  | 'Open test mini-game (rewards off)'
+  | 'Open test mini-game (rewards on)'
+  | 'Open Sausage Catch (rewards off)'
+  | 'Open Sausage Catch (rewards on)'
+const open = async (page: Page, name: Opener) => {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Mini-game host check' })).toBeVisible(POLL)
   const button = page.getByRole('button', { name, exact: true })
@@ -149,4 +154,134 @@ test('with Keyboard shortcuts off, letters and digits do not play and Space stil
   await expect(host).toContainText('Score: 0')
   await page.keyboard.press('Space')
   await expect(host).toContainText('Score: 1')
+})
+
+// Story 9.4: Sausage Catch itself, opened from the same debug-build check with a fixed seed. The game is also in the release
+// registry; the debug build is the only way to reach it until Story 9.5 lets a customer offer it.
+const AREA = 'Play area: Sausage Catch'
+const laneOf = async (host: ReturnType<Page['getByRole']>) =>
+  Number(/Catcher in lane (\d) of 5/.exec((await host.getByRole('group', { name: AREA }).textContent()) ?? '')![1])
+
+test('Sausage Catch shows its hint, a catcher and falling sausages, and the keyboard moves the catcher', async ({
+  page,
+}) => {
+  const host = await open(page, 'Open Sausage Catch (rewards off)')
+  const area = host.getByRole('group', { name: AREA })
+  await expect(area).toBeFocused()
+  await expect(host).toContainText('Catch the falling sausages')
+  await expect(host).toContainText('arrow keys')
+  expect(await laneOf(host)).toBe(3)
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(() => laneOf(host)).toBe(2)
+  await page.keyboard.press('a')
+  await expect.poll(() => laneOf(host)).toBe(1)
+  await page.keyboard.press('ArrowRight')
+  await expect.poll(() => laneOf(host)).toBe(2)
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('Space')
+  await expect.poll(() => laneOf(host)).toBe(3)
+  await expect(area.locator('[data-kind="sausage"], [data-kind="burnt"]').first()).toBeVisible()
+  await expect(area.locator('[data-kind="catcher"]')).toContainText('Catcher')
+})
+
+test('a press or a drag in the play area moves the catcher, and the buttons keep the keys working', async ({ page }) => {
+  const host = await open(page, 'Open Sausage Catch (rewards off)')
+  const area = host.getByRole('group', { name: AREA })
+  const box = (await area.boundingBox())!
+  await area.click({ position: { x: 4, y: box.height / 2 } })
+  await expect.poll(() => laneOf(host)).toBe(1)
+  await area.click({ position: { x: box.width - 4, y: box.height / 2 } })
+  await expect.poll(() => laneOf(host)).toBe(5)
+  const left = host.getByRole('button', { name: 'Left', exact: true })
+  await left.click()
+  await expect.poll(() => laneOf(host)).toBe(4)
+  // A pointer click on a button hands focus back, so the arrow keys carry on.
+  await expect(area).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect.poll(() => laneOf(host)).toBe(3)
+  await host.getByRole('button', { name: 'Right', exact: true }).click()
+  await expect.poll(() => laneOf(host)).toBe(4)
+  await host.getByRole('button', { name: 'Action', exact: true }).click()
+  await expect.poll(() => laneOf(host)).toBe(3)
+})
+
+test('a burnt sausage is marked by shape and word, not only by colour (WCAG 1.4.1)', async ({ page }) => {
+  const host = await open(page, 'Open Sausage Catch (rewards off)')
+  const burnt = host.locator('[data-kind="burnt"]').first()
+  await expect(burnt).toBeVisible({ timeout: 20_000 })
+  await expect(burnt).toContainText('Burnt')
+  await expect(burnt).toContainText('\u2715')
+  expect(await burnt.evaluate((el) => getComputedStyle(el).borderRadius)).toBe('0px')
+  const plain = host.locator('[data-kind="sausage"]').first()
+  await expect(plain).toBeVisible()
+  await expect(plain).toContainText('Sausage')
+  expect(await plain.evaluate((el) => getComputedStyle(el).borderRadius)).not.toBe('0px')
+})
+
+test('reduced motion draws the fall in steps of a fifth', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
+    sessionStorage.setItem('sc-e2e-seeded', '1')
+    localStorage.setItem(
+      'sc:settings',
+      JSON.stringify({
+        version: 1,
+        numberFormat: 'named',
+        buyAmount: 1,
+        reducedMotion: true,
+        sound: true,
+        relaxedTiming: false,
+        keyboardShortcuts: true,
+      }),
+    )
+  })
+  const host = await open(page, 'Open Sausage Catch (rewards off)')
+  const sausage = host.locator('[data-kind="sausage"], [data-kind="burnt"]').first()
+  await expect(sausage).toBeVisible()
+  for (let i = 0; i < 8; i++) {
+    const top = await sausage.evaluate((el) => (el as HTMLElement).style.top)
+    const percent = parseFloat(top)
+    expect(Math.abs(percent / 20 - Math.round(percent / 20))).toBeLessThan(0.001)
+    await page.waitForTimeout(150)
+  }
+})
+
+test('a keyboard-only run of the whole game ends with a score, offers no claim in none mode and pays nothing', async ({
+  page,
+}) => {
+  await page.clock.install()
+  const host = await open(page, 'Open Sausage Catch (rewards off)')
+  const before = await probe(page)
+  for (let second = 0; second < 32; second++) {
+    await page.keyboard.press(second % 2 === 0 ? 'ArrowLeft' : 'ArrowRight')
+    await page.clock.runFor(1000)
+  }
+  const result = host.getByRole('group', { name: 'Result' })
+  await expect(result).toContainText(/Your score: \d+/)
+  await expect(result).toBeFocused()
+  await expect(host.getByRole('button', { name: /claim/i })).toHaveCount(0)
+  const after = await probe(page)
+  expect(after.minigameReadyAt).toBe(before.minigameReadyAt)
+  expect(after.customersServed).toBe(before.customersServed)
+})
+
+test('in claim mode the finished game hands its score over once and pays nothing', async ({ page }) => {
+  await page.clock.install()
+  const host = await open(page, 'Open Sausage Catch (rewards on)')
+  const before = await probe(page)
+  await page.clock.runFor(31_000)
+  await host.getByRole('button', { name: 'Claim reward' }).click()
+  await expect(host).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Mini-game host check' }).locator('[aria-live="polite"]')).toHaveText(
+    /Claim handed over: sausage-catch, score \d+\. The host paid nothing\./,
+  )
+  const after = await probe(page)
+  expect(after.minigameReadyAt).toBe(before.minigameReadyAt)
+})
+
+test('Relaxed timing stretches Sausage Catch to a minute', async ({ page }) => {
+  await seedSettings(page, true)
+  const host = await open(page, 'Open Sausage Catch (rewards off)')
+  expect(await secondsLeft(host)).toBeGreaterThanOrEqual(59)
+  expect(await secondsLeft(host)).toBeLessThanOrEqual(60)
 })
