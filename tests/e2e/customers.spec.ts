@@ -6,9 +6,10 @@ import type { Page } from '@playwright/test'
 // moves the game to just after the next arrival (the probe says when it is due).
 type Probe = {
   time: number
-  customer: { type: string; stay: number } | null
+  customer: { type: string; stay: number; held: boolean } | null
   nextCustomerAt: number | null
   customersServed: number
+  minigameReadyAt: number
   boost: { multiplier: number; endsAt: number } | null
 }
 const POLL = { timeout: 15_000 }
@@ -108,4 +109,77 @@ test('Relaxed timing doubles the stay', async ({ page }) => {
   await seedSettings(page, true)
   await visit(page)
   expect((await probe(page)).customer?.stay).toBe(30)
+})
+
+// Story 9.5: the bigger reward. The stay stops while Sausage Catch is open (OD6), closing it unfinished pays nothing and starts
+// no cooldown, and a finished game claims the band's reward, announced politely and with a cooldown after it.
+const openOffer = async (page: Page) => {
+  await visit(page)
+  const region = page.getByRole('region', { name: 'Customer' })
+  const customer = region.getByRole('button').first()
+  await expect(customer).toHaveText(/^(Food critic|Bulk order)$/, POLL)
+  const name = (await customer.textContent())!
+  await customer.focus()
+  await page.keyboard.press('Enter')
+  const play = region.getByRole('button', { name: 'Play Sausage Catch for a bigger reward' })
+  await expect(play).toBeVisible()
+  return { region, play, name }
+}
+
+test('Sausage Catch is a native button choice that opens the game, holds the stay and pays nothing when closed (Story 9.5)', async ({
+  page,
+}) => {
+  const { region, play } = await openOffer(page)
+  const before = await probe(page)
+  await expect(region.locator('#customer-offer')).toContainText('Play Sausage Catch for up to')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Tab')
+  await expect(play).toBeFocused()
+  await page.keyboard.press('Enter')
+  const host = page.getByRole('region', { name: 'Mini-game' })
+  await expect(host).toBeVisible()
+  await expect(host.getByRole('group', { name: /^Play area/ })).toBeFocused()
+  expect((await probe(page)).customer?.held).toBe(true)
+  // The stay (15 s) would have run out: the debug skip moves the game on 30 s while the session is open.
+  await page.getByLabel('Seconds').fill('30')
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText('Skipped 30 seconds.')
+  expect((await probe(page)).customer).not.toBeNull()
+
+  await host.getByRole('button', { name: 'Close mini-game' }).click()
+  await expect(host).toHaveCount(0)
+  // Focus returns to the customer (WCAG 2.4.3), who is still there with the rest of the stay and nothing paid.
+  await expect(region).toBeFocused()
+  const after = await probe(page)
+  expect(after.customer?.held).toBe(false)
+  expect(after.customersServed).toBe(before.customersServed)
+  expect(after.minigameReadyAt).toBe(before.minigameReadyAt)
+  expect(after.boost).toBeNull()
+  await expect(region.locator('[aria-live="polite"]')).toHaveText(
+    /^Sausage Catch closed\. Nothing was paid, and the .* is still waiting\.$/,
+  )
+})
+
+test('a finished Sausage Catch claims the bigger reward, announced politely, and starts the cooldown (Story 9.5)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  const { region, play, name } = await openOffer(page)
+  const before = await probe(page)
+  await play.click()
+  const host = page.getByRole('region', { name: 'Mini-game' })
+  const result = host.getByRole('group', { name: 'Result' })
+  await expect(result).toContainText(/Your score: \d+/, { timeout: 40_000 })
+  await host.getByRole('button', { name: 'Claim reward' }).click()
+  await expect(host).toHaveCount(0)
+  await expect(region).toBeFocused()
+  await expect(region.locator('[aria-live="polite"]')).toHaveText(
+    new RegExp(`^${name} served with Sausage Catch \\(\\w+, score \\d+\\): `),
+  )
+  const after = await probe(page)
+  expect(after.customer).toBeNull()
+  expect(after.customersServed).toBe(before.customersServed + 1)
+  expect(after.minigameReadyAt).toBeGreaterThan(after.time)
+  if (name === 'Food critic') expect(after.boost!.multiplier).toBeGreaterThanOrEqual(2.28 - 1e-9)
+  else expect(after.boost).toBeNull()
 })

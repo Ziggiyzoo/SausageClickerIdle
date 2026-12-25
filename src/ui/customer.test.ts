@@ -35,9 +35,12 @@ const props = (patch: Partial<CustomerProps> = {}): CustomerProps => ({
   customer: { type: 'food-critic', name: 'Food critic' },
   announcement: 'A Food critic has arrived.',
   offer: 'Income x2 for 30 seconds.',
+  bigOffer: 'Play Sausage Catch for up to income x4.2 for 60 seconds, by your score.',
+  playing: false,
   open: false,
   onOpen: () => {},
   onTake: () => {},
+  onPlay: () => {},
   onDismiss: () => {},
   ...patch,
 })
@@ -112,10 +115,13 @@ describe('the customer component (Story 9.1, AC 5)', () => {
     expect(buttons(open).map((b) => text(b.children))).toEqual([
       'Food critic',
       'Take the free reward',
+      'Play Sausage Catch for a bigger reward',
       'Dismiss Food critic',
     ])
     const offer = all(open).find((e) => e.props.id === 'customer-offer')!
-    expect(text(offer.children)).toBe('Food critic is waiting. Income x2 for 30 seconds.')
+    expect(text(offer.children)).toBe(
+      'Food critic is waiting. Income x2 for 30 seconds. Play Sausage Catch for up to income x4.2 for 60 seconds, by your score.',
+    )
     expect(text(open)).not.toContain('not ready yet')
   })
 
@@ -129,5 +135,26 @@ describe('the customer component (Story 9.1, AC 5)', () => {
     expect(take.props.disabled).toBeUndefined()
     ;(take.props.onClick as () => void)()
     expect(onTake).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the bigger-reward choice (Story 9.5)', () => {
+  it('is a native, keyboard-operable button that starts the game', () => {
+    const onPlay = vi.fn()
+    const play = buttons(render(props({ open: true, onPlay }))).find(
+      (b) => text(b.children) === 'Play Sausage Catch for a bigger reward',
+    )!
+    expect(play.props.type).toBe('button')
+    expect(play.props.tabIndex).toBeUndefined()
+    expect(play.props.disabled).toBeUndefined()
+    expect(play.props.role).toBeUndefined()
+    ;(play.props.onClick as () => void)()
+    expect(onPlay).toHaveBeenCalledTimes(1)
+  })
+
+  it('while the game is open shows that the stay is paused, with no Take, Dismiss or second Play button', () => {
+    const tree = render(props({ open: true, playing: true }))
+    expect(buttons(tree)).toEqual([])
+    expect(text(tree)).toContain('The Food critic is waiting while you play Sausage Catch')
   })
 })
