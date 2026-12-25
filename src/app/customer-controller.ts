@@ -83,7 +83,12 @@ export const createCustomerController = ({
   // The host closing with the customer still at the table (Close, or a finished game left unclaimed): the core gives it the
   // rest of its stay, and nothing is paid and no cooldown starts.
   miniGame.onOpenChange((isOpen) => {
-    if (isOpen) return
+    if (isOpen) {
+      // The same words twice are no change to a polite live region, so a second close of this customer would go unread.
+      announcement = ''
+      redraw()
+      return
+    }
     const state = store.getSnapshot().state
     if (sessionOf(state) === undefined) {
       // The customer went before the host closed: an old refusal must not be read out at the next close.
@@ -118,6 +123,11 @@ export const createCustomerController = ({
       taken = null
     }
     const after = store.getSnapshot().state
+    // The customer went before the claim reached the core: the subscriber has already closed the host and said so.
+    if (after.customer === null) {
+      refusal = null
+      return
+    }
     // A rejected claim leaves the customer and its session; the host closes after the handler, which ends the session.
     if (after.customersServed === before.customersServed) {
       refusal = `${cooldownText(after) ?? 'The claim was refused.'} Nothing was paid.`

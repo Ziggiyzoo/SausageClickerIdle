@@ -341,10 +341,47 @@ describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
     expect(controller.props().announcement).toBe('The Food critic has left. Sausage Catch closed and nothing was paid.')
   })
 
-  it('refuses nothing for a Take or a Dismiss itself: the core refuses them while a session is open', () => {
+  it('sends a Take and a Dismiss to the core as they are, even while a session is open: the core refuses them', () => {
     const { controller, dispatch } = setup(critic2)
     controller.props().onTake()
-    expect(dispatch).toHaveBeenCalledWith({ type: 'serveCustomer' })
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'serveCustomer' })
+    controller.props().onDismiss()
+    expect(dispatch).toHaveBeenLastCalledWith({ type: 'dismissCustomer' })
+  })
+
+  it('says nothing more when the customer went before the claim reached the core (review finding 6)', () => {
+    const { controller, dispatch, move, miniGame, options } = setup(critic)
+    dispatch.mockImplementationOnce(() => move(critic2))
+    controller.props().onPlay()
+    // The settle that cleared the customer arrives with the claim: the subscriber closes the host and says so.
+    dispatch.mockImplementationOnce(() => move(null))
+    claimWith(options, 18)
+    expect(controller.props().announcement).toBe('The Food critic has left. Sausage Catch closed and nothing was paid.')
+    // And leaves no refusal behind for a later close to read out.
+    move(bulk)
+    dispatch.mockImplementationOnce(() => move(bulk2))
+    controller.props().onPlay()
+    dispatch.mockImplementationOnce(() => move(bulk))
+    miniGame.close()
+    expect(controller.props().announcement).toBe(
+      'Sausage Catch closed. Nothing was paid, and the Bulk order is still waiting.',
+    )
+  })
+
+  it('announces a second unfinished close of the same customer afresh, so the polite region reads it again (review finding 7)', () => {
+    const { controller, dispatch, move, miniGame } = setup(critic)
+    const closed = 'Sausage Catch closed. Nothing was paid, and the Food critic is still waiting.'
+    // The text is cleared when the host opens, so the second close is a change the live region announces (WCAG 4.1.3).
+    const states: string[] = []
+    for (let i = 0; i < 2; i++) {
+      dispatch.mockImplementationOnce(() => move(critic2))
+      controller.props().onPlay()
+      states.push(controller.props().announcement)
+      dispatch.mockImplementationOnce(() => move(critic))
+      miniGame.close()
+      states.push(controller.props().announcement)
+    }
+    expect(states).toEqual(['', closed, '', closed])
   })
 
   it('keeps the explanation of a rejected claim through the host closing after it (review finding V2)', () => {
