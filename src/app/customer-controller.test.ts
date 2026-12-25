@@ -10,7 +10,7 @@ const state = (customer: GameState['customer']): Snapshot => ({
   derived: {} as Snapshot['derived'],
 })
 
-const setup = (first: GameState['customer'] = null) => {
+const setup = (first: GameState['customer'] = null, focusRegion: () => void = () => {}) => {
   let snapshot = state(first)
   const listeners = new Set<() => void>()
   const store = {
@@ -22,7 +22,7 @@ const setup = (first: GameState['customer'] = null) => {
   }
   const dispatch = vi.fn<(action: Action) => void>()
   const redraw = vi.fn()
-  const controller = createCustomerController({ store, dispatch, redraw })
+  const controller = createCustomerController({ store, dispatch, redraw, focusRegion })
   const move = (customer: GameState['customer']) => {
     snapshot = state(customer)
     for (const l of [...listeners]) l()
@@ -88,12 +88,29 @@ describe('the customer controller (Story 9.1, AC 5)', () => {
     expect(dispatch).toHaveBeenCalledWith({ type: 'dismissCustomer' })
   })
 
-  it('reads the second customer of the same type as a new arrival (the text differs from the leaving before it)', () => {
+  it('reads a customer who arrives as the previous one leaves, of the same type, as a new one: the offer line closes and it redraws', () => {
+    const { controller, redraw, move } = setup(critic)
+    controller.props().onOpen()
+    const calls = redraw.mock.calls.length
+    move({ ...critic, arrivedAt: 25, leavesAt: 40 })
+    expect(redraw.mock.calls.length).toBeGreaterThan(calls)
+    expect(controller.props().open).toBe(false)
+  })
+
+  it('announces a second customer after the leaving between them', () => {
     const { controller, move } = setup()
     move(critic)
-    const first = controller.props().announcement
     move(null)
+    expect(controller.props().announcement).toBe('The Food critic has left.')
     move({ ...critic, arrivedAt: 400, leavesAt: 415 })
-    expect(controller.props().announcement).toBe(first)
+    expect(controller.props().announcement).toBe('A Food critic has arrived.')
+  })
+
+  it('moves focus to the customer region after a dismissal, which removes the button that held it', () => {
+    const order: string[] = []
+    const { controller, dispatch } = setup(critic, () => order.push('focus'))
+    dispatch.mockImplementation(() => order.push('dismiss'))
+    controller.props().onDismiss()
+    expect(order).toEqual(['dismiss', 'focus'])
   })
 })

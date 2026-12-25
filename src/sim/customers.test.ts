@@ -1,8 +1,8 @@
 // Story 9.1, AC 6: customers visit the harness's bots (the game is open for the whole run), and the `idle` profile ignores
 // them and still passes. The harness never takes a customer in this story (9.2 adds `takesFreeCustomers`).
-import { vi } from 'vitest'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createCore } from '../core/index.ts'
+import type { Core } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
@@ -11,15 +11,27 @@ import { runOne } from './run.ts'
 vi.setConfig({ testTimeout: 30_000 })
 const core = createCore(config)
 
+// Counts the arrivals a run raises, as `step` raises them, before the recorder drains the outbox.
+const counting = (base: Core) => {
+  const seen = { arrivals: 0 }
+  const counted: Core = {
+    ...base,
+    step: (state, dt, rng) => {
+      const next = base.step(state, dt, rng)
+      seen.arrivals += next.outbox.filter((e) => e.type === 'customerArrived').length
+      return next
+    },
+  }
+  return { counted, seen }
+}
+
 describe('customers in the harness (Story 9.1)', () => {
-  it('visit every bot, from the customers stream, and the bots serve none', () => {
-    for (const name of ['idle', 'active'] as const) {
-      const result = runOne(core, PROFILES[name]!, 1, { endTime: 3000 })
-      const start = core.initialState(1)
-      expect(result.finalState.rng.customers, name).not.toEqual(start.rng.customers)
-      expect(result.finalState.customersServed, name).toBe(0)
-      expect(result.stats.stoppedEarly, name).toBeNull()
-    }
+  it.each(['idle', 'active', 'baseline', 'activeHeld'])('visit the %s bot, and it serves none', (name) => {
+    const { counted, seen } = counting(core)
+    const result = runOne(counted, PROFILES[name]!, 1, { endTime: 3000 })
+    expect(seen.arrivals, name).toBeGreaterThan(5)
+    expect(result.finalState.customersServed, name).toBe(0)
+    expect(result.stats.stoppedEarly, name).toBeNull()
   })
 
   it('is deterministic: the same seed gives the same customers stream', () => {

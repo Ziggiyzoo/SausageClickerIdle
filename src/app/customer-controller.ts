@@ -7,12 +7,14 @@ export type CustomerControllerDeps = {
   readonly store: Pick<Store, 'getSnapshot' | 'subscribe'>
   readonly dispatch: (action: Action) => void
   readonly redraw: () => void
+  // Dismissing removes the button that held focus, so the shell puts it back on the customer region (WCAG 2.4.3).
+  readonly focusRegion: () => void
 }
 
 // Shows the customer the core holds and says when one arrives or leaves (WCAG 4.1.3). It reads the state, not the outbox,
 // so a customer already present when the shell is built is announced too. The offer line is closed whenever the customer
 // changes, so one customer's offer never stays open for the next.
-export const createCustomerController = ({ store, dispatch, redraw }: CustomerControllerDeps) => {
+export const createCustomerController = ({ store, dispatch, redraw, focusRegion }: CustomerControllerDeps) => {
   let shown = store.getSnapshot().state.customer
   let announcement = shown === null ? '' : arrived(shown.type)
   let open = false
@@ -35,7 +37,10 @@ export const createCustomerController = ({ store, dispatch, redraw }: CustomerCo
         open = !open
         redraw()
       },
-      onDismiss: () => dispatch({ type: 'dismissCustomer' }),
+      onDismiss: () => {
+        dispatch({ type: 'dismissCustomer' })
+        focusRegion()
+      },
     }),
   }
 }

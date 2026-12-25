@@ -32,9 +32,8 @@ export type DebugHooks = {
 export const DEBUG_HOOKS_MARKER = '__SC_DEBUG_HOOKS__'
 // Dev-only bounds: past these a hook would only make state non-finite or spin for no reason.
 // Rival events recur: at the fastest a start and an end every 70 s (half an EVENT_INTERVAL of 120 plus the
-// shortest event, halved by the Tea Urn), and customers a spawn and a leave every 30 s (under Relaxed timing, which holds
-// the cycle to the stay: half a CUSTOMER_INTERVAL of 180 under the Condiment Station and ten Open Late levels is 27 s). So
-// 4e5 s is about 38,000 boundaries, inside MAX_PENDING_PASSES passes of MAX_BOUNDARIES_PER_STEP. Raise it only with that
+// shortest event, halved by the Tea Urn), and customers a spawn and a leave every 27 s (half a CUSTOMER_INTERVAL of 180
+// under the Condiment Station and ten Open Late levels; a longer stay only slows it). So 4e5 s is about 41,000 boundaries, inside MAX_PENDING_PASSES passes of MAX_BOUNDARIES_PER_STEP. Raise it only with that
 // sum. A skip above it is refused even while hidden, when no event or customer would run.
 export const MAX_DEBUG_SKIP_SECONDS = 4e5
 export const MAX_DEBUG_LEVEL = 1e6

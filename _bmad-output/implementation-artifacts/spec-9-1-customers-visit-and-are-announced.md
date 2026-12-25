@@ -3,7 +3,7 @@ title: 'Story 9.1: Customers visit and are announced'
 type: 'feature'
 created: '2026-12-25'
 baseline_commit: 'cd281c057c05a0fc3e16e1e7da4468d453187e78'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -67,15 +67,26 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/core/customers/customers.test.ts`, `src/core/state/step.test.ts`, `src/core/save/customers-save.test.ts`, `src/app/customer-controller.test.ts`, `src/ui/customer.test.ts`, `src/app/debug.test.ts`, `src/sim/customers.test.ts`, `tests/e2e/customers.spec.ts` -- failing tests first, in their own commit -- ATDD
-- [ ] `src/core/**` -- the customer chain, `dismissCustomer`, Move on and settle clearing, unsaved kinds, `timeScale` supplier, step guard -- the core behaviour
-- [ ] `src/ui/Customer.tsx`, `src/app/**`, `src/runtime/debug-hooks.ts` -- component, controller, wiring, skip bound
-- [ ] `_bmad-output/implementation-artifacts/deferred-work.md` -- resolve or re-own entries; `docs/standards/testing.md` and architecture notes where behaviour changed
+- [x] `src/core/customers/customers.test.ts`, `src/core/state/step.test.ts`, `src/core/save/customers-save.test.ts`, `src/app/customer-controller.test.ts`, `src/ui/customer.test.ts`, `src/app/debug.test.ts`, `src/sim/customers.test.ts`, `tests/e2e/customers.spec.ts` -- failing tests first, in their own commit -- ATDD
+- [x] `src/core/**` -- the customer chain, `dismissCustomer`, Move on and settle clearing, unsaved kinds, `timeScale` supplier, step guard -- the core behaviour
+- [x] `src/ui/Customer.tsx`, `src/app/**`, `src/runtime/debug-hooks.ts` -- component, controller, wiring, skip bound
+- [x] `_bmad-output/implementation-artifacts/deferred-work.md` -- resolve or re-own entries; `docs/standards/testing.md` and architecture notes where behaviour changed
 
 **Acceptance Criteria:**
 - Given the AC list of Story 9.1 in epics.md, when the tests run, then each criterion maps to a named test (the PR table).
 
 ## Implementation Notes
+
+Built 2026-12-25 on `agent/story/9-1-customers-visit-and-are-announced` (baseline `cd281c0`). Red `test:` commit `7f3d830`, then the feature commit.
+
+- **Schema:** `SCHEMA_VERSION` stays 4 (decision per AGENTS.md and OD5): no payload field is added, removed or re-typed and no saved value's range changes. The customer and the customer boundaries are never saved; `src/core/save/customers-save.test.ts` pins both.
+- **Step guard (OD11):** the burst test (`step.test.ts`, "fires each boundary of a same-instant burst above the cap once") failed with the guard's `StateError` before the change, so the guard gained the same-head check: it throws only when the boundary left at the cap is not one queued at the call's start (`queued.includes(next)`). A handler that reschedules itself still throws (test "still throws for a handler that reschedules itself ... among queued boundaries"). A handler that rebuilds every boundary object would be read as a runaway, which is the old behaviour.
+- **Gap:** uniform in `[0.5, 1.5] x CUSTOMER_INTERVAL x customerIntervalMultiplier`, from the `customers` stream (the GDD says "about every"; D26 gives the events the same jitter). The next spawn is `max(arrival + gap, leavesAt)`, so a stay longer than a gap cannot stack customers.
+- **Existing tests changed, and why:** `counter.test.ts` and `auto-counter.test.ts` set `CUSTOMER_INTERVAL` to 1e12 because their search for a state "just below the win line" relied on no boundary running the win check before the event started, and a customer boundary now does; `events.test.ts` no longer expects the `customers` stream untouched (it draws now; `customers.test.ts` pins that events are unaffected); `settle.test.ts` expects the customer spawn beside the event start after a settle; `derive.test.ts` lists `customer` as not an input; `save-property.test.ts` drops `customer` and the customer kinds from the round trip; `debug.test.ts` counts customer cycles in the skip bound.
+- **Skip bound:** `MAX_DEBUG_SKIP_SECONDS` went from 1e6 to 4e5 so events and customers recurring at their fastest (about 38,000 boundaries) finish inside `MAX_PENDING_PASSES` passes.
+- **Harness:** every bot is open, so customers spawn and nobody serves them. The golden report was regenerated; no target, stage status or verdict changed (details in `docs/standards/testing.md` and the PR).
+- **UI placeholder:** the customer button opens a one-line offer ("Their offer is not ready yet"); Story 9.2 replaces it with the free reward. Owner to confirm.
+- **Deferred entries:** see `deferred-work.md` (Story 9.1 dated lines).
 
 ## Spec Change Log
 

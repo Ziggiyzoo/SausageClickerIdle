@@ -44,9 +44,11 @@ export const createCustomers = (
     // a fresh gap once `attention` returns. One that finds a customer present (it cannot, but a stray one must not stack)
     // is dropped the same way.
     if (!state.attention || state.customer !== null) return state
+    // First, so a bad supplier throws before any draw and leaves the stream where state.rng has it.
+    const stayFor = stay()
     const type = rng.stream('customers').next() * total < CUSTOMER_WEIGHT_CRITIC ? TYPES[0]! : TYPES[1]!
     const next = gap(state, rng)
-    const leavesAt = state.time + stay()
+    const leavesAt = state.time + stayFor
     const customer: ActiveCustomer = { type, arrivedAt: state.time, leavesAt }
     // The leaving is scheduled first, so at a tie it fires before the spawn that follows it.
     const present = schedule(deepFreeze({ ...state, customer }), { at: leavesAt, kind: 'customerLeave' })
@@ -66,7 +68,6 @@ export const createCustomers = (
     return schedule(state, { at: state.time + gap(state, rng), kind: 'customerSpawn' })
   }
 
-  // The player sends the customer away: nothing is paid and no counter moves. Returns the state itself when none is present.
   const dismiss = (state: GameState): GameState =>
     state.customer === null
       ? state

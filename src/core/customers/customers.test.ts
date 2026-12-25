@@ -19,7 +19,6 @@ const attended = (core: Core, seed = 1): GameState =>
 const owning = (state: GameState, patch: Partial<GameState>): GameState =>
   deepFreeze({ ...state, ...patch, revision: state.revision + 1 })
 
-// Steps `seconds` in slices of `dt`, collecting what the outbox raised. Returns the final state with the outbox drained.
 const run = (core: Core, from: GameState, seconds: number, dt = 1) => {
   const rng = restoreRng(from.rng)
   const events: GameEvent[] = []
@@ -94,16 +93,21 @@ describe('arrival (Story 9.1, AC 1)', () => {
     let s = attended(slow)
     const rng = restoreRng(s.rng)
     let previousLeave = -Infinity
+    let ties = 0
     for (let i = 0; i < 20_000; i++) {
       s = slow.step(s, 1, rng)
       for (const e of drainOutbox(s).events) {
         if (e.type !== 'customerArrived') continue
         expect(e.at).toBeGreaterThanOrEqual(previousLeave - 1e-9)
+        // A gap shorter than the stay puts the next spawn exactly on the leaving: the leaving fires first, so the spawn is
+        // not dropped and the customer arrives at that instant.
+        if (e.at === previousLeave) ties++
         previousLeave = s.customer!.leavesAt
       }
       s = drainOutbox(s).state
     }
     expect(previousLeave).toBeGreaterThan(0)
+    expect(ties).toBeGreaterThan(10)
   })
 
   it('applies the Condiment Station signature and Open Late to the interval', () => {
@@ -276,6 +280,35 @@ describe('attention and offline (Story 9.1, AC 2)', () => {
     const away = core.settleOffline(core.apply(drainOutbox(s).state, { type: 'setAttention', on: false }), 3600).state
     const back = core.apply(away, { type: 'setAttention', on: true })
     expect(run(core, back, 600, 1).arrivals.length).toBeGreaterThan(0)
+  })
+})
+
+describe('a customer already present (Story 9.1)', () => {
+  it('still leaves on time while the game is hidden', () => {
+    let s = attended(core)
+    const rng = restoreRng(s.rng)
+    while (s.customer === null) s = core.step(s, 1, rng)
+    const leavesAt = s.customer.leavesAt
+    s = core.apply(drainOutbox(s).state, { type: 'setAttention', on: false })
+    s = core.step(s, leavesAt - s.time + 0.5, rng)
+    expect(s.customer).toBeNull()
+  })
+
+  it('is not cleared by a leaving that was made for an earlier customer', () => {
+    let s = attended(core)
+    const rng = restoreRng(s.rng)
+    while (s.customer === null) s = core.step(s, 1, rng)
+    const stale = { at: s.time + 1, kind: 'customerLeave' }
+    s = deepFreeze({ ...s, boundaries: [stale, ...s.boundaries.filter((b) => b.kind !== 'customerLeave')] })
+    const next = core.step(s, 2, rng)
+    expect(next.customer).toEqual(s.customer)
+  })
+
+  it('keeps it through a settle of 0 seconds: no time was missed, as for a running event', () => {
+    let s = attended(core)
+    const rng = restoreRng(s.rng)
+    while (s.customer === null) s = core.step(s, 1, rng)
+    expect(core.settleOffline(s, 0).state.customer).toEqual(s.customer)
   })
 })
 

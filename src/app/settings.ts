@@ -78,7 +78,7 @@ export const readSettings = async (storage: Pick<StorageAdapter, 'read'>): Promi
   }
 }
 
-// What customers and mini-games multiply their time by (D19). Nothing reads it before Epic 9.
+// What customers and mini-games multiply their time by (D19). `main.ts` hands it to the core for a customer's stay (Story 9.1); the mini-game host reads it in Story 9.3.
 export const timeScale = (settings: Settings, balance: { readonly RELAXED_TIME_SCALE: number }): number => {
   if (!settings.relaxedTiming) return 1
   return balance.RELAXED_TIME_SCALE

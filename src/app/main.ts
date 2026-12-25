@@ -113,6 +113,7 @@ function mount(game: BootReady) {
     store: runtime,
     dispatch: (action) => runtime.dispatch(action),
     redraw: () => redraw(),
+    focusRegion: () => document.querySelector<HTMLElement>('section[aria-label="Customer"]')?.focus(),
   })
 
   // The Buy amount control appears the moment bulk-buy unlocks, not at the next change of a setting (Story 8.5).
