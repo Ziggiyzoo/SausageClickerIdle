@@ -98,7 +98,13 @@ export const createSausageCatch = (params: SausageCatchParams): MiniGame<CatchSt
   score: (s) => catchScore(s.params, s.caught, s.burntCaught),
 })
 
-export type FallingView = { readonly lane: number; readonly burnt: boolean; readonly fall: number }
+// `index` is the sausage's place in the deal, which stays the same while it falls (a stable key for the view).
+export type FallingView = {
+  readonly index: number
+  readonly lane: number
+  readonly burnt: boolean
+  readonly fall: number
+}
 export type CatchView = {
   readonly lanes: number
   readonly lane: number
@@ -118,6 +124,7 @@ export const catchView = (s: CatchState, steps?: number): CatchView => {
     if (age < 0) break
     const fall = Math.min(1 - Number.EPSILON, age / FALL_MS)
     falling.push({
+      index: k,
       lane: s.dealt[k]!.lane,
       burnt: s.dealt[k]!.burnt,
       fall: steps === undefined ? fall : Math.floor(fall * steps) / steps,

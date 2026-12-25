@@ -291,6 +291,20 @@ describe('the Sausage Catch view (Story 9.4, AC 5)', () => {
     expect(text(area.children)).toMatch(/Catcher in lane 3 of 5/)
   })
 
+  it('draws the catcher and a falling sausage in the same column when they share a lane', () => {
+    const state = catchState(1050, 0)
+    const area = labeled(render(catchProps({}, state)), AREA)!
+    const left = (e: El) => parseFloat(String((e.props.style as { left: string }).left))
+    const sausageLane = state.dealt[0]!.lane
+    expect(left(kinds(area.children, 'sausage')[0]!)).toBeCloseTo(sausageLane * 20, 5)
+    expect(left(kinds(area.children, 'catcher')[0]!)).toBeCloseTo(state.lane * 20, 5)
+    for (const lane of [0, 4]) {
+      const moved = createSausageCatch(sausageCatchParams(balance))
+      const s = moved.step(moved.init(1, { timeScale: 1 }), 50, [{ kind: 'point', x: (lane + 0.5) / 5, y: 0.5 }])
+      expect(left(kinds(labeled(render(catchProps({}, s)), AREA)!.children, 'catcher')[0]!)).toBeCloseTo(lane * 20, 5)
+    }
+  })
+
   it('is the generic text for any other game', () => {
     expect(kinds(render(props()), 'catcher')).toHaveLength(0)
   })
@@ -309,6 +323,16 @@ describe('the pointer and the on-screen buttons for Sausage Catch (Story 9.4, AC
     move({ buttons: 0, isPrimary: true, clientX: 150, clientY: 10, currentTarget: { getBoundingClientRect: rect } })
     move({ buttons: 1, isPrimary: false, clientX: 150, clientY: 10, currentTarget: { getBoundingClientRect: rect } })
     expect(onInput).not.toHaveBeenCalled()
+  })
+
+  it('clamps a drag that runs past the edge to the edge lane', () => {
+    const onInput = vi.fn()
+    const area = labeled(render(catchProps({ onInput })), AREA)!
+    const move = area.props.onPointerMove as (e: unknown) => void
+    move({ buttons: 1, isPrimary: true, clientX: 900, clientY: -40, currentTarget: { getBoundingClientRect: rect } })
+    expect(onInput).toHaveBeenLastCalledWith({ kind: 'point', x: 1, y: 0 })
+    move({ buttons: 1, isPrimary: true, clientX: -900, clientY: 400, currentTarget: { getBoundingClientRect: rect } })
+    expect(onInput).toHaveBeenLastCalledWith({ kind: 'point', x: 0, y: 1 })
   })
 
   it('returns focus to the play area after a pointer click on an on-screen button, and not after a key press', () => {

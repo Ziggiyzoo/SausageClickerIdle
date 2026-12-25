@@ -1805,6 +1805,14 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 9.4 build, WCAG 1.4.1, 2.1.1 and 2.2.1 are met; no criterion in epics.md asks for a screen-reader route.
   owner: epic 10
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
-  summary: Sausage Catch's fall time (2 s) and lane count (5) are constants in `src/minigames/sausage-catch/game.ts`, not config keys, and Action centres the catcher; the GDD fixes only the spawn gap, burnt share, points and penalty. Playtest may want the fall time and lanes as keys and a different Action.
+  summary: Sausage Catch's fall time (2 s) and lane count (5) are constants in `src/minigames/sausage-catch/game.ts`, not config keys, and Action centres the catcher; the GDD fixes only the spawn gap, burnt share, points and penalty. Playtest may want the fall time and lanes as keys and a different Action, and should check that a keyboard-only player (one lane per press, key repeat) can reach the higher bands: the tests prove it only for a player who reads the deal and points straight at a lane.
   evidence: Story 9.4 build; epics.md names five parameters as config keys and no more.
   owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
+  summary: The "Burnt" word and the cross sit in a 32 px high, one-fifth-wide box with `overflow: hidden`; at 200% text size or with text-spacing overrides (WCAG 1.4.4, 1.4.12) the word or the cross can clip. No test uses a narrow viewport or enlarged text.
+  evidence: Story 9.4 build review, Blind Hunter. Normal and 320 px widths fit.
+  owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
+  summary: `SC_SPAWN_INTERVAL` is only required to be positive, so a tiny typo value makes `createSausageCatch.init` deal an enormous list of sausages and the view scan it every frame. The shipped 0.8 is safe; a floor in the schema or a cap on the deal would close it.
+  evidence: Story 9.4 build review, Blind Hunter and Edge Case Hunter.
+  owner: unassigned

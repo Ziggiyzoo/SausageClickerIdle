@@ -108,10 +108,17 @@ export function MiniGameHost({
               const input = pointToInput(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect())
               if (input !== null) onInput(input)
             }}
-            // A held press that moves is a drag (touch and mouse); a hover is not.
+            // A held press that moves is a drag (touch and mouse); a hover is not. A touch keeps delivering moves after
+            // it leaves the box, so they are clamped to the edge and a drag past it lands in the edge lane.
             onPointerMove={(event) => {
               if ((event.buttons & 1) === 0 || !event.isPrimary) return
-              const input = pointToInput(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect())
+              const rect = event.currentTarget.getBoundingClientRect()
+              const clamp = (n: number, from: number, size: number) => Math.min(Math.max(n, from), from + size)
+              const input = pointToInput(
+                clamp(event.clientX, rect.left, rect.width),
+                clamp(event.clientY, rect.top, rect.height),
+                rect,
+              )
               if (input !== null) onInput(input)
             }}
           >

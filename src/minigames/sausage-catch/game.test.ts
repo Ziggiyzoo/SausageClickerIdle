@@ -119,7 +119,7 @@ describe('determinism (Story 9.4, AC 1)', () => {
     expect(slow.gameState().elapsedMs).toBe(fast.gameState().elapsedMs)
   })
 
-  it('draws every sausage from the seed at init and nothing afterwards', () => {
+  it('deals every sausage at init and never changes the deal while playing', () => {
     const s = started(5)
     const before = s.gameState().dealt
     play(s, script)
@@ -179,6 +179,12 @@ describe('the parameters are config keys (Story 9.4, AC 2)', () => {
           .dealt.every((d) => d.burnt === expected),
       ).toBe(true)
     }
+  })
+
+  it('leaves the top band within reach on almost every seed, for a player who sees the whole deal', () => {
+    let reached = 0
+    for (let seed = 1; seed <= 100; seed++) if (play(started(seed), oracle(false)).score() >= 22) reached++
+    expect(reached).toBeGreaterThanOrEqual(95)
   })
 
   it('keeps the shipped bands reachable: a perfect run on the shipped numbers is the top band', () => {
@@ -386,7 +392,7 @@ describe('the view model (Story 9.4, AC 5)', () => {
   })
 
   it('shows nothing falling at the start and after the last sausage has landed', () => {
-    expect(catchView(started(1).gameState()).falling.length).toBeLessThanOrEqual(1)
+    expect(catchView(started(1).gameState()).falling).toHaveLength(1)
     const done = play(started(1), () => [])
     expect(catchView(done.gameState()).falling).toEqual([])
   })

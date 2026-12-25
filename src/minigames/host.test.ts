@@ -329,7 +329,11 @@ describe('rewards (Story 9.3, AC 6)', () => {
       const text = readFileSync(file, 'utf8')
       expect(text, file).not.toMatch(/\bdispatch\b|\bapply\b|state\/apply|\bserveCustomer\b|\bclaim[A-Z]\w*\(/)
       expect(text, file).not.toMatch(/from '(\.\.\/)+core\/(?!config|rng|ports)/)
-      expect(text, file).not.toMatch(/from '\.\.\/runtime/)
+      expect(text, file).not.toMatch(/from '(\.\.\/)+runtime/)
+    }
+    // The game folder itself reaches only types, the RNG and config types (architecture 5.1), however deep a game sits.
+    for (const file of sources) {
+      expect(readFileSync(file, 'utf8'), file).not.toMatch(/from '(\.\.\/)+(runtime|ui|app|platform|data)\//)
     }
   })
 

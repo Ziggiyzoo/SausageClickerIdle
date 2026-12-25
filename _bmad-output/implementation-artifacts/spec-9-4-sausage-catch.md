@@ -85,6 +85,29 @@ Built 2026-12-25 on `agent/story/9-4-sausage-catch`, stacked on `agent/story/9-3
 
 ## Review Triage Log
 
+**Build's own review (bmad-build step 4), 2026-12-25.** Layers that ran, as independent subagents (general-purpose, Sonnet, high effort): Blind Hunter, Edge Case Hunter, Verification Gap (it ran no mutants; it read the diff and tests). bmad-build has no Acceptance Auditor layer; the author checked every criterion of Story 9.4 against a named test (the PR table). The independent `bmad-code-review` pass with its four layers is recorded by the review step that follows this build. Before the review the author ran 11 mutants of `game.ts`, `MiniGameHost.tsx` and `SausageCatchView.tsx` (all killed; the first host mutant of the drag check had not applied and was redone).
+
+| # | Layer | Finding | Verdict | Disposition |
+|---|-------|---------|---------|-------------|
+| 1 | Verification Gap | No test ties a sausage's and the catcher's `left` to the lane the game scores by | medium | patch: view test asserts `left` of both for several lanes |
+| 2 | Blind Hunter | Stale comment "Empty until Story 9.4" in `main.ts` | low | patch |
+| 3 | Blind Hunter | The cannot-pay scan checks only `../runtime` for a nested game folder | low | patch: the game sources are also scanned for `ui`, `app`, `platform`, `data` imports (the controller and component, which live in `app` and `ui`, keep the old rule) |
+| 4 | Blind Hunter | Top band shown reachable for one seed only | low | patch: 100-seed sweep, at least 95 reach 22 |
+| 5 | Blind Hunter | No evidence a keyboard-only player can reach the top band | medium | deferred (owner decision): playtest; the deferred entry on the fall time, lanes and Action now says it |
+| 6 | Blind Hunter | "Burnt" label can clip at 200% text size | low | deferred (epic 10) |
+| 7 | Blind Hunter, Edge Case Hunter | View key uses the array index and shifts when the oldest sausage lands | low | patch: `FallingView.index` is the key |
+| 8 | Blind Hunter, Edge Case Hunter | `gameState as CatchState` unchecked | low | dismissed: `gameId` and `gameState` come from one session, and a throwing render is caught by the render guard |
+| 9 | Blind Hunter | Two weak assertions in `game.test.ts` ("at most 1 falling"; reference identity of `dealt`) | low | patch: exact length; the second test renamed to what it checks |
+| 10 | Blind Hunter, Edge Case Hunter | `refocusPlayArea` relies on `detail > 0` and string selectors; a pointer-driven tool with detail 0 keeps focus on the button | low | dismissed: speculative; the keyboard path is the case `detail 0` must keep, and the e2e test covers the real click |
+| 11 | Blind Hunter, Edge Case Hunter | A drag that leaves the box is dropped, so the edge lane is unreliable | medium | patch: moves are clamped to the box; test |
+| 12 | Blind Hunter, Edge Case Hunter | Tiny `SC_SPAWN_INTERVAL` deals a huge list | low | deferred (unassigned) |
+| 13 | Blind Hunter | E2E gaps (score handed over equals the one shown, real-time waits, device reduced-motion query, seed not pinned) | low | dismissed: the claim test reads the host's own hand-over text, the waits pass in 2 s, the query is the existing shell's and feeds the same prop, seed 1 is in `main.ts` |
+| 14 | Edge Case Hunter | `move` does not clamp a `point` below 0 or NaN | low | dismissed: the host drops a point outside 0..1 (9.3) |
+| 15 | Edge Case Hunter | Several sausages landing in one step are judged by the final lane | low | dismissed: unreachable at 50 ms slices and an 800 ms gap |
+| 16 | Edge Case Hunter | `init` does not guard `timeScale` below 1 | low | dismissed: the host refuses it |
+| 17 | Edge Case Hunter | `createGames` does not validate the four `SC_*` values | low | dismissed: the config schema validates them at load |
+| 18 | Edge Case Hunter | "36 sausages" holds only at the shipped gap | low | patch: architecture note says so |
+
 ## Verification
 
 **Commands:**

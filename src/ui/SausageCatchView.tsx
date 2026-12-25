@@ -34,9 +34,9 @@ export function SausageCatchView({ state, reducedMotion }: { state: CatchState; 
     <>
       <div aria-hidden="true" style={field}>
         <div style={track}>
-          {view.falling.map((f, i) => (
+          {view.falling.map((f) => (
             <div
-              key={`${f.lane}-${i}-${f.burnt}`}
+              key={f.index}
               data-kind={f.burnt ? 'burnt' : 'sausage'}
               style={{ ...(f.burnt ? burnt : sausage), left: `${f.lane * width}%`, top: `${f.fall * 100}%` }}
             >

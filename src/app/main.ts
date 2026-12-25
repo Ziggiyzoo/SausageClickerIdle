@@ -66,7 +66,7 @@ window.addEventListener('unhandledrejection', (event) => {
 
 const core = createCore(config, {}, {}, undefined, undefined, () => timeScale())
 const platform = createWebPlatform()
-// Asserts every registered game's limit and unlock rule at startup (architecture 11). Empty until Story 9.4.
+// Asserts every registered game's limit and unlock rule at startup (architecture 11), and that every config game is registered.
 const miniGames = createRegistry(createGames(config.balance), config.minigames)
 
 // Where each part of a running session puts focus (WCAG 2.4.3). Looked up after the redraw that drew it.
