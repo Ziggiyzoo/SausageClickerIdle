@@ -11,8 +11,8 @@ import { runOne } from './run.ts'
 vi.setConfig({ testTimeout: 30_000 })
 const core = createCore(config)
 
-// Records the arrivals a run raises, as `step` raises them before the recorder drains the outbox, and every customer
-// action the bot sends.
+// Records the arrivals a run raises, as `step` raises them before the recorder drains the outbox, and every dismissal the
+// bot sends.
 const counting = (base: Core) => {
   const seen = { arrivals: [] as { type: string; at: number }[], customerActions: 0 }
   const note = (action: Action) => {

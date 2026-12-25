@@ -94,7 +94,7 @@ const BALANCE_SPEC = {
   CUSTOMER_STAY_SECONDS: positive,
   CUSTOMER_WEIGHT_CRITIC: nonNeg,
   CUSTOMER_WEIGHT_BULK: nonNeg,
-  // Story 9.2: the free rewards. A factor of 1 would be no reward, so it must be above 1.
+  // A factor of 1 would be no reward, so it must be above 1.
   CUSTOMER_CRITIC_FREE_MULTIPLIER: v.pipe(num, v.gtValue(1)),
   CUSTOMER_CRITIC_FREE_SECONDS: positive,
   CUSTOMER_BULK_FREE_SECONDS: positive,

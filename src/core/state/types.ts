@@ -71,8 +71,8 @@ export type ActiveCustomer = {
   readonly leavesAt: number
 }
 
-// A Food critic's free reward in progress (Story 9.2): income x `multiplier` until `endsAt`, which a `customerBoostEnd`
-// boundary ends. It pays no currency. Never saved (D16 clears timed boosts at Move on; a load starts with none).
+// A Food critic's free reward: income x `multiplier` until `endsAt`, which a `customerBoostEnd` boundary ends. Never saved
+// (D16 clears timed boosts at Move on; a load starts with none).
 export type CustomerBoost = { readonly multiplier: number; readonly endsAt: number }
 
 // What a settle returns for the welcome-back screen (architecture 8.1).
@@ -186,7 +186,7 @@ export type GameState = {
   readonly activeEvent: ActiveEvent | null
   // null when no customer is present. Not part of derive's memo key (no income reads it), and not saved.
   readonly customer: ActiveCustomer | null
-  // null when no Food critic's boost runs. Read by derive (income), so part of derive's memo key. Not saved.
+  // null when no Food critic's boost runs. Part of derive's memo key. Not saved.
   readonly customerBoost: CustomerBoost | null
   // Sorted by `at`, then insertion order.
   readonly boundaries: readonly Boundary[]

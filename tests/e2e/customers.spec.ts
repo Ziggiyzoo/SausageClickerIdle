@@ -59,7 +59,6 @@ test('a customer is a keyboard-reachable button, announced politely, that opens 
   await page.keyboard.press('Enter')
   await expect(customer).toHaveAttribute('aria-expanded', 'true')
 
-  // The open offer puts the Take button between the customer and Dismiss (Story 9.2).
   await page.keyboard.press('Tab')
   await expect(region.getByRole('button', { name: 'Take the free reward' })).toBeFocused()
   await page.keyboard.press('Tab')

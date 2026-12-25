@@ -22,7 +22,6 @@ describe('the shipped values (Story 9.2, OD1)', () => {
 })
 
 describe('Regular Custom through real serves (Story 9.2, deferred 8.1)', () => {
-  // Serves one customer at a time through the action, stepping to the next arrival between serves.
   const serveOne = (c: Core, s: GameState, rng: ReturnType<typeof restoreRng>): GameState => {
     let state = s
     for (let i = 0; i < 5000 && state.customer === null; i++) state = c.step(state, 1, rng)

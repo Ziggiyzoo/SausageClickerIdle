@@ -30,9 +30,8 @@ export type Profile = {
   // The band this profile claims the before-you-go boost with as it leaves: before each absence, and at the end of its
   // window (Story 6.4). Absent: it never claims.
   readonly beforeYouGoBand?: BandId
-  // Takes the free reward of every customer that visits, as soon as a step ends and one is present (Story 9.2, OD3). The
-  // harness never plays the mini-game (architecture 13.4), so no profile takes a bigger reward in this story. `idle` and
-  // `longRun` leave customers alone.
+  // Takes the free reward of every customer that visits, as soon as a step ends and one is present (OD3). The harness
+  // never plays the mini-game (architecture 13.4). `idle` and `longRun` leave customers alone.
   readonly takesFreeCustomers?: boolean
   readonly absence?: Absence
   // Present: the bot buys Night Shift levels by payback (Story 6.5), valuing a level as the Cash the extra rate and cap
