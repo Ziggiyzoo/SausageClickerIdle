@@ -3,7 +3,7 @@ title: 'Story 9.5: Bigger customer rewards through the mini-game'
 type: 'feature'
 created: '2026-12-25'
 baseline_commit: '4bd9dbde2fbdd80cb61bb74781249976a7a8e7ab'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -59,16 +59,31 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] failing tests first, in their own `test:` commit -- ATDD
-- [ ] config keys, core actions, bands, runtime rng
-- [ ] harness driver and profiles
-- [ ] controllers and UI
-- [ ] e2e, golden report, docs, deferred entries, schema decision, retune only if a check needs it
+- [x] failing tests first, in their own `test:` commit -- ATDD
+- [x] config keys, core actions, bands, runtime rng
+- [x] harness driver and profiles
+- [x] controllers and UI
+- [x] e2e, golden report, docs, deferred entries, schema decision, retune only if a check needs it
 
 **Acceptance Criteria:**
 - Given the AC list of Story 9.5 in epics.md, when the tests run, then each criterion maps to a named test (the PR table).
 
 ## Implementation Notes
+
+Built 2026-12-25 on `agent/story/9-5-bigger-customer-rewards-through-the-mini-game`, stacked on `agent/story/9-4-sausage-catch` (PR #100, open). Red `test:` commit `ee41f05` (the core, controller, UI, runtime, sim and data tests failed), feature commit `70ba66a`, retune commit `88ac3fe`.
+
+- **Schema decision (OD5):** `SCHEMA_VERSION` stays 4. The session lives on the unsaved `customer`; `minigameReadyAt` (the cooldown) and the `minigame` stream are already saved; the three keys are config. No migration step, no fixture; `v4.json` is untouched. The save fixture recipe (`src/sim/save-fixture.ts`) now runs the `active` bot without its band, so a bigger reward's cooldown cannot decide whether the fixture holds a pending boost (it did for seeds and lengths by chance); its shape still equals `v4.json`'s.
+- **The band never comes from the caller.** `claimCustomerGame` takes `{ gameId, score }`, needs a session the core opened (`startCustomerGame`), and calls `resolveBand` itself. A payload with a `band` field and no score is `unknown`. The score is the shell's, as the host produced it: the core checks its shape and cannot replay inputs (deferred entry, owner decision). The existing `claimWelcomeBack` and `claimBeforeYouGo` still take a band for the debug panel and Story 9.6 to remove.
+- **Seed draw (deferred entry, resolved):** `apply` and `applyResult` take an optional live generator; the runtime's `dispatch` and the harness driver pass theirs. Without it the stream is restored from `state.rng`, which gives the same seed. A wrapper of `core` in a test must forward the argument (three existing wrappers did not and were changed).
+- **OD6 and Move on (resolved):** the session holds `remaining` and drops `customerLeave`; Take, Dismiss and a second start are `inSession`; Move on or a settle clears the customer, and the customer controller closes the host unpaid when it sees the customer go.
+- **Forfeit on close, pause (resolved/re-owned):** Close on a finished unclaimed session is labelled "Close without claiming" and announced; a Pause button is Epic 10's call. A replay after a close is allowed (owner decision entry).
+- **Never below the free reward:** each component takes the larger of the scaled and the free value (multiplier, seconds), so a retune cannot pay less.
+- **Harness (OD3):** `active` only takes the bigger reward. `mixed` and `longAbsence` keep `miniGameBand` for their offline claims but take free customer rewards, because the cooldown is shared and the claims they exist to measure were refused (four tests failed); Story 9.6 decides (deferred entry, owner to confirm). `baseline` has no band (OD3 reading), so it differs from `active` now (owner to confirm).
+- **Balance (OD2, OD14):** the bigger rewards took `active` region 1 from 3,841 to 3,874 s to 2,948 to 3,397 s and the events cost out of its band. `RIVAL_LOCATION_STEP` 2.11 to 2.45 and `EVENT_INTERVAL` 120 to 105 restore both (cost 0.61, 0.97, 1.07, 0.95, 1.41%; region 3,286 to 3,522 s). It is a lottery, not a margin: about 1,500 combinations were scanned and one passes all five seeds, with 0.09 points to the band edge; the 9.2 setting had 0.07. Owner to confirm. `idle` region 1 moved 6,727 to 6,835 s to 9,459 to 9,612 s, inside its bound; this is the price of the larger step.
+- **Existing tests changed, and why:** `src/sim/free-customers.test.ts` counts a claim as a serve and forwards `rng`; `customers.test.ts` forwards `rng`; `before-you-go-claim.test.ts` `leaving` takes free rewards (its end-of-run claim needs the cooldown); `run.test.ts` held-versus-quick dividend test ends at 5,500 s, not 4,000 s (the retune slowed the held run, which was still at the third location); `config.test.ts` pins the new hash; `tests/e2e/customers.spec.ts` Tab order has the new button; `data.test.ts` lists the new keys and the interval. No target, tolerance, property or e2e assertion was loosened.
+- **Failure paths (docs/standards/failure-paths.md):** a listener throwing on `onOpenChange` closes the session (9.3); a core error in `claim` leaves the session open and the host closes it, ending the session; bad input is covered by the matrix (`unknown`); time not finished is the runtime's `finishPending` before every action; stop and restart is not applicable (no new loop).
+- **Vacuous criteria:** none. The e2e claim test plays a real 30 s game (about 35 s per project; the soft budget is exceeded, see the PR).
+- **Accessibility:** native buttons, polite live region for the claim and for every refusal, focus to the play area on open and back to the customer region on close, no timer pressure while the game is open (WCAG 2.1.1, 2.2.1, 2.4.3, 4.1.3).
 
 ## Spec Change Log
 
