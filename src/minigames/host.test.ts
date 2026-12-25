@@ -1,6 +1,7 @@
 // Story 9.3, AC 1, 3, 4, 5, 6: the host session. It is stepped only through advance(dtMs), so every pause, limit and score
 // below is exact, with no clock in sight.
 import { readdirSync, readFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { createSession } from './host.ts'
@@ -19,8 +20,8 @@ const started = (patch: Partial<Parameters<typeof createSession>[0]> = {}) => {
 // Every non-test source under src/minigames, however deep: Sausage Catch lands in src/minigames/sausage-catch/ (Story 9.4).
 const gameSources = (dir = fileURLToPath(new URL('.', import.meta.url))): string[] =>
   readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
-    const path = `${dir}${e.name}`
-    if (e.isDirectory()) return gameSources(`${path}/`)
+    const path = join(dir, e.name)
+    if (e.isDirectory()) return gameSources(path)
     return /\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name) ? [path] : []
   })
 const taps = (n: number): GameInput[] => Array.from({ length: n }, () => primary)
@@ -317,9 +318,7 @@ describe('rewards (Story 9.3, AC 6)', () => {
   it('cannot pay: nothing in src/minigames imports a core action or holds a dispatch', () => {
     const dir = new URL('.', import.meta.url)
     const sources = gameSources()
-    expect(sources.map((f) => f.split('/').pop())).toEqual(
-      expect.arrayContaining(['host.ts', 'registry.ts', 'types.ts']),
-    )
+    expect(sources.map((f) => basename(f))).toEqual(expect.arrayContaining(['host.ts', 'registry.ts', 'types.ts']))
     // The controller and the component are what a session runs through, so they are held to the same rule.
     const files = [
       ...sources,
