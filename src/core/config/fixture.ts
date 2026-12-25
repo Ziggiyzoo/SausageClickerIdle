@@ -135,6 +135,7 @@ export const tinyConfig = (): GameConfig => ({
     {
       id: 'sausage-catch',
       name: 'Sausage Catch',
+      unlock: { kind: 'start' },
       bands: [
         { id: 'bad', minScore: 0, bandFraction: 0.4 },
         { id: 'ok', minScore: 25, bandFraction: 0.6 },

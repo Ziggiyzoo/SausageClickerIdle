@@ -1,7 +1,7 @@
 import { h, render } from 'preact'
 import type { DebugHooks, Store } from '../runtime/index.ts'
 import { DebugPanel, DebugStrip } from './DebugPanel.tsx'
-import type { DebugItem } from './DebugPanel.tsx'
+import type { DebugItem, MiniGameCheck } from './DebugPanel.tsx'
 
 // Dev builds only: app/main.ts imports this module behind __DEBUG__ (architecture 10). The strip
 // goes above the app and the panel below it, both in normal flow so neither covers the game or a
@@ -11,6 +11,7 @@ export function mountDebugPanel(deps: {
   store: Store
   items: readonly DebugItem[]
   bands: readonly string[]
+  miniGame?: MiniGameCheck
 }): void {
   // A second mount (a hot reload re-running main) would stack a second panel with the same ids.
   if (document.querySelector('[data-sc-debug-mount]')) return

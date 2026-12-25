@@ -225,7 +225,7 @@ describe('what the host accepts (Story 9.3, edge cases)', () => {
   it('takes at most 64 inputs from one advance', () => {
     const s = started()
     s.advance(10, taps(500))
-    expect(s.score()).toBeLessThanOrEqual(64)
+    expect(s.score()).toBe(64)
   })
 
   it('reports a finite score of at least 0, even from a game that does not', () => {
@@ -270,18 +270,25 @@ describe('rewards (Story 9.3, AC 6)', () => {
     }
   })
 
-  it('a finished session leaves a core state untouched, in either mode', async () => {
-    const { createCore } = await import('../core/index.ts')
-    const { tinyConfig } = await import('../core/config/fixture.ts')
-    const core = createCore(tinyConfig())
-    const state = core.initialState(1)
-    for (const rewards of ['none', 'claim'] as const) {
-      const s = started({ rewards })
-      s.advance(tapGame.maxDurationMs, taps(TAP_TARGET))
-      expect(s.status()).toBe('finished')
-    }
-    expect(state.cash).toBe(core.initialState(1).cash)
-    expect(state.minigameReadyAt).toBe(0)
+  it('has a surface with nothing that could pay, and results that are plain data', () => {
+    const s = started()
+    expect(Object.keys(s).sort()).toEqual(
+      [
+        'advance',
+        'elapsedMs',
+        'gameState',
+        'limitMs',
+        'pause',
+        'result',
+        'resume',
+        'rewards',
+        'score',
+        'start',
+        'status',
+      ].sort(),
+    )
+    s.advance(100, taps(TAP_TARGET))
+    expect(JSON.parse(JSON.stringify(s.result()))).toEqual(s.result())
   })
 })
 

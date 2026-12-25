@@ -43,7 +43,8 @@ describe('keyboard to GameInput (Story 9.3, AC 7)', () => {
   })
 
   it('ignores a key with Ctrl, Alt or Meta, and any other key', () => {
-    for (const mod of ['ctrlKey', 'altKey', 'metaKey']) expect(keyToInput({ key: 'ArrowLeft', [mod]: true }, on)).toBeNull()
+    for (const mod of ['ctrlKey', 'altKey', 'metaKey'])
+      expect(keyToInput({ key: 'ArrowLeft', [mod]: true }, on)).toBeNull()
     for (const key of ['Tab', 'Shift', 'F5', 'q', '', 'Dead']) expect(keyToInput({ key }, on)).toBeNull()
   })
 })

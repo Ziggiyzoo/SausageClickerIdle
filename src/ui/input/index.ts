@@ -1,0 +1,6 @@
+export { keyToInput } from './keys.ts'
+export type { KeyLike } from './keys.ts'
+export { pointToInput } from './pointer.ts'
+export type { Rect } from './pointer.ts'
+export { createInputQueue } from './queue.ts'
+export type { InputQueue } from './queue.ts'

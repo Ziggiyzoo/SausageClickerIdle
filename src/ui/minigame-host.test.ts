@@ -197,7 +197,7 @@ describe('the result (Story 9.3, AC 6)', () => {
 
 describe('in the app (Story 9.3)', () => {
   it('shows the host only when a session is open', () => {
-    expect(text(expand(h(App, {})))).not.toContain('Tap test')
+    expect(text(expand(h(App, { reducedMotion: false })))).not.toContain('Tap test')
     expect(text(expand(h(App, { miniGame: props() })))).toContain('Tap test')
   })
 })

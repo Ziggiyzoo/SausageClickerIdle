@@ -11,6 +11,8 @@ export type RenderGuardDeps = {
   readonly settingsProps: () => Pick<AppProps, 'settings'>
   // Empty until a game is running (Story 9.1).
   readonly customerProps?: () => Pick<AppProps, 'customer'>
+  // Empty while no mini-game session is open (Story 9.3).
+  readonly miniGameProps?: () => Pick<AppProps, 'miniGame'>
 }
 
 // A render that throws leaves nothing Preact can safely update, so the page is replaced by a plain message, with no stack
@@ -21,6 +23,7 @@ export const createRenderGuard = ({
   reducedMotion,
   settingsProps,
   customerProps = () => ({}),
+  miniGameProps = () => ({}),
 }: RenderGuardDeps) => {
   let drawing = false
   let broken = false
@@ -37,6 +40,7 @@ export const createRenderGuard = ({
           problems: { ...problems.props(), canReport: props.diagnostics !== undefined },
           ...settingsProps(),
           ...customerProps(),
+          ...miniGameProps(),
         }),
         mountPoint,
       )

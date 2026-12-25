@@ -24,12 +24,15 @@ describe('scripts/check-release-bundle.mjs', () => {
     expect(r.status).toBe(0)
   })
 
-  it.each(['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__'])('fails when %s is in a script, naming the file', (marker) => {
-    const r = check(bundle({ 'index.html': '<html></html>', 'assets/app.js': `x="${marker}"` }))
-    expect(r.status).toBe(1)
-    expect(r.stderr).toContain('app.js')
-    expect(r.stderr).toContain(marker)
-  })
+  it.each(['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__', '__SC_TEST_GAME__'])(
+    'fails when %s is in a script, naming the file',
+    (marker) => {
+      const r = check(bundle({ 'index.html': '<html></html>', 'assets/app.js': `x="${marker}"` }))
+      expect(r.status).toBe(1)
+      expect(r.stderr).toContain('app.js')
+      expect(r.stderr).toContain(marker)
+    },
+  )
 
   it.each(['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__'])('fails when %s is in the html', (marker) => {
     expect(check(bundle({ 'index.html': `<p>${marker}</p>`, 'assets/app.js': '1' })).status).toBe(1)

@@ -1,5 +1,5 @@
 // Fails if a production build contains a debug marker (architecture 10, ASVS 13.4.2): one lives in
-// the panel module, one in the runtime's debug hooks, so both halves are proven tree-shaken.
+// the panel module, one in the runtime's debug hooks and one in the mini-game test game, so each is proven tree-shaken.
 // With a folder argument it only scans that folder (the fixture tests use this); without one it
 // builds with `--mode production` into a temporary folder first, so dist/ is untouched.
 // A Node script so `make lint` needs no `sh` on Windows.
@@ -8,7 +8,7 @@ import { mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync 
 import { tmpdir } from 'node:os'
 import { extname, join } from 'node:path'
 
-const MARKERS = ['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__']
+const MARKERS = ['__SC_DEBUG_PANEL__', '__SC_DEBUG_HOOKS__', '__SC_TEST_GAME__']
 const fail = (message) => {
   console.error(message)
   process.exit(1)

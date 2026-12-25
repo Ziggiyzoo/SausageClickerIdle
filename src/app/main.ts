@@ -2,12 +2,15 @@
 import { GRILL_MASTER_ID, createCore } from '../core/index.ts'
 import { toNumber } from '../core/big/index.ts'
 import { config } from '../data/index.ts'
+import { GAMES, createRegistry } from '../minigames/registry.ts'
 import { createWebPlatform } from '../platform/index.ts'
 import '../ui/app.css'
 import { bootGame } from './boot.ts'
 import type { BootReady } from './boot.ts'
 import { createCustomerController } from './customer-controller.ts'
 import { createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
+import { createMiniGameController } from './minigame-controller.ts'
+import type { FocusTarget } from './minigame-controller.ts'
 import { createProblems } from './problems.ts'
 import { createRenderGuard } from './render-guard.ts'
 import { createSettingsController } from './settings-controller.ts'
@@ -34,6 +37,9 @@ let stopWatchingBulkBuy = () => {}
 // The customer's visit, once a game runs (Story 9.1), and the time scale Relaxed timing sets: 1 until the settings store exists.
 let customer: ReturnType<typeof createCustomerController> | undefined
 let timeScale = () => 1
+// The mini-game host (Story 9.3) and the "Keyboard shortcuts" setting its input layer follows.
+let miniGame: ReturnType<typeof createMiniGameController> | undefined
+let characterKeys = () => true
 
 const show = createRenderGuard({
   mountPoint,
@@ -41,6 +47,10 @@ const show = createRenderGuard({
   reducedMotion: () => reducedSetting() || motionQuery?.matches === true,
   settingsProps: () => (settings === undefined ? {} : { settings: settings.props() }),
   customerProps: () => (customer === undefined ? {} : { customer: customer.props() }),
+  miniGameProps: () => {
+    const props = miniGame?.props()
+    return props === null || props === undefined ? {} : { miniGame: props }
+  },
 })
 // Safari before 14 has `matchMedia` but a `MediaQueryList` that only has `addListener`.
 if (typeof motionQuery?.addEventListener === 'function') motionQuery.addEventListener('change', () => redraw())
@@ -57,6 +67,15 @@ window.addEventListener('unhandledrejection', (event) => {
 
 const core = createCore(config, {}, {}, undefined, undefined, () => timeScale())
 const platform = createWebPlatform()
+// Asserts every registered game's limit and unlock rule at startup (architecture 11). Empty until Story 9.4.
+const miniGames = createRegistry(GAMES, config.minigames)
+
+// Where each part of a running session puts focus (WCAG 2.4.3). Looked up after the redraw that drew it.
+const FOCUS_SELECTORS: Readonly<Record<FocusTarget, string>> = {
+  playArea: '[aria-label^="Play area"]',
+  resume: '[aria-label="Paused"] button',
+  result: '[aria-label="Result"]',
+}
 
 // The file goes through a link that the page clicks, so no markup is built from it.
 const download = (name: string, content: string) => {
@@ -105,10 +124,26 @@ function mount(game: BootReady) {
           customersServed: state.customersServed,
           boost: state.customerBoost,
           nextCustomerAt: state.boundaries.find((b) => b.kind === 'customerSpawn')?.at ?? null,
+          minigameReadyAt: state.minigameReadyAt,
         }
       },
     })
   }
+
+  // The sessions are in memory only: a new mount drops any open one, as a reload does (architecture 11).
+  miniGame = createMiniGameController({
+    frames: platform.frames,
+    clock: platform.clock,
+    lifecycle: platform.lifecycle,
+    onBlur: (cb) => {
+      window.addEventListener('blur', cb)
+      return () => window.removeEventListener('blur', cb)
+    },
+    timeScale: () => timeScale(),
+    characterKeys: () => characterKeys(),
+    redraw: () => redraw(),
+    focus: (target) => document.querySelector<HTMLElement>(FOCUS_SELECTORS[target])?.focus(),
+  })
 
   // A second mount (a new game after a failed boot) replaces the controller, which listened to the first runtime.
   customer = createCustomerController({
@@ -188,8 +223,39 @@ function mount(game: BootReady) {
     const hooks = runtime.debugHooks
     const items = [{ id: GRILL_MASTER_ID, name: 'Grill Master' }, ...config.items.map(({ id, name }) => ({ id, name }))]
     const bands = config.minigames[0]!.bands.map((b) => b.id)
+    const host = miniGame
+    // The test game is only ever imported here, so a release build carries none (scripts/check-release-bundle.mjs).
+    const testGame = import('../minigames/fixture.testing.ts').then(({ tapGame, tapGameConfig }) =>
+      createRegistry([...miniGames.list().map((e) => e.game), tapGame], [...config.minigames, tapGameConfig]).get(
+        tapGame.id,
+      )!,
+    )
+    const miniGameCheck = {
+      open: (rewards: 'none' | 'claim', report: (text: string) => void) => {
+        const from = document.activeElement
+        const returnFocus = () => {
+          if (from instanceof HTMLElement && from.isConnected) from.focus()
+        }
+        testGame
+          .then((entry) =>
+            host.open(
+              entry,
+              rewards === 'none'
+                ? { seed: 1, rewards, returnFocus }
+                : {
+                    seed: 1,
+                    rewards,
+                    returnFocus,
+                    onClaim: (claim) =>
+                      report(`Claim handed over: ${claim.gameId}, score ${claim.score}. The host paid nothing.`),
+                  },
+            ),
+          )
+          .catch((error: unknown) => report(`Not done: ${error instanceof Error ? error.message : String(error)}`))
+      },
+    }
     import('../debug/index.ts')
-      .then(({ mountDebugPanel }) => mountDebugPanel({ hooks, store: runtime, items, bands }))
+      .then(({ mountDebugPanel }) => mountDebugPanel({ hooks, store: runtime, items, bands, miniGame: miniGameCheck }))
       .catch((error: unknown) => {
         console.error(error)
         // A dev who sees no panel would otherwise not know why.
@@ -235,6 +301,7 @@ readSettings(platform.storage)
     })
     reducedSetting = () => store.get().reducedMotion
     timeScale = () => store.timeScale()
+    characterKeys = () => store.get().keyboardShortcuts
     settings = createSettingsController({ store, bulkBuyUnlocked: () => bulkBuy(), redraw: () => redraw() })
     return bootGame({
       core,

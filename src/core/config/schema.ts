@@ -98,7 +98,8 @@ const BALANCE_SPEC = {
   CUSTOMER_CRITIC_FREE_MULTIPLIER: v.pipe(num, v.gtValue(1)),
   CUSTOMER_CRITIC_FREE_SECONDS: positive,
   CUSTOMER_BULK_FREE_SECONDS: positive,
-  RELAXED_TIME_SCALE: positive,
+  // Relaxed timing only ever gives more time (WCAG 2.2.1), and the debug skip bound relies on it.
+  RELAXED_TIME_SCALE: v.pipe(num, v.minValue(1)),
   MINIGAME_COOLDOWN: nonNeg,
   MINIGAME_REWARD_CAP: prob,
   SC_SPAWN_INTERVAL: positive,
@@ -200,10 +201,18 @@ export const BAND_IDS = ['bad', 'ok', 'good', 'perfect'] as const
 
 const BandSchema = v.strictObject({ id: v.picklist(BAND_IDS), minScore: nonNeg, bandFraction: unitInterval })
 
+// When a game is available (GDD "Mini-games"): from the start, or from a dimension (Order Memory, Phase 3).
+const UnlockSchema = v.variant('kind', [
+  v.strictObject({ kind: v.literal('start') }),
+  v.strictObject({ kind: v.literal('dimension'), dimension: v.pipe(num, v.integer(), v.minValue(2)) }),
+])
+export type UnlockRule = v.InferOutput<typeof UnlockSchema>
+
 // A claim names a band and no game, so every game must agree on a band's fraction.
 const MinigameSchema = v.strictObject({
   id,
   name: v.string(),
+  unlock: UnlockSchema,
   bands: v.pipe(v.array(BandSchema), v.length(BAND_IDS.length)),
 })
 

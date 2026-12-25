@@ -8,7 +8,18 @@ export const SENTINEL = '__SC_DEBUG_PANEL__'
 
 export type DebugItem = { readonly id: string; readonly name: string }
 // `bands` are the reward band ids, lowest first: the claim's band comes from here until the real mini-game (Epic 9).
-type Props = { hooks: DebugHooks; store: Store; items: readonly DebugItem[]; bands: readonly string[] }
+// Opens the test mini-game in the host (Story 9.3), so the host can be seen and driven before Sausage Catch exists. `report`
+// says what happened, here, because a claim arrives after the panel's click has returned.
+export type MiniGameCheck = {
+  open(rewards: 'none' | 'claim', report: (text: string) => void): void
+}
+type Props = {
+  hooks: DebugHooks
+  store: Store
+  items: readonly DebugItem[]
+  bands: readonly string[]
+  miniGame?: MiniGameCheck
+}
 
 // 44 CSS px high targets (WCAG 2.5.5) that wrap rather than scroll at 320 px (1.4.10).
 const control = {
@@ -44,7 +55,7 @@ export function DebugStrip() {
   )
 }
 
-export function DebugPanel({ hooks, store, items, bands }: Props) {
+export function DebugPanel({ hooks, store, items, bands, miniGame }: Props) {
   const id = useId()
   const [message, setMessage] = useState('')
   const [used, setUsed] = useState(store.getSnapshot().state.debugUsed)
@@ -246,6 +257,34 @@ export function DebugPanel({ hooks, store, items, bands }: Props) {
           </div>
         </fieldset>
       </form>
+
+      {miniGame === undefined ? null : (
+        <fieldset style={{ minWidth: 0 }}>
+          <legend>Mini-game host check</legend>
+          <div style={row}>
+            {(
+              [
+                ['none', 'Open test mini-game'],
+                ['claim', 'Open claimable test mini-game'],
+              ] as const
+            ).map(([rewards, label]) => (
+              <button
+                key={rewards}
+                type="button"
+                style={control}
+                onClick={() => {
+                  miniGame.open(rewards, (text) => {
+                    setMessage(text)
+                    setCount((n) => n + 1)
+                  })
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <div style={row}>
         <button
