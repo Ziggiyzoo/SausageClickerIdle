@@ -5,13 +5,13 @@
 import { describe, expect, it } from 'vitest'
 import { ZERO, add, eq, fromNumber, gt, mul, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
-import { SCHEMA_VERSION } from '../save/index.ts'
 import { createCore, restoreRng, serializeState } from '../index.ts'
 import type { Action, GameState } from '../index.ts'
 import { bandScore, claimThrough } from '../state/claim-by-band.testing.ts'
 import { deepFreeze } from '../state/freeze.ts'
 
 const GAME = 'sausage-catch'
+const META = { gameVersion: '0.1.0', savedAt: 1_765_470_000_000, highWater: 1_765_470_001_000 }
 const config = tinyConfig()
 const core = createCore(config)
 const { MINIGAME_COOLDOWN, MINIGAME_REWARD_CAP, WELCOME_BACK_MIN_SECONDS } = config.balance
@@ -67,8 +67,8 @@ describe('opening a session for the welcome-back x2 (Story 9.6, AC 1)', () => {
     const none = playing()
     expect(core.applyResult(none, startWelcome)).toEqual({ state: none, result: 'noOffer' })
     const taken = claimThrough(core, returned(), 'welcomeBack', 'good').state
-    const again = core.applyResult(deepFreeze({ ...taken, time: taken.time + 10_000 }), startWelcome)
-    expect(again.result).toBe('claimed')
+    const later = deepFreeze({ ...taken, time: taken.time + 10_000 })
+    expect(core.applyResult(later, startWelcome)).toEqual({ state: later, result: 'claimed' })
   })
 
   it('refuses an offer whose cashEarned is 0, starts no session and no cooldown (owner decision OD10)', () => {
@@ -80,7 +80,6 @@ describe('opening a session for the welcome-back x2 (Story 9.6, AC 1)', () => {
     const refused = core.applyResult(empty, startWelcome)
     expect(refused.result).toBe('emptyOffer')
     expect(refused.state).toBe(empty)
-    expect(empty.minigameReadyAt).toBe(base.minigameReadyAt)
   })
 
   it('refuses a claim of an empty offer even when a session is open for it, with no cooldown started', () => {
@@ -93,6 +92,67 @@ describe('opening a session for the welcome-back x2 (Story 9.6, AC 1)', () => {
     expect(refused.result).toBe('emptyOffer')
     expect(refused.state).toBe(empty)
     expect(refused.state.minigameReadyAt).toBe(empty.minigameReadyAt)
+  })
+})
+
+describe('bad input is unknown before any offer refusal (ASVS 2.2.1, Story 9.6)', () => {
+  const welcome = returned()
+  const taken = (() => {
+    const t = claimThrough(core, returned(), 'welcomeBack', 'good').state
+    return deepFreeze({ ...t, time: t.time + 10_000 })
+  })()
+  const empty = deepFreeze({
+    ...welcome,
+    welcomeBack: { ...welcome.welcomeBack!, summary: { ...welcome.welcomeBack!.summary, cashEarned: ZERO } },
+  })
+  const states: [string, GameState][] = [
+    ['no offer', playing()],
+    ['a claimed offer', taken],
+    ['a cooldown', deepFreeze({ ...welcome, minigameReadyAt: welcome.time + 99 })],
+    ['an empty offer', empty],
+    ['a waiting boost', claimThrough(core, playing(), 'beforeYouGo', 'ok').state],
+  ]
+  const badStarts: [string, unknown][] = [
+    ['an unknown game', { type: 'startOfflineGame', route: 'welcomeBack', gameId: 'tetris' }],
+    ['__proto__ as the game', { type: 'startOfflineGame', route: 'beforeYouGo', gameId: '__proto__' }],
+    ['toString as the game', { type: 'startOfflineGame', route: 'welcomeBack', gameId: 'toString' }],
+    ['a bad route', { type: 'startOfflineGame', route: 'customer', gameId: GAME }],
+  ]
+  it.each(states)('refuses a bad start as unknown in %s, with the state unchanged', (_n, state) => {
+    for (const [, action] of badStarts) {
+      const refused = core.applyResult(state, action as Action)
+      expect(refused.result).toBe('unknown')
+      expect(refused.state).toBe(state)
+    }
+  })
+
+  it.each([
+    ['an unknown game', claim(80, 'tetris')],
+    ['__proto__ as the game', claim(80, '__proto__')],
+    ['toString as the game', claim(80, 'toString')],
+    ['a negative score', claim(-1)],
+    ['a score that is a string', claim('80')],
+  ])('refuses %s at a claim as unknown, with the session left open, whatever the offer is', (_n, action) => {
+    const open = opened(welcome)
+    const variants: GameState[] = [
+      open,
+      deepFreeze({ ...open, welcomeBack: null }),
+      deepFreeze({ ...open, welcomeBack: { claimed: true } as never }),
+      deepFreeze({ ...open, minigameReadyAt: open.time + 99 }),
+      deepFreeze({ ...open, welcomeBack: empty.welcomeBack }),
+    ]
+    for (const state of variants) {
+      const refused = core.applyResult(state, action)
+      expect(refused.result).toBe('unknown')
+      expect(refused.state).toBe(state)
+    }
+  })
+
+  it('refuses a claim as noOffer when the offer is gone under an open session, and pays nothing', () => {
+    const open = opened(welcome)
+    const gone = deepFreeze({ ...open, welcomeBack: null })
+    const refused = core.applyResult(gone, claim(bandScore(core, 'perfect')))
+    expect(refused).toEqual({ state: gone, result: 'noOffer' })
   })
 })
 
@@ -262,7 +322,7 @@ describe.each([
     expect(refused.state.offlineSession).not.toBeNull()
   })
 
-  it('is deterministic: the same session and score pay the same', () => {
+  it('is deterministic: the same open session and score pay the same', () => {
     const open = opened(make(), start)
     expect(core.applyResult(open, claim(30)).state).toEqual(core.applyResult(open, claim(30)).state)
   })
@@ -380,11 +440,12 @@ describe('what a session survives, and what ends it (Story 9.6)', () => {
     expect(core.settleOffline(open, 0).state.offlineSession).toEqual(open.offlineSession)
   })
 
-  it('is never saved: a load starts with no session, and the schema stays at 4', () => {
+  it('is never saved: the payload has no key for it and a load starts with none', () => {
     const open = opened(returned())
-    expect(Object.keys(serializeState(open))).not.toContain('offlineSession')
-    expect(core.initialState(1).offlineSession).toBeNull()
-    expect(SCHEMA_VERSION).toBe(4)
+    expect(open.offlineSession).not.toBeNull()
+    const envelope = JSON.parse(core.save.encode(open, META)) as { payload: Record<string, unknown> }
+    expect(Object.keys(envelope.payload)).not.toContain('offlineSession')
+    expect(core.save.decode(JSON.stringify(envelope)).state.offlineSession).toBeNull()
   })
 })
 
