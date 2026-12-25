@@ -3,7 +3,7 @@ title: 'Story 9.2: Free customer rewards'
 type: 'feature'
 created: '2026-12-25'
 baseline_commit: '5d66f88097ecb048263e08f62197404884b8d2a4'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
