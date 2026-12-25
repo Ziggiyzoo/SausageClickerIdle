@@ -3,7 +3,7 @@ title: 'Story 9.2: Free customer rewards'
 type: 'feature'
 created: '2026-12-25'
 baseline_commit: '5d66f88097ecb048263e08f62197404884b8d2a4'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context: []
@@ -65,18 +65,31 @@ context: []
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] failing tests first, in their own `test:` commit -- ATDD
-- [ ] core: config keys, `customerBoost`, derive, `serveCustomer`, clears
-- [ ] harness: `takesFreeCustomers`, driver serve; retune if OD2 needs it; regenerate the golden report
-- [ ] UI: offer, take button, announcement; e2e
-- [ ] deferred-work entries, docs, schema decision
+- [x] failing tests first, in their own `test:` commit -- ATDD
+- [x] core: config keys, `customerBoost`, derive, `serveCustomer`, clears
+- [x] harness: `takesFreeCustomers`, driver serve; retune if OD2 needs it; regenerate the golden report
+- [x] UI: offer, take button, announcement; e2e
+- [x] deferred-work entries, docs, schema decision
 
 **Acceptance Criteria:**
 - Given the AC list of Story 9.2 in epics.md, when the tests run, then each criterion maps to a named test (the PR table).
 
 ## Implementation Notes
 
+Built 2026-12-25 on `agent/story/9-2-free-customer-rewards`, stacked on PR #97 (Story 9.1, head `5d66f88`). Red `test:` commit `8d2b8e6`, then the feature commits.
+
+- **Schema decision (OD5):** `SCHEMA_VERSION` stays 4. `customerBoost` and `customerBoostEnd` are never saved (`SavedState` omits the field, the reader skips the boundary kind through `UNSAVED_BOUNDARY_KINDS`, `decode` sets `null`), `customersServed` was already saved, and no saved value's range changes. The new keys are config, not payload. A reload within 30 s of a critic loses the rest of its boost, as it loses a running event; GDD D16 clears timed boosts at Move on. No fixture or migration. Owner to confirm.
+- **Market share ignores the boost (deviation from the frozen Approach, owner to confirm).** The frozen text says the boost raises share "as a yours event moves it". It was built that way first (`incomePerSecond` read by share), and measured: each location's win then fired inside a critic's window, `active` region 1 fell from 3,632 to 3,646 s to 2,070 to 2,684 s, and rival events cost `active` 0.0 to 0.4% of region time on most seeds and 13 to 22% on others, so the owner band of 0.5 to 1.5% (D29, fixed by OD2) could not be met at any retune tried (`RIVAL_LOCATION_STEP` 2.0 to 2.75, `RIVAL_GROWTH`, `RIVAL_LIMIT_RATIO`, `RIVAL_REGION_BASE`, growth scales). A win is permanent and the GDD says customers never pay anything permanent, so share reads `Derived.incomeBeforeBoost` (income with events, without the boost). The win check still runs on the serve's state (a state already past the threshold is won there; tested). Alternative if the owner wants boosts to win: drop `incomeBeforeBoost` from `rival.share`, and the cost band and `active` bounds need a new retune (numbers in decision-log D30).
+- **Retune (OD2):** `RIVAL_LOCATION_STEP` 2 to 2.11 (one value; GDD constant, the tiny test config already uses 2.5). With the free rewards and no retune `active` completes region 1 in 3,456 to 3,505 s (inside the tolerance bound of 3,240 s, under the nominal 3,600 s) and events cost 1.1 to 2.0% on seeds 2 and 3. At 2.11: 3,841 to 3,874 s and costs 0.81, 1.08, 0.70, 0.57 and 1.09%. The cost band is sensitive: 2.10 gives seed 5 0.40% and 2.12 seed 1 1.72%. `active` first location win is 393 to 403 s (405 to 407 before).
+- **Bulk order reads `incomePerSecond`** (current income, a running event or boost included), as epics.md says "current income". `incomeBeforeEvents` is the alternative. Owner to confirm.
+- **A second critic replaces a running boost** (refreshes its end, no stacking). Owner to confirm.
+- **Test changes to existing tests, and why:** `scenario.test.ts` sets `CUSTOMER_INTERVAL` 1e12 in the three-location mini-config (as it has no achievements) because the free rewards moved its region time across a bound; `report.test.ts`'s never-unlocked achievement now waits on an event count nobody reaches (it was customers served, which the bot now raises); `run.test.ts` allows 1e-9 s of float slack in the dividend-stage start comparison (it failed by one ulp); `config.test.ts` re-pins the tiny config hash (three new keys); `derive.test.ts` lists `customerBoost` in the memo key; `tests/e2e/customers.spec.ts` tabs through the new Take button; `customers.test.ts` (9.1) says the bot never dismisses.
+- **Deferred entries:** the four owned by 9.2 are resolved or re-owned and Open Late re-owned `unassigned` (not simple; reason in the entry). See `deferred-work.md` (Story 9.2 dated lines).
+- **Vacuous harness criteria:** none new. Regular Custom is reached by the harness on `activeHeld` seed 4 (25 served) and not by the others; `src/sim/free-customers.test.ts` serves 25 through the action.
+
 ## Spec Change Log
+
+- 2026-12-25 (build): the frozen Approach and Boundaries say the Food critic's boost raises market share. Built so share ignores it (see Implementation Notes); the frozen text is unchanged, the owner is to confirm.
 
 ## Review Triage Log
 
