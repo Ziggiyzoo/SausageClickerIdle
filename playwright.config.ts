@@ -1,7 +1,7 @@
 import { defineConfig } from '@playwright/test'
 
 // Chromium only: CI cannot run the owner's iPhone SE, so these two viewports are the proxy
-// (architecture 7.4). Performance throttling is added with Story 10.7.
+// (architecture 7.4). Performance throttling is added with Story 10.8.
 export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: !!process.env.CI,

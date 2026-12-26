@@ -48,11 +48,13 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: The `sound` and `keyboardShortcuts` settings are stored and switchable but nothing reads them except the mini-game keys (Story 9.3: A, D, W, S and the digits honour `keyboardShortcuts`): there is no audio and no other keyboard map before Story 10.4. Story 10.4 must make the digit and `B` shortcuts honour `keyboardShortcuts` (D20, WCAG 2.1.4) and whatever plays sound must honour `sound`, each with a test.
   evidence: Story 7.6 acceptance criterion 1 asks only for the switches; the switches change nothing today.
-  owner: epic 10
+  owner: story 10.4
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.4: the keyboardShortcuts half goes to Story 10.4; the sound half stays with whatever first plays audio (Phase 1 has none).
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: `SettingsPanel`, `Diagnostics` and `Problems` sit under the placeholder shell as plain sections; Epic 10 arranges them into the Settings tab. The screen-reader and keyboard pass should cover: the always-mounted polite regions (settings notice, copy result), the `role="alert"` messages (mounted with their text), focus after Dismiss (the focused button leaves the page), the read-only diagnostics box shown after a refused copy, and the 24 px checkboxes inside 44 px label rows.
   evidence: Story 7.6 build; only tree-shape and Playwright role checks exist, which cannot check announcement or focus.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: The boot-failure and all-keys-failed screens show the plain unexpected-error message and the settings but no Copy diagnostics, because the diagnostics hold the save of a running game and there is none; a boot that throws still leaves a blank page with only the console message (`main.ts`). Story 10.1 decides how a failed boot reaches the player and whether it offers the diagnostics (without a save) and the recorded error text (`app/problems.ts`).
   evidence: Owner decision OD3e leaves boot failure and fatal-error routing with Story 10.1.
@@ -69,11 +71,13 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: The `reduced-motion` class is only on `<main>` (`src/ui/App.tsx`); the debug panel, `html { scroll-behavior }` and any future overlay or portal outside `main` are not covered. Move the class to `document.documentElement`, or require overlays to live inside `main`. Also, a settings notice with identical text on a second failed write is not re-announced by a screen reader (`SettingsPanel`'s polite region).
   evidence: Story 7.6 review findings 9 and 16.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: New live regions use `aria-live="polite" aria-atomic="true"` and not `role="status"` because the unscoped `page.getByRole('status')` in `tests/e2e/debug.spec.ts` assumes the debug panel's status is the page's only one. Scope those locators to the debug panel, then move the notices to `role="status"`. A locator change, not a weaker check.
   evidence: Story 7.6 review finding 25.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 
 ## Deferred from: Story 7.5 (2026-12-22)
 
@@ -85,7 +89,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
   summary: The formatter is not used by any screen yet (the shell prints no `Big`). Every cost, income, Cash and Shares figure in the Epic 10 screens must go through `format`, and its a11y text (a screen reader reads `1.23e45` and `e45.08` letter by letter) is worth a check in the Epic 10 screen-reader pass.
   evidence: Story 7.5 scope; epics.md Story 10.2 already says "costs and levels formatted by Story 7.5".
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
   summary: Number format choices the documents left open, taken as the simplest reading and to be confirmed: trailing zeros dropped above 1e6 in Named and Scientific (`1 million`, not `1.00 million`) while Logarithmic keeps two decimals; negatives print `-` before the magnitude's text (`-e6.17` in Logarithmic); a nonzero value under 0.01 reads `0`; the 100 unit names (Conway-Wechsler with `quindecillion`, `sexdecillion`, `novemdecillion` as the dictionary spells them; the others from the systematic rule, for example `tresvigintillion`).
   evidence: Story 7.5 spec Design Notes; OD4 states only the two-decimal, grouping, truncation and zero rules.
@@ -114,7 +119,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: The import control inside `LoadFailed` sits in a `role="alert"` section and has its own `role="alert"` error, so a screen reader may read the whole screen again when the error changes; the file input's focus after a failed check, and focus after Cancel or after the import stops (the preview unmounts with the focused button), are not moved; the export `role="status"` notice and the "Importing" status are mounted already holding their text, which a screen reader may not announce. Only tree-shape and Playwright role and focus-on-open checks exist. Add to the Epic 10 screen-reader and keyboard pass. Review (2026-12-22): an always-mounted, empty live region that is filled later is the cheap fix for the notice and the "Importing" status; focus is lost after Cancel or Replace.
   evidence: Story 7.4 review; `src/ui/ImportSave.tsx`, `src/ui/LoadFailed.tsx`.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: Story 7.6 adds the settings, so repeat the byte-identical `sc:settings` check of Story 7.4 with real settings values, on both import routes (`src/app/transfer.test.ts`, "leaves the raw settings value byte-identical").
   evidence: Owner decision OD3b; Story 7.4 asserts the raw key only.
@@ -179,7 +185,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
   summary: `LoadFailed` and `RestoredNotice` need a screen-reader and keyboard pass: `role="alert"` is on the whole section (a heading, a list and a button), `role="status"` is mounted with its content (a live region announces reliably when it already exists and its text changes), and focus is not moved after Dismiss or Start a new game (the focused button leaves the page). Epic 10 arranges the screens, so decide there.
   evidence: Story 7.2 review (Blind Hunter); only tree-shape and role tests exist, which cannot check announcement or focus.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
   summary: `GAME_VERSION` (`src/app/version.ts`) is a literal `'0.1.0'` that nothing ties to a release; the `gameVersion` in every envelope and in the diagnostics will go stale at the first release.
   evidence: Story 7.2 review (Blind Hunter); `package.json` has no `version` and no build define exists.
@@ -197,7 +204,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
   summary: Focus and announcement gaps on the load screens beyond the existing Epic 10 entry: focus is lost after Dismiss on the restore notice; `onNewGame` has no try/catch, so a throw while starting the game leaves the confirm step on screen with nothing said; and a `role="status"` region mounted already populated may not be announced.
   evidence: Story 7.2 review finding 24; the confirm step moves focus to its prompt (`LoadFailed.tsx`), the rest is open.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 
 ## Deferred from: Story 7.1 (2026-12-22)
 
@@ -683,7 +691,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Run axe-core through Playwright on the panel and the app.
   evidence: The accessibility standard names axe-core in CI but it is not a dependency; adding one needs the owner's approval.
-  owner: story 10.6
+  owner: story 10.7
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from story 10.6 to story 10.7: renumbered: the former Story 10.6 is now Story 10.7.
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T4: yes, add `@axe-core/playwright` (named in Story 10.6, AR14 and NFR4; `docs/standards/accessibility-web.md` "Machine-checkable"). Story 10.6 adds the dependency and says so in its PR.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T4: from owner decision to story 10.6, which adds the dependency.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
@@ -737,6 +746,7 @@ Recorded 2026-12-16, from the owner.
   summary: Review of PR 35, deferred. (a) `check-release-bundle.mjs` registers signal handlers that cannot run during `spawnSync`; use async spawn so an interrupted run cleans its temp folder. (b) On Windows a temp path with spaces is unquoted in `--outDir` under `shell: true`. (c) `mountDebugPanel` returns early on hot reload and keeps the old runtime. (d) Manual accessibility pass: status re-announcement, 44 px radio targets vertical only, radio `checked` without `onChange`, contrast. (e) Tests: parser edge cases (`1e999`, `1e-3`, `5.`, `+5`), the grantCash "too large" path, the no-argument script path. (f) `debugUsed` is lost on reload until Story 7.1 (owner accepted).
   evidence: (a) and (b) matter only for an interrupted run or a Windows path with spaces; the handler comment now says so. (c) is dev-only. (d) needs a human with a screen reader; axe-core remains the open owner question. (e) low risk, covered indirectly. Also: `MAX_DEBUG_SKIP_SECONDS` must be re-checked against `MAX_PENDING_PASSES` when Epic 4 adds recurring boundaries.
   owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from story 10.6 to story 10.6: story 10.6 is now the Accessibility pass (the former 10.6 became 10.7); this manual screen-reader pass belongs to it.
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T8: accept (a), (b), (c) and (e) as dev-only or low risk; (f) was fixed by Story 7.1; (d), the manual screen-reader pass, folds into the axe-core work of Story 10.6 (T4), which now owns the entry.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T8: from owner decision to story 10.6 (the manual screen-reader pass).
 
@@ -1150,7 +1160,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: At the GDD's "1 minute of previous income per level", one level of Float in the Till lets a player win the next location on arrival (the idle bot's location 4 took 0 s after its Move on). The effect, the rival's step between locations, or Float's cost may need a design decision.
   evidence: The harness shows it for `idle` and `activeHeld` at Float 40 (location 1.3 and 1.4 share one win time); the golden effect is `idle` seed 1 region 1 from 9,283 s to 6,214 s (-33%) with the last location at 0 s, and `activeHeld` from 4,654 s to 4,220 s. The shipped targets still pass because the last stage is the shortest, but a Float bought earlier fails the stall rule, which is why the cost was raised.
-  owner: story 10.8
+  owner: story 10.9
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from story 10.8 to story 10.9: renumbered: the former Story 10.8 is now Story 10.9.
   re-owned: owner decision 2026-12-21 (agent/post-epic-5): the Float in the Till design stays open and is not changed in this PR. The owner will decide before Epic 9 whether to bound the gift or reshape it (Epic 5 retro, F9 and action item 4). Superseded by the `decided:` line below (Q7).
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), Q7: keep the design as shipped (Float in the Till stays as built). Re-owned from epic 9 to story 10.8: revisit it in the Story 10.8 playthrough. The bot's valuation of Float is the separate `unassigned` entry below.
 - source_spec: same
@@ -1266,7 +1277,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
   summary: `mixed` finishes region 1 in about 2,100 s of play (against about 3,860 s for `active`) because one 8 hour absence credits far more than the play before it (the first, after 20 minutes of play, pays about 84 million Cash and the x2 about 54 million). No target judges it (D22); if the owner reads this as too generous (`longAbsence` shows it too: on return location 1.2 is won at the return instant with zero duration from the credited Cash and x2 alone, which is this generosity, not the departure rule), OFFLINE_RATE, OFFLINE_CAP_HOURS, BEFORE_YOU_GO_* and MINIGAME_REWARD_CAP are the levers.
   evidence: `npm run sim:nightly` seeds 1 to 5.
-  owner: story 10.8
+  owner: story 10.9
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from story 10.8 to story 10.9: renumbered: the former Story 10.8 is now Story 10.9.
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T16: accept for Phase 1 (report-only, D22). The owner judges it in the Story 10.8 playthrough; the levers are `OFFLINE_RATE`, `OFFLINE_CAP_HOURS`, `BEFORE_YOU_GO_*` and `MINIGAME_REWARD_CAP`. Keeps the code.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T16: from owner decision to story 10.8, judged in the playthrough.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
@@ -1501,7 +1513,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: A load unlocks achievements the saved state already satisfies (a v1 fixture load raises four `achievementUnlocked` events at once). A toast UI must treat events from a load as retroactive and not burst one toast each; nothing says so yet. Story 8.5 builds no toast.
   evidence: Story 8.2 independent review finding 15; the decode test in `src/core/achievements/conditions.test.ts` now pins the events and the revision.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: `unlockedCount` in `src/sim/compare.ts` compares counts only, so a swap of which achievements unlock goes unseen. Show added and removed ids, or accept the limit in a comment.
   evidence: Story 8.2 independent review finding 16.
@@ -1540,7 +1553,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
   summary: `core.achievements.list(state)` returns the name of a hidden, locked achievement; the screen must show a blank, and name a locked hidden entry for assistive technology as the accessibility standard asks. Decide whether the list withholds the name itself.
   evidence: Story 8.3 build review (Blind Hunter).
-  owner: epic 10
+  owner: story 10.3
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.3: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
   summary: The harness recorder counts `eventStart` and `eventCountered` but not `eventExpired`, so the report cannot say how many promotions ran out, which is what Mushy Pea Soup's reach depends on.
   evidence: Story 8.3 build review (Blind Hunter).
@@ -1615,7 +1629,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
   summary: The Buy amount control appears in Settings when bulk-buy unlocks, with no announcement and no focus change, so a screen-reader user is not told it is there (WCAG 4.1.3). The unlock itself should reach them through Epic 10's achievement pop-up (`achievementUnlocked`), which must say what was unlocked. Cover the Settings control with the screen-reader pass listed above (only the tree shape and Playwright role, keyboard and 320 px checks exist).
   evidence: Story 8.5 build, accessibility checklist.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
   summary: `AUTO_COUNTER_RATE` is the placeholder 2 (equivalent clicks per second) and no target failed with the auto-counter on, so it was not retuned (owner decision OD3). At 2 against a clicking bot's 8 it counters 0 to 4 more events per `active` run and none for `idle`, so the unlock is weak against the shipped `counterFactor` values (58 to 220 times income). Whether it should be stronger, and whether a player who never clicks should be able to counter events, is an owner decision for playtest.
   evidence: Story 8.5 harness runs with `--auto-counter` (testing.md, "Story 8.5").
@@ -1627,7 +1642,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
   summary: The redraw that shows the Buy amount control the moment bulk-buy unlocks (`runtime.subscribe` in `mount`, `src/app/main.ts`) has no test: deleting it leaves every test green, because the unit and e2e tests start from a game that already holds the unlock. Test it with the Epic 10 screens, or extract the watcher and test it with a fake runtime.
   evidence: Story 8.5 build review, Verification Gap and Blind Hunter (finding 11 of the triage log).
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
   summary: `createBulk` (`src/core/state/bulk.ts`) computes `fromNumber(g - 1)`, which cancels for an `ITEM_COST_GROWTH` near 1, and the schema (`schema.ts`) only requires it to be positive, so a growth like 1.0000001 could make `max` under-buy. Exact at the shipped 1.0735. Recommended: a schema constraint (for example `ITEM_COST_GROWTH >= 1.01`) when the retune rules are next revisited; no code now.
   evidence: Story 8.5 independent review finding 17 (question 3).
@@ -1639,7 +1655,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
   summary: Text spacing (WCAG 1.4.12) for the Buy amount control has no automated test; the PR checklist records it as manual-pending. Cover it with the Epic 10 accessibility pass.
   evidence: Story 8.5 independent review finding 21.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
   summary: `src/sim/recorder.ts` (`milestones++`) counts milestone events, which a purchase bounds at `MAX_MILESTONE_EVENTS` (1000), so a bulk-buying bot would undercount the levels' milestones. No bot buys in bulk today. Count from the level arithmetic if one is added.
   evidence: Story 8.5 independent review finding 23.
@@ -1669,11 +1686,13 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
   summary: When a customer expires on its own while its button holds keyboard focus, focus falls to the page (WCAG 2.4.3); only a dismissal puts focus on the customer region. The shell's focus management (Epic 10) should decide where focus goes when a control it holds disappears.
   evidence: Story 9.1 build review (Blind Hunter and Edge Case Hunter); `src/app/customer-controller.ts` moves focus only in `onDismiss`.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
   summary: Two customers of the same type arriving in one publish (the next spawn lands on the leaving, possible with Relaxed timing and the strongest interval modifiers) leave the live region's text unchanged, so a screen reader may not announce the second arrival. Epic 10's play screen should key or alternate the region.
   evidence: Story 9.1 build review (Edge Case Hunter, Verification Gap); `createCustomerController` rebuilds the same sentence.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
   summary: The customer button opens a placeholder line ("Their offer is not ready yet"). Story 9.2 replaces it with the free reward and Story 9.5 with the claim choice.
   evidence: Story 9.1 spec, Implementation Notes (the epic's criterion names a button and announcement, not an offer).
@@ -1704,14 +1723,17 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
   summary: WCAG 2.2.1 Timing Adjustable asks that a time limit can be adjusted, turned off or extended (extend means at least 10 times). Phase 1 offers Relaxed timing (x2) and Dismiss, and a missed customer loses no data or progress (adopted 2.2.6). Input for the Epic 10 accessibility correct-course session: decide whether x2 plus Dismiss suffices once Story 9.2 attaches a reward to the stay, or an extend control is needed.
   evidence: Story 9.1 independent review, question 4; owner to confirm in PR #97.
-  owner: epic 10
+  owner: story 10.6
+  decided: owner, 2026-12-26 (accessibility correct-course, D36): no extend control; the Timing setting gains a Customers wait level (a customer stays until served or dismissed), which turns the limit off; mini-games keep x2 under the 2.2.1 essential exception.
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 
 ## Deferred from: Story 9.2 (2026-12-25)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
   summary: A running Food critic boost has no indicator and no remaining time, and its end is not announced; the serve announcement says "income x2 for 30 seconds" once. The Bulk order announcement states the seconds of income, not the Cash paid. Epic 10's play screen should show the boost with its time left (WCAG 4.1.3) and the amount paid.
   evidence: Story 9.2 build review (Blind Hunter); the e2e probe exposes `boost`, the UI does not.
-  owner: epic 10
+  owner: story 10.2
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.2: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
   summary: The `customerBoostEnd` handler's `endsAt > state.time` guard (a stray earlier end must not clear a refreshed boost) was untested: a refresh removes the old boundary, so no action reaches it.
   evidence: Story 9.2 build review (Verification Gap, mutant survived); independent review finding 4.
@@ -1751,7 +1773,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
   summary: `src/ui/Customer.tsx` shows Take only after the offer is opened (Tab, Enter, Tab, Enter within the 15 s stay), which is tight under WCAG 2.2.1 now that a reward is at stake. Input for the Epic 10 accessibility session (alongside the extend-control entry): show Take with the offer line, or keep the offer open.
   evidence: Story 9.2 independent review, finding 18; owner question 5 in PR #98.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
   summary: A session's seed is a literal supplied by the caller. Architecture 11 says the host draws it from the `minigame` RNG stream, but that stream lives in saved state (`state.rng`), so drawing it is a core action that advances a saved value. Story 9.5 (the first real session) decides the action, and whether an Arcade or a session closed unfinished advances the stream.
   evidence: Story 9.3 builds the host with no core action (it never pays and has nothing to dispatch); the debug build's test game uses seed 1.
@@ -1788,7 +1811,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
   summary: The first announcement ("<name> started." or "Paused...") arrives in the polite live region as it is inserted with its text, which some screen readers do not speak; the region is mounted with the session, not before it. Epic 10's shell should keep an always-mounted region.
   evidence: Story 9.3 build review, Edge Case Hunter (low confidence).
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
   summary: `RELAXED_TIME_SCALE` and a game's scaled limit have no upper bound (schema: at least 1), and one very long `advance` steps a game about limit / 50 times synchronously. Not reachable with the shipped value 2.
   evidence: Story 9.3 build review, Blind Hunter.
@@ -1805,7 +1829,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
   summary: The play area's `onKeyDown` calls `preventDefault` but not `stopPropagation`, so a window-level shortcut handler would also see a game key. Story 10.4's shortcuts must ignore `defaultPrevented` events (or the host stops propagation).
   evidence: Story 9.3 independent review, finding 21 (Blind Hunter).
-  owner: epic 10
+  owner: story 10.4
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.4: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
   summary: `OpenOptions.returnFocus` is optional, so a caller that omits it leaves focus on the body when a session closes (WCAG 2.4.3). Story 9.5's customer caller must pass one (or `open` defaults to `document.activeElement` at the call).
   evidence: Story 9.3 independent review, finding 22 (Edge Case Hunter).
@@ -1814,7 +1839,9 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
   summary: Sausage Catch is a picture: its field is hidden from assistive technology (it changes every frame) and the only non-visual information is the catcher's lane and the counts as plain text. A player who cannot see the screen cannot play it, though the keyboard reaches every control (WCAG 2.1.1). The mini-game is never required (the free reward is always offered), but Epic 10's accessibility story should decide whether to add a non-visual mode (spoken cues for a catch and a miss, or a lane readout of the next sausage) or to state the exception.
   evidence: Story 9.4 build, WCAG 1.4.1, 2.1.1 and 2.2.1 are met; no criterion in epics.md asks for a screen-reader route.
-  owner: epic 10
+  owner: story 10.6
+  decided: owner, 2026-12-26 (accessibility correct-course, D37): no non-visual mode in Phase 1; Story 10.6 announces a catch, a burnt catch and a miss and records a 1.1.1 exception (the game is optional and the free reward is always offered); the keyboard-only top band is judged in the Story 10.9 playtest, controls unchanged.
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
   summary: Sausage Catch's fall time (2 s) and lane count (5) are constants in `src/minigames/sausage-catch/game.ts`, not config keys, and Action centres the catcher; the GDD fixes only the spawn gap, burnt share, points and penalty. Playtest may want the fall time and lanes as keys and a different Action, and should check that a keyboard-only player (one lane per press, key repeat) can reach the higher bands: the tests prove it only for a player who reads the deal and points straight at a lane.
   evidence: Story 9.4 build; epics.md names five parameters as config keys and no more.
@@ -1823,7 +1850,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
   summary: The "Burnt" word and the cross sit in a 32 px high, one-fifth-wide box with `overflow: hidden`; at 200% text size or with text-spacing overrides (WCAG 1.4.4, 1.4.12) the word or the cross can clip. No test uses a narrow viewport or enlarged text.
   evidence: Story 9.4 build review, Blind Hunter. Normal and 320 px widths fit.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
   note: Story 9.4 independent review (finding 22) adds that the view hard-codes hex colors (no `forced-colors` handling) and a 0.75rem font in the one-fifth-wide box; Epic 10 checks both with this entry.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
   summary: `SC_SPAWN_INTERVAL` is only required to be positive, so a tiny typo value makes `createSausageCatch.init` deal an enormous list of sausages and the view scan it every frame. The shipped 0.8 is safe; a floor in the schema or a cap on the deal would close it.
@@ -1837,7 +1865,12 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
   summary: `refocusPlayArea` in `src/ui/MiniGameHost.tsx` returns focus only for a pointer click (`detail > 0`); a synthetic or assistive-technology click (`detail` 0) leaves focus on the button, so the keys stop reaching the play area until focus returns. Also `MiniGameHost` hard-codes `gameId === SAUSAGE_CATCH_ID` and casts `gameState as CatchState`; a second game wants a view map keyed by game id.
   evidence: Story 9.4 independent review, findings 18 and 23 (Blind Hunter, Edge Case Hunter).
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: the refocusPlayArea half goes to Story 10.6; the MiniGameHost view-map half is split into its own entry below (owner: unassigned).
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
+  summary: `MiniGameHost` hard-codes `gameId === SAUSAGE_CATCH_ID` and casts `gameState as CatchState`; a second game wants a view map keyed by game id. Split from the `refocusPlayArea` entry above, which is accessibility work for Story 10.6.
+  evidence: Story 9.4 review; split by the 2026-12-26 accessibility correct-course.
+  owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
   summary: A finished Sausage Catch session closed without claiming (and one closed unfinished) gives the customer back the rest of its stay, with no cooldown, so a player can replay for a better band as often as the stay allows (the stay stops while a game is open, so there is no limit). The core cannot tell a retry from a first play. Options: leave it (skilled play is the point, and each replay costs 30 s of the player's time), or make a finished session spend the customer's bigger offer (the customer then offers only the free reward).
   evidence: Story 9.5 build; OD6 settles only the unfinished close.
@@ -1887,7 +1920,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
   summary: The Play button is always enabled, so a player learns of the cooldown only by pressing it (the refusal is announced politely). Show the wait in the big offer text or reference it with `aria-describedby`.
   evidence: Story 9.5 independent review, finding 18.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
   summary: The shipped `active` profile no longer makes its end-of-run before-you-go claim: the cooldown a customer's bigger reward started is still running when the run ends (`beforeYouGoClaims` 1 to 0 on all five seeds). `src/sim/before-you-go-claim.test.ts` pins the current outcome over a full run and uses a bandless profile for the claim itself. Story 9.6 decides how the customer route and the offline claims share the cooldown, and restores or retires the claim.
   evidence: Story 9.5 independent review, finding 3.
@@ -1909,7 +1943,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
   summary: The before-you-go offer is drawn from the first second of every game, because a boost can be claimed at any time the cooldown allows; Epic 10 decides where it sits on the play screen and whether a new player sees it at once. The Play buttons are always enabled, so the cooldown is learned by pressing (it is announced politely), as for the customer's button.
   evidence: Story 9.6 independent build review (Blind Hunter); the offers component has no first-run state.
-  owner: epic 10
+  owner: story 10.5
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.5: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
   summary: The score the host hands the core is the client's and the core cannot replay inputs (as for the customer route, an existing owner-decision entry), so a release-build console call can start an offline session and claim the top band with any score. "No action takes a band" removes the band parameter; it does not make the score trustworthy.
   evidence: Story 9.6 independent build review (Blind Hunter); `offline-games.test.ts` pays the top band for 1e9.
@@ -1921,7 +1956,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
   summary: After a refused start in `play` (`src/app/offline-offers-controller.ts`) the pressed button can be removed from the DOM and focus falls to the body (WCAG 2.4.3), and an identical consecutive refusal is not re-announced by the polite region. Call `focusRegion()` after such a refusal and clear the announcement before the redraw.
   evidence: Story 9.6 independent review, finding 15; `src/ui/OfflineOffers.tsx`.
-  owner: epic 10
+  owner: story 10.6
+  re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
   summary: In `play`'s catch branch, if `miniGame.open` throws because another host session is open (a debug test game), the `endOfflineGame` dispatch looks like "the offer was taken away", closes the unrelated game and announces the offer changed. Track an `opened` flag so only a host this controller opened is closed. Debug builds only.
   evidence: Story 9.6 independent review, finding 16.
