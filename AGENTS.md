@@ -66,6 +66,12 @@ conversation, before implementation starts. Do not invent requirements; ask.
   `owner:` line naming the story, epic or phase that must read it (`owner: story 7.1`,
   `owner: epic 5`, `owner: owner decision`, or `owner: unassigned`). New entries add one,
   and a story build reads the entries owned by its story before it starts.
+- A frozen spec claim that turns out false or unachievable is recorded in the
+  spec's Spec Change Log, with the reason, before any code builds on the
+  deviation, and the PR lists it for the owner to confirm. When a spec is
+  frozen, each behaviour claim names the test that will check it. In Epic 9 all
+  six frozen specs needed a correction, and one build contradicted its spec
+  without saying so.
 - Stay inside the story's scope. Anything else becomes a follow-up noted in
   the PR, never folded in.
 - When code changes behaviour, update the PRD, architecture or story file in
@@ -128,6 +134,10 @@ See `docs/standards/testing.md` for the full contract.
   the PR ready.
 - Never skip, disable, weaken or stub a test or a check to get a pass. A
   failing check is reported to the owner, not worked around.
+- A change to an existing test's bound, tolerance, time, count, seed or setup
+  is listed in the PR with its before and after values and the reason. Moving a
+  bound until a test passes is weakening it, however small the move: three
+  Epic 9 builds did this and only review caught it.
 - Accessibility and security requirements cited in a story get tests where
   they are machine-checkable, and a checklist entry in the PR where not.
 

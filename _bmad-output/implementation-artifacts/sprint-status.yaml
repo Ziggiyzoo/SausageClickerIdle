@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-26-2026 00:06
+last_updated: 12-26-2026 00:40
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -707,7 +707,7 @@ action_items:
       never Monitor or tail -f (process rule for CLAUDE.md; breached
       twice in Epic 9; the harness also auto-backgrounds a watch after 180 s)"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
   - id: "epic-9-retro-item-80-propose-a-rule-a-changed-bound-time-or-c"
     epic: 9
@@ -715,7 +715,7 @@ action_items:
       listed in the PR with before and after (process rule for AGENTS.md; loosened
       checks found in 9.4, 9.5, 9.6)"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
   - id: "epic-9-retro-item-81-propose-a-spec-step-rule-frozen-behaviou"
     epic: 9
@@ -723,7 +723,7 @@ action_items:
       to a named test, and a build that must deviate records it before building on
       it (process rule; all six frozen specs needed a Spec Change Log entry)"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
   - id: "epic-9-retro-item-82-decide-the-test-time-budgets-or-shrink-t"
     epic: 9
