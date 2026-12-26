@@ -1922,3 +1922,15 @@ Recorded 2026-12-16, from the owner.
   summary: A before-you-go session left open across a settle that credited time is claimed later, and the boost then applies to the next absence; the offer text does not say so (`src/core/offline/settle.ts`, the boost session is kept through any settle). GDD says the boost is for the next absence only, so the behaviour is consistent; either say it in the offer wording or close boost sessions on a settle that credited time.
   evidence: Story 9.6 independent review, finding 17 and question 4.
   owner: epic 10
+- source_spec: `_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md`
+  summary: `src/app/customer-controller.ts` and `src/app/offline-offers-controller.ts` are one claim state machine written twice: both carry `refusal`, an `announcement`, the reset that stops an old refusal being read out at the next close, and the focus-back-to-region step; the offer controller adds a `claiming` re-entrancy flag. Stories 9.5 and 9.6 fixed the same bug classes separately (a settle before the claim overwriting the announcement, and a repeated identical announcement not re-read, WCAG 4.1.3): 9.5 findings 6 and 7 and 9.6 finding 11 were fixed; 9.6 finding 15 is still open (owner epic 10). Story 10.5's welcome-back screen is a third reader. Share one claim-flow helper (refusal, `claiming`, announcement reset, focus-back) when the shell is rebuilt, and delete the two copies.
+  evidence: Epic 9 retrospective A2 and action 8 (`epic-9-retro-item-84`); both controllers carry the same `refusal = null` reset under the comment "an old refusal must not be read out at the next close".
+  owner: story 10.5
+- source_spec: `_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md`
+  summary: The third clause of `epic-3-retro-item-22` ("add an inline script and style check before the proposed `_headers` goes live") has no evidence: there is no `public/` directory, `_headers` exists only under `docs/proposed-ci/`, and `scripts/check-release-bundle.mjs` has no inline-script or inline-style check. The item was moved to `done` on the release-bundle half alone (`scripts/integration.mjs` and `deploy.yaml` run `check-release-bundle.mjs dist`). Add the inline check before `_headers` goes live, or drop the clause.
+  evidence: Post-epic 9 independent review, finding 1 (PR #103); `_bmad-output/implementation-artifacts/spec-post-epic-9-fixes.md` Implementation Notes F3.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
+  summary: The Story 9.1 As built note in `epics.md` omits two decisions the spec records: the customer-gap jitter (uniform 0.5 to 1.5 times `CUSTOMER_INTERVAL`, owner to confirm) and the WCAG 2.2.1 decision (Relaxed timing adjusts the stay and Dismiss turns it off). Optional enrichment of the note.
+  evidence: Post-epic 9 independent review, finding 20 (PR #103).
+  owner: story 10.5
