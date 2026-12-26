@@ -18,4 +18,10 @@
   their output files with `until`/`sleep` loops, and stop any background
   process you start before you finish: in Epic 6 two review agents left such
   loops running for about 10 hours after their work was done.
+- Wait for CI with `gh pr checks <pr> --watch`, and for any other long command,
+  in the foreground. The Bash tool moves a command still running after about
+  180 s into the background by itself; when it does, wait for that command's
+  completion notification and do not start a second copy. Never start a wait
+  in the background yourself, and never wait with `Monitor`, `tail -f`,
+  `timeout` or `sleep`/`until` loops: Epic 9 agents did, twice.
 - Read `AGENTS.md` again before marking a PR ready.
