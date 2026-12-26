@@ -613,8 +613,8 @@ action_items:
     epic: 8
     action: "Apply the 1e5 bases for the highest-income and total-clicks families,
       regenerate v4.json and the golden report, and hold the deploy approval for 9ab8267
-      until it merges (fix list now). Done for total clicks only: at 1e5 for both
-      the owner's event-cost band failed, and the owner chose clicks only on 2026-12-25"
+      until it merges (fix list now). Done for total clicks only: at 1e5 for both the
+      owner's event-cost band failed, and the owner chose clicks only on 2026-12-25"
     owner: "Agent, then owner"
     status: done
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
@@ -644,8 +644,8 @@ action_items:
     epic: 8
     action: "Add an ITEM_COST_GROWTH minimum to the config schema and a round cap
       to settleAchievements (fix list now). The round cap is done (post-Epic-8 fix);
-      the minimum stays deferred as an owner decision until the retune rules are next
-      revisited"
+      the minimum stays deferred as an owner decision until the retune rules are
+      next revisited"
     owner: "Agent"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
@@ -704,8 +704,8 @@ action_items:
   - id: "epic-9-retro-item-79-propose-agent-rules-gh-pr-checks-watch-a"
     epic: 9
     action: "Propose agent rules: gh pr checks --watch and other waits foreground-only,
-      never Monitor or tail -f, no 2>&1 on git push (process rule for CLAUDE.md; breached
-      twice in Epic 9)"
+      never Monitor or tail -f (process rule for CLAUDE.md; breached
+      twice in Epic 9; the harness also auto-backgrounds a watch after 180 s)"
     owner: "Owner"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
@@ -721,7 +721,7 @@ action_items:
     epic: 9
     action: "Propose a spec-step rule: frozen behaviour claims are checked or tied
       to a named test, and a build that must deviate records it before building on
-      it (process rule; four frozen specs needed a Spec Change Log entry)"
+      it (process rule; all six frozen specs needed a Spec Change Log entry)"
     owner: "Owner"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
