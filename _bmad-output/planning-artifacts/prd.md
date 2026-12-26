@@ -31,8 +31,8 @@ Phase 1. No calendar date is set; each is due at the Phase 1 exit, and the owner
 
 | # | Metric | Target | How measured |
 |---|---|---|---|
-| M1 | Time for an active player to win the first location | 5 to 15 min (10% tolerance) | The balance harness `active` and `baseline` profiles on seeds 1 to 5 in CI, confirmed in the owner's playthrough |
-| M2 | Time for an active player to complete region 1 | 1 to 3 h (10% tolerance) | The same harness runs, confirmed in the owner's playthrough |
+| M1 | Time for an active player to win the first location | 5 to 15 min (10% tolerance) | The balance harness `active` and `baseline` profiles on seeds 1 to 5 in CI, on the nominal range (the 10% tolerance absorbs seed variance only, D35), confirmed in the owner's playthrough |
+| M2 | Time for an active player to complete region 1 | 1 to 3 h (10% tolerance) | The same harness runs, on the nominal range (D35), confirmed in the owner's playthrough |
 | M3 | Harness targets pass: stall ratio, dividend band, `move-on-delay`, `location-attainable` | Pass for `idle`, `active` and `baseline` on seeds 1 to 5 | Harness CLI as the `integration` check, collected by CI |
 | M4 | The owner completes a full playthrough of region 1 and rates the loop | One complete run with a checklist and a fun verdict in the PR | The owner, recorded in the Story 10.8 PR |
 

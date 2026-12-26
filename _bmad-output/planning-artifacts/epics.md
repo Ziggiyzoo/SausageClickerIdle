@@ -2509,7 +2509,11 @@ So that I know whether the loop is fun before Phase 2 starts.
 
 **Given** `make integration`
 **When** it runs for `idle`, `active` and `baseline` on seeds 1 to 5
-**Then** it passes the first location win, first region complete, stall detection and dividend band targets
+**Then** it passes the first location win, first region complete, stall detection and dividend band targets on their nominal bounds, with no `pass (tolerance)` unless the owner has recorded an exception (D35)
+
+**Given** the events-cost unit test and the nightly run
+**When** they run at exit
+**Then** the events cost meets D33 (mean 0.5 to 1.5% over seeds 1 to 20, no seed above 4%) and `mixed` and `longAbsence` are inside their regression bands
 
 **Given** CI
 **When** it runs

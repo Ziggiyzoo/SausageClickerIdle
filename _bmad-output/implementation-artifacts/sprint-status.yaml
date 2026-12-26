@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-26-2026 00:40
+last_updated: 12-26-2026 01:30
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -691,7 +691,7 @@ action_items:
     action: "Region-1 targets, events-cost band and nightly bounds: run bmad-correct-course
       on the drift and the tolerance-only pass (OD16; proposal for the owner)"
     owner: "Owner"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
   - id: "epic-9-retro-item-78-accessibility-correct-course-bmad-correc"
     epic: 9
