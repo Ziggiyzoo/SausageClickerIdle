@@ -117,9 +117,10 @@ development_status:
   10-3-tabs-for-phase-1-features: backlog
   10-4-keyboard-play: backlog
   10-5-welcome-back-and-end-of-slice-screens: backlog
-  10-6-end-to-end-accessibility-and-ci: backlog
-  10-7-performance-and-bundle-gates: backlog
-  10-8-phase-1-exit-verification: backlog
+  10-6-accessibility-pass: backlog
+  10-7-end-to-end-accessibility-and-ci: backlog
+  10-8-performance-and-bundle-gates: backlog
+  10-9-phase-1-exit-verification: backlog
   epic-10-retrospective: optional
 action_items:
   - id: "epic-1-retro-item-1-confirm-or-revert-the-reworded-story-1-7"
@@ -585,7 +586,7 @@ action_items:
       focus, text spacing, 320 px reflow, role=status scoping and number display through
       format"
     owner: "Owner (bmad-correct-course)"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-7-retro-2026-12-22.md"
   - id: "epic-7-retro-item-63-answer-or-retire-the-46-owner-to-confirm"
     epic: 7
@@ -655,7 +656,7 @@ action_items:
       and redraw gaps into the Epic 10 accessibility story session (already covered
       by epic-7-retro-item-62)"
     owner: "Owner session, agent prepares"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
   - id: "epic-8-retro-item-73-cover-the-achievements-and-families-the"
     epic: 8
@@ -699,7 +700,7 @@ action_items:
       WCAG 2.2.1 extend, Take behind the offer, 320 px reflow and text spacing, keyboard-only
       top band, 19 Epic 10 entries (proposal for the owner; covers epic-7-retro-item-62)"
     owner: "Owner session, agent prepares"
-    status: open
+    status: done
     ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
   - id: "epic-9-retro-item-79-propose-agent-rules-gh-pr-checks-watch-a"
     epic: 9
@@ -728,7 +729,7 @@ action_items:
   - id: "epic-9-retro-item-82-decide-the-test-time-budgets-or-shrink-t"
     epic: 9
     action: "Decide the test-time budgets or shrink the claim e2e tests (game-length
-      scale or page.clock) before story 10.6; e2e about 169 s against 90 s, integration
+      scale or page.clock) before story 10.7; e2e about 169 s against 90 s, integration
       about 4 min against 120 s"
     owner: "Owner decides, agent implements"
     status: open

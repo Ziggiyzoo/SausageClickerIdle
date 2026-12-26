@@ -105,7 +105,7 @@ Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Sourc
 - NFR1 (performance): 60 fps during a 10-minute active session on a mid-range phone browser from 2020 or later. CI gates on desktop Chromium with 4× CPU throttle; the owner checks a real phone at Phase 1 exit. [D14; Architecture 7.4]
 - NFR2 (performance): first load under 3 s on 4G; web bundle under 150 kB gzip. [D14; Architecture A-8]
 - NFR3 (performance): an 8-hour offline catch-up completes in under 1 s. [D14]
-- NFR4 (accessibility): WCAG 2.2 A and AA plus the adopted-by-default criteria, per `docs/standards/accessibility-web.md`; axe checks on every tab. Timing Adjustable (2.2.1) is met through the Relaxed timing setting. [Accessibility and Security]
+- NFR4 (accessibility): WCAG 2.2 A and AA plus the adopted-by-default criteria, per `docs/standards/accessibility-web.md`; axe checks on every tab. Timing Adjustable (2.2.1) is met through the Timing setting's Customers wait level, with the mini-game clock under the essential exception (D36). [Accessibility and Security]
 - NFR5 (accessibility): colour is never the only signal; reduced motion honoured by setting and `prefers-reduced-motion`. [Seed §9]
 - NFR6 (security): OWASP ASVS 5.0.0 Level 2 per `docs/standards/security.md`. Applicable chapters: V1, V2, V3, V5, V12, V13, V14 (light), V15, V16 (light). [Architecture 15]
 - NFR7 (determinism): the same seed, config and actions give an identical state; the harness self-checks determinism. [Architecture 12, 13]
@@ -276,13 +276,13 @@ Collected here so a fresh session can see them. Update the status column as item
 | 2 | Auto-counter strength | Story 8.5 | Decided: `AUTO_COUNTER_RATE` in equivalent clicks per second, placeholder 2, tuned by the harness. | Decided (placeholder) |
 | 3 | Customer type weights | Story 9.1 | Decided: `CUSTOMER_WEIGHT_CRITIC` and `CUSTOMER_WEIGHT_BULK`, placeholder 50 and 50, tuned by the harness. | Decided (placeholder) |
 | 4 | Keyboard bindings | Story 10.4 | Decided: confirmed as proposed, cycle-buy-amount key is `B`. | Decided |
-| 5 | Balance targets in `data/targets/phase1.ts` | Stories 3.2, 4.x, 5.2, 10.8 | Decided at test design, 2026-12-12: values, tolerance and idle bounds are in `_bmad-output/test-artifacts/test-design-qa.md`. Story 3.2 turns them into data. | Decided |
+| 5 | Balance targets in `data/targets/phase1.ts` | Stories 3.2, 4.x, 5.2, 10.9 | Decided at test design, 2026-12-12: values, tolerance and idle bounds are in `_bmad-output/test-artifacts/test-design-qa.md`. Story 3.2 turns them into data. | Decided |
 | 8 | Level-1000 milestone target cannot pass with placeholder values (Bun Tray level 1000 costs about 3.5e31) | Stories 2.4, 3.2 | Owner decision 2026-12-12: keep the target, measured in a long multi-location run (`longRun`), so staying put stays hard. Not testable until later regions exist; retune `ITEM_COST_GROWTH` or milestone values before it goes live. | Open, not a Phase 1 gate |
 | 6 | Exception to `docs/standards/testing.md`: `migrate` and `seed` exit 0 as documented no-ops, and `integration` is build, smoke test and Playwright from Story 1.1. | Story 1.1, 3.4 | Approved and applied: `docs/standards/testing.md` carries the exception and `dependabot.yml` lists `npm`. Only `public/_headers` remains, drafted in Story 3.4 for the owner to copy. | Approved, applied |
-| 7 | Reference phone for the performance check | Story 10.7 | Decided: iPhone SE (3rd generation), Safari. The proxy throttle is calibrated against it at the Phase 1 exit check. Architecture §7.4 and the GDD now name it. | Decided |
+| 7 | Reference phone for the performance check | Story 10.8 | Decided: iPhone SE (3rd generation), Safari. The proxy throttle is calibrated against it at the Phase 1 exit check. Architecture §7.4 and the GDD now name it. | Decided |
 | 9 | `docs/standards/planning.md` requires a PRD with 2 to 4 success metrics | Decided 2026-12-12 (Option B): a thin `prd.md` points at the GDD and holds four headline metrics. The owner sets any calendar date | Decided |
 | 10 | Assumptions D4, D6, D8 to D24. See `decision-log.md` | Owner confirmed all on 2026-12-12 | Decided |
-| 11 | ASVS and WCAG IDs cited in stories are not yet checked against ASVS 5.0.0 and WCAG 2.2 text | Check at Story 10.8 and before each story starts | Open |
+| 11 | ASVS and WCAG IDs cited in stories are not yet checked against ASVS 5.0.0 and WCAG 2.2 text | Check at Story 10.9 and before each story starts | Open |
 | 12 | Not Today, Chippy needs 50 countered events (seed). At the placeholder `EVENT_INTERVAL` (105 s since Story 9.5, D31; 120 s from 2026-12-21, D29) that is about 1.46 h of attended play if every event were countered, more at the two in three the `active` profile counters, and region 1 targets 1 to 3 h, so the auto-counter cannot unlock inside Phase 1 | Owner accepted 2026-12-12: Phase 1 tests it by test setup, and it is revisited at playtest | Decided |
 | 13 | Rival soft-lock: an unbounded exponential rival could never be caught | Decided 2026-12-12 (D23): the rival's curve is bounded by a per-location ceiling, and the `location-attainable` target checks each location | Decided |
 | 14 | Dividend band feasibility: with `DIVIDEND_CAP` 0.15, one conquered location gives at most a 13% dividend share of income | Harness result decides; retune `DIVIDEND_CAP` or `DIVIDEND_STEP` if the band fails | Open, watch |
@@ -2267,7 +2267,7 @@ So that the same mini-game powers every reward route.
 
 ## Epic 10: UI shell and polish
 
-A player can play all of region 1 in a portrait-first, keyboard-accessible interface and reach the end-of-slice screen. Serves G1 and G2. Carries FR47, FR48, UX-DR1 to UX-DR9, AR14 and NFR1, NFR2, NFR4 and NFR5.
+A player can play all of region 1 in a portrait-first, keyboard-accessible interface and reach the end-of-slice screen. Serves G1 and G2. Carries FR47, FR48, UX-DR1 to UX-DR9, AR14 and NFR1, NFR2, NFR4 and NFR5. Story 10.6 is its named accessibility story (`epic-7-retro-item-62`; added by `sprint-change-proposal-2026-12-26-accessibility.md`, which renumbered the former 10.6 to 10.8 as 10.7 to 10.9).
 
 **Definition of done (every story in this epic):** the Epic 1 gates, plus the UI checklist from `docs/standards/accessibility-web.md` completed in each PR. None of these stories change balance, so no harness run is required. The adopted-by-default AAA criteria (1.4.6, 2.1.3, 2.2.6, 2.4.12, 2.4.13, 2.5.5) apply; any set aside needs a reason recorded in the story and the PR.
 
@@ -2342,6 +2342,11 @@ So that the core loop is playable.
 **When** it shows
 **Then** the component from Story 9.1 renders in this screen
 
+**Given** a Food critic boost is running
+**When** the play screen shows
+**Then** its multiplier and time left are visible as text, and its end is announced through a polite live region
+**And** a Bulk order's serve announcement states the Cash paid, not only the seconds of income
+
 **Given** axe runs on this screen
 **When** it finishes
 **Then** it reports no violations
@@ -2371,6 +2376,7 @@ So that I can manage dividends, Shares and achievements.
 **Given** the Achievements tab
 **When** it opens
 **Then** it lists unlocked and locked achievements, hidden ones appear only once unlocked, and the bonus total is shown
+**And** a locked hidden achievement's visible text and accessible name never contain its name ("Hidden achievement"), and `core.achievements.list` stops returning that name
 
 **Given** the Settings tab
 **When** it opens
@@ -2411,6 +2417,10 @@ So that I can reach every part of the game.
 **When** a component test presses each bound key
 **Then** the matching action is dispatched once, and unbound keys do nothing
 
+**Given** a mini-game's play area has focus
+**When** I press a key it handles
+**Then** the shortcut handler ignores the event (`defaultPrevented`), so a game key never also buys an item or changes the buy amount
+
 ### Story 10.5: Welcome-back and end-of-slice screens
 
 As a player,
@@ -2438,7 +2448,66 @@ So that returning and finishing both feel like moments.
 **When** I reload
 **Then** it shows again and does not repeat the achievement
 
-### Story 10.6: End-to-end, accessibility and CI
+### Story 10.6: Accessibility pass
+
+As a player who uses a screen reader, the keyboard, enlarged text or a narrow screen,
+I want every Phase 1 screen to announce, move focus, reflow and time things in a way I can use,
+So that I can play all of region 1.
+
+**Serves:** FR48, NFR4, NFR5, UX-DR3, UX-DR5, UX-DR6. **WCAG:** 1.1.1, 1.3.1, 1.4.4, 1.4.10, 1.4.12, 2.1.1, 2.2.1, 2.4.3, 4.1.2, 4.1.3. Runs after Stories 10.1 to 10.5 have built the screens and before Story 10.7 adds axe to CI. Added by `sprint-change-proposal-2026-12-26-accessibility.md` (`epic-7-retro-item-62`, `epic-8-retro-item-72`, `epic-9-retro-item-78`).
+
+**Acceptance Criteria:**
+
+**Given** the Timing setting
+**When** I open Settings
+**Then** it offers Standard, Relaxed (x2) and Customers wait (D36)
+**And** under Customers wait a customer stays until I serve or dismiss it, and the next customer arrives a fresh gap after that; mini-games keep the Relaxed x2 (their own time limit is essential to the game, 2.2.1 essential exception)
+**And** a stored `relaxedTiming: true` reads as Relaxed after the `sc:settings` version bump; `SCHEMA_VERSION` stays 4, because the customer is never saved
+
+**Given** a customer arrives
+**When** I reach it by keyboard
+**Then** the free reward (Take) is one Tab from the customer button, without opening the offer first
+
+**Given** every live region in the app (settings notice, copy result, export and "Importing", load screens, customer, mini-game host, offline offers, rival events, achievement unlocks, Buy amount unlock)
+**When** the app mounts
+**Then** each region is mounted empty before its first message and uses `role="status"`; `role="alert"` wraps only error text, never a whole section; an identical consecutive message is announced again
+**And** the debug e2e locators are scoped to the debug panel (a locator change, not a weaker check)
+
+**Given** a focused control leaves the page (Dismiss, a customer expiring, a refused Play, Cancel or Replace on import, Start a new game, a claim)
+**When** it goes
+**Then** focus moves to the target the story's focus table names, through one shared helper, and never falls to `<body>` (an e2e case per row)
+**And** a click with `detail` 0 on a mini-game button returns focus to the play area as a pointer click does
+
+**Given** the mini-game cooldown is running
+**When** a Play button shows
+**Then** the wait is shown as text and referenced by `aria-describedby` before I press it
+
+**Given** any figure shown through `format`
+**When** a screen reader reads it
+**Then** its accessible text reads as words (for example "1.23 times ten to the 45"), tested for each number format
+
+**Given** each Phase 1 screen (every tab, customer, mini-game host and Sausage Catch, welcome-back, end-of-slice, load-failed and restore notice)
+**When** Playwright renders it at 320 CSS px, with the 1.4.12 text-spacing overrides, and at 200% text
+**Then** nothing scrolls horizontally and no text is clipped or overlaps (the Burnt label included)
+
+**Given** Reduced motion is on
+**When** any overlay or the debug panel renders outside `<main>`
+**Then** it is covered too (the class sits on `document.documentElement`)
+
+**Given** Sausage Catch
+**When** I play it
+**Then** a catch, a burnt catch and a miss are announced through the game's polite region, coalesced to at most one announcement a second
+**And** the story and the PR record the exception for non-visual play (1.1.1, D37): the game is optional and the free reward is always offered; the keyboard-only top band is a Story 10.9 playtest item
+
+**Given** the PR
+**When** it is opened
+**Then** it records a manual screen-reader pass (NVDA with Firefox, or VoiceOver with Safari) over every screen and the debug panel, with the UI checklist ticked for each screen, including the 1.4.12 and 320 px items left unticked on #73, #75, #76 and #77
+
+**Carries (not an acceptance criterion):** the `deferred-work.md` entries with `owner: story 10.6`, cited by summary text (`grep -n 'owner: story 10.6'`), re-owned by the 2026-12-26 accessibility correct-course, and the manual screen-reader pass left over from the Story 3.3 review (T8).
+
+### Story 10.7: End-to-end, accessibility and CI
+
+Renumbered from 10.6 by the 2026-12-26 accessibility correct-course.
 
 As the owner,
 I want Playwright tests and axe checks in CI,
@@ -2468,9 +2537,11 @@ So that the UI is verified in a real browser.
 **When** it is opened
 **Then** it notes that the existing `ci.yaml` already installs Chromium for Playwright, so no workflow change is needed
 
-**Carries from the pre-Epic-8 triage (owner-approved 2026-12-23; not an acceptance criterion):** the `deferred-work.md` entries with `owner: story 10.6`, cited by summary text: add `@axe-core/playwright` and run axe-core on the debug panel and the app (a new dependency, which the story says in its PR); and the manual screen-reader pass left over from the Story 3.3 review.
+**Carries from the pre-Epic-8 triage (owner-approved 2026-12-23; not an acceptance criterion):** the `deferred-work.md` entry with `owner: story 10.7`, cited by summary text: add `@axe-core/playwright` and run axe-core on the debug panel and the app (a new dependency, which the story says in its PR). The manual screen-reader pass left over from the Story 3.3 review (T8) moved to Story 10.6.
 
-### Story 10.7: Performance and bundle gates
+### Story 10.8: Performance and bundle gates
+
+Renumbered from 10.7 by the 2026-12-26 accessibility correct-course.
 
 As the owner,
 I want performance checked against the targets,
@@ -2497,7 +2568,9 @@ So that the game stays smooth on a mid-range phone.
 **Then** the 10-minute session, frame rate and cold load on mobile data are checked by hand and the proxy throttle is recalibrated
 **And** the checklist also covers Safari-specific behaviour: `localStorage` saves survive a reload, the tab returning from the background is settled correctly, and no WebKit-only layout break appears at 320 CSS px
 
-### Story 10.8: Phase 1 exit verification
+### Story 10.9: Phase 1 exit verification
+
+Renumbered from 10.8 by the 2026-12-26 accessibility correct-course.
 
 As the owner,
 I want a checked exit for Phase 1,
@@ -2522,12 +2595,13 @@ So that I know whether the loop is fun before Phase 2 starts.
 **Given** a playthrough checklist in the PR
 **When** the owner completes a full internal playthrough of region 1
 **Then** each tab and each Phase 1 feature has a tick, with notes on pacing
+**And** the checklist includes a keyboard-only Sausage Catch run (arrow keys only), with a note on whether the top band is reachable (D37; Story 9.4 review question 1)
 
 **Given** behaviour changed during the phase
 **When** this story is done
 **Then** the GDD, architecture and epic files are updated in the same PR
 
-**Carries from the pre-Epic-8 triage (owner-approved 2026-12-23; not an acceptance criterion):** the `deferred-work.md` entries with `owner: story 10.8`, cited by summary text: revisit the Float in the Till design (one level wins the next location on arrival) in the playthrough; and judge the pacing of the `mixed` offline profile (it finishes region 1 well ahead of `active`).
+**Carries from the pre-Epic-8 triage (owner-approved 2026-12-23; not an acceptance criterion):** the `deferred-work.md` entries with `owner: story 10.9`, cited by summary text: revisit the Float in the Till design (one level wins the next location on arrival) in the playthrough; and judge the pacing of the `mixed` offline profile (it finishes region 1 well ahead of `active`).
 
 **Given** `make integration` on seeds 1 to 5
 **When** it runs at exit

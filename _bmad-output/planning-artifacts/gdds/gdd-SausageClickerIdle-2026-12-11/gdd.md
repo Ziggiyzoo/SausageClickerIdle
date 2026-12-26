@@ -606,7 +606,7 @@ Interface first, with placeholder art (cards, icons, CSS animation). Art directi
 - one customer sprite per type (5 defined)
 - map tiles
 
-**Layout:** portrait-phone first, scaling up to desktop. The main screen has your stand facing the rival chippy, the market-share bar across the top, and the item list below. **Tabs:** Map, Upgrades, Shares, Dimension, Achievements, Arcade, Settings. Phase 1 shows only the tabs it needs. **Settings:** number format; buy amount x1/x10/x100/max (once unlocked); reduced motion; sound on/off; Relaxed timing.
+**Layout:** portrait-phone first, scaling up to desktop. The main screen has your stand facing the rival chippy, the market-share bar across the top, and the item list below. **Tabs:** Map, Upgrades, Shares, Dimension, Achievements, Arcade, Settings. Phase 1 shows only the tabs it needs. **Settings:** number format; buy amount x1/x10/x100/max (once unlocked); reduced motion; sound on/off; Timing (Standard, Relaxed, Customers wait, D36).
 
 **Tone:** British and grounded with light puns. Absurdity is reserved for generated regions and twists, so it escalates rather than starting at maximum.
 
@@ -654,7 +654,8 @@ Placeholder art and no audio in Phases 1 to 4; the fixed slots are listed under 
 ### Accessibility and Security (non-functional) **[ASSUMPTION D11]**
 
 - **Accessibility:** the browser build follows `docs/standards/accessibility-web.md` (WCAG 2.2 A and AA, plus the adopted-by-default criteria). The seed commits to keyboard play and "colour is never the only signal" (the share bar needs a numeric label or pattern). Reduced motion is a setting.
-  - **Timing gap:** customers stay about 15 s and mini-games run 30 s or less, which brings WCAG 2.2.1 Timing Adjustable and the adopted 2.2.6 into play. A **Relaxed timing** setting multiplies customer stay time and lengthens or removes mini-game time limits. It is a proposal, not a seed decision. **[ASSUMPTION D12]**
+  - **Timing gap:** customers stay about 15 s and mini-games run 30 s or less, which brings WCAG 2.2.1 Timing Adjustable and the adopted 2.2.6 into play. The **Timing** setting has three levels: Standard, Relaxed (customer stay and mini-game time x `RELAXED_TIME_SCALE`) and Customers wait (a customer stays until served or dismissed; mini-games as Relaxed). Customers wait turns the customer's limit off, which meets 2.2.1; a mini-game's own clock is essential to the game (2.2.1 essential exception), and the free reward never needs it. **[ASSUMPTION D12; D36]**
+  - **Non-visual play:** Sausage Catch is a visual game. It announces catches, burnt catches and misses, but a player who cannot see the screen cannot aim; this is recorded as a 1.1.1 exception, because the mini-game is optional and the free reward is always offered. Whether a keyboard-only player can reach the top band is judged in the Phase 1 playtest. **[D37]**
 - **Security:** OWASP ASVS 5.0.0 Level 2 per `docs/standards/security.md`. With no backend or accounts, most chapters are `n/a`, and the architecture records each with a reason. The chapters that apply: input validation (save import is untrusted input), secrets handling, and in Phase 4 ads, consent and purchases.
 - The seed's Phase 4 rule is that paid unlocks come only from the store entitlement.
 
@@ -753,6 +754,8 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D33 | Rival events cost the `active` profile 0.5 to 1.5% of region 1 time on average over seeds 1 to 20, no seed above 4%; replaces D29's per-seed band (owner, 2026-12-26, Epic 9 correct-course) | Rival events |
 | D34 | Balance ownership: a new income feature pays from its own constants; rival, event and economy-wide knobs move only by owner decision (owner, 2026-12-26) | Balance harness |
 | D35 | A harness pass that needs the 10% tolerance is reported as `pass (tolerance)` and needs an owner decision; a balance change is not done while a per-PR profile relies on it (owner, 2026-12-26) | Balance harness; `test-design-qa.md` |
+| D36 | WCAG 2.2.1: the Timing setting gains a Customers wait level (a customer stays until served or dismissed); mini-games keep x2 under the essential exception; `sc:settings` version bumps, `SCHEMA_VERSION` stays 4 (owner, 2026-12-26) | Accessibility; Settings; Story 10.6 |
+| D37 | Sausage Catch non-visual play: announced catches and misses plus a recorded 1.1.1 exception; the keyboard-only top band is judged in the Phase 1 playtest, controls unchanged (owner, 2026-12-26) | Accessibility; Mini-games; Stories 10.6, 10.9 |
 
 ### Dependencies
 
