@@ -90,6 +90,8 @@ The `scenario` unit test (`src/sim/scenario.test.ts`) runs a three-location mini
 
 Seeds drive the `events` stream, so seeds 1 to 5 give different reports (they differ in the rival events that start, and so in the exact times and income), and each seed is deterministic: the same seed twice is identical, which the CLI's self-check and a `run.test.ts` test assert. The golden test re-runs all five seeds of each profile, and a second test asserts that a profile's five seeds give five distinct sequences. CI runs seeds 1 to 5 (owner decision recorded in the Epic 3 retro, open question 3: seeds now drive the `events` stream, so they are no longer inert).
 
+Epic 9 correct-course (owner, 2026-12-26, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26.md`): a per-PR pass that needs the 10% tolerance is flagged and needs an owner decision (D35); the events-cost band is judged over seeds 1 to 20 (D33); a story that adds income pays for it from its own constants, and rival, event and economy-wide knobs move only by owner decision (D34, GDD "Balance harness"). The post-Epic-9 balance fix builds the report label, the 20-seed events-cost test and the nightly regression bands.
+
 ## Test-time budget
 
 A soft budget, reported and not gated (owner decision 2026-12-23), measured locally:

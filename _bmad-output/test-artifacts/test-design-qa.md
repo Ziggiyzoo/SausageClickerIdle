@@ -44,7 +44,7 @@ inputDocuments:
 
 These turn seed section 11 into automated pass and fail checks. The harness evaluates them in CI. Story 3.2 holds them as data in `data/targets/phase1.ts`, and no value appears as a literal in `src/sim`.
 
-**Tolerance rule.** Each target stores its **nominal** bounds and one `tolerance` of 0.10, relative, applied outwards at evaluation: a lower bound `lo` passes at `lo * (1 - tolerance)` and an upper bound `hi` at `hi * (1 + tolerance)`. Reports print the nominal bounds, the effective bounds and the measured value. Tolerance absorbs seed variance and cross-engine `Math.pow` differences, not design drift.
+**Tolerance rule.** Each target stores its **nominal** bounds and one `tolerance` of 0.10, relative, applied outwards at evaluation: a lower bound `lo` passes at `lo * (1 - tolerance)` and an upper bound `hi` at `hi * (1 + tolerance)`. Reports print the nominal bounds, the effective bounds and the measured value. Tolerance absorbs seed variance and cross-engine `Math.pow` differences, not design drift. **[D35, owner, 2026-12-26]** A result between the nominal and the effective bound passes CI but is reported as `pass (tolerance)`. A PR that newly produces one, or moves a value further past its nominal bound, lists it with before and after numbers and needs an owner decision. A balance change is not done while a per-PR profile passes only on the tolerance for a seed. (The report label arrives with the post-Epic-9 balance fix; until then, compare the measured value with the nominal column.)
 
 ### Active and baseline profiles
 
@@ -76,7 +76,7 @@ Before the rival exists (Epic 3), the harness has no stage to time. These checks
 |---|---|---|---|
 | `income-curve` | Income per second is finite and non-decreasing to `INCOME_CURVE_HORIZON_S`, judged per location (it restarts at each Move on and is read before timed event effects, owner decision 2026-12-18); every Epic 2 formula is exercised (counted in the report); first purchase within `INCOME_CURVE_FIRST_PURCHASE_S` | pass/fail | `idle`, `active` |
 | `location-attainable` | Each location of region 1 is won within `LOCATION_MAX_SECONDS` (5400 s placeholder) of arriving, so the rival's ceiling (D23) is always reachable | at most `LOCATION_MAX_SECONDS` | `idle` |
-| `offline-profiles` | `mixed` and `longAbsence` finish with no stall, no non-finite state and no location won while away; the report shows share lost and time to region complete | no range in Phase 1 | `mixed`, `longAbsence`, run nightly |
+| `offline-profiles` | `mixed` and `longAbsence` finish with no stall, no non-finite state and no location won while away; the report shows share lost and time to region complete. **Regression bands (owner, 2026-12-26):** region-1 completion time and end income per second, each the range over seeds 1 to 5 after the post-Epic-9 balance fix widened by 25% on each side (owner placeholders, set by that fix). They catch movement and are not design targets; moving one follows D35 | finishes, and inside the regression bands once set | `mixed`, `longAbsence`, run nightly |
 
 ### Move on is encouraged (owner, 2026-12-12)
 
