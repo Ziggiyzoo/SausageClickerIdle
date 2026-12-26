@@ -94,6 +94,7 @@ Built 2026-12-25 on `agent/story/9-3-mini-game-interface-host-and-registry`, bui
 
 - 2026-12-25 (build review, superseded): the build first read the frozen sentence "so the result does not depend on the frame rate" narrowly (elapsed time only, because each `advance` restarted its slices and gave its inputs to the first one).
 - 2026-12-25 (independent review, orchestrator guidance): the frozen sentence stands as written and Story 9.4's criterion (the same seed and input script give the same score) needs it, so the host was made fixed-step instead: it carries the sub-50 ms remainder across `advance` calls and applies an input to the next slice that runs. A test runs one press in a 120 ms frame and in four 30 ms frames and gets the same result. The architecture 11 note says the same. No frozen text changed.
+- 2026-12-26 (post-epic 9 review): the Implementation Notes call drawing the seed from the `minigame` stream a "saved-state change" belonging to Story 9.5. The stream was already saved, so Story 9.5 changed no saved field and `SCHEMA_VERSION` stayed 4; the wording meant a change to core state, not to the save shape.
 
 ## Review Triage Log
 
