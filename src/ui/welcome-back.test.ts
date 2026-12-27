@@ -192,6 +192,14 @@ describe('by keyboard, with no trap (AC 2; WCAG 2.1.2, 2.4.3)', () => {
     expect(onClose).toHaveBeenCalledTimes(1)
   })
 
+  it('leaves an Escape that was already handled, or typed during composition, alone', () => {
+    const onClose = vi.fn()
+    const dialog = dialogOf(mount(dialogProps({ onClose })).root)
+    fire(byTag(dialog, 'button')[0]!, 'keydown', { key: 'Escape', defaultPrevented: true }, { bubbles: true })
+    fire(byTag(dialog, 'button')[0]!, 'keydown', { key: 'Escape', isComposing: true }, { bubbles: true })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
   it('does not close on Escape while the game is open, because the core would refuse', () => {
     const onClose = vi.fn()
     const dialog = dialogOf(mount(dialogProps({ onClose, playing: true })).root)

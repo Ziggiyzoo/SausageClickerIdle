@@ -157,6 +157,24 @@ test.describe('winning the last location (AC 3)', () => {
     await expect(dialog(page)).toBeVisible()
   })
 
+  test('reflows at 320 CSS px with no horizontal scroll, and Keep playing stays on screen (WCAG 1.4.10)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    await seedSave(page, finished)
+    await open(page)
+    await expect(dialog(page)).toBeVisible()
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(overflow).toBeLessThanOrEqual(0)
+    const box = (await dialog(page)
+      .getByRole('button', { name: `Keep playing ${lastName}` })
+      .boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(320)
+  })
+
   test('axe reports no violations with the dialog open', async ({ page }) => {
     await seedSave(page, finished)
     await open(page)

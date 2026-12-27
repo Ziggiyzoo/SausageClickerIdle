@@ -188,6 +188,25 @@ describe('the Map tab (AC 1)', () => {
 })
 
 describe('the Upgrades tab: dividends at the end of the slice (Story 10.5)', () => {
+  it('lists the earlier locations and not the one being played, which is why the empty text says it pays none to itself', async () => {
+    const { root } = mount(
+      {
+        location: 3,
+        win: { heldSince: 0, peakShare: 0.9 },
+        endOfSlice: true,
+        conquered: [0, 1, 2, 3].map((i) => record(i)),
+        owned: { [bun]: 20 },
+        revision: 1,
+      },
+      {},
+      offers(),
+    )
+    const dividends = section(await open(root, 'Upgrades'), 'Dividends')
+    const names = byTag(dividends, 'li').map((li) => li.textContent)
+    expect(names).toHaveLength(3)
+    expect(names.join(' ')).not.toContain(region.locations[3]!.name)
+  })
+
   it('does not tell a finished region to win a location and move on, because the core never leaves the last one', async () => {
     const { root } = mount(
       { location: 3, win: { heldSince: 0, peakShare: 0.9 }, endOfSlice: true, revision: 1 },

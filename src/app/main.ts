@@ -64,8 +64,11 @@ let characterKeys = () => true
 let play: ReturnType<typeof createPlayController> | undefined
 let buyAmountSetting = (): BuyAmount => 1
 
-// Closing a dialog removes the button that held focus: it goes to the play screen's first control (WCAG 2.4.3).
-const focusPlay = () => document.querySelector<HTMLElement>('.click-button')?.focus()
+// Closing a dialog removes the button that held focus: it goes to the play screen's first control (WCAG 2.4.3), unless another
+// dialog opened in the same redraw (the end-of-slice one follows the welcome-back one) and took it.
+const focusPlay = () => {
+  if (document.querySelector('[role="dialog"]') === null) document.querySelector<HTMLElement>('.click-button')?.focus()
+}
 
 // Set when the first screen is drawn. Until then an error leaves a blank page, so it is shown as a boot failure instead.
 let drawn = false

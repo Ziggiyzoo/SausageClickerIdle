@@ -2176,3 +2176,7 @@ Recorded 2026-12-16, from the owner.
   summary: A dialog takes focus when it mounts, whatever else has it. A settle that lands while a mini-game is open (a debug test game; a customer's game is closed by the settle) would move focus from the game to the welcome-back dialog. The screen-reader pass should decide whether the dialog should wait, or announce without taking focus, when a host is open.
   evidence: Story 10.5 build (`focusOnShow` in `src/ui/WelcomeBack.tsx` and `src/ui/EndOfSlice.tsx`).
   owner: story 10.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-5-welcome-back-and-end-of-slice-screens.md`
+  summary: Both dialogs are non-modal `role="dialog"` regions that take focus and rely on the focus move to be read; the end-of-slice dialog has no live region, and its "Achievement unlocked" line exists only in the dialog. A screen reader may read only the dialog's name, or switch to a forms mode. The screen-reader pass should judge the role (dialog, region or alertdialog) and whether the end-of-slice text, and the achievement unlock, need a polite announcement.
+  evidence: Story 10.5 build review (Blind Hunter findings 7 and 14); no agent can run a screen reader (OD4).
+  owner: story 10.6

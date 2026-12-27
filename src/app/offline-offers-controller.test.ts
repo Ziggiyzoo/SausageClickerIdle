@@ -552,6 +552,33 @@ describe('the welcome-back dialog (Story 10.5, AC 1 and 2)', () => {
     expect(plain.controller.props().dialog!.lines.join(' ')).not.toContain('boost added')
   })
 
+  // The sentence is built from the figures as printed, so it can never say "was 50% and is still 49.99%", or a negative gain.
+  it.each<[string, number, number, string]>([
+    [
+      'a true gap under a printed hundredth that still prints two figures',
+      0.49996,
+      0.49994,
+      'was 50% when you left and is 49.99% now, so the rival pulled ahead by 0.01 points',
+    ],
+    [
+      'a gap of one printed hundredth',
+      0.5,
+      0.4999,
+      'was 50% when you left and is 49.99% now, so the rival pulled ahead by 0.01 points',
+    ],
+    [
+      'figures that print the same, though the true gap is not nothing',
+      0.50004,
+      0.50001,
+      'was 50% when you left and is still 50%, so the rival did not pull ahead',
+    ],
+    ['a share that rose, which the core never lets happen', 0.4, 0.45, 'is still 45%, so the rival did not pull ahead'],
+  ])('reads the share line from the printed figures: %s', (_name, before, after, words) => {
+    const { controller } = setup({ welcomeBack: detailed({ shareBefore: before, shareAfter: after }) })
+    expect(controller.props().dialog!.lines.at(-1)).toContain(words)
+    expect(controller.props().dialog!.lines.at(-1)).not.toMatch(/-\d/)
+  })
+
   it('says the rival did not pull ahead when the share did not fall', () => {
     const { controller } = setup({ welcomeBack: detailed({ shareBefore: 0.5, shareAfter: 0.5 }) })
     expect(controller.props().dialog!.lines.at(-1)).toContain('and is still 50%, so the rival did not pull ahead')
@@ -565,7 +592,7 @@ describe('the welcome-back dialog (Story 10.5, AC 1 and 2)', () => {
   it('offers the x2 without repeating the summary, and a button to play it', () => {
     const { controller } = setup({ welcomeBack: detailed() })
     expect(controller.props().dialog!.offer).toMatchObject({
-      text: 'Play Sausage Catch to claim up to 4000 more Cash.',
+      text: 'Play Sausage Catch to claim up to 4000 more Cash. Closing this window gives it up.',
       label: 'Play Sausage Catch to claim the welcome-back bonus',
       canPlay: true,
     })
@@ -604,7 +631,7 @@ describe('the welcome-back dialog (Story 10.5, AC 1 and 2)', () => {
 
   it('says Sausage Catch is resting while the shared cooldown runs, on both offers, before anything is pressed', () => {
     const { controller } = setup({ welcomeBack: offer(), time: 100, minigameReadyAt: 160 })
-    const resting = 'Sausage Catch is resting, so a press may be refused until it is ready.'
+    const resting = 'If Sausage Catch is still resting, a press is refused and says how long to wait.'
     expect(controller.props().dialog!.offer.text).toContain(resting)
     expect(controller.props().dialog!.boost.text).toContain(resting)
     const ready = setup({ welcomeBack: offer(), time: 100, minigameReadyAt: 100 })
@@ -641,6 +668,23 @@ describe('the welcome-back dialog (Story 10.5, AC 1 and 2)', () => {
     expect(redraw).toHaveBeenCalled()
     expect(focusPlay).toHaveBeenCalledTimes(1)
     expect(controller.props().dialog).toBeNull()
+  })
+
+  it('clears the arrival announcement when Close succeeds, so the offer it quoted is not left on the page', () => {
+    const { controller, next } = setup()
+    expect(controller.props().announcement).toContain('Welcome back.')
+    next.patch = { welcomeBack: null }
+    controller.props().dialog!.onClose()
+    expect(controller.props().announcement).toBe('')
+  })
+
+  it('says it could not close when the core refused for a reason that is not an open game, and leaves the dialog', () => {
+    const { controller, next, focusPlay } = setup()
+    next.patch = null
+    controller.props().dialog!.onClose()
+    expect(controller.props().announcement).toBe('The welcome-back could not be closed.')
+    expect(focusPlay).not.toHaveBeenCalled()
+    expect(controller.props().dialog).not.toBeNull()
   })
 
   it('says to finish the open game when Close is pressed while it is open, and moves nothing', () => {

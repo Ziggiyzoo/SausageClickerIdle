@@ -12,7 +12,7 @@ const focusOnShow = (dialog: HTMLElement | null) => dialog?.focus()
 // it. Escape closes it, as the Close button does; the controller puts focus back on the play area.
 export function WelcomeBack({ dialog }: { readonly dialog: WelcomeBackDialogProps }) {
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || dialog.playing) return
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || dialog.playing) return
     event.preventDefault()
     dialog.onClose()
   }

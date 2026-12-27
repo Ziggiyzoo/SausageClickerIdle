@@ -110,13 +110,39 @@ test.describe('what it says (AC 1)', () => {
   test('says Sausage Catch is resting while the shared cooldown still runs', async ({ page }) => {
     // Time away counts towards the cooldown, so it still runs only after an absence shorter than what is left of it.
     const welcome = await returned(page, { ...earning, minigameReadyAt: 180 }, 100)
-    await expect(welcome).toContainText('Sausage Catch is resting, so a press may be refused until it is ready.')
+    await expect(welcome).toContainText(
+      'If Sausage Catch is still resting, a press is refused and says how long to wait.',
+    )
   })
 
   test('is not shown for an absence too short to welcome the player back', async ({ page }) => {
     const welcome = await returned(page, earning, 30)
     await expect(welcome).toHaveCount(0)
     await expect(grillMaster(page)).toBeFocused()
+  })
+
+  test('reflows at 320 CSS px with no horizontal scroll, and every button stays on screen (WCAG 1.4.10)', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 })
+    const welcome = await returned(page)
+    await expect(welcome).toBeVisible()
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    )
+    expect(overflow).toBeLessThanOrEqual(0)
+    for (const name of [WELCOME, BOOST, 'Close']) {
+      const box = (await welcome.getByRole('button', { name }).boundingBox())!
+      expect(box.x, name).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width, name).toBeLessThanOrEqual(320)
+    }
+  })
+
+  test('says that closing gives up the x2, in the text the button is described by', async ({ page }) => {
+    const welcome = await returned(page)
+    await expect(welcome.getByRole('button', { name: WELCOME })).toHaveAccessibleDescription(
+      /Closing this window gives it up\./,
+    )
   })
 
   test('axe reports no violations with the dialog open', async ({ page }) => {
@@ -222,5 +248,33 @@ test.describe('by keyboard, with no trap (AC 2)', () => {
     await page.keyboard.press('Enter')
     await expect(welcome).toHaveCount(0)
     await expect(grillMaster(page)).toBeFocused()
+  })
+})
+
+test.describe('with the slice already ended (AC 3 and 4 beside AC 1)', () => {
+  const region = config.regions[0]!
+  const last = region.locations.length - 1
+  const ended: Partial<GameState> = {
+    ...earning,
+    location: last,
+    win: { heldSince: 0, peakShare: 0.97 },
+    endOfSlice: true,
+    conquered: region.locations.map((_, i) => record(i)),
+    achievements: [config.achievements.find((a) => a.condition.kind === 'endOfSlice')!.id],
+  }
+
+  test('the welcome-back dialog comes first, and the end-of-slice dialog follows it and keeps focus', async ({
+    page,
+  }) => {
+    const welcome = await returned(page, ended)
+    const end = page.getByRole('dialog', { name: 'Phase 1 ends here' })
+    await expect(welcome).toBeFocused()
+    await expect(end).toHaveCount(0)
+    await welcome.getByRole('button', { name: 'Close' }).focus()
+    await page.keyboard.press('Enter')
+    await expect(welcome).toHaveCount(0)
+    await expect(end).toBeVisible()
+    // Closing the first must not pull focus past the second, which has just opened.
+    await expect(end).toBeFocused()
   })
 })

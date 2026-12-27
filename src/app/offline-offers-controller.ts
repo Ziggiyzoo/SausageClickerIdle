@@ -272,7 +272,7 @@ export const createOfflineOffersController = ({
 
   // The welcome-back dialog (Story 10.5): every fact of the summary as a sentence, then the two offers. It reads the state's
   // record, so a dialog drawn late shows it too.
-  const RESTING = 'Sausage Catch is resting, so a press may be refused until it is ready.'
+  const RESTING = 'If Sausage Catch is still resting, a press is refused and says how long to wait.'
   const resting = (state: GameState, offer: OfflineOffer): OfflineOffer =>
     offer.canPlay && state.minigameReadyAt > state.time ? { ...offer, text: `${offer.text} ${RESTING}` } : offer
 
@@ -291,13 +291,16 @@ export const createOfflineOffersController = ({
       lines.push(
         `Your before-you-go boost added ${formatCash(summary.boostCashEarned)} Cash and ${formatCash(summary.boostSharesEarned)} Shares.`,
       )
-    // The record's `shareBefore` is measured without a running rival event, so it can differ from what the player last saw.
-    const lost = shown((shareBefore - shareAfter) * 100)
+    // The record's `shareBefore` is measured without a running rival event, so it can differ from what the player last saw. The
+    // gap is taken from the figures as printed, so the sentence cannot say "was 50% and is still 49.99%".
+    const before = shown(shareBefore * 100)
+    const after = shown(shareAfter * 100)
+    const gap = shown(Number(before) - Number(after))
     lines.push(
-      `Your market share was ${shown(shareBefore * 100)}% when you left and ` +
-        (lost === '0'
-          ? `is still ${shown(shareAfter * 100)}%, so the rival did not pull ahead.`
-          : `is ${shown(shareAfter * 100)}% now, so the rival pulled ahead by ${lost} ${lost === '1' ? 'point' : 'points'}.`) +
+      `Your market share was ${before}% when you left and ` +
+        (Number(gap) <= 0
+          ? `is still ${after}%, so the rival did not pull ahead.`
+          : `is ${after}% now, so the rival pulled ahead by ${gap} ${gap === '1' ? 'point' : 'points'}.`) +
         ' A rival event that was running is not counted in either figure.',
     )
     return lines
@@ -314,7 +317,7 @@ export const createOfflineOffersController = ({
     const best = mul(cashEarned, fromNumber(balance.MINIGAME_REWARD_CAP * topFraction))
     return resting(state, {
       ...base,
-      text: `Play Sausage Catch to claim up to ${formatCash(best)} more Cash.`,
+      text: `Play Sausage Catch to claim up to ${formatCash(best)} more Cash. Closing this window gives it up.`,
       canPlay: true,
     })
   }
@@ -323,6 +326,8 @@ export const createOfflineOffersController = ({
     dispatch({ type: 'dismissWelcomeBack' })
     const after = store.getSnapshot().state
     if (after.welcomeBack === null) {
+      // The arrival announcement quoted an offer that is gone.
+      announcement = ''
       focusPlay()
       return
     }
