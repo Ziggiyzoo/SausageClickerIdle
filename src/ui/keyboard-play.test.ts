@@ -226,6 +226,12 @@ describe('focus and tab order (AC 3, WCAG 2.4.3)', () => {
     expect(at(buys.at(-1))).toBeLessThan(at(byRole(root, 'tablist')[0]))
   })
 
+  it('names no buy amount in its key hint, which would give away the bulk-buy unlock', () => {
+    const { root } = mount()
+    expect(root.textContent).not.toMatch(/buy amount/i)
+    expect(root.textContent).toMatch(/Keys 1 to 9 buy the equipment/)
+  })
+
   it('names each Buy button with the digit that buys it while shortcuts are on, and not when they are off', () => {
     const named = (shortcuts: boolean) =>
       byTag(mount({ shortcuts }).root, 'button')

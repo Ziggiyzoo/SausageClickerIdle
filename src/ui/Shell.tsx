@@ -13,9 +13,11 @@ import type { PlayProps } from './play.ts'
 import { PlayStatus } from './PlayStatus.tsx'
 import { ShareBar } from './ShareBar.tsx'
 import { SharesTab } from './SharesTab.tsx'
+import { handlePlayKey } from './input/index.ts'
 import { Stage } from './Stage.tsx'
 import { TabBar } from './TabBar.tsx'
 import { UpgradesTab } from './UpgradesTab.tsx'
+import { useGameView } from './useGame.ts'
 
 export type ShellProps = {
   readonly play: PlayProps
@@ -32,17 +34,22 @@ export function Shell({ play, customer, offlineOffers, settingsTab }: ShellProps
     achievements: <AchievementsTab />,
     settings: settingsTab ?? null,
   }
+  const { keyboardShortcuts } = useGameView()
+  const shortcuts = keyboardShortcuts?.() ?? true
   return (
     <div class="play-screen">
-      <ShareBar />
-      <PlayStatus />
-      <EventPanel note={play.eventNote} />
-      <Stage />
-      <ClickArea play={play} />
-      <BoostPanel note={play.boostNote} />
-      {customer === undefined ? null : <Customer {...customer} />}
-      <LocationStatus play={play} />
-      <ItemList play={play} />
+      {/* The play area is everything but the tabs: a digit typed in a tab's panel or a field is not a purchase. */}
+      <div class="play-area" onKeyDown={(event) => handlePlayKey(event, shortcuts, play)}>
+        <ShareBar />
+        <PlayStatus />
+        <EventPanel note={play.eventNote} />
+        <Stage />
+        <ClickArea play={play} />
+        <BoostPanel note={play.boostNote} />
+        {customer === undefined ? null : <Customer {...customer} />}
+        <LocationStatus play={play} />
+        <ItemList play={play} shortcuts={shortcuts} />
+      </div>
       <TabBar panels={panels} />
     </div>
   )

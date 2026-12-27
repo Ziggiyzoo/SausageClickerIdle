@@ -155,7 +155,11 @@ describe('SettingsPanel (AC 1)', () => {
     const words = text(panel())
     expect(words).not.toMatch(/no keyboard shortcuts/i)
     expect(words).toMatch(/1 to 9/)
-    expect(words).toMatch(/\bB\b/)
+    expect(words).not.toMatch(/buy amount/i)
+  })
+
+  it('names the B key beside the Buy amount control once bulk-buy is unlocked (Story 10.4)', () => {
+    expect(text(panel({ bulkBuyUnlocked: true }))).toMatch(/\bB\b.*next amount/)
   })
 
   it('keeps an always-mounted status region for the save notice (WCAG 4.1.3)', () => {

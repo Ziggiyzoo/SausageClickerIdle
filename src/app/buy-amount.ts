@@ -1,4 +1,5 @@
 import type { Action } from '../core/index.ts'
+import { BUY_AMOUNTS } from '../ui/settings-values.ts'
 import type { BuyAmount, Settings } from './settings.ts'
 
 // The amount a buy uses: the stored setting once bulk-buy is unlocked, a single level before (Story 8.5, owner decision
@@ -13,3 +14,7 @@ export const buyAction = (item: string, settings: Pick<Settings, 'buyAmount'>, u
   item,
   amount: effectiveBuyAmount(settings, unlocked),
 })
+
+// The order the settings screen lists, so the `B` key and the select agree; Max wraps to a single level.
+export const nextBuyAmount = (current: BuyAmount): BuyAmount =>
+  BUY_AMOUNTS[(BUY_AMOUNTS.indexOf(current) + 1) % BUY_AMOUNTS.length]!

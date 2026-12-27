@@ -25,7 +25,18 @@ const planOf = (
 }
 
 // One row. Its figures are selected as formatted strings, so a row re-renders only when what it shows changes.
-function Row({ id, name, play }: { readonly id: string; readonly name: string; readonly play: PlayProps }) {
+function Row({
+  id,
+  name,
+  play,
+  key9,
+}: {
+  readonly id: string
+  readonly name: string
+  readonly play: PlayProps
+  // The digit that buys this row, when shortcuts are on and the row has one.
+  readonly key9?: string
+}) {
   const { core, format, buyAmount } = useGameView()
   const level = useGame((s) => format(fromNumber(levelOf(s.state, id))))
   const cost = useGame((s) => {
@@ -55,7 +66,12 @@ function Row({ id, name, play }: { readonly id: string; readonly name: string; r
           Not enough Cash yet
         </span>
       ) : null}
-      <button type="button" aria-describedby={short ? `short-${id}` : undefined} onClick={() => play.onBuy(id)}>
+      <button
+        type="button"
+        aria-describedby={short ? `short-${id}` : undefined}
+        aria-keyshortcuts={key9}
+        onClick={() => play.onBuy(id)}
+      >
         Buy {name}
         {detail}
       </button>
@@ -63,7 +79,7 @@ function Row({ id, name, play }: { readonly id: string; readonly name: string; r
   )
 }
 
-export function ItemList({ play }: { readonly play: PlayProps }) {
+export function ItemList({ play, shortcuts = true }: { readonly play: PlayProps; readonly shortcuts?: boolean }) {
   const { config } = useGameView()
   const region = useGame((s) => s.state.region)
   const ids = config.regions[region]?.itemIds ?? []
@@ -71,13 +87,17 @@ export function ItemList({ play }: { readonly play: PlayProps }) {
     const item = config.items.find((candidate) => candidate.id === id)
     return item === undefined ? [] : [{ id, name: item.name }]
   })
+  const digit = (row: number) => (shortcuts && row < 9 ? String(row + 1) : undefined)
   return (
     <section class="items">
       <h2 id="equipment-heading">Equipment</h2>
+      {shortcuts ? (
+        <p class="key-hint">Keys 1 to 9 buy the equipment in this order. They work while focus is above the tabs.</p>
+      ) : null}
       <ul aria-labelledby="equipment-heading">
-        <Row key={GRILL_MASTER_ID} id={GRILL_MASTER_ID} name="Grill Master" play={play} />
-        {items.map((item) => (
-          <Row key={item.id} id={item.id} name={item.name} play={play} />
+        <Row key={GRILL_MASTER_ID} id={GRILL_MASTER_ID} name="Grill Master" play={play} key9={digit(0)} />
+        {items.map((item, i) => (
+          <Row key={item.id} id={item.id} name={item.name} play={play} key9={digit(i + 1)} />
         ))}
       </ul>
     </section>

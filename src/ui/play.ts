@@ -14,6 +14,10 @@ export type PlayProps = {
   readonly sharesNote: string
   readonly onClick: () => void
   readonly onBuy: (item: string) => void
+  // The digit keys (Story 10.4): the nth row of the Equipment list, counting from 0. A row that is not there does nothing.
+  readonly onBuyNth: (index: number) => void
+  // The `B` key: next amount, said politely. Nothing while bulk-buy is locked.
+  readonly onCycleBuyAmount: () => void
   readonly onMoveOn: () => void
   readonly onBuyDividend: (region: number, location: number) => void
   readonly onBuyNightShift: () => void
@@ -31,6 +35,8 @@ export const NO_PLAY: PlayProps = {
   sharesNote: '',
   onClick: () => {},
   onBuy: () => {},
+  onBuyNth: () => {},
+  onCycleBuyAmount: () => {},
   onMoveOn: () => {},
   onBuyDividend: () => {},
   onBuyNightShift: () => {},

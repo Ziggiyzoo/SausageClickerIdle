@@ -98,21 +98,27 @@ export function SettingsPanel({
         </select>
       </label>
       {bulkBuyUnlocked ? (
-        <label style={row}>
-          Buy amount
-          <select
-            id="setting-buy-amount"
-            value={String(settings.buyAmount)}
-            style={{ minHeight: '44px', font: 'inherit' }}
-            onChange={(event) => onBuyAmount(event.currentTarget.value)}
-          >
-            {BUY_AMOUNTS.map((amount) => (
-              <option key={amount} value={String(amount)}>
-                {AMOUNT_LABELS[amount]}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div>
+          <label style={row}>
+            Buy amount
+            <select
+              id="setting-buy-amount"
+              aria-describedby="setting-buy-amount-hint"
+              value={String(settings.buyAmount)}
+              style={{ minHeight: '44px', font: 'inherit' }}
+              onChange={(event) => onBuyAmount(event.currentTarget.value)}
+            >
+              {BUY_AMOUNTS.map((amount) => (
+                <option key={amount} value={String(amount)}>
+                  {AMOUNT_LABELS[amount]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p id="setting-buy-amount-hint" style={hintStyle}>
+            With the Keyboard shortcuts setting on, B in the play area picks the next amount.
+          </p>
+        </div>
       ) : null}
       <Switch
         id="setting-reduced-motion"
@@ -138,7 +144,7 @@ export function SettingsPanel({
       <Switch
         id="setting-keyboard-shortcuts"
         label="Keyboard shortcuts"
-        hint="Digit and letter keys that play the game. They work only while the play area has focus. There are no keyboard shortcuts in this version yet."
+        hint="Keys 1 to 9 buy equipment, and a mini-game plays on letter and digit keys too. They work only while the play area has focus, which is everything above the tabs. Space, Enter, Tab and the arrow keys always work."
         checked={settings.keyboardShortcuts}
         onChange={onKeyboardShortcuts}
       />

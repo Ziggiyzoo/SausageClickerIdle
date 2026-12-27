@@ -172,10 +172,11 @@ test.describe('the key map (AC 1, 5)', () => {
     for (const key of ['2', 'b']) await page.keyboard.press(key)
     await page.getByRole('tabpanel').focus()
     for (const key of ['2', 'b']) await page.keyboard.press(key)
-    await page.getByLabel('Seconds').focus()
+    // A number field takes the digit and refuses the letter; neither reaches the shortcuts.
+    await page.getByLabel('Seconds').fill('')
     for (const key of ['2', 'b']) await page.keyboard.press(key)
     await expect(messages(page)).toHaveText('')
-    await expect(page.getByLabel('Seconds')).toHaveValue(/2b$/)
+    await expect(page.getByLabel('Seconds')).toHaveValue('2')
     await expect(page.getByRole('button', { name: /^Buy Bun Tray/ })).toHaveText('Buy Bun Tray')
   })
 })
