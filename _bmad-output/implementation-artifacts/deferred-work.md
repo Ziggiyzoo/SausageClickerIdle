@@ -304,6 +304,7 @@
   summary: The welcome-back screen should show `summary.boostCashEarned` ("your boost added ..."), and a "boost waiting" state with a claim control before the player leaves. Nothing outside the debug panel shows or claims it.
   evidence: Story 6.4 is data and core only (UX-DR7); the screen is Epic 10's.
   owner: epic 10
+  resolved: Story 10.5, 2026-12-27: the welcome-back dialog says "Your before-you-go boost added X Cash and Y Shares." when a boost was spent (`summaryLines` in `src/app/offline-offers-controller.ts`; test "says what the before-you-go boost added, in Cash and in Shares, and says nothing when none was spent" in `src/app/offline-offers-controller.test.ts`, and "says what a waiting before-you-go boost added, in Cash and in Shares" in `tests/e2e/welcome-back.spec.ts`). The boost-waiting state is the dialog's boost offer ("Your before-you-go boost is waiting ...", no button) and the Upgrades panel's; both are tested ("says a waiting boost is waiting, and offers no second one").
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-4-before-you-go-boost.md`
   summary: No harness run has an absence, so the boost's added earnings never appear in a report: `active` claims at the end of its window and `RunResult.finalState` is settled only in tests. `mixed` and `longAbsence` must claim before leaving, return, and show the added earnings (`boostCashEarned`) in the report.
   evidence: Owner decision OD1 (2026-12-22): the `mixed` part of Story 6.4's harness criterion is met in Story 6.6.
@@ -313,6 +314,7 @@
   summary: `OfflineSummary` has `boostCashEarned` but no `boostSharesEarned`, although the boost also raises the Shares credited. A screen that says what the boost was worth shows Cash only until this is added.
   evidence: Story 6.4 review finding 13; owner-to-confirm 9 (the boost lifts Shares).
   owner: epic 10
+  resolved: Story 10.5, 2026-12-27: `OfflineSummary.boostSharesEarned` (`src/core/offline/settle.ts`, `src/core/state/types.ts`), the Shares the boost added, tested in `src/core/offline/welcome-back-screen.test.ts`. `SCHEMA_VERSION` stays 4: a summary is never saved.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-4-before-you-go-boost.md`
   summary: A boost saved before a band-fraction change is dropped on load, because `normalizeLoaded` keeps it only when its fraction equals the band's own. Rebuilding the fraction from the band id would keep it.
   evidence: Story 6.4 review finding 14.
@@ -341,15 +343,18 @@
 - source_spec: same
   summary: The runtime still offers a welcome-back through `onWelcomeBack` as well as holding the record in `GameState.welcomeBack`. The screen should read the state (it survives a missed listener) and the listener can then go.
   evidence: Story 6.2 owner-to-confirm 8 left the choice to 6.3; both are kept so no caller changes in this story.
-  owner: epic 10
+  owner: owner decision
+  re-owned: Story 10.5, 2026-12-27: the screen now reads `GameState.welcomeBack` (`dialog` in `src/app/offline-offers-controller.ts`), so a missed listener no longer matters. Removing the listener would change the runtime's public API and eight test files, and no criterion asks for it; recommended: keep it as it is. Owner to confirm.
 - source_spec: same
   summary: An absence that ends while the shared cooldown still runs makes a fresh offer that `apply` refuses as `cooldown`. The screen must compare `state.minigameReadyAt` with `state.time` to grey the offer or show the wait; no selector exists.
   evidence: Story 6.3 review (edge-case hunter, blind hunter): the record does not say it is blocked.
   owner: epic 10
+  resolved: Story 10.5, 2026-12-27: the dialog's two play offers say "Sausage Catch is resting, so a press may be refused until it is ready." when `minigameReadyAt` is above `time` at the draw (`resting` in the controller; tests "says Sausage Catch is resting while the shared cooldown runs, on both offers, before anything is pressed" and the e2e test of the same name idea). The sentence has no seconds, because the dialog redraws on a change and not on a tick; a press still says how long. The Upgrades panel and a countdown are Story 10.6's ("the cooldown shown before Play").
 - source_spec: same
   summary: A welcome-back record that is never claimed stays in state until a later absence replaces it (Move on keeps it, D16). The screen must dismiss it, which needs an action, because nothing clears it today.
   evidence: Story 6.3 scope: the screen is Epic 10's; the epic says only that a record is held and that Move on keeps it.
   owner: epic 10
+  resolved: Story 10.5, 2026-12-27: `dismissWelcomeBack` (`src/core/state/apply.ts`) clears the record, `noOffer` with none and `inSession` while the welcome-back game is open; the dialog's Close and Escape dispatch it. Tests: `src/core/offline/welcome-back-screen.test.ts` and "Close dismisses the record through the core, redraws, and puts focus on the play area" in the controller test. Closing forfeits an unclaimed x2: owner to confirm. `SCHEMA_VERSION` stays 4: the record is never saved.
 - source_spec: same
   summary: The claim takes its band from the action, and the release build can dispatch it. No UI calls it yet, but Epic 9 must take the band from a finished session only (never from a client choice) before any screen offers the claim, and add a test that the band source is the game.
   evidence: Story 6.3 review (blind hunter); owner decision OD6: the band comes from tests and the debug panel until then.
@@ -433,6 +438,7 @@
   evidence: Raised by the Story 6.1 review; owner-to-confirm 2 in the spec.
   owner: epic 10
   note: Story 6.3 is the data side only (UX-DR7); the welcome-back screen that shows "before you left" is Epic 10's, so the entry moves there.
+  resolved: Story 10.5, 2026-12-27: the dialog's share line reads "Your market share was X% when you left and is Y% now, so the rival pulled ahead by Z points. A rival event that was running is not counted in either figure." (`summaryLines`; test "names the time away, the credited time, whether the cap was hit, the Cash and Shares, and the share before and after").
 - source_spec: same
   summary: `settleOffline` is not idempotent for an interval: settling the same absence twice credits it twice. The wake-up and load paths must call it once per absence and advance `highWater`.
   evidence: Raised by the Story 6.1 review; the clock guard and wake-up are Story 6.2, the save load is Story 7.2.
@@ -1340,6 +1346,7 @@ Recorded 2026-12-16, from the owner.
   summary: An absence that earns no Cash but earns Shares, or loses share, shows no welcome-back summary, because `settle` records one only when `cashEarned` is above 0. PR #61 Q3 recommended skipping the record when nothing was earned; a shares-only gain goes slightly beyond that. The Epic 10 welcome-back screen should decide whether such an absence is worth a summary.
   evidence: Post-epic 6 review finding 3 and question 2; `settle.ts` zero-cash rule.
   owner: epic 10
+  resolved: Story 10.5, 2026-12-27: kept as it is, as PR #61 Q3 recommended. A zero-Cash absence makes no record, so a shares-only absence shows no dialog; a claim would pay 0 and burn the cooldown (OD10). Owner to confirm. No code changed.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: `derive` checks the boost fraction only when its memo misses, and a pre-6.4 save whose `beforeYouGo` is undefined (not null) reaches it as a `TypeError`, not a `StateError`. The loader must treat a missing `beforeYouGo` as no boost; add it to the Story 7.2 `normalizeLoaded` entry above.
   evidence: Post-epic 6 review finding 12; `derive.ts` fraction check.
@@ -1975,8 +1982,9 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
   summary: The before-you-go offer is drawn from the first second of every game, because a boost can be claimed at any time the cooldown allows; Epic 10 decides where it sits on the play screen and whether a new player sees it at once (Story 10.3 placed the panel in the Upgrades tab, so a player who never opens that tab never sees the offer; Story 10.5's welcome-back dialog also lets the player claim the before-you-go boost, so it may duplicate the Upgrades panel or point at it, and the tab bar has no cue yet). The Play buttons are always enabled, so the cooldown is learned by pressing (it is announced politely), as for the customer's button.
   evidence: Story 9.6 independent build review (Blind Hunter); the offers component has no first-run state.
-  owner: story 10.5
+  owner: story 10.6
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.5: accessibility item routed to its story.
+  re-owned: Story 10.5, 2026-12-27: the offer sits in the Upgrades tab (10.3) and in the welcome-back dialog on every return (10.5). A player who never opens Upgrades and never leaves still sees no cue that something waits there, and the cue is a change to the tab bar's names, which many tests assert and Story 10.6's accessible-name pass is to settle. Recommended: a visible text cue in 10.6.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
   summary: The score the host hands the core is the client's and the core cannot replay inputs (as for the customer route, an existing owner-decision entry), so a release-build console call can start an offline session and claim the top band with any score. "No action takes a band" removes the band parameter; it does not make the score trustworthy.
   evidence: Story 9.6 independent build review (Blind Hunter); `offline-games.test.ts` pays the top band for 1e9.
@@ -1994,14 +2002,17 @@ Recorded 2026-12-16, from the owner.
   summary: In `play`'s catch branch, if `miniGame.open` throws because another host session is open (a debug test game), the `endOfflineGame` dispatch looks like "the offer was taken away", closes the unrelated game and announces the offer changed. Track an `opened` flag so only a host this controller opened is closed. Debug builds only.
   evidence: Story 9.6 independent review, finding 16.
   owner: epic 10
+  resolved: Story 10.5, 2026-12-27: `play` clears `held` before it ends the core session when the host will not open, so the store listener no longer takes it for "the offer was taken away" and does not close or announce over an unrelated game. Test "does not close a game it did not open when its own host will not open".
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
   summary: A before-you-go session left open across a settle that credited time is claimed later, and the boost then applies to the next absence; the offer text does not say so (`src/core/offline/settle.ts`, the boost session is kept through any settle). GDD says the boost is for the next absence only, so the behaviour is consistent; either say it in the offer wording or close boost sessions on a settle that credited time.
   evidence: Story 9.6 independent review, finding 17 and question 4.
   owner: epic 10
+  resolved: Story 10.5, 2026-12-27: the before-you-go offer now says "It counts for your next absence only." (`boost` in the controller; tests in the "before-you-go offer" and dialog blocks). The claim's announcement already said "your next absence". The core is unchanged: the session is still kept through a settle.
 - source_spec: `_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md`
   summary: `src/app/customer-controller.ts` and `src/app/offline-offers-controller.ts` are one claim state machine written twice: both carry `refusal`, an `announcement`, the reset that stops an old refusal being read out at the next close, and the focus-back-to-region step; the offer controller adds a `claiming` re-entrancy flag. Stories 9.5 and 9.6 fixed the same bug classes separately (a settle before the claim overwriting the announcement, and a repeated identical announcement not re-read, WCAG 4.1.3): 9.5 findings 6 and 7 and 9.6 finding 11 were fixed; 9.6 finding 15 is still open (owner epic 10). Story 10.5's welcome-back screen is a third reader. Share one claim-flow helper (refusal, `claiming`, announcement reset, focus-back) when the shell is rebuilt, and delete the two copies.
   evidence: Epic 9 retrospective A2 and action 8 (`epic-9-retro-item-84`); both controllers carry the same `refusal = null` reset under the comment "an old refusal must not be read out at the next close".
-  owner: story 10.5
+  owner: story 10.6
+  re-owned: Story 10.5, 2026-12-27: the welcome-back dialog is built on the offers controller, so there is no third copy to delete; sharing the claim flow is a refactor of two controllers whose behaviour 10.5 keeps, and Story 10.6 builds the one shared focus helper the flow's last step needs. Not folded into this story's scope.
 - source_spec: `_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md`
   summary: The third clause of `epic-3-retro-item-22` ("add an inline script and style check before the proposed `_headers` goes live") has no evidence: there is no `public/` directory, `_headers` exists only under `docs/proposed-ci/`, and `scripts/check-release-bundle.mjs` has no inline-script or inline-style check. The item was moved to `done` on the release-bundle half alone (`scripts/integration.mjs` and `deploy.yaml` run `check-release-bundle.mjs dist`). Add the inline check before `_headers` goes live, or drop the clause.
   evidence: Post-epic 9 independent review, finding 1 (PR #103); `_bmad-output/implementation-artifacts/spec-post-epic-9-fixes.md` Implementation Notes F3.
@@ -2010,6 +2021,7 @@ Recorded 2026-12-16, from the owner.
   summary: The Story 9.1 As built note in `epics.md` omits two decisions the spec records: the customer-gap jitter (uniform 0.5 to 1.5 times `CUSTOMER_INTERVAL`, owner to confirm) and the WCAG 2.2.1 decision (Relaxed timing adjusts the stay and Dismiss turns it off). Optional enrichment of the note.
   evidence: Post-epic 9 independent review, finding 20 (PR #103).
   owner: story 10.5
+  resolved: Story 10.5, 2026-12-27: the jitter was already in the note; the WCAG 2.2.1 decision (Relaxed timing adjusts the stay, Dismiss turns it off) is added to the Story 9.1 "As built" note in `epics.md`.
 
 ## Deferred from: Story 10.1 (2026-12-27)
 
@@ -2087,6 +2099,7 @@ Recorded 2026-12-16, from the owner.
   summary: A game loaded with a location already won shows the Move on button but no message in the "Location status" live region (every live region starts empty). The button names the next location.
   evidence: Edge Case Hunter, Story 10.2 build review (finding 1).
   owner: story 10.5
+  resolved: Story 10.5, 2026-12-27: `LocationStatus` states a win the game loaded with as plain text (`wonNote` in `src/ui/play.ts`), outside the live region, which stays mounted empty. Test "states a win the game loaded with as plain text, and keeps the live region empty" in `src/ui/play.test.ts`. A last location won at load is the end-of-slice dialog's job as well.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-2-play-screen-share-bar-and-rival-events.md`
   summary: `onBuy` and `onMoveOn` in `src/app/play-controller.ts` have untested branches (`noNext`, the generic "Move on did not happen", `NOT_COUNTED`), and `onBuy` words `maxed`, `capped` and `notUnlocked` all as "could not be bought". Test the branches; the wording is fine.
   evidence: independent review, finding 20.
@@ -2120,11 +2133,13 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
   summary: A player who never opens the Upgrades tab never sees the before-you-go offer, and the tab bar has no cue (a badge or text) that something waits there. The 10.3 criterion puts the panel in the Upgrades tab, so this is not a conflict; the welcome-back dialog of story 10.5 also offers the claim.
   evidence: Story 10.3 independent review, finding 20.
-  owner: story 10.5
+  owner: story 10.6
+  re-owned: Story 10.5, 2026-12-27: the welcome-back dialog offers the boost on every return; the tab-bar cue goes with the entry above to Story 10.6.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
   summary: After the final location of a region is won the Dividends list can be empty and says "Win a location and move on", and the Map says "the last location of the region"; the core never moves on from the last location. Both texts should depend on the end-of-slice state.
   evidence: Story 10.3 independent review, finding 21.
   owner: story 10.5
+  resolved: Story 10.5, 2026-12-27: the Map reads "Current, won: the region is complete" and an empty Dividends list reads "No dividends to show ... there is no next location to move on to" once `endOfSlice` is set (`src/ui/MapTab.tsx`, `src/ui/UpgradesTab.tsx`; tests in `src/ui/tab-panels.test.ts`; the Map test's expected text changed, listed in the PR).
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
   summary: `list-style: none` on `.location-list`, `.map-tiles` and other lists drops list semantics in Safari with VoiceOver. Add `role="list"` to them in the screen-reader pass.
   evidence: Story 10.3 independent review, finding 22.
@@ -2153,3 +2168,11 @@ Recorded 2026-12-16, from the owner.
   summary: A welcome-back dialog drawn inside `.play-area` would let the digits and `B` act behind it, because `handlePlayKey` treats everything in the play area as playable. Story 10.5 renders its dialog outside `.play-area`, or `handlePlayKey` learns to ignore targets inside `dialog, [role=dialog], [aria-modal=true]`, with a test.
   evidence: Story 10.4 independent review, finding 19 (Edge Case Hunter).
   owner: story 10.5
+  resolved: Story 10.5, 2026-12-27: both dialogs are drawn by `Shell` before `.play-area` and outside it, so `handlePlayKey` never sees a key from one. Tests "leaves the digits and B to the page: pressed in the dialog, they buy and cycle nothing" (`src/ui/welcome-back.test.ts`), "comes before the play area and is outside it, so the digits and B never act behind it" (`src/ui/end-of-slice.test.ts`) and the e2e digit tests. `handlePlayKey` itself has no dialog guard: placement is the guard.
+
+## Deferred from: Story 10.5 (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-5-welcome-back-and-end-of-slice-screens.md`
+  summary: A dialog takes focus when it mounts, whatever else has it. A settle that lands while a mini-game is open (a debug test game; a customer's game is closed by the settle) would move focus from the game to the welcome-back dialog. The screen-reader pass should decide whether the dialog should wait, or announce without taking focus, when a host is open.
+  evidence: Story 10.5 build (`focusOnShow` in `src/ui/WelcomeBack.tsx` and `src/ui/EndOfSlice.tsx`).
+  owner: story 10.6
