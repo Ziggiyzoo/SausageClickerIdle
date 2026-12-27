@@ -625,3 +625,30 @@ describe('a rejection inside an import commit reaches the problems log', () => {
     expect(report).not.toHaveBeenCalled()
   })
 })
+
+// Story 10.1 (post-epic 7 carry): an unexpected throw while checking an import reaches the diagnostics, and a refusal does not.
+describe('prepareImport reporting', () => {
+  it('reports a throw that is not a SaveError, and still returns the plain message', () => {
+    const boom = new TypeError('library fault')
+    const broken = {
+      ...core,
+      save: {
+        ...core.save,
+        importText: () => {
+          throw boom
+        },
+      },
+    } as unknown as typeof core
+    const reportError = vi.fn()
+    const result = prepareImport(broken, config, 'SC1:anything', reportError)
+    expect(result.ok).toBe(false)
+    expect(reportError).toHaveBeenCalledWith(boom)
+  })
+
+  it('does not report an ordinary refusal of a bad save', () => {
+    const reportError = vi.fn()
+    const result = prepareImport(core, config, 'SC1:not*base64*at*all', reportError)
+    expect(result.ok).toBe(false)
+    expect(reportError).not.toHaveBeenCalled()
+  })
+})

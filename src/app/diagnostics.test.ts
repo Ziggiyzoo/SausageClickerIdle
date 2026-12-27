@@ -6,7 +6,7 @@ import { tinyConfig } from '../core/config/fixture.ts'
 import { SCHEMA_VERSION, createCore } from '../core/index.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
 import { createRuntime } from '../runtime/index.ts'
-import { createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
+import { createBareDiagnostics, createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
 import { createProblems } from './problems.ts'
 import { DEFAULT_SETTINGS, SETTINGS_KEY, serializeSettings } from './settings.ts'
 
@@ -186,5 +186,22 @@ describe('the Copy diagnostics button (AC 5)', () => {
     controller.props().onCopy()
     await flush()
     expect(controller.props().notice).toMatch(/could not be prepared/i)
+  })
+})
+
+// Story 10.1 (7.6 and post-epic 7 carries): the failure screens have no game, so their diagnostics hold no save.
+describe('diagnostics without a save', () => {
+  it('holds the version, browser and recent errors, and no save or state', () => {
+    const text = createBareDiagnostics({
+      gameVersion: '0.1.0',
+      userAgent: AGENT,
+      errors: () => ['Error: storage blocked'],
+    }).text()
+    const parsed = JSON.parse(text) as Record<string, unknown>
+    expect(parsed).toMatchObject({ gameVersion: '0.1.0', schemaVersion: SCHEMA_VERSION, userAgent: AGENT })
+    expect(parsed.errors).toEqual(['Error: storage blocked'])
+    expect(parsed).not.toHaveProperty('saveExport')
+    expect(parsed).not.toHaveProperty('highWater')
+    expect(text).not.toMatch(/SC1:/)
   })
 })

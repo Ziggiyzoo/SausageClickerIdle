@@ -162,3 +162,17 @@ describe('a game that is not being saved (the Story 7.2 entry)', () => {
     expect(problems.props().saveFailing).toBe(true)
   })
 })
+
+// Story 10.1 (Epic 1 retro): a core failure halts the runtime, and the player is told the game has stopped.
+describe('a stopped game', () => {
+  it('turns on a stopped message, redraws, keeps the error in the log, and cannot be dismissed', () => {
+    const { problems, redraw } = setup()
+    expect(problems.props().stopped).toBe(false)
+    problems.halted(new Error('step failed'))
+    expect(problems.props().stopped).toBe(true)
+    expect(redraw).toHaveBeenCalled()
+    expect(problems.errors()).toEqual(['Error: step failed'])
+    problems.props().onDismiss()
+    expect(problems.props().stopped).toBe(true)
+  })
+})

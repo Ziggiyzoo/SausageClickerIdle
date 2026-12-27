@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({ prepareImport: vi.fn(), commitToFailed: vi.fn(
 vi.mock('./transfer.ts', () => mocks)
 
 const prepared = { preview: {} } as PreparedImport
-const game = { id: 'game' } as unknown as BootReady
+const game = { id: 'game', autosave: { stop: vi.fn() }, runtime: { stop: vi.fn() } } as unknown as BootReady
 
 const setup = () => {
   mocks.prepareImport.mockReturnValue({ ok: true, prepared })
@@ -20,6 +20,8 @@ const setup = () => {
   const setRedraw = vi.fn()
   const mount = vi.fn()
   const reportError = vi.fn()
+  const showBootFailure = vi.fn()
+  const diagnostics = { shown: null, notice: null, onCopy: vi.fn() }
   const platform = {} as never
   const result = { failures: [], startNewGame: vi.fn(() => game) } as unknown as BootFailed
   createShowFailure({
@@ -33,9 +35,11 @@ const setup = () => {
     download: vi.fn(),
     reload: vi.fn(),
     reportError,
+    showBootFailure,
+    diagnostics: () => diagnostics,
   })(result)
   const failure = () => builds.at(-1)!.failure!
-  return { show, setRedraw, mount, reportError, platform, result, failure }
+  return { show, setRedraw, mount, reportError, platform, result, failure, showBootFailure, diagnostics, builds }
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -84,5 +88,37 @@ describe('the all-keys-failed screen', () => {
     await Promise.resolve()
     await Promise.resolve()
     expect(reportError).toHaveBeenCalledWith(boom)
+  })
+
+  // Story 10.1 (post-epic 7 carry): the screen has Copy diagnostics, without a save, so an import error can be copied.
+  it('hands the shell the diagnostics control, so an import error can be copied', () => {
+    const { builds, diagnostics } = setup()
+    expect(builds.at(-1)!.diagnostics).toBe(diagnostics)
+  })
+
+  // Story 10.1 (post-epic 7 carry): a game started and then not mounted must not run beside the failed screen.
+  it('stops the started game and shows the boot failure when mounting it throws', () => {
+    const { failure, mount, showBootFailure, reportError } = setup()
+    const boom = new Error('mount failed')
+    mount.mockImplementation(() => {
+      throw boom
+    })
+    expect(() => failure().onNewGame()).not.toThrow()
+    expect(game.autosave.stop).toHaveBeenCalledTimes(1)
+    expect(game.runtime.stop).toHaveBeenCalledTimes(1)
+    expect(showBootFailure).toHaveBeenCalledWith(boom)
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('leaves the import screen once the mount has failed, so no import can write under a stopped game', () => {
+    const { failure, mount } = setup()
+    mount.mockImplementation(() => {
+      throw new Error('mount failed')
+    })
+    failure().onNewGame()
+    const slot = failure().importSlot as unknown as { props: { onCheck(text: string): void; onConfirm(): void } }
+    slot.props.onCheck('text')
+    slot.props.onConfirm()
+    expect(commitToFailed).not.toHaveBeenCalled()
   })
 })
