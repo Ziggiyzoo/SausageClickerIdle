@@ -120,7 +120,7 @@ context:
 | # | Layer | Finding | Verdict, disposition |
 |---|---|---|---|
 | 1 | Blind, Edge, Gap | `importCancelled` is a UK spelling in an identifier | low, patched: renamed `importCanceled` everywhere |
-| 2 | Blind, Edge | a refused Play from the dialog calls `dialogOffer(state)`, which reads `welcomeBack!`: a TypeError when the record is gone | medium, patched: null guard; controller test "does not throw when the welcome-back record vanished" (red first) |
+| 2 | Blind, Edge | a refused Play from the dialog calls `dialogOffer(state)`, which reads `welcomeBack!`: a TypeError when the record is gone | medium, patched: null guard; controller test "does not throw when the welcome-back record vanished" |
 | 3 | Blind, Edge | a commit that throws leaves focus nowhere, and `importFailed` focus ignores `disposed` | medium, patched: focus after the stop, guarded by `disposed`; test "puts focus on the import heading when the commit itself throws". `leave` refuses while working, so a commit cannot settle on a left screen: the guard is defence only |
 | 4 | Blind, Edge | the `importFailed` e2e case submits a refused check and asserts `notBody`, which cannot fail | medium, patched: the case is renamed for what it checks; `importWorking` and `importFailed` are covered by the transfer-controller unit tests, and the spec mapping says so |
 | 5 | Blind, Edge | "a screen that changes tabs does not announce a stale message" loops over an empty list | medium, patched: asserts the count is 0 and that the play region holds the message |
