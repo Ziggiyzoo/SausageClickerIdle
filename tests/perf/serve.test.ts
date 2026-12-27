@@ -18,7 +18,7 @@ beforeAll(async () => {
   root = join(secretDir, 'site')
   mkdirSync(join(root, 'assets'), { recursive: true })
   writeFileSync(join(root, 'index.html'), '<html>home</html>')
-  writeFileSync(join(root, 'assets', 'app.js'), 'console.log("x".repeat(500))')
+  writeFileSync(join(root, 'assets', 'app.js'), `console.log("${'x'.repeat(2000)}")`)
   writeFileSync(join(root, 'assets', 'app.css'), 'body{margin:0}')
   writeFileSync(join(secretDir, 'secret.txt'), 'outside the folder')
   server = createStaticServer(root)
@@ -56,7 +56,7 @@ describe('createStaticServer', () => {
         .end()
     })
     expect(gunzipSync(body).toString()).toContain('console.log')
-    expect(body.length).toBeLessThan(40)
+    expect(body.length).toBeLessThan(200)
   })
 
   it('serves css with its type', async () => {
