@@ -640,7 +640,7 @@ Profiles: `idle` (0 clicks/s, no events), `active` (8 clicks/s), `baseline` (the
 
 ### 13.5 Report (versioned)
 
-Built in Story 3.2 as `reportVersion` 2, bumped to 3 by the Epic 4 post-epic fixes (`stats.events.counterSeconds`, below), to 4 by Story 5.1 (each sample carries `dividendIncome`, encoded like `income`, and `dividendShare`, the dividends' part of total income before events, 0 with no income) and to 5 by Story 5.3 (each sample carries `shares`, the Shares held, and `sharesPerSecond`, both encoded; the Markdown gains a Shares section; a non-finite Shares figure is a harness fault): `targets` carry `nominal`, `effective`, `actual`, `status` (`pass`, `fail`, `not-yet-available`) and a detail; `stageStatus` lists every stage in `data/targets/phase1.ts` as `reached` or `not-yet-available`; `reasons` explains a fail; `stats.formulas` counts how often each Epic 2 formula was exercised. `compare` refuses to mix versions and does not compare `meta.node`.
+Built in Story 3.2 as `reportVersion` 2, bumped to 3 by the Epic 4 post-epic fixes (`stats.events.counterSeconds`, below), to 4 by Story 5.1 (each sample carries `dividendIncome`, encoded like `income`, and `dividendShare`, the dividends' part of total income before events, 0 with no income) and to 5 by Story 5.3 (each sample carries `shares`, the Shares held, and `sharesPerSecond`, both encoded; the Markdown gains a Shares section; a non-finite Shares figure is a harness fault): `targets` carry `nominal`, `effective`, `actual`, `status` (`pass`, `pass (tolerance)` since version 10, `fail`, `not-yet-available`) and a detail; `stageStatus` lists every stage in `data/targets/phase1.ts` as `reached` or `not-yet-available`; `reasons` explains a fail; `stats.formulas` counts how often each Epic 2 formula was exercised. `compare` refuses to mix versions and does not compare `meta.node`.
 
 **Version 7 (Story 6.6)** adds `offline` to the report of a profile with absences (`mixed`, `longAbsence`; the key is absent from every other report) and puts stage times on the wall clock (game time plus time away), which changes nothing for a profile without an absence.
 
@@ -648,9 +648,11 @@ Built in Story 3.2 as `reportVersion` 2, bumped to 3 by the Epic 4 post-epic fix
 
 **Version 9 (Story 8.4)** adds `stats.achievements.families`: `total` (the family unlocks at the end of the run) and `byFamily` (the count of each family, in config order), and the Achievements Markdown gains a Family unlocks column. The golden report moved (see testing.md).
 
+**Version 10 (post-Epic-9 balance fix, D35 and P5)** adds one value to a target's `status`, `pass (tolerance)`: the measured value is between the nominal and the effective bound, and the run verdict stays `pass`. `mixed` and `longAbsence` get their own target groups and two targets each (`regression-region-complete`, the game-clock seconds to complete region 1, and `regression-end-income`), judged with a `tolerance` of 0 on the target; a run that never completes region 1 fails the first. The harness facts gain `regionPlaySeconds` and `endIncomePerSecond`. No seed-aggregate target type was added: the events-cost band (D33) is a unit test over seeds 1 to 20.
+
 ```jsonc
 {
-  "reportVersion": 9,
+  "reportVersion": 10,
   "meta": { "gameVersion", "configHash", "node", "seed", "profile", "phase", "maxSimDays": 14, "phaseExit": false },
   "stages": [ { "kind": "firstPurchase|incomeCurve|location|region|dividend|moveOn|milestone1000", "id": "1.2",
                 "reachedAtSec": 812.4, "durationSec": 400.1, "ratioToPrevious": null, "value": 0.23 } ],

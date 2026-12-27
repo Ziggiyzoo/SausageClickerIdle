@@ -150,7 +150,7 @@ describe('achievement counts in the report (Story 8.1, OD4)', () => {
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()
-    expect(r.reportVersion).toBe(9)
+    expect(r.reportVersion).toBe(10)
     expect(r.meta).toEqual({
       gameVersion: '0.0.0',
       configHash: core.configHash,
@@ -173,6 +173,31 @@ describe('report', () => {
     expect(md).toContain('active')
     expect(md).toContain(core.configHash)
     expect(md).toMatch(/verdict.*pass/i)
+  })
+
+  // D35 (owner, 2026-12-26): a result between the nominal and the effective bound passes but is shown as such, in the
+  // table and in the golden report, so a reader never mistakes it for a nominal pass.
+  it('shows a tolerance-only pass as pass (tolerance) in the Targets table, and gives no failure reason (D35)', () => {
+    const result = runOne(core, PROFILES.active!, 2, { endTime: 300 })
+    const region = { kind: 'region' as const, id: '1', reachedAtSec: 3500, durationSec: 3500, ratioToPrevious: null }
+    const r = buildReport({
+      core,
+      profile: PROFILES.active!,
+      seed: 2,
+      phase: 1,
+      result: { ...result, stages: [...result.stages, region] },
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26.0.0',
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+    const target = r.targets.find((t) => t.id === 'first-region-complete')!
+    expect(target.status).toBe('pass (tolerance)')
+    expect(r.reasons.join('\n')).not.toContain('first-region-complete')
+    const md = toMarkdown([r])
+    expect(md).toContain(
+      '| active | 2 | first-region-complete | pass (tolerance) | 3600 to 10800 | 3240 to 11880 | 3500 s |',
+    )
   })
 
   it('prints Shares over time: a Shares section with Shares held, earned, the end rate and the Franchise levels', () => {

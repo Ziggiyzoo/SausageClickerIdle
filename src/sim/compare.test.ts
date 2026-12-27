@@ -208,6 +208,17 @@ describe('compareReports', () => {
     expect(compareReports([a], [b])).toContain('pass -> fail: no purchase was made')
   })
 
+  it('shows a pass becoming a pass (tolerance) as a status change (D35)', () => {
+    const a = make('idle', 1)
+    const b: Report = {
+      ...a,
+      targets: a.targets.map((t) => (t.id === 'income-curve' ? { ...t, status: 'pass (tolerance)' as const } : t)),
+    }
+    expect(compareReports([a], [b])).toContain(
+      '| target income-curve status | pass | pass (tolerance) | pass -> pass (tolerance) |',
+    )
+  })
+
   it('warns when a file holds the same profile and seed twice', () => {
     const a = make('idle', 1)
     const text = compareReports([a, a], [a])
@@ -421,9 +432,17 @@ describe('parseReports', () => {
 
   it('refuses a version 2 file, from before the seconds-to-counter figure, with the version message', () => {
     const v2 = JSON.stringify([{ ...make('idle', 1), reportVersion: 2 }])
-    expect(() => parseReports(v2, 'before.json')).toThrow(/before\.json: report version 2 .*writes 9/)
+    expect(() => parseReports(v2, 'before.json')).toThrow(/before\.json: report version 2 .*writes 10/)
     expect(() => compareReports([make('idle', 1)], [{ ...make('idle', 1), reportVersion: 2 as never }])).toThrow(
-      /report version 2 .*writes 9/,
+      /report version 2 .*writes 10/,
+    )
+  })
+
+  it('refuses a version 9 file, from before the pass (tolerance) status, with the version message (D35)', () => {
+    const v9 = JSON.stringify([{ ...make('idle', 1), reportVersion: 9 }])
+    expect(() => parseReports(v9, 'golden-v9.json')).toThrow(/golden-v9\.json: report version 9 .*writes 10/)
+    expect(() => compareReports([make('idle', 1)], [{ ...make('idle', 1), reportVersion: 9 as never }])).toThrow(
+      /report version 9 .*writes 10/,
     )
   })
 

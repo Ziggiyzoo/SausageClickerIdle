@@ -2,7 +2,7 @@
 // may not import src/data, so the shipped-config checks live here. The harness never plays the mini-game: it opens a
 // session and claims with the scripted band's `minScore` as the score, when the cooldown allows.
 import { describe, expect, it, vi } from 'vitest'
-import { createCore } from '../core/index.ts'
+import { createCore, restoreRng } from '../core/index.ts'
 import type { Action, Core } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
@@ -30,11 +30,51 @@ const counting = (base: Core) => {
 }
 
 describe('the shipped values (Story 9.5, OD1)', () => {
-  it("are the GDD's: critic x5 for 60 s, Bulk order 900 s of income", () => {
+  // Post-Epic-9 balance fix (D31, owner to confirm): the Story 9.5 values were x5 for 60 s and 900 s of income.
+  it("are the GDD's: critic x3.5 for 60 s, Bulk order 300 s of income", () => {
     const b = config.balance
     expect([b.CUSTOMER_CRITIC_BIG_MULTIPLIER, b.CUSTOMER_CRITIC_BIG_SECONDS, b.CUSTOMER_BULK_BIG_SECONDS]).toEqual([
-      5, 60, 900,
+      3.5, 60, 300,
     ])
+  })
+})
+
+describe("the Food critic's bigger reward against the free one, on the shipped config (post-Epic-9 balance fix)", () => {
+  const { CUSTOMER_CRITIC_FREE_MULTIPLIER: freeX, CUSTOMER_CRITIC_FREE_SECONDS: freeSeconds } = config.balance
+  const critic = createCore({
+    ...config,
+    balance: { ...config.balance, CUSTOMER_WEIGHT_CRITIC: 1, CUSTOMER_WEIGHT_BULK: 0 },
+  })
+  const game = config.minigames[0]!
+
+  const claimed = (score: number) => {
+    let s = critic.apply(critic.initialState(1), { type: 'setAttention', on: true })
+    const rng = restoreRng(s.rng)
+    for (let i = 0; i < 100_000 && s.customer === null; i++) s = critic.step(s, 1, rng)
+    expect(s.customer?.type).toBe('food-critic')
+    const started = critic.applyResult(s, { type: 'startCustomerGame', gameId: game.id })
+    expect(started.result).toBe('ok')
+    const out = critic.applyResult(started.state, { type: 'claimCustomerGame', gameId: game.id, score })
+    expect(out.result).toBe('ok')
+    return { boost: out.state.customerBoost!, time: started.state.time }
+  }
+
+  it.each(game.bands.map((band) => [band.id, band.minScore] as const))(
+    'pays more multiplier-seconds than the free reward in the %s band, for longer',
+    (_id, score) => {
+      const { boost, time } = claimed(score)
+      const seconds = boost.endsAt - time
+      expect(seconds).toBeGreaterThan(freeSeconds)
+      expect(boost.multiplier).toBeGreaterThanOrEqual(freeX)
+      expect(boost.multiplier * seconds).toBeGreaterThan(freeX * freeSeconds)
+    },
+  )
+
+  it('pays a higher multiplier than the free x2 in the good and perfect bands', () => {
+    for (const id of ['good', 'perfect']) {
+      const band = game.bands.find((b) => b.id === id)!
+      expect(claimed(band.minScore).boost.multiplier, id).toBeGreaterThan(freeX)
+    }
   })
 })
 
@@ -122,12 +162,18 @@ describe('the profiles with an absence (Story 9.6)', () => {
   const SESSION = PROFILES.mixed!.absence!.sessionSeconds
 
   it('mixed takes the bigger reward only when its cooldown is over before the next absence, and the free one otherwise', () => {
-    const { counted, seen } = counting(core)
-    runOne(counted, PROFILES.mixed!, 1, { endTime: 1900 })
-    const first = seen.claims.filter(({ at }) => at <= SESSION)
-    expect(first.length).toBeGreaterThan(2)
-    expect(seen.frees).toBeGreaterThan(0)
-    for (const { at } of first) expect(at + MINIGAME_COOLDOWN).toBeLessThanOrEqual(SESSION + 1e-6)
+    // Seeds 1 to 5 since the post-Epic-9 balance fix: on seed 1 alone no customer is served free inside 1,900 s any more
+    // (it took four free rewards before), so the free reward is asked of the five together and the cooldown rule of each.
+    let frees = 0
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const { counted, seen } = counting(core)
+      runOne(counted, PROFILES.mixed!, seed, { endTime: 1900 })
+      const first = seen.claims.filter(({ at }) => at <= SESSION)
+      expect(first.length, `seed ${seed}`).toBeGreaterThan(2)
+      for (const { at } of first) expect(at + MINIGAME_COOLDOWN, `seed ${seed}`).toBeLessThanOrEqual(SESSION + 1e-6)
+      frees += seen.frees
+    }
+    expect(frees).toBeGreaterThan(0)
   })
 
   it('mixed makes every before-you-go claim and every welcome-back claim while taking bigger customer rewards', () => {
