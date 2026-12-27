@@ -1,10 +1,9 @@
-import { createReadStream, statSync } from 'node:fs'
+import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { Server } from 'node:http'
 import { extname, join, normalize, sep } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
-import { readFileSync } from 'node:fs'
 
 // A static server for the production build, for `npm run perf` only. `vite preview` sends nothing compressed, and the host
 // does, so a throttled run against it would count the bytes of an uncompressed bundle. This sends gzip, which is what the
@@ -24,7 +23,20 @@ const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '
 
 export const createStaticServer = (root: string): Server => {
   const base = normalize(root.endsWith(sep) ? root : root + sep)
+  // Compressed before the first request, so the first cold load of a run does not also pay for gzip.
   const zipped = new Map<string, Buffer>()
+  const bodyOf = (file: string): Buffer => {
+    let body = zipped.get(file)
+    if (body === undefined) {
+      body = gzipSync(readFileSync(file), { level: 9 })
+      zipped.set(file, body)
+    }
+    return body
+  }
+  for (const name of readdirSync(base, { recursive: true, encoding: 'utf8' })) {
+    const file = join(base, name)
+    if (COMPRESSIBLE.has(extname(file)) && statSync(file).isFile()) bodyOf(file)
+  }
   return createServer((request, response) => {
     const fail = (status: number) => {
       response.writeHead(status, { 'content-type': 'text/plain' })
@@ -39,7 +51,7 @@ export const createStaticServer = (root: string): Server => {
     }
     if (path.includes('\0')) return fail(400)
     const file = normalize(join(base, path === '/' ? 'index.html' : path))
-    // After normalising, a path that climbed out of the folder no longer starts with it.
+    // `base` ends with a separator, so a sibling folder that shares its name as a prefix (site2 beside site) is outside too.
     if (!file.startsWith(base)) return fail(403)
     let info
     try {
@@ -56,11 +68,7 @@ export const createStaticServer = (root: string): Server => {
     }
     const wantsGzip = COMPRESSIBLE.has(ext) && /\bgzip\b/.test(String(request.headers['accept-encoding'] ?? ''))
     if (wantsGzip) {
-      let body = zipped.get(file)
-      if (body === undefined) {
-        body = gzipSync(readFileSync(file), { level: 9 })
-        zipped.set(file, body)
-      }
+      const body = bodyOf(file)
       response.writeHead(200, {
         ...headers,
         'content-encoding': 'gzip',
@@ -72,7 +80,12 @@ export const createStaticServer = (root: string): Server => {
     }
     response.writeHead(200, { ...headers, 'content-length': info.size })
     if (request.method === 'HEAD') response.end()
-    else createReadStream(file).pipe(response)
+    else {
+      // A file that vanishes between the stat and the read ends this response, not the server.
+      const stream = createReadStream(file)
+      stream.on('error', () => response.destroy())
+      stream.pipe(response)
+    }
   })
 }
 

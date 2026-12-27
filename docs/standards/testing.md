@@ -111,6 +111,12 @@ A soft budget, reported and not gated (owner decision 2026-12-23), measured loca
 
 A PR that goes over a budget names its ten slowest test files (`npx vitest run --reporter=verbose`, sorted by duration, or the Playwright list reporter), and either shrinks the new test or records an exception the owner has approved. Nothing in CI fails on the budget.
 
+## Performance run and bundle gate
+
+- **Bundle gate (Story 10.8).** `make lint` fails if the gzip total of the production build's scripts and stylesheets is over `gzipLimitBytes` in `scripts/bundle-budget.json` (150,000 bytes, architecture 7.4 and A-8). `make integration` checks `dist/` the same way.
+- **`npm run perf` (Story 10.8, owner decision OD5).** A 10-minute active session of the production build under 4x CPU throttle and Slow 4G (`tests/perf/`, `playwright.perf.config.ts`): at least 95% of `requestAnimationFrame` intervals at 20 ms or less, three cold first loads and the session's own load within 3 s, and the 8 hour catch-up under 1 s. It writes `reports/perf.json` and `reports/perf.md` and exits non-zero on a miss. It is not part of `npm run test:e2e`, `make unit`, `make integration` or the per-PR checks, and the test-time budget above does not cover it. `PERF_SESSION_SECONDS=30 npm run perf` is a smoke run (the report says so). Run it before a release and after a change to the render path; a scheduled job is proposed in the Story 10.8 PR for the owner to add.
+- **The phone check is by hand** (the iPhone SE checklist in the Story 10.8 spec); its result recalibrates `CPU_THROTTLE_RATE` in `tests/perf/profile.ts`.
+
 ## Databases in CI
 
 - Service containers, created fresh per job and destroyed afterwards. Products with no database have none.

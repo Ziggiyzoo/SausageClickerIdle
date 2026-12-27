@@ -1,5 +1,6 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import type { Server } from 'node:http'
+import { request } from 'node:http'
+import type { IncomingHttpHeaders, Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -35,6 +36,20 @@ const get = async (path: string, headers: Record<string, string> = {}) => {
   return { response, body: Buffer.from(await response.arrayBuffer()) }
 }
 
+// Node's `fetch` tidies `..` out of a path before it is sent, so a request that must reach the server as written goes through
+// `http.request`, which sends the path as given.
+const raw = (path: string, headers: Record<string, string> = {}) =>
+  new Promise<{ status: number; headers: IncomingHttpHeaders; body: Buffer }>((resolve, reject) => {
+    const { port } = new URL(base)
+    request({ host: '127.0.0.1', port: Number(port), path, headers }, (res) => {
+      const chunks: Buffer[] = []
+      res.on('data', (c: Buffer) => chunks.push(c))
+      res.on('end', () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.concat(chunks) }))
+    })
+      .on('error', reject)
+      .end()
+  })
+
 describe('createStaticServer', () => {
   it('serves the index at the root', async () => {
     const { response, body } = await get('/')
@@ -44,17 +59,8 @@ describe('createStaticServer', () => {
   })
 
   it('compresses scripts with gzip when the client accepts it (the bytes on the wire)', async () => {
-    const { request } = await import('node:http')
-    const body = await new Promise<Buffer>((resolve, reject) => {
-      request(base + '/assets/app.js', { headers: { 'accept-encoding': 'gzip' } }, (res) => {
-        expect(res.headers['content-encoding']).toBe('gzip')
-        const chunks: Buffer[] = []
-        res.on('data', (c: Buffer) => chunks.push(c))
-        res.on('end', () => resolve(Buffer.concat(chunks)))
-      })
-        .on('error', reject)
-        .end()
-    })
+    const { headers, body } = await raw('/assets/app.js', { 'accept-encoding': 'gzip' })
+    expect(headers['content-encoding']).toBe('gzip')
     expect(gunzipSync(body).toString()).toContain('console.log')
     expect(body.length).toBeLessThan(200)
   })
@@ -71,11 +77,13 @@ describe('createStaticServer', () => {
     '/../secret.txt',
     '/%2e%2e/secret.txt',
     '/assets/../../secret.txt',
+    '/assets/%2e%2e/%2e%2e/secret.txt',
     '/..%2fsecret.txt',
     '/assets%2f..%2f..%2fsecret.txt',
+    '/..%5csecret.txt',
   ])('refuses %s, which would leave the folder', async (path) => {
-    const { response, body } = await get(path)
-    expect(response.status).not.toBe(200)
+    const { status, body } = await raw(path)
+    expect(status).not.toBe(200)
     expect(body.toString()).not.toContain('outside the folder')
   })
 

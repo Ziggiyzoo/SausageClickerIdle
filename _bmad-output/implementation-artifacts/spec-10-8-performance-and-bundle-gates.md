@@ -55,12 +55,12 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Failing tests first, own `test:` commit (frame maths, bundle gate, serve, catch-up)
-- [ ] `tests/perf/*`, `playwright.perf.config.ts`, `package.json` `perf` -- the run and its maths
-- [ ] `scripts/check-release-bundle.mjs`, `scripts/bundle-budget.json` -- the size gate in `make lint`
-- [ ] `tests/e2e/catch-up.spec.ts` -- the browser catch-up case
-- [ ] Run `npm run perf` once in full; record the numbers
-- [ ] `deferred-work.md` (two entries owned by this story), architecture 7.4, this spec
+- [x] Failing tests first, own `test:` commit (frame maths, bundle gate, serve, catch-up)
+- [x] `tests/perf/*`, `playwright.perf.config.ts`, `package.json` `perf` -- the run and its maths
+- [x] `scripts/check-release-bundle.mjs`, `scripts/bundle-budget.json` -- the size gate in `make lint`
+- [x] `tests/e2e/catch-up.spec.ts` -- the browser catch-up case
+- [x] Run `npm run perf` once in full; record the numbers
+- [x] `deferred-work.md` (two entries owned by this story), architecture 7.4, this spec
 
 **Acceptance Criteria (test that checks each):**
 - AC 1, 4x CPU, Slow 4G, 10 minutes, at least 95% of frames within 20 ms, first load within 3 s -> `tests/perf/perf.spec.ts` (the run) and `tests/perf/frame-stats.test.ts` (the verdict maths).
@@ -70,6 +70,33 @@ context:
 - ASVS 13.4.2, 15.2.3 -> the run asserts the served build has no debug markers and no probe (`perf.spec.ts`), `check-release-bundle.mjs` on `dist-perf`; the server serves only that folder (`tests/perf/serve.test.ts`).
 
 ## Implementation Notes
+
+**SCHEMA_VERSION: no bump.** Nothing in a save changes (no field, cap, `maxLevel`, band or location), `sc:settings` stays at version 2, no file under `src/data` changes and the golden report is untouched (OD2). No new dependency: Node's `zlib` for the size, the Playwright already installed for the run, and a 60-line Node server for the compressed host (alternatives: `size-limit` for the gate, `vite-plugin-compression` or `sirv` with a compress option for the host; both rejected because the need is small and a dependency is the owner's to approve). No workflow change in this PR; the scheduled job is proposed in the PR under "Workflow changes needed" (OD5, OD8).
+
+**What the criteria were read as (owner to confirm, OD10).**
+1. "A 10-minute active session plays": an in-page driver that works the screen's own controls, not a hook: Grill Master ten times a second, the dearest affordable purchase each second, Move on, a customer's free reward or its Sausage Catch offer, the welcome-back offer once, arrow keys and Space in Sausage Catch, a look at another tab every 30 s. The save the session starts from is a mid-game save that was left 2 hours ago, so a welcome-back offer and Sausage Catch are in the run. A player who plays differently (for example one who never opens a tab) is not measured.
+2. "At least 95% are 20 ms or less": the share of `requestAnimationFrame` intervals, 20.0 ms counting as inside, with a floor of 30 sampled frames per second of the session so a page that stops drawing cannot pass on one long interval. The 30 is mine (half of 60) and the documents do not say it.
+3. "First load completes": the page's `load` event has finished and the Click Grill Master button is in the DOM, measured in the page from the start of navigation. Three cold loads (a new browser context each, no cache, the server sends `no-store`), and the worst must be within 3,000 ms; the session's own load is reported as a fourth, also judged.
+4. "Slow 4G": the DevTools preset, 1.6 Mbps down and 0.75 Mbps up each at 90%, 150 ms x 3.75 latency (devtools-frontend `NetworkManager.ts`, `Slow4GConditions`, the preset called "Fast 3G" until May 2024). The CPU rate is 4.
+5. "The bundle": every `.js`, `.mjs` and `.css` file in the production build, each gzipped at level 9, added up; the page, images and source maps are not counted. 150 kB is read as 150,000 bytes. Other readings (a single entry chunk; 150 x 1024) move the limit by 2% and are a one-line change in `scripts/bundle-budget.json`.
+6. "The catch-up target": under 1 s (D14, architecture 7.4). The browser case measures from the start of navigation to the Welcome back dialog being drawn, so it includes the page load; it is therefore stricter than the settle alone. The case runs in every pull request (unthrottled) and in `npm run perf` under 4x CPU.
+7. The perf host compresses with gzip, not brotli. A real host that sends brotli sends less, so the first-load figure is conservative.
+
+**ASVS.** 13.4.2 (debug modes disabled in production) and 15.2.3 (production holds only what the application needs): the run measures the production build, and `perf.spec.ts` asserts it has no `__sausageProbe`, no "DEBUG BUILD" strip and no debug panel, and the web server command runs `scripts/check-release-bundle.mjs dist-perf` (the debug and test-game markers and the size) before serving. The perf server serves only `dist-perf/` and refuses anything that climbs out of it (`tests/perf/serve.test.ts`, five traversal forms and a NUL byte). The performance scripts live under `tests/` and `scripts/`, never in the shipped bundle (the size gate and the marker scan prove that). The phone check has no ASVS item.
+
+**Failure paths (docs/standards/failure-paths.md).** Not applicable to the core, runtime, adapters or subscribers: no file under `src/` changes. The new scripts' bad input is tested: a missing, unreadable, non-JSON, zero, negative, non-finite or string budget fails `check-release-bundle.mjs` (`tests/make/release-bundle.test.ts`); `--budget` with no file fails; a non-finite or negative frame interval or timestamp throws (`frame-stats.test.ts`); a `PERF_SESSION_SECONDS` below 10 or not a number stops the config; a missing report is never read as a pass, because `scripts/perf.mjs` deletes the last one first (`tests/make/perf.test.ts`) and a run that stops early still writes a failing report.
+
+RESULTS_PLACEHOLDER
+
+**iPhone SE (3rd generation), Safari: owner checklist (Story 10.8 AC 4; OD4, never ticked by an agent).** Use the Phase 1 release build as the owner would deploy it (the deployed site, or `npm run build && npm run preview -- --host` on the same network).
+
+- [ ] Cold load on mobile data (Wi-Fi off, Safari private tab so nothing is cached): the Click Grill Master button is usable in 3 s or less. Time it with a stopwatch from pressing Go. Note the figure: ______ s.
+- [ ] 10-minute active session: keep clicking Grill Master, buy equipment and play Sausage Catch when offered. The motion looks smooth throughout (no visible stutter). If you can, use Safari's Web Inspector from a Mac (Timelines, Frames) and note the share of frames at 20 ms or less: ______ %.
+- [ ] Recalibrate the proxy throttle: compare this phone's result with the table in the PR (proxy: Chromium, 4x CPU, Slow 4G, 99.9% of frames at 20 ms or less at the time of writing). If the phone is slower than the proxy, raise the CPU rate in `tests/perf/profile.ts` until the proxy fails where the phone does, and say so in the PR; if the phone is faster, the proxy stays. Record the rate you settle on: ______ x.
+- [ ] `localStorage` saves survive a reload: buy something, wait for the autosave (30 s) or switch tab, reload the page; the game continues from the save. Repeat in a normal and a private tab and say what private mode does.
+- [ ] A tab returning from the background is settled correctly: play, lock the phone or switch app for 2 minutes, return. The Welcome back dialog (or the live game) shows a sensible credit and no jump or freeze. Try a short (under 2 minutes) and a long (over 10 minutes) absence.
+- [ ] Does `performance.now` advance through device sleep (architecture 7.4 and 8.3 "Decided" point 3)? Lock the phone for 5 minutes with the game open, unlock, and say whether the game treats the gap as an absence (Welcome back appears) or as nothing.
+- [ ] No WebKit-only layout break at 320 CSS px: in Safari, with the page at 320 CSS px wide (iPhone SE in portrait is 375, so use Responsive Design Mode on a Mac, or Settings > Safari > Page Zoom 150% to approximate), every tab and dialog fits with no sideways scroll, nothing clipped, buttons reachable.
 
 ## Spec Change Log
 

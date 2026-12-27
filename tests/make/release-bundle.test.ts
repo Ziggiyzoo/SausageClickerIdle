@@ -222,6 +222,17 @@ describe('the gzip size gate (Story 10.8)', () => {
     expect(r.stderr).toMatch(/budget/)
   })
 
+  it('fails on an option it does not know, so a mistyped --budget cannot pass as a folder', () => {
+    const r = check(bundle({ 'assets/app.js': '1' }), '--budgt', 'x.json')
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/unknown option --budgt/)
+  })
+
+  it('counts .cjs and upper-case extensions too', () => {
+    expect(check(bundle({ 'assets/a.cjs': noise(260_000) })).status).toBe(1)
+    expect(check(bundle({ 'assets/A.JS': noise(260_000) })).status).toBe(1)
+  })
+
   it('fails on --budget with no file name', () => {
     expect(check(bundle({ 'assets/app.js': '1' }), '--budget').status).toBe(1)
   })
@@ -238,7 +249,8 @@ describe('the gzip size gate (Story 10.8)', () => {
     expect(build.status, build.stderr).toBe(0)
     const r = check(out)
     expect(r.status, r.stderr).toBe(0)
+    // A floor, so a gate that counted nothing (a changed output folder or extension) cannot pass as a small bundle.
     expect(sizeOf(r)).toBeGreaterThan(10_000)
-    expect(sizeOf(r)).toBeLessThanOrEqual(150_000)
+    expect(sizeOf(r)).toBeLessThanOrEqual(JSON.parse(readFileSync('scripts/bundle-budget.json', 'utf8')).gzipLimitBytes)
   })
 })

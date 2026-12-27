@@ -9,7 +9,9 @@ import {
   judgeFrames,
   judgeLoads,
   renderReport,
+  reportPasses,
   splitByWindows,
+  worstFrames,
 } from './frame-stats.ts'
 
 // The verdict maths of `npm run perf` (Story 10.8, architecture 7.4, GDD D14). It runs on synthetic intervals, so the
@@ -54,6 +56,14 @@ describe('frameStats', () => {
     expect(stats.p99).toBe(99)
     expect(stats.max).toBe(100)
   })
+  it('reports the share of the time spent in intervals over the limit, which the pass rule does not judge', () => {
+    // 95 frames of 10 ms and 5 of 190 ms: 95% of the intervals pass, and 5 x 190 of 1,900 ms (half the time) does not.
+    const stats = frameStats([...repeat(10, 95), ...repeat(190, 5)])
+    expect(stats.share).toBe(0.95)
+    expect(stats.slowTimeShare).toBeCloseTo(0.5, 5)
+    expect(frameStats([]).slowTimeShare).toBe(0)
+  })
+
   it('counts the intervals over 50 ms, the point a frame is a long one', () => {
     expect(frameStats([16, 50, 51, 400]).over50).toBe(2)
   })
@@ -100,6 +110,12 @@ describe('judgeFrames', () => {
     expect(verdict.reasons.join(' ')).toMatch(/100 frames/)
   })
 
+  it.each([0, -5, Number.NaN])('fails a session length of %s rather than skipping the frame floor', (durationMs) => {
+    const verdict = judgeFrames(repeat(16.7, 100), { durationMs })
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reasons.join(' ')).toMatch(/session length/)
+  })
+
   it('reports the stats it judged', () => {
     expect(judgeFrames(repeat(16.7, 2000), { durationMs: 40_000 }).stats.count).toBe(2000)
   })
@@ -141,6 +157,20 @@ describe('splitByWindows', () => {
   })
 })
 
+describe('worstFrames', () => {
+  it('lists the longest intervals first, each with the time of the frame that ended it', () => {
+    const timestamps = [1000, 1017, 1034, 1534, 1551, 1568, 1668]
+    expect(worstFrames(timestamps, 2)).toEqual([
+      { atMs: 1534, ms: 500 },
+      { atMs: 1668, ms: 100 },
+    ])
+  })
+  it('lists fewer when there are fewer intervals, and none for none', () => {
+    expect(worstFrames([1, 2], 5)).toHaveLength(1)
+    expect(worstFrames([], 5)).toEqual([])
+  })
+})
+
 describe('renderReport', () => {
   const frames = judgeFrames(repeat(16.7, 4000), { durationMs: 60_000 })
   const loads = judgeLoads([2400, 2600])
@@ -149,7 +179,7 @@ describe('renderReport', () => {
     durationMs: 60_000,
     frames,
     loads,
-    catchUp: null,
+    catchUp: { ms: 160, pass: true },
     notes: ['Chromium 1.2.3'],
   }
 
@@ -165,7 +195,35 @@ describe('renderReport', () => {
     expect(text).toMatch(/FAIL/)
     expect(text).toMatch(/4000/)
   })
+  it('says a run that never got to its session did not finish', () => {
+    expect(renderReport({ ...base, durationMs: 0, frames: judgeFrames([], { durationMs: 1 }) })).toMatch(
+      /did not finish/,
+    )
+  })
   it('does not call a full run a smoke run', () => {
     expect(renderReport({ ...base, full: true, durationMs: TEN_MINUTES })).not.toMatch(/smoke/i)
+  })
+})
+
+describe('reportPasses', () => {
+  const frames = judgeFrames(repeat(16.7, 4000), { durationMs: 60_000 })
+  const loads = judgeLoads([2400])
+  const base = { full: true, durationMs: 60_000, frames, loads, catchUp: null, notes: [] as string[] }
+
+  it('passes when frames, loads and the catch-up all pass', () => {
+    expect(reportPasses({ ...base, catchUp: { ms: 160, pass: true } })).toBe(true)
+  })
+  it('fails when the catch-up case never ran, and says so', () => {
+    expect(reportPasses(base)).toBe(false)
+    expect(renderReport(base)).toMatch(/catch-up: FAIL\. The case did not run/)
+  })
+  it('fails on a slow catch-up alone, and says so with its figure', () => {
+    const slow = { ...base, catchUp: { ms: 1500, pass: false } }
+    expect(reportPasses(slow)).toBe(false)
+    expect(renderReport(slow)).toMatch(/8 hour catch-up: FAIL\. 1500 ms/)
+  })
+  it('fails on frames alone and on loads alone', () => {
+    expect(reportPasses({ ...base, frames: judgeFrames(repeat(40, 4000), { durationMs: 60_000 }) })).toBe(false)
+    expect(reportPasses({ ...base, loads: judgeLoads([4000]) })).toBe(false)
   })
 })

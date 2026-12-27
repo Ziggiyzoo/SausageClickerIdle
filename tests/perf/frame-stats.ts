@@ -23,6 +23,9 @@ export type FrameStats = {
   readonly p99: number
   readonly max: number
   readonly over50: number
+  // The share of the time between the first and last frame spent in intervals over the limit. Reported, not judged: the target
+  // counts intervals (GDD D14), and the floor on frames per second bounds how much time they can take.
+  readonly slowTimeShare: number
 }
 
 export const intervalsOf = (timestamps: readonly number[]): number[] => {
@@ -47,6 +50,7 @@ export const frameStats = (intervals: readonly number[]): FrameStats => {
   for (const x of intervals) if (!Number.isFinite(x) || x < 0) throw new Error(`frame interval ${x} is not a duration`)
   const sorted = [...intervals].sort((a, b) => a - b)
   const within = intervals.filter((x) => x <= FRAME_LIMIT_MS).length
+  const total = intervals.reduce((sum, x) => sum + x, 0)
   return {
     count: intervals.length,
     within,
@@ -56,11 +60,13 @@ export const frameStats = (intervals: readonly number[]): FrameStats => {
     p99: rank(sorted, 0.99),
     max: sorted.length === 0 ? 0 : sorted[sorted.length - 1]!,
     over50: intervals.filter((x) => x > LONG_FRAME_MS).length,
+    slowTimeShare: total === 0 ? 0 : intervals.filter((x) => x > FRAME_LIMIT_MS).reduce((sum, x) => sum + x, 0) / total,
   }
 }
 
 export type Verdict<S> = { readonly pass: boolean; readonly reasons: readonly string[]; readonly stats: S }
 
+// Rounded down, so 94.96% is never shown as 95.0% beside a verdict that failed it.
 const percent = (share: number) => `${(Math.floor(share * 1000) / 10).toFixed(1)}%`
 
 export const judgeFrames = (
@@ -69,6 +75,7 @@ export const judgeFrames = (
 ): Verdict<FrameStats> => {
   const stats = frameStats(intervals)
   const reasons: string[] = []
+  if (!Number.isFinite(durationMs) || durationMs <= 0) reasons.push('the session length is not a positive number')
   if (stats.count === 0) reasons.push('no frames were sampled')
   else {
     if (stats.share < FRAME_SHARE)
@@ -76,7 +83,7 @@ export const judgeFrames = (
         `${percent(stats.share)} of ${stats.count} frames were ${FRAME_LIMIT_MS} ms or less; ${percent(FRAME_SHARE)} are required`,
       )
     const wanted = (durationMs / 1000) * MIN_FRAMES_PER_SECOND
-    if (stats.count < wanted)
+    if (!(stats.count >= wanted))
       reasons.push(
         `the sampler saw ${stats.count} frames in ${durationMs / 1000} s; at least ${Math.ceil(wanted)} are expected`,
       )
@@ -105,7 +112,7 @@ export const judgeLoads = (loadsMs: readonly number[]): LoadVerdict => {
 
 export type Window = { readonly from: number; readonly to: number }
 
-// Intervals of the frames drawn inside any window and outside all of them, by the time of the later frame of each pair.
+// A pair of frames belongs to a window by the time of the later frame, so each interval lands on exactly one side.
 export const splitByWindows = (
   timestamps: readonly number[],
   windows: readonly Window[],
@@ -119,6 +126,14 @@ export const splitByWindows = (
   }
   return { inside, outside }
 }
+
+// The longest intervals, with the time of the frame that ended each, so a stall in the report can be matched to what the page
+// was doing then.
+export const worstFrames = (timestamps: readonly number[], count: number): { atMs: number; ms: number }[] =>
+  intervalsOf(timestamps)
+    .map((ms, i) => ({ atMs: timestamps[i + 1]!, ms }))
+    .sort((a, b) => b.ms - a.ms)
+    .slice(0, count)
 
 export type CatchUpResult = { readonly ms: number; readonly pass: boolean }
 
@@ -134,17 +149,21 @@ export type Report = {
 }
 
 const line = (s: FrameStats) =>
-  `${s.count} frames, ${percent(s.share)} at ${FRAME_LIMIT_MS} ms or less, p50 ${s.p50.toFixed(1)}, p95 ${s.p95.toFixed(1)}, p99 ${s.p99.toFixed(1)}, max ${s.max.toFixed(1)} ms, ${s.over50} over ${LONG_FRAME_MS} ms`
+  `${s.count} frames, ${percent(s.share)} at ${FRAME_LIMIT_MS} ms or less, p50 ${s.p50.toFixed(1)}, p95 ${s.p95.toFixed(1)}, p99 ${s.p99.toFixed(1)}, max ${s.max.toFixed(1)} ms, ${s.over50} over ${LONG_FRAME_MS} ms, ${percent(s.slowTimeShare)} of the time in intervals over ${FRAME_LIMIT_MS} ms`
 
-export const reportPasses = (r: Report): boolean => r.frames.pass && r.loads.pass && (r.catchUp?.pass ?? true)
+// A missing catch-up result is a failure: a run that never reached the case must not pass for lack of evidence.
+export const reportPasses = (r: Report): boolean =>
+  r.frames.pass && r.loads.pass && r.catchUp !== null && r.catchUp.pass
 
 export const renderReport = (r: Report): string => {
   const out = [
     `# Performance run: ${reportPasses(r) ? 'PASS' : 'FAIL'}`,
     '',
-    r.full
-      ? `Session: ${r.durationMs / 60_000} minutes, the full gate.`
-      : `Session: ${r.durationMs / 1000} s. This is a smoke run, not the 10 minute gate.`,
+    r.durationMs === 0
+      ? 'Session: it did not finish.'
+      : r.full
+        ? `Session: ${(r.durationMs / 60_000).toFixed(1)} minutes, the full gate.`
+        : `Session: ${Math.round(r.durationMs / 1000)} s. This is a smoke run, not the 10 minute gate.`,
     '',
     `- Frames: ${r.frames.pass ? 'PASS' : 'FAIL'}. ${line(r.frames.stats)}.`,
   ]
@@ -152,7 +171,8 @@ export const renderReport = (r: Report): string => {
   out.push(
     `- First load: ${r.loads.pass ? 'PASS' : 'FAIL'}. Loads ${r.loads.stats.loadsMs.map((ms) => Math.round(ms)).join(', ')} ms; the limit is ${FIRST_LOAD_LIMIT_MS} ms; worst ${Math.round(r.loads.worstMs)} ms.`,
   )
-  if (r.catchUp !== null)
+  if (r.catchUp === null) out.push('- 8 hour catch-up: FAIL. The case did not run.')
+  else
     out.push(
       `- 8 hour catch-up: ${r.catchUp.pass ? 'PASS' : 'FAIL'}. ${r.catchUp.ms.toFixed(0)} ms; the limit is ${CATCH_UP_LIMIT_MS} ms.`,
     )

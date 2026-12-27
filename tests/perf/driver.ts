@@ -1,6 +1,6 @@
 // The page side of `npm run perf` (Story 10.8): samples `requestAnimationFrame` intervals, times the first load, and plays the
 // game the way an active player does, through the screen's own controls (real click handlers, real key handlers), so the run
-// measures the production build with no hook in it. `installDriver` is serialised into the page by `addInitScript`, so it uses
+// measures the production build with no hook in it. `installDriver` is serialized into the page by `addInitScript`, so it uses
 // nothing outside itself.
 import type { Window as FrameWindow } from './frame-stats.ts'
 
@@ -13,22 +13,25 @@ export type DriverStats = {
   sausageCatchKeys: number
   tabSwitches: number
   dialogsClosed: number
+  // Ticks on which a dialog or a mini-game was open and the driver found nothing to press.
+  idleTicks: number
+  ticks: number
 }
 
 export type DriverResult = {
   timestamps: number[]
   miniGameWindows: FrameWindow[]
   stats: DriverStats
-  longTasks: { count: number; maxMs: number; totalMs: number }
+  longTasks: { count: number; maxMs: number; totalMs: number; worst: { startMs: number; ms: number }[] }
+  // What the driver did that is not a plain click, with the time (performance.now()), to match a stall to an action.
+  events: { t: number; kind: string }[]
   visibility: string
   // Cash as the page shows it, so the report says the session did play.
   screen: { cash: string }
 }
 
 export type PerfHandle = {
-  // performance.now() when the Click Grill Master button first existed, or null.
   readyAt: () => number | null
-  // loadEventEnd of the navigation, or null until the load event has finished.
   loadEnd: () => number | null
   start: () => void
   heartbeat: () => { frames: number; stats: DriverStats }
@@ -58,8 +61,15 @@ export function installDriver(): void {
     sausageCatchKeys: 0,
     tabSwitches: 0,
     dialogsClosed: 0,
+    idleTicks: 0,
+    ticks: 0,
   }
   const longTasks = { count: 0, maxMs: 0, totalMs: 0 }
+  const longList: { startMs: number; ms: number }[] = []
+  const events: { t: number; kind: string }[] = []
+  const note = (kind: string) => {
+    if (events.length < 5000) events.push({ t: performance.now(), kind })
+  }
   try {
     new PerformanceObserver((list) => {
       if (!sampling) return
@@ -67,6 +77,7 @@ export function installDriver(): void {
         longTasks.count++
         longTasks.totalMs += entry.duration
         longTasks.maxMs = Math.max(longTasks.maxMs, entry.duration)
+        if (longList.length < 5000) longList.push({ startMs: entry.startTime, ms: entry.duration })
       }
     }).observe({ type: 'longtask', buffered: false })
   } catch {
@@ -90,17 +101,21 @@ export function installDriver(): void {
   const buttonIn = (root: ParentNode, pattern: RegExp) =>
     [...root.querySelectorAll('button')].find((b) => pattern.test(name(b)) && !b.disabled)
   let tick = 0
+  let awaySince = -1
+  let lastLook = 0
   let keyTurn = 0
   const KEYS = ['ArrowLeft', 'ArrowRight', ' ', 'ArrowRight', 'ArrowLeft']
 
   const play = () => {
     tick++
+    stats.ticks++
     const now = performance.now()
     const game = document.querySelector('section[aria-label="Mini-game"]')
     if (game !== null) {
       if (open === null) {
         open = { from: now, to: now }
         stats.sausageCatchOpened++
+        note('open Sausage Catch')
       }
       open.to = now
       const resume = buttonIn(game, /^Resume$/)
@@ -116,6 +131,7 @@ export function installDriver(): void {
         stats.sausageCatchKeys++
       } else if (claim !== undefined) claim.click()
       else if (close !== undefined) close.click()
+      else stats.idleTicks++
       return
     }
     if (open !== null) {
@@ -132,7 +148,7 @@ export function installDriver(): void {
       else if (leave !== undefined) {
         leave.click()
         stats.dialogsClosed++
-      }
+      } else stats.idleTicks++
       return
     }
 
@@ -146,6 +162,7 @@ export function installDriver(): void {
       else if (opener !== undefined && !blocked && tick % 2 === 0) opener.click()
       else if (take !== undefined) {
         take.click()
+        note('take free reward')
         stats.freeRewardsTaken++
       }
     }
@@ -153,11 +170,15 @@ export function installDriver(): void {
     const moveOn = buttonIn(document, /^Move on/)
     if (moveOn !== undefined) {
       moveOn.click()
+      note('move on')
       stats.moveOns++
     }
 
-    document.querySelector<HTMLElement>('.click-button')?.click()
-    stats.clicks++
+    const grill = document.querySelector<HTMLElement>('.click-button')
+    if (grill !== null) {
+      grill.click()
+      stats.clicks++
+    }
 
     // A second apart: the dearest thing that is affordable, which is what an active player buys.
     if (tick % 10 === 0) {
@@ -167,16 +188,27 @@ export function installDriver(): void {
       const dearest = affordable[affordable.length - 1]
       if (dearest !== undefined) {
         dearest.click()
+        note('buy')
         stats.buys++
       }
     }
 
-    // Every half minute a look at the other tabs, then back to the Map, where the equipment is.
+    // Every half minute a look at another tab for five seconds, then back to the Map, where the equipment is. Counted from the
+    // switch, not from a fixed tick, because a tick that returned early (a dialog, a mini-game) must not leave the page away.
     const tabs = [...document.querySelectorAll<HTMLElement>('[role="tab"]')]
-    if (tabs.length > 1 && tick % 300 === 0) {
-      tabs[1 + ((tick / 300) % (tabs.length - 1))]?.click()
-      stats.tabSwitches++
-    } else if (tabs.length > 1 && tick % 300 === 50) tabs[0]?.click()
+    if (tabs.length > 1) {
+      if (awaySince >= 0 && tick - awaySince >= 50) {
+        tabs[0]?.click()
+        note('back to Map')
+        awaySince = -1
+      } else if (awaySince < 0 && tick - lastLook >= 300) {
+        tabs[1 + (stats.tabSwitches % (tabs.length - 1))]?.click()
+        note('open tab')
+        stats.tabSwitches++
+        awaySince = tick
+        lastLook = tick
+      }
+    }
   }
 
   let timer: ReturnType<typeof setInterval> | undefined
@@ -200,7 +232,8 @@ export function installDriver(): void {
         timestamps: Array.from(frames.subarray(0, frameCount)),
         miniGameWindows: windows,
         stats: { ...stats },
-        longTasks: { ...longTasks },
+        longTasks: { ...longTasks, worst: [...longList].sort((a, b) => b.ms - a.ms).slice(0, 8) },
+        events,
         visibility: document.visibilityState,
         screen: { cash: /Cash £[^\n]*/.exec(document.body.innerText)?.[0] ?? '' },
       }

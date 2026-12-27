@@ -45,6 +45,9 @@ if (budgetAt !== -1) {
   budgetFile = given
   args.splice(budgetAt, 2)
 }
+// A mistyped flag would otherwise be taken for the folder and fail as "no built scripts", hiding the typo.
+const unknown = args.find((a) => a.startsWith('--'))
+if (unknown !== undefined) fail(`check-release-bundle: unknown option ${unknown}`)
 const readLimit = () => {
   let limit
   try {
@@ -103,10 +106,11 @@ for (const marker of MARKERS) {
 }
 
 // Each file is gzipped on its own at level 9 and the sizes are added, as a host compresses each response. The page, images and
-// source maps are not counted: the budget is for what a first load runs.
-const SIZED = ['.js', '.mjs', '.css']
+// source maps are not counted: the budget is for what a first load runs, and the page's CSP forbids inline script and style,
+// so index.html holds none (docs/proposed-ci/public/_headers).
+const SIZED = ['.js', '.mjs', '.cjs', '.css']
 const sized = all
-  .filter((f) => SIZED.includes(extname(f)))
+  .filter((f) => SIZED.includes(extname(f).toLowerCase()))
   .map((f) => ({ name: relative(dir, f).split('\\').join('/'), bytes: gzipSync(readFileSync(f), { level: 9 }).length }))
 const total = sized.reduce((sum, f) => sum + f.bytes, 0)
 const over = total > limit

@@ -13,6 +13,7 @@ import {
   renderReport,
   reportPasses,
   splitByWindows,
+  worstFrames,
 } from './frame-stats.ts'
 import type { Report } from './frame-stats.ts'
 import { CPU_THROTTLE_RATE, SLOW_4G } from './profile.ts'
@@ -50,13 +51,16 @@ const coldLoad = async (browser: Browser): Promise<number> => {
     await throttle(context, page, true)
     await page.addInitScript(installDriver)
     await page.goto('/')
-    return await loadedAt(page)
+    const ms = await loadedAt(page)
+    await expectProduction(page)
+    return ms
   } finally {
     await context.close()
   }
 }
 
-// ASVS 13.4.2 and 15.2.3: what is measured is the production build, with no debug panel, strip or probe in it.
+// ASVS 13.4.2 and 15.2.3: what is measured is the production build, with no debug panel, strip or probe in it. A debug build
+// does carry all three: debug.spec.ts and runtime.spec.ts (the e2e build) assert each, so these absences are not vacuous.
 const expectProduction = async (page: Page) => {
   expect(await page.evaluate(() => typeof (window as unknown as { __sausageProbe?: unknown }).__sausageProbe)).toBe(
     'undefined',
@@ -98,7 +102,9 @@ test('the production build holds 60 fps for the session and loads in 3 s under 4
   let frames: Report['frames'] | undefined
   let miniGameFrames: Report['miniGameFrames']
   let catchUpMs: number | null = null
+  let measuredMs = 0
   let failure: unknown
+  let sessionContext: BrowserContext | undefined
 
   try {
     for (let i = 0; i < LOADS; i++) loadsMs.push(await coldLoad(browser))
@@ -108,7 +114,7 @@ test('the production build holds 60 fps for the session and loads in 3 s under 4
     console.log(`8 hour catch-up under ${CPU_THROTTLE_RATE}x CPU: ${catchUpMs.toFixed(0)} ms`)
 
     // The session: a returning player two hours after leaving, so the Welcome back offer and Sausage Catch are in it.
-    const context = await browser.newContext()
+    const context = (sessionContext = await browser.newContext())
     const page = await context.newPage()
     await throttle(context, page, true)
     await page.addInitScript(seedSave, saveAway(2 * 3600, Date.now()))
@@ -126,28 +132,51 @@ test('the production build holds 60 fps for the session and loads in 3 s under 4
       )
     }
     const durationMs = Date.now() - started
+    measuredMs = durationMs
     result = await page.evaluate(() => window.__perf!.stop())
     await context.close()
+    sessionContext = undefined
 
     frames = judgeFrames(intervalsOf(result.timestamps), { durationMs })
     const split = splitByWindows(result.timestamps, result.miniGameWindows)
     if (split.inside.length > 0) miniGameFrames = frameStats(split.inside)
     notes.push(
-      `Player: ${JSON.stringify(result.stats)}; the page showed "${result.screen.cash}" at the end; page visibility ${result.visibility}.`,
+      `Player: ${JSON.stringify(result.stats)} (${result.stats.ticks} driver ticks ran of ${Math.round(durationMs / 100)} a 100 ms timer would give, so a throttled page that fell behind shows here); the page showed "${result.screen.cash}" at the end; page visibility ${result.visibility}.`,
       `Long tasks (50 ms or more): ${result.longTasks.count}, longest ${result.longTasks.maxMs.toFixed(0)} ms, ${result.longTasks.totalMs.toFixed(0)} ms in all.`,
+      // Seconds into the page, and what the driver had just done: autosave, a rival event or a purchase show up here.
+      `Worst long tasks (s into the page, ms, driver actions within the second before): ${result.longTasks.worst
+        .map((w) => {
+          const near = [
+            ...new Set(
+              result!.events.filter((e) => e.t <= w.startMs + w.ms && e.t >= w.startMs - 1000).map((e) => e.kind),
+            ),
+          ]
+          return `${(w.startMs / 1000).toFixed(1)} s ${w.ms.toFixed(0)} ms [${near.join(', ') || 'none'}]`
+        })
+        .join('; ')}.`,
+      `Worst frames (s into the page, ms): ${worstFrames(result.timestamps, 8)
+        .map((w) => `${(w.atMs / 1000).toFixed(1)} s ${w.ms.toFixed(0)} ms`)
+        .join('; ')}.`,
     )
     expect(result.visibility).toBe('visible')
-    expect(result.stats.clicks + result.stats.sausageCatchKeys, 'the driver never played').toBeGreaterThan(0)
+    // The driver must have played for most of the session (half the ticks, a tenth of a second each, a click or a key), or a page
+    // that stopped answering would pass the frame share by sitting still.
+    const played = result.stats.clicks + result.stats.sausageCatchKeys
+    expect(played, 'the driver played for under half the session').toBeGreaterThanOrEqual(durationMs / 100 / 2)
+    expect(result.stats.idleTicks, 'the driver was stuck on a dialog or mini-game').toBeLessThanOrEqual(
+      result.stats.ticks / 10,
+    )
   } catch (error) {
     failure = error
+    // The throttled session page would otherwise keep playing while the report is written.
+    await sessionContext?.close().catch(() => undefined)
   }
 
   {
     const loads = judgeLoads(loadsMs)
-    const durationMs = result === undefined ? 0 : SESSION_MS
     const report: Report = {
       full: SESSION_MS >= FULL_MS,
-      durationMs,
+      durationMs: measuredMs,
       frames: frames ?? { pass: false, reasons: ['the session did not finish'], stats: frameStats([]) },
       ...(miniGameFrames === undefined ? {} : { miniGameFrames }),
       loads,
