@@ -1,0 +1,44 @@
+name: perf
+
+on:
+  schedule:
+    - cron: '41 4 * * 1' # Mondays 04:41 UTC, off the hour like nightly.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perf
+  cancel-in-progress: false
+
+jobs:
+  throttled-session:
+    # The 10 minute session under 4x CPU and Slow 4G (Story 10.8). Not a required check: the run is a proxy for the
+    # owner's iPhone SE and a hosted runner is slower and noisier than a developer machine, so read a failure's numbers
+    # in reports/perf.md before acting on it.
+    name: throttled-session
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/toolchain-check.sh
+      - id: node
+        run: echo "version=$(scripts/toolchain-check.sh --get NODE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run perf
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: perf-report
+          path: |
+            reports/perf.json
+            reports/perf.md
+          if-no-files-found: ignore
