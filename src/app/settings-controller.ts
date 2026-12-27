@@ -5,6 +5,7 @@ import type { NumberFormat } from '../ui/format/index.ts'
 import type { SettingsPanelProps } from '../ui/SettingsPanel.tsx'
 import { BUY_AMOUNTS } from '../ui/settings-values.ts'
 import type { BuyAmount } from '../ui/settings-values.ts'
+import { nextBuyAmount } from './buy-amount.ts'
 import type { Settings, SettingsStore } from './settings.ts'
 
 export type SettingsControllerDeps = {
@@ -46,6 +47,13 @@ export const createSettingsController = ({ store, bulkBuyUnlocked, redraw }: Set
   }
 
   return {
+    // The `B` key. Null while bulk-buy is locked: the stored amount is then not in use and is left as it is.
+    cycleBuyAmount: (): BuyAmount | null => {
+      if (!bulkBuyUnlocked()) return null
+      const buyAmount = nextBuyAmount(store.get().buyAmount)
+      change({ buyAmount })
+      return buyAmount
+    },
     props: (): SettingsPanelProps => ({
       settings: store.get(),
       bulkBuyUnlocked: bulkBuyUnlocked(),

@@ -263,6 +263,7 @@ function mount(game: BootReady) {
     store: runtime,
     dispatch: (action) => runtime.dispatch(action),
     buyAction: (item) => buyAction(item, { buyAmount: buyAmountSetting() }, bulkBuy()),
+    cycleBuyAmount: () => settings?.cycleBuyAmount() ?? null,
     config,
     format: (value) => format(value, { numberFormat: numberFormat() }),
     redraw: () => redraw(),
@@ -309,6 +310,7 @@ function mount(game: BootReady) {
     config,
     format: (value) => format(value, { numberFormat: numberFormat() }),
     buyAmount: () => effectiveBuyAmount({ buyAmount: buyAmountSetting() }, bulkBuy()),
+    keyboardShortcuts: () => characterKeys(),
   }
   // A core failure halts the runtime: the player is told the game has stopped, and no autosave runs. A draw that fails stops
   // both, so the state that broke the render is not saved over the last good game.

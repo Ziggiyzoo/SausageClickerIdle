@@ -8,11 +8,14 @@ type Listener = (this: FakeNode, event: FakeEvent) => void
 export type FakeEvent = {
   type: string
   key?: string
+  repeat?: boolean
+  isComposing?: boolean
   altKey?: boolean
   ctrlKey?: boolean
   metaKey?: boolean
   target: FakeNode
   currentTarget: FakeNode
+  defaultPrevented: boolean
   preventDefault: () => void
   stopPropagation: () => void
 }
@@ -87,6 +90,9 @@ export class FakeNode {
   removeEventListener(type: string, listener: Listener): void {
     this.listeners[type] = (this.listeners[type] ?? []).filter((l) => l !== listener)
   }
+  focus(): void {
+    ;(globalThis as { document?: { activeElement?: unknown } }).document!.activeElement = this
+  }
   get textContent(): string {
     return this.nodeType === 3 ? this.data : this.childNodes.map((c) => c.textContent).join('')
   }
@@ -112,6 +118,8 @@ const textNode = (data: string) => {
 export const installFakeDom = () => {
   const previous = (globalThis as { document?: unknown }).document
   ;(globalThis as { document?: unknown }).document = {
+    // Null until something takes focus, as `body` stands for "nothing" in a browser.
+    activeElement: null,
     createElement: (name: string) => new FakeNode(name),
     createElementNS: (_ns: string, name: string) => new FakeNode(name),
     createTextNode: textNode,
@@ -145,16 +153,37 @@ export const withAttr = (root: FakeNode, name: string, value?: string): FakeNode
 export const fire = (
   node: FakeNode,
   type: string,
-  init: { key?: string; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {},
+  init: {
+    key?: string
+    repeat?: boolean
+    isComposing?: boolean
+    altKey?: boolean
+    ctrlKey?: boolean
+    metaKey?: boolean
+    defaultPrevented?: boolean
+  } = {},
+  // Real keyboard events bubble; the default stays off so the tests of earlier stories fire on one node as before.
+  options: { bubbles?: boolean } = {},
 ): FakeEvent => {
+  const { defaultPrevented, ...rest } = init
+  let stopped = false
   const event: FakeEvent = {
     type,
-    ...init,
+    ...rest,
     target: node,
     currentTarget: node,
-    preventDefault: () => undefined,
-    stopPropagation: () => undefined,
+    defaultPrevented: defaultPrevented === true,
+    preventDefault: () => {
+      event.defaultPrevented = true
+    },
+    stopPropagation: () => {
+      stopped = true
+    },
   }
-  for (const listener of node.listeners[type] ?? []) listener.call(node, event)
+  for (let at: FakeNode | null = node; at !== null; at = options.bubbles === true ? at.parentNode : null) {
+    event.currentTarget = at
+    for (const listener of at.listeners[type] ?? []) listener.call(at, event)
+    if (stopped) break
+  }
   return event
 }

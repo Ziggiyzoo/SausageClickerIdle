@@ -1,10 +1,10 @@
 import { fromNumber } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
 import { GRILL_MASTER_ID } from '../core/index.ts'
-import type { Action, ApplyResult, GameState } from '../core/index.ts'
+import type { Action, ApplyResult, BuyAmount, GameState } from '../core/index.ts'
 import type { GameConfig } from '../core/config/index.ts'
 import type { Store } from '../runtime/store.ts'
-import { effectOf, shownNumber } from '../ui/play.ts'
+import { effectOf, equipmentRows, shownNumber } from '../ui/play.ts'
 import type { PlayProps } from '../ui/play.ts'
 
 export type PlayControllerDeps = {
@@ -12,6 +12,8 @@ export type PlayControllerDeps = {
   // The core's own result, so a click the cap ignored and a buy the Cash did not cover can be told apart.
   readonly dispatch: (action: Action) => ApplyResult
   readonly buyAction: (item: string) => Action
+  // Null when bulk-buy is locked and nothing changed.
+  readonly cycleBuyAmount: () => BuyAmount | null
   readonly config: Pick<GameConfig, 'items' | 'events' | 'regions' | 'franchise'>
   readonly format: (value: Big) => string
   readonly redraw: () => void
@@ -28,6 +30,7 @@ export const createPlayController = ({
   store,
   dispatch,
   buyAction,
+  cycleBuyAmount,
   config,
   format,
   redraw,
@@ -99,6 +102,18 @@ export const createPlayController = ({
     if (changed) redraw()
   })
 
+  const buy = (item: string) => {
+    const name = itemName(item)
+    const before = levelOf(store.getSnapshot().state, item)
+    const result = dispatch(buyAction(item))
+    if (result === 'ok') {
+      const level = levelOf(store.getSnapshot().state, item)
+      const bought = level - before
+      actionNote = `Bought ${bought > 1 ? `${format(fromNumber(bought))} ` : ''}${name}. Now level ${format(fromNumber(level))}.`
+    } else actionNote = result === 'insufficient' ? `Not enough Cash to buy ${name}.` : `${name} could not be bought.`
+    redraw()
+  }
+
   return {
     // A second mount replaces this controller, which must then stop listening to the store.
     dispose: stopListening,
@@ -121,17 +136,19 @@ export const createPlayController = ({
         actionNote = result === 'ok' ? '' : result === 'capped' ? TOO_FAST : NOT_COUNTED
         redraw()
       },
-      onBuy: (item) => {
-        const name = itemName(item)
-        const before = levelOf(store.getSnapshot().state, item)
-        const result = dispatch(buyAction(item))
-        if (result === 'ok') {
-          const level = levelOf(store.getSnapshot().state, item)
-          const bought = level - before
-          actionNote = `Bought ${bought > 1 ? `${format(fromNumber(bought))} ` : ''}${name}. Now level ${format(fromNumber(level))}.`
-        } else
-          actionNote = result === 'insufficient' ? `Not enough Cash to buy ${name}.` : `${name} could not be bought.`
+      onBuy: buy,
+      onBuyNth: (index) => {
+        const row = equipmentRows(config, store.getSnapshot().state.region)[index]
+        if (row === undefined) return false
+        buy(row.id)
+        return true
+      },
+      onCycleBuyAmount: () => {
+        const amount = cycleBuyAmount()
+        if (amount === null) return false
+        actionNote = `Buy amount: ${amount === 'max' ? 'Max' : `x${amount}`}.`
         redraw()
+        return true
       },
       onBuyDividend: (region, location) => {
         const name = place(region, location)?.name ?? 'location'

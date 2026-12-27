@@ -13,6 +13,8 @@ export type GameView = {
   readonly format: (value: Big) => string
   // What a press of Buy buys: the stored amount once bulk-buy is unlocked, else 1 (`effectiveBuyAmount`). Absent means 1.
   readonly buyAmount?: () => BuyAmount
+  // Required, so a view cannot leave the shortcuts on by accident: the default lives in the settings, not here.
+  readonly keyboardShortcuts: () => boolean
 }
 
 export const GameContext = createContext<GameView | null>(null)

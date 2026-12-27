@@ -1,3 +1,6 @@
+import { GRILL_MASTER_ID } from '../core/index.ts'
+import type { GameConfig } from '../core/config/index.ts'
+
 // What the play screen needs from its controller (src/app/play-controller.ts) and the words both share. The controller keeps
 // the UI-only state (the last click's feedback, what was said); the components read the game itself through `useGame`.
 export type PlayProps = {
@@ -14,6 +17,9 @@ export type PlayProps = {
   readonly sharesNote: string
   readonly onClick: () => void
   readonly onBuy: (item: string) => void
+  // Both return whether they did anything, so the key handler marks only a key that acted as handled.
+  readonly onBuyNth: (index: number) => boolean
+  readonly onCycleBuyAmount: () => boolean
   readonly onMoveOn: () => void
   readonly onBuyDividend: (region: number, location: number) => void
   readonly onBuyNightShift: () => void
@@ -31,6 +37,8 @@ export const NO_PLAY: PlayProps = {
   sharesNote: '',
   onClick: () => {},
   onBuy: () => {},
+  onBuyNth: () => false,
+  onCycleBuyAmount: () => false,
   onMoveOn: () => {},
   onBuyDividend: () => {},
   onBuyNightShift: () => {},
@@ -48,3 +56,15 @@ export const effectOf = (target: 'yours' | 'rival', multiplier: number): string 
 export const wholeSecondsLeft = (endsAt: number, time: number): number => Math.max(0, Math.ceil(endsAt - time - 1e-9))
 
 export const secondsLeft = (seconds: number): string => `${seconds} ${seconds === 1 ? 'second' : 'seconds'} left`
+
+// The Equipment list, Grill Master first. The screen draws it and the digit keys count it, so the two cannot disagree.
+export const equipmentRows = (
+  config: Pick<GameConfig, 'items' | 'regions'>,
+  region: number,
+): readonly { readonly id: string; readonly name: string }[] => [
+  { id: GRILL_MASTER_ID, name: 'Grill Master' },
+  ...(config.regions[region]?.itemIds ?? []).flatMap((id) => {
+    const item = config.items.find((candidate) => candidate.id === id)
+    return item === undefined ? [] : [{ id, name: item.name }]
+  }),
+]

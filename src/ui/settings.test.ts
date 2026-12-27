@@ -151,6 +151,33 @@ describe('SettingsPanel (AC 1)', () => {
     expect(text(panel())).toMatch(/only while the play area has focus/i)
   })
 
+  it('says what the shortcuts are, and no longer says there are none (Story 10.4)', () => {
+    const words = text(panel())
+    expect(words).not.toMatch(/no keyboard shortcuts/i)
+    expect(words).toMatch(/1 to 9/)
+    expect(words).not.toMatch(/buy amount/i)
+  })
+
+  it('says the equipment keys work on the play screen but not the tabs, and the game keys only in the game itself', () => {
+    const words = text(panel())
+    expect(words).toMatch(/1 to 9 buy equipment.*play screen except the tab bar and its panels/i)
+    expect(words).toMatch(/mini-game.*only while the game's own play area has focus/i)
+    expect(words).not.toMatch(/click button, the customer/i)
+  })
+
+  it('names the B key beside the Buy amount control once bulk-buy is unlocked, and ties it to the control (Story 10.4)', () => {
+    const tree = panel({ bulkBuyUnlocked: true })
+    expect(text(tree)).toMatch(/\bB\b.*next amount/)
+    const select = controlNamed(tree, /buy amount/i)!
+    const hint = all(tree).find((e) => e.props.id === select.props['aria-describedby'])
+    expect(hint).toBeDefined()
+    expect(text(hint!.children)).toMatch(/\bB\b/)
+  })
+
+  it('describes the shortcuts by what they reach, not by where they are on the screen (WCAG 1.3.3)', () => {
+    expect(text(panel())).not.toMatch(/above the tabs|below|left|right of/i)
+  })
+
   it('keeps an always-mounted status region for the save notice (WCAG 4.1.3)', () => {
     const quiet = byType(panel({ notice: null }), 'p').find((p) => p.props['aria-live'] === 'polite')
     expect(quiet).toBeDefined()

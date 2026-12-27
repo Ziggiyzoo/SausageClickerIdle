@@ -7,7 +7,7 @@ import type { GameState } from '../core/index.ts'
 import { deepFreeze } from '../core/state/freeze.ts'
 import { config } from '../data/index.ts'
 import { BUY_AMOUNTS } from '../ui/settings-values.ts'
-import { buyAction, effectiveBuyAmount } from './buy-amount.ts'
+import { buyAction, effectiveBuyAmount, nextBuyAmount } from './buy-amount.ts'
 import { DEFAULT_SETTINGS, bulkBuyUnlocked } from './settings.ts'
 import type { Settings } from './settings.ts'
 
@@ -51,5 +51,11 @@ describe('the buy amount the shell uses', () => {
     const after = core.applyResult(open, buyAction('bun-tray', settings, bulkBuyUnlocked(core, open)))
     expect(after.result).toBe('ok')
     expect(after.state.owned['bun-tray']).toBe(10)
+  })
+})
+
+describe('the next buy amount (Story 10.4)', () => {
+  it('follows the list the settings screen shows and wraps from Max to x1', () => {
+    expect(BUY_AMOUNTS.map((amount) => nextBuyAmount(amount))).toEqual([10, 100, 'max', 1])
   })
 })

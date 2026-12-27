@@ -56,7 +56,13 @@ const problems = { unexpected: false, saveFailing: false, onDismiss: vi.fn() }
 const view = (): GameView => {
   const state = core.initialState(1)
   const { store } = createSnapshotStore({ state, derived: core.derive(state, core.context()) }, () => undefined)
-  return { store, core, config, format: (value) => format(value, { numberFormat: 'named' }) }
+  return {
+    store,
+    core,
+    config,
+    format: (value) => format(value, { numberFormat: 'named' }),
+    keyboardShortcuts: () => true,
+  }
 }
 const draw = (props: AppProps) => {
   dom = installFakeDom()
