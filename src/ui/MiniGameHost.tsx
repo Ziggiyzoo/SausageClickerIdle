@@ -14,7 +14,7 @@ export type MiniGameHostProps = {
   readonly status: 'playing' | 'paused' | 'finished'
   // Said through the region the App keeps in the page (Story 10.6), so the host holds no live region of its own.
   readonly announcement: string
-  readonly announcementSeq?: number
+  readonly announcementSeq: number
   readonly score: number
   readonly secondsLeft: number
   readonly gameState: unknown

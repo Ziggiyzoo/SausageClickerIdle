@@ -4,7 +4,7 @@ export type DiagnosticsProps = {
   // Set when the clipboard refused, so the text can be copied by hand.
   readonly shown: string | null
   readonly notice: string | null
-  readonly noticeSeq?: number
+  readonly noticeSeq: number
   readonly onCopy: () => void
   // False on a screen with no game, where the text holds no save. Absent means true.
   readonly includesSave?: boolean
@@ -28,7 +28,7 @@ export function Diagnostics({ shown, notice, noticeSeq, onCopy, includesSave, ne
       <button type="button" onClick={onCopy} style={buttonStyle}>
         Copy diagnostics
       </button>
-      <LiveRegion text={notice ?? ''} seq={noticeSeq ?? 0} />
+      <LiveRegion text={notice ?? ''} seq={noticeSeq} />
       {shown === null ? null : (
         <div>
           <label htmlFor="diagnostics-text">Diagnostics text</label>

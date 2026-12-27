@@ -63,6 +63,7 @@ const panelProps = (over: Partial<SettingsPanelProps> = {}): SettingsPanelProps 
   examples: { named: '1.23 million', scientific: '1.23e6', logarithmic: 'e6.09' },
   relaxedScale: 2,
   notice: null,
+  noticeSeq: 0,
   onNumberFormat: vi.fn(),
   onBuyAmount: vi.fn(),
   onReducedMotion: vi.fn(),
@@ -186,7 +187,7 @@ describe('SettingsPanel (AC 1)', () => {
 })
 
 describe('Diagnostics (AC 5)', () => {
-  const props = (over = {}) => ({ shown: null, notice: null, onCopy: vi.fn(), ...over })
+  const props = (over = {}) => ({ shown: null, notice: null, noticeSeq: 0, onCopy: vi.fn(), ...over })
 
   it('has a Copy diagnostics button and says the text includes the save', () => {
     const tree = expand(h(Diagnostics, props()))
@@ -270,7 +271,7 @@ describe('App (AC 3)', () => {
       h(App, {
         settings: panelProps(),
         problems: { unexpected: true, saveFailing: false, onDismiss: vi.fn() },
-        diagnostics: { shown: null, notice: null, onCopy: vi.fn() },
+        diagnostics: { shown: null, notice: null, noticeSeq: 0, onCopy: vi.fn() },
       }),
     )
     const words = text(tree)

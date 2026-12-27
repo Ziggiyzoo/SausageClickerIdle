@@ -9,7 +9,7 @@ const setup = () => {
   const setRedraw = vi.fn()
   const record = vi.fn()
   const reload = vi.fn()
-  const diagnostics = { shown: null, notice: null, onCopy: vi.fn() }
+  const diagnostics = { shown: null, notice: null, noticeSeq: 0, onCopy: vi.fn() }
   const showBootFailure = createShowBootFailure({ show, setRedraw, record, reload, diagnostics: () => diagnostics })
   return { builds, show, setRedraw, record, reload, diagnostics, showBootFailure }
 }

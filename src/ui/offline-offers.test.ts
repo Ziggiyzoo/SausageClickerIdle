@@ -33,6 +33,7 @@ const buttons = (trees: Tree[]) => all(trees).filter((e) => e.type === 'button')
 
 const props = (patch: Partial<OfflineOffersProps> = {}): OfflineOffersProps => ({
   announcement: '',
+  announcementSeq: 0,
   playing: false,
   welcomeBack: {
     text: 'Welcome back. You were away 8 hours and earned 5000 Cash.',

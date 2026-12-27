@@ -401,6 +401,7 @@ describe('the customer (AC 5)', () => {
   const customer: CustomerProps = {
     customer: { type: 'food-critic', name: 'Food critic' },
     announcement: 'A Food critic has arrived.',
+    announcementSeq: 1,
     offer: 'Income x2 for 30 seconds.',
     bigOffer: '',
     playing: false,

@@ -15,7 +15,7 @@ export type SettingsPanelProps = {
   readonly relaxedScale: number
   readonly notice: string | null
   // Changes with every message, so a second failed write is announced again.
-  readonly noticeSeq?: number
+  readonly noticeSeq: number
   readonly onNumberFormat: (value: string) => void
   readonly onBuyAmount: (value: string) => void
   readonly onReducedMotion: (on: boolean) => void
@@ -193,7 +193,7 @@ export function SettingsPanel({
         checked={settings.keyboardShortcuts}
         onChange={onKeyboardShortcuts}
       />
-      <LiveRegion text={notice ?? ''} seq={noticeSeq ?? 0} />
+      <LiveRegion text={notice ?? ''} seq={noticeSeq} />
     </section>
   )
 }

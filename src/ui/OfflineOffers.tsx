@@ -25,7 +25,7 @@ export type WelcomeBackDialogProps = {
 
 export type OfflineOffersProps = {
   readonly announcement: string
-  readonly announcementSeq?: number
+  readonly announcementSeq: number
   // True while the game is open for an offer: no buttons are drawn under it.
   readonly playing: boolean
   readonly welcomeBack: OfflineOffer | null
@@ -66,7 +66,7 @@ export function OfflineOffers({
 }: OfflineOffersViewProps) {
   return (
     <section aria-label="Offline offers" tabIndex={-1}>
-      <LiveRegion text={announcement} seq={announcementSeq ?? 0} />
+      <LiveRegion text={announcement} seq={announcementSeq} />
       {hosted === true ? null : playing ? (
         <p>Sausage Catch is open. Finish or close it to see your offers.</p>
       ) : (

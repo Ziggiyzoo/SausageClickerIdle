@@ -49,6 +49,7 @@ const dialogProps = (over: Partial<WelcomeBackDialogProps> = {}): WelcomeBackDia
 })
 const offersWith = (dialog: WelcomeBackDialogProps | null | undefined): OfflineOffersProps => ({
   announcement: '',
+  announcementSeq: 0,
   playing: false,
   welcomeBack: null,
   beforeYouGo: { text: 'x', label: 'y', canPlay: false, onPlay: () => {} },

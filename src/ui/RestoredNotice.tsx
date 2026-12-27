@@ -5,7 +5,7 @@ export type RestoredNoticeProps = {
   readonly savedAt: number
   // Empty on the first draw, then what is said once, so the first message is a change a screen reader announces.
   readonly announcement?: string
-  readonly announcementSeq?: number
+  readonly announcementSeq: number
   readonly onDismiss: () => void
 }
 
@@ -20,7 +20,7 @@ const when = (savedAt: number): string => {
 export function RestoredNotice({ backup, savedAt, announcement, announcementSeq, onDismiss }: RestoredNoticeProps) {
   return (
     <section aria-label="Restored from backup">
-      <LiveRegion text={announcement ?? ''} seq={announcementSeq ?? 0} />
+      <LiveRegion text={announcement ?? ''} seq={announcementSeq} />
       <p>
         Restored from backup {backup} (saved {when(savedAt)})
       </p>

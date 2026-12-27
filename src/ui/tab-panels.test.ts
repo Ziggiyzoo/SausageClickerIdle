@@ -49,6 +49,7 @@ const third: Partial<GameState> = {
 const OFFER = { text: 'Before you go: play for a boost.', label: 'Play Sausage Catch for a before-you-go boost' }
 const offers = (over: Partial<OfflineOffersProps['beforeYouGo']> = {}, playing = false): OfflineOffersProps => ({
   announcement: '',
+  announcementSeq: 0,
   playing,
   welcomeBack: null,
   beforeYouGo: { ...OFFER, canPlay: true, onPlay: () => {}, ...over },

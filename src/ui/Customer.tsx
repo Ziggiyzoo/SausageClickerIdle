@@ -7,7 +7,7 @@ export type CustomerProps = {
   readonly customer: { readonly type: string; readonly name: string } | null
   readonly announcement: string
   // Changes with every message, so the same words twice are announced twice.
-  readonly announcementSeq?: number
+  readonly announcementSeq: number
   // "Sausage Catch is resting. Try again in N seconds." while the game rests, else empty: Play is described by it.
   readonly cooldown?: string
   readonly offer: string
@@ -37,7 +37,7 @@ export function Customer({
 }: CustomerProps) {
   return (
     <section aria-label="Customer" tabIndex={-1}>
-      <LiveRegion text={announcement} seq={announcementSeq ?? 0} />
+      <LiveRegion text={announcement} seq={announcementSeq} />
       {customer === null ? null : playing ? (
         // No buttons: the game holds the stay, and Take or Dismiss would be refused while it is open (OD6).
         <p>The {customer.name} is waiting while you play Sausage Catch. Their stay is paused.</p>

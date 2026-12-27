@@ -51,7 +51,7 @@ describe('ExportSave (AC 1)', () => {
 
   it('offers the text and the file as buttons with names that say what they do', () => {
     const on = exportHandlers()
-    const tree = expand(h(ExportSave, { exported: null, notice: null, ...on }))
+    const tree = expand(h(ExportSave, { exported: null, notice: null, noticeSeq: 0, ...on }))
     press(named(tree, /show.*text/i))
     press(named(tree, /download.*file/i))
     expect(on.onShow).toHaveBeenCalledTimes(1)
@@ -61,7 +61,7 @@ describe('ExportSave (AC 1)', () => {
 
   it('shows the text in a labeled read-only box once asked, with a copy button, and says it holds the whole save', () => {
     const on = exportHandlers()
-    const tree = expand(h(ExportSave, { exported: 'SC1:abc', notice: null, ...on }))
+    const tree = expand(h(ExportSave, { exported: 'SC1:abc', notice: null, noticeSeq: 0, ...on }))
     const [box] = byType(tree, 'textarea')
     expect(box!.props.readOnly).toBe(true)
     expect(box!.props.value).toBe('SC1:abc')
@@ -72,7 +72,7 @@ describe('ExportSave (AC 1)', () => {
   })
 
   it('announces the result of copying as a status message', () => {
-    const tree = expand(h(ExportSave, { exported: 'SC1:abc', notice: 'Copied.', ...exportHandlers() }))
+    const tree = expand(h(ExportSave, { exported: 'SC1:abc', notice: 'Copied.', noticeSeq: 1, ...exportHandlers() }))
     expect(all(tree).some((t) => t.props.role === 'status' && text(t.children) === 'Copied.')).toBe(true)
   })
 })
@@ -231,6 +231,7 @@ describe('where the controls live (AC 6)', () => {
     const transfer = {
       exported: null,
       notice: null,
+      noticeSeq: 0,
       onShow: vi.fn(),
       onCopy: vi.fn(),
       onDownload: vi.fn(),

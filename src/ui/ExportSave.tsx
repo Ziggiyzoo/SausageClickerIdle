@@ -3,7 +3,7 @@ import { LiveRegion } from './LiveRegion.tsx'
 export type ExportSaveProps = {
   readonly exported: string | null
   readonly notice: string | null
-  readonly noticeSeq?: number
+  readonly noticeSeq: number
   readonly onShow: () => void
   readonly onCopy: () => void
   readonly onDownload: () => void
@@ -46,7 +46,7 @@ export function ExportSave({ exported, notice, noticeSeq, onShow, onCopy, onDown
           </button>
         </div>
       )}
-      <LiveRegion text={notice ?? ''} seq={noticeSeq ?? 0} />
+      <LiveRegion text={notice ?? ''} seq={noticeSeq} />
     </section>
   )
 }
