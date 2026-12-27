@@ -69,6 +69,8 @@ const setup = (first: GameState['customer'] = null, focusRegion: () => void = ()
       bigCriticSeconds: 60,
       bigBulkBestSeconds: 720,
     },
+    // Story 10.2: the Cash a Bulk order pays, as the shell prints it (a stand-in price of 2 per second of income).
+    cashFor: (seconds) => `£${seconds * 2}`,
     miniGame: miniGame as unknown as Pick<MiniGameController, 'isOpen' | 'open' | 'close' | 'onOpenChange'>,
     game: ENTRY,
     reward: (type, _gameId, score) => ({
@@ -196,7 +198,7 @@ describe('the customer controller (Story 9.1, AC 5)', () => {
     const { controller, dispatch, move } = setup(bulk)
     dispatch.mockImplementation(() => move(null, true))
     controller.props().onTake()
-    expect(controller.props().announcement).toBe('Bulk order served: Cash worth 60 seconds of your income added.')
+    expect(controller.props().announcement).toBe('Bulk order served: £120 Cash added, worth 60 seconds of your income.')
     move({ ...bulk, arrivedAt: 600, leavesAt: 615 })
     move(null)
     expect(controller.props().announcement).toBe('The Bulk order has left.')
@@ -305,14 +307,14 @@ describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
     })
   })
 
-  it('announces a Bulk order claim as seconds of income', () => {
+  it('announces a Bulk order claim with the Cash paid and the seconds of income', () => {
     const { controller, dispatch, move, options } = setup(bulk)
     dispatch.mockImplementationOnce(() => move(bulk2))
     controller.props().onPlay()
     dispatch.mockImplementationOnce(() => move(null, true))
     claimWith(options, 4)
     expect(controller.props().announcement).toBe(
-      'Bulk order served with Sausage Catch (bad, score 4): Cash worth 576 seconds of your income added.',
+      'Bulk order served with Sausage Catch (bad, score 4): £1152 Cash added, worth 576 seconds of your income.',
     )
   })
 

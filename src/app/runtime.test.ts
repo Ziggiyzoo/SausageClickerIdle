@@ -721,3 +721,36 @@ describe('runtime failure route', () => {
     expect(failure).not.toHaveBeenCalled()
   })
 })
+
+// Story 10.2: the screen needs to know why an action changed nothing (the spec-2-1 entry), so dispatch hands back the
+// core's own ApplyResult.
+describe('dispatch result', () => {
+  it('returns ok for an action that was applied', () => {
+    const { runtime } = setup()
+    expect(runtime.dispatch({ type: 'click' })).toBe('ok')
+  })
+
+  it('returns capped for a click the bucket refuses, and the state does not move', () => {
+    const { runtime } = setup()
+    const results = Array.from({ length: 200 }, () => runtime.dispatch({ type: 'click' }))
+    expect(results[0]).toBe('ok')
+    expect(results).toContain('capped')
+    const clicks = runtime.getSnapshot().state.clicks
+    expect(clicks).toBe(results.filter((r) => r === 'ok').length)
+  })
+
+  it('returns insufficient for a buy the Cash does not cover', () => {
+    const { runtime } = setup({}, core.initialState(1))
+    expect(runtime.dispatch({ type: 'buy', item: 'bun-tray' })).toBe('insufficient')
+  })
+
+  it('returns unknown for an item that is not in the config', () => {
+    const { runtime } = setup()
+    expect(runtime.dispatch({ type: 'buy', item: 'no-such-item' })).toBe('unknown')
+  })
+
+  it('returns notWon for a Move on before the location is won', () => {
+    const { runtime } = setup()
+    expect(runtime.dispatch({ type: 'moveOn' })).toBe('notWon')
+  })
+})

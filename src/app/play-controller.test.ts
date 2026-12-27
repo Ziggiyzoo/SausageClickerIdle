@@ -1,0 +1,219 @@
+// Story 10.2: what the play screen says and does, from the game's own state. Component rendering is in src/ui/play.test.ts.
+import { describe, expect, it, vi } from 'vitest'
+import { ZERO, toNumber } from '../core/big/index.ts'
+import { createCore } from '../core/index.ts'
+import type { Action, ApplyResult, GameState } from '../core/index.ts'
+import { config } from '../data/index.ts'
+import { createSnapshotStore } from '../runtime/index.ts'
+import { createPlayController } from './play-controller.ts'
+
+const core = createCore(config)
+const snapshotOf = (state: GameState) => ({ state, derived: core.derive(state, core.context()) })
+const bun = config.regions[0]!.itemIds[0]!
+const bunName = config.items.find((i) => i.id === bun)!.name
+const rain = config.events.find((e) => e.id === 'rain-shower')!
+const fish = config.events.find((e) => e.id === 'fish-friday-rush')!
+
+const event = (def: (typeof config.events)[number], now: number) => ({
+  id: def.id,
+  target: def.target,
+  multiplier: def.multiplier,
+  counterFactor: def.counterFactor,
+  counter: ZERO,
+  startedAt: now,
+  endsAt: now + def.durationSeconds,
+})
+
+const setup = (patch: Partial<GameState> = {}, results: ApplyResult[] = ['ok']) => {
+  const first = { ...core.initialState(1), ...patch }
+  const { store, publish } = createSnapshotStore(snapshotOf(first), () => undefined)
+  const dispatched: Action[] = []
+  const queue = [...results]
+  const dispatch = vi.fn((action: Action): ApplyResult => {
+    dispatched.push(action)
+    return queue.length > 1 ? queue.shift()! : queue[0]!
+  })
+  const redraw = vi.fn()
+  const focusStatus = vi.fn()
+  const controller = createPlayController({
+    store,
+    dispatch,
+    buyAction: (item) => ({ type: 'buy', item, amount: 1 }),
+    config,
+    format: (value) => String(toNumber(value)),
+    redraw,
+    focusStatus,
+  })
+  const move = (next: Partial<GameState>) => publish(snapshotOf({ ...store.getSnapshot().state, ...next }))
+  return { controller, dispatched, dispatch, redraw, focusStatus, move, store, props: () => controller.props() }
+}
+
+describe('Grill Master clicks (AC 2)', () => {
+  it('dispatches a click and shows feedback for a counted one', () => {
+    const { props, dispatched, redraw } = setup({}, ['ok'])
+    expect(props().feedback).toBeNull()
+    props().onClick()
+    expect(dispatched).toEqual([{ type: 'click' }])
+    expect(props().feedback).toEqual({ sequence: 1, counted: true })
+    expect(props().actionNote).toBe('')
+    expect(redraw).toHaveBeenCalled()
+  })
+
+  it('shows feedback even when the cap ignores the click, and says so politely', () => {
+    const { props } = setup({}, ['capped'])
+    props().onClick()
+    expect(props().feedback).toEqual({ sequence: 1, counted: false })
+    expect(props().actionNote).toMatch(/too fast/i)
+    expect(props().actionNote).toMatch(/did not count/i)
+  })
+
+  it('gives each click its own sequence, so the feedback restarts', () => {
+    const { props } = setup({}, ['ok'])
+    props().onClick()
+    props().onClick()
+    props().onClick()
+    expect(props().feedback?.sequence).toBe(3)
+  })
+
+  it('clears the cap message again once a click counts', () => {
+    const { props } = setup({}, ['capped', 'ok'])
+    props().onClick()
+    expect(props().actionNote).not.toBe('')
+    props().onClick()
+    expect(props().actionNote).toBe('')
+  })
+})
+
+describe('buying (AC 2)', () => {
+  it('dispatches the action the buy helper builds for that item', () => {
+    const { props, dispatched } = setup({}, ['ok'])
+    props().onBuy(bun)
+    expect(dispatched).toEqual([{ type: 'buy', item: bun, amount: 1 }])
+  })
+
+  it('says what was bought and the new level, formatted', () => {
+    const { props, dispatch, dispatched, move } = setup({}, ['ok'])
+    // The dispatch is faked, so the level moves here as the runtime would move it.
+    dispatch.mockImplementation((action: Action) => {
+      dispatched.push(action)
+      move({ owned: { [bun]: 3 }, revision: 1 })
+      return 'ok'
+    })
+    props().onBuy(bun)
+    expect(props().actionNote).toBe(`Bought 3 ${bunName}. Now level 3.`)
+  })
+
+  it('says there is not enough Cash for an insufficient buy', () => {
+    const { props } = setup({}, ['insufficient'])
+    props().onBuy(bun)
+    expect(props().actionNote).toBe(`Not enough Cash to buy ${bunName}.`)
+  })
+
+  it('says it could not be bought for any other refusal', () => {
+    const { props } = setup({}, ['locked'])
+    props().onBuy(bun)
+    expect(props().actionNote).toBe(`${bunName} could not be bought.`)
+  })
+})
+
+describe('a rival event (AC 4)', () => {
+  it('announces the start with its name and effect, and that clicks counter it', () => {
+    const { props, move } = setup()
+    expect(props().eventNote).toBe('')
+    move({ activeEvent: event(rain, 10), revision: 1 })
+    expect(props().eventNote).toBe(`${rain.name} has started: your income x${rain.multiplier}. Click Grill Master to counter it.`)
+  })
+
+  it('words the effect of a rival event as the rival earning more', () => {
+    const { props, move } = setup()
+    move({ activeEvent: event(fish, 10), revision: 1 })
+    expect(props().eventNote).toContain(`rival income x${fish.multiplier}`)
+  })
+
+  it('announces an event that was running when the screen was built', () => {
+    const { props } = setup({ activeEvent: event(rain, 10) })
+    expect(props().eventNote).toContain(`${rain.name} has started`)
+  })
+
+  it('announces an end by the counter as countered', () => {
+    const { props, move } = setup({ activeEvent: event(rain, 10), eventsCountered: 0 })
+    move({ activeEvent: null, eventsCountered: 1 })
+    expect(props().eventNote).toBe(`${rain.name} was countered.`)
+  })
+
+  it('announces a natural end as ended', () => {
+    const { props, move } = setup({ activeEvent: event(rain, 10) })
+    move({ activeEvent: null })
+    expect(props().eventNote).toBe(`${rain.name} has ended.`)
+  })
+
+  it('does not announce again for a publish that changes nothing about the event', () => {
+    const { props, move, redraw } = setup()
+    move({ activeEvent: event(rain, 10), revision: 1 })
+    const calls = redraw.mock.calls.length
+    move({ time: 12 })
+    expect(redraw.mock.calls.length).toBe(calls)
+    expect(props().eventNote).toContain('has started')
+  })
+})
+
+describe('a Food critic boost (AC 6)', () => {
+  it('announces the end of the boost', () => {
+    const { props, move } = setup({ customerBoost: { multiplier: 2, endsAt: 40 } })
+    expect(props().boostNote).toBe('')
+    move({ customerBoost: null })
+    expect(props().boostNote).toBe('The Food critic boost has ended.')
+  })
+
+  it('does not announce an end when a new boost replaces the old one', () => {
+    const { props, move } = setup({ customerBoost: { multiplier: 2, endsAt: 40 } })
+    move({ customerBoost: { multiplier: 3, endsAt: 90 } })
+    expect(props().boostNote).toBe('')
+  })
+})
+
+describe('a won location (AC 3)', () => {
+  const win = { heldSince: 5, peakShare: 0.96 }
+
+  it('announces the win and says Move on is up to the player', () => {
+    const { props, move, dispatched } = setup()
+    move({ win, revision: 1 })
+    expect(props().locationNote).toContain('Parish Green')
+    expect(props().locationNote).toMatch(/Move on/)
+    expect(dispatched).toEqual([])
+  })
+
+  it('does not dispatch a Move on by itself', () => {
+    const { dispatch, move } = setup()
+    move({ win, revision: 1 })
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('dispatches Move on when asked, and puts focus on the status region', () => {
+    const { props, dispatched, focusStatus } = setup({ win }, ['ok'])
+    props().onMoveOn()
+    expect(dispatched).toEqual([{ type: 'moveOn' }])
+    expect(focusStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('announces the new location after Move on', () => {
+    const { props, move } = setup({ win })
+    move({ win: null, location: 1, revision: 2 })
+    expect(props().locationNote).toBe('You have moved on to Duck Pond Fair. You now face Batterside Pond Stall.')
+  })
+
+  it('says a refused Move on did not happen', () => {
+    const { props } = setup({}, ['notWon'])
+    props().onMoveOn()
+    expect(props().locationNote).toMatch(/cannot move on/i)
+  })
+})
+
+describe('disposing', () => {
+  it('stops listening to the store', () => {
+    const { controller, move, redraw } = setup()
+    controller.dispose()
+    move({ activeEvent: event(rain, 10), revision: 1 })
+    expect(redraw).not.toHaveBeenCalled()
+  })
+})

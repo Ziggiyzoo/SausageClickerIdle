@@ -1,0 +1,233 @@
+import AxeBuilder from '@axe-core/playwright'
+import { test, expect } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+
+// Story 10.2 in a real browser: the play screen's click and buy controls, the rival event and Food critic boost panels, Move on,
+// the customer in the screen, and axe. The e2e build is a debug build, so the panel moves the game deterministically: skip to
+// just past a scheduled start, set levels, grant Cash. A customer's type is the game's own draw, so those tests visit until the
+// type under test arrives (bounded, and failing if it never does) rather than asserting only when one happens to come.
+type Probe = {
+  time: number
+  cash: number
+  clicks: number
+  location: number
+  win: boolean
+  customer: { type: string; stay: number; held: boolean } | null
+  nextCustomerAt: number | null
+  nextEventAt: number | null
+  activeEvent: { id: string; endsAt: number } | null
+  boost: { multiplier: number; endsAt: number } | null
+}
+const POLL = { timeout: 15_000 }
+const probe = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
+
+const open = async (page: Page) => {
+  await page.goto('/')
+  await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+  await expect(page.getByRole('button', { name: 'Click Grill Master' })).toBeVisible()
+}
+const skip = async (page: Page, seconds: number) => {
+  await page.getByLabel('Seconds').fill(String(seconds))
+  await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  await expect(page.getByRole('status')).toHaveText(`Skipped ${seconds} seconds.`)
+}
+const setLevel = async (page: Page, item: string, level: number) => {
+  await page.getByLabel('Item').selectOption({ label: item })
+  await page.getByLabel('Level').fill(String(level))
+  await page.getByRole('button', { name: 'Set level' }).click()
+  await expect(page.getByRole('status')).toHaveText(`Set ${item} to level ${level}.`)
+}
+const live = (region: Locator) => region.locator('[aria-live="polite"]')
+
+const EVENT_NAMES = /Fish Friday rush|Free mushy peas promotion|Rain shower/
+
+// Some income first, so a counter has a goal, then skip to a second past the next event's start.
+const startEvent = async (page: Page) => {
+  await open(page)
+  await setLevel(page, 'Bun Tray', 10)
+  await expect.poll(async () => (await probe(page)).nextEventAt, POLL).not.toBeNull()
+  const { time, nextEventAt } = await probe(page)
+  await skip(page, Math.ceil(nextEventAt! - time) + 1)
+  const event = page.getByRole('region', { name: 'Rival event' })
+  await expect(event).toContainText(EVENT_NAMES)
+  return event
+}
+
+test.describe('Grill Master and buying (AC 2)', () => {
+  test('a click pays, shows its value, and an ignored click shows feedback and says so', async ({ page }) => {
+    await open(page)
+    const click = page.getByRole('button', { name: 'Click Grill Master' })
+    const before = await probe(page)
+    await click.click()
+    await expect(page.getByText(/^\+£/)).toBeVisible()
+    const after = await probe(page)
+    expect(after.clicks).toBe(before.clicks + 1)
+    expect(after.cash).toBeGreaterThan(before.cash)
+    // Fifty clicks in one task: the bucket holds CLICK_BURST tokens and no time passes, so most are ignored.
+    await click.evaluate((button: HTMLButtonElement) => {
+      for (let i = 0; i < 50; i++) button.click()
+    })
+    await expect(page.getByText('Too fast: that click did not count.')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Play messages' })).toContainText('did not count')
+    const capped = await probe(page)
+    expect(capped.clicks).toBeLessThan(after.clicks + 10)
+  })
+
+  test('buying goes through the buy button, shows the level and cost, and says so when Cash falls short', async ({
+    page,
+  }) => {
+    await open(page)
+    const note = page.getByRole('region', { name: 'Play messages' })
+    const buy = page.getByRole('button', { name: /^Buy Bun Tray/ })
+    await expect(page.getByText('Not enough Cash yet').first()).toBeVisible()
+    await buy.click()
+    await expect(live(note)).toHaveText('Not enough Cash to buy Bun Tray.')
+    await page.getByLabel('Amount').fill('1e6')
+    await page.getByRole('button', { name: 'Grant', exact: true }).click()
+    await expect(page.getByRole('status')).toHaveText('Granted 1e6 Cash.')
+    const before = await probe(page)
+    await buy.click()
+    await expect(live(note)).toHaveText('Bought Bun Tray. Now level 1.')
+    await expect(page.locator('.items')).toContainText(/Bun Tray\s*Level 1, costs £/)
+    expect((await probe(page)).cash).toBeLessThan(before.cash)
+  })
+})
+
+test.describe('a rival event (AC 4)', () => {
+  test('shows its name, effect, time left and counter progress, announces its start and end politely', async ({
+    page,
+  }) => {
+    const event = await startEvent(page)
+    await expect(event).toContainText(/(Your|Rival) income x\d/)
+    await expect(event).toContainText(/\d+ seconds? left/)
+    await expect(event).toContainText(/Counter: \d+%/)
+    const bar = event.getByRole('progressbar', { name: 'Counter progress' })
+    await expect(bar).toBeVisible()
+    await expect(bar).toHaveAttribute('max', '100')
+    await expect(live(event)).toContainText('has started')
+    const { activeEvent, time } = await probe(page)
+    await skip(page, Math.ceil(activeEvent!.endsAt - time) + 1)
+    await expect(bar).toHaveCount(0)
+    await expect(live(event)).toContainText(/has ended\.$/)
+  })
+
+  test('a click moves the counter, and a countered event is announced as countered', async ({ page }) => {
+    const event = await startEvent(page)
+    const click = page.getByRole('button', { name: 'Click Grill Master' })
+    // The counter fills from counted clicks: keep clicking, a few at a time so the cap lets them count, until it is done.
+    await expect
+      .poll(
+        async () => {
+          await click.click()
+          return (await probe(page)).activeEvent
+        },
+        { timeout: 60_000, intervals: [80] },
+      )
+      .toBeNull()
+    await expect(live(event)).toContainText(/was countered\.$/)
+  })
+})
+
+test.describe('a won location (AC 3)', () => {
+  test('shows Move on only after the win, and nothing advances until it is pressed', async ({ page }) => {
+    await open(page)
+    expect(await page.getByRole('button', { name: /^Move on/ }).count()).toBe(0)
+    for (const item of ['Bun Tray', 'Condiment Station', 'Second Griddle', 'Tea Urn']) await setLevel(page, item, 3000)
+    await expect.poll(async () => (await probe(page)).win, POLL).toBe(true)
+    const moveOn = page.getByRole('button', { name: /^Move on/ })
+    await expect(moveOn).toBeVisible()
+    await skip(page, 60)
+    expect((await probe(page)).location).toBe(0)
+    await moveOn.click()
+    expect((await probe(page)).location).toBe(1)
+    const status = page.getByRole('region', { name: 'Location status' })
+    await expect(live(status)).toContainText('You have moved on to Duck Pond Fair')
+    await expect(status).toBeFocused()
+    await expect(moveOn).toHaveCount(0)
+  })
+})
+
+// A customer's type is the game's draw: visit until the type arrives, dismissing the other.
+const visitUntil = async (page: Page, type: 'Food critic' | 'Bulk order') => {
+  const region = page.getByRole('region', { name: 'Customer' })
+  for (let attempt = 0; attempt < 14; attempt++) {
+    await expect.poll(async () => (await probe(page)).nextCustomerAt, POLL).not.toBeNull()
+    const { time, nextCustomerAt } = await probe(page)
+    await skip(page, Math.ceil(nextCustomerAt! - time) + 1)
+    const customer = region.getByRole('button').first()
+    await expect(customer).toHaveText(/^(Food critic|Bulk order)$/, POLL)
+    if ((await customer.textContent()) === type) return region
+    await region.getByRole('button', { name: /^Dismiss / }).click()
+  }
+  throw new Error(`no ${type} arrived in 14 visits`)
+}
+
+test.describe('customers and the boost (AC 5, 6)', () => {
+  test('the customer component is part of the play screen, between the stand and the equipment', async ({ page }) => {
+    await open(page)
+    await setLevel(page, 'Bun Tray', 10)
+    await expect.poll(async () => (await probe(page)).nextCustomerAt, POLL).not.toBeNull()
+    const { time, nextCustomerAt } = await probe(page)
+    await skip(page, Math.ceil(nextCustomerAt! - time) + 1)
+    const region = page.getByRole('region', { name: 'Customer' })
+    await expect(region.getByRole('button').first()).toHaveText(/^(Food critic|Bulk order)$/, POLL)
+    const order = await page.evaluate(() => {
+      const at = (selector: string) => document.querySelector(selector)
+      const stand = at('[data-art-slot="stand-1"]')!
+      const customer = at('section[aria-label="Customer"]')!
+      const items = at('.items')!
+      const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
+      return { standFirst: before(stand, customer), itemsLast: before(customer, items), inPlay: !!customer.closest('.play-screen') }
+    })
+    expect(order).toEqual({ standFirst: true, itemsLast: true, inPlay: true })
+  })
+
+  test('a Food critic boost shows its multiplier and time left, counts down, and its end is announced politely', async ({
+    page,
+  }) => {
+    await open(page)
+    await setLevel(page, 'Bun Tray', 10)
+    const region = await visitUntil(page, 'Food critic')
+    await region.getByRole('button', { name: 'Food critic' }).focus()
+    await page.keyboard.press('Tab')
+    await region.getByRole('button', { name: 'Take the free reward' }).click()
+    const boost = page.getByRole('region', { name: 'Food critic boost' })
+    await expect(boost).toContainText(/Food critic boost: income x2, \d+ seconds left/)
+    const first = Number(/(\d+) seconds left/.exec((await boost.textContent()) ?? '')![1])
+    expect(first).toBeLessThanOrEqual(30)
+    await skip(page, 10)
+    const later = Number(/(\d+) seconds? left/.exec((await boost.textContent()) ?? '')![1])
+    expect(later).toBeLessThanOrEqual(first - 9)
+    await skip(page, 30)
+    await expect(boost).not.toContainText('income x2')
+    await expect(live(boost)).toHaveText('The Food critic boost has ended.')
+  })
+
+  test('a Bulk order serve states the Cash paid, not only the seconds of income', async ({ page }) => {
+    await open(page)
+    await setLevel(page, 'Bun Tray', 10)
+    const region = await visitUntil(page, 'Bulk order')
+    const before = await probe(page)
+    await region.getByRole('button', { name: 'Bulk order' }).focus()
+    await page.keyboard.press('Tab')
+    await region.getByRole('button', { name: 'Take the free reward' }).click()
+    await expect(live(region)).toHaveText(/^Bulk order served: £[\d.,]+[A-Za-z ]* Cash added, worth 60 seconds of your income\.$/)
+    expect((await probe(page)).cash).toBeGreaterThan(before.cash)
+  })
+})
+
+test.describe('accessibility (axe; WCAG 1.4.1, 1.4.3, 1.4.6, 4.1.3)', () => {
+  test('axe reports no violations on the play screen with an event and a customer showing', async ({ page }) => {
+    await startEvent(page)
+    const { time, nextCustomerAt } = await probe(page)
+    if (nextCustomerAt !== null) await skip(page, Math.max(1, Math.ceil(nextCustomerAt - time) + 1))
+    const results = await new AxeBuilder({ page })
+      .include('.play-screen')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      // 1.4.6: the adopted AAA contrast criterion.
+      .withRules(['color-contrast-enhanced'])
+      .analyze()
+    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  })
+})

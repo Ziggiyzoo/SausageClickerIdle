@@ -115,3 +115,64 @@ describe('the boot failure screen', () => {
       expect(names).not.toContain(part)
   })
 })
+
+// Story 10.2 (deferred entry, 10.1 review finding 17): after a halt the page must not offer controls that dispatch to a dead
+// runtime, and the player needs a way out.
+describe('a halted game', () => {
+  it('offers a Reload button in the stopped alert when the page can reload', () => {
+    const onReload = vi.fn()
+    const tree = expand(h(Problems, { ...base, stopped: true, onReload }))
+    const buttons = all(tree).filter((t) => t.type === 'button')
+    expect(buttons.map((b) => text(b.children))).toEqual(['Reload'])
+    ;(buttons[0]!.props.onClick as () => void)()
+    expect(onReload).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the Reload button outside the alert text, so the alert is only the error message', () => {
+    const tree = expand(h(Problems, { ...base, stopped: true, onReload: () => {} }))
+    const alert = alerts(tree)[0]!
+    expect(all(alert.children).filter((t) => t.type === 'button')).toHaveLength(0)
+  })
+
+  const namesIn = (props: Parameters<typeof App>[0]) => {
+    const names: string[] = []
+    const walk = (node: ComponentChildren): void => {
+      if (Array.isArray(node)) return node.forEach(walk)
+      if (node === null || typeof node !== 'object') return
+      const v = node as VNode<{ children?: ComponentChildren }>
+      if (typeof v.type === 'function') names.push(v.type.name)
+      walk(v.props.children)
+    }
+    walk(App(props))
+    return names
+  }
+
+  it('hides the shell, the customer, the offers, the mini-game and the import while it is stopped', () => {
+    const never = {} as never
+    const names = namesIn({
+      game: never,
+      customer: never,
+      offlineOffers: never,
+      miniGame: never,
+      transfer: never,
+      problems: { ...base, stopped: true },
+    })
+    expect(names).toContain('Problems')
+    for (const part of ['Shell', 'Customer', 'OfflineOffers', 'MiniGameHost', 'ImportSave', 'Provider'])
+      expect(names, part).not.toContain(part)
+  })
+
+  it('still shows the diagnostics and the settings, which the stopped message points at', () => {
+    const never = {} as never
+    const names = namesIn({ game: never, settings: never, diagnostics: never, problems: { ...base, stopped: true } })
+    expect(names).toContain('Diagnostics')
+    expect(names).toContain('SettingsPanel')
+  })
+
+  it('shows the shell when the game is running, and the customer inside it, not beside it', () => {
+    const never = {} as never
+    const names = namesIn({ game: never, customer: never, problems: { ...base } })
+    expect(names).toContain('Shell')
+    expect(names).not.toContain('Customer')
+  })
+})

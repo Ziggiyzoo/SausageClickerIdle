@@ -1,6 +1,6 @@
 // Story 10.1: what a running game does when it fails, with fakes (main.ts cannot be imported under vitest).
 import { describe, expect, it, vi } from 'vitest'
-import { mountOrStop, routeFailures } from './game-failure.ts'
+import { mountOrStop, routeFailures, routeShellError } from './game-failure.ts'
 
 const setup = () => {
   const failures: ((error: unknown) => void)[] = []
@@ -96,5 +96,33 @@ describe('mountOrStop', () => {
     ).toThrow(boom)
     expect(ready.runtime.stop).toHaveBeenCalledTimes(1)
     expect(problems.halted).toHaveBeenCalledWith(boom)
+  })
+})
+
+// Story 10.2: a selector or component that throws during a store-driven re-render is caught by the shell's boundary.
+describe('routeShellError', () => {
+  it('stops the game at once and tells the player after the draw that failed has finished', () => {
+    const stop = vi.fn()
+    const problems = { halted: vi.fn() }
+    const later: (() => void)[] = []
+    const route = routeShellError({ stop, problems, defer: (fn) => void later.push(fn) })
+    const boom = new Error('selector failed')
+    route(boom)
+    expect(stop).toHaveBeenCalledTimes(1)
+    expect(problems.halted).not.toHaveBeenCalled()
+    later.forEach((fn) => fn())
+    expect(problems.halted).toHaveBeenCalledWith(boom)
+  })
+
+  it('still tells the player when stopping the game throws', () => {
+    const stop = vi.fn(() => {
+      throw new Error('timer gone')
+    })
+    const problems = { halted: vi.fn() }
+    const later: (() => void)[] = []
+    const route = routeShellError({ stop, problems, defer: (fn) => void later.push(fn) })
+    expect(() => route(new Error('x'))).toThrow('timer gone')
+    later.forEach((fn) => fn())
+    expect(problems.halted).toHaveBeenCalledTimes(1)
   })
 })
