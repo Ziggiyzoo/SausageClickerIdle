@@ -5,7 +5,7 @@ import { PROFILES } from './profiles.ts'
 import { core, outsideNominal, reportOf, runOf } from './region-1.testing.ts'
 import type { Report } from './report.ts'
 
-vi.setConfig({ testTimeout: 240_000 })
+vi.setConfig({ testTimeout: 60_000 })
 
 // Story 10.9, the Phase 1 exit (H-1, D35): the run CI makes (`idle,active,baseline,activeHeld`, seeds 1 to 5) read as a
 // `--phase-exit` run, on the shipped config. CI leaves `--phase-exit` off, so no other test asks a shipped run for its
@@ -15,8 +15,10 @@ const PROFILE_NAMES = ['idle', 'active', 'baseline', 'activeHeld']
 
 const exitReport = (profile: string, seed: number): Report => {
   const result = runOf(core, profile, seed)
-  // A paired run carries its partner's move-on stage, as the CLI builds it (`pairedWith`).
+  // A faulted or early-stopped run would still yield a report, so the run itself is asserted clean.
+  expect(result.fault, `${profile} seed ${seed} fault`).toBeNull()
   const partner = PROFILES[profile]!.pairedWith
+  if (partner !== undefined) expect(runOf(core, partner, seed).fault, `${partner} seed ${seed} fault`).toBeNull()
   const run = partner === undefined ? result : withMoveOn(result, runOf(core, partner, seed))
   return reportOf(profile, seed, run, true)
 }
@@ -43,9 +45,14 @@ describe('the Phase 1 exit run on the shipped config (seeds 1 to 5, as CI runs t
 
   it('has produced every stage marked requiredAtPhase1Exit that the profile is asked for (H-1)', () => {
     const required = stageDefs.filter((d) => d.requiredAtPhase1Exit)
-    expect(required.map((d) => d.kind)).toEqual(
-      expect.arrayContaining(['firstPurchase', 'incomeCurve', 'location', 'region', 'dividend', 'moveOn']),
-    )
+    expect(required.map((d) => d.kind).sort()).toEqual([
+      'dividend',
+      'firstPurchase',
+      'incomeCurve',
+      'location',
+      'moveOn',
+      'region',
+    ])
     for (const { profile, seed, report } of reports()) {
       const group = profileGroups[profile]
       expect(group, `${profile} has a target group`).toBeDefined()
@@ -56,10 +63,10 @@ describe('the Phase 1 exit run on the shipped config (seeds 1 to 5, as CI runs t
           `${profile} seed ${seed} stage ${d.kind}`,
         ).toBe('reached')
     }
-    // The held profile is the one that is asked for the move-on stage, so the check above is not vacuous for it.
-    expect(stageDefs.filter((d) => d.requiredAtPhase1Exit && d.groups?.includes('held')).map((d) => d.kind)).toEqual([
-      'moveOn',
-    ])
+    expect(
+      stageDefs.filter((d) => d.requiredAtPhase1Exit && d.groups?.includes('held')).map((d) => d.kind),
+      'only the held group is asked for moveOn',
+    ).toEqual(['moveOn'])
   })
 
   it('passes every target on its nominal bound, with no pass (tolerance), and only milestone-1000 unmeasured (D35)', () => {
