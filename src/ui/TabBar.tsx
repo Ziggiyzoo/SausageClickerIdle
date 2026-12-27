@@ -11,11 +11,14 @@ export function TabBar({ panels }: { readonly panels: Readonly<Record<TabId, Com
   const onKeyDown = (event: KeyboardEvent) => {
     // Alt+Left is the browser's Back, and Ctrl or Meta with arrows are shortcuts of the page and the system.
     if (event.altKey || event.ctrlKey || event.metaKey) return
-    const next = nextTab(selected, event.key, TABS.length)
+    // Moves from the tab that has focus: a click that does not focus a button (Safari, Firefox on macOS) leaves focus
+    // on another tab than the selected one.
+    const tabs = (event.currentTarget as HTMLElement | null)?.parentElement?.children
+    const from = tabs === undefined ? selected : Array.prototype.indexOf.call(tabs, event.currentTarget)
+    const next = nextTab(from < 0 ? selected : from, event.key, TABS.length)
     if (next === null) return
     event.preventDefault()
     setSelected(next)
-    const tabs = (event.currentTarget as HTMLElement | null)?.parentElement?.children
     ;(tabs?.[next] as HTMLElement | undefined)?.focus?.()
   }
   const current = TABS[selected]!

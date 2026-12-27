@@ -9,6 +9,8 @@ export type FakeEvent = {
   type: string
   key?: string
   altKey?: boolean
+  ctrlKey?: boolean
+  metaKey?: boolean
   target: FakeNode
   currentTarget: FakeNode
   preventDefault: () => void
@@ -40,6 +42,12 @@ export class FakeNode {
   get nextSibling(): FakeNode | null {
     const siblings = this.parentNode?.childNodes
     return siblings === undefined ? null : (siblings[siblings.indexOf(this) + 1] ?? null)
+  }
+  get parentElement(): FakeNode | null {
+    return this.parentNode
+  }
+  get children(): FakeNode[] {
+    return this.childNodes.filter((c) => c.nodeType === 1)
   }
   get className(): string {
     return this.attrs['class'] ?? ''
@@ -136,7 +144,7 @@ export const withAttr = (root: FakeNode, name: string, value?: string): FakeNode
   root.descendants().filter((n) => (value === undefined ? n.attr(name) !== undefined : n.attr(name) === value))
 
 // Runs the listeners an element has for an event, as a browser would.
-export const fire = (node: FakeNode, type: string, init: { key?: string; altKey?: boolean } = {}): FakeEvent => {
+export const fire = (node: FakeNode, type: string, init: { key?: string; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {}): FakeEvent => {
   const event: FakeEvent = {
     type,
     ...init,

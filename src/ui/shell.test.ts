@@ -134,6 +134,27 @@ describe('the shell', () => {
     expect(byRole(root, 'tab')[0]!.attr('aria-selected')).toBe('true')
   })
 
+  it('does not move the selection for Ctrl or Meta with an arrow', async () => {
+    const root = mount()
+    await dom!.flush()
+    fire(byRole(root, 'tab')[0]!, 'keydown', { key: 'ArrowRight', ctrlKey: true })
+    fire(byRole(root, 'tab')[0]!, 'keydown', { key: 'ArrowLeft', metaKey: true })
+    await dom!.flush()
+    expect(byRole(root, 'tab').map((t) => t.attr('aria-selected'))).toEqual(['true', 'false', 'false', 'false', 'false'])
+  })
+
+  it('moves from the tab that has focus, not the selected one, after a click that did not move focus', async () => {
+    const root = mount()
+    await dom!.flush()
+    // Safari and Firefox on macOS do not focus a button on click: focus stays on the first tab.
+    fire(byRole(root, 'tab')[2]!, 'click')
+    await dom!.flush()
+    expect(byRole(root, 'tab')[2]!.attr('aria-selected')).toBe('true')
+    fire(byRole(root, 'tab')[0]!, 'keydown', { key: 'ArrowRight' })
+    await dom!.flush()
+    expect(byRole(root, 'tab').map((t) => t.attr('aria-selected'))).toEqual(['false', 'true', 'false', 'false', 'false'])
+  })
+
   it('controls a panel that is in the page: only the selected tab names one', () => {
     const root = mount()
     const controls = byRole(root, 'tab').map((t) => t.attr('aria-controls'))
