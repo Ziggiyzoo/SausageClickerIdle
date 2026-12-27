@@ -12,7 +12,7 @@ export type PlayControllerDeps = {
   // The core's own result, so a click the cap ignored and a buy the Cash did not cover can be told apart.
   readonly dispatch: (action: Action) => ApplyResult
   readonly buyAction: (item: string) => Action
-  // The `B` key: the next buy amount, or null when bulk-buy is locked and nothing changed.
+  // Null when bulk-buy is locked and nothing changed.
   readonly cycleBuyAmount: () => BuyAmount | null
   readonly config: Pick<GameConfig, 'items' | 'events' | 'regions' | 'franchise'>
   readonly format: (value: Big) => string
@@ -139,13 +139,16 @@ export const createPlayController = ({
       onBuy: buy,
       onBuyNth: (index) => {
         const row = equipmentRows(config, store.getSnapshot().state.region)[index]
-        if (row !== undefined) buy(row.id)
+        if (row === undefined) return false
+        buy(row.id)
+        return true
       },
       onCycleBuyAmount: () => {
         const amount = cycleBuyAmount()
-        if (amount === null) return
+        if (amount === null) return false
         actionNote = `Buy amount: ${amount === 'max' ? 'Max' : `x${amount}`}.`
         redraw()
+        return true
       },
       onBuyDividend: (region, location) => {
         const name = place(region, location)?.name ?? 'location'

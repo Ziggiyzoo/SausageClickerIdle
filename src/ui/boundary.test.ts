@@ -105,7 +105,13 @@ describe('the boundary in App', () => {
         },
       },
     } as typeof core
-    const view = { store, core: failing, config, format: () => '' } as unknown as GameView
+    const view = {
+      store,
+      core: failing,
+      config,
+      format: () => '',
+      keyboardShortcuts: () => true,
+    } as unknown as GameView
     const onShellError = vi.fn()
     dom.draw(h(App, { game: view, play: NO_PLAY, onShellError }))
     await dom.flush()

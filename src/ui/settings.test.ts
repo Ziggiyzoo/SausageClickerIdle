@@ -158,6 +158,13 @@ describe('SettingsPanel (AC 1)', () => {
     expect(words).not.toMatch(/buy amount/i)
   })
 
+  it('says the equipment keys work on the play screen but not the tabs, and the game keys only in the game itself', () => {
+    const words = text(panel())
+    expect(words).toMatch(/1 to 9 buy equipment.*play screen except the tab bar and its panels/i)
+    expect(words).toMatch(/mini-game.*only while the game's own play area has focus/i)
+    expect(words).not.toMatch(/click button, the customer/i)
+  })
+
   it('names the B key beside the Buy amount control once bulk-buy is unlocked, and ties it to the control (Story 10.4)', () => {
     const tree = panel({ bulkBuyUnlocked: true })
     expect(text(tree)).toMatch(/\bB\b.*next amount/)

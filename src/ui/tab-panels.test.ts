@@ -61,7 +61,13 @@ const mount = (patch: Partial<GameState> = {}, play: Partial<PlayProps> = {}, of
     { state, derived: core.derive(state, core.context()) },
     () => undefined,
   )
-  const view: GameView = { store, core, config, format: (value) => format(value, { numberFormat: 'named' }) }
+  const view: GameView = {
+    store,
+    core,
+    config,
+    format: (value) => format(value, { numberFormat: 'named' }),
+    keyboardShortcuts: () => true,
+  }
   const tree = (next: Partial<PlayProps>, extra?: ComponentChildren) =>
     h(
       GameContext.Provider,

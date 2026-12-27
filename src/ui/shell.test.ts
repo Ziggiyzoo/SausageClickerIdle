@@ -21,7 +21,13 @@ const mount = (patch: Partial<GameState> = {}) => {
   dom = installFakeDom()
   const state = { ...core.initialState(1), ...patch }
   const { store } = createSnapshotStore({ state, derived: core.derive(state, core.context()) }, () => undefined)
-  const view: GameView = { store, core, config, format: (value) => format(value, { numberFormat: 'named' }) }
+  const view: GameView = {
+    store,
+    core,
+    config,
+    format: (value) => format(value, { numberFormat: 'named' }),
+    keyboardShortcuts: () => true,
+  }
   dom.draw(h(GameContext.Provider, { value: view }, h(Shell, { play: NO_PLAY })))
   return dom.root
 }

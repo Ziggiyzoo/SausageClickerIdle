@@ -144,7 +144,7 @@ export function SettingsPanel({
       <Switch
         id="setting-keyboard-shortcuts"
         label="Keyboard shortcuts"
-        hint="Keys 1 to 9 buy equipment, and letter and digit keys play a mini-game. They work only while the play area has focus, which is the click button, the customer and the equipment but not the tabs. Space, Enter and Tab always work."
+        hint="Keys 1 to 9 buy equipment. They work only while the play area has focus, which is the play screen except the tab bar and its panels. Letter and digit keys also play a mini-game, but only while the game's own play area has focus. Space, Enter and Tab always work."
         checked={settings.keyboardShortcuts}
         onChange={onKeyboardShortcuts}
       />

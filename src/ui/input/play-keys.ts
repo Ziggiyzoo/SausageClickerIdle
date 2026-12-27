@@ -19,13 +19,12 @@ const isField = (target: EventTarget | null): boolean => {
   )
 }
 
-// The keydown handler of the play area, so a shortcut can only come from a key pressed with focus inside it (WCAG 2.1.4).
-// An event that something nearer already handled, such as a mini-game's play area, is left alone.
+// Trap: a mini-game's play area marks the keys it plays with preventDefault, and a `defaultPrevented` event must never also buy.
+// Only a key that did something is marked handled, so a digit with no row or B while locked is not swallowed.
 export const handlePlayKey = (event: KeyEventLike, shortcuts: boolean, play: PlayProps): void => {
   if (event.defaultPrevented || event.isComposing === true || isField(event.target)) return
   const command = commandForKey(event, { shortcuts })
   if (command === null || command.kind === 'activate') return
-  event.preventDefault()
-  if (command.kind === 'buy') play.onBuyNth(command.index)
-  else play.onCycleBuyAmount()
+  const acted = command.kind === 'buy' ? play.onBuyNth(command.index) : play.onCycleBuyAmount()
+  if (acted) event.preventDefault()
 }

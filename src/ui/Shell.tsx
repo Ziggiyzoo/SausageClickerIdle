@@ -34,11 +34,9 @@ export function Shell({ play, customer, offlineOffers, settingsTab }: ShellProps
     achievements: <AchievementsTab />,
     settings: settingsTab ?? null,
   }
-  const { keyboardShortcuts } = useGameView()
-  const shortcuts = () => keyboardShortcuts?.() ?? true
+  const { keyboardShortcuts: shortcuts } = useGameView()
   return (
     <div class="play-screen">
-      {/* The play area is everything but the tabs: a digit typed in a tab's panel or a field is not a purchase. */}
       <div class="play-area" onKeyDown={(event) => handlePlayKey(event, shortcuts(), play)}>
         <ShareBar />
         <PlayStatus />

@@ -172,9 +172,7 @@ describe('keyboard shortcuts (Story 10.4, AC 1, 5)', () => {
 
   it("buys the nth row of the Equipment list: Grill Master first, then the region's items in order", () => {
     const { props, dispatched } = setup({}, ['ok'])
-    props().onBuyNth(0)
-    props().onBuyNth(1)
-    props().onBuyNth(items.length)
+    expect([props().onBuyNth(0), props().onBuyNth(1), props().onBuyNth(items.length)]).toEqual([true, true, true])
     expect(dispatched).toEqual([
       { type: 'buy', item: GRILL_MASTER_ID, amount: 1 },
       { type: 'buy', item: items[0], amount: 1 },
@@ -190,7 +188,7 @@ describe('keyboard shortcuts (Story 10.4, AC 1, 5)', () => {
 
   it('does nothing and says nothing for a row that is not there, or a bad index', () => {
     const { props, dispatch, redraw } = setup({}, ['ok'])
-    for (const index of [items.length + 1, 8, -1, 1.5, Number.NaN]) props().onBuyNth(index)
+    for (const index of [items.length + 1, 8, -1, 1.5, Number.NaN]) expect(props().onBuyNth(index)).toBe(false)
     expect(dispatch).not.toHaveBeenCalled()
     expect(redraw).not.toHaveBeenCalled()
     expect(props().actionNote).toBe('')
@@ -198,7 +196,7 @@ describe('keyboard shortcuts (Story 10.4, AC 1, 5)', () => {
 
   it('says the same as the Buy button does, for a refusal and for a buy', () => {
     const refused = setup({}, ['insufficient'])
-    refused.props().onBuyNth(1)
+    expect(refused.props().onBuyNth(1)).toBe(true)
     expect(refused.props().actionNote).toBe(`Not enough Cash to buy ${bunName}.`)
     const bought = setup({}, ['ok'])
     bought.dispatch.mockImplementation((action: Action) => {
@@ -222,7 +220,7 @@ describe('keyboard shortcuts (Story 10.4, AC 1, 5)', () => {
     const { props, redraw, dispatch } = setup({}, ['ok'], () => amounts.shift()!)
     const said: string[] = []
     for (let i = 0; i < 4; i++) {
-      props().onCycleBuyAmount()
+      expect(props().onCycleBuyAmount()).toBe(true)
       said.push(props().actionNote)
     }
     expect(said).toEqual(['Buy amount: x10.', 'Buy amount: x100.', 'Buy amount: Max.', 'Buy amount: x1.'])
@@ -232,7 +230,7 @@ describe('keyboard shortcuts (Story 10.4, AC 1, 5)', () => {
 
   it('does nothing when the buy amount is not unlocked', () => {
     const { props, redraw, dispatch } = setup({}, ['ok'], () => null)
-    props().onCycleBuyAmount()
+    expect(props().onCycleBuyAmount()).toBe(false)
     expect(redraw).not.toHaveBeenCalled()
     expect(dispatch).not.toHaveBeenCalled()
     expect(props().actionNote).toBe('')

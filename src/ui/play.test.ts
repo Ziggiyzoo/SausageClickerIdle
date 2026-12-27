@@ -43,6 +43,7 @@ const mount = (
     config,
     format: (value) => format(value, { numberFormat: 'named' }),
     buyAmount: () => options.amount ?? 1,
+    keyboardShortcuts: () => true,
   }
   const tree = (nextPlay: Partial<PlayProps>) =>
     h(
