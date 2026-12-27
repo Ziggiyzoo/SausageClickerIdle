@@ -69,16 +69,18 @@ export function App({
       {bootFailed === undefined ? null : <BootFailed {...bootFailed} />}
       {failure !== undefined ? (
         <LoadFailed {...failure} />
-      ) : game !== undefined ? (
+      ) : game !== undefined && bootFailed === undefined ? (
         <GameContext.Provider value={game}>
           <Shell />
         </GameContext.Provider>
       ) : bootFailed === undefined ? (
         <p>The shop is being built.</p>
       ) : null}
-      {customer === undefined ? null : <Customer {...customer} />}
-      {offlineOffers === undefined ? null : <OfflineOffers {...offlineOffers} />}
-      {miniGame === undefined ? null : <MiniGameHost {...miniGame} reducedMotion={reducedMotion === true} />}
+      {customer === undefined || bootFailed !== undefined ? null : <Customer {...customer} />}
+      {offlineOffers === undefined || bootFailed !== undefined ? null : <OfflineOffers {...offlineOffers} />}
+      {miniGame === undefined || bootFailed !== undefined ? null : (
+        <MiniGameHost {...miniGame} reducedMotion={reducedMotion === true} />
+      )}
       {problems === undefined || bootFailed !== undefined ? null : <Problems {...problems} />}
       {settings === undefined ? null : <SettingsPanel {...settings} />}
       {transfer === undefined ? null : (

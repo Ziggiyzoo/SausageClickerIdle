@@ -20,9 +20,14 @@ describe('the boot failure screen', () => {
     const boom = new Error('storage blocked')
     showBootFailure(boom)
     expect(record).toHaveBeenCalledWith(boom)
-    expect(record.mock.invocationCallOrder[0]).toBeLessThan(builds.length === 0 ? 0 : Infinity)
     expect(builds.at(-1)!.bootFailed).toBeDefined()
     expect(builds.at(-1)!.diagnostics).toBe(diagnostics)
+  })
+
+  it('makes the screen the current one before it records the error, so recording redraws this screen', () => {
+    const { setRedraw, record, showBootFailure } = setup()
+    showBootFailure(new Error('x'))
+    expect(setRedraw.mock.invocationCallOrder[0]!).toBeLessThan(record.mock.invocationCallOrder[0]!)
   })
 
   it('reloads the page from its action', () => {

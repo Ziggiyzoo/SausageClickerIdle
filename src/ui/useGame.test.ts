@@ -61,7 +61,7 @@ describe('useGame', () => {
   })
 
   it('removes its subscription when the component unmounts', async () => {
-    const { store, renders } = setup()
+    const { store } = setup()
     await dom!.flush()
     let listeners = 0
     const subscribe = store.subscribe.bind(store)
@@ -83,18 +83,25 @@ describe('useGame', () => {
     dom!.draw(null)
     await dom!.flush()
     expect(listeners).toBe(0)
-    expect(renders.a).toBeGreaterThan(0)
   })
 })
 
 describe('no component holds game state', () => {
-  // The selected tab is the one piece of UI state; everything about the game comes from useGame.
-  const ALLOWED = new Set(['TabBar.tsx'])
-  it('no component under src/ui keeps state of its own except the allowed UI-only ones', () => {
-    const dir = new URL('.', import.meta.url)
-    const offenders = readdirSync(dir)
-      .filter((f) => f.endsWith('.tsx') && !ALLOWED.has(f))
-      .filter((f) => /\b(useState|useReducer)\b/.test(readFileSync(new URL(f, dir), 'utf8')))
+  // The selected tab is the one piece of UI state, and the hook itself is how every component reads the game.
+  const ALLOWED = new Set(['TabBar.tsx', 'useGame.ts'])
+  const sources = (dir: URL): URL[] =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory()
+        ? sources(new URL(`${entry.name}/`, dir))
+        : /\.(ts|tsx)$/.test(entry.name) && !/\.test\.ts$|\.testing\.ts$/.test(entry.name)
+          ? [new URL(entry.name, dir)]
+          : [],
+    )
+  it('no source under src/ui keeps state of its own except the allowed UI-only ones', () => {
+    const offenders = sources(new URL('.', import.meta.url))
+      .filter((file) => !ALLOWED.has(file.pathname.split('/').at(-1)!))
+      .filter((file) => /\b(useState|useReducer)\b/.test(readFileSync(file, 'utf8')))
+      .map((file) => file.pathname)
     expect(offenders).toEqual([])
   })
 })

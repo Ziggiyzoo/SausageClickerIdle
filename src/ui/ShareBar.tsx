@@ -7,7 +7,7 @@ export function ShareBar() {
   const { core } = useGameView()
   const percent = useGame((s) => {
     const share = core.rival.share(s.state, core.context())
-    return Number.isFinite(share) ? Math.round(share * 1000) / 10 : 0
+    return Number.isFinite(share) ? Math.min(100, Math.max(0, Math.round(share * 1000) / 10)) : 0
   })
   return (
     <div class="share-bar">

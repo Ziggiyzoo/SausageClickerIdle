@@ -81,9 +81,15 @@ export const createShowFailure =
                 game = result.startNewGame()
                 mount(game)
               } catch (error) {
-                game?.autosave.stop()
-                game?.runtime.stop()
-                showBootFailure(error)
+                try {
+                  game?.autosave.stop()
+                } finally {
+                  try {
+                    game?.runtime.stop()
+                  } finally {
+                    showBootFailure(error)
+                  }
+                }
               }
             })
           },

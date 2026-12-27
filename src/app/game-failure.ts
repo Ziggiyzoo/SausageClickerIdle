@@ -1,0 +1,28 @@
+import type { Autosave, Runtime } from '../runtime/index.ts'
+import type { createProblems } from './problems.ts'
+
+// What a running game does when it fails (Story 10.1). A core failure halts the runtime: the autosave stops, so nothing
+// more is written, and the player is told the game has stopped. The returned function does the same stop for a draw that
+// throws, so the state that broke the render is not saved over the last good game. The runtime is stopped even if the
+// autosave's stop throws.
+export const routeFailures = ({
+  runtime,
+  autosave,
+  problems,
+}: {
+  readonly runtime: Pick<Runtime, 'onFailure' | 'stop'>
+  readonly autosave: Pick<Autosave, 'stop'>
+  readonly problems: Pick<ReturnType<typeof createProblems>, 'halted'>
+}): (() => void) => {
+  runtime.onFailure((error) => {
+    autosave.stop()
+    problems.halted(error)
+  })
+  return () => {
+    try {
+      autosave.stop()
+    } finally {
+      runtime.stop()
+    }
+  }
+}

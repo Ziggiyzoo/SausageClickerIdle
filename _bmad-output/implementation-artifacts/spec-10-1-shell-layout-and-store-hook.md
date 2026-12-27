@@ -3,7 +3,7 @@ title: 'Story 10.1: Shell, layout and store hook'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '7434afd3fa2a47733cb6fc703953d31186ef8aff'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -55,7 +55,7 @@ context:
 **Execution:**
 - [ ] `src/ui/fake-dom.testing.ts` -- a small fake DOM so Preact components run in the node test environment -- no new dependency
 - [ ] `src/ui/useGame.test.ts`, `src/data/artSlots.test.ts`, `src/ui/shell.test.ts`, `src/ui/tabs.test.ts`, `tests/e2e/shell-layout.spec.ts` -- failing acceptance tests first, own commit
-- [ ] `src/ui/useGame.ts` -- `GameContext`, `useGame(selector)`, `useCore()`
+- [ ] `src/ui/useGame.ts` -- `GameContext`, `useGame(selector)`, `useGameView()`
 - [ ] `src/data/artSlots.ts` -- the fixed slots, with the phase each is filled in
 - [ ] `src/ui/{Shell,ShareBar,Stage,ItemList,TabBar,ArtCard}.tsx`, `src/ui/tabs.ts`, `src/ui/App.tsx`, `src/ui/app.css` -- the shell
 - [ ] `src/runtime/*` -- `onFailure`; `src/app/render-guard.ts` `onBroken`; `src/app/main.ts` -- stop runtime and autosave on a render failure or a halt, show the stopped alert, show boot failure, dispose the previous controllers

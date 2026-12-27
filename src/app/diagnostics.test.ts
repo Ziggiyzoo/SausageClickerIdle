@@ -204,4 +204,11 @@ describe('diagnostics without a save', () => {
     expect(parsed).not.toHaveProperty('highWater')
     expect(text).not.toMatch(/SC1:/)
   })
+
+  it('says through its controller that the text holds no save, and a controller with a save does not', () => {
+    const bare = createBareDiagnostics({ gameVersion: '0.1.0', userAgent: AGENT, errors: () => [] })
+    const deps = { diagnostics: bare, copy: vi.fn(), redraw: vi.fn() }
+    expect(createDiagnosticsController({ ...deps, includesSave: false }).props().includesSave).toBe(false)
+    expect(createDiagnosticsController(deps).props()).not.toHaveProperty('includesSave')
+  })
 })

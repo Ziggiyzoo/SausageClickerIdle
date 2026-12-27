@@ -121,4 +121,12 @@ describe('the all-keys-failed screen', () => {
     slot.props.onConfirm()
     expect(commitToFailed).not.toHaveBeenCalled()
   })
+
+  // Story 10.1: without the fourth argument an unexpected fault while checking an import never reaches the diagnostics.
+  it('hands reportError to prepareImport', () => {
+    const { failure, reportError } = setup()
+    const slot = failure().importSlot as unknown as { props: { onCheck(text: string): void } }
+    slot.props.onCheck('text')
+    expect(mocks.prepareImport).toHaveBeenCalledWith(expect.anything(), expect.anything(), 'text', reportError)
+  })
 })

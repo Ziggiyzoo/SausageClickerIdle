@@ -31,9 +31,9 @@ export function ItemList() {
     return item === undefined ? [] : [{ id, name: item.name }]
   })
   return (
-    <section aria-labelledby="equipment-heading" class="items">
+    <section class="items">
       <h2 id="equipment-heading">Equipment</h2>
-      <ul aria-label="Equipment">
+      <ul aria-labelledby="equipment-heading">
         <Row key={GRILL_MASTER_ID} id={GRILL_MASTER_ID} name="Grill Master" />
         {items.map((item) => (
           <Row key={item.id} id={item.id} name={item.name} />

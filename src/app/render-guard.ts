@@ -61,15 +61,16 @@ export const createRenderGuard = ({
       console.error(error)
       broken = true
       problems.record(error)
-      const message = document.createElement('p')
-      message.setAttribute('role', 'alert')
-      message.textContent = 'Something unexpected went wrong. Reload the page to carry on.'
-      mountPoint.replaceChildren(message)
+      // Before the page is replaced: a failure there must not leave the game saving.
       try {
         onBroken?.(error)
       } catch (stopError) {
         console.error(stopError)
       }
+      const message = document.createElement('p')
+      message.setAttribute('role', 'alert')
+      message.textContent = 'Something unexpected went wrong. Reload the page to carry on.'
+      mountPoint.replaceChildren(message)
     } finally {
       drawing = false
     }

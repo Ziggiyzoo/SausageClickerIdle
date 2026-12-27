@@ -43,6 +43,10 @@ export const createProblems = ({ redraw }: { readonly redraw: () => void }) => {
   let unexpected = false
   let saveFailing = false
   let stopped = false
+  const remember = (line: string) => {
+    log.push(line)
+    if (log.length > MAX_LOGGED_ERRORS) log.shift()
+  }
 
   return {
     record: (error: unknown): void => {
@@ -51,10 +55,7 @@ export const createProblems = ({ redraw }: { readonly redraw: () => void }) => {
       if (!(error instanceof SaveWriteError)) unexpected = true
       // The same failure every 30 seconds would push every other message out, and a redraw for it would show nothing new.
       if (log.at(-1) === line && unexpected === wasUnexpected) return
-      if (log.at(-1) !== line) {
-        log.push(line)
-        if (log.length > MAX_LOGGED_ERRORS) log.shift()
-      }
+      if (log.at(-1) !== line) remember(line)
       redraw()
     },
     // The runtime halted after a core failure (Story 10.1). The error is logged like any other, and the message stays until
@@ -62,10 +63,7 @@ export const createProblems = ({ redraw }: { readonly redraw: () => void }) => {
     halted: (error: unknown): void => {
       stopped = true
       const line = describe(error)
-      if (log.at(-1) !== line) {
-        log.push(line)
-        if (log.length > MAX_LOGGED_ERRORS) log.shift()
-      }
+      if (log.at(-1) !== line) remember(line)
       redraw()
     },
     saveResult: (stored: boolean): void => {

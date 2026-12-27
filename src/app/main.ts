@@ -15,6 +15,7 @@ import { format } from '../ui/format/index.ts'
 import type { NumberFormat } from '../ui/format/index.ts'
 import { createMiniGameController } from './minigame-controller.ts'
 import type { FocusTarget } from './minigame-controller.ts'
+import { routeFailures } from './game-failure.ts'
 import { createProblems } from './problems.ts'
 import { createRenderGuard } from './render-guard.ts'
 import { createReportError } from './report-error.ts'
@@ -57,6 +58,9 @@ let characterKeys = () => true
 
 // Set when the first screen is drawn. Until then an error leaves a blank page, so it is shown as a boot failure instead.
 let drawn = false
+// Set when the boot chain starts. From then on its own `catch` reports a failure, so an unrelated early error (an extension,
+// a third-party script) cannot put the boot failure screen over a boot that is going fine.
+let bootStarted = false
 // What a render failure stops, set once a game runs: a draw that throws leaves the plain message, and the runtime and
 // autosave must not go on saving the state that broke it over the last good save.
 let stopGame = () => {}
@@ -116,13 +120,13 @@ const showBootFailure = createShowBootFailure({
 window.addEventListener('error', (event) => {
   if (event.error === null || event.error === undefined) return
   problems.record(event.error)
-  if (!drawn) showBootFailure(event.error)
+  if (!drawn && !bootStarted) showBootFailure(event.error)
 })
 // A rejection with no reason is noise for the same reason.
 window.addEventListener('unhandledrejection', (event) => {
   if (event.reason === null || event.reason === undefined) return
   problems.record(event.reason)
-  if (!drawn) showBootFailure(event.reason)
+  if (!drawn && !bootStarted) showBootFailure(event.reason)
 })
 
 const core = createCore(config, {}, {}, undefined, undefined, () => timeScale())
@@ -265,14 +269,7 @@ function mount(game: BootReady) {
   gameView = { store: runtime, core, config, format: (value) => format(value, { numberFormat: numberFormat() }) }
   // A core failure halts the runtime: the player is told the game has stopped, and no autosave runs. A draw that fails stops
   // both, so the state that broke the render is not saved over the last good game.
-  runtime.onFailure((error) => {
-    autosave.stop()
-    problems.halted(error)
-  })
-  stopGame = () => {
-    autosave.stop()
-    runtime.stop()
-  }
+  stopGame = routeFailures({ runtime, autosave, problems })
 
   // The shell is not wired to everything yet (Epic 10): the restore notice and save export and import show beside it.
   let notice = game.restoredFrom
@@ -394,6 +391,7 @@ const showFailure = createShowFailure({
 // An invalid config is a boot failure, never a silent default (architecture 6.5), and so is any other failure before the
 // first screen: it is shown as the boot failure screen, not a blank page (Story 10.1).
 // Settings first, so the first draw already has the player's reduced-motion choice. A read that fails gives the defaults.
+bootStarted = true
 readSettings(platform.storage)
   .then((initial) => {
     const store = createSettingsStore({
@@ -417,8 +415,19 @@ readSettings(platform.storage)
     })
   })
   .then((result) => {
-    if (result.status === 'ready') mount(result)
-    else showFailure(result)
+    if (result.status === 'ready') {
+      try {
+        mount(result)
+      } catch (error) {
+        // The game is running and saving, but nothing can show it: stop it before the boot failure screen takes its place.
+        try {
+          result.autosave.stop()
+        } finally {
+          result.runtime.stop()
+        }
+        throw error
+      }
+    } else showFailure(result)
   })
   .catch((error: unknown) => {
     reportError(error)

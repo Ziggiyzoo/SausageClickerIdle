@@ -21,7 +21,8 @@ export function Problems({ unexpected, saveFailing, onDismiss, canReport, report
       {stopped === true ? (
         <div role="alert">
           <p>
-            The game has stopped because of an error. Your last save is safe. Reload the page to carry on.
+            The game has stopped because of an error, and nothing more will be saved. Reload the page to carry on from
+            your last save.
             {canReport === false ? '' : ' To report it, press Copy diagnostics below.'}
           </p>
         </div>

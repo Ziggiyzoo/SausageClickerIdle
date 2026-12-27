@@ -9,6 +9,8 @@ import type { TabId } from './tabs.ts'
 export function TabBar({ panels }: { readonly panels: Readonly<Record<TabId, ComponentChildren>> }) {
   const [selected, setSelected] = useState(0)
   const onKeyDown = (event: KeyboardEvent) => {
+    // Alt+Left is the browser's Back, and Ctrl or Meta with arrows are shortcuts of the page and the system.
+    if (event.altKey || event.ctrlKey || event.metaKey) return
     const next = nextTab(selected, event.key, TABS.length)
     if (next === null) return
     event.preventDefault()
@@ -27,7 +29,8 @@ export function TabBar({ panels }: { readonly panels: Readonly<Record<TabId, Com
             role="tab"
             id={`tab-${tab.id}`}
             aria-selected={i === selected ? 'true' : 'false'}
-            aria-controls={`panel-${tab.id}`}
+            // Only the selected tab's panel is in the page, so only it can be controlled.
+            aria-controls={i === selected ? `panel-${tab.id}` : undefined}
             tabIndex={i === selected ? 0 : -1}
             onClick={() => setSelected(i)}
             onKeyDown={onKeyDown}

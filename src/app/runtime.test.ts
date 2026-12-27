@@ -669,7 +669,7 @@ describe('runtime failure route', () => {
   })
 
   it('tells listeners when a bad clock reading halts the runtime, and not for an ordinary stop', () => {
-    const { runtime, platform } = setup()
+    const { runtime } = setup()
     const failure = vi.fn()
     runtime.onFailure(failure)
     runtime.stop()
@@ -680,7 +680,6 @@ describe('runtime failure route', () => {
     vi.spyOn(second.platform.clock, 'monotonicNow').mockReturnValue(Number.NaN)
     expect(() => second.runtime.dispatch({ type: 'click' })).toThrow()
     expect(failure2).toHaveBeenCalledTimes(1)
-    expect(platform).toBeDefined()
   })
 
   it('stops telling a listener that has unsubscribed, and survives a listener that throws', () => {
@@ -693,5 +692,31 @@ describe('runtime failure route', () => {
     expect(() => frame(PUBLISH_MS)).toThrow('step failed')
     expect(gone).not.toHaveBeenCalled()
     expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'listener broke' }))
+  })
+
+  it('tells listeners when pending time never clears, with that error', () => {
+    const { runtime } = setup({ step: (s) => ({ ...s, pending: 1 }) }, { ...earning(), pending: 2 })
+    const failure = vi.fn()
+    runtime.onFailure(failure)
+    expect(() => runtime.dispatch({ type: 'click' })).toThrow(/pending/)
+    expect(failure).toHaveBeenCalledTimes(1)
+    expect((failure.mock.calls[0]![0] as Error).message).toMatch(/pending time did not clear/)
+  })
+
+  it('tells nobody of a failure on a runtime that has already stopped', () => {
+    let fail = false
+    const { runtime, platform } = setup({
+      step: (s, dt, rng) => {
+        if (fail) throw new Error('late')
+        return core.step(s, dt, rng)
+      },
+    })
+    runtime.stop()
+    const failure = vi.fn()
+    runtime.onFailure(failure)
+    fail = true
+    platform.clock.advance(TICK_MS)
+    expect(() => runtime.dispatch({ type: 'click' })).toThrow('late')
+    expect(failure).not.toHaveBeenCalled()
   })
 })
