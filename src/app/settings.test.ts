@@ -31,7 +31,7 @@ const CHOSEN: Settings = {
 const stored = (over: Record<string, unknown> = {}) => JSON.stringify({ version: 2, ...CHOSEN, ...over })
 
 describe('the defaults and the stored text (AC 2)', () => {
-  it('defaults to Named, x1, motion on, sound on, Relaxed off and shortcuts on', () => {
+  it('defaults to Named, x1, motion on, sound on, Standard timing and shortcuts on', () => {
     expect(DEFAULT_SETTINGS).toEqual({
       numberFormat: 'named',
       buyAmount: 1,

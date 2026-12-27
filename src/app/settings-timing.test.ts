@@ -99,6 +99,19 @@ describe('the version 1 to 2 migration (Story 10.6, AC 1, OD9)', () => {
     expect(JSON.parse((await platform.storage.read(SETTINGS_KEY))!).version).toBe(1)
   })
 
+  it('writes a whole version 2 text, with the migrated level, when the first change is to another setting', async () => {
+    const platform = createMemoryPlatform()
+    await platform.storage.write(SETTINGS_KEY, JSON.stringify(V1))
+    const store = createSettingsStore({
+      storage: platform.storage,
+      initial: await readSettings(platform.storage),
+      balance: { RELAXED_TIME_SCALE: 2 },
+      reportError: () => {},
+    })
+    expect(await store.set({ sound: true })).toBe('stored')
+    expect(JSON.parse((await platform.storage.read(SETTINGS_KEY))!)).toEqual({ ...V2, timing: 'relaxed', sound: true })
+  })
+
   it.each([
     ['a garbled relaxedTiming', { ...V1, relaxedTiming: 'yes' }],
     ['a null relaxedTiming', { ...V1, relaxedTiming: null }],
@@ -106,6 +119,7 @@ describe('the version 1 to 2 migration (Story 10.6, AC 1, OD9)', () => {
     ['version 1 with the field missing', { ...V1, relaxedTiming: undefined }],
     ['an unknown timing level', { ...V2, timing: 'sometimes' }],
     ['a numeric timing level', { ...V2, timing: 1 }],
+    ['a null timing level', { ...V2, timing: null }],
     ['version 2 holding relaxedTiming', { ...V2, relaxedTiming: true }],
     ['an unknown version', { ...V2, version: 3 }],
     ['version 0', { ...V2, version: 0 }],
