@@ -680,6 +680,7 @@ describe('runtime failure route', () => {
     vi.spyOn(second.platform.clock, 'monotonicNow').mockReturnValue(Number.NaN)
     expect(() => second.runtime.dispatch({ type: 'click' })).toThrow()
     expect(failure2).toHaveBeenCalledTimes(1)
+    expect((failure2.mock.calls[0]![0] as Error).message).toMatch(/monotonicNow returned NaN/)
   })
 
   it('stops telling a listener that has unsubscribed, and survives a listener that throws', () => {
