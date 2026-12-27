@@ -14,7 +14,7 @@ import { createCustomerController } from './customer-controller.ts'
 import { createOfflineOffersController, offerFigures } from './offline-offers-controller.ts'
 import { createBareDiagnostics, createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
 import { format, formatSpoken } from '../ui/format/index.ts'
-import { focusOrReturn, returnFocus } from '../ui/focus.ts'
+import { focusOrReturn, offerFocusRow, returnFocus } from '../ui/focus.ts'
 import type { NumberFormat } from '../ui/format/index.ts'
 import { createMiniGameController } from './minigame-controller.ts'
 import type { FocusTarget } from './minigame-controller.ts'
@@ -305,14 +305,7 @@ function mount(game: BootReady) {
     redraw: () => redraw(),
     // An offer played from the welcome-back dialog returns to it. The Before you go panel is drawn only while the Upgrades tab is
     // open, so the table falls back to the tab panel and then the offers region.
-    focusRegion: (route, from) =>
-      returnFocus(
-        from === 'dialog'
-          ? 'offerClosedFromDialog'
-          : route === 'beforeYouGo'
-            ? 'beforeYouGoClosed'
-            : 'welcomeOfferClosed',
-      ),
+    focusRegion: (_route, from) => returnFocus(offerFocusRow(from)),
     focusPlay: whenNoDialog('welcomeBackClosed'),
     ...offerFigures(core.config.balance, config.minigames, SAUSAGE_CATCH_ID),
     miniGame,

@@ -1,7 +1,7 @@
 // Story 10.6, AC 4 (WCAG 2.4.3): focus goes back through one helper to the target the focus table names, never to <body>. The
 // real pages are checked by tests/e2e/accessibility.spec.ts, one case per row.
 import { describe, expect, it } from 'vitest'
-import { FOCUS_ROWS, FOCUS_SELECTORS, FOCUS_TABLE, focusIsFree, focusOrReturn, returnFocus } from './focus.ts'
+import { FOCUS_ROWS, FOCUS_SELECTORS, FOCUS_TABLE, focusIsFree, focusOrReturn, offerFocusRow, returnFocus } from './focus.ts'
 import type { FocusTarget } from './focus.ts'
 
 // A page that has only the named targets, and records who took focus.
@@ -35,7 +35,6 @@ describe('the focus table (Story 10.6, AC 4)', () => {
         'problemDismissed',
         'purchaseMaxed',
         'welcomeBackClosed',
-        'welcomeOfferClosed',
       ].sort(),
     )
   })
@@ -92,6 +91,13 @@ describe('focusOrReturn (Story 10.6, review finding 12)', () => {
     const { taken, find } = page(['customer', 'play', 'main'])
     focusOrReturn('#gone', 'customerGameClosed', find)
     expect(taken).toEqual(['customer'])
+  })
+})
+
+describe('offerFocusRow (Story 10.6, review finding 3)', () => {
+  it('returns to the welcome-back dialog for an offer played from it, and to the Upgrades panel otherwise', () => {
+    expect(offerFocusRow('dialog')).toBe('offerClosedFromDialog')
+    expect(offerFocusRow(undefined)).toBe('beforeYouGoClosed')
   })
 })
 

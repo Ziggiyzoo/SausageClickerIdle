@@ -250,7 +250,7 @@ test.describe('live regions (AC 3)', () => {
 })
 
 test.describe('focus never falls to the page (AC 4)', () => {
-  test('customerDismissed and customerTaken: the customer region takes focus', async ({ page }) => {
+  test('customerTaken: the customer region takes focus', async ({ page }) => {
     const region = await visit(page)
     await region.getByRole('button', { name: 'Take the free reward' }).focus()
     await page.keyboard.press('Enter')
@@ -334,16 +334,32 @@ test.describe('focus never falls to the page (AC 4)', () => {
     await expect(page.getByRole('tab', { name: 'Settings', exact: true })).toBeFocused()
   })
 
-  test('a refused check leaves focus on the form, not the page (importWorking and importFailed are unit-tested: transfer-controller.test.ts)', async ({
+  test('a refused check leaves focus on the button that was pressed, and an import that cannot be kept puts it on the heading (importFailed)', async ({
     page,
   }) => {
     await start(page)
     await page.getByRole('tab', { name: 'Settings', exact: true }).click()
+    const check = page.getByRole('button', { name: 'Check this save' })
     await page.getByLabel('Save code or save file text').fill('not a save')
-    await page.getByRole('button', { name: 'Check this save' }).focus()
+    await check.focus()
     await page.keyboard.press('Enter')
     await expect(page.getByRole('alert')).toContainText(/save/i)
-    await notBody(page)
+    await expect(check).toBeFocused()
+    // A real save passes the check; then the browser refuses every write, so the backup of the game cannot be made.
+    await page.getByRole('button', { name: 'Show save text' }).click()
+    await page.getByLabel('Save code or save file text').fill(await page.getByLabel('Save text').inputValue())
+    await check.click()
+    const confirm = page.getByRole('button', { name: 'Replace my game with this save' })
+    await expect(confirm).toBeVisible()
+    await page.evaluate(() => {
+      Storage.prototype.setItem = () => {
+        throw new DOMException('full', 'QuotaExceededError')
+      }
+    })
+    await confirm.focus()
+    await page.keyboard.press('Enter')
+    await expect(page.getByText(/nothing was imported/i)).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Import a save' })).toBeFocused()
   })
 
   test('newGameKept and the new game: No keeps the damaged screen with focus on its heading, Yes starts the game with focus in it', async ({

@@ -44,7 +44,6 @@ export const FOCUS_TABLE = {
   // An offer played from the dialog returns to it; the Upgrades panel's returns to its panel.
   offerClosedFromDialog: ['welcomeBack', 'beforeYouGo', 'tabPanel', 'offers'],
   beforeYouGoClosed: ['beforeYouGo', 'tabPanel', 'offers'],
-  welcomeOfferClosed: ['offers'],
   // A purchase that reaches its top level removes its button; the panel it was in holds focus.
   purchaseMaxed: ['tabPanel'],
   importPreview: ['importPreview', 'importHeading'],
@@ -57,6 +56,11 @@ export const FOCUS_TABLE = {
 } as const satisfies Record<string, readonly FocusTarget[]>
 
 export type FocusRow = keyof typeof FOCUS_TABLE
+
+// The welcome-back offer is drawn in the dialog only while the shell runs, so an offer played from anywhere else is the
+// Before you go panel's. A closed offer game returns to the control that opened it.
+export const offerFocusRow = (from: 'dialog' | undefined): FocusRow =>
+  from === 'dialog' ? 'offerClosedFromDialog' : 'beforeYouGoClosed'
 export const FOCUS_ROWS = Object.keys(FOCUS_TABLE) as readonly FocusRow[]
 
 export type Focusable = { focus(): void }
