@@ -10,7 +10,8 @@ vi.mock('preact', async (importOriginal) => ({ ...(await importOriginal<typeof P
 
 const setup = () => {
   const message = { setAttribute: vi.fn(), textContent: '' }
-  vi.stubGlobal('document', { createElement: vi.fn(() => message) })
+  const toggle = vi.fn()
+  vi.stubGlobal('document', { createElement: vi.fn(() => message), documentElement: { classList: { toggle } } })
   vi.spyOn(console, 'error').mockImplementation(() => undefined)
   const mountPoint = { replaceChildren: vi.fn() }
   const problems = createProblems({ redraw: vi.fn() })
@@ -20,13 +21,42 @@ const setup = () => {
     reducedMotion: () => false,
     settingsProps: () => ({}),
   })
-  return { show, mountPoint, message, problems }
+  return { show, mountPoint, message, problems, toggle }
 }
 const props = {} as AppProps
 
 beforeEach(() => {
   render.mockReset()
   vi.restoreAllMocks()
+})
+
+describe('reduced motion on the root (Story 10.6, AC 8)', () => {
+  const guardWith = (reduced: () => boolean) => {
+    const toggle = vi.fn()
+    vi.stubGlobal('document', { createElement: vi.fn(), documentElement: { classList: { toggle } } })
+    const show = createRenderGuard({
+      mountPoint: {} as HTMLElement,
+      problems: createProblems({ redraw: vi.fn() }),
+      reducedMotion: reduced,
+      settingsProps: () => ({}),
+    })
+    return { show, toggle }
+  }
+
+  it('puts the reduced-motion class on document.documentElement when the setting or the device asks, so an overlay or the debug panel outside <main> is covered', () => {
+    const { show, toggle } = guardWith(() => true)
+    show(() => props)
+    expect(toggle).toHaveBeenCalledWith('reduced-motion', true)
+  })
+
+  it('takes the class off again when motion is wanted, on the next draw', () => {
+    let reduced = true
+    const { show, toggle } = guardWith(() => reduced)
+    show(() => props)
+    reduced = false
+    show(() => props)
+    expect(toggle).toHaveBeenLastCalledWith('reduced-motion', false)
+  })
 })
 
 describe('the render guard', () => {
@@ -104,7 +134,8 @@ describe('onBroken', () => {
   it('is called once, with the error, when a draw fails, and not again', () => {
     const onBroken = vi.fn()
     const message = { setAttribute: vi.fn(), textContent: '' }
-    vi.stubGlobal('document', { createElement: vi.fn(() => message) })
+    const toggle = vi.fn()
+    vi.stubGlobal('document', { createElement: vi.fn(() => message), documentElement: { classList: { toggle } } })
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const show = createRenderGuard({
       mountPoint: { replaceChildren: vi.fn() } as unknown as HTMLElement,

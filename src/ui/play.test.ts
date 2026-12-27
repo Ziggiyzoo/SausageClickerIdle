@@ -72,7 +72,7 @@ const section = (root: FakeNode, label: string) => {
   expect(found, `a section labeled ${label}`).toHaveLength(1)
   return found[0]!
 }
-const liveRegions = (node: FakeNode) => node.descendants().filter((n) => n.attr('aria-live') === 'polite')
+const liveRegions = (node: FakeNode) => node.descendants().filter((n) => n.attr('role') === 'status')
 
 describe('Grill Master and the Cash line (AC 2)', () => {
   it('has a native Click Grill Master button that calls the click handler once per press', () => {
@@ -401,6 +401,7 @@ describe('the customer (AC 5)', () => {
   const customer: CustomerProps = {
     customer: { type: 'food-critic', name: 'Food critic' },
     announcement: 'A Food critic has arrived.',
+    announcementSeq: 1,
     offer: 'Income x2 for 30 seconds.',
     bigOffer: '',
     playing: false,
@@ -415,7 +416,11 @@ describe('the customer (AC 5)', () => {
     const { root } = mount({}, {}, { customer })
     const region = section(root, 'Customer')
     expect(region.textContent).toContain('A Food critic has arrived.')
-    expect(byTag(region, 'button').map((b) => b.textContent)).toEqual(['Food critic', 'Dismiss Food critic'])
+    expect(byTag(region, 'button').map((b) => b.textContent)).toEqual([
+      'Food critic',
+      'Take the free reward',
+      'Dismiss Food critic',
+    ])
   })
 
   it('places it between the stand and the item list', () => {
@@ -435,12 +440,12 @@ describe('the customer (AC 5)', () => {
 })
 
 describe('live regions (AC 4, 6; WCAG 4.1.3)', () => {
-  it('mounts every live region empty and gives none a status role, which the debug panel owns', () => {
+  it('mounts every live region empty, as role="status" with no aria-live attribute', () => {
     const { root } = mount()
     const regions = liveRegions(root)
     expect(regions.length).toBeGreaterThanOrEqual(4)
     for (const region of regions) expect(region.textContent).toBe('')
-    expect(byRole(root, 'status')).toHaveLength(0)
+    expect(withAttr(root, 'aria-live')).toHaveLength(0)
   })
 
   it('says a cap-ignored click and a refused buy in a polite live region', async () => {

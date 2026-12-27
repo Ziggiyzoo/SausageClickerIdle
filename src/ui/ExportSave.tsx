@@ -1,6 +1,9 @@
+import { LiveRegion } from './LiveRegion.tsx'
+
 export type ExportSaveProps = {
   readonly exported: string | null
   readonly notice: string | null
+  readonly noticeSeq: number
   readonly onShow: () => void
   readonly onCopy: () => void
   readonly onDownload: () => void
@@ -11,7 +14,7 @@ const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
 
 // The save text is shown in a read-only box, as text, so it can be
 // selected and copied by hand where the clipboard is not available.
-export function ExportSave({ exported, notice, onShow, onCopy, onDownload, nested }: ExportSaveProps) {
+export function ExportSave({ exported, notice, noticeSeq, onShow, onCopy, onDownload, nested }: ExportSaveProps) {
   const Heading = nested === true ? 'h3' : 'h2'
   return (
     <section aria-labelledby="export-heading">
@@ -43,7 +46,7 @@ export function ExportSave({ exported, notice, onShow, onCopy, onDownload, neste
           </button>
         </div>
       )}
-      {notice === null ? null : <p role="status">{notice}</p>}
+      <LiveRegion text={notice ?? ''} seq={noticeSeq} />
     </section>
   )
 }

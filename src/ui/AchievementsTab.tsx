@@ -1,5 +1,6 @@
 import { shownNumber } from './play.ts'
-import { useGame, useGameView } from './useGame.ts'
+import { Num } from './Figure.tsx'
+import { useGame, useGameView, useSay } from './useGame.ts'
 
 const countOf = (counts: Readonly<Record<string, number>>, held: number): number =>
   Object.values(counts).reduce((n, count) => n + count, held)
@@ -8,6 +9,7 @@ const countOf = (counts: Readonly<Record<string, number>>, held: number): number
 // "locked" or "unlocked" carry the state (WCAG 1.4.1).
 export function AchievementsTab() {
   const { core, store, format } = useGameView()
+  const say = useSay()
   // Selected as the saved lists themselves: they keep their identity until an unlock changes them.
   const held = useGame((s) => s.state.achievements)
   const counts = useGame((s) => s.state.familyCounts)
@@ -22,7 +24,7 @@ export function AchievementsTab() {
       </p>
       <section aria-label="Your achievements">
         <h3>Achievements</h3>
-        <ul aria-label="Achievements">
+        <ul aria-label="Achievements" role="list">
           {core.achievements.list(state).map((a) => (
             <li key={a.id}>
               {a.name}: {a.unlocked ? 'unlocked' : 'locked'}
@@ -32,10 +34,10 @@ export function AchievementsTab() {
       </section>
       <section aria-label="Milestones">
         <h3>Milestones</h3>
-        <ul aria-label="Milestone families">
+        <ul aria-label="Milestone families" role="list">
           {core.achievements.families(state).map((f) => (
             <li key={f.id}>
-              {f.name}: {f.unlocked} unlocked, next at {format(f.next)}
+              {f.name}: {f.unlocked} unlocked, next at <Num visual={format(f.next)} spoken={say(f.next)} />
             </li>
           ))}
         </ul>

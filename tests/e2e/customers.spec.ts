@@ -42,7 +42,7 @@ const visit = async (page: Page) => {
   const seconds = Math.ceil(nextCustomerAt! - time) + 1
   await page.getByLabel('Seconds').fill(String(seconds))
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText(`Skipped ${seconds} seconds.`)
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText(`Skipped ${seconds} seconds.`)
 }
 
 test('a customer is a keyboard-reachable button, announced politely, that opens and can be dismissed', async ({
@@ -52,7 +52,7 @@ test('a customer is a keyboard-reachable button, announced politely, that opens 
   const region = page.getByRole('region', { name: 'Customer' })
   const customer = region.getByRole('button').first()
   await expect(customer).toHaveText(/^(Food critic|Bulk order)$/, POLL)
-  await expect(region.locator('[aria-live="polite"]')).toHaveText(/^An? (Food critic|Bulk order) has arrived\.$/)
+  await expect(region.locator('[role="status"]')).toHaveText(/^An? (Food critic|Bulk order) has arrived\.$/)
 
   await customer.focus()
   await expect(customer).toBeFocused()
@@ -71,7 +71,7 @@ test('a customer is a keyboard-reachable button, announced politely, that opens 
   await expect(region.getByRole('button')).toHaveCount(0)
   // The button that held focus is gone, so focus goes to the region, not to the page (WCAG 2.4.3).
   await expect(region).toBeFocused()
-  await expect(region.locator('[aria-live="polite"]')).toHaveText(/has left\.$/)
+  await expect(region.locator('[role="status"]')).toHaveText(/has left\.$/)
   expect((await probe(page)).customer).toBeNull()
 })
 
@@ -94,7 +94,7 @@ test('taking the free reward from the keyboard pays it, announces it and returns
   await page.keyboard.press('Enter')
   await expect(region.getByRole('button')).toHaveCount(0)
   await expect(region).toBeFocused()
-  await expect(region.locator('[aria-live="polite"]')).toHaveText(new RegExp(`^${name} served: `))
+  await expect(region.locator('[role="status"]')).toHaveText(new RegExp(`^${name} served: `))
   const after = await probe(page)
   expect(after.customer).toBeNull()
   expect(after.customersServed).toBe(before.customersServed + 1)
@@ -133,7 +133,7 @@ test('Sausage Catch is a native button choice that opens the game, holds the sta
 }) => {
   const { region, play } = await openOffer(page)
   const before = await probe(page)
-  await expect(region.locator('#customer-offer')).toContainText('Play Sausage Catch for up to')
+  await expect(region.locator('#customer-big-offer')).toContainText('Play Sausage Catch for up to')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await expect(play).toBeFocused()
@@ -145,7 +145,7 @@ test('Sausage Catch is a native button choice that opens the game, holds the sta
   // The stay (15 s) would have run out: the debug skip moves the game on 30 s while the session is open.
   await page.getByLabel('Seconds').fill('30')
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('Skipped 30 seconds.')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText('Skipped 30 seconds.')
   expect((await probe(page)).customer).not.toBeNull()
 
   await host.getByRole('button', { name: 'Close mini-game' }).click()
@@ -157,7 +157,7 @@ test('Sausage Catch is a native button choice that opens the game, holds the sta
   expect(after.customersServed).toBe(before.customersServed)
   expect(after.minigameReadyAt).toBe(before.minigameReadyAt)
   expect(after.boost).toBeNull()
-  await expect(region.locator('[aria-live="polite"]')).toHaveText(
+  await expect(region.locator('[role="status"]')).toHaveText(
     /^Sausage Catch closed\. Nothing was paid, and the .* is still waiting\.$/,
   )
 })
@@ -175,7 +175,7 @@ test('a finished Sausage Catch claims the bigger reward, announced politely, and
   await host.getByRole('button', { name: 'Claim reward' }).click()
   await expect(host).toHaveCount(0)
   await expect(region).toBeFocused()
-  await expect(region.locator('[aria-live="polite"]')).toHaveText(
+  await expect(region.locator('[role="status"]')).toHaveText(
     new RegExp(`^${name} served with Sausage Catch \\(\\w+, score \\d+\\): `),
   )
   const after = await probe(page)
@@ -185,7 +185,7 @@ test('a finished Sausage Catch claims the bigger reward, announced politely, and
   // Each band's multiplier is max(free x2, 1 + (3.5 - 1) * cap 0.8 * band fraction), for 60 s against the free 30 s, so every
   // band pays more value (multiplier x seconds) than the free reward even where the multiplier floors at x2.
   if (name === 'Food critic') {
-    const announced = (await region.locator('[aria-live="polite"]').textContent()) ?? ''
+    const announced = (await region.locator('[role="status"]').textContent()) ?? ''
     const band = /\((\w+), score \d+\)/.exec(announced)?.[1] ?? ''
     const fraction: Record<string, number> = { bad: 0.4, ok: 0.6, good: 0.8, perfect: 1 }
     expect(Object.keys(fraction), announced).toContain(band)

@@ -18,18 +18,22 @@ export type LoadFailedProps = {
 const label = (slot: LoadFailure['slot']) => (slot === 'current' ? 'Current save' : `Backup ${slot}`)
 const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
 
-// Epic 10 arranges this into the shell. Plain markup, with real headings, a list and buttons. Screen reader behaviour is
-// unchecked: see the Epic 10 entry in deferred-work.md.
+// Plain markup, with real headings, a list and buttons. Only its error text is an alert (Story 10.6, WCAG 4.1.3); the heading
+// takes focus when a choice that was on screen is closed (WCAG 2.4.3).
 export function LoadFailed({ failures, confirming, onAskNewGame, onCancel, onNewGame, importSlot }: LoadFailedProps) {
   return (
-    <section role="alert" aria-labelledby="load-failed-heading">
-      <h2 id="load-failed-heading">Your saved game could not be loaded</h2>
-      <p>
+    <section aria-labelledby="load-failed-heading">
+      <h2 id="load-failed-heading" tabIndex={-1}>
+        Your saved game could not be loaded
+      </h2>
+      {/* Only the error text is an alert: a section, a list and buttons inside one would be read again at every change. The first failure is in it so that what failed is announced, not only that something did. */}
+      <p role="alert">
         Nothing has been changed or deleted. The game stopped looking at the first save it could not safely pass over,
         so the list below may not show every save in storage.
+        {failures.length > 0 ? ` ${label(failures[0]!.slot)}: ${failures[0]!.message}` : ''}
       </p>
       {failures.length > 0 ? (
-        <ul>
+        <ul role="list">
           {failures.map((failure) => (
             <li key={failure.slot}>
               <strong>{label(failure.slot)}:</strong> {failure.message}

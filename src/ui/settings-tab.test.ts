@@ -23,23 +23,26 @@ const settings: NonNullable<AppProps['settings']> = {
     buyAmount: 1,
     reducedMotion: false,
     sound: true,
-    relaxedTiming: false,
+    timing: 'standard',
     keyboardShortcuts: true,
   },
   bulkBuyUnlocked: false,
   examples: { named: '1.23 million', scientific: '1.23e6', logarithmic: 'e6.09' },
+  examplesSaid: { named: '1.23 million', scientific: '1.23 times ten to the 6', logarithmic: 'ten to the 6.09' },
   relaxedScale: 2,
   notice: null,
+  noticeSeq: 0,
   onNumberFormat: vi.fn(),
   onBuyAmount: vi.fn(),
   onReducedMotion: vi.fn(),
   onSound: vi.fn(),
-  onRelaxedTiming: vi.fn(),
+  onTiming: vi.fn(),
   onKeyboardShortcuts: vi.fn(),
 }
 const transfer: NonNullable<AppProps['transfer']> = {
   exported: null,
   notice: null,
+  noticeSeq: 0,
   onShow: vi.fn(),
   onCopy: vi.fn(),
   onDownload: vi.fn(),
@@ -50,7 +53,7 @@ const transfer: NonNullable<AppProps['transfer']> = {
   onCancel: vi.fn(),
   onReload: vi.fn(),
 }
-const diagnostics: NonNullable<AppProps['diagnostics']> = { shown: null, notice: null, onCopy: vi.fn() }
+const diagnostics: NonNullable<AppProps['diagnostics']> = { shown: null, notice: null, noticeSeq: 0, onCopy: vi.fn() }
 const problems = { unexpected: false, saveFailing: false, onDismiss: vi.fn() }
 
 const view = (): GameView => {

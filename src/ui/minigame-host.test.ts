@@ -43,6 +43,7 @@ const props = (patch: Partial<MiniGameHostProps> = {}): MiniGameHostProps => ({
   hint: { primary: 'Tap as fast as you can.', keys: 'Space or Enter taps.' },
   status: 'playing',
   announcement: '',
+  announcementSeq: 0,
   score: 3,
   secondsLeft: 12,
   gameState: {},
@@ -64,20 +65,44 @@ describe('the mini-game host component (Story 9.3)', () => {
     expect(text(tree)).toContain('Space or Enter taps.')
   })
 
-  it('has an always-present polite live region carrying the announcement', () => {
-    const live = all(render(props({ announcement: 'Paused. Choose Resume to carry on.' }))).find(
-      (e) => e.props['aria-live'] === 'polite',
-    )
-    expect(text(live!.children)).toBe('Paused. Choose Resume to carry on.')
-    expect(all(render(props())).some((e) => e.props['aria-live'] === 'polite')).toBe(true)
+  it("has no live region of its own: the always-mounted one is the App's, so its first message is a change (Story 10.6, AC 3)", () => {
+    const tree = render(props({ announcement: 'Paused. Choose Resume to carry on.' }))
+    expect(all(tree).some((e) => e.props.role === 'status' || e.props['aria-live'] !== undefined)).toBe(false)
   })
 
-  it('shows the score and the time left as plain text, not in the live region', () => {
+  it('is announced through a role="status" region the App keeps mounted before a session and after it (Story 10.6, AC 3)', () => {
+    const regionOf = (miniGame?: MiniGameHostProps) =>
+      all(
+        expand(
+          h(App, {
+            game: undefined,
+            problems: { unexpected: false, saveFailing: false, onDismiss: () => {} },
+            miniGame,
+          }),
+        ),
+      ).find((e) => e.props['data-region'] === 'mini-game')
+    expect(text(regionOf(undefined)!.children)).toBe('')
+    expect(text(regionOf(props({ announcement: 'Tap test started.', announcementSeq: 1 }))!.children)).toBe(
+      'Tap test started.',
+    )
+    expect(regionOf(undefined)!.props.role).toBe('status')
+  })
+
+  it('shows the score and the time left as plain text, not in a live region', () => {
     const tree = render(props())
     expect(text(tree)).toContain('Score: 3')
     expect(text(tree)).toContain('Time left: 12 seconds')
-    const live = all(tree).find((e) => e.props['aria-live'] === 'polite')!
-    expect(text(live.children)).not.toContain('Score')
+    // The App's region holds only the announcement: a score that ticks is never written into it.
+    const shell = expand(
+      h(App, {
+        game: undefined,
+        problems: { unexpected: false, saveFailing: false, onDismiss: () => {} },
+        miniGame: props(),
+      }),
+    )
+    const region = all(shell).find((e) => e.props['data-region'] === 'mini-game')!
+    expect(text(region.children)).not.toMatch(/Score|Time left/)
+    expect(text(shell)).toContain('Score: 3')
   })
 })
 
@@ -157,7 +182,7 @@ describe('input from the play area (Story 9.3, AC 7)', () => {
       ['Action', 'primary'],
     ] as const) {
       const button = buttons(tree).find((b) => text(b.children) === label)!
-      ;(button.props.onClick as (e: unknown) => void)({ detail: 0 })
+      ;(button.props.onClick as (e: unknown) => void)({ detail: 0, currentTarget: { closest: () => null } })
       expect(onInput).toHaveBeenLastCalledWith({ kind: 'action', name })
     }
   })
@@ -393,14 +418,20 @@ describe('the pointer and the on-screen buttons for Sausage Catch (Story 9.4, AC
     expect(onInput).toHaveBeenLastCalledWith({ kind: 'point', x: 0, y: 1 })
   })
 
-  it('returns focus to the play area after a pointer click on an on-screen button, and not after a key press', () => {
+  it('returns focus to the play area after a click with no pointer too, as a pointer click does (Story 10.6, AC 4)', () => {
+    const focus = vi.fn()
+    const container = { querySelector: vi.fn(() => ({ focus })) }
+    const leftButton = buttons(render(catchProps())).find((b) => text(b.children) === 'Left')!
+    ;(leftButton.props.onClick as (e: unknown) => void)({ detail: 0, currentTarget: { closest: () => container } })
+    expect(focus).toHaveBeenCalledOnce()
+  })
+
+  it('returns focus to the play area after a pointer click on an on-screen button', () => {
     const focus = vi.fn()
     const container = { querySelector: vi.fn(() => ({ focus })) }
     const tree = render(catchProps())
     const leftButton = buttons(tree).find((b) => text(b.children) === 'Left')!
     const click = leftButton.props.onClick as (e: unknown) => void
-    click({ detail: 0, currentTarget: { closest: () => container } })
-    expect(focus).not.toHaveBeenCalled()
     click({ detail: 1, currentTarget: { closest: () => container } })
     expect(focus).toHaveBeenCalledOnce()
     expect(container.querySelector).toHaveBeenCalledWith('[aria-label^="Play area"]')

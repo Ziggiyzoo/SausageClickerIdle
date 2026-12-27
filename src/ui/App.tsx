@@ -6,6 +6,7 @@ import { Diagnostics } from './Diagnostics.tsx'
 import type { DiagnosticsProps } from './Diagnostics.tsx'
 import { ImportSave } from './ImportSave.tsx'
 import type { ImportSaveProps } from './ImportSave.tsx'
+import { LiveRegion } from './LiveRegion.tsx'
 import { MiniGameHost } from './MiniGameHost.tsx'
 import type { MiniGameHostProps } from './MiniGameHost.tsx'
 import { OfflineOffers } from './OfflineOffers.tsx'
@@ -91,7 +92,7 @@ export function App({
     </>
   )
   return (
-    <main class={reducedMotion === true ? 'reduced-motion' : undefined}>
+    <main tabIndex={-1}>
       <h1>Sausage Clicker Idle</h1>
       {notice === undefined ? null : <RestoredNotice {...notice} />}
       {bootFailed === undefined ? null : <BootFailed {...bootFailed} />}
@@ -108,6 +109,10 @@ export function App({
       ) : null}
       {customer === undefined || game !== undefined || !running ? null : <Customer {...customer} />}
       {offlineOffers === undefined || !running ? null : <OfflineOffers {...offlineOffers} hosted={inShell} />}
+      {/* In the page before a session opens and after it closes, so "started" is a change a screen reader announces. */}
+      {running ? (
+        <LiveRegion region="mini-game" text={miniGame?.announcement ?? ''} seq={miniGame?.announcementSeq ?? 0} />
+      ) : null}
       {miniGame === undefined || !running ? null : (
         <MiniGameHost {...miniGame} reducedMotion={reducedMotion === true} />
       )}

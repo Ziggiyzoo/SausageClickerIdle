@@ -1,3 +1,4 @@
+import { LiveRegion } from './LiveRegion.tsx'
 import type { PlayProps } from './play.ts'
 
 // The game starts with Grill Master focused (GDD, Controls and Input). A ref callback of fixed identity runs when the button
@@ -24,11 +25,11 @@ export function ClickArea({ play }: { readonly play: PlayProps }) {
           {feedback.text}
         </span>
       )}
-      <section aria-label="Play messages">
-        <div aria-live="polite" aria-atomic="true">
-          {play.actionNote}
-        </div>
-      </section>
+      {/* A plain block, not a landmark: it only holds the live regions, which are in the page before their first message. */}
+      <div>
+        <LiveRegion region="play-messages" text={play.actionNote} seq={play.seq.action} />
+        <LiveRegion region="achievements" text={play.achievementNote} seq={play.seq.achievement} />
+      </div>
     </div>
   )
 }

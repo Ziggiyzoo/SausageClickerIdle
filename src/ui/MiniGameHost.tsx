@@ -12,7 +12,9 @@ export type MiniGameHostProps = {
   readonly name: string
   readonly hint: { readonly primary: string; readonly keys: string }
   readonly status: 'playing' | 'paused' | 'finished'
+  // Said through the region the App keeps in the page (Story 10.6), so the host holds no live region of its own.
   readonly announcement: string
+  readonly announcementSeq: number
   readonly score: number
   readonly secondsLeft: number
   readonly gameState: unknown
@@ -51,10 +53,9 @@ const ON_SCREEN: readonly { readonly label: string; readonly name: ActionName }[
   { label: 'Action', name: 'primary' },
 ]
 
-// A pointer click on a button leaves focus there, so the play area's key handler would stop hearing the keys. A keyboard
-// activation has no pointer (detail 0) and keeps its focus, so Space on a button does not turn into the game's own Space.
-const refocusPlayArea = (event: { detail: number; currentTarget: HTMLElement }) => {
-  if (event.detail === 0) return
+// A click on a button leaves focus there, so the play area's key handler would stop hearing the keys. A click with no pointer
+// (detail 0: a key, or assistive technology) is treated as a pointer click is, so the keys reach the game again (Story 10.6).
+const refocusPlayArea = (event: { currentTarget: HTMLElement }) => {
   event.currentTarget.closest('section')?.querySelector<HTMLElement>('[aria-label^="Play area"]')?.focus()
 }
 
@@ -63,7 +64,6 @@ export function MiniGameHost({
   name,
   hint,
   status,
-  announcement,
   score,
   secondsLeft,
   gameState,
@@ -80,9 +80,6 @@ export function MiniGameHost({
       <h2>{name}</h2>
       <p>{hint.primary}</p>
       <p>{hint.keys}</p>
-      <div aria-live="polite" aria-atomic="true">
-        {announcement}
-      </div>
       {status === 'finished' ? null : (
         <p>
           Score: {score}. Time left: {secondsLeft} seconds.

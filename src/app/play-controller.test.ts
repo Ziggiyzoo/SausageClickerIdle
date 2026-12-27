@@ -43,6 +43,7 @@ const setup = (
   const redraw = vi.fn()
   const focusStatus = vi.fn()
   const focusPlay = vi.fn()
+  const focusPanel = vi.fn()
   const controller = createPlayController({
     store,
     dispatch,
@@ -53,6 +54,7 @@ const setup = (
     redraw,
     focusStatus,
     focusPlay,
+    focusPanel,
   })
   const move = (next: Partial<GameState>) => publish(snapshotOf({ ...store.getSnapshot().state, ...next }))
   // A publish whose derived click value differs from the state's own, as an achievement's bonus makes it.
@@ -67,6 +69,7 @@ const setup = (
     redraw,
     focusStatus,
     focusPlay,
+    focusPanel,
     move,
     moveWithClickValue,
     store,
@@ -554,5 +557,164 @@ describe('the end of the slice (Story 10.5, AC 3 and 4)', () => {
     const one = setup(placed)
     one.props().onKeepPlaying()
     expect(setup(placed).props().endOfSlice.dismissed).toBe(false)
+  })
+})
+
+// Story 10.6: sequences for identical messages, the achievement announcement, the branches no test reached, and focus when a
+// purchase removes its own button.
+describe('messages, achievements and focus (Story 10.6, AC 3 and 4)', () => {
+  it('counts an identical refusal as a new message, so it is announced again (AC 3)', () => {
+    const { props } = setup({}, ['insufficient'])
+    props().onBuy(bun)
+    const first = props().seq.action
+    const said = props().actionNote
+    props().onBuy(bun)
+    expect(props().actionNote).toBe(said)
+    expect(props().seq.action).toBeGreaterThan(first)
+  })
+
+  it('says a purchase from the Upgrades or Shares tab through the same play region, so it is mounted before it is used (AC 3)', () => {
+    const { props } = setup({}, ['insufficient'])
+    props().onBuyNightShift()
+    expect(props().actionNote).toBe('Not enough Cash to buy Night Shift.')
+    props().onBuyFranchise(config.franchise[0]!.id)
+    expect(props().actionNote).toMatch(/^Not enough Shares to buy /)
+  })
+
+  it('starts with every region empty and every sequence at 0', () => {
+    const { props } = setup()
+    expect(props().seq).toEqual({ action: 0, event: 0, boost: 0, location: 0, achievement: 0 })
+    expect(props().achievementNote).toBe('')
+  })
+
+  it('announces an achievement unlocked while playing, naming it', () => {
+    const { props, move } = setup()
+    const hot = config.achievements.find((a) => a.id === 'hot-off-the-grill')!
+    move({ achievements: [hot.id], revision: 1 })
+    expect(props().achievementNote).toBe(`Achievement unlocked: ${hot.name}.`)
+    expect(props().seq.achievement).toBe(1)
+  })
+
+  it('does not announce what the loaded game already holds (the load unlocks are retroactive)', () => {
+    const ids = config.achievements.slice(0, 4).map((a) => a.id)
+    const { props } = setup({ achievements: ids })
+    expect(props().achievementNote).toBe('')
+    expect(props().seq.achievement).toBe(0)
+  })
+
+  it('says several unlocks from one publish as one message, not one each', () => {
+    const { props, move, redraw } = setup()
+    const [a, b, c] = config.achievements
+    const before = redraw.mock.calls.length
+    move({ achievements: [a!.id, b!.id, c!.id], revision: 1 })
+    expect(props().seq.achievement).toBe(1)
+    expect(props().achievementNote).toMatch(
+      new RegExp(`^Achievements unlocked: ${a!.name}, ${b!.name} and ${c!.name}\\.`),
+    )
+    expect(redraw.mock.calls.length).toBe(before + 1)
+  })
+
+  it('says what bulk-buy is when the achievement that unlocks it arrives, so the Buy amount control is not a surprise (AC 3)', () => {
+    const { props, move } = setup()
+    const fete = config.achievements.find((a) => a.unlock === 'bulk-buy')!
+    move({ achievements: [fete.id], revision: 1 })
+    expect(props().achievementNote).toBe(
+      `Achievement unlocked: ${fete.name}. Bulk-buy is unlocked: choose a Buy amount in the Settings tab. Phase 1 ends here.`,
+    )
+  })
+
+  it('words the branches of Move on and Buy that no test reached', () => {
+    const noNext = setup({}, ['noNext'])
+    noNext.props().onMoveOn()
+    expect(noNext.props().locationNote).toBe(
+      'This is the last location of the region, so there is nowhere to move on to.',
+    )
+    const other = setup({}, ['unknown'])
+    other.props().onMoveOn()
+    expect(other.props().locationNote).toBe('Move on did not happen.')
+    const clicked = setup({}, ['unknown'])
+    clicked.props().onClick()
+    expect(clicked.props().actionNote).toBe('That click could not be counted.')
+    for (const result of ['maxed', 'capped', 'notUnlocked'] as const) {
+      const bought = setup({}, [result])
+      bought.props().onBuy(bun)
+      expect(bought.props().actionNote).toBe(`${bunName} could not be bought.`)
+    }
+  })
+
+  it('puts focus on the tab panel when Night Shift reaches its top level and its button leaves (AC 4)', () => {
+    const { props, dispatch, move, focusPanel } = setup({ conquered: [] }, ['ok'])
+    dispatch.mockImplementation(() => {
+      move({ dimensionScope: { nightShift: config.balance.NIGHT_SHIFT_MAX_LEVEL }, revision: 2 })
+      return 'ok'
+    })
+    props().onBuyNightShift()
+    expect(focusPanel).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves focus on the button for a purchase that does not reach the top level', () => {
+    const { props, dispatch, move, focusPanel } = setup({}, ['ok'])
+    dispatch.mockImplementation(() => {
+      move({ dimensionScope: { nightShift: 1 }, revision: 2 })
+      return 'ok'
+    })
+    props().onBuyNightShift()
+    expect(focusPanel).not.toHaveBeenCalled()
+  })
+
+  it('puts focus on the tab panel when a Franchise upgrade reaches its top level', () => {
+    const { props, dispatch, move, focusPanel } = setup({}, ['ok'])
+    const tongs = config.franchise[0]!
+    dispatch.mockImplementation(() => {
+      move({ franchiseLevels: { [tongs.id]: tongs.maxLevel }, revision: 2 })
+      return 'ok'
+    })
+    props().onBuyFranchise(tongs.id)
+    expect(focusPanel).toHaveBeenCalledTimes(1)
+  })
+
+  it('puts focus on the tab panel when a dividend reaches its cap, and says a dividend refusal through the play region', () => {
+    const lead = {
+      location: 1,
+      conquered: [
+        {
+          region: 0,
+          location: 0,
+          peakShare: 0.9,
+          secondsHeld: 60,
+          dominance: 0.5,
+          startDividendPct: 0.04,
+          dominanceBonus: 0,
+        },
+      ],
+      owned: { [bun]: 5 },
+      revision: 1,
+    }
+    const { props, dispatch, move, focusPanel } = setup(lead, ['insufficient'])
+    props().onBuyDividend(0, 0)
+    expect(props().actionNote).toBe(props().upgradeNote)
+    expect(props().actionNote).toMatch(/^Not enough Cash to upgrade/)
+    expect(focusPanel).not.toHaveBeenCalled()
+    dispatch.mockImplementation(() => {
+      move({ dividendLevels: { '0.0': 8 }, revision: 3 })
+      return 'ok'
+    })
+    props().onBuyDividend(0, 0)
+    expect(focusPanel).toHaveBeenCalledTimes(1)
+  })
+
+  it('says the end of the slice in the achievement message, because its dialog may not be able to take focus', () => {
+    const { props, move } = setup()
+    const fete = config.achievements.find((a) => a.condition.kind === 'endOfSlice')!
+    move({ achievements: [fete.id], revision: 1 })
+    expect(props().achievementNote).toMatch(/Phase 1 ends here\.$/)
+  })
+
+  it('announces nothing for a publish that changes nothing after a load that held achievements', () => {
+    const ids = config.achievements.slice(0, 4).map((a) => a.id)
+    const { props, move } = setup({ achievements: ids })
+    move({ time: 5 })
+    expect(props().achievementNote).toBe('')
+    expect(props().seq.achievement).toBe(0)
   })
 })

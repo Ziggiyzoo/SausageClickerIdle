@@ -20,8 +20,8 @@ type Probe = {
 const POLL = { timeout: 15_000 }
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
-const live = (region: Locator) => region.locator('[aria-live="polite"]')
-const messages = (page: Page) => live(page.getByRole('region', { name: 'Play messages' }))
+const live = (region: Locator) => region.locator('[role="status"]')
+const messages = (page: Page) => page.locator('[data-region="play-messages"]')
 const grillMaster = (page: Page) => page.getByRole('button', { name: 'Click Grill Master' })
 
 const seedSave = (page: Page, patch: Partial<GameState>) => {
@@ -62,7 +62,7 @@ const open = async (page: Page) => {
 const skip = async (page: Page, seconds: number) => {
   await page.getByLabel('Seconds').fill(String(seconds))
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText(`Skipped ${seconds} seconds.`)
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText(`Skipped ${seconds} seconds.`)
 }
 const RICH = { cash: fromNumber(1e9) }
 const FETE = { achievements: ['fete-worse-than-death'], cash: fromNumber(1e9) }
@@ -197,7 +197,7 @@ test.describe('a held key (AC 2)', () => {
       w.__keydowns = 0
       w.__repeats = 0
       w.__said = []
-      const region = document.querySelector('[aria-label="Play messages"] [aria-live="polite"]')!
+      const region = document.querySelector('[data-region="play-messages"]')!
       new MutationObserver(() => w.__said.push(region.textContent ?? '')).observe(region, {
         childList: true,
         characterData: true,

@@ -5,6 +5,7 @@ import type { RegistryEntry } from '../minigames/registry.ts'
 import type { Store } from '../runtime/store.ts'
 import type { OfflineOffer, OfflineOffersProps } from '../ui/OfflineOffers.tsx'
 import type { WelcomeBackDialogProps } from '../ui/WelcomeBack.tsx'
+import { createChannel } from './channel.ts'
 import type { MiniGameController } from './minigame-controller.ts'
 
 export type OfflineOffersControllerDeps = {
@@ -66,7 +67,8 @@ export const createOfflineOffersController = ({
   bandOf,
 }: OfflineOffersControllerDeps) => {
   const sessionOf = (state: GameState) => state.offlineSession
-  let announcement = ''
+  // Empty until `start`, so the region is in the page before its first message (Story 10.6).
+  const said = createChannel()
   // Why a claim was refused, kept until the host closes after it, so closing does not replace the explanation.
   let refusal: string | null = null
   // True only while a claim's dispatch runs, so the session vanishing because it was paid is not taken for the game being taken away.
@@ -108,15 +110,23 @@ export const createOfflineOffersController = ({
   const arrived = (state: GameState) => {
     const offer = state.welcomeBack
     const changed = offer !== seenOffer || state.beforeYouGo !== seenBoost
-    if (offer !== seenOffer && offer !== null && !offer.claimed) announcement = welcome(state)?.text ?? ''
+    if (offer !== seenOffer && offer !== null && !offer.claimed) said.say(welcome(state)?.text ?? '')
     seenOffer = offer
     seenBoost = state.beforeYouGo
     return changed
   }
 
+  // The whole seconds of the wait the Play buttons were last drawn with: the text redraws once a second, and no more.
+  const waitOf = (state: GameState): number | null =>
+    state.minigameReadyAt > state.time ? Math.ceil(state.minigameReadyAt - state.time) : null
+  let waited = waitOf(store.getSnapshot().state)
+
   const stopListening = store.subscribe(() => {
     const state = store.getSnapshot().state
-    const redrawNeeded = arrived(state)
+    const waitNow = waitOf(state)
+    const waitChanged = waitNow !== waited
+    waited = waitNow
+    const redrawNeeded = arrived(state) || waitChanged
     const now = sessionOf(state)
     const was = held
     held = now
@@ -127,7 +137,7 @@ export const createOfflineOffersController = ({
     // The offer was taken away while the game was open (a settle replaced it): a claim for it can never be paid.
     if (miniGame.isOpen()) {
       miniGame.close()
-      announcement = changedText(state)
+      said.say(changedText(state))
       redraw()
     }
   })
@@ -136,7 +146,7 @@ export const createOfflineOffersController = ({
     if (isOpen) {
       // The same words twice are no change to a polite live region, so a second close would go unread.
       if (sessionOf(store.getSnapshot().state) !== null) {
-        announcement = ''
+        said.clear()
         redraw()
       }
       return
@@ -147,7 +157,7 @@ export const createOfflineOffersController = ({
       return
     }
     dispatch({ type: 'endOfflineGame' })
-    announcement = refusal ?? `Sausage Catch closed. ${NOT_PAID}`
+    said.say(refusal ?? `Sausage Catch closed. ${NOT_PAID}`)
     refusal = null
     redraw()
   })
@@ -169,22 +179,23 @@ export const createOfflineOffersController = ({
         ? after.welcomeBack?.claimed === true && after.welcomeBack.bonus !== null
         : after.beforeYouGo !== null
     if (held === null && !paid) {
-      announcement = changedText(after)
+      said.say(changedText(after))
       redraw()
       return
     }
     if (held === null) {
       const band = bandOf(claimed.gameId, claimed.score)
       const head = `Sausage Catch (${band}, score ${claimed.score}): `
-      announcement =
+      said.say(
         route === 'welcomeBack'
           ? `${head}you claimed ${formatCash(after.welcomeBack!.bonus!)} more Cash from your welcome-back.`
-          : `${head}your next absence will earn ${boostLine(after.beforeYouGo!.fraction)}.`
+          : `${head}your next absence will earn ${boostLine(after.beforeYouGo!.fraction)}.`,
+      )
       redraw()
       return
     }
     refusal = `${reasonFor(after, route) ?? 'The claim was refused.'} ${NOT_PAID}`
-    announcement = refusal
+    said.say(refusal)
     redraw()
   }
 
@@ -192,7 +203,7 @@ export const createOfflineOffersController = ({
     // The buttons are not drawn while a game is open; this is a press that raced the draw. Asking would answer `inSession`
     // and the host would open on the session that is already there.
     if (sessionOf(store.getSnapshot().state) !== null) {
-      announcement = 'Finish the game that is open first.'
+      said.say('Finish the game that is open first.')
       redraw()
       return
     }
@@ -202,8 +213,18 @@ export const createOfflineOffersController = ({
     const session = sessionOf(state)
     held = session
     if (session === null) {
-      announcement = reasonFor(state, route) ?? `Sausage Catch could not start. ${NOT_PAID}`
+      said.say(reasonFor(state, route) ?? `Sausage Catch could not start. ${NOT_PAID}`)
       redraw()
+      // A refusal can take the offer away (it was claimed, or a boost now waits), and its button with it.
+      const offer =
+        route === 'welcomeBack'
+          ? state.welcomeBack === null
+            ? null
+            : from === 'dialog'
+              ? dialogOffer(state)
+              : welcome(state)
+          : boost(state, from)
+      if (offer === null || !offer.canPlay) focusRegion(route, from)
       return
     }
     try {
@@ -222,11 +243,19 @@ export const createOfflineOffersController = ({
       held = null
       if (sessionOf(store.getSnapshot().state) !== null) dispatch({ type: 'endOfflineGame' })
       held = sessionOf(store.getSnapshot().state)
-      announcement = `Sausage Catch could not open. ${NOT_PAID}`
+      said.say(`Sausage Catch could not open. ${NOT_PAID}`)
       redraw()
       throw error
     }
   }
+
+  // The wait is text the Play button is described by, so it is known before the button is pressed (Story 10.6, WCAG 3.3.2).
+  const waitText = (state: GameState): string => {
+    const wait = state.minigameReadyAt - state.time
+    return wait > 0 ? `Sausage Catch is resting. Try again in ${plural(Math.ceil(wait), 'second')}.` : ''
+  }
+  const withWait = (state: GameState, offer: OfflineOffer): OfflineOffer =>
+    offer.canPlay ? { ...offer, cooldown: waitText(state) } : offer
 
   const welcome = (state: GameState): OfflineOffer | null => {
     const offer = state.welcomeBack
@@ -238,7 +267,11 @@ export const createOfflineOffersController = ({
         ? ` and earned ${formatCash(cashEarned)} Cash.`
         : ', but earned no Cash, so there is nothing to claim.')
     const counted = capped && gt(cashEarned, ZERO) ? ` Only the first ${duration(creditedSeconds)} counted.` : ''
-    const base = { label: 'Play Sausage Catch to claim the welcome-back bonus', onPlay: play('welcomeBack') }
+    const base = {
+      label: 'Play Sausage Catch to claim the welcome-back bonus',
+      cooldown: '',
+      onPlay: play('welcomeBack'),
+    }
     if (!gt(cashEarned, ZERO)) return { ...base, text: head, canPlay: false }
     if (offer.claimed)
       return {
@@ -247,15 +280,19 @@ export const createOfflineOffersController = ({
         canPlay: false,
       }
     const best = mul(cashEarned, fromNumber(balance.MINIGAME_REWARD_CAP * topFraction))
-    return {
+    return withWait(state, {
       ...base,
       text: `${head}${counted} Play Sausage Catch to claim up to ${formatCash(best)} more.`,
       canPlay: true,
-    }
+    })
   }
 
   const boost = (state: GameState, from?: 'dialog'): OfflineOffer => {
-    const base = { label: 'Play Sausage Catch for a before-you-go boost', onPlay: play('beforeYouGo', from) }
+    const base = {
+      label: 'Play Sausage Catch for a before-you-go boost',
+      cooldown: '',
+      onPlay: play('beforeYouGo', from),
+    }
     if (state.beforeYouGo !== null)
       return {
         ...base,
@@ -263,16 +300,12 @@ export const createOfflineOffersController = ({
         canPlay: false,
       }
     const plain = `${shown(balance.OFFLINE_RATE * 100)}% for ${plural(Number(shown(balance.OFFLINE_CAP_HOURS)), 'hour')}`
-    return {
+    return withWait(state, {
       ...base,
       text: `Before you go: play Sausage Catch to lift what you earn while you are away, by your score. At best you earn ${boostLine(topFraction)}, instead of ${plain}. It counts for your next absence only.`,
       canPlay: true,
-    }
+    })
   }
-
-  const RESTING = 'If Sausage Catch is still resting, a press is refused and says how long to wait.'
-  const resting = (state: GameState, offer: OfflineOffer): OfflineOffer =>
-    offer.canPlay && state.minigameReadyAt > state.time ? { ...offer, text: `${offer.text} ${RESTING}` } : offer
 
   const summaryLines = (summary: NonNullable<GameState['welcomeBack']>['summary']): readonly string[] => {
     const { awaySeconds, creditedSeconds, capped, cashEarned, sharesEarned, shareBefore, shareAfter } = summary
@@ -307,13 +340,17 @@ export const createOfflineOffersController = ({
   const dialogOffer = (state: GameState): OfflineOffer => {
     const record = state.welcomeBack!
     const { cashEarned } = record.summary
-    const base = { label: 'Play Sausage Catch to claim the welcome-back bonus', onPlay: play('welcomeBack', 'dialog') }
+    const base = {
+      label: 'Play Sausage Catch to claim the welcome-back bonus',
+      cooldown: '',
+      onPlay: play('welcomeBack', 'dialog'),
+    }
     if (!gt(cashEarned, ZERO))
       return { ...base, text: 'Your welcome-back earned no Cash, so there is nothing to claim.', canPlay: false }
     if (record.claimed)
       return { ...base, text: `You claimed ${formatCash(record.bonus!)} more Cash with Sausage Catch.`, canPlay: false }
     const best = mul(cashEarned, fromNumber(balance.MINIGAME_REWARD_CAP * topFraction))
-    return resting(state, {
+    return withWait(state, {
       ...base,
       text: `Play Sausage Catch to claim up to ${formatCash(best)} more Cash. Closing this window gives it up.`,
       canPlay: true,
@@ -325,14 +362,15 @@ export const createOfflineOffersController = ({
     const after = store.getSnapshot().state
     if (after.welcomeBack === null) {
       // The arrival announcement quoted an offer that is gone.
-      announcement = ''
+      said.clear()
       redraw()
       focusPlay()
       return
     }
     // Only the open game can refuse it (the core says `inSession`); the record stays and the offers come back with the game.
-    announcement =
-      sessionOf(after) !== null ? 'Finish the game that is open first.' : 'The welcome-back could not be closed.'
+    said.say(
+      sessionOf(after) !== null ? 'Finish the game that is open first.' : 'The welcome-back could not be closed.',
+    )
     redraw()
   }
 
@@ -342,21 +380,26 @@ export const createOfflineOffersController = ({
       : {
           lines: summaryLines(state.welcomeBack.summary),
           offer: dialogOffer(state),
-          boost: resting(state, boost(state, 'dialog')),
+          boost: boost(state, 'dialog'),
           playing: sessionOf(state) !== null,
           onClose: close,
         }
 
-  const first = store.getSnapshot().state
-  if (first.welcomeBack !== null && !first.welcomeBack.claimed) announcement = welcome(first)?.text ?? ''
-
   return {
     // A second mount replaces this controller, which must then stop listening to the store (Story 10.1).
     dispose: stopListening,
+    // Called once the first screen has drawn: an offer already pending is announced then, not drawn into the region.
+    start: () => {
+      const first = store.getSnapshot().state
+      if (first.welcomeBack === null || first.welcomeBack.claimed) return
+      said.say(welcome(first)?.text ?? '')
+      redraw()
+    },
     props: (): OfflineOffersProps => {
       const state = store.getSnapshot().state
       return {
-        announcement,
+        announcement: said.text,
+        announcementSeq: said.seq,
         playing: sessionOf(state) !== null,
         welcomeBack: welcome(state),
         beforeYouGo: boost(state),

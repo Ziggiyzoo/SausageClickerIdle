@@ -54,37 +54,41 @@ const settings = {
   buyAmount: 1,
   reducedMotion: false,
   sound: true,
-  relaxedTiming: false,
+  timing: 'standard',
   keyboardShortcuts: true,
 } as const
 const panelProps = (over: Partial<SettingsPanelProps> = {}): SettingsPanelProps => ({
   settings,
   bulkBuyUnlocked: false,
   examples: { named: '1.23 million', scientific: '1.23e6', logarithmic: 'e6.09' },
+  examplesSaid: { named: '1.23 million', scientific: '1.23 times ten to the 6', logarithmic: 'ten to the 6.09' },
   relaxedScale: 2,
   notice: null,
+  noticeSeq: 0,
   onNumberFormat: vi.fn(),
   onBuyAmount: vi.fn(),
   onReducedMotion: vi.fn(),
   onSound: vi.fn(),
-  onRelaxedTiming: vi.fn(),
+  onTiming: vi.fn(),
   onKeyboardShortcuts: vi.fn(),
   ...over,
 })
 const panel = (over: Partial<SettingsPanelProps> = {}) => expand(h(SettingsPanel, panelProps(over)))
 
 describe('SettingsPanel (AC 1)', () => {
+  it('describes a written example in words, so the option is not read letter by letter, and describes nothing for Named', () => {
+    const scientific = panel({ settings: { ...settings, numberFormat: 'scientific' } })
+    const select = controlNamed(scientific, /number format/i)!
+    const description = all(scientific).find((e) => e.props.id === select.props['aria-describedby'])
+    expect(text(description!.children)).toBe('Scientific: 1.23 times ten to the 6')
+    expect(select.props['aria-describedby']).toBeDefined()
+    expect(controlNamed(panel(), /number format/i)!.props['aria-describedby']).toBeUndefined()
+  })
+
   it('has a heading and a labeled control for each setting', () => {
     const tree = panel({ bulkBuyUnlocked: true })
     expect(byType(tree, 'h2').map((e) => text(e.children))).toContain('Settings')
-    for (const name of [
-      /number format/i,
-      /buy amount/i,
-      /reduced motion/i,
-      /sound/i,
-      /relaxed timing/i,
-      /keyboard shortcuts/i,
-    ])
+    for (const name of [/number format/i, /buy amount/i, /reduced motion/i, /sound/i, /keyboard shortcuts/i])
       expect(controlNamed(tree, name), String(name)).toBeDefined()
   })
 
@@ -118,7 +122,6 @@ describe('SettingsPanel (AC 1)', () => {
     const state = (name: RegExp) => [controlNamed(tree, name)!.props.type, controlNamed(tree, name)!.props.checked]
     expect(state(/reduced motion/i)).toEqual(['checkbox', true])
     expect(state(/sound/i)).toEqual(['checkbox', false])
-    expect(state(/relaxed timing/i)).toEqual(['checkbox', false])
     expect(state(/keyboard shortcuts/i)).toEqual(['checkbox', true])
   })
 
@@ -129,17 +132,15 @@ describe('SettingsPanel (AC 1)', () => {
     changed(controlNamed(tree, /buy amount/i), '10')
     changed(controlNamed(tree, /reduced motion/i), true)
     changed(controlNamed(tree, /sound/i), false)
-    changed(controlNamed(tree, /relaxed timing/i), true)
     changed(controlNamed(tree, /keyboard shortcuts/i), false)
     expect(props.onNumberFormat).toHaveBeenCalledWith('logarithmic')
     expect(props.onBuyAmount).toHaveBeenCalledWith('10')
     expect(props.onReducedMotion).toHaveBeenCalledWith(true)
     expect(props.onSound).toHaveBeenCalledWith(false)
-    expect(props.onRelaxedTiming).toHaveBeenCalledWith(true)
     expect(props.onKeyboardShortcuts).toHaveBeenCalledWith(false)
   })
 
-  it('says what Relaxed timing does and by how much (WCAG 2.2.1)', () => {
+  it('says what the Relaxed timing level does and by how much (WCAG 2.2.1)', () => {
     const words = text(panel({ relaxedScale: 2 }))
     expect(words).toMatch(/customers stay/i)
     expect(words).toMatch(/mini-games/i)
@@ -179,10 +180,10 @@ describe('SettingsPanel (AC 1)', () => {
   })
 
   it('keeps an always-mounted status region for the save notice (WCAG 4.1.3)', () => {
-    const quiet = byType(panel({ notice: null }), 'p').find((p) => p.props['aria-live'] === 'polite')
+    const quiet = byType(panel({ notice: null }), 'div').find((p) => p.props.role === 'status')
     expect(quiet).toBeDefined()
     expect(text(quiet!.children)).toBe('')
-    const loud = byType(panel({ notice: 'Could not be saved.' }), 'p').find((p) => p.props['aria-live'] === 'polite')
+    const loud = byType(panel({ notice: 'Could not be saved.' }), 'div').find((p) => p.props.role === 'status')
     expect(text(loud!.children)).toBe('Could not be saved.')
   })
 
@@ -196,7 +197,7 @@ describe('SettingsPanel (AC 1)', () => {
 })
 
 describe('Diagnostics (AC 5)', () => {
-  const props = (over = {}) => ({ shown: null, notice: null, onCopy: vi.fn(), ...over })
+  const props = (over = {}) => ({ shown: null, notice: null, noticeSeq: 0, onCopy: vi.fn(), ...over })
 
   it('has a Copy diagnostics button and says the text includes the save', () => {
     const tree = expand(h(Diagnostics, props()))
@@ -215,7 +216,7 @@ describe('Diagnostics (AC 5)', () => {
 
   it('keeps a status region mounted for the result, and shows the text to copy by hand when given', () => {
     const quiet = expand(h(Diagnostics, props()))
-    expect(byType(quiet, 'p').some((p) => p.props['aria-live'] === 'polite')).toBe(true)
+    expect(byType(quiet, 'div').some((p) => p.props.role === 'status')).toBe(true)
     expect(byType(quiet, 'textarea')).toHaveLength(0)
     const shown = expand(h(Diagnostics, props({ shown: '{"gameVersion":"0.1.0"}', notice: 'Could not copy.' })))
     const box = byType(shown, 'textarea')[0]!
@@ -269,10 +270,9 @@ describe('App (AC 3)', () => {
   const rootOf = (props: AppProps) => byType(expand(h(App, props)), 'main')[0]!
   const classes = (el: El) => String(el.props.class ?? el.props.className ?? '').split(/\s+/)
 
-  it('puts the reduced-motion class on the root when asked, and not otherwise', () => {
-    expect(classes(rootOf({ reducedMotion: true }))).toContain('reduced-motion')
-    expect(classes(rootOf({ reducedMotion: false }))).not.toContain('reduced-motion')
-    expect(classes(rootOf({}))).not.toContain('reduced-motion')
+  // The render guard sets it on `document.documentElement` (src/app/render-guard.test.ts), so an overlay or the debug panel outside <main> is covered.
+  it('no longer puts the reduced-motion class on <main>, which would leave everything outside it moving', () => {
+    expect(classes(rootOf({ reducedMotion: true }))).not.toContain('reduced-motion')
   })
 
   it('shows the settings, the problems and the diagnostics where given', () => {
@@ -280,7 +280,7 @@ describe('App (AC 3)', () => {
       h(App, {
         settings: panelProps(),
         problems: { unexpected: true, saveFailing: false, onDismiss: vi.fn() },
-        diagnostics: { shown: null, notice: null, onCopy: vi.fn() },
+        diagnostics: { shown: null, notice: null, noticeSeq: 0, onCopy: vi.fn() },
       }),
     )
     const words = text(tree)

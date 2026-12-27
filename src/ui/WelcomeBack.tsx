@@ -1,3 +1,4 @@
+import { focusIsFree } from './focus.ts'
 import { Offer } from './OfflineOffers.tsx'
 import type { WelcomeBackDialogProps } from './OfflineOffers.tsx'
 
@@ -5,7 +6,10 @@ export type { WelcomeBackDialogProps } from './OfflineOffers.tsx'
 
 // A ref of fixed identity runs when the dialog mounts and not on a redraw, so focus is never taken back from where the player
 // moved it (the same trap as ClickArea's `focusFirst`).
-const focusOnShow = (dialog: HTMLElement | null) => dialog?.focus()
+// Not when the player is typing, choosing from a list or playing a game (Story 10.6): the arrival is announced politely instead.
+const focusOnShow = (dialog: HTMLElement | null) => {
+  if (dialog !== null && focusIsFree(document.activeElement)) dialog.focus()
+}
 
 // The welcome-back dialog (UX-DR7; WCAG 2.1.2, 2.4.3). Non-modal on purpose: no `aria-modal` and no key handler on Tab, so focus
 // can leave it in either direction. It sits before the play area in the page, outside it, so the digits and B never act behind
@@ -19,14 +23,14 @@ export function WelcomeBack({ dialog }: { readonly dialog: WelcomeBackDialogProp
   return (
     <section
       role="dialog"
-      aria-label="Welcome back"
+      aria-labelledby="welcome-back-heading"
       tabIndex={-1}
       class="dialog"
       ref={focusOnShow}
       onKeyDown={onKeyDown}
     >
-      <h2>Welcome back</h2>
-      <ul>
+      <h2 id="welcome-back-heading">Welcome back</h2>
+      <ul role="list">
         {dialog.lines.map((line) => (
           <li key={line}>{line}</li>
         ))}

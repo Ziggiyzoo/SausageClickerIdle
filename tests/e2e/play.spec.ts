@@ -37,13 +37,13 @@ const open = async (page: Page) => {
 const skip = async (page: Page, seconds: number) => {
   await page.getByLabel('Seconds').fill(String(seconds))
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText(`Skipped ${seconds} seconds.`)
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText(`Skipped ${seconds} seconds.`)
 }
 const setLevel = async (page: Page, item: string, level: number) => {
   await page.getByLabel('Item').selectOption({ label: item })
   await page.getByLabel('Level').fill(String(level))
   await page.getByRole('button', { name: 'Set level' }).click()
-  await expect(page.getByRole('status')).toHaveText(`Set ${item} to level ${level}.`)
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText(`Set ${item} to level ${level}.`)
 }
 // A save built by the real core, put in storage once per tab.
 const seedSave = (page: Page, patch: Partial<GameState>) => {
@@ -76,7 +76,7 @@ const seedSettings = (page: Page, buyAmount: number) =>
       keyboardShortcuts: true,
     }),
   )
-const live = (region: Locator) => region.locator('[aria-live="polite"]')
+const live = (region: Locator) => region.locator('[role="status"]')
 
 const EVENT_NAMES = new RegExp(config.events.map((e) => e.name).join('|'))
 
@@ -101,12 +101,15 @@ test.describe('Grill Master and buying (AC 2)', () => {
     const after = await probe(page)
     expect(after.clicks).toBe(before.clicks + 1)
     expect(after.cash).toBeGreaterThan(before.cash)
-    // Fifty clicks in one task: the bucket holds CLICK_BURST tokens and no time passes, so most are ignored.
+    // Up to fifty clicks in one task, stopping at the first one the cap ignores: the bucket holds CLICK_BURST tokens and no time
+    // passes, so one is ignored well inside fifty. Stopping there keeps the message on the page; a loop that always ran fifty
+    // could end on a click that counted after a slow run let the bucket refill (a flake on the Windows runner, Story 10.6).
     await click.evaluate((button: HTMLButtonElement) => {
-      for (let i = 0; i < 50; i++) button.click()
+      const messages = document.querySelector('[data-region="play-messages"]')!
+      for (let i = 0; i < 50 && !(messages.textContent ?? '').includes('did not count'); i++) button.click()
     })
     await expect(page.getByText('Too fast: that click did not count.')).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Play messages' })).toContainText('did not count')
+    await expect(page.locator('[data-region="play-messages"]')).toContainText('did not count')
     const capped = await probe(page)
     // The bucket holds CLICK_BURST tokens and refills in real time, so a click or two more may count while the loop runs.
     expect(capped.clicks - after.clicks).toBeLessThanOrEqual(config.balance.CLICK_BURST + 1)
@@ -116,18 +119,18 @@ test.describe('Grill Master and buying (AC 2)', () => {
     page,
   }) => {
     await open(page)
-    const note = page.getByRole('region', { name: 'Play messages' })
+    const note = page.locator('[data-region="play-messages"]')
     // The game starts with 10 Cash: a Bun Tray is within reach, a Condiment Station is not.
     await expect(page.getByText('Not enough Cash yet').first()).toBeVisible()
     await page.getByRole('button', { name: /^Buy Condiment Station/ }).click()
-    await expect(live(note)).toHaveText('Not enough Cash to buy Condiment Station.')
+    await expect(note).toHaveText('Not enough Cash to buy Condiment Station.')
     const buy = page.getByRole('button', { name: /^Buy Bun Tray/ })
     await page.getByLabel('Amount').fill('1e6')
     await page.getByRole('button', { name: 'Grant', exact: true }).click()
-    await expect(page.getByRole('status')).toHaveText('Granted 1e6 Cash.')
+    await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText('Granted 1e6 Cash.')
     const before = await probe(page)
     await buy.click()
-    await expect(live(note)).toHaveText('Bought Bun Tray. Now level 1.')
+    await expect(note).toHaveText('Bought Bun Tray. Now level 1.')
     await expect(page.locator('.items')).toContainText(/Bun Tray\s*Level 1, costs £/)
     expect((await probe(page)).cash).toBeLessThan(before.cash)
   })
@@ -169,9 +172,7 @@ test.describe('buying with a chosen amount (AC 2)', () => {
     const buy = page.getByRole('button', { name: /^Buy Bun Tray 10 for £/ })
     await expect(buy).toBeVisible()
     await buy.click()
-    await expect(live(page.getByRole('region', { name: 'Play messages' }))).toHaveText(
-      'Bought 10 Bun Tray. Now level 10.',
-    )
+    await expect(page.locator('[data-region="play-messages"]')).toHaveText('Bought 10 Bun Tray. Now level 10.')
     await expect(page.locator('.items')).toContainText(/Bun Tray\s*Level 10, costs £/)
   })
 
@@ -185,7 +186,7 @@ test.describe('buying with a chosen amount (AC 2)', () => {
     const buy = page.getByRole('button', { name: /^Buy Bun Tray/ })
     await expect(buy).toHaveText('Buy Bun Tray')
     await buy.click()
-    await expect(live(page.getByRole('region', { name: 'Play messages' }))).toHaveText('Bought Bun Tray. Now level 1.')
+    await expect(page.locator('[data-region="play-messages"]')).toHaveText('Bought Bun Tray. Now level 1.')
   })
 })
 
@@ -417,7 +418,7 @@ test.describe('accessibility (axe; WCAG 1.4.1, 1.4.3, 1.4.6, 4.1.3)', () => {
     await winLocation(page)
     await expect(page.getByRole('button', { name: /^Move on/ })).toBeVisible()
     await page.getByRole('button', { name: /^Buy Condiment Station/ }).click()
-    await expect(live(page.getByRole('region', { name: 'Play messages' }))).not.toBeEmpty()
+    await expect(page.locator('[data-region="play-messages"]')).not.toBeEmpty()
     await expect(live(page.getByRole('region', { name: 'Location status' }))).toContainText('You have won')
     expect(await axe(page)).toEqual([])
   })

@@ -25,28 +25,28 @@ const CHOSEN: Settings = {
   buyAmount: 10,
   reducedMotion: true,
   sound: false,
-  relaxedTiming: true,
+  timing: 'relaxed',
   keyboardShortcuts: false,
 }
-const stored = (over: Record<string, unknown> = {}) => JSON.stringify({ version: 1, ...CHOSEN, ...over })
+const stored = (over: Record<string, unknown> = {}) => JSON.stringify({ version: 2, ...CHOSEN, ...over })
 
 describe('the defaults and the stored text (AC 2)', () => {
-  it('defaults to Named, x1, motion on, sound on, Relaxed off and shortcuts on', () => {
+  it('defaults to Named, x1, motion on, sound on, Standard timing and shortcuts on', () => {
     expect(DEFAULT_SETTINGS).toEqual({
       numberFormat: 'named',
       buyAmount: 1,
       reducedMotion: false,
       sound: true,
-      relaxedTiming: false,
+      timing: 'standard',
       keyboardShortcuts: true,
     })
   })
 
   it('writes a small version and the six settings, and reads them back', () => {
     expect(SETTINGS_KEY).toBe('sc:settings')
-    expect(SETTINGS_VERSION).toBe(1)
+    expect(SETTINGS_VERSION).toBe(2)
     const text = serializeSettings(CHOSEN)
-    expect(JSON.parse(text)).toEqual({ version: 1, ...CHOSEN })
+    expect(JSON.parse(text)).toEqual({ version: 2, ...CHOSEN })
     expect(parseSettings(text)).toEqual(CHOSEN)
   })
 
@@ -70,7 +70,7 @@ describe('untrusted stored text falls back to the defaults and never throws (AC 
     ['a number', '7'],
     ['an empty object', '{}'],
     ['a missing field', JSON.stringify({ version: 1, numberFormat: 'named' })],
-    ['an unknown version', stored({ version: 2 })],
+    ['an unknown version', stored({ version: 3 })],
     ['a version as text', stored({ version: '1' })],
     ['no version', JSON.stringify(CHOSEN)],
     ['an unknown key', stored({ extra: 1 })],
@@ -83,7 +83,7 @@ describe('untrusted stored text falls back to the defaults and never throws (AC 
     ['a buy amount of zero', stored({ buyAmount: 0 })],
     ['a flag as text', stored({ sound: 'true' })],
     ['a flag as a number', stored({ reducedMotion: 1 })],
-    ['a null flag', stored({ relaxedTiming: null })],
+    ['a null flag', stored({ sound: null })],
     ['more than 4,096 characters of whitespace around valid settings', `${stored()}${' '.repeat(5000)}`],
   ]
   it.each(bad)('%s', (_name, text) => {
@@ -154,7 +154,7 @@ describe('the settings store (AC 2)', () => {
     expect(store.get()).toEqual({ ...DEFAULT_SETTINGS, numberFormat: 'logarithmic', sound: false })
     expect(platform.storage.writeKeys()).toEqual([SETTINGS_KEY])
     expect(JSON.parse(platform.storage.dump()[SETTINGS_KEY]!)).toEqual({
-      version: 1,
+      version: 2,
       ...DEFAULT_SETTINGS,
       numberFormat: 'logarithmic',
       sound: false,
@@ -274,21 +274,21 @@ describe('settings are not in a save or an export (AC 2)', () => {
     await saves.write(state, { savedAt: 1_765_470_000_000, highWater: 1_765_470_000_000 })
     const dump = platform.storage.dump()
     for (const key of [SAVE_KEYS.current]) {
-      for (const word of ['numberFormat', 'reducedMotion', 'relaxedTiming', 'keyboardShortcuts', 'buyAmount'])
+      for (const word of ['numberFormat', 'reducedMotion', 'timing', 'keyboardShortcuts', 'buyAmount'])
         expect(dump[key]).not.toContain(word)
     }
     const exported = core.save.exportText(state, { gameVersion: '0.1.0', savedAt: 1, highWater: 1 })
     const json = Buffer.from(exported.slice(4), 'base64url').toString('utf8')
-    for (const word of ['numberFormat', 'reducedMotion', 'relaxedTiming', 'keyboardShortcuts', 'buyAmount'])
+    for (const word of ['numberFormat', 'reducedMotion', 'timing', 'keyboardShortcuts', 'buyAmount'])
       expect(json).not.toContain(word)
     expect(dump[SETTINGS_KEY]).toBe(serializeSettings(CHOSEN))
   })
 })
 
 describe('timeScale (AC 4, owner decision OD3d)', () => {
-  it('is RELAXED_TIME_SCALE when Relaxed timing is on, 1 when off', () => {
-    expect(timeScale({ ...DEFAULT_SETTINGS, relaxedTiming: true }, { RELAXED_TIME_SCALE: 3.5 })).toBe(3.5)
-    expect(timeScale({ ...DEFAULT_SETTINGS, relaxedTiming: false }, { RELAXED_TIME_SCALE: 3.5 })).toBe(1)
+  it('is RELAXED_TIME_SCALE when Timing is Relaxed, 1 when Standard', () => {
+    expect(timeScale({ ...DEFAULT_SETTINGS, timing: 'relaxed' }, { RELAXED_TIME_SCALE: 3.5 })).toBe(3.5)
+    expect(timeScale({ ...DEFAULT_SETTINGS, timing: 'standard' }, { RELAXED_TIME_SCALE: 3.5 })).toBe(1)
   })
 
   it('reads the shipped key (2 today) through the store, and follows a change at once', async () => {
@@ -301,9 +301,9 @@ describe('timeScale (AC 4, owner decision OD3d)', () => {
     })
     expect(shipped.balance.RELAXED_TIME_SCALE).toBe(2)
     expect(store.timeScale()).toBe(1)
-    await store.set({ relaxedTiming: true })
+    await store.set({ timing: 'relaxed' })
     expect(store.timeScale()).toBe(2)
-    await store.set({ relaxedTiming: false })
+    await store.set({ timing: 'standard' })
     expect(store.timeScale()).toBe(1)
   })
 
@@ -311,7 +311,7 @@ describe('timeScale (AC 4, owner decision OD3d)', () => {
     const platform = createMemoryPlatform()
     const store = createSettingsStore({
       storage: platform.storage,
-      initial: { ...DEFAULT_SETTINGS, relaxedTiming: true },
+      initial: { ...DEFAULT_SETTINGS, timing: 'relaxed' },
       balance: { RELAXED_TIME_SCALE: 4 },
       reportError: vi.fn(),
     })

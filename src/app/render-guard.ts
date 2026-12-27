@@ -46,6 +46,8 @@ export const createRenderGuard = ({
     drawing = true
     try {
       const props = build()
+      // On the document root, not <main>: an overlay, a portal or the debug panel outside <main> is covered too (WCAG 2.2.2, 2.3.3).
+      document.documentElement.classList.toggle('reduced-motion', reducedMotion())
       render(
         h(App, {
           ...props,

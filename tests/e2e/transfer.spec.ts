@@ -269,7 +269,10 @@ test('the all-keys-failed screen carries the import control, and importing from 
   const savedTime = (decoded(code).payload as { time: number }).time
   await seed(page, { [CURRENT]: 'not a save', [SETTINGS]: SETTINGS_RAW })
   await page.goto('/')
-  await expect(page.getByRole('alert').first()).toContainText('could not be loaded', POLL)
+  await expect(page.getByRole('region', { name: 'Your saved game could not be loaded' })).toContainText(
+    'could not be loaded',
+    POLL,
+  )
   expect(await probe(page)).toBeUndefined()
   await check(page, 'SC1:!!!')
   await expect(page.locator('#import-error')).toContainText(/not been changed/i)
@@ -294,7 +297,10 @@ test('starting a new game while the import is being written does nothing, and th
   const savedTime = (decoded(code).payload as { time: number }).time
   await seed(page, { [CURRENT]: 'not a save', [SETTINGS]: SETTINGS_RAW })
   await page.goto('/')
-  await expect(page.getByRole('alert').first()).toContainText('could not be loaded', POLL)
+  await expect(page.getByRole('region', { name: 'Your saved game could not be loaded' })).toContainText(
+    'could not be loaded',
+    POLL,
+  )
   await page.getByRole('button', { name: 'Start a new game' }).click()
   await expect(page.getByRole('button', { name: 'Yes, start a new game' })).toBeVisible()
   await check(page, code)

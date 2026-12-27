@@ -1,11 +1,12 @@
 import { fromNumber } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
-import { NUMBER_FORMATS, format } from '../ui/format/index.ts'
+import { NUMBER_FORMATS, format, formatSpoken } from '../ui/format/index.ts'
 import type { NumberFormat } from '../ui/format/index.ts'
 import type { SettingsPanelProps } from '../ui/SettingsPanel.tsx'
-import { BUY_AMOUNTS } from '../ui/settings-values.ts'
-import type { BuyAmount } from '../ui/settings-values.ts'
+import { BUY_AMOUNTS, TIMING_LEVELS } from '../ui/settings-values.ts'
+import type { BuyAmount, TimingLevel } from '../ui/settings-values.ts'
 import { nextBuyAmount } from './buy-amount.ts'
+import { createChannel } from './channel.ts'
 import type { Settings, SettingsStore } from './settings.ts'
 
 export type SettingsControllerDeps = {
@@ -24,25 +25,33 @@ const examples = (): Record<NumberFormat, string> =>
     string
   >
 
+const examplesSaid = (): Record<NumberFormat, string> =>
+  Object.fromEntries(
+    NUMBER_FORMATS.map((numberFormat) => [numberFormat, formatSpoken(SAMPLE, { numberFormat })]),
+  ) as Record<NumberFormat, string>
+
 // The values arrive from form controls as text, so each is matched against the list the schema allows; the store checks
 // them again.
 const formatOf = (value: string): NumberFormat | undefined => NUMBER_FORMATS.find((f) => f === value)
+const timingOf = (value: string): TimingLevel | undefined => TIMING_LEVELS.find((t) => t === value)
 const buyAmountOf = (value: string): BuyAmount | undefined => BUY_AMOUNTS.find((a) => String(a) === value)
 
 export const createSettingsController = ({ store, bulkBuyUnlocked, redraw }: SettingsControllerDeps) => {
-  let notice: string | null = null
+  const notice = createChannel()
   const sample = examples()
+  const said = examplesSaid()
 
   store.subscribe(redraw)
   const change = (patch: Partial<Settings>) => {
     void store.set(patch).then((outcome) => {
       // A refused value was never written, so it says nothing about storage.
       if (outcome === 'refused') return
-      const next = outcome === 'stored' ? null : NOT_SAVED
-      if (next !== notice) {
-        notice = next
-        redraw()
-      }
+      // A second failed write says it again: the same words twice are two messages (WCAG 4.1.3).
+      if (outcome === 'stored') {
+        if (notice.text === '') return
+        notice.clear()
+      } else notice.say(NOT_SAVED)
+      redraw()
     })
   }
 
@@ -58,8 +67,10 @@ export const createSettingsController = ({ store, bulkBuyUnlocked, redraw }: Set
       settings: store.get(),
       bulkBuyUnlocked: bulkBuyUnlocked(),
       examples: sample,
+      examplesSaid: said,
       relaxedScale: store.relaxedScale(),
-      notice,
+      notice: notice.text === '' ? null : notice.text,
+      noticeSeq: notice.seq,
       onNumberFormat: (value) => {
         const numberFormat = formatOf(value)
         if (numberFormat !== undefined) change({ numberFormat })
@@ -70,7 +81,10 @@ export const createSettingsController = ({ store, bulkBuyUnlocked, redraw }: Set
       },
       onReducedMotion: (reducedMotion) => change({ reducedMotion }),
       onSound: (sound) => change({ sound }),
-      onRelaxedTiming: (relaxedTiming) => change({ relaxedTiming }),
+      onTiming: (value) => {
+        const timing = timingOf(value)
+        if (timing !== undefined) change({ timing })
+      },
       onKeyboardShortcuts: (keyboardShortcuts) => change({ keyboardShortcuts }),
     }),
   }

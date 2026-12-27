@@ -1,4 +1,4 @@
-/* The app root carries the reduced-motion class when the setting is on or the device asks for less motion
+/* The document root carries the reduced-motion class when the setting is on or the device asks for less motion
    (prefers-reduced-motion), WCAG 2.2.2 and 2.3.3. The rule is one `!important` list so that no later animation can win. */
 .reduced-motion,
 .reduced-motion *,
@@ -17,7 +17,8 @@
   --line: #5b6472;
   --accent: #0b3fa8;
   --track: #dfe3ea;
-  --focus: #0b3fa8;
+  /* Its own color (Story 10.6): the selected tab's underline is --accent, and a ring in the same blue read as the same thing. */
+  --focus: #7a1fa2;
 }
 html {
   font-size: 100%;
@@ -31,6 +32,18 @@ html {
 body {
   margin: 0;
   line-height: 1.5;
+}
+/* Text for a screen reader only (Story 10.6): the spoken twin of a figure, beside its written form. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 main {
   box-sizing: border-box;
@@ -115,6 +128,13 @@ input[type='radio'] {
   height: 100%;
   background: var(--accent);
   transition: width 0.3s ease-out;
+}
+/* Windows forced-colors mode drops background colors, so the fill takes the system highlight; the label still gives the value. */
+@media (forced-colors: active) {
+  .share-bar-fill {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
 }
 
 /* The stand and the rival stay side by side, even at 320 px: each takes half, and a long label wraps inside its card. */
@@ -203,6 +223,8 @@ input[type='radio'] {
   max-width: 16rem;
   height: 1.25rem;
   vertical-align: middle;
+  /* The browser's own fill is not measured; this is the page's 7:1 blue on the track (WCAG 1.4.11). */
+  accent-color: var(--accent);
 }
 .click-area {
   margin: 0.5rem 0;
@@ -280,6 +302,9 @@ input[type='radio'] {
 .dialog ul {
   padding: 0;
   list-style: none;
+}
+.panel-note {
+  margin: 0.5rem 0 0;
 }
 .dialog li {
   padding: 0.125rem 0;

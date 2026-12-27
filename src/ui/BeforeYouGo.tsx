@@ -6,8 +6,8 @@ import type { OfflineOffersProps } from './OfflineOffers.tsx'
 // a tab stop. The announcement is the always-mounted live region of the offers section, outside the tab.
 export function BeforeYouGo({ offers }: { readonly offers: OfflineOffersProps }) {
   return (
-    <section aria-label="Before you go" tabIndex={-1}>
-      <h3>Before you go</h3>
+    <section aria-labelledby="before-you-go-heading" tabIndex={-1}>
+      <h3 id="before-you-go-heading">Before you go</h3>
       {offers.playing ? (
         <p>Sausage Catch is open. Finish or close it to see your offer.</p>
       ) : (

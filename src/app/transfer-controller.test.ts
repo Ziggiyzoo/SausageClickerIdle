@@ -16,6 +16,7 @@ const setup = (
     exporter?: boolean
     copy?: (text: string) => Promise<void>
     readFile?: (file: File) => Promise<string>
+    onScreen?: boolean
   } = {},
 ) => {
   const deps = {
@@ -35,6 +36,8 @@ const setup = (
     reload: vi.fn(),
     redraw: vi.fn(),
     reportError: vi.fn(),
+    focus: vi.fn(),
+    onScreen: vi.fn(() => over.onScreen ?? true),
   }
   return { deps, controller: createTransferController(deps) }
 }
@@ -409,5 +412,86 @@ describe('swallowed errors reach reportError', () => {
     controller.exportProps()!.onShow()
     expect(deps.reportError).toHaveBeenCalledWith(boom)
     expect(controller.exportProps()!.notice).toMatch(/could not be prepared/i)
+  })
+})
+
+describe('focus after a control leaves (Story 10.6, AC 4)', () => {
+  it('goes to the preview heading when the preview opens, and to the import heading after Cancel', () => {
+    const { controller, deps } = setup()
+    controller.importProps().onCheck('SC1:abc')
+    expect(deps.focus).toHaveBeenLastCalledWith('importPreview')
+    controller.importProps().onCancel()
+    expect(deps.focus).toHaveBeenLastCalledWith('importCanceled')
+  })
+
+  it('goes to the import heading while the import is written, and again if it is refused or stopped', async () => {
+    const refused = setup({
+      commit: () => Promise.resolve<CommitResult>({ ok: false, stage: 'backup', retired: false, message: 'No.' }),
+    })
+    refused.controller.importProps().onCheck('SC1:abc')
+    refused.controller.importProps().onConfirm()
+    expect(refused.deps.focus).toHaveBeenLastCalledWith('importWorking')
+    await flush()
+    expect(refused.deps.focus).toHaveBeenLastCalledWith('importFailed')
+    const stopped = setup({
+      commit: () => Promise.resolve<CommitResult>({ ok: false, stage: 'write', retired: true, message: 'Stopped.' }),
+    })
+    stopped.controller.importProps().onCheck('SC1:abc')
+    stopped.controller.importProps().onConfirm()
+    await flush()
+    expect(stopped.deps.focus).toHaveBeenLastCalledWith('importFailed')
+  })
+
+  it('does not move focus for a check that is refused: the form and its button stay where they are', () => {
+    const { controller, deps } = setup({ prepare: () => ({ ok: false, message: 'Bad.' }) })
+    controller.importProps().onCheck('x')
+    expect(deps.focus).not.toHaveBeenCalled()
+  })
+})
+
+describe('focus after the player has left the Settings tab (Story 10.6, review finding 20)', () => {
+  it('does not take focus for a file read that finishes on another tab', async () => {
+    const { controller, deps } = setup({ onScreen: false })
+    controller.importProps().onFile(new File(['x'], 'save.json'))
+    await flush()
+    expect(deps.focus).not.toHaveBeenCalled()
+  })
+
+  it('does not take focus when a refused or stopped commit settles on another tab', async () => {
+    const refused = setup({
+      onScreen: false,
+      commit: () => Promise.resolve<CommitResult>({ ok: false, stage: 'backup', retired: false, message: 'No.' }),
+    })
+    refused.controller.importProps().onCheck('SC1:abc')
+    refused.controller.importProps().onConfirm()
+    await flush()
+    expect(refused.deps.focus).not.toHaveBeenCalled()
+    const thrown = setup({ onScreen: false, commit: () => Promise.reject(new Error('boom')) })
+    thrown.controller.importProps().onCheck('SC1:abc')
+    thrown.controller.importProps().onConfirm()
+    await flush()
+    expect(thrown.deps.focus).not.toHaveBeenCalled()
+  })
+})
+
+describe('notices and a stale commit (Story 10.6)', () => {
+  it('counts a second identical Copied notice as a new message, so it is announced again (AC 3)', async () => {
+    const { controller } = setup()
+    controller.exportProps()!.onCopy()
+    await flush()
+    const first = controller.exportProps()!.noticeSeq!
+    expect(controller.exportProps()!.notice).toBe('Copied.')
+    controller.exportProps()!.onCopy()
+    await flush()
+    expect(controller.exportProps()!.notice).toBe('Copied.')
+    expect(controller.exportProps()!.noticeSeq!).toBeGreaterThan(first)
+  })
+
+  it('puts focus on the import heading when the commit itself throws, as for any other stop (AC 4)', async () => {
+    const { controller, deps } = setup({ commit: () => Promise.reject(new Error('boom')) })
+    controller.importProps().onCheck('SC1:abc')
+    controller.importProps().onConfirm()
+    await flush()
+    expect(deps.focus).toHaveBeenLastCalledWith('importFailed')
   })
 })

@@ -59,7 +59,7 @@ describe('the stopped message', () => {
 })
 
 describe('diagnostics wording', () => {
-  const props = { shown: null, notice: null, onCopy: () => {} }
+  const props = { shown: null, notice: null, noticeSeq: 0, onCopy: () => {} }
   it('says the text holds no save on a screen with no game', () => {
     expect(text(expand(h(Diagnostics, { ...props, includesSave: false })))).toMatch(/holds no save/)
     expect(text(expand(h(Diagnostics, props)))).toMatch(/includes your save/)
@@ -84,7 +84,7 @@ describe('the boot failure screen', () => {
         game,
         bootFailed: { onReload: () => {} },
         problems: { ...base, unexpected: true },
-        diagnostics: { shown: null, notice: null, onCopy: () => {} },
+        diagnostics: { shown: null, notice: null, noticeSeq: 0, onCopy: () => {} },
       }),
     )
     expect(text(tree)).toMatch(/could not start/)

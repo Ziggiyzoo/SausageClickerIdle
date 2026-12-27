@@ -25,4 +25,11 @@ export type MiniGame<S = unknown> = {
   isFinished(s: S): boolean
   // Monotone: a higher score is never worse.
   score(s: S): number
+  // What a screen reader is told as the game plays (D37, WCAG 4.1.3). `diff` names what happened between two states, each name an
+  // id the game knows; `say` turns the names that built up into one sentence. The host paces them (at most one a second), so a
+  // game never knows the clock, and a game with no cues is silent apart from its start and its end.
+  readonly cues?: {
+    diff(before: S, after: S): readonly string[]
+    say(ids: readonly string[]): string
+  }
 }

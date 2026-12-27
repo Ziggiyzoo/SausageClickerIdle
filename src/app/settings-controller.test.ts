@@ -42,7 +42,7 @@ describe('changing a setting (AC 2)', () => {
     props.onNumberFormat('scientific')
     props.onReducedMotion(true)
     props.onSound(false)
-    props.onRelaxedTiming(true)
+    props.onTiming('wait')
     props.onKeyboardShortcuts(false)
     props.onBuyAmount('max')
     await flush()
@@ -52,10 +52,10 @@ describe('changing a setting (AC 2)', () => {
       buyAmount: 'max',
       reducedMotion: true,
       sound: false,
-      relaxedTiming: true,
+      timing: 'wait',
       keyboardShortcuts: false,
     })
-    expect(JSON.parse(platform.storage.dump()[SETTINGS_KEY]!)).toMatchObject({ version: 1, numberFormat: 'scientific' })
+    expect(JSON.parse(platform.storage.dump()[SETTINGS_KEY]!)).toMatchObject({ version: 2, numberFormat: 'scientific' })
   })
 
   it('reads a buy amount that arrives as text from a form control', async () => {
@@ -127,5 +127,19 @@ describe('cycling the buy amount from the keyboard (Story 10.4, AC 1)', () => {
     await flush()
     expect(controller.cycleBuyAmount()).toBe('max')
     expect(store.get().buyAmount).toBe('max')
+  })
+})
+
+describe('the settings notice (Story 10.6, AC 3)', () => {
+  it('counts a second failed write as a new message, so the same words are announced again', async () => {
+    const { controller } = setup({ failWrites: true })
+    controller.props().onSound(false)
+    await flush()
+    const first = controller.props().noticeSeq!
+    expect(controller.props().notice).toMatch(/could not be saved/)
+    controller.props().onSound(true)
+    await flush()
+    expect(controller.props().notice).toMatch(/could not be saved/)
+    expect(controller.props().noticeSeq!).toBeGreaterThan(first)
   })
 })

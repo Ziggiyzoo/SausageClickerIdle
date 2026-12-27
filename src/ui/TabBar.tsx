@@ -22,7 +22,7 @@ export function TabBar({ panels }: { readonly panels: Readonly<Record<TabId, Com
   }
   const current = TABS[selected]!
   return (
-    <section aria-label="Tabs" class="tabs">
+    <div class="tabs">
       <div role="tablist" aria-label="Game sections" class="tablist">
         {TABS.map((tab, i) => (
           <button
@@ -51,6 +51,6 @@ export function TabBar({ panels }: { readonly panels: Readonly<Record<TabId, Com
         <h2>{current.label}</h2>
         {panels[current.id]}
       </div>
-    </section>
+    </div>
   )
 }

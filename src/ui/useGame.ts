@@ -11,6 +11,8 @@ export type GameView = {
   readonly core: Core
   readonly config: GameConfig
   readonly format: (value: Big) => string
+  // The same figure as words a screen reader can read (`formatSpoken`). Absent means the written form is read as it is.
+  readonly say?: (value: Big) => string
   // What a press of Buy buys: the stored amount once bulk-buy is unlocked, else 1 (`effectiveBuyAmount`). Absent means 1.
   readonly buyAmount?: () => BuyAmount
   // Required, so a view cannot leave the shortcuts on by accident: the default lives in the settings, not here.
@@ -23,6 +25,12 @@ export const useGameView = (): GameView => {
   const view = useContext(GameContext)
   if (view === null) throw new Error('useGame needs a GameContext.Provider above it')
   return view
+}
+
+// What a figure reads as: its words when the view has them (Story 10.6).
+export const useSay = (): ((value: Big) => string) => {
+  const view = useGameView()
+  return view.say ?? view.format
 }
 
 // Subscribes with useSyncExternalStore semantics (architecture 7.3; a hook on Preact's own hooks, no `compat`). The component

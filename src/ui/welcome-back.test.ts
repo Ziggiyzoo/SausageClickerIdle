@@ -49,6 +49,7 @@ const dialogProps = (over: Partial<WelcomeBackDialogProps> = {}): WelcomeBackDia
 })
 const offersWith = (dialog: WelcomeBackDialogProps | null | undefined): OfflineOffersProps => ({
   announcement: '',
+  announcementSeq: 0,
   playing: false,
   welcomeBack: null,
   beforeYouGo: { text: 'x', label: 'y', canPlay: false, onPlay: () => {} },
@@ -92,7 +93,9 @@ describe('the dialog (AC 1)', () => {
 
   it('is a named, focusable, non-modal dialog with a heading', () => {
     const dialog = dialogOf(mount(dialogProps()).root)
-    expect(dialog.attr('aria-label')).toBe('Welcome back')
+    // Named by its heading, not by a second label that repeats it (Story 10.6).
+    expect(dialog.attr('aria-labelledby')).toBe(byTag(dialog, 'h2')[0]!.attr('id'))
+    expect(dialog.attr('aria-label')).toBeUndefined()
     expect(dialog.attr('tabindex')).toBe('-1')
     // Not aria-modal: the rest of the page stays reachable, so there is no focus trap (WCAG 2.1.2).
     expect(dialog.attr('aria-modal')).toBeUndefined()

@@ -7,20 +7,23 @@ import type { CatchState } from '../minigames/sausage-catch/game.ts'
 // jumps between a few rows and nothing glides (WCAG 2.3.3); the game itself needs the fall, which is why it is stepped rather
 // than removed.
 const REDUCED_STEPS = 5
-const ITEM_HEIGHT = 32
+// In rem, so a box grows with the text (WCAG 1.4.4, 1.4.12): a fixed pixel box clipped "Burnt" at 200% text.
+const ITEM_HEIGHT = '4rem'
 
-const field = { position: 'relative', height: '240px', overflow: 'hidden' } as const
+const field = { position: 'relative', height: '20rem', overflow: 'hidden' } as const
 // The strip a sausage falls through ends where the catcher row begins, so a sausage at the bottom sits on the catcher.
-const track = { position: 'absolute', top: 0, left: 0, right: 0, bottom: `${ITEM_HEIGHT}px` } as const
+const track = { position: 'absolute', top: 0, left: 0, right: 0, bottom: ITEM_HEIGHT } as const
 const item = {
   position: 'absolute',
   width: '20%',
-  height: `${ITEM_HEIGHT}px`,
+  height: ITEM_HEIGHT,
   boxSizing: 'border-box',
   overflow: 'hidden',
+  overflowWrap: 'anywhere',
   textAlign: 'center',
   fontSize: '0.75rem',
-  lineHeight: `${ITEM_HEIGHT - 6}px`,
+  lineHeight: 1.15,
+  padding: '0.125rem',
   border: '2px solid currentColor',
 } as const
 const sausage = { ...item, borderRadius: '16px', background: '#f4c9a0', color: '#000' } as const

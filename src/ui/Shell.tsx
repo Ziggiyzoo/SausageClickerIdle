@@ -46,10 +46,10 @@ export function Shell({ play, customer, offlineOffers, settingsTab }: ShellProps
       <div class="play-area" onKeyDown={(event) => handlePlayKey(event, shortcuts(), play)}>
         <ShareBar />
         <PlayStatus />
-        <EventPanel note={play.eventNote} />
+        <EventPanel note={play.eventNote} seq={play.seq.event} />
         <Stage />
         <ClickArea play={play} />
-        <BoostPanel note={play.boostNote} />
+        <BoostPanel note={play.boostNote} seq={play.seq.boost} />
         {customer === undefined ? null : <Customer {...customer} />}
         <LocationStatus play={play} />
         <ItemList play={play} shortcuts={shortcuts()} />

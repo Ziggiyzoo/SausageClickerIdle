@@ -1,9 +1,14 @@
 // The welcome-back x2 and the before-you-go boost (Story 9.6; WCAG 2.1.1, 2.4.3, 4.1.3). A plain component: the controller owns
 // what is offered and said. The section has tabIndex -1: not a tab stop, but where focus goes when the game closes and its
 // button is not there to take it back.
+import { LiveRegion } from './LiveRegion.tsx'
+
 export type OfflineOffer = {
   readonly text: string
   readonly label: string
+  // "Sausage Catch is resting. Try again in N seconds." while the game rests, else empty: the Play button is described by it
+  // before it is pressed (Story 10.6, WCAG 3.3.2).
+  readonly cooldown?: string
   // False once the offer is taken, empty, or a boost already waits: the text says so and there is nothing to press.
   readonly canPlay: boolean
   readonly onPlay: () => void
@@ -20,6 +25,7 @@ export type WelcomeBackDialogProps = {
 
 export type OfflineOffersProps = {
   readonly announcement: string
+  readonly announcementSeq: number
   // True while the game is open for an offer: no buttons are drawn under it.
   readonly playing: boolean
   readonly welcomeBack: OfflineOffer | null
@@ -36,8 +42,13 @@ export function Offer({ id, offer }: { readonly id: string; readonly offer: Offl
   return (
     <div>
       <p id={id}>{offer.text}</p>
+      {offer.canPlay && (offer.cooldown ?? '') !== '' ? <p id={`${id}-cooldown`}>{offer.cooldown}</p> : null}
       {offer.canPlay ? (
-        <button type="button" aria-describedby={id} onClick={offer.onPlay}>
+        <button
+          type="button"
+          aria-describedby={(offer.cooldown ?? '') === '' ? id : `${id} ${id}-cooldown`}
+          onClick={offer.onPlay}
+        >
           {offer.label}
         </button>
       ) : null}
@@ -45,13 +56,17 @@ export function Offer({ id, offer }: { readonly id: string; readonly offer: Offl
   )
 }
 
-export function OfflineOffers({ announcement, playing, welcomeBack, beforeYouGo, hosted }: OfflineOffersViewProps) {
+export function OfflineOffers({
+  announcement,
+  announcementSeq,
+  playing,
+  welcomeBack,
+  beforeYouGo,
+  hosted,
+}: OfflineOffersViewProps) {
   return (
     <section aria-label="Offline offers" tabIndex={-1}>
-      {/* Always in the page, so a screen reader has it before the first change. No role="status": the debug panel owns that. */}
-      <div aria-live="polite" aria-atomic="true">
-        {announcement}
-      </div>
+      <LiveRegion text={announcement} seq={announcementSeq} />
       {hosted === true ? null : playing ? (
         <p>Sausage Catch is open. Finish or close it to see your offers.</p>
       ) : (

@@ -1,3 +1,4 @@
+import { LiveRegion } from './LiveRegion.tsx'
 import { wonNote } from './play.ts'
 import type { PlayProps } from './play.ts'
 import { useGame, useGameView } from './useGame.ts'
@@ -16,9 +17,7 @@ export function LocationStatus({ play }: { readonly play: PlayProps }) {
   const loadedWon = useGame((s) => (play.locationNote === '' && s.state.win !== null ? wonNote(config, s.state) : ''))
   return (
     <section aria-label="Location status" tabIndex={-1} class="location-status">
-      <div aria-live="polite" aria-atomic="true">
-        {play.locationNote}
-      </div>
+      <LiveRegion text={play.locationNote} seq={play.seq.location} />
       {loadedWon === '' ? null : <p>{loadedWon}</p>}
       {next === '' ? null : (
         <button type="button" onClick={play.onMoveOn}>

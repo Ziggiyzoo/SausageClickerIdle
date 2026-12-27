@@ -33,6 +33,7 @@ const buttons = (trees: Tree[]) => all(trees).filter((e) => e.type === 'button')
 
 const props = (patch: Partial<OfflineOffersProps> = {}): OfflineOffersProps => ({
   announcement: '',
+  announcementSeq: 0,
   playing: false,
   welcomeBack: {
     text: 'Welcome back. You were away 8 hours and earned 5000 Cash.',
@@ -119,15 +120,15 @@ describe('the offline offers component (Story 9.6)', () => {
     expect(text(tree)).toContain('Sausage Catch is open.')
   })
 
-  it('announces through a polite live region that is in the page before anything is said, and not as a status', () => {
-    const quiet = all(render(props())).find((e) => e.props['aria-live'] === 'polite')
+  it('announces through a role="status" live region that is in the page before anything is said', () => {
+    const quiet = all(render(props())).find((e) => e.props.role === 'status')
     expect(quiet).toBeDefined()
     expect(text(quiet!.children)).toBe('')
     const said = all(render(props({ announcement: 'Sausage Catch is resting.' }))).find(
-      (e) => e.props['aria-live'] === 'polite',
+      (e) => e.props.role === 'status',
     )
     expect(text(said!.children)).toBe('Sausage Catch is resting.')
-    expect(all(render(props())).some((e) => e.props.role === 'status')).toBe(false)
+    expect(all(render(props())).some((e) => e.props['aria-live'] !== undefined)).toBe(false)
   })
 
   it('is part of the App when the shell supplies it', () => {
@@ -150,7 +151,7 @@ describe('a before-you-go offer hosted by the Upgrades tab', () => {
     expect(buttons(tree)).toEqual([])
     expect(words).not.toContain('Before you go')
     expect(all(tree).filter((e) => e.props.id === 'before-you-go-offer')).toHaveLength(0)
-    expect(all(tree).some((e) => e.props['aria-live'] === 'polite')).toBe(true)
+    expect(all(tree).some((e) => e.props.role === 'status')).toBe(true)
   })
 
   it('is drawn there when it is not hosted, as before', () => {

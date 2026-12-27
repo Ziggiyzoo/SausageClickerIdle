@@ -64,13 +64,14 @@ export type ActiveEvent = {
 export type CustomerType = 'food-critic' | 'bulk-order'
 
 // The customer present, if any (Story 9.1). `leavesAt` is the arrival plus the stay, already stretched by the time scale of
-// the moment it arrived. Never saved: no customer appears offline, and a load starts with none.
+// the moment it arrived, or Infinity under Customers wait (Story 10.6): a number that is never saved or serialised. Never
+// saved: no customer appears offline, and a load starts with none.
 export type ActiveCustomer = {
   readonly type: CustomerType
   readonly arrivedAt: number
   readonly leavesAt: number
   // Present while the customer's bigger reward is being played (Story 9.5, OD6). The stay stops: `customerLeave` is gone, and
-  // `leavesAt` is stale until the session ends, which schedules it again `remaining` seconds on. The seed is the session's,
+  // `leavesAt` is stale until the session ends, which schedules it again `remaining` seconds on (not under Customers wait). The seed is the session's,
   // drawn from the `minigame` stream by the action that opened it. Never saved, like the customer.
   readonly session?: CustomerSession
 }

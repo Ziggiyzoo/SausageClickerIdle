@@ -110,8 +110,11 @@ test.describe('what it says (AC 1)', () => {
   test('says Sausage Catch is resting while the shared cooldown still runs', async ({ page }) => {
     // Time away counts toward the cooldown, so it still runs only after an absence shorter than what is left of it.
     const welcome = await returned(page, { ...earning, minigameReadyAt: 180 }, 100)
-    await expect(welcome).toContainText(
-      'If Sausage Catch is still resting, a press is refused and says how long to wait.',
+    // Before (Story 10.5): a sentence in the offer, "If Sausage Catch is still resting, a press is refused and says how long to wait."
+    // Now (Story 10.6): the wait itself, as text the Play button is described by.
+    await expect(welcome).toContainText(/Sausage Catch is resting\. Try again in \d+ seconds?\./)
+    await expect(welcome.getByRole('button', { name: WELCOME })).toHaveAccessibleDescription(
+      /Sausage Catch is resting\. Try again in \d+ seconds?\./,
     )
   })
 
@@ -204,7 +207,7 @@ test.describe('by keyboard, with no trap (AC 2)', () => {
     await welcome.focus()
     await page.keyboard.press('2')
     await page.keyboard.press('b')
-    await expect(page.getByRole('region', { name: 'Play messages' }).locator('[aria-live="polite"]')).toHaveText('')
+    await expect(page.locator('[data-region="play-messages"]')).toHaveText('')
     await expect(welcome).toBeVisible()
   })
 
@@ -222,7 +225,7 @@ test.describe('by keyboard, with no trap (AC 2)', () => {
     await expect(host(page)).toHaveCount(0)
     await expect(welcome).toBeFocused()
     await expect(welcome.getByRole('button', { name: BOOST })).toBeVisible()
-    await expect(offers(page).locator('[aria-live="polite"]')).toHaveText('Sausage Catch closed. Nothing was paid.')
+    await expect(offers(page).locator('[role="status"]')).toHaveText('Sausage Catch closed. Nothing was paid.')
     const after = await probe(page)
     expect(after.beforeYouGo).toBeNull()
     expect(after.welcomeBack).toEqual({ claimed: false })

@@ -21,7 +21,7 @@ const setup = () => {
   const mount = vi.fn()
   const reportError = vi.fn()
   const showBootFailure = vi.fn()
-  const diagnostics = { shown: null, notice: null, onCopy: vi.fn() }
+  const diagnostics = { shown: null, notice: null, noticeSeq: 0, onCopy: vi.fn() }
   const platform = {} as never
   const result = { failures: [], startNewGame: vi.fn(() => game) } as unknown as BootFailed
   createShowFailure({

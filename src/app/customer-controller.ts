@@ -3,14 +3,21 @@ import type { RegistryEntry } from '../minigames/registry.ts'
 import type { Store } from '../runtime/store.ts'
 import type { CustomerProps } from '../ui/Customer.tsx'
 import { CUSTOMER_NAMES } from '../ui/customer-names.ts'
+import { createChannel } from './channel.ts'
 import type { MiniGameController } from './minigame-controller.ts'
+
+// The rows of the focus table (src/ui/focus.ts) that end at the customer region, so each is named where it happens.
+export type CustomerFocusRow = 'customerDismissed' | 'customerTaken' | 'customerLeft' | 'customerGameClosed'
 
 export type CustomerControllerDeps = {
   readonly store: Pick<Store, 'getSnapshot' | 'subscribe'>
   readonly dispatch: (action: Action) => void
   readonly redraw: () => void
   // Dismissing removes the button that held focus, so the shell puts it back on the customer region (WCAG 2.4.3).
-  readonly focusRegion: () => void
+  readonly focusRegion: (row: CustomerFocusRow) => void
+  // True while focus is on a control inside the customer region, so a customer that leaves on its own (its stay ran out, Move on, a
+  // settle) takes focus to the region and not to the page (WCAG 2.4.3). Absent means false.
+  readonly holdsFocus?: () => boolean
   // The free rewards and the best the bigger reward can pay (a perfect score), from the balance config, so the offer line says
   // what the core will pay.
   readonly rewards: {
@@ -43,6 +50,7 @@ export const createCustomerController = ({
   dispatch,
   redraw,
   focusRegion,
+  holdsFocus = () => false,
   rewards,
   cashFor,
   miniGame,
@@ -50,8 +58,17 @@ export const createCustomerController = ({
   reward,
 }: CustomerControllerDeps) => {
   let shown = store.getSnapshot().state.customer
-  let announcement = shown === null ? '' : arrived(shown.type)
+  // Empty until `start`: a region is in the page before its first message, so that message is a change a screen reader announces.
+  const said = createChannel()
   let open = false
+  // True while one of the customer's own buttons is acting, which puts focus back itself.
+  let acting = false
+  // The whole seconds of the cooldown the Play button was last drawn with, so the text redraws once a second and no more.
+  const waitSeconds = (state: GameState): number | null => {
+    const wait = state.minigameReadyAt - state.time
+    return state.customer === null || wait <= 0 ? null : Math.ceil(wait)
+  }
+  let waited = waitSeconds(store.getSnapshot().state)
   // What taking the reward says, kept only while its dispatch runs: the store subscriber reads it, so a serve is announced
   // as the reward and not as the customer leaving. It counts only if `customersServed` rose, because the runtime steps the
   // game before the action and the customer may have expired by then, in which case nothing was paid. The text is built when
@@ -64,31 +81,35 @@ export const createCustomerController = ({
 
   const stopListening = store.subscribe(() => {
     const { customer: now, customersServed } = store.getSnapshot().state
+    const seconds = waitSeconds(store.getSnapshot().state)
+    const waitChanged = seconds !== waited
+    waited = seconds
     if (now?.type === shown?.type && now?.arrivedAt === shown?.arrivedAt) {
-      if (now?.session !== shown?.session) {
+      if (now?.session !== shown?.session || waitChanged) {
         shown = now
         redraw()
       }
       return
     }
+    const hadFocus = !acting && holdsFocus()
     const paid = taken !== null && customersServed > taken.servedBefore ? taken.text() : null
     const wasHere = shown
-    announcement = now === null ? (paid ?? left(wasHere?.type ?? '')) : arrived(now.type)
+    said.say(now === null ? (paid ?? left(wasHere?.type ?? '')) : arrived(now.type))
     shown = now
     open = false
     // The customer went (Move on, a settle, the stay) while the game was open: a claim for it can never be paid.
     if (miniGame.isOpen() && wasHere?.session !== undefined && paid === null) {
       miniGame.close()
-      announcement = `The ${nameOf(wasHere.type)} has left. Sausage Catch closed and nothing was paid.`
+      said.say(`The ${nameOf(wasHere.type)} has left. Sausage Catch closed and nothing was paid.`)
     }
     redraw()
+    if (hadFocus && now === null) focusRegion('customerLeft')
   })
 
   // Closing the host with the customer still there pays nothing and starts no cooldown.
   miniGame.onOpenChange((isOpen) => {
     if (isOpen) {
-      // The same words twice are no change to a polite live region, so a second close of this customer would go unread.
-      announcement = ''
+      said.clear()
       redraw()
       return
     }
@@ -100,7 +121,7 @@ export const createCustomerController = ({
     }
     const name = nameOf(state.customer!.type)
     dispatch({ type: 'endCustomerGame' })
-    announcement = refusal ?? `Sausage Catch closed. Nothing was paid, and the ${name} is still waiting.`
+    said.say(refusal ?? `Sausage Catch closed. Nothing was paid, and the ${name} is still waiting.`)
     refusal = null
     redraw()
   })
@@ -135,7 +156,7 @@ export const createCustomerController = ({
     // A rejected claim leaves the customer and its session; the host closes after the handler, which ends the session.
     if (after.customersServed === before.customersServed) {
       refusal = `${cooldownText(after) ?? 'The claim was refused.'} Nothing was paid.`
-      announcement = refusal
+      said.say(refusal)
       redraw()
     }
   }
@@ -143,9 +164,17 @@ export const createCustomerController = ({
   return {
     // A second mount replaces this controller, which must then stop listening to the store (Story 10.1).
     dispose: stopListening,
+    // Called once the first screen has drawn: a customer already present is announced then, not drawn into the region.
+    start: () => {
+      if (shown === null) return
+      said.say(arrived(shown.type))
+      redraw()
+    },
     props: (): CustomerProps => ({
       customer: shown === null ? null : { type: shown.type, name: nameOf(shown.type) },
-      announcement,
+      announcement: said.text,
+      announcementSeq: said.seq,
+      cooldown: shown === null ? '' : (cooldownText(store.getSnapshot().state) ?? ''),
       open,
       playing: shown?.session !== undefined,
       onOpen: () => {
@@ -158,12 +187,14 @@ export const createCustomerController = ({
         if (shown === null) return
         const type = shown.type
         taken = { text: () => served(type, rewards, cashFor), servedBefore: store.getSnapshot().state.customersServed }
+        acting = true
         try {
           dispatch({ type: 'serveCustomer' })
         } finally {
           taken = null
+          acting = false
         }
-        focusRegion()
+        focusRegion('customerTaken')
       },
       onPlay: () => {
         if (shown === null) return
@@ -174,12 +205,13 @@ export const createCustomerController = ({
         if (session === undefined) {
           const wait = cooldownText(state)
           // One game at a time over the customer route and the two offline offers (Story 9.6).
-          announcement =
+          said.say(
             state.offlineSession !== null
               ? `Finish the other Sausage Catch game first. The ${nameOf(type)} is still waiting.`
               : wait === null
                 ? 'Sausage Catch could not start. Nothing was paid.'
-                : `${wait} The ${nameOf(type)} is still waiting.`
+                : `${wait} The ${nameOf(type)} is still waiting.`,
+          )
           redraw()
           return
         }
@@ -189,21 +221,26 @@ export const createCustomerController = ({
             seed: session.seed,
             rewards: 'claim',
             // The customer's buttons are not drawn while the game is open, so focus goes to the region (WCAG 2.4.3).
-            returnFocus: focusRegion,
+            returnFocus: () => focusRegion('customerGameClosed'),
             onClaim: (claimed) => claim(type, claimed),
           })
         } catch (error) {
           // The core holds a session no host will end (another session is open, or the seed was refused), and with no buttons
           // drawn the customer would be stuck.
           if (sessionOf(store.getSnapshot().state) !== undefined) dispatch({ type: 'endCustomerGame' })
-          announcement = 'Sausage Catch could not open. Nothing was paid.'
+          said.say('Sausage Catch could not open. Nothing was paid.')
           redraw()
           throw error
         }
       },
       onDismiss: () => {
-        dispatch({ type: 'dismissCustomer' })
-        focusRegion()
+        acting = true
+        try {
+          dispatch({ type: 'dismissCustomer' })
+        } finally {
+          acting = false
+        }
+        focusRegion('customerDismissed')
       },
     }),
   }

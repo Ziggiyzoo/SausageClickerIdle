@@ -111,22 +111,41 @@ describe('LoadFailed (AC 6)', () => {
   })
 })
 
+describe('RestoredNotice announcement (Story 10.6, AC 3)', () => {
+  const statusOf = (announcement?: string) =>
+    all(
+      expand(
+        h(RestoredNotice, {
+          backup: 1,
+          savedAt: 1,
+          onDismiss: vi.fn(),
+          announcementSeq: announcement === undefined ? 0 : 1,
+          ...(announcement === undefined ? {} : { announcement }),
+        }),
+      ),
+    ).find((e) => e.props.role === 'status')!
+  it('has an empty status region before it is told to say anything, and says what it is told after', () => {
+    expect(text(statusOf().children)).toBe('')
+    expect(text(statusOf('Restored from backup 1.').children)).toBe('Restored from backup 1.')
+  })
+})
+
 describe('RestoredNotice (AC 5)', () => {
   it('says which backup and when it was saved', () => {
     const savedAt = Date.UTC(2026, 11, 20, 9, 30)
-    const tree = expand(h(RestoredNotice, { backup: 2, savedAt, onDismiss: vi.fn() }))
+    const tree = expand(h(RestoredNotice, { backup: 2, savedAt, announcementSeq: 0, onDismiss: vi.fn() }))
     expect(text(tree)).toContain(`Restored from backup 2 (saved ${new Date(savedAt).toLocaleString()})`)
   })
 
   it('says an unknown time for a savedAt that is past the largest date', () => {
-    const tree = expand(h(RestoredNotice, { backup: 1, savedAt: 9e15, onDismiss: vi.fn() }))
+    const tree = expand(h(RestoredNotice, { backup: 1, savedAt: 9e15, announcementSeq: 0, onDismiss: vi.fn() }))
     expect(text(tree)).toContain('saved an unknown time')
     expect(text(tree)).not.toContain('Invalid Date')
   })
 
   it('is a status message and can be dismissed', () => {
     const onDismiss = vi.fn()
-    const tree = expand(h(RestoredNotice, { backup: 1, savedAt: 0, onDismiss }))
+    const tree = expand(h(RestoredNotice, { backup: 1, savedAt: 0, announcementSeq: 0, onDismiss }))
     expect(all(tree).some((t) => t.props.role === 'status')).toBe(true)
     ;(buttons(tree)[0]!.props.onClick as () => void)()
     expect(onDismiss).toHaveBeenCalledTimes(1)
@@ -141,7 +160,7 @@ describe('App', () => {
   })
 
   it('shows the notice above the shop', () => {
-    const words = text(expand(h(App, { notice: { backup: 3, savedAt: 0, onDismiss: vi.fn() } })))
+    const words = text(expand(h(App, { notice: { backup: 3, savedAt: 0, announcementSeq: 0, onDismiss: vi.fn() } })))
     expect(words).toContain('Restored from backup 3')
     expect(words).toContain('The shop is being built.')
   })
