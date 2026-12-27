@@ -23,6 +23,7 @@ const POLL = { timeout: 15_000 }
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
 const core = createCore(config)
+const bun = config.regions[0]!.itemIds[0]!
 const debug = (page: Page) => page.locator('[data-sc-debug-panel]')
 const CURRENT = 'sc:save:current'
 const BACKUP_1 = 'sc:save:backup:1'
@@ -269,7 +270,7 @@ test.describe('focus never falls to the page (AC 4)', () => {
   test('purchaseMaxed: the tab panel takes focus when a purchase reaches its top level and its button leaves', async ({
     page,
   }) => {
-    await start(page, { [CURRENT]: saveOf({ location: 2, cash: fromNumber(1e300) }) })
+    await start(page, { [CURRENT]: saveOf({ location: 2, owned: { [bun]: 20 }, cash: fromNumber(1e300) }) })
     await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
     const buy = page.getByRole('button', { name: /^Buy Night Shift level/ })
     for (let i = 0; i < config.balance.NIGHT_SHIFT_MAX_LEVEL; i++) {
@@ -359,12 +360,12 @@ test.describe('focus never falls to the page (AC 4)', () => {
   })
 
   test('a welcome-back dialog does not take focus from a text field the player is typing in', async ({ page }) => {
-    await start(page)
+    await start(page, { [CURRENT]: saveOf({ owned: { [bun]: 20 } }) })
     await page.getByRole('tab', { name: 'Settings', exact: true }).click()
     const box = page.getByLabel('Save code or save file text')
-    await box.focus()
     await page.getByLabel('Seconds').fill('7200')
     await debug(page).getByLabel('Offline').check()
+    await box.focus()
     // Pressed from the page's own script, so the click does not move focus away from the box first.
     await page.evaluate(() =>
       [...document.querySelectorAll<HTMLButtonElement>('[data-sc-debug-panel] button')]
