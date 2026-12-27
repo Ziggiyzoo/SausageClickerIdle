@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SLOW_4G } from './profile.ts'
 import {
   CATCH_UP_LIMIT_MS,
   FIRST_LOAD_LIMIT_MS,
@@ -6,8 +7,10 @@ import {
   FRAME_SHARE,
   frameStats,
   intervalsOf,
+  judgeCatchUp,
   judgeFrames,
   judgeLoads,
+  judgeSession,
   renderReport,
   reportPasses,
   splitByWindows,
@@ -38,6 +41,9 @@ describe('intervalsOf', () => {
   })
   it('refuses timestamps that go backwards or are not finite', () => {
     expect(() => intervalsOf([10, 5])).toThrow(/not increasing/)
+    // A step back of a thousandth of a millisecond is still backwards.
+    expect(() => intervalsOf([10, 9.999])).toThrow(/not increasing/)
+    expect(intervalsOf([10, 10])).toEqual([0])
     expect(() => intervalsOf([10, Number.NaN])).toThrow(/finite/)
   })
 })
@@ -116,6 +122,19 @@ describe('judgeFrames', () => {
     expect(verdict.reasons.join(' ')).toMatch(/session length/)
   })
 
+  it('passes a sampler that saw exactly the 30 frames a second it is owed, and fails one frame short', () => {
+    expect(judgeFrames(repeat(16.7, 600), { durationMs: 20_000 }).pass).toBe(true)
+    expect(judgeFrames(repeat(16.7, 599), { durationMs: 20_000 }).pass).toBe(false)
+  })
+
+  // The floor is on the count of frames, not on time: it does not bound how much of the session the slow intervals take.
+  it('does not bound the time share: 900 intervals of a third of a second pass both rules, half the session slow', () => {
+    const intervals = [...repeat(16.7, 18_000), ...repeat(333, 900)]
+    const verdict = judgeFrames(intervals, { durationMs: TEN_MINUTES })
+    expect(verdict.pass).toBe(true)
+    expect(verdict.stats.slowTimeShare).toBeGreaterThan(0.49)
+  })
+
   it('reports the stats it judged', () => {
     expect(judgeFrames(repeat(16.7, 2000), { durationMs: 40_000 }).stats.count).toBe(2000)
   })
@@ -132,6 +151,12 @@ describe('judgeLoads', () => {
     expect(verdict.pass).toBe(false)
     expect(verdict.reasons.join(' ')).toMatch(/3001/)
   })
+  it('fails a load quicker than the throttle latency: the network throttle did not apply', () => {
+    const verdict = judgeLoads([2000, SLOW_4G.latency - 1])
+    expect(verdict.pass).toBe(false)
+    expect(verdict.reasons.join(' ')).toMatch(/throttle/)
+    expect(judgeLoads([SLOW_4G.latency]).pass).toBe(true)
+  })
   it('fails when there was no load to judge', () => {
     expect(judgeLoads([]).pass).toBe(false)
   })
@@ -140,7 +165,71 @@ describe('judgeLoads', () => {
   })
 })
 
+describe('judgeCatchUp', () => {
+  it('passes at exactly the 1,000 ms limit (only over 1,000 ms fails) and fails just over it', () => {
+    expect(judgeCatchUp(CATCH_UP_LIMIT_MS)).toEqual({ ms: 1000, pass: true })
+    expect(judgeCatchUp(1000.001).pass).toBe(false)
+    expect(judgeCatchUp(164).pass).toBe(true)
+  })
+  it('fails a time that is not a duration', () => {
+    expect(judgeCatchUp(Number.NaN).pass).toBe(false)
+    expect(judgeCatchUp(0).pass).toBe(false)
+  })
+})
+
+describe('judgeSession', () => {
+  const stats = {
+    clicks: 5000,
+    sausageCatchKeys: 600,
+    idleTicks: 0,
+    ticks: 6000,
+    buys: 400,
+    tabSwitches: 19,
+    sausageCatchOpened: 2,
+  }
+  const good = { durationMs: TEN_MINUTES, full: true, everHidden: false, overflowed: false, stats }
+  const reasons = (patch: object) => judgeSession({ ...good, ...patch }).join(' | ')
+
+  it('has no reason against a session that played, stayed visible and used every control', () => {
+    expect(judgeSession(good)).toEqual([])
+  })
+  it('fails a page that was hidden at any time, not only at the end', () => {
+    expect(reasons({ everHidden: true })).toMatch(/hidden/)
+  })
+  it('fails a frame buffer that overflowed, whose later frames were dropped', () => {
+    expect(reasons({ overflowed: true })).toMatch(/overflow/)
+  })
+  it('fails a driver that played under half the session, and passes one that played exactly half', () => {
+    const half = TEN_MINUTES / 100 / 2
+    expect(reasons({ stats: { ...stats, clicks: half - 600, sausageCatchKeys: 600 } })).toBe('')
+    expect(reasons({ stats: { ...stats, clicks: half - 601, sausageCatchKeys: 600 } })).toMatch(/under half/)
+  })
+  it('fails a driver stuck on a dialog for more than a tenth of its ticks, and passes exactly a tenth', () => {
+    expect(reasons({ stats: { ...stats, idleTicks: 600 } })).toBe('')
+    expect(reasons({ stats: { ...stats, idleTicks: 601 } })).toMatch(/stuck/)
+  })
+  it.each([
+    ['buys', /Buy /],
+    ['tabSwitches', /role="tab"/],
+    ['sausageCatchOpened', /Mini-game/],
+  ])('fails a full run in which the driver never used its %s control, naming the selector', (key, selector) => {
+    expect(reasons({ stats: { ...stats, [key]: 0 } })).toMatch(selector)
+  })
+  it('does not ask a smoke run for every control', () => {
+    expect(reasons({ full: false, stats: { ...stats, buys: 0, tabSwitches: 0, sausageCatchOpened: 0 } })).toBe('')
+  })
+})
+
 describe('splitByWindows', () => {
+  it('puts a frame on the edge of a window inside it, at either edge', () => {
+    const { inside, outside } = splitByWindows([0, 10, 20, 30, 40], [{ from: 20, to: 30 }])
+    expect(inside).toEqual([10, 10])
+    expect(outside).toEqual([10, 10])
+  })
+  it('puts a frame just outside either edge outside', () => {
+    const { inside } = splitByWindows([0, 10, 20, 30, 40], [{ from: 20.001, to: 29.999 }])
+    expect(inside).toEqual([])
+  })
   it('puts a frame in a window by the time it was drawn', () => {
     const timestamps = [0, 10, 20, 30, 40, 50]
     const { inside, outside } = splitByWindows(timestamps, [{ from: 15, to: 35 }])

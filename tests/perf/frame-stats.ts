@@ -1,6 +1,8 @@
 // The verdict maths of `npm run perf` (Story 10.8). Pure, so the pass and fail paths are tested on synthetic intervals
 // (frame-stats.test.ts) and not only by a ten minute browser session.
 
+import { SLOW_4G } from './profile.ts'
+
 // GDD D14 and architecture 7.4: 60 fps is read as at least 95% of `requestAnimationFrame` intervals at 20 ms or less, and the
 // first load completes in 3 s. The catch-up target is the same section's 8 hours in under 1 s.
 export const FRAME_LIMIT_MS = 20
@@ -10,8 +12,9 @@ export const CATCH_UP_LIMIT_MS = 1000
 // A frame this long is a long one (a long task is 50 ms), counted for the report only.
 const LONG_FRAME_MS = 50
 // The sampler must have seen at least this many frames per second of the session, or the run fails whatever the share says: a
-// page that was hidden, or whose frames were dropped wholesale, yields few intervals and each of them long, but a single freeze
-// of a minute is one interval. 30 is half of 60 fps and far under what a healthy page gives.
+// page that was hidden, or whose frames were dropped wholesale, yields few frames. It does not bound the time the slow
+// intervals take (18,900 frames, 900 of them a third of a second long, pass both rules with about half the session slow;
+// frame-stats.test.ts pins that), so `slowTimeShare` is reported and a bound on it is the owner's to add. 30 is half of 60 fps.
 const MIN_FRAMES_PER_SECOND = 30
 
 export type FrameStats = {
@@ -24,7 +27,7 @@ export type FrameStats = {
   readonly max: number
   readonly over50: number
   // The share of the time between the first and last frame spent in intervals over the limit. Reported, not judged: the target
-  // counts intervals (GDD D14), and the floor on frames per second bounds how much time they can take.
+  // counts intervals (GDD D14).
   readonly slowTimeShare: number
 }
 
@@ -42,7 +45,6 @@ export const intervalsOf = (timestamps: readonly number[]): number[] => {
   return out
 }
 
-// Nearest rank: the smallest value with at least p of the sample at or below it.
 const rank = (sorted: readonly number[], p: number): number =>
   sorted.length === 0 ? 0 : sorted[Math.min(sorted.length - 1, Math.max(0, Math.ceil(p * sorted.length) - 1))]!
 
@@ -98,6 +100,10 @@ export const judgeLoads = (loadsMs: readonly number[]): LoadVerdict => {
   if (loadsMs.length === 0) reasons.push('no load was measured')
   for (const ms of loadsMs) {
     if (!Number.isFinite(ms)) reasons.push('a load never completed')
+    else if (ms < SLOW_4G.latency)
+      reasons.push(
+        `a first load took ${Math.round(ms)} ms, under the ${SLOW_4G.latency} ms latency of the throttle: the network throttle did not apply`,
+      )
     else if (ms > FIRST_LOAD_LIMIT_MS)
       reasons.push(`a first load took ${Math.round(ms)} ms; ${FIRST_LOAD_LIMIT_MS} ms is the limit`)
   }
@@ -127,8 +133,6 @@ export const splitByWindows = (
   return { inside, outside }
 }
 
-// The longest intervals, with the time of the frame that ended each, so a stall in the report can be matched to what the page
-// was doing then.
 export const worstFrames = (timestamps: readonly number[], count: number): { atMs: number; ms: number }[] =>
   intervalsOf(timestamps)
     .map((ms, i) => ({ atMs: timestamps[i + 1]!, ms }))
@@ -136,6 +140,48 @@ export const worstFrames = (timestamps: readonly number[], count: number): { atM
     .slice(0, count)
 
 export type CatchUpResult = { readonly ms: number; readonly pass: boolean }
+
+// "Under 1 s" is read as: over 1,000 ms fails, so 1,000.0 passes, as the first load's 3,000 does.
+export const judgeCatchUp = (ms: number): CatchUpResult => ({
+  ms,
+  pass: Number.isFinite(ms) && ms > 0 && ms <= CATCH_UP_LIMIT_MS,
+})
+
+export type SessionFacts = {
+  readonly durationMs: number
+  readonly full: boolean
+  // The page was not visible at some point while sampling, or the frame buffer filled and later frames were dropped.
+  readonly everHidden: boolean
+  readonly overflowed: boolean
+  readonly stats: {
+    readonly clicks: number
+    readonly sausageCatchKeys: number
+    readonly idleTicks: number
+    readonly ticks: number
+    readonly buys: number
+    readonly tabSwitches: number
+    readonly sausageCatchOpened: number
+  }
+}
+
+// What must be true of the session for its frames to mean anything: the page was visible and fully sampled, and the driver played
+// for most of it (a page that stopped answering would pass the frame share by sitting still). A full run must also have used each
+// control the driver is meant to work, so a renamed button fails the run instead of quietly shrinking what it plays.
+export const judgeSession = ({ durationMs, full, everHidden, overflowed, stats }: SessionFacts): string[] => {
+  const reasons: string[] = []
+  if (everHidden) reasons.push('the page was hidden during the session, so its frames are not a measure')
+  if (overflowed) reasons.push('the frame buffer overflowed and later frames were dropped')
+  if (stats.clicks + stats.sausageCatchKeys < durationMs / 100 / 2)
+    reasons.push('the driver played for under half the session')
+  if (stats.idleTicks > stats.ticks / 10) reasons.push('the driver was stuck on a dialog or mini-game')
+  if (full) {
+    if (stats.buys === 0) reasons.push('the driver bought nothing: no enabled button named "Buy ..." was found')
+    if (stats.tabSwitches === 0) reasons.push('the driver opened no tab: no [role="tab"] was found')
+    if (stats.sausageCatchOpened === 0)
+      reasons.push('Sausage Catch never opened: no section[aria-label="Mini-game"] appeared')
+  }
+  return reasons
+}
 
 export type Report = {
   // True only for the full 10 minute session; a shorter one is a smoke run and says so.
