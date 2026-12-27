@@ -3,7 +3,7 @@ title: 'Story 10.8: Performance and bundle gates'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '7703082038ab4c725367b324a743e0e74e5c9a2c'
-status: 'done'
+status: 'review'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -71,18 +71,18 @@ context:
 
 ## Implementation Notes
 
-**SCHEMA_VERSION: no bump.** Nothing in a save changes (no field, cap, `maxLevel`, band or location), `sc:settings` stays at version 2, no file under `src/data` changes and the golden report is untouched (OD2). No new dependency: Node's `zlib` for the size, the Playwright already installed for the run, and a 60-line Node server for the compressed host (alternatives: `size-limit` for the gate, `vite-plugin-compression` or `sirv` with a compress option for the host; both rejected because the need is small and a dependency is the owner's to approve). No workflow change in this PR; the scheduled job is proposed in the PR under "Workflow changes needed" (OD5, OD8).
+**SCHEMA_VERSION: no bump.** Nothing in a save changes (no field, cap, `maxLevel`, band or location), `sc:settings` stays at version 2, no file under `src/data` changes and the golden report is untouched (OD2). No new dependency: Node's `zlib` for the size, the Playwright already installed for the run, and a Node server of about 100 lines for the compressed host (alternatives: `size-limit` for the gate, `vite-plugin-compression` or `sirv` with a compress option for the host; both rejected because the need is small and a dependency is the owner's to approve). No workflow change in this PR; the scheduled job is proposed in the PR under "Workflow changes needed" (OD5, OD8).
 
 **What the criteria were read as (owner to confirm, OD10).**
 1. "A 10-minute active session plays": an in-page driver that works the screen's own controls, not a hook: Grill Master ten times a second, the dearest affordable purchase each second, Move on, a customer's free reward or its Sausage Catch offer, the welcome-back offer once, arrow keys and Space in Sausage Catch, a look at another tab every 30 s. The save the session starts from is a mid-game save that was left 2 hours ago, so a welcome-back offer and Sausage Catch are in the run. A player who plays differently (for example one who never opens a tab) is not measured.
-2. "At least 95% are 20 ms or less": the share of `requestAnimationFrame` intervals, 20.0 ms counting as inside, with a floor of 30 sampled frames per second of the session so a page that stops drawing cannot pass on one long interval. The 30 is mine (half of 60) and the documents do not say it.
+2. "At least 95% are 20 ms or less": the share of `requestAnimationFrame` intervals, 20.0 ms counting as inside, with a floor of 30 sampled frames per second of the session so a page that stops drawing cannot pass on one long interval. The 30 is mine (half of 60) and the documents do not say it. The floor counts frames; it does not bound the time the slow intervals take (a run of 18,900 frames with 900 of a third of a second passes both rules with about half the session slow, pinned in `frame-stats.test.ts`), so the report gives `slowTimeShare` and the slowest interval and judges neither. The other conditions that fail the run, all in `judgeSession`: the page was hidden at any moment while sampling, the frame buffer overflowed, the driver's clicks and keys came to under half the session's 100 ms ticks, its idle ticks were over a tenth, and (full run only) it bought nothing, opened no tab or never opened Sausage Catch. A load quicker than the throttle's own latency fails too: the throttle did not apply.
 3. "First load completes": the page's `load` event has finished and the Click Grill Master button is in the DOM, measured in the page from the start of navigation. Three cold loads (a new browser context each, no cache, the server sends `no-store`), and the worst must be within 3,000 ms; the session's own load is reported as a fourth, also judged.
 4. "Slow 4G": the DevTools preset, 1.6 Mbps down and 0.75 Mbps up each at 90%, 150 ms x 3.75 latency (devtools-frontend `NetworkManager.ts`, `Slow4GConditions`, the preset called "Fast 3G" until May 2024). The CPU rate is 4.
 5. "The bundle": every `.js`, `.mjs` and `.css` file in the production build, each gzipped at level 9, added up; the page, images and source maps are not counted. 150 kB is read as 150,000 bytes. Other readings (a single entry chunk; 150 x 1024) move the limit by 2% and are a one-line change in `scripts/bundle-budget.json`.
 6. "The catch-up target": under 1 s (D14, architecture 7.4). The browser case measures from the start of navigation to the Welcome back dialog being drawn, so it includes the page load; it is therefore stricter than the settle alone. The case runs in every pull request (unthrottled) and in `npm run perf` under 4x CPU.
-7. The perf host compresses with gzip, not brotli. A real host that sends brotli sends less, so the first-load figure is conservative.
+7. The driver's purchase is the last affordable Buy button in the page's order (not the dearest). The perf host compresses with gzip, not brotli. A real host that sends brotli sends less, so the first-load figure is conservative.
 
-**ASVS.** 13.4.2 (debug modes disabled in production) and 15.2.3 (production holds only what the application needs): the run measures the production build, and `perf.spec.ts` asserts it has no `__sausageProbe`, no "DEBUG BUILD" strip and no debug panel, and the web server command runs `scripts/check-release-bundle.mjs dist-perf` (the debug and test-game markers and the size) before serving. The perf server serves only `dist-perf/` and refuses anything that climbs out of it (`tests/perf/serve.test.ts`, five traversal forms and a NUL byte). The performance scripts live under `tests/` and `scripts/`, never in the shipped bundle (the size gate and the marker scan prove that). The phone check has no ASVS item.
+**ASVS.** 13.4.2 (debug modes disabled in production) and 15.2.3 (production holds only what the application needs): the run measures the production build, and `perf.spec.ts` asserts it has no `__sausageProbe`, no "DEBUG BUILD" strip and no debug panel, and the web server command runs `scripts/check-release-bundle.mjs dist-perf` (the debug and test-game markers and the size) before serving. The perf server serves only `dist-perf/` and refuses anything that climbs out of it (`tests/perf/serve.test.ts`, seven traversal forms, a symlink out of the folder and a NUL byte). The performance scripts live under `tests/` and `scripts/`, never in the shipped bundle (the size gate and the marker scan prove that). The phone check has no ASVS item.
 
 **Failure paths (docs/standards/failure-paths.md).** Not applicable to the core, runtime, adapters or subscribers: no file under `src/` changes. The new scripts' bad input is tested: a missing, unreadable, non-JSON, zero, negative, non-finite or string budget fails `check-release-bundle.mjs` (`tests/make/release-bundle.test.ts`); `--budget` with no file fails; a non-finite or negative frame interval or timestamp throws (`frame-stats.test.ts`); a `PERF_SESSION_SECONDS` below 10 or not a number stops the config; a missing report is never read as a pass, because `scripts/perf.mjs` deletes the last one first (`tests/make/perf.test.ts`) and a run that stops early still writes a failing report.
 
@@ -104,7 +104,49 @@ context:
 
 ## Spec Change Log
 
+Added by the Story 10.8 independent review (finding 12), 2026-12-27. The frozen block is unchanged; each line is a claim that did not hold or was not stated, with the reason.
+
+- **Catch-up bound.** The frozen row says "over 1,000 ms fails", so exactly 1,000 passes. The build compared with `<` (in `catch-up.spec.ts` and `perf.spec.ts`), so exactly 1,000 failed, and the first-load check was inclusive. Corrected: `judgeCatchUp` in `tests/perf/frame-stats.ts` (inclusive, boundary test at 1,000 and 1,000.001) is used by both. The frozen claim stands; the build had deviated from it.
+- **Frame floor.** The frozen "No frames, or a stalled sampler" row does not name the floor of 30 frames per second of the session. It is an addition of the build (owner to confirm, item 2 above); its comment had claimed it bounds the time share, which it does not (see item 2).
+- **Serve test, red commit 9c0d42b to now.** The first fixture `"x".repeat(500)` could not gzip below 40 bytes, so the compression case was moved before it passed: fixture 500 to 2,000 characters, bound `body.length < 40` to `< 200` (a 2,000 character script gzips to about 40 to 60 bytes; 200 still fails an uncompressed body).
+- **Spec text.** "five traversal forms" was seven in the test, and the server "60-line" is about 100 lines: corrected in Implementation Notes (not frozen).
+
 ## Review Triage Log
+
+**Correction to the build review, row 11 (independent finding 2).** The row says `.cjs` and case were "patched ... (`release-bundle.test.ts`)". They were not tested: both fixtures held one script, so the script stopped at "no built scripts" before the size gate and dropping `.cjs` from the sized list survived. Now each fixture has a small `.js` beside it and the case asserts the size message and the file name; a `.cjs`-only build is a built bundle. The row's "inline script and style cannot exist under the CSP" is replaced by a gate: `check-release-bundle.mjs` fails on an inline `<script>` (no `src`) or a `<style>` in any page.
+
+**Independent review (`bmad-code-review`) of PR #115 at fd1ed80, 2026-12-27.** Layers that ran: Blind Hunter (14 findings), Edge Case Hunter (21), Verification Gap (5 and more) and Acceptance Auditor (verdict MET WITH FINDINGS: AC 1 to 3 met with caveats, AC 4 owner-to-confirm under OD4, ASVS mapping honest), all on Sonnet at high effort. Not solo. The reviewer also launched one extra Haiku "wait" placeholder agent that made no tool calls (a slip, no effect on the findings). The reviewer ran 23 mutants (21 valid): 14 killed and these survived: `.cjs` dropped, `count >= wanted` as `>`, `no-store` as `max-age`, `perf.mjs` exiting 0, gzip level 9 as 1, the window split's exclusive bound, `gap < 0` as `< -1`. Verdicts below are the resolve and fix agent's.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | spec `status` was `done` while sprint-status said `review` | patched: `review`; the status commit sets both `done` |
+| 2 | the `.cjs` and upper-case test never reached the size gate | patched: see the correction above; mutant `.cjs` dropped now killed |
+| 3 | catch-up bound `<` against a frozen "over 1,000 ms fails" | patched: `judgeCatchUp`, boundary tests, `<=` in both specs, `shownAt > 0` in the perf case; Spec Change Log |
+| 4 | buys, tab switches, Sausage Catch opens never asserted; a disabled click counted | patched: `judgeSession` (full run), the grill click counts only when enabled |
+| 5 | nothing proved the network throttle applied | patched: `judgeLoads` fails a load under the 562.5 ms latency |
+| 6 | visibility read only at the end | patched: the driver records any hidden moment while sampling; `judgeSession` |
+| 7 | the floor does not bound the time share (and Q1) | patched: comment and spec reworded, test pins it; the fail conditions are in testing.md, architecture 7.4 and epics.md; owner to confirm whether to judge `slowTimeShare` or the maximum |
+| 8 | deploy now fails over the limit | patched in docs (architecture 7.4, testing.md); owner to confirm; no workflow edit |
+| 9 | deferred-work wording contradicted the owner-decision entry | patched: wording, key figures copied into Results (`reports/` is not committed) |
+| 10 | driver clicks not noted for the long-task report | patched: `note()` on the Sausage Catch and customer clicks |
+| 11 | "99.9% of frames" was the Sausage Catch subset | patched: "99.8% over the session (99.9% while Sausage Catch was open)" |
+| 12 | spec said five traversal forms and a 60-line server; serve test fixture moved | patched: spec text; Spec Change Log lists before and after |
+| 13 | `perf.mjs` `process.exit(0)` survived | patched: stand-in CLI exiting 3, argument hand-over, real CLI and config exist, config refuses a short session (`tests/make/perf.test.ts`); mutant killed |
+| 14 | `no-store` as `max-age` survived | patched: `serve.test.ts` asserts the header on both kinds of 200; mutant killed |
+| 15 | gate comment cited a proposal; symlink escape; `npx` could download | patched: inline `<script>` and `<style>` fail the gate (test); `realpathSync` check in `serve.ts` (test); `npx --no-install` (test) |
+| 16 | per-test timeout against four 60 s waits | patched: the ready wait is 30 s, so four are 120 s inside the 240 s margin |
+| 17 | frames past the buffer dropped silently | patched: `overflowed` flag, returned by `stop()`, fails `judgeSession` |
+| 18 | observer stamped DOM insertion, not a draw, and missed text changes | patched: `characterData` observed and the stamp taken in the next `requestAnimationFrame` (driver and `absence.ts`); the in-page code is proved only by the real run and the e2e case |
+| 19 | restating comments, "dearest" for "last affordable" | patched |
+| 20 | real-build test reads the limit from the budget file | patched: comment points at the pin; kept |
+| 21 | gzip level 9 about 1% optimistic; `.json`, `.wasm`, `.woff2`, `.svg` escape the sum | deferred: `owner decision` (immaterial at 71,985 of 150,000) |
+| 22 | Move on never exercised; location change and end-of-slice draws unmeasured; driver interval cost counts as frame cost | deferred: `owner decision` |
+| 23 | the epics.md "As built" paragraph | dismissed: an as-built note, not a criterion (Stories 9.2 and 10.7 precedent); it points to the spec |
+| 24 | measurement-resolved entries, perf.yaml, cleanup, red-commit disclosure, Triage Log shape | dismissed: acceptable as built |
+
+Extra boundary tests asked by the orchestrator, added: the window split's inclusive edges and the `gap < 0` step of a thousandth of a millisecond (`frame-stats.test.ts`); both mutants killed.
+
+Questions: 1 keep the interval rule, report `slowTimeShare` and the maximum, owner to confirm a bound; 2 weekly and non-required, owner to confirm; 3 navigation start to the dialog's frame, kept (stricter); 4 150,000 bytes over every `.js`, `.mjs`, `.cjs` and `.css`, deploy failing over it is owner to confirm; 5 owner to confirm with finding 22; 6 the integration time is reported in the PR, with #114's proposed raise.
 
 **Build's own review (bmad-build step 4), 2026-12-27.** Layers that ran, as subagents on Sonnet at high effort: Blind Hunter, Edge Case Hunter and Verification Gap. The Acceptance Auditor does not run in `bmad-build` and did not run here. Not solo. Verdicts are mine; the reviewers' severities were disregarded. Patches are in the commit after the first perf run (`fix: patch the Story 10.8 build review`).
 
