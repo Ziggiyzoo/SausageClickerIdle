@@ -67,6 +67,12 @@ export const createMiniGameController = ({
   let current: Open | null = null
   let handle: FrameHandle | null = null
   let last = 0
+  // The port promises a clock that never goes backwards; a reading that breaks it counts as no time, not a throw in the host and
+  // not a NaN in the announcement gate.
+  const reading = (): number => {
+    const t = clock.monotonicNow()
+    return Number.isFinite(t) ? Math.max(t, last) : last
+  }
   const queue = createInputQueue()
   const listeners = new Set<(open: boolean) => void>()
 
@@ -85,8 +91,7 @@ export const createMiniGameController = ({
       if (current !== null && (current.session.status() === 'playing' || current.held !== null)) schedule()
     })
   }
-  // Every announcement of a running game goes through these, so no two are within CUE_SPACING_MS. Written as "at least" so
-  // that a reading that is not a number (a comparison with NaN is false) keeps the gate shut rather than opening it.
+  // Every announcement of a running game goes through these, so no two are within CUE_SPACING_MS.
   const gateOpen = (open: Open, now: number) => open.lastSaidAt === null || now - open.lastSaidAt >= CUE_SPACING_MS
   const speak = (open: Open, text: string, now: number) => {
     open.said.say(text)
@@ -122,12 +127,10 @@ export const createMiniGameController = ({
   }
   const pump = () => {
     if (current === null) return
-    if (current.session.status() !== 'playing') return flush(current, clock.monotonicNow())
-    const now = clock.monotonicNow()
-    // The port promises a clock that never goes backwards; a reading that breaks it counts as no time, not a throw in the host.
-    const gap = now - last
+    if (current.session.status() !== 'playing') return flush(current, reading())
+    const now = reading()
     const before = current.session.gameState()
-    current.session.advance(Number.isFinite(gap) ? Math.max(0, gap) : 0, queue.drain())
+    current.session.advance(now - last, queue.drain())
     last = now
     if (current.session.status() === 'finished') return finished(current, now)
     announce(current, before, now)
@@ -151,7 +154,7 @@ export const createMiniGameController = ({
     queue.clear()
     current.session.pause()
     // Announcing the pause drops the cues before it, which would otherwise be spoken after Resume as if just happened.
-    announceState(current, PAUSED, clock.monotonicNow())
+    announceState(current, PAUSED, reading())
     if (current.held !== null) schedule()
     redraw()
     // A blur sends no visibility event, and the play area has just left the page, so focus would fall to the body.
@@ -162,7 +165,7 @@ export const createMiniGameController = ({
     current.session.resume()
     current.said.clear()
     current.held = null
-    last = clock.monotonicNow()
+    last = reading()
     stopFrames()
     schedule()
     redraw()
@@ -221,12 +224,12 @@ export const createMiniGameController = ({
       }
       current.said.say(`${entry.name} started.`)
       queue.clear()
-      last = clock.monotonicNow()
+      last = reading()
       // A game can be finished the moment it starts, and a page opened in the background starts paused.
-      if (session.status() === 'finished') finished(current, clock.monotonicNow())
+      if (session.status() === 'finished') finished(current, reading())
       else if (lifecycle.isHidden()) {
         session.pause()
-        announceState(current, PAUSED, clock.monotonicNow())
+        announceState(current, PAUSED, reading())
         redraw()
         focus('resume')
       } else {

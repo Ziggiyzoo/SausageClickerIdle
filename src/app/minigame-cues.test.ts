@@ -141,7 +141,7 @@ describe('announcing a game as it plays, at most once a second (Story 10.6, AC 9
     expect(said()).toBe('Finished. Your score is 300.')
   })
 
-  it('holds what it cannot place in time when the clock gives a reading that is not a number', () => {
+  it('counts a clock reading that is not a number as no time passing', () => {
     let now = 0
     const frames = createManualFrameScheduler()
     const controller = createMiniGameController({
@@ -160,9 +160,9 @@ describe('announcing a game as it plays, at most once a second (Story 10.6, AC 9
     expect(controller.props()!.announcement).toBe('1 hit, 0 miss')
     now = Number.NaN
     frames.tick(now)
-    now = 200
+    now = 1100
     frames.tick(now)
-    // Two announcements 100 ms apart would break the rule; the bad reading must not have opened the gate.
-    expect(controller.props()!.announcement).toBe('1 hit, 0 miss')
+    // The second since the first announcement is up, and the game still advanced by the whole of it.
+    expect(controller.props()!.announcement).toBe('10 hit, 3 miss')
   })
 })
