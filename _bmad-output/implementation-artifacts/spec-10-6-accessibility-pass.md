@@ -3,7 +3,7 @@ title: 'Story 10.6: Accessibility pass'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '4326388a426a5d3a6e9134740b2db6be28ae0bc0'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
