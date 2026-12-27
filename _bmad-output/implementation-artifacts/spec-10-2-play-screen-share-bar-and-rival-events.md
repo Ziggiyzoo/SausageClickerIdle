@@ -66,9 +66,40 @@ context:
 - [ ] `package.json`, `package-lock.json` -- `@axe-core/playwright` exact pin
 - [ ] `_bmad-output/implementation-artifacts/deferred-work.md` -- close or re-own each entry owned by this story
 
-**Acceptance Criteria (test that checks each):** filled in the Implementation Notes once the tests exist.
+**Acceptance Criteria (test that checks each):**
+- Share bar is a progressbar with `aria-valuenow`, a numeric label, colour never the only signal (UX-DR4; the bar is Story 10.1's, kept) -> `src/ui/shell.test.ts` ("shows the share bar as a progressbar with a numeric value and label") and, in a real browser, the axe scans in `tests/e2e/play.spec.ts`. The label is visible text beside the bar, so the figure never rests on the fill's colour.
+- Click and buy through `dispatch`, costs and levels through `ui/format`, feedback even when the cap ignores the click -> `src/app/play-controller.test.ts` ("Grill Master clicks", "buying"), `src/ui/play.test.ts` ("Grill Master and the Cash line", "buying"), `src/app/runtime.test.ts` ("dispatch result") and `tests/e2e/play.spec.ts` ("a click pays, shows its value, and an ignored click shows feedback and says so", "buying goes through the buy button").
+- Won location shows Move on, nothing advances until it is pressed -> `src/ui/play.test.ts` ("a won location"), `src/app/play-controller.test.ts` ("a won location") and `tests/e2e/play.spec.ts` ("shows Move on only after the win, and nothing advances until it is pressed").
+- Rival event name, effect, time left and counter progress as text and a progress element; start and end announced politely -> `src/ui/play.test.ts` ("a rival event"), `src/app/play-controller.test.ts` ("a rival event") and `tests/e2e/play.spec.ts` ("a rival event").
+- The Story 9.1 customer component renders in the screen -> `src/ui/play.test.ts` ("the customer") and `tests/e2e/play.spec.ts` ("the customer component is part of the play screen").
+- Food critic boost multiplier and time left as text, its end announced politely; Bulk order serve states the Cash paid -> `src/ui/play.test.ts` ("a Food critic boost"), `src/app/play-controller.test.ts` ("a Food critic boost"), `src/app/customer-controller.test.ts` ("announces the Bulk order reward", "announces a Bulk order claim with the Cash paid") and `tests/e2e/play.spec.ts` ("a Food critic boost shows its multiplier", "a Bulk order serve states the Cash paid").
+- Axe reports no violations -> `tests/e2e/play.spec.ts` ("accessibility": at rest, with a rival event, with a customer, its offer and a boost), A and AA tags plus the enhanced contrast rule (1.4.6).
+- Carries (deferred entries): a halted game hides its controls and offers Reload -> `src/ui/shell-failure.test.ts` ("a halted game"); a throwing selector reaches the boundary -> `src/ui/boundary.test.ts` and `src/app/game-failure.test.ts` ("routeShellError").
 
 ## Implementation Notes
+
+**SCHEMA_VERSION: no bump.** Nothing here is saved: no payload field is added, removed, renamed or re-typed, and no cap, cost, `maxLevel`, band fraction or location moves. OD2 holds: no file under `src/data` changed, so the golden report is unchanged (`make integration` confirms).
+
+**What was built.**
+- `Runtime.dispatch` returns the core's `ApplyResult` (`src/runtime/runtime.ts`); `Core.bulk` exposes the bulk price and affordable count (`src/core/index.ts`).
+- `createPlayController` (`src/app/play-controller.ts`) holds the UI-only state: the last click's feedback (a sequence number, so the feedback remounts and its CSS animation plays again), and the messages for a capped click, a buy, a rival event (start, counter or end), a boost end, a win and a Move on. It reads the game's state, not the outbox, so an event that ends by Move on (which raises no event) is still announced.
+- `src/ui`: `PlayStatus` (Cash and income), `ClickArea` (the Click Grill Master button, its feedback and the "Play messages" live region), `EventPanel` (name, effect, time left, counter percent as text and a `<progress>` named "Counter progress"), `BoostPanel`, `LocationStatus` (the Move on button and a focusable region), `ItemList` with a Buy button per row, `ShellBoundary`, and the Story 9.1 `Customer` drawn inside `Shell`. `Shell` wraps the screen in `.play-screen`, which the axe scans include.
+- A Bulk order's announcement says the Cash paid (`cashFor` in `customer-controller.ts`, read from the state the serve left).
+- A halted game: `App` draws no shell, customer, offers, mini-game or import while `problems.stopped`, and the alert has a Reload button.
+- `@axe-core/playwright` 4.14.1 (exact pin, dev only), used by `tests/e2e/play.spec.ts`.
+
+**Owner-to-confirm (OD10, simplest reading taken).**
+1. A Cash and income line (`PlayStatus`) is on the play screen. No criterion names it, but a clicker with no Cash figure cannot be played.
+2. The Cash a Bulk order announcement states is the income per second after the serve times the seconds, because the runtime hands the controller no figure from inside the core. It can differ from the paid amount only if the serve itself unlocks an achievement that lifts income.
+3. A click that counted shows `+£value` as hidden text; one the cap ignored shows "Too fast: that click did not count." and says so in the polite "Play messages" region. A counted click is not announced, so a held key does not flood a screen reader.
+4. A buy button is never `disabled` or `aria-disabled`: a press always reaches the core, which refuses a short buy, and the page says "Not enough Cash yet" in text and "Not enough Cash to buy X." politely.
+5. `Buy` shows the amount and price only when the amount is not 1 ("Buy Bun Tray 10 for £X"); `max` shows how many it would buy now, and at least one.
+6. Move on is not offered at a region's last location (`endOfSlice`); the end-of-slice screen is Story 10.5.
+7. A halted game still shows Export save, Settings and Copy diagnostics. Export reads the in-memory state, which may be the cause of the halt; recommended: keep (it is the player's last way to keep a copy).
+8. Live regions have `aria-live="polite"` and no `role="status"`, because the debug panel's e2e locators use `getByRole('status')`. Story 10.6 owns the convention change.
+9. The share bar stays non-sticky (10.1's owner-to-confirm 4). Revisit with Story 10.4's keyboard play.
+10. Night Shift's purchase (deferred-work entry) goes to Story 10.3, whose Upgrades criterion names it.
+11. The e2e probe (`main.ts`, e2e mode only) gains `clicks`, `location`, `win`, `activeEvent` and `nextEventAt`.
 
 ## Spec Change Log
 

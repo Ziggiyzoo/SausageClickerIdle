@@ -585,6 +585,7 @@
   summary: `core.applyResult` has no production caller; the runtime's `dispatch` returns void, so the UI cannot yet see `insufficient` or `unknown`.
   evidence: Epic 10 UI should use `applyResult` or derive affordability from `derive`.
   owner: epic 10
+  resolved: Story 10.2, 2026-12-27: `Runtime.dispatch` returns the core's `ApplyResult` (`src/runtime/runtime.ts`, tested in `src/app/runtime.test.ts` "dispatch result"), and the play controller uses it to say a click was capped and a buy was short (`src/app/play-controller.ts`).
 
 ## Deferred from: code review of spec-2-2-grill-master-click-item (2026-12-16)
 
@@ -932,6 +933,7 @@ Recorded 2026-12-16, from the owner.
   summary: No outbox event marks the end of an event; `eventStart` carries the config `id`, but a UI or audio consumer learns of the end only by reading `state.activeEvent`.
   evidence: Story 4.6 raises `eventCountered`; add an end event there or with Epic 10's event banner if one is needed. Outbox order is not relied on (F11 stays open).
   owner: story 10.2
+  resolved: Story 10.2, 2026-12-27: no new outbox event. The play controller reads `activeEvent` and `eventsCountered` from the state (like the customer controller) and announces the start, the counter and the end, including an end by Move on, which raises no event (`src/app/play-controller.ts`; `play-controller.test.ts` "a rival event").
 - source_spec: same
   summary: The event types and the Tea Urn scaling use the empty entitlement set (`derive(state, CONTEXT)` in `core/rival/events.ts`).
   evidence: Matches `step`, `apply` and the runtime today; it moves with the entitlement threading item (F3) when an entitlement changes event duration or impact.
@@ -1261,7 +1263,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: No UI buys a Night Shift level and the debug panel has no control for it; the purchase is reachable through `apply({ type: 'buyNightShift' })` only. `derive(...).nightShift` carries the level, limit and Cash price for the screen.
   evidence: Epic 10 (UI shell) lists Night Shift on the location screen.
-  owner: story 10.2
+  owner: story 10.3
+  re-owned: story 10.3, 2026-12-27: the Night Shift purchase is listed in Story 10.3's Upgrades tab criterion ("its upgrades with the cost in seconds of income, Night Shift, and a Before you go panel"), not in 10.2's criteria. Changed the owner line to story 10.3.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: The Night Shift price follows income before events (the reading itself, level `k` as levels already bought, is kept: owner, 2026-12-22, all recommended), so a level is cheapest when income is low (just after a Move on or early in a location), and a player can buy the dearer levels cheaply then. The GDD says "hours of current income"; a price floor, or pricing from peak income, would change it.
   evidence: Raised by the Story 6.5 blind review; the harness cannot see it because its bot values a level by the same income.
@@ -1640,6 +1643,7 @@ Recorded 2026-12-16, from the owner.
   summary: The shell has no buy button before Epic 10, so "the shell's buy path uses the stored buy amount once unlocked" is met by `buyAction` and `effectiveBuyAmount` (`src/app/buy-amount.ts`) and their tests, not by a screen. Epic 10's buy buttons must dispatch `buyAction(item, settings.get(), bulkBuyUnlocked(core, state))` and show the amount that will be bought.
   evidence: Story 8.5 build; the acceptance criterion about the shell's buy path is met by the helper only.
   owner: epic 10
+  resolved: Story 10.2, 2026-12-27: the Buy buttons dispatch `buyAction(item, settings, bulkBuyUnlocked)` (`src/app/main.ts`, `createPlayController`) and show the amount and its core price (`src/ui/ItemList.tsx`, `Core.bulk`); tests in `src/ui/play.test.ts` ("buying") and `src/app/play-controller.test.ts`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
   summary: The Buy amount control appears in Settings when bulk-buy unlocks, with no announcement and no focus change, so a screen-reader user is not told it is there (WCAG 4.1.3). The unlock itself should reach them through Epic 10's achievement pop-up (`achievementUnlocked`), which must say what was unlocked. Cover the Settings control with the screen-reader pass listed above (only the tree shape and Playwright role, keyboard and 320 px checks exist).
   evidence: Story 8.5 build, accessibility checklist.
@@ -1748,6 +1752,7 @@ Recorded 2026-12-16, from the owner.
   summary: A running Food critic boost has no indicator and no remaining time, and its end is not announced; the serve announcement says "income x2 for 30 seconds" once. The Bulk order announcement states the seconds of income, not the Cash paid. Epic 10's play screen should show the boost with its time left (WCAG 4.1.3) and the amount paid.
   evidence: Story 9.2 build review (Blind Hunter); the e2e probe exposes `boost`, the UI does not.
   owner: story 10.2
+  resolved: Story 10.2, 2026-12-27: the play screen shows the boost's multiplier and time left as text and announces its end politely (`src/ui/BoostPanel.tsx`), and a Bulk order's serve announcement states the Cash paid (`src/app/customer-controller.ts`, `cashFor`); tests in `src/ui/play.test.ts` ("a Food critic boost"), `src/app/customer-controller.test.ts` and `tests/e2e/play.spec.ts`.
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.2: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
   summary: The `customerBoostEnd` handler's `endsAt > state.time` guard (a stray earlier end must not clear a refreshed boost) was untested: a refresh removes the old boundary, so no action reaches it.
@@ -2003,6 +2008,7 @@ Recorded 2026-12-16, from the owner.
   summary: A selector or component that throws during a store-driven re-render happens inside Preact's own render, outside the render guard, so `onBroken` does not run: the page keeps a half-updated tree and the runtime and autosave keep running. An error boundary around the shell that calls the guard's stop would close it.
   evidence: Blind Hunter, Story 10.1 build review; the shell's selectors (`ShareBar`, `ItemList`) are total today, so no failing case is shown yet.
   owner: story 10.2
+  resolved: Story 10.2, 2026-12-27: `ShellBoundary` (`src/ui/ShellBoundary.tsx`) catches the throw, `routeShellError` (`src/app/game-failure.ts`) stops the game and shows the stopped alert, and `useGame` now redraws a component whose selector throws in the store listener, so the throw happens inside Preact's render instead of being reported as a listener error and leaving a stale screen (`src/ui/boundary.test.ts`, `game-failure.test.ts` "routeShellError").
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-1-shell-layout-and-store-hook.md`
   summary: No end-to-end test covers a module-level boot failure (an invalid config, `createWebPlatform` throwing), the Reload and Copy diagnostics buttons on the boot failure screen, or a runtime failure showing "The game has stopped" in a real browser. The `main.ts` wiring (`customer?.dispose()`, `offlineOffers?.dispose()`, the error listeners and `bootStarted`) is covered only through its extracted parts.
   evidence: Blind Hunter and Verification Gap, Story 10.1 build review; `main.ts` cannot be imported under vitest.
@@ -2048,6 +2054,7 @@ Recorded 2026-12-16, from the owner.
   summary: After a core failure or a failed draw, the stopped alert shows but the rest of the page stays live: the shell, customer, offers, mini-game and import controls still render and still dispatch to a halted runtime, and the alert has no Reload button (the boot failure screen has one). Hide or disable the game controls when `problems.stopped`, and add a Reload button with the same pattern as `BootFailed`.
   evidence: independent review, finding 17; `src/ui/App.tsx`, `src/ui/Problems.tsx`.
   owner: story 10.2
+  resolved: Story 10.2, 2026-12-27: while `problems.stopped`, `App` draws no shell, customer, offers, mini-game or import, and the alert has a Reload button (`src/ui/App.tsx`, `src/ui/Problems.tsx`; `src/ui/shell-failure.test.ts` "a halted game"). Export and the settings stay (owner to confirm).
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-1-shell-layout-and-store-hook.md`
   summary: `ul { list-style: none }` in `src/ui/app.css` drops list semantics in Safari with VoiceOver (Equipment, Locations, Customer types). Add `role="list"` or confirm in the screen-reader pass. The selected tab's 6 px underline and the focus outline share one colour (`--accent` and `--focus`), and `<section aria-label="Tabs">` repeats the tablist's name; give the focus ring its own colour and drop the redundant landmark label.
   evidence: independent review, findings 24 and 26.
