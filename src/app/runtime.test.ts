@@ -230,11 +230,11 @@ describe('runtime store', () => {
 
   it('steps to the current time first, then applies, then publishes at once', () => {
     const order: string[] = []
-    const applySpy = vi.fn((...args: Parameters<Core['apply']>) => {
+    const applySpy = vi.fn((...args: Parameters<Core['applyResult']>) => {
       order.push('apply')
-      return core.apply(...args)
+      return core.applyResult(...args)
     })
-    const { runtime, platform, stepSpy } = setup({ apply: applySpy })
+    const { runtime, platform, stepSpy } = setup({ applyResult: applySpy })
     stepSpy.mockImplementation((...args) => {
       order.push('step')
       return core.step(...args)
@@ -520,9 +520,9 @@ describe('runtime with pending time and bad clocks', () => {
     const { runtime } = setup(
       {
         step: (s) => ({ ...s, pending: Math.max(0, s.pending - 1) }),
-        apply: (s, a) => {
+        applyResult: (s, a) => {
           if (a.type === 'click') seen.push(s.pending)
-          return core.apply(s, a)
+          return core.applyResult(s, a)
         },
       },
       stuck(earning()),
@@ -533,8 +533,8 @@ describe('runtime with pending time and bad clocks', () => {
   })
 
   it('fails clearly, applies nothing and halts when pending never clears', () => {
-    const applied = vi.fn(core.apply)
-    const { runtime, platform } = setup({ step: (s) => ({ ...s, pending: 1 }), apply: applied }, stuck(earning()))
+    const applied = vi.fn(core.applyResult)
+    const { runtime, platform } = setup({ step: (s) => ({ ...s, pending: 1 }), applyResult: applied }, stuck(earning()))
     applied.mockClear()
     expect(() => runtime.dispatch({ type: 'click' })).toThrow(/pending/)
     expect(applied).not.toHaveBeenCalled()
@@ -603,9 +603,9 @@ describe('runtime clock guard at start, stop and creation', () => {
   })
 
   it('dispatch runs at most 100 pending passes before it fails, and applies nothing', () => {
-    const applied = vi.fn(core.apply)
+    const applied = vi.fn(core.applyResult)
     const stepper = vi.fn((s: GameState) => ({ ...s, pending: 1 }))
-    const { runtime } = setup({ step: stepper, apply: applied }, { ...earning(), pending: 1 })
+    const { runtime } = setup({ step: stepper, applyResult: applied }, { ...earning(), pending: 1 })
     stepper.mockClear()
     applied.mockClear()
     expect(() => runtime.dispatch({ type: 'click' })).toThrow(/pending/)
@@ -719,5 +719,38 @@ describe('runtime failure route', () => {
     platform.clock.advance(TICK_MS)
     expect(() => runtime.dispatch({ type: 'click' })).toThrow('late')
     expect(failure).not.toHaveBeenCalled()
+  })
+})
+
+// Story 10.2: the screen needs to know why an action changed nothing (the spec-2-1 entry), so dispatch hands back the
+// core's own ApplyResult.
+describe('dispatch result', () => {
+  it('returns ok for an action that was applied', () => {
+    const { runtime } = setup()
+    expect(runtime.dispatch({ type: 'click' })).toBe('ok')
+  })
+
+  it('returns capped for a click the bucket refuses, and the state does not move', () => {
+    const { runtime } = setup()
+    const results = Array.from({ length: 200 }, () => runtime.dispatch({ type: 'click' }))
+    expect(results[0]).toBe('ok')
+    expect(results).toContain('capped')
+    const clicks = runtime.getSnapshot().state.clicks
+    expect(clicks).toBe(results.filter((r) => r === 'ok').length)
+  })
+
+  it('returns insufficient for a buy the Cash does not cover', () => {
+    const { runtime } = setup({}, { ...core.initialState(1), cash: fromNumber(0) })
+    expect(runtime.dispatch({ type: 'buy', item: 'bun-tray' })).toBe('insufficient')
+  })
+
+  it('returns unknown for an item that is not in the config', () => {
+    const { runtime } = setup()
+    expect(runtime.dispatch({ type: 'buy', item: 'no-such-item' })).toBe('unknown')
+  })
+
+  it('returns notWon for a Move on before the location is won', () => {
+    const { runtime } = setup()
+    expect(runtime.dispatch({ type: 'moveOn' })).toBe('notWon')
   })
 })

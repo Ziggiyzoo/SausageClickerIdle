@@ -57,3 +57,27 @@ export const mountOrStop = <
     throw error
   }
 }
+
+// The player is told after the failed draw has finished, because telling redraws the page and the boundary is still inside
+// that draw. A stop that throws is reported, not rethrown: it would escape the boundary's componentDidCatch.
+export const routeShellError = ({
+  stop,
+  report,
+  problems,
+  defer = (fn) => void setTimeout(fn, 0),
+}: {
+  readonly stop: () => void
+  readonly report: (error: unknown) => void
+  readonly problems: Pick<ReturnType<typeof createProblems>, 'halted'>
+  readonly defer?: (fn: () => void) => void
+}): ((error: unknown) => void) => {
+  return (error) => {
+    try {
+      stop()
+    } catch (stopError) {
+      report(stopError)
+    } finally {
+      defer(() => problems.halted(error))
+    }
+  }
+}

@@ -1,6 +1,14 @@
 import { slotsFilledIn } from '../data/artSlots.ts'
 import { ArtCard } from './ArtCard.tsx'
+import { BoostPanel } from './BoostPanel.tsx'
+import { ClickArea } from './ClickArea.tsx'
+import { Customer } from './Customer.tsx'
+import type { CustomerProps } from './Customer.tsx'
+import { EventPanel } from './EventPanel.tsx'
 import { ItemList } from './ItemList.tsx'
+import { LocationStatus } from './LocationStatus.tsx'
+import type { PlayProps } from './play.ts'
+import { PlayStatus } from './PlayStatus.tsx'
 import { ShareBar } from './ShareBar.tsx'
 import { Stage } from './Stage.tsx'
 import { TabBar } from './TabBar.tsx'
@@ -26,13 +34,24 @@ const PANELS = {
   settings: <p>The settings, saving and diagnostics are further down this page for now.</p>,
 }
 
-export function Shell() {
+export type ShellProps = {
+  readonly play: PlayProps
+  readonly customer?: CustomerProps
+}
+
+export function Shell({ play, customer }: ShellProps) {
   return (
-    <>
+    <div class="play-screen">
       <ShareBar />
+      <PlayStatus />
+      <EventPanel note={play.eventNote} />
       <Stage />
-      <ItemList />
+      <ClickArea play={play} />
+      <BoostPanel note={play.boostNote} />
+      {customer === undefined ? null : <Customer {...customer} />}
+      <LocationStatus play={play} />
+      <ItemList play={play} />
       <TabBar panels={PANELS} />
-    </>
+    </div>
   )
 }

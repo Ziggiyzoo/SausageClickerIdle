@@ -1,4 +1,4 @@
-import type { Action, GameEvent, GameState, OfflineSummary } from '../core/index.ts'
+import type { Action, ApplyResult, GameEvent, GameState, OfflineSummary } from '../core/index.ts'
 import type { Platform, Unsubscribe } from '../core/ports/index.ts'
 import { createDebugHooks } from './debug-hooks.ts'
 import type { DebugHooks } from './debug-hooks.ts'
@@ -32,7 +32,8 @@ export type Checkpoint =
 
 export type Runtime = Store & {
   debugHooks?: DebugHooks
-  dispatch(action: Action): void
+  // Why the action changed nothing, or 'ok' (Story 10.2): the screen tells the player a click was capped or a buy was short.
+  dispatch(action: Action): ApplyResult
   onEvents(listener: (events: readonly GameEvent[]) => void): Unsubscribe
   // Listener errors are reported, never thrown: a failed save must not fail the action or the lifecycle handler.
   onCheckpoint(listener: (checkpoint: Checkpoint) => void): Unsubscribe
@@ -106,13 +107,19 @@ export const createRuntime = ({
     }
   }
 
-  const dispatch = (action: Action) => {
+  const dispatch = (action: Action): ApplyResult => {
     const now = wake.readClock()
     wake.catchUp(now, 'exact')
     step.finishPending()
     checkpoint({ reason: 'beforeAction', action })
-    step.guarded(() => core.apply(step.state(), action, step.rng()))
+    let result: ApplyResult = 'ok'
+    step.guarded(() => {
+      const applied = core.applyResult(step.state(), action, step.rng())
+      result = applied.result
+      return applied.state
+    })
     step.settle(now, true)
+    return result
   }
 
   // A core failure (a step that throws, pending time that never clears, a bad clock reading) stops the loop and tells the
