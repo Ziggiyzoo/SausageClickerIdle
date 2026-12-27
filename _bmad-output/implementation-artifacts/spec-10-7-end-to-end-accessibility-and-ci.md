@@ -3,7 +3,7 @@ title: 'Story 10.7: End-to-end, accessibility and CI'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '364bdaea7984814ceb624d59a8479f0497416fca'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -67,6 +67,28 @@ context:
 
 ## Implementation Notes
 
+**SCHEMA_VERSION: no bump.** No payload field, cap, `maxLevel`, band fraction or location changes, and `sc:settings` stays at version 2. No file under `src/data` changes and the golden report is untouched (OD2). No new dependency: the lint rule uses `no-restricted-imports` and `no-restricted-syntax`, and `@axe-core/playwright` came with Story 10.2. No workflow change: `ci.yaml` already runs `npx playwright install --with-deps chromium` in the `integration` job and `npx playwright install chromium` in the Windows job before `make integration` (read, not edited), so there is nothing to put under "Workflow changes needed".
+
+**Most criteria were met before this story.** AC 1 is `tests/make/targets.test.ts`; AC 2's six flows are in the specs of Stories 7.2, 7.4, 10.2 and 10.5; the tab scans of AC 4 are in `tabs.spec.ts`. The new tests build only what was missing, and none repeats an existing one.
+
+**Product code changed in two places only:** `eslint.config.js` (the rule) and one reasoned `eslint-disable-next-line` in `src/app/main.ts`. No test found a defect in the screens.
+
+**Faults without hooks.** Every failure case replaces a built-in after load (`performance.now`, the `data` setter of `CharacterData`, `TextEncoder.prototype.encode`, `Date.now` on the first load only). The first version of the core-failure case threw in `Math.expm1`, which a selector also reads, so the shell boundary answered and a mutant that removed the runtime's `problems.halted` call survived; it now uses a clock that returns NaN, which only the runtime reads (commit "test: stop the core failure case through the runtime's clock check").
+
+**Mutation checks** (each on a committed tree, under `.orchestrator/mutation.lock`, restored with `git checkout` and `git diff --exit-code`): killed: a no-op `reportError` at `commitToGame` and at `createTransferController`; a no-op `onError` on `ShellBoundary`; removing `problems.halted` in `routeFailures`; dropping the `focusIsFree` guard in `EndOfSlice`; replacing the forced-colors `Highlight`; Move on on `pointerdown` (the keyboard journey); a no-op Reload on `BootFailed`; a 400 px boost panel, Paused group and import preview (the added reflow cases); removing the page-level settings parts in `App`; removing a label in the debug panel (axe). `scripts/integration.mjs`: ignoring the e2e result fails "exits non-zero when e2e fails" (plain and through `make`), and ignoring the harness result fails "exits non-zero when the harness fails".
+
+**Test time.** See the PR for the measured delta.
+
+**Owner-to-confirm (OD10, simplest reading taken).**
+1. "Plays a location to Move on without a pointer": the win comes from the debug panel (levels set from its Level field with Enter), as in every other spec, because a real win takes minutes of play against a rival. The player's own steps (the click, the buy, Tab to Move on, Enter) and the panel's are all keys; the page records any pointer event and the test fails on one. Alternative: a seeded save near the win.
+2. "axe on every tab" is read as the whole page for each of the five tabs, plus the debug panel and Sausage Catch paused; the dialogs and the customer state already have scans (Stories 10.2, 10.5). The playing Sausage Catch is not scanned (its sausages move, so a contrast result would be about the frame), only the paused state.
+3. A fault at module evaluation (an invalid config, `createWebPlatform` throwing) has no browser test (a new `owner decision` entry in `deferred-work.md`, recommended: accept).
+4. A dynamic `import()` of a `*.testing.ts` file is also banned (a `no-restricted-syntax` selector), which the epic's entry did not ask for; `src/app/main.ts` has the one disable. Alternative: ban only static imports.
+
 ## Spec Change Log
 
+1. **The core-failure case was rewritten after a mutant survived** (see Implementation Notes, "Faults without hooks"). Known-bad state avoided: a failure test that passes whichever of the two stop routes answers. KEEP: the case still checks the alert, the page-level settings, no import control, the diagnostics, axe and Reload.
+2. **No frozen claim was found false.** The two I/O rows about "a module-level fault" were not claimed (the matrix has none); the gap is the new deferred entry.
+
 ## Review Triage Log
+
