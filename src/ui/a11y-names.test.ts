@@ -32,12 +32,34 @@ const sources = (dir: string): string[] =>
         : [],
   )
 
+// The opening tags that start at the pattern, read to the `>` that closes them: a `>` inside `{...}` (an arrow function) does not.
+const openingTags = (source: string, start: RegExp): string[] => {
+  const tags: string[] = []
+  for (const match of source.matchAll(start)) {
+    let depth = 0
+    let end = match.index
+    for (; end < source.length; end++) {
+      const c = source[end]
+      if (c === '{') depth++
+      else if (c === '}') depth--
+      else if (c === '>' && depth === 0) break
+    }
+    tags.push(source.slice(match.index, end + 1))
+  }
+  return tags
+}
+
 describe('names and lists (Story 10.6)', () => {
   it('gives every <ul> role="list", because list-style: none drops list semantics in Safari with VoiceOver', () => {
+    let seen = 0
     for (const file of sources('src/ui')) {
       const source = readFileSync(file, 'utf8')
-      for (const tag of source.match(/<ul\b[^>]*>/g) ?? []) expect(tag, file).toMatch(/role="list"/)
+      for (const tag of openingTags(source, /<(ul|ol)\b/g)) {
+        seen++
+        expect(tag, file).toMatch(/role="list"/)
+      }
     }
+    expect(seen).toBeGreaterThan(5)
   })
 
   it('names the welcome-back dialog by its heading, and not by a second label that repeats it', () => {

@@ -45,7 +45,7 @@ describe('Sausage Catch cues (Story 10.6, AC 9)', () => {
     expect(cues.diff(deal, deal)).toEqual([])
   })
 
-  it('names every sausage that landed in one step, in order of the deal', () => {
+  it('names what landed in one step: the catches first, then the misses', () => {
     expect(cues.diff(deal, at({ dealt, landed: 3, caught: 1 }))).toEqual(['caught', 'missed'])
   })
 

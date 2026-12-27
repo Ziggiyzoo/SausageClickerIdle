@@ -108,6 +108,14 @@ describe('the live-region conventions (Story 10.6, AC 3)', () => {
     expect(alerts[0]!.type).toBe('p')
   })
 
+  it('has an alert on every screen that shows an error, so the wraps-text-only check above has something to check', () => {
+    const counts = Object.fromEntries(
+      screens.map(([name, node]) => [name, all(expand(node)).filter((e) => e.props.role === 'alert').length]),
+    )
+    for (const name of ['BootFailed', 'LoadFailed asking', 'LoadFailed confirming', 'Problems, an unexpected error'])
+      expect(counts[name], name).toBeGreaterThanOrEqual(1)
+  })
+
   it('puts the first failure into the alert, so its slot and message are announced and not only the generic words', () => {
     const tree = expand(
       h(LoadFailed, {

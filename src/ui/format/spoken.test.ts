@@ -24,15 +24,8 @@ describe('formatSpoken (Story 10.6, AC 6)', () => {
   })
 
   it('spells out the letter units past the names, so "aa" is not read as one word', () => {
-    const shown = format(big(1.5, 306), { numberFormat: 'named' })
-    expect(shown).toMatch(/^1\.5 [a-zA-Z]{2}$/)
-    expect(formatSpoken(big(1.5, 306), { numberFormat: 'named' })).toBe(
-      `1.5 unit ${shown
-        .split(' ')[1]!
-        .split('')
-        .map((c) => (c === c.toUpperCase() ? `capital ${c}` : c))
-        .join(' ')}`,
-    )
+    expect(format(big(1.5, 306), { numberFormat: 'named' })).toBe('1.5 aa')
+    expect(formatSpoken(big(1.5, 306), { numberFormat: 'named' })).toBe('1.5 unit a a')
   })
 
   it('reads a plain number below a million as it is, in every format', () => {

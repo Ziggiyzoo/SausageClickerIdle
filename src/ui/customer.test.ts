@@ -191,10 +191,11 @@ describe('Take and the cooldown (Story 10.6, AC 2 and 5)', () => {
     expect(text(all(tree).find((e) => e.props.id === id.split(' ').at(-1))!.children)).toBe(wait)
   })
 
-  it('has no description and no wait text when the game is ready', () => {
+  it('describes Play by the offer alone, with no wait text, when the game is ready', () => {
     const tree = render(props({ open: true, cooldown: '' }))
     const play = buttons(tree).find((b) => text(b.children) === 'Play Sausage Catch for a bigger reward')!
-    expect(String(play.props['aria-describedby'] ?? '')).not.toMatch(/cooldown/)
+    expect(play.props['aria-describedby']).toBe('customer-big-offer')
+    expect(all(tree).find((e) => e.props.id === 'customer-cooldown')).toBeUndefined()
     expect(text(tree)).not.toMatch(/resting/)
   })
 })

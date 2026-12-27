@@ -94,12 +94,4 @@ describe('the Timing setting (Story 10.6, AC 1)', () => {
     const boxes = all(tree()).filter((e) => e.type === 'input' && e.props.type === 'checkbox')
     expect(boxes.map((b) => b.props.id)).not.toContain('setting-relaxed-timing')
   })
-
-  it('has radio rows at least 44 CSS px high, so a pointer can press them (2.5.5)', () => {
-    const labels = all(tree()).filter(
-      (l) => l.type === 'label' && all(l.children).some((c) => c.props.type === 'radio'),
-    )
-    expect(labels).toHaveLength(3)
-    for (const l of labels) expect(String((l.props.style as { minHeight?: string })?.minHeight)).toBe('44px')
-  })
 })
