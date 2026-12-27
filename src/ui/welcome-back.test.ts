@@ -93,7 +93,7 @@ describe('the dialog (AC 1)', () => {
 
   it('is a named, focusable, non-modal dialog with a heading', () => {
     const dialog = dialogOf(mount(dialogProps()).root)
-    // Story 10.6: named by its heading, not by a second label that repeats it. Before: aria-label="Welcome back".
+    // Named by its heading, not by a second label that repeats it (Story 10.6).
     expect(dialog.attr('aria-labelledby')).toBe(byTag(dialog, 'h2')[0]!.attr('id'))
     expect(dialog.attr('aria-label')).toBeUndefined()
     expect(dialog.attr('tabindex')).toBe('-1')

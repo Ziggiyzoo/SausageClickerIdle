@@ -120,7 +120,6 @@ describe('the customer controller (Story 9.1, AC 5)', () => {
     expect(controller.props()).toMatchObject({ customer: null, announcement: 'The Bulk order has left.' })
   })
 
-  // Story 10.6 (AC 3). Before: the announcement was set when the controller was built, so the region was drawn holding it.
   it('announces a customer already present when the shell is built, once the screen has drawn (`start`)', () => {
     const { controller } = setup(critic)
     controller.start()

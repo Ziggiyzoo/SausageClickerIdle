@@ -440,7 +440,6 @@ describe('the customer (AC 5)', () => {
 })
 
 describe('live regions (AC 4, 6; WCAG 4.1.3)', () => {
-  // Story 10.6 (AC 3). Before: no region had a status role, because the debug panel's unscoped locator owned it.
   it('mounts every live region empty, as role="status" with no aria-live attribute', () => {
     const { root } = mount()
     const regions = liveRegions(root)

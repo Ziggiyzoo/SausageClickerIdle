@@ -414,8 +414,7 @@ describe('the Upgrades tab: Before you go and messages (AC 2)', () => {
     expect(withAttr(root, 'aria-labelledby', 'before-you-go-heading')).toHaveLength(0)
   })
 
-  // Story 10.6 (AC 3). Before: the tab held its own polite region, which mounted already holding an old message when the tab was
-  // reopened. Now the play region above the tabs speaks it, and the tab shows the last message as plain text.
+  // The play region above the tabs speaks the message; the tab only shows the last one as text (Story 10.6, AC 3).
   it('shows what an upgrade said as plain text, with no live region inside the tab', async () => {
     const { root, redraw } = mount(third, { upgradeNote: '' })
     const panel = await open(root, 'Upgrades')

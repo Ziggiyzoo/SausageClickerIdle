@@ -243,7 +243,6 @@ describe('the refusals of the welcome-back route, by what the core left behind (
 })
 
 describe('offers arriving and changing (WCAG 4.1.3)', () => {
-  // Story 10.6 (AC 3). Before: the announcement was set when the controller was built.
   it('announces a welcome-back offer already pending when the shell is built, once the screen has drawn (`start`)', () => {
     const { controller } = setup()
     controller.start()
@@ -644,8 +643,7 @@ describe('the welcome-back dialog (Story 10.5, AC 1 and 2)', () => {
 
   it('says Sausage Catch is resting while the shared cooldown runs, on both offers, before anything is pressed', () => {
     const { controller } = setup({ welcomeBack: offer(), time: 100, minigameReadyAt: 160 })
-    // Story 10.6 (AC 5). Before: a conditional sentence in each offer's text, "If Sausage Catch is still resting, a press is refused
-    // and says how long to wait.". Now: the wait itself, as text the Play button is described by, ticking once a second.
+    // The wait itself is text the Play button is described by, ticking once a second (Story 10.6, AC 5).
     const resting = 'Sausage Catch is resting. Try again in 60 seconds.'
     expect(controller.props().dialog!.offer.cooldown).toBe(resting)
     expect(controller.props().dialog!.boost.cooldown).toBe(resting)

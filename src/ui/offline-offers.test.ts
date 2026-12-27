@@ -120,7 +120,6 @@ describe('the offline offers component (Story 9.6)', () => {
     expect(text(tree)).toContain('Sausage Catch is open.')
   })
 
-  // Story 10.6 (AC 3): the region is a role="status" LiveRegion, not an aria-live attribute. Before: aria-live="polite" and no status role.
   it('announces through a role="status" live region that is in the page before anything is said', () => {
     const quiet = all(render(props())).find((e) => e.props.role === 'status')
     expect(quiet).toBeDefined()

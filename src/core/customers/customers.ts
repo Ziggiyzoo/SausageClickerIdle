@@ -190,7 +190,7 @@ export const createCustomers = (
     if (customer === null || customer.session === undefined) return state
     const { session: held, ...rest } = customer
     const leavesAt = state.time + held.remaining
-    // A customer that waits has no leaving to put back.
+    // `remaining` is Infinity for a waiting customer, so there is no leaving to schedule.
     if (!Number.isFinite(leavesAt))
       return deepFreeze({ ...state, customer: { ...rest, leavesAt: Number.POSITIVE_INFINITY } })
     return schedule(deepFreeze({ ...state, customer: { ...rest, leavesAt } }), { at: leavesAt, kind: 'customerLeave' })

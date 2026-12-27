@@ -270,8 +270,7 @@ describe('App (AC 3)', () => {
   const rootOf = (props: AppProps) => byType(expand(h(App, props)), 'main')[0]!
   const classes = (el: El) => String(el.props.class ?? el.props.className ?? '').split(/\s+/)
 
-  // Story 10.6 moved the class to `document.documentElement` (the render guard sets it; src/app/render-guard.test.ts), so an overlay
-  // or the debug panel outside <main> is covered. Before: this test expected the class on <main>.
+  // The render guard sets it on `document.documentElement` (src/app/render-guard.test.ts), so an overlay or the debug panel outside <main> is covered.
   it('no longer puts the reduced-motion class on <main>, which would leave everything outside it moving', () => {
     expect(classes(rootOf({ reducedMotion: true }))).not.toContain('reduced-motion')
   })
