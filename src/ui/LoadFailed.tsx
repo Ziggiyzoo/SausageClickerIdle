@@ -26,10 +26,11 @@ export function LoadFailed({ failures, confirming, onAskNewGame, onCancel, onNew
       <h2 id="load-failed-heading" tabIndex={-1}>
         Your saved game could not be loaded
       </h2>
-      {/* Only the error text is an alert: a section, a list and buttons inside one would be read again at every change. */}
+      {/* Only the error text is an alert: a section, a list and buttons inside one would be read again at every change. The first failure is in it so that what failed is announced, not only that something did. */}
       <p role="alert">
         Nothing has been changed or deleted. The game stopped looking at the first save it could not safely pass over,
         so the list below may not show every save in storage.
+        {failures.length > 0 ? ` ${label(failures[0]!.slot)}: ${failures[0]!.message}` : ''}
       </p>
       {failures.length > 0 ? (
         <ul role="list">

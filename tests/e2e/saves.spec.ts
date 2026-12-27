@@ -114,6 +114,8 @@ test('when every key fails the player is offered a new game and nothing is overw
   const alert = page.getByRole('region', { name: 'Your saved game could not be loaded' })
   await expect(alert).toContainText('could not be loaded', POLL)
   await expect(alert).not.toContainText(/\bat .*:\d+:\d+/)
+  // The alert itself, not only the screen, says what failed (WCAG 4.1.3): the slot and its message are inside it.
+  await expect(page.getByRole('alert')).toContainText(/Current save: .+/)
   // No game runs behind the screen, so there is nothing that could save over the damaged key.
   expect(await probe(page)).toBeUndefined()
   await page.evaluate(() => {

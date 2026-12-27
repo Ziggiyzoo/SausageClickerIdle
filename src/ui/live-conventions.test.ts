@@ -108,6 +108,25 @@ describe('the live-region conventions (Story 10.6, AC 3)', () => {
     expect(alerts[0]!.type).toBe('p')
   })
 
+  it('puts the first failure into the alert, so its slot and message are announced and not only the generic words', () => {
+    const tree = expand(
+      h(LoadFailed, {
+        failures: [
+          { slot: 'current', message: 'It was written by a newer version.' },
+          { slot: 1, message: 'It is damaged.' },
+        ],
+        confirming: false,
+        onAskNewGame: vi.fn(),
+        onCancel: vi.fn(),
+        onNewGame: vi.fn(),
+      }),
+    )
+    const alert = all(tree).find((e) => e.props.role === 'alert')!
+    const words = (el: El): string => el.children.map((c) => (typeof c === 'string' ? c : words(c))).join('')
+    expect(words(alert)).toContain('Current save: It was written by a newer version.')
+    expect(words(alert)).not.toContain('It is damaged.')
+  })
+
   it('says "Importing" in the status region while the import is written, and nothing in the other stages', () => {
     const textOf = (view: ImportView) =>
       all(
