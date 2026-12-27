@@ -137,6 +137,47 @@ describe('ESLint import rules', () => {
   })
 })
 
+// Story 10.7 (spec-9-6 finding 14): a `*.testing.ts` helper names things a release build must not hold, such as a reward band, so
+// only a test or another testing file may import one. A comment saying so was the whole guard before.
+const SOURCE_DIRS = ['app', 'core', 'data', 'debug', 'minigames', 'platform', 'runtime', 'sim', 'ui']
+const TESTING_IMPORT = "import { helper } from './helper.testing.ts'\nexport const x = helper\n"
+const restrictedImport = (messages: Awaited<ReturnType<typeof lint>>) =>
+  messages.filter((m) => m.ruleId === 'no-restricted-imports')
+
+describe('ESLint testing-file import ban', () => {
+  it.each(SOURCE_DIRS)('a source file in src/%s importing a *.testing.ts file is reported', async (dir) => {
+    const hit = restrictedImport(await lint(`src/${dir}/a.ts`, TESTING_IMPORT))
+    expect(hit.map((m) => m.message).join('\n')).toMatch(/testing/i)
+  })
+
+  it('a .tsx source file and a bare specifier without the extension are reported too', async () => {
+    expect(restrictedImport(await lint('src/ui/a.tsx', TESTING_IMPORT))).not.toEqual([])
+    expect(
+      restrictedImport(
+        await lint('src/ui/a.ts', "import { helper } from './helper.testing'\nexport const x = helper\n"),
+      ),
+    ).not.toEqual([])
+  })
+
+  it('a dynamic import of one is reported as well, because ESLint does not read it as an import', async () => {
+    const messages = await lint('src/app/a.ts', "export const load = () => import('../minigames/fixture.testing.ts')\n")
+    expect(messages.filter((m) => m.ruleId === 'no-restricted-syntax' && /testing/.test(m.message))).not.toEqual([])
+  })
+
+  it.each(['src/ui/a.test.ts', 'src/ui/a.test.tsx', 'src/core/a.test.ts', 'src/ui/a.testing.ts', 'tests/a.ts'])(
+    '%s may import one',
+    async (file) => {
+      expect(restrictedImport(await lint(file, TESTING_IMPORT))).toEqual([])
+    },
+  )
+
+  it('an ordinary import from a source file is still allowed', async () => {
+    expect(
+      restrictedImport(await lint('src/ui/a.ts', "import { x } from './testing-notes.ts'\nexport const y = x\n")),
+    ).toEqual([])
+  })
+})
+
 // Architecture 4.2: the libraries are reachable only from src/core/big.
 const BIG_LIBRARIES = ['break_infinity.js', 'break_eternity.js']
 const OUTSIDE_CORE_BIG = [

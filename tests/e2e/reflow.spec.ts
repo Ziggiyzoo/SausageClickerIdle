@@ -8,7 +8,7 @@ import { config } from '../../src/data/index.ts'
 // Story 10.6, AC 7 (WCAG 1.4.4, 1.4.10, 1.4.12): every Phase 1 screen at 320 CSS px, with the 1.4.12 text-spacing overrides and
 // with text at 200%. Nothing scrolls sideways, no text is clipped by a box that cannot grow, and no two controls overlap. The
 // Burnt label of Sausage Catch is on the list. The checks run in the page, so a layout is judged as drawn.
-type Probe = { time: number; nextCustomerAt: number | null }
+type Probe = { time: number; nextCustomerAt: number | null; nextEventAt: number | null }
 const POLL = { timeout: 15_000 }
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
@@ -215,6 +215,77 @@ for (const mode of MODES) {
       await expectFits(page, mode, 'load failed')
       await page.getByRole('button', { name: /new game/i }).click()
       await expectFits(page, mode, 'load failed, confirming')
+    })
+
+    // Story 10.7 (a Story 10.6 review finding): the screens the first runs left out.
+    test('Show save text, the import preview and the Problems alert fit', async ({ page }) => {
+      await open(page, { 'sc:save:current': saveOf(populated) })
+      await expect(grillMaster(page)).toBeVisible()
+      await page.getByRole('tab', { name: 'Settings', exact: true }).click()
+      await page.getByRole('button', { name: 'Show save text' }).click()
+      const code = await page.getByLabel('Save text').inputValue()
+      await page.getByLabel('Save code or save file text').fill(code)
+      await page.getByRole('button', { name: 'Check this save' }).click()
+      await expect(page.getByRole('heading', { name: /Replace your current game/ })).toBeVisible()
+      await page.evaluate(() => setTimeout(() => void Promise.reject(new Error('reflow-detail-1'))))
+      await expect(page.getByRole('alert').filter({ hasText: 'Something unexpected went wrong' })).toBeVisible()
+      await apply(page, mode)
+      await expectFits(page, mode, 'save text, import preview and problems alert')
+    })
+
+    test('Sausage Catch paused and a finished game fit', async ({ page }) => {
+      await page.goto('/')
+      await expect(page.getByRole('region', { name: 'Mini-game host check' })).toBeVisible(POLL)
+      await apply(page, mode)
+      await page.getByRole('button', { name: 'Open Sausage Catch (rewards off)' }).click()
+      const host = page.getByRole('region', { name: 'Mini-game', exact: true })
+      await expect(host).toBeVisible()
+      await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+      await expect(host.getByRole('group', { name: 'Paused' })).toBeVisible()
+      await expectFits(page, mode, 'Sausage Catch paused')
+      await host.getByRole('button', { name: 'Resume' }).click()
+      await host.getByRole('button', { name: 'Close mini-game' }).click()
+      await expect(host).toHaveCount(0)
+      await page.getByRole('button', { name: 'Open test mini-game (rewards off)' }).click()
+      await expect(host.getByRole('group', { name: 'Result' })).toBeVisible(POLL)
+      await expectFits(page, mode, 'a finished game')
+    })
+
+    test('a rival event and a Food critic boost fit', async ({ page }) => {
+      await page.goto('/')
+      await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+      const skip = async (seconds: number) => {
+        await page.getByLabel('Seconds').fill(String(seconds))
+        await page.getByRole('button', { name: 'Skip', exact: true }).click()
+        await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText(
+          `Skipped ${seconds} seconds.`,
+        )
+      }
+      await page.getByLabel('Item').selectOption({ label: 'Bun Tray' })
+      await page.getByLabel('Level').fill('10')
+      await page.getByRole('button', { name: 'Set level' }).click()
+      await expect.poll(async () => (await probe(page)).nextEventAt, POLL).not.toBeNull()
+      const due = await probe(page)
+      await skip(Math.ceil(due.nextEventAt! - due.time) + 1)
+      await expect(page.getByRole('region', { name: 'Rival event' })).toContainText(/Counter: \d+%/)
+      await apply(page, mode)
+      await expectFits(page, mode, 'a rival event')
+      // The boost's own screen: serve Food critics until one arrives (the draw is the game's), then take the reward.
+      const customer = page.getByRole('region', { name: 'Customer' })
+      for (let visit = 0; visit < 14; visit++) {
+        const next = await probe(page)
+        await skip(Math.ceil(next.nextCustomerAt! - next.time) + 1)
+        const arrived = customer.getByRole('button').first()
+        await expect(arrived).toHaveText(/^(Food critic|Bulk order)$/, POLL)
+        if ((await arrived.textContent()) === 'Food critic') break
+        await customer.getByRole('button', { name: /^Dismiss / }).click()
+      }
+      await customer.getByRole('button', { name: 'Food critic', exact: true }).click()
+      await customer.getByRole('button', { name: 'Take the free reward' }).click()
+      await expect(page.getByRole('region', { name: 'Food critic boost' })).toContainText(
+        /Food critic boost: income x2/,
+      )
+      await expectFits(page, mode, 'a Food critic boost')
     })
 
     test('the restored notice fits', async ({ page }) => {

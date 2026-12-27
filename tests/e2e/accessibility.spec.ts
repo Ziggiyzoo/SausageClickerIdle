@@ -505,3 +505,38 @@ test.describe('Sausage Catch announces what happens, at most once a second (AC 9
     for (let i = 1; i < times.length; i++) expect(times[i]! - times[i - 1]!).toBeGreaterThanOrEqual(950)
   })
 })
+
+// Story 10.7 (a Story 10.6 review finding): src/ui/a11y-css.test.ts reads the CSS source for the forced-colors rule; this reads
+// what the browser computes with the mode on, so a rule that never applies (a selector that matches nothing, a later rule that
+// wins) fails here. Windows high-contrast mode drops the page's own colors, and the share bar's fill is a background.
+test.describe('forced colors (WCAG 1.4.1, 1.4.11)', () => {
+  const computed = (page: Page) =>
+    page.evaluate(() => {
+      const fill = document.querySelector('.share-bar-fill')!
+      const probe = document.createElement('div')
+      probe.style.backgroundColor = 'Highlight'
+      document.body.append(probe)
+      const highlight = getComputedStyle(probe).backgroundColor
+      probe.remove()
+      const style = getComputedStyle(fill)
+      return { fill: style.backgroundColor, adjust: style.forcedColorAdjust, highlight }
+    })
+
+  test('the share bar fill is the system highlight, and the focus ring keeps its computed style', async ({ page }) => {
+    await start(page)
+    const normal = await computed(page)
+    // The control: outside the mode the fill is the page's own blue, so the equality below can fail.
+    expect(normal.fill).not.toBe(normal.highlight)
+    await page.emulateMedia({ forcedColors: 'active' })
+    const forced = await computed(page)
+    expect(forced.fill).toBe(forced.highlight)
+    expect(forced.adjust).toBe('none')
+    await grillMaster(page).focus()
+    const ring = await grillMaster(page).evaluate((el) => {
+      const style = getComputedStyle(el)
+      return { style: style.outlineStyle, width: parseFloat(style.outlineWidth) }
+    })
+    expect(ring.style).not.toBe('none')
+    expect(ring.width).toBeGreaterThanOrEqual(2)
+  })
+})
