@@ -1,0 +1,51 @@
+import { useState } from 'preact/hooks'
+import type { ComponentChildren } from 'preact'
+import { TABS, nextTab } from './tabs.ts'
+import type { TabId } from './tabs.ts'
+
+// The tablist pattern (WAI-ARIA authoring practices; WCAG 4.1.2, 2.1.1): one tab in the tab order, arrows, Home and End
+// move and select, and Tab leaves for the panel. The selected tab is the one piece of UI state in the shell, so it is the
+// one component allowed `useState` (src/ui/useGame.test.ts).
+export function TabBar({ panels }: { readonly panels: Readonly<Record<TabId, ComponentChildren>> }) {
+  const [selected, setSelected] = useState(0)
+  const onKeyDown = (event: KeyboardEvent) => {
+    const next = nextTab(selected, event.key, TABS.length)
+    if (next === null) return
+    event.preventDefault()
+    setSelected(next)
+    const tabs = (event.currentTarget as HTMLElement | null)?.parentElement?.children
+    ;(tabs?.[next] as HTMLElement | undefined)?.focus?.()
+  }
+  const current = TABS[selected]!
+  return (
+    <section aria-label="Tabs" class="tabs">
+      <div role="tablist" aria-label="Game sections" class="tablist">
+        {TABS.map((tab, i) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            id={`tab-${tab.id}`}
+            aria-selected={i === selected ? 'true' : 'false'}
+            aria-controls={`panel-${tab.id}`}
+            tabIndex={i === selected ? 0 : -1}
+            onClick={() => setSelected(i)}
+            onKeyDown={onKeyDown}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+      <div
+        role="tabpanel"
+        id={`panel-${current.id}`}
+        aria-labelledby={`tab-${current.id}`}
+        tabIndex={0}
+        class="tabpanel"
+      >
+        <h2>{current.label}</h2>
+        {panels[current.id]}
+      </div>
+    </section>
+  )
+}

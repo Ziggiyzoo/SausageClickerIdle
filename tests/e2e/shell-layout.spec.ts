@@ -28,7 +28,7 @@ test('lays out the share bar, the stand facing the rival and the item list', asy
   const bar = await page.getByRole('progressbar').boundingBox()
   const stand = await page.locator('[data-art-slot="stand-1"]').boundingBox()
   const rival = await page.locator('[data-art-slot="rival-shop-1"]').boundingBox()
-  const items = await page.getByRole('list', { name: 'Items' }).boundingBox()
+  const items = await page.getByRole('list', { name: 'Equipment' }).boundingBox()
   expect(bar && stand && rival && items).toBeTruthy()
   expect(bar!.y + bar!.height).toBeLessThanOrEqual(stand!.y)
   expect(Math.abs(stand!.y - rival!.y)).toBeLessThan(4)
@@ -188,12 +188,11 @@ test('removes animation under the device setting and the in-game setting, and ha
 })
 
 test('shows a boot failure as a plain alert with Reload and Copy diagnostics, not a blank page', async ({ page }) => {
+  // The seed is read from the clock once storage has loaded, before any screen is drawn.
   await page.addInitScript(() => {
-    Object.defineProperty(window, 'localStorage', {
-      get() {
-        throw new Error('storage blocked')
-      },
-    })
+    Date.now = () => {
+      throw new Error('clock broken')
+    }
   })
   await page.goto('/')
   await expect(page.getByRole('alert').filter({ hasText: 'could not start' })).toBeVisible()

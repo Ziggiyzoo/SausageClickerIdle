@@ -2,8 +2,9 @@
 // (no new dependency, OD3); Playwright checks the same screens in a real browser.
 import { render } from 'preact'
 import type { ComponentChildren } from 'preact'
+import { act } from 'preact/test-utils'
 
-type Listener = (event: FakeEvent) => void
+type Listener = (this: FakeNode, event: FakeEvent) => void
 export type FakeEvent = {
   type: string
   key?: string
@@ -93,7 +94,11 @@ export class FakeNode {
   }
 }
 
-const textNode = (data: string) => Object.assign(new FakeNode('#text', 3), { data })
+const textNode = (data: string) => {
+  const node = new FakeNode('#text', 3)
+  node.data = data
+  return node
+}
 
 // Installs `document` and returns the root to render into. The previous global is restored by `dispose`.
 export const installFakeDom = () => {
@@ -106,9 +111,14 @@ export const installFakeDom = () => {
   const root = new FakeNode('div')
   return {
     root,
-    draw: (vnode: ComponentChildren) => render(vnode, root as unknown as HTMLElement),
-    // Preact flushes effects from a timer; a test waits for them with this.
-    flush: () => new Promise<void>((resolve) => setTimeout(resolve, 0)),
+    // Inside `act`, so the effects of the render run before the call returns.
+    draw: (vnode: ComponentChildren) => void act(() => render(vnode, root as unknown as HTMLElement)),
+    // Preact runs effects after paint, from a timer: `act` runs them and the renders they cause at once.
+    flush: async () => {
+      await act(() => undefined)
+      await new Promise<void>((resolve) => setTimeout(resolve, 0))
+      await act(() => undefined)
+    },
     dispose: () => {
       render(null, root as unknown as HTMLElement)
       ;(globalThis as { document?: unknown }).document = previous
@@ -132,6 +142,6 @@ export const fire = (node: FakeNode, type: string, init: { key?: string } = {}):
     preventDefault: () => undefined,
     stopPropagation: () => undefined,
   }
-  for (const listener of node.listeners[type] ?? []) listener(event)
+  for (const listener of node.listeners[type] ?? []) listener.call(node, event)
   return event
 }

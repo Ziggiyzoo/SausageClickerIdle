@@ -16,8 +16,13 @@ import { Problems } from './Problems.tsx'
 import type { ProblemsProps } from './Problems.tsx'
 import { RestoredNotice } from './RestoredNotice.tsx'
 import type { RestoredNoticeProps } from './RestoredNotice.tsx'
+import { Shell } from './Shell.tsx'
 import { SettingsPanel } from './SettingsPanel.tsx'
 import type { SettingsPanelProps } from './SettingsPanel.tsx'
+import { GameContext } from './useGame.ts'
+import type { GameView } from './useGame.ts'
+import { BootFailed } from './BootFailed.tsx'
+import type { BootFailedProps } from './BootFailed.tsx'
 
 // Export and import beside the game (Story 7.4), until Epic 10 gives them a settings screen.
 export type TransferProps = ExportSaveProps &
@@ -38,6 +43,9 @@ export type AppProps = {
   // Story 9.6: the welcome-back and before-you-go offers, until Epic 10 gives them a place on the play screen.
   readonly offlineOffers?: OfflineOffersProps
   readonly miniGame?: MiniGameHostProps
+  // Story 10.1: the running game the shell reads (UX-DR1), and the screen for a boot that failed.
+  readonly game?: GameView
+  readonly bootFailed?: BootFailedProps
 }
 
 export function App({
@@ -51,16 +59,27 @@ export function App({
   customer,
   offlineOffers,
   miniGame,
+  game,
+  bootFailed,
 }: AppProps = {}) {
   return (
     <main class={reducedMotion === true ? 'reduced-motion' : undefined}>
       <h1>Sausage Clicker Idle</h1>
       {notice === undefined ? null : <RestoredNotice {...notice} />}
-      {failure === undefined ? <p>The shop is being built.</p> : <LoadFailed {...failure} />}
+      {bootFailed === undefined ? null : <BootFailed {...bootFailed} />}
+      {failure !== undefined ? (
+        <LoadFailed {...failure} />
+      ) : game !== undefined ? (
+        <GameContext.Provider value={game}>
+          <Shell />
+        </GameContext.Provider>
+      ) : bootFailed === undefined ? (
+        <p>The shop is being built.</p>
+      ) : null}
       {customer === undefined ? null : <Customer {...customer} />}
       {offlineOffers === undefined ? null : <OfflineOffers {...offlineOffers} />}
       {miniGame === undefined ? null : <MiniGameHost {...miniGame} reducedMotion={reducedMotion === true} />}
-      {problems === undefined ? null : <Problems {...problems} />}
+      {problems === undefined || bootFailed !== undefined ? null : <Problems {...problems} />}
       {settings === undefined ? null : <SettingsPanel {...settings} />}
       {transfer === undefined ? null : (
         <>

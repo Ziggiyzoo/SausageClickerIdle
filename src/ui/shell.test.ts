@@ -30,7 +30,7 @@ describe('the shell', () => {
     const [bar] = byRole(root, 'progressbar')
     expect(bar).toBeDefined()
     expect(bar!.attr('aria-valuenow')).toMatch(/^\d+(\.\d)?$/)
-    expect(bar!.attr('aria-label')).toBeTruthy()
+    expect(bar!.attr('aria-label') ?? bar!.attr('aria-labelledby')).toBeTruthy()
     expect(root.textContent).toMatch(/\d+(\.\d)?%/)
   })
 
@@ -41,7 +41,7 @@ describe('the shell', () => {
     const bar = byRole(root, 'progressbar')[0]
     const stand = withAttr(root, 'data-art-slot', 'stand-1')[0]
     const rival = withAttr(root, 'data-art-slot', 'rival-shop-1')[0]
-    const items = withAttr(root, 'aria-label', 'Items')[0]
+    const items = withAttr(root, 'aria-label', 'Equipment')[0]
     expect(at(bar)).toBeLessThan(at(stand))
     expect(at(stand)).toBeLessThan(at(rival))
     expect(at(rival)).toBeLessThan(at(items))
@@ -49,7 +49,7 @@ describe('the shell', () => {
 
   it('lists the items of region 1 below, with formatted costs', () => {
     const root = mount()
-    const [list] = withAttr(root, 'aria-label', 'Items')
+    const [list] = withAttr(root, 'aria-label', 'Equipment')
     for (const id of config.regions[0]!.itemIds) {
       const item = config.items.find((i) => i.id === id)!
       expect(list!.textContent).toContain(item.name)
