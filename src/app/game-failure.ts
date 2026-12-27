@@ -15,8 +15,11 @@ export const routeFailures = ({
   readonly problems: Pick<ReturnType<typeof createProblems>, 'halted'>
 }): (() => void) => {
   runtime.onFailure((error) => {
-    autosave.stop()
-    problems.halted(error)
+    try {
+      autosave.stop()
+    } finally {
+      problems.halted(error)
+    }
   })
   return () => {
     try {
@@ -24,5 +27,33 @@ export const routeFailures = ({
     } finally {
       runtime.stop()
     }
+  }
+}
+
+// A mount that throws leaves a game running and saving that nothing can show: stop it. If a screen was already drawn the
+// page looks live, so it says the game has stopped instead of leaving a dismissable generic message over it.
+export const mountOrStop = <
+  Game extends { readonly runtime: Pick<Runtime, 'stop'>; readonly autosave: Pick<Autosave, 'stop'> },
+>({
+  ready,
+  mount,
+  drawn,
+  problems,
+}: {
+  readonly ready: Game
+  readonly mount: (ready: Game) => void
+  readonly drawn: () => boolean
+  readonly problems: Pick<ReturnType<typeof createProblems>, 'halted'>
+}): void => {
+  try {
+    mount(ready)
+  } catch (error) {
+    try {
+      ready.autosave.stop()
+    } finally {
+      ready.runtime.stop()
+    }
+    if (drawn()) problems.halted(error)
+    throw error
   }
 }

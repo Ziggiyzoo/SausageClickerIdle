@@ -15,7 +15,7 @@ import { format } from '../ui/format/index.ts'
 import type { NumberFormat } from '../ui/format/index.ts'
 import { createMiniGameController } from './minigame-controller.ts'
 import type { FocusTarget } from './minigame-controller.ts'
-import { routeFailures } from './game-failure.ts'
+import { mountOrStop, routeFailures } from './game-failure.ts'
 import { createProblems } from './problems.ts'
 import { createRenderGuard } from './render-guard.ts'
 import { createReportError } from './report-error.ts'
@@ -416,17 +416,7 @@ readSettings(platform.storage)
   })
   .then((result) => {
     if (result.status === 'ready') {
-      try {
-        mount(result)
-      } catch (error) {
-        // The game is running and saving, but nothing can show it: stop it before the boot failure screen takes its place.
-        try {
-          result.autosave.stop()
-        } finally {
-          result.runtime.stop()
-        }
-        throw error
-      }
+      mountOrStop({ ready: result, mount, drawn: () => drawn, problems })
     } else showFailure(result)
   })
   .catch((error: unknown) => {
