@@ -328,6 +328,7 @@ export const createOfflineOffersController = ({
     if (after.welcomeBack === null) {
       // The arrival announcement quoted an offer that is gone.
       announcement = ''
+      redraw()
       focusPlay()
       return
     }

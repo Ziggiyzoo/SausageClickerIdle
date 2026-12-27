@@ -552,6 +552,17 @@ describe('the welcome-back dialog (Story 10.5, AC 1 and 2)', () => {
     expect(plain.controller.props().dialog!.lines.join(' ')).not.toContain('boost added')
   })
 
+  // The line is drawn when either half is above zero, and prints the other half as 0.
+  it.each<[string, number, number, string]>([
+    ['Cash only', 800, 0, 'Your before-you-go boost added 800 Cash and 0 Shares.'],
+    ['Shares only', 0, 5, 'Your before-you-go boost added 0 Cash and 5 Shares.'],
+  ])('says what the boost added when it added %s', (_name, cash, shares, line) => {
+    const { controller } = setup({
+      welcomeBack: detailed({ boostCashEarned: fromNumber(cash), boostSharesEarned: fromNumber(shares) }),
+    })
+    expect(controller.props().dialog!.lines).toContain(line)
+  })
+
   // The sentence is built from the figures as printed, so it can never say "was 50% and is still 49.99%", or a negative gain.
   it.each<[string, number, number, string]>([
     [

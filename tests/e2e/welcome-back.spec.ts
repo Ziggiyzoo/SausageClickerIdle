@@ -108,7 +108,7 @@ test.describe('what it says (AC 1)', () => {
   })
 
   test('says Sausage Catch is resting while the shared cooldown still runs', async ({ page }) => {
-    // Time away counts towards the cooldown, so it still runs only after an absence shorter than what is left of it.
+    // Time away counts toward the cooldown, so it still runs only after an absence shorter than what is left of it.
     const welcome = await returned(page, { ...earning, minigameReadyAt: 180 }, 100)
     await expect(welcome).toContainText(
       'If Sausage Catch is still resting, a press is refused and says how long to wait.',
@@ -164,6 +164,8 @@ test.describe('by keyboard, with no trap (AC 2)', () => {
     await expect(welcome).toHaveCount(0)
     await expect(grillMaster(page)).toBeFocused()
     expect((await probe(page)).welcomeBack).toBeNull()
+    // The arrival announcement quoted an offer that is gone, so the region must stop reading it.
+    await expect(offers(page)).not.toContainText('Welcome back.')
   })
 
   test('Escape closes it from anywhere inside', async ({ page }) => {

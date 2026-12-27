@@ -56,6 +56,26 @@ describe('the pending welcome-back record (Story 6.3)', () => {
     expect(second.state.welcomeBack).toBe(first.welcomeBack)
   })
 
+  it('makes no record for a shares-only absence: conquered locations pay Shares, but there is no Cash to claim', () => {
+    const empty = core.initialState(7)
+    const conquered = {
+      region: 0,
+      location: 1,
+      peakShare: 0.97,
+      secondsHeld: 30,
+      dominance: 0.4,
+      startDividendPct: 0.05,
+      dominanceBonus: 0.2,
+    }
+    const { state, summary } = core.settleOffline(
+      deepFreeze({ ...empty, time: 400, owned: {}, conquered: [conquered], revision: empty.revision + 1 }),
+      3600,
+    )
+    expect(gt(summary.sharesEarned, ZERO)).toBe(true)
+    expect(eq(summary.cashEarned, ZERO)).toBe(true)
+    expect(state.welcomeBack).toBeNull()
+  })
+
   it('cannot be configured to clip every absence under the minimum: a cap of 0 is refused', () => {
     const bad = { ...config, balance: { ...config.balance, OFFLINE_CAP_HOURS: 0 } }
     expect(() => createCore(bad)).toThrow(expect.objectContaining({ path: 'balance.WELCOME_BACK_MIN_SECONDS' }))
