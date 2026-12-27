@@ -63,9 +63,13 @@ export const balance = {
   CUSTOMER_CRITIC_FREE_MULTIPLIER: 2,
   CUSTOMER_CRITIC_FREE_SECONDS: 30,
   CUSTOMER_BULK_FREE_SECONDS: 60,
-  CUSTOMER_CRITIC_BIG_MULTIPLIER: 5,
+  // Post-Epic-9 balance fix (D31, D34; owner to confirm): the bigger rewards pay for themselves first. The Bulk order went from 900
+  // to 300 seconds (still 5x the free 60), the Food critic from x5 to x3.5, and RIVAL_REGION_BASE from 50 to 45 (the owner
+  // authorised it for `idle`'s first win). 900 and x5 put `active` region 1 under its nominal 3,600 s on every seed; 300 and
+  // x5 left three seeds under it, and x3.5 clears all twenty with the rival base at 45.
+  CUSTOMER_CRITIC_BIG_MULTIPLIER: 3.5,
   CUSTOMER_CRITIC_BIG_SECONDS: 60,
-  CUSTOMER_BULK_BIG_SECONDS: 900,
+  CUSTOMER_BULK_BIG_SECONDS: 300,
   START_CASH: 10,
   RELAXED_TIME_SCALE: 2,
   NIGHT_SHIFT_MAX_LEVEL: 5,
@@ -89,7 +93,7 @@ export const balance = {
   DIVIDEND_MIN: 0.02,
   DIVIDEND_MAX: 0.06,
   SHARES_DOMINANCE_MAX: 0.5,
-  RIVAL_REGION_BASE: 50,
+  RIVAL_REGION_BASE: 45,
   RIVAL_REGION_STEP: 14,
   RIVAL_LOCATION_STEP: 2.45,
   RIVAL_LIMIT_RATIO: 10,

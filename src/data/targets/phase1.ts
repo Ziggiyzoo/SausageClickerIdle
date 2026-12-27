@@ -19,6 +19,8 @@ export type Measure =
   | 'incomeCurve'
   | 'noStall'
   | 'milestone1000'
+  | 'regionPlaySeconds'
+  | 'endIncome'
 
 export type StageKind =
   'firstPurchase' | 'incomeCurve' | 'location' | 'region' | 'dividend' | 'moveOn' | 'milestone1000'
@@ -47,6 +49,8 @@ export type Target = {
   readonly stage: StageKind | null
   // Nominal bounds by profile group (see profileGroups).
   readonly profiles: Readonly<Record<string, Bounds>>
+  // Replaces TOLERANCE for this target (0: the bounds are exact). Only the offline regression bands set it.
+  readonly tolerance?: number
   // Epic 2 formulas the run must exercise, by profile group (income-curve only).
   readonly requiredFormulas?: Readonly<Record<string, readonly string[]>>
 }
@@ -60,10 +64,10 @@ export const profileGroups: Readonly<Record<string, string>> = {
   active: 'active',
   baseline: 'active',
   activeHeld: 'held',
-  // The offline profiles (D22) have no pass range in Phase 1: they must finish, and a non-finite state or a location won
-  // while away stops the run as a fault.
-  mixed: 'offline',
-  longAbsence: 'offline',
+  // The offline profiles (D22) have no design target in Phase 1: they must finish, and a non-finite state or a location won
+  // while away stops the run as a fault. Each has regression bands of its own (P5), so each has its own group.
+  mixed: 'mixed',
+  longAbsence: 'longAbsence',
 }
 
 export const stageDefs: readonly StageDef[] = [
@@ -133,7 +137,7 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
     type: 'check',
     measure: 'noStall',
     stage: null,
-    profiles: { active: {}, idle: {}, held: {}, offline: {} },
+    profiles: { active: {}, idle: {}, held: {}, mixed: {}, longAbsence: {} },
   },
   {
     id: 'income-curve',
@@ -175,5 +179,28 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
     measure: 'moveOnRatio',
     stage: 'moveOn',
     profiles: { held: { min: 0.9 } },
+  },
+  // Regression bands (sprint change proposal 2026-12-26 P5, B3; owner placeholders, set by the post-Epic-9 balance fix). Each
+  // is the range over seeds 1 to 5 widened by 25% on each side and rounded outwards to three figures. They catch movement and
+  // are not design targets; moving one follows D35. Region time is the game clock, since the wall clock is mostly time away.
+  {
+    id: 'regression-region-complete',
+    description: 'Game-clock time to complete region 1, held to a regression band (owner placeholder)',
+    unit: 's',
+    type: 'range',
+    measure: 'regionPlaySeconds',
+    stage: null,
+    tolerance: 0,
+    profiles: { mixed: { min: 1800, max: 3000 }, longAbsence: { min: 2270, max: 3890 } },
+  },
+  {
+    id: 'regression-end-income',
+    description: 'Income per second at the end of the run, held to a regression band (owner placeholder)',
+    unit: '/s',
+    type: 'range',
+    measure: 'endIncome',
+    stage: null,
+    tolerance: 0,
+    profiles: { mixed: { min: 523000, max: 1740000 }, longAbsence: { min: 130000, max: 566000 } },
   },
 ]

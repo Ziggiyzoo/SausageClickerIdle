@@ -17,9 +17,14 @@ export type RunFacts = {
   readonly regionHasDividendWindow?: boolean
   // False when the paired run never completed region 1, so the move-on ratio had nothing to compare with.
   readonly partnerCompletedRegion?: boolean
+  // For the offline regression bands (P5): the game-clock seconds to complete region 1 (null when it never was) and the
+  // income per second at the end of the run, as the report's "End income" column prints it.
+  readonly regionPlaySeconds?: number | null
+  readonly endIncomePerSecond?: number | null
 }
 
-export type TargetStatus = 'pass' | 'fail' | 'not-yet-available'
+// `pass (tolerance)` is a pass that needs the tolerance (D35): between the nominal and the effective bound.
+export type TargetStatus = 'pass' | 'pass (tolerance)' | 'fail' | 'not-yet-available'
 export type TargetResult = {
   readonly id: string
   readonly description: string
@@ -98,6 +103,14 @@ const measure = (target: Target, facts: RunFacts, group: string): Measured => {
       return { actual: ofKind(stages, 'moveOn')[0]?.value ?? null }
     case 'stallRatio':
       return { actual: stallRatio(stages) }
+    case 'regionPlaySeconds': {
+      const seconds = facts.regionPlaySeconds ?? null
+      return seconds === null
+        ? { actual: null, failure: 'region 1 was not completed, so its time has no value to hold to the band' }
+        : { actual: seconds }
+    }
+    case 'endIncome':
+      return { actual: facts.endIncomePerSecond ?? null }
     case 'milestone1000':
       return { actual: ofKind(stages, 'milestone1000')[0]?.reachedAtSec ?? null }
     case 'noStall':
@@ -142,7 +155,8 @@ export const evaluate = (input: {
     for (const target of input.targets) {
       const nominal = Object.hasOwn(target.profiles, group) ? target.profiles[group]! : undefined
       if (nominal === undefined) continue
-      const effective = widen(nominal, tolerance)
+      // A regression band is exact: it already carries its own 25% margin (P5), so the 10% would widen it twice.
+      const effective = widen(nominal, target.tolerance ?? tolerance)
       const base = {
         id: target.id,
         description: target.description,
@@ -155,7 +169,8 @@ export const evaluate = (input: {
       // The income curve is a check on a stage the run always makes when it finishes: a run that
       // did not is a failure, not an absence.
       const stageAbsent = target.stage !== null && !produced.has(target.stage)
-      const nothingToCompare = target.stage === null && m.actual === null && target.type !== 'check'
+      const nothingToCompare =
+        target.stage === null && m.actual === null && m.failure === undefined && target.type !== 'check'
       if (target.measure !== 'incomeCurve' && (stageAbsent || nothingToCompare)) {
         results.push({ ...base, status: 'not-yet-available', actual: null, detail: 'no producer for this stage yet' })
         continue
@@ -177,10 +192,11 @@ export const evaluate = (input: {
         continue
       }
       const ok = m.actual === null || within(m.actual, effective)
+      const onTolerance = ok && m.actual !== null && !within(m.actual, nominal)
       // JSON turns Infinity into null, which would hide the worst stall; report the largest finite number.
       results.push({
         ...base,
-        status: ok ? 'pass' : 'fail',
+        status: !ok ? 'fail' : onTolerance ? 'pass (tolerance)' : 'pass',
         actual: unbounded ? Number.MAX_VALUE : m.actual,
         detail: ok
           ? ''

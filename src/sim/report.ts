@@ -26,7 +26,9 @@ import type { StageStatus, TargetResult } from './targets.ts'
 // owner decision OD4); the Markdown gains an Achievements section.
 // 9: `stats.achievements.families` holds the unlocked thresholds of each generated family and their total (Story 8.4); the
 // Achievements section gains a Family unlocks column.
-export const REPORT_VERSION = 9
+// 10: a target's `status` can be `pass (tolerance)` (D35), and `mixed` and `longAbsence` carry two regression-band targets
+// (post-Epic-9 balance fix, P5).
+export const REPORT_VERSION = 10
 
 export type Report = {
   readonly reportVersion: typeof REPORT_VERSION
@@ -56,6 +58,12 @@ export type Report = {
   readonly verdict: 'pass' | 'fail'
 }
 
+// The last sample's income, which the report's "End income" column prints; null for a run with no sample.
+const endIncome = (samples: readonly Sample[]): number | null => {
+  const last = samples[samples.length - 1]
+  return last === undefined ? null : toNumber(decodeBig(last.income))
+}
+
 // `startedAt` is left out on purpose: the determinism self-check compares whole reports.
 export const buildReport = (input: {
   core: Core
@@ -83,6 +91,8 @@ export const buildReport = (input: {
       incomeNonDecreasing: result.incomeNonDecreasing,
       formulas: result.stats.formulas,
       regionHasDividendWindow: hasDividendWindow(input.core.config.regions[0]?.locations.length ?? 0),
+      regionPlaySeconds: result.offline?.regionComplete?.playSeconds ?? null,
+      endIncomePerSecond: endIncome(result.samples),
       ...(input.partnerCompletedRegion === undefined ? {} : { partnerCompletedRegion: input.partnerCompletedRegion }),
     },
     phaseExit: input.phaseExit,
@@ -139,7 +149,7 @@ const offlineSection = (reports: readonly Report[]): string[] => {
     '',
     '## Offline absences',
     '',
-    'Report-only (D22): these profiles have no pass range; they must finish without a stall, a non-finite state or a location won while away. Share lost is the share the rival took during the absences at RIVAL_OFFLINE_RATE. Times are on the wall clock (play plus time away); the game clock is play alone.',
+    'D22: these profiles have no design target; they must finish without a stall, a non-finite state or a location won while away, and stay inside their regression bands (owner placeholders, P5). Share lost is the share the rival took during the absences at RIVAL_OFFLINE_RATE. Times are on the wall clock (play plus time away); the game clock is play alone.',
     '',
     row([
       'Profile',
@@ -251,7 +261,7 @@ export const toMarkdown = (reports: readonly Report[]): string => {
     '',
     '## Targets',
     '',
-    'A target with no producer yet is not-yet-available; it fails only a Phase 1 exit run.',
+    'A target with no producer yet is not-yet-available; it fails only a Phase 1 exit run. A result between the nominal and the effective bound passes but is shown as pass (tolerance): it needs an owner decision, and nominal is the bound to meet (D35).',
     '',
     row(['Profile', 'Seed', 'Target', 'Status', 'Nominal', 'Effective', 'Measured']),
     row(['---', '---', '---', '---', '---', '---', '---']),
