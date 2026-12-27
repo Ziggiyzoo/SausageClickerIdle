@@ -45,7 +45,6 @@ const live = (region: Locator) => region.locator('[aria-live="polite"]')
 
 const EVENT_NAMES = /Fish Friday rush|Free mushy peas promotion|Rain shower/
 
-// Some income first, so a counter has a goal, then skip to a second past the next event's start.
 const startEvent = async (page: Page) => {
   if ((await page.getByRole('button', { name: 'Click Grill Master' }).count()) === 0) await open(page)
   await setLevel(page, 'Bun Tray', 10)

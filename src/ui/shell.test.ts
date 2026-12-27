@@ -8,6 +8,7 @@ import { config } from '../data/index.ts'
 import { createSnapshotStore } from '../runtime/index.ts'
 import { format } from './format/index.ts'
 import { byRole, fire, installFakeDom, withAttr } from './fake-dom.testing.ts'
+import { NO_PLAY } from './play.ts'
 import { Shell } from './Shell.tsx'
 import { GameContext } from './useGame.ts'
 import type { GameView } from './useGame.ts'
@@ -21,7 +22,7 @@ const mount = (patch: Partial<GameState> = {}) => {
   const state = { ...core.initialState(1), ...patch }
   const { store } = createSnapshotStore({ state, derived: core.derive(state, core.context()) }, () => undefined)
   const view: GameView = { store, core, config, format: (value) => format(value, { numberFormat: 'named' }) }
-  dom.draw(h(GameContext.Provider, { value: view }, h(Shell, null)))
+  dom.draw(h(GameContext.Provider, { value: view }, h(Shell, { play: NO_PLAY })))
   return dom.root
 }
 

@@ -170,7 +170,7 @@ input[type='radio'] {
 .item-name {
   font-weight: 700;
 }
-/* Said in words as well as dimmed (WCAG 1.4.1); the button stays enabled, because the core decides and says why. */
+/* Said in words and set in italic, not colour (WCAG 1.4.1); the button stays enabled, because the core decides and says why. */
 .item-short {
   font-style: italic;
 }

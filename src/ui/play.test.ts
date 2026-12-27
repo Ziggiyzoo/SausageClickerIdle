@@ -68,7 +68,7 @@ const button = (root: FakeNode, name: RegExp | string) => {
 }
 const section = (root: FakeNode, label: string) => {
   const found = withAttr(root, 'aria-label', label)
-  expect(found, `a section labelled ${label}`).toHaveLength(1)
+  expect(found, `a section labeled ${label}`).toHaveLength(1)
   return found[0]!
 }
 const liveRegions = (node: FakeNode) => node.descendants().filter((n) => n.attr('aria-live') === 'polite')
@@ -378,7 +378,6 @@ describe('live regions (AC 4, 6; WCAG 4.1.3)', () => {
   })
 })
 
-// The text the screen shows for income, built the way the screen builds it.
 function toIncome(state: GameState): string {
   return format(core.derive(state, core.context()).incomePerSecond, { numberFormat: 'named' })
 }

@@ -30,7 +30,6 @@ export const NO_PLAY: PlayProps = {
 // Two decimals at most, without a trailing zero: x0.75, not x0.7500000000000001.
 export const shownNumber = (n: number): string => String(Number(n.toFixed(2)))
 
-// What a rival event does, in words: the multiplier as it applies (the Tea Urn already applied).
 export const effectOf = (target: 'yours' | 'rival', multiplier: number): string =>
   `${target === 'yours' ? 'your' : 'rival'} income x${shownNumber(multiplier)}`
 

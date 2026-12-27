@@ -1,8 +1,7 @@
 import type { PlayProps } from './play.ts'
 
-// Grill Master's click (FR47). The feedback is text that remounts on every press, so a CSS animation plays again, and it plays
-// whether or not the cap counted the click: an ignored click is shown as such in words as well (WCAG 1.4.1), and said politely
-// in the messages below (WCAG 4.1.3). Pressing a held key repeats a native button's click, which the core's cap still bounds.
+// The feedback remounts on every press so its animation restarts. A held key repeats a native button's click; the core's cap
+// still bounds it.
 export function ClickArea({ play }: { readonly play: PlayProps }) {
   const { feedback } = play
   return (

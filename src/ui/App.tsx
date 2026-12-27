@@ -48,7 +48,7 @@ export type AppProps = {
   // Story 10.1: the running game the shell reads (UX-DR1), and the screen for a boot that failed.
   readonly game?: GameView
   readonly bootFailed?: BootFailedProps
-  // Story 10.2: what the play screen says and does, and where an error thrown while the shell redraws goes.
+  // Both are required whenever `game` is set and running; App throws without them.
   readonly play?: PlayProps
   readonly onShellError?: (error: unknown) => void
 }
@@ -69,9 +69,13 @@ export function App({
   play,
   onShellError,
 }: AppProps = {}) {
-  // A halted game has nothing to play: its controls would dispatch to a runtime that is gone, so they are not drawn (Story 10.2).
+  // A halted game's controls would dispatch to a runtime that is gone, so they are not drawn.
   const stopped = problems?.stopped === true
   const running = bootFailed === undefined && !stopped
+  // A shell with no handlers draws dead buttons, and one with no error route blanks silently on a failed redraw.
+  if (game !== undefined && running && play === undefined) throw new Error('A running game needs the play screen')
+  if (game !== undefined && running && onShellError === undefined)
+    throw new Error('A running game needs the shell error handler')
   return (
     <main class={reducedMotion === true ? 'reduced-motion' : undefined}>
       <h1>Sausage Clicker Idle</h1>
@@ -81,8 +85,8 @@ export function App({
         <LoadFailed {...failure} />
       ) : game !== undefined && running ? (
         <GameContext.Provider value={game}>
-          <ShellBoundary onError={onShellError ?? (() => {})}>
-            <Shell play={play} customer={customer} />
+          <ShellBoundary onError={onShellError!}>
+            <Shell play={play!} customer={customer} />
           </ShellBoundary>
         </GameContext.Provider>
       ) : bootFailed === undefined && !stopped ? (

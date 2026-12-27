@@ -9,7 +9,6 @@ export type ProblemsProps = {
   readonly reportHasSave?: boolean
   // The runtime halted after a core failure (Story 10.1). It cannot be dismissed: nothing runs until the page is reloaded.
   readonly stopped?: boolean
-  // Reloads the page. Shown beside the stopped message, which says to reload: the game is stopped, so it is the way out.
   readonly onReload?: () => void
 }
 

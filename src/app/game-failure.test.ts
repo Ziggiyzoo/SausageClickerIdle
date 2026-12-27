@@ -105,7 +105,7 @@ describe('routeShellError', () => {
     const stop = vi.fn()
     const problems = { halted: vi.fn() }
     const later: (() => void)[] = []
-    const route = routeShellError({ stop, problems, defer: (fn) => void later.push(fn) })
+    const route = routeShellError({ stop, report: vi.fn(), problems, defer: (fn) => void later.push(fn) })
     const boom = new Error('selector failed')
     route(boom)
     expect(stop).toHaveBeenCalledTimes(1)
@@ -114,14 +114,16 @@ describe('routeShellError', () => {
     expect(problems.halted).toHaveBeenCalledWith(boom)
   })
 
-  it('still tells the player when stopping the game throws', () => {
+  it('reports a stop that throws and still tells the player, without throwing out of the boundary', () => {
     const stop = vi.fn(() => {
       throw new Error('timer gone')
     })
     const problems = { halted: vi.fn() }
     const later: (() => void)[] = []
-    const route = routeShellError({ stop, problems, defer: (fn) => void later.push(fn) })
-    expect(() => route(new Error('x'))).toThrow('timer gone')
+    const report = vi.fn()
+    const route = routeShellError({ stop, report, problems, defer: (fn) => void later.push(fn) })
+    expect(() => route(new Error('x'))).not.toThrow()
+    expect(report).toHaveBeenCalledWith(new Error('timer gone'))
     later.forEach((fn) => fn())
     expect(problems.halted).toHaveBeenCalledTimes(1)
   })

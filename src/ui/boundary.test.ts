@@ -8,6 +8,7 @@ import { config } from '../data/index.ts'
 import { createSnapshotStore } from '../runtime/index.ts'
 import { installFakeDom } from './fake-dom.testing.ts'
 import { App } from './App.tsx'
+import { NO_PLAY } from './play.ts'
 import { ShellBoundary } from './ShellBoundary.tsx'
 import { GameContext, useGame } from './useGame.ts'
 import type { GameView } from './useGame.ts'
@@ -106,7 +107,7 @@ describe('the boundary in App', () => {
     } as typeof core
     const view = { store, core: failing, config, format: () => '' } as unknown as GameView
     const onShellError = vi.fn()
-    dom.draw(h(App, { game: view, onShellError }))
+    dom.draw(h(App, { game: view, play: NO_PLAY, onShellError }))
     await dom.flush()
     expect(onShellError).not.toHaveBeenCalled()
     const moved = { ...store.getSnapshot().state, time: 6 }

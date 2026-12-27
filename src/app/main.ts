@@ -61,7 +61,6 @@ let offlineOffers: ReturnType<typeof createOfflineOffersController> | undefined
 let numberFormat: () => NumberFormat = () => 'named'
 let miniGame: ReturnType<typeof createMiniGameController> | undefined
 let characterKeys = () => true
-// The play screen's messages and handlers (Story 10.2), once a game runs, and the stored amount a Buy press buys.
 let play: ReturnType<typeof createPlayController> | undefined
 let buyAmountSetting = (): BuyAmount => 1
 
@@ -91,8 +90,7 @@ const guard = createRenderGuard({
   reload,
   onBroken: () => stopGame(),
 })
-// An error the shell's boundary catches while the screen redraws from the store (Story 10.2): stop the game, then say so.
-const onShellError = routeShellError({ stop: () => stopGame(), problems })
+const onShellError = routeShellError({ stop: () => stopGame(), report: reportError, problems })
 const show: typeof guard = (build) => {
   drawn = true
   guard(build)
@@ -173,6 +171,7 @@ function mount(game: BootReady) {
     miniGame?.dispose()
     customer?.dispose()
     offlineOffers?.dispose()
+    play?.dispose()
   })
 
   // Test-only: Vite replaces MODE at build time, so the production bundle drops this branch
@@ -257,7 +256,6 @@ function mount(game: BootReady) {
     reward: (type, gameId, score) => core.customerReward(type, gameId, score),
   })
 
-  // The click, the buys, Move on and what the screen says about events and boosts (Story 10.2).
   play?.dispose()
   play = createPlayController({
     store: runtime,

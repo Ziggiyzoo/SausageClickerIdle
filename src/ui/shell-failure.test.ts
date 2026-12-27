@@ -3,6 +3,7 @@ import { h } from 'preact'
 import type { ComponentChildren, VNode } from 'preact'
 import { describe, expect, it, vi } from 'vitest'
 import { App } from './App.tsx'
+import { NO_PLAY } from './play.ts'
 import { BootFailed } from './BootFailed.tsx'
 import { Diagnostics } from './Diagnostics.tsx'
 import { Problems } from './Problems.tsx'
@@ -171,8 +172,35 @@ describe('a halted game', () => {
 
   it('shows the shell when the game is running, and the customer inside it, not beside it', () => {
     const never = {} as never
-    const names = namesIn({ game: never, customer: never, problems: { ...base } })
+    const names = namesIn({
+      game: never,
+      customer: never,
+      play: NO_PLAY,
+      onShellError: () => {},
+      problems: { ...base },
+    })
     expect(names).toContain('Shell')
     expect(names).not.toContain('Customer')
+  })
+
+  it('draws the offers, the mini-game and the import while the game is running (the control for the stopped case)', () => {
+    const never = {} as never
+    const names = namesIn({
+      game: never,
+      customer: never,
+      offlineOffers: never,
+      miniGame: never,
+      transfer: never,
+      play: NO_PLAY,
+      onShellError: () => {},
+      problems: { ...base },
+    })
+    for (const part of ['OfflineOffers', 'MiniGameHost', 'ImportSave']) expect(names, part).toContain(part)
+  })
+
+  it('refuses a running game without the play screen or the shell error handler', () => {
+    const never = {} as never
+    expect(() => App({ game: never, onShellError: () => {} })).toThrow('A running game needs the play screen')
+    expect(() => App({ game: never, play: NO_PLAY })).toThrow('A running game needs the shell error handler')
   })
 })

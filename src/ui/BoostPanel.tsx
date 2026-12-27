@@ -1,8 +1,7 @@
 import { secondsLeft, shownNumber } from './play.ts'
 import { useGame } from './useGame.ts'
 
-// A running Food critic boost: its multiplier and the time it has left, as text (WCAG 1.4.1), and its end announced politely
-// (WCAG 4.1.3). The start is announced with the serve.
+// The boost's start is announced with the serve, so only its end is told here.
 export function BoostPanel({ note }: { readonly note: string }) {
   const text = useGame((s) => {
     const boost = s.state.customerBoost

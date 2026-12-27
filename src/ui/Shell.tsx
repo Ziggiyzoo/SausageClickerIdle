@@ -7,7 +7,6 @@ import type { CustomerProps } from './Customer.tsx'
 import { EventPanel } from './EventPanel.tsx'
 import { ItemList } from './ItemList.tsx'
 import { LocationStatus } from './LocationStatus.tsx'
-import { NO_PLAY } from './play.ts'
 import type { PlayProps } from './play.ts'
 import { PlayStatus } from './PlayStatus.tsx'
 import { ShareBar } from './ShareBar.tsx'
@@ -36,13 +35,11 @@ const PANELS = {
 }
 
 export type ShellProps = {
-  readonly play?: PlayProps
-  // Story 9.1's component, drawn on the play screen between the stand and the equipment (Story 10.2).
+  readonly play: PlayProps
   readonly customer?: CustomerProps
 }
 
-// The play screen (UX-DR1): the share bar across the top, the stand facing the rival, the click, the customer and the item list.
-export function Shell({ play = NO_PLAY, customer }: ShellProps) {
+export function Shell({ play, customer }: ShellProps) {
   return (
     <div class="play-screen">
       <ShareBar />

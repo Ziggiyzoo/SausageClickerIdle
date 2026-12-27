@@ -9,12 +9,10 @@ import type { PlayProps } from '../ui/play.ts'
 
 export type PlayControllerDeps = {
   readonly store: Pick<Store, 'getSnapshot' | 'subscribe'>
-  // Returns the core's own result (Story 10.2), so a click the cap ignored and a buy the Cash did not cover can be told apart.
+  // The core's own result, so a click the cap ignored and a buy the Cash did not cover can be told apart.
   readonly dispatch: (action: Action) => ApplyResult
-  // The buy action for that item at the amount the player has chosen (`buyAction` in buy-amount.ts).
   readonly buyAction: (item: string) => Action
   readonly config: Pick<GameConfig, 'items' | 'events' | 'regions'>
-  // Formats a level as the player's number format does.
   readonly format: (value: Big) => string
   readonly redraw: () => void
   // Move on removes the button that held focus, so the screen puts it on the location region (WCAG 2.4.3).
@@ -25,9 +23,7 @@ const TOO_FAST = 'You are clicking too fast, so that click did not count.'
 const TOO_FAST_SHORT = 'Too fast: that click did not count.'
 const NOT_COUNTED = 'That click could not be counted.'
 
-// What the play screen says and does (Story 10.2). It reads the game's state, not the outbox, so something already under way
-// when the screen is built is announced too, and a rival event that ends without an event of its own (Move on) is still told.
-// The UI-only state is here: the last click's feedback and the messages. The game's values stay in the store.
+// It reads the game's state, not the outbox, because a rival event that Move on ends has no event of its own to tell it.
 export const createPlayController = ({
   store,
   dispatch,
@@ -53,8 +49,8 @@ export const createPlayController = ({
   const started = (event: NonNullable<GameState['activeEvent']>) =>
     `${eventName(event.id)} has started: ${effectOf(event.target, event.multiplier)}. Click Grill Master to counter it.`
 
-  // Every live region starts empty, so the first message is a change a screen reader announces. No event is saved, so none is
-  // running when a game is built.
+  // Every live region starts empty, so the first message is a change a screen reader announces. No event is saved, so
+  // `seen` has none running and nothing needs announcing at construction.
   let seen = store.getSnapshot().state
 
   const stopListening = store.subscribe(() => {
@@ -76,6 +72,10 @@ export const createPlayController = ({
     // A boost that is replaced by another is not an end; the serve announces the new one.
     if (before.customerBoost !== null && now.customerBoost === null) {
       boostNote = 'The Food critic boost has ended.'
+      changed = true
+    } else if (before.customerBoost === null && now.customerBoost !== null) {
+      // The ended note would otherwise sit beside the next boost until it ended too.
+      boostNote = ''
       changed = true
     }
     if (before.win === null && now.win !== null) {
@@ -106,15 +106,12 @@ export const createPlayController = ({
       boostNote,
       locationNote,
       onClick: () => {
+        // Read before the dispatch: a click that unlocks an achievement lifts the click value, and the figure must be what
+        // this click paid.
+        const paid = store.getSnapshot().derived.clickValue
         const result = dispatch({ type: 'click' })
         sequence += 1
-        // What the click paid is its value in the state it left, read now: it may change before the next draw.
-        const text =
-          result === 'ok'
-            ? `+£${format(store.getSnapshot().derived.clickValue)}`
-            : result === 'capped'
-              ? TOO_FAST_SHORT
-              : NOT_COUNTED
+        const text = result === 'ok' ? `+£${format(paid)}` : result === 'capped' ? TOO_FAST_SHORT : NOT_COUNTED
         feedback = { sequence, counted: result === 'ok', text }
         actionNote = result === 'ok' ? '' : result === 'capped' ? TOO_FAST : NOT_COUNTED
         redraw()
