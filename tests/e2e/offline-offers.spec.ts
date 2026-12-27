@@ -5,6 +5,8 @@ import type { Page } from '@playwright/test'
 // customer's bigger reward is (customers.spec.ts). The e2e build is a debug build, so the panel's offline Skip makes the
 // absence that leaves a welcome-back offer. Closing the game unfinished pays nothing and starts no cooldown; a finished game
 // pays by its band; the three routes share one cooldown. The panel has no claim of its own: no band is chosen by the client.
+// Story 10.5 moved the welcome-back offer into the welcome-back dialog (the boost is offered there too, and still in the Upgrades
+// tab); the announcements stay in the Offline offers region.
 type Probe = {
   time: number
   cash: number
@@ -36,6 +38,7 @@ const returned = async (page: Page) => {
   await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
   return {
     region: page.getByRole('region', { name: 'Offline offers' }),
+    welcome: page.getByRole('dialog', { name: 'Welcome back' }),
     boostPanel: page.getByRole('region', { name: 'Before you go' }),
     earned,
   }
@@ -56,25 +59,27 @@ const finish = async (page: Page) => {
 test('the panel supplies no band: it has no claim controls, and the offers are in the page instead (Story 9.6)', async ({
   page,
 }) => {
-  const { region, boostPanel } = await returned(page)
+  const { region, welcome, boostPanel } = await returned(page)
   const panel = page.getByRole('region', { name: 'Debug panel' })
   await expect(panel.getByRole('button', { name: 'Claim', exact: true })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Boost' })).toHaveCount(0)
   await expect(panel.getByLabel('Band')).toHaveCount(0)
-  await expect(region.getByRole('button', { name: WELCOME })).toBeVisible()
+  await expect(welcome.getByRole('button', { name: WELCOME })).toBeVisible()
   await expect(boostPanel.getByRole('button', { name: BOOST })).toBeVisible()
-  // Drawn once: in the Upgrades tab, not also in the offers section (Story 10.3).
+  // In the dialog and the Upgrades tab (Story 10.5), and not also in the offers section (Story 10.3).
   await expect(region.getByRole('button', { name: BOOST })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: BOOST })).toHaveCount(1)
+  await expect(region.getByRole('button', { name: WELCOME })).toHaveCount(0)
+  await expect(welcome.getByRole('button', { name: BOOST })).toHaveCount(1)
+  await expect(page.getByRole('button', { name: BOOST })).toHaveCount(2)
 })
 
 test('the welcome-back offer is text and a native button, and closing the game unfinished pays nothing (Story 9.6)', async ({
   page,
 }) => {
-  const { region } = await returned(page)
-  await expect(region).toContainText('Welcome back. You were away 1 hour and earned')
-  const play = region.getByRole('button', { name: WELCOME })
-  await expect(play).toHaveAccessibleDescription(/Welcome back\. You were away 1 hour/)
+  const { region, welcome } = await returned(page)
+  await expect(welcome).toContainText('You were away 1 hour.')
+  const play = welcome.getByRole('button', { name: WELCOME })
+  await expect(play).toHaveAccessibleDescription(/Play Sausage Catch to claim up to .* more Cash\./)
   const before = await probe(page)
   expect(before.welcomeBack).toEqual({ claimed: false })
   await play.focus()
@@ -84,8 +89,8 @@ test('the welcome-back offer is text and a native button, and closing the game u
   expect((await probe(page)).offlineHeld).toBe(true)
   await host(page).getByRole('button', { name: 'Close mini-game' }).click()
   await expect(host(page)).toHaveCount(0)
-  // Focus returns to the offers (WCAG 2.4.3), the offer is still there, and nothing was paid or started.
-  await expect(region).toBeFocused()
+  // Focus returns to the dialog that offered it (WCAG 2.4.3), the offer is still there, and nothing was paid or started.
+  await expect(welcome).toBeFocused()
   await expect(region.locator('[aria-live="polite"]')).toHaveText('Sausage Catch closed. Nothing was paid.')
   const after = await probe(page)
   expect(after.offlineHeld).toBe(false)
@@ -97,11 +102,11 @@ test('a finished game pays the welcome-back by its band, announces it, and start
   page,
 }) => {
   test.setTimeout(90_000)
-  const { region, boostPanel, earned } = await returned(page)
+  const { region, welcome, boostPanel, earned } = await returned(page)
   const before = await probe(page)
-  await region.getByRole('button', { name: WELCOME }).click()
+  await welcome.getByRole('button', { name: WELCOME }).click()
   await finish(page)
-  await expect(region).toBeFocused()
+  await expect(welcome).toBeFocused()
   await expect(region.locator('[aria-live="polite"]')).toHaveText(
     /^Sausage Catch \(\w+, score \d+\): you claimed [\d.,a-zA-Z ]+ more Cash from your welcome-back\.$/,
   )
@@ -114,8 +119,8 @@ test('a finished game pays the welcome-back by its band, announces it, and start
   const ratio = (after.cash - before.cash) / earned
   expect(ratio).toBeGreaterThan(0.8 * FRACTION[band]! - 0.01)
   expect(ratio).toBeLessThan(0.8 * FRACTION[band]! + 0.04)
-  await expect(region).toContainText('You claimed')
-  await expect(region.getByRole('button', { name: WELCOME })).toHaveCount(0)
+  await expect(welcome).toContainText('You claimed')
+  await expect(welcome.getByRole('button', { name: WELCOME })).toHaveCount(0)
   // The cooldown is shared, so the boost is refused and the reason is said, politely.
   await boostPanel.getByRole('button', { name: BOOST }).click()
   await expect(host(page)).toHaveCount(0)

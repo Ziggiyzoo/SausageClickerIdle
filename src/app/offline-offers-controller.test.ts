@@ -26,6 +26,7 @@ const summary = (cash: number, extra: Record<string, unknown> = {}) => ({
   shareBefore: 0,
   shareAfter: 0,
   boostCashEarned: ZERO,
+  boostSharesEarned: ZERO,
   ...extra,
 })
 const offer = (cash = 5000, claimed = false, bonus: number | null = null, extra: Record<string, unknown> = {}) => ({
@@ -76,6 +77,7 @@ const setup = (first: Patch = { welcomeBack: offer() }) => {
   })
   const redraw = vi.fn()
   const focusRegion = vi.fn()
+  const focusPlay = vi.fn()
   const openListeners = new Set<(open: boolean) => void>()
   let isOpen = false
   const options: { current: OpenOptions | null } = { current: null }
@@ -102,6 +104,7 @@ const setup = (first: Patch = { welcomeBack: offer() }) => {
     dispatch,
     redraw,
     focusRegion,
+    focusPlay,
     balance: BALANCE,
     topFraction: 1,
     miniGame: miniGame as unknown as Pick<MiniGameController, 'isOpen' | 'open' | 'close' | 'onOpenChange'>,
@@ -114,6 +117,7 @@ const setup = (first: Patch = { welcomeBack: offer() }) => {
     dispatch,
     redraw,
     focusRegion,
+    focusPlay,
     set,
     next,
     miniGame,
@@ -354,7 +358,7 @@ describe('the before-you-go offer (Story 9.6, AC 2)', () => {
   it('is always on offer when no boost waits, with the best it can earn against the plain rate', () => {
     const { controller } = setup({ welcomeBack: null })
     expect(controller.props().beforeYouGo).toMatchObject({
-      text: 'Before you go: play Sausage Catch to lift what you earn while you are away, by your score. At best you earn 70% of your income for up to 11.2 hours, instead of 50% for 8 hours.',
+      text: 'Before you go: play Sausage Catch to lift what you earn while you are away, by your score. At best you earn 70% of your income for up to 11.2 hours, instead of 50% for 8 hours. It counts for your next absence only.',
       label: 'Play Sausage Catch for a before-you-go boost',
       canPlay: true,
     })
@@ -495,5 +499,173 @@ describe('dispose', () => {
     redraw.mockClear()
     set({ welcomeBack: null })
     expect(redraw).not.toHaveBeenCalled()
+  })
+})
+
+// Story 10.5: the welcome-back dialog's own lines and offers. The dialog reads the state's record, so a screen drawn late (or
+// after a missed listener) still shows it; Close dismisses the record through the core and puts focus back on the play area.
+describe('the welcome-back dialog (Story 10.5, AC 1 and 2)', () => {
+  const detailed = (extra: Record<string, unknown> = {}) =>
+    offer(5000, false, null, {
+      awaySeconds: 20 * 3600,
+      creditedSeconds: 8 * 3600,
+      capped: true,
+      sharesEarned: fromNumber(40),
+      shareBefore: 0.62,
+      shareAfter: 0.58,
+      ...extra,
+    })
+
+  it('is absent without a record', () => {
+    expect(setup({ welcomeBack: null }).controller.props().dialog).toBeNull()
+  })
+
+  it('names the time away, the credited time, whether the cap was hit, the Cash and Shares, and the share before and after', () => {
+    const { controller } = setup({ welcomeBack: detailed() })
+    expect(controller.props().dialog!.lines).toEqual([
+      'You were away 20 hours.',
+      'Time credited: 8 hours.',
+      'The offline cap was hit, so only the first 8 hours counted.',
+      'Cash earned: 5000.',
+      'Shares earned: 40.',
+      'Your market share was 62% when you left and is 58% now, so the rival pulled ahead by 4 points. A rival event that was running is not counted in either figure.',
+    ])
+  })
+
+  it('says the cap was not hit when all of the absence counted', () => {
+    const { controller } = setup({ welcomeBack: detailed({ awaySeconds: 3600, creditedSeconds: 3600, capped: false }) })
+    const lines = controller.props().dialog!.lines
+    expect(lines.slice(0, 3)).toEqual([
+      'You were away 1 hour.',
+      'Time credited: 1 hour.',
+      'The offline cap was not hit.',
+    ])
+  })
+
+  it('says what the before-you-go boost added, in Cash and in Shares, and says nothing when none was spent', () => {
+    const boosted = setup({
+      welcomeBack: detailed({ boostCashEarned: fromNumber(800), boostSharesEarned: fromNumber(5) }),
+    })
+    expect(boosted.controller.props().dialog!.lines).toContain('Your before-you-go boost added 800 Cash and 5 Shares.')
+    const plain = setup({ welcomeBack: detailed() })
+    expect(plain.controller.props().dialog!.lines.join(' ')).not.toContain('boost added')
+  })
+
+  it('says the rival did not pull ahead when the share did not fall', () => {
+    const { controller } = setup({ welcomeBack: detailed({ shareBefore: 0.5, shareAfter: 0.5 }) })
+    expect(controller.props().dialog!.lines.at(-1)).toContain('and is still 50%, so the rival did not pull ahead')
+  })
+
+  it('says a one-point loss in the singular', () => {
+    const { controller } = setup({ welcomeBack: detailed({ shareBefore: 0.51, shareAfter: 0.5 }) })
+    expect(controller.props().dialog!.lines.at(-1)).toContain('pulled ahead by 1 point.')
+  })
+
+  it('offers the x2 without repeating the summary, and a button to play it', () => {
+    const { controller } = setup({ welcomeBack: detailed() })
+    expect(controller.props().dialog!.offer).toMatchObject({
+      text: 'Play Sausage Catch to claim up to 4000 more Cash.',
+      label: 'Play Sausage Catch to claim the welcome-back bonus',
+      canPlay: true,
+    })
+  })
+
+  it('shows what was claimed, with no button, once the x2 is taken, and the record stays until Close', () => {
+    const { controller } = setup({ welcomeBack: offer(5000, true, 3200) })
+    expect(controller.props().dialog!.offer).toMatchObject({
+      text: 'You claimed 3200 more Cash with Sausage Catch.',
+      canPlay: false,
+    })
+  })
+
+  it('says there is nothing to claim for a welcome-back that earned no Cash', () => {
+    const { controller } = setup({ welcomeBack: offer(0) })
+    expect(controller.props().dialog!.offer).toMatchObject({
+      text: 'Your welcome-back earned no Cash, so there is nothing to claim.',
+      canPlay: false,
+    })
+  })
+
+  it('offers the before-you-go boost too, and says it counts for the next absence only', () => {
+    const { controller } = setup()
+    expect(controller.props().dialog!.boost).toMatchObject({
+      label: 'Play Sausage Catch for a before-you-go boost',
+      canPlay: true,
+    })
+    expect(controller.props().dialog!.boost.text).toContain('It counts for your next absence only.')
+  })
+
+  it('says a waiting boost is waiting, and offers no second one', () => {
+    const { controller } = setup({ beforeYouGo: { band: 'good', fraction: 0.8 } })
+    expect(controller.props().dialog!.boost).toMatchObject({ canPlay: false })
+    expect(controller.props().dialog!.boost.text).toContain('Your before-you-go boost is waiting')
+  })
+
+  it('says Sausage Catch is resting while the shared cooldown runs, on both offers, before anything is pressed', () => {
+    const { controller } = setup({ time: 100, minigameReadyAt: 160 })
+    const resting = 'Sausage Catch is resting, so a press may be refused until it is ready.'
+    expect(controller.props().dialog!.offer.text).toContain(resting)
+    expect(controller.props().dialog!.boost.text).toContain(resting)
+    const ready = setup({ time: 100, minigameReadyAt: 100 })
+    expect(ready.controller.props().dialog!.offer.text).not.toContain('resting')
+  })
+
+  it('says the game is open while a session is open', () => {
+    const { controller } = setup({ offlineSession: SESSION })
+    expect(controller.props().dialog!.playing).toBe(true)
+    expect(setup().controller.props().dialog!.playing).toBe(false)
+  })
+
+  it('plays the x2 from the dialog and sends focus back to the dialog when the game closes', () => {
+    const { controller, next, options, focusRegion } = setup()
+    next.patch = { offlineSession: SESSION }
+    controller.props().dialog!.offer.onPlay()
+    options.current!.returnFocus!()
+    expect(focusRegion).toHaveBeenCalledWith('welcomeBack', 'dialog')
+  })
+
+  it('plays the boost from the dialog and sends focus back to the dialog, not the Upgrades panel', () => {
+    const { controller, next, options, focusRegion } = setup()
+    next.patch = { offlineSession: { ...SESSION, route: 'beforeYouGo' } }
+    controller.props().dialog!.boost.onPlay()
+    options.current!.returnFocus!()
+    expect(focusRegion).toHaveBeenCalledWith('beforeYouGo', 'dialog')
+  })
+
+  it('Close dismisses the record through the core, redraws, and puts focus on the play area', () => {
+    const { controller, dispatch, next, redraw, focusPlay } = setup()
+    next.patch = { welcomeBack: null }
+    controller.props().dialog!.onClose()
+    expect(actions(dispatch)).toEqual([{ type: 'dismissWelcomeBack' }])
+    expect(redraw).toHaveBeenCalled()
+    expect(focusPlay).toHaveBeenCalledTimes(1)
+    expect(controller.props().dialog).toBeNull()
+  })
+
+  it('says to finish the open game when Close is pressed while it is open, and moves nothing', () => {
+    const { controller, next, focusPlay, redraw } = setup({ welcomeBack: offer(), offlineSession: SESSION })
+    next.patch = null
+    controller.props().dialog!.onClose()
+    expect(controller.props().announcement).toBe('Finish the game that is open first.')
+    expect(focusPlay).not.toHaveBeenCalled()
+    expect(redraw).toHaveBeenCalled()
+    expect(controller.props().dialog).not.toBeNull()
+  })
+})
+
+describe('the play catch branch (spec-9-6, Story 10.5)', () => {
+  it('does not close a game it did not open when its own host will not open', () => {
+    const { controller, dispatch, next, miniGame } = setup()
+    // A debug test game holds the host, so the offer's own open throws.
+    miniGame.open(ENTRY, { seed: 1, rewards: 'claim', onClaim: () => {} })
+    miniGame.open.mockImplementationOnce(() => {
+      next.patch = { offlineSession: null }
+      throw new Error('a mini-game session is already open')
+    })
+    next.patch = { offlineSession: SESSION }
+    expect(() => controller.props().welcomeBack!.onPlay()).toThrow(/already open/)
+    expect(actions(dispatch).at(-1)).toEqual({ type: 'endOfflineGame' })
+    expect(miniGame.close).not.toHaveBeenCalled()
+    expect(controller.props().announcement).toBe('Sausage Catch could not open. Nothing was paid.')
   })
 })

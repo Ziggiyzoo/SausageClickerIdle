@@ -154,7 +154,7 @@ describe('the Map tab (AC 1)', () => {
   it('does not say a won last location is ready to move on, because the core never leaves it', async () => {
     const { root } = mount({ ...third, location: 3, win: { heldSince: 0, peakShare: 0.9 }, endOfSlice: true })
     await open(root, 'Map')
-    expect(states(root)[3]).toBe(`${region.locations[3]!.name}: Current, won: the last location of the region`)
+    expect(states(root)[3]).toBe(`${region.locations[3]!.name}: Current, won: the region is complete`)
   })
 
   it('shows a fresh game with the first location current and the others locked', async () => {
@@ -184,6 +184,19 @@ describe('the Map tab (AC 1)', () => {
     const panel = await open(root, 'Map')
     expect(withAttr(panel, 'data-art-slot').length).toBeGreaterThan(0)
     expect(withAttr(panel, 'aria-label', 'Map tiles')).toHaveLength(1)
+  })
+})
+
+describe('the Upgrades tab: dividends at the end of the slice (Story 10.5)', () => {
+  it('does not tell a finished region to win a location and move on, because the core never leaves the last one', async () => {
+    const { root } = mount(
+      { location: 3, win: { heldSince: 0, peakShare: 0.9 }, endOfSlice: true, revision: 1 },
+      {},
+      offers(),
+    )
+    const dividends = section(await open(root, 'Upgrades'), 'Dividends')
+    expect(dividends.textContent).not.toMatch(/move on/i)
+    expect(dividends.textContent).toMatch(/there is no next location to move on to/)
   })
 })
 

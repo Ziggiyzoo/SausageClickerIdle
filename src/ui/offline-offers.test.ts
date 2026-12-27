@@ -141,11 +141,13 @@ describe('the offline offers component (Story 9.6)', () => {
 })
 
 // Story 10.3: the before-you-go offer is drawn in the Upgrades tab, so a running game's offers section must not draw it too.
+// Story 10.5: the welcome-back offer moves into the welcome-back dialog, so the hosted section keeps only the live region.
 describe('a before-you-go offer hosted by the Upgrades tab', () => {
-  it('is left out of the offers section, which keeps the welcome-back offer and the live region', () => {
+  it('is left out of the offers section, which keeps only the live region (the welcome-back offer is in the dialog)', () => {
     const tree = expand(h(OfflineOffers, { ...props(), hosted: true }))
     const words = text(tree)
-    expect(words).toContain('Welcome back.')
+    expect(words).not.toContain('Welcome back.')
+    expect(buttons(tree)).toEqual([])
     expect(words).not.toContain('Before you go')
     expect(all(tree).filter((e) => e.props.id === 'before-you-go-offer')).toHaveLength(0)
     expect(all(tree).some((e) => e.props['aria-live'] === 'polite')).toBe(true)
