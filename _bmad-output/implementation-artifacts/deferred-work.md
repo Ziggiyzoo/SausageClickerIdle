@@ -2231,3 +2231,8 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 10.6 build review (Blind Hunter and Verification Gap); those strings are both the visible text and the announcement, so a spoken twin changes what a sighted player sees.
   owner: owner decision
 
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-6-accessibility-pass.md`
+  summary: `tests/e2e/play.spec.ts` "a click pays, shows its value, and an ignored click shows feedback and says so" depends on 50 clicks finishing before the click bucket refills: if the loop is slow the last click counts and the "Too fast" feedback is not the one on screen. It failed once on the `test-windows` job of PR #113 (first CI run on 039fa6c, portrait-phone) and once in 24 local runs under 6 workers; the Story 10.5 tree passed 84 of 84 locally.
+  evidence: Story 10.6 CI. The same assertion text has not changed. A 50-click loop takes about 20 ms against 16 ms before this story, because each ignored click now replaces the live region's node so that an identical message is announced again (AC 3). Not a property or randomised test; recorded as a flaky e2e for TEA test review, not fixed by loosening the assertion.
+  owner: owner decision
+
