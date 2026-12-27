@@ -3,7 +3,7 @@ title: 'Story 10.9: Phase 1 exit verification'
 type: 'chore'
 created: '2026-12-27'
 baseline_commit: '1f112c6dea3348ffd06eeb7e99a2e4b98d1acf4d'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
