@@ -156,7 +156,7 @@ describe('a before-you-go offer hosted by the Upgrades tab', () => {
     expect(all(tree).filter((e) => e.props.id === 'before-you-go-offer')).toHaveLength(1)
   })
 
-  it('is drawn once by App with a running game: in the shell, not in the offers section', () => {
+  it('is handed to the Upgrades tab: App draws OfflineOffers with the hosted flag (the e2e count of 1 checks it is drawn once)', () => {
     const names: string[] = []
     const walk = (node: ComponentChildren): void => {
       if (Array.isArray(node)) return node.forEach(walk)

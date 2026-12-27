@@ -18,7 +18,7 @@ export type SettingsPanelProps = {
   readonly onSound: (on: boolean) => void
   readonly onRelaxedTiming: (on: boolean) => void
   readonly onKeyboardShortcuts: (on: boolean) => void
-  // Inside the Settings tab, whose own h2 is "Settings": the section is then "Preferences" under it (Story 10.3).
+  // Renders as "Preferences" so the Settings tab's own heading is not repeated.
   readonly nested?: boolean
 }
 

@@ -205,7 +205,7 @@ export const createOfflineOffersController = ({
       miniGame.open(game, {
         seed: session.seed,
         rewards: 'claim',
-        // The offers are not drawn while the game is open, so focus goes to the region (WCAG 2.4.3).
+        // The offers are not drawn while the game is open, so focus goes to the region of the offer that was played (WCAG 2.4.3).
         returnFocus: () => focusRegion(route),
         onClaim: (claimed) => claim(route, claimed),
       })

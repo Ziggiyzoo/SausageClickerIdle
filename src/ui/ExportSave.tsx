@@ -4,13 +4,12 @@ export type ExportSaveProps = {
   readonly onShow: () => void
   readonly onCopy: () => void
   readonly onDownload: () => void
-  // Inside the Settings tab, under the tab's own h2 (Story 10.3).
   readonly nested?: boolean
 }
 
 const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
 
-// Drawn in the Settings tab (Story 10.3). The save text is shown in a read-only box, as text, so it can be
+// The save text is shown in a read-only box, as text, so it can be
 // selected and copied by hand where the clipboard is not available.
 export function ExportSave({ exported, notice, onShow, onCopy, onDownload, nested }: ExportSaveProps) {
   const Heading = nested === true ? 'h3' : 'h2'

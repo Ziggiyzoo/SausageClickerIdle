@@ -89,7 +89,6 @@ describe('while a game runs', () => {
     expect(byTag(panel, 'button').map((b) => b.textContent)).toEqual(
       expect.arrayContaining(['Show save text', 'Download save file', 'Check this save', 'Copy diagnostics']),
     )
-    // Once, not also below the page.
     expect(withAttr(root, 'id', 'diagnostics-heading')).toHaveLength(1)
     expect(withAttr(root, 'id', 'settings-heading')).toHaveLength(1)
   })

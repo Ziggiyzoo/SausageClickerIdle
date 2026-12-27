@@ -17,7 +17,6 @@ export type OfflineOffersProps = {
   readonly beforeYouGo: OfflineOffer
 }
 
-// `hosted` is set when the before-you-go offer is drawn elsewhere, in the Upgrades tab (Story 10.3).
 export type OfflineOffersViewProps = OfflineOffersProps & { readonly hosted?: boolean }
 
 export function Offer({ id, offer }: { readonly id: string; readonly offer: OfflineOffer }) {

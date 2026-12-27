@@ -37,7 +37,6 @@ const record = (location: number, startDividendPct = 0.04): Conquered => ({
   startDividendPct,
   dominanceBonus: 0.1,
 })
-// Two locations behind the player, who is in the third and earning.
 const third: Partial<GameState> = {
   location: 2,
   owned: { [bun]: 20 },
@@ -110,6 +109,8 @@ describe('every tab (AC 6)', () => {
     const { root } = mount(third)
     const panel = await open(root, label)
     const tab = byRole(root, 'tab').find((t) => t.textContent === label)!
+    // Both ids non-empty first: two undefined attributes would be "equal".
+    expect(tab.attr('id')).toBeTruthy()
     expect(panel.attr('aria-labelledby')).toBe(tab.attr('id'))
     const headings = byTag(panel, 'h2')
     expect(headings.map((n) => n.textContent)).toEqual([label])
@@ -210,6 +211,7 @@ describe('the Upgrades tab: dividends (AC 2)', () => {
     const panel = await open(root, 'Upgrades')
     const rows = items(byTag(section(panel, 'Dividends'), 'ul')[0]!)
     expect(rows).toHaveLength(2)
+    expect(derived().dividends).toHaveLength(2)
     derived().dividends.forEach((line, i) => {
       // The core's cost over the income it prices on: the seconds the player reads.
       const seconds = Math.round(toNumber(div(line.upgradeCost, derived().incomeBeforeEvents)))
@@ -224,13 +226,26 @@ describe('the Upgrades tab: dividends (AC 2)', () => {
     const { root } = mount(third, { onBuyDividend })
     const panel = await open(root, 'Upgrades')
     const [first, second] = region.locations
-    expect(section(panel, 'Dividends').textContent).toContain('4%')
+    expect(section(panel, 'Dividends').textContent).toMatch(/(?<!\d)4%/)
     const up = button(panel, `Upgrade ${first!.name} dividend to 6%`)
     expect(up.attr('type')).toBe('button')
     fire(up, 'click')
     expect(onBuyDividend).toHaveBeenCalledWith(0, 0)
     fire(button(panel, `Upgrade ${second!.name} dividend to 8%`), 'click')
     expect(onBuyDividend).toHaveBeenLastCalledWith(0, 1)
+  })
+
+  it('never offers more than the cap, and the core pays that after a real buy', async () => {
+    // Four per cent and five levels is 14%: one more step would be 16%, over the 15% cap.
+    const levels = { [dividendKey(0, 0)]: 5 }
+    const { root, derived, state } = mount({ ...third, conquered: [record(0)], dividendLevels: levels })
+    const panel = await open(root, 'Upgrades')
+    const first = region.locations[0]!.name
+    expect(derived().dividends[0]!.pct).toBeCloseTo(0.14, 12)
+    fire(button(panel, `Upgrade ${first} dividend to ${shownNumber(balance.DIVIDEND_CAP * 100)}%`), 'click')
+    const bought = core.applyResult(state(), { type: 'buyDividend', region: 0, location: 0 })
+    expect(bought.result).toBe('ok')
+    expect(core.derive(bought.state, core.context()).dividends[0]!.pct).toBe(balance.DIVIDEND_CAP)
   })
 
   it('says a line at its cap is at its cap, and offers no button', async () => {
@@ -257,8 +272,9 @@ describe('the shortfall words (AC 2, AC 3)', () => {
     const { root } = mount({ ...third, cash: fromNumber(1e12), shares: fromNumber(1e6), conquered: [record(0)] })
     const upgrades = await open(root, 'Upgrades')
     expect(upgrades.textContent).not.toContain('Not enough')
-    for (const b of byTag(upgrades, 'button').filter((n) => /^(Upgrade|Buy Night)/.test(n.textContent)))
-      expect(b.attr('aria-describedby')).toMatch(/^(dividend|night-shift)-cost\S*$/)
+    const buys = byTag(upgrades, 'button').filter((n) => /^(Upgrade|Buy Night)/.test(n.textContent))
+    expect(buys.length).toBeGreaterThan(0)
+    for (const b of buys) expect(b.attr('aria-describedby')).toMatch(/^(dividend|night-shift)-cost\S*$/)
     const shares = await open(root, 'Shares')
     expect(shares.textContent).not.toContain('Not enough')
   })
@@ -270,6 +286,16 @@ describe('the shortfall words (AC 2, AC 3)', () => {
     expect(upgrades.textContent).toContain('Not enough Cash yet')
     expect(upgrades.textContent).toContain('No price yet: earn some income first')
     expect(upgrades.textContent).not.toContain('Costs £0')
+    // Each row says it in its own words and the button is described by both the cost and the shortfall.
+    const lines = [...byTag(section(upgrades, 'Dividends'), 'li'), section(upgrades, 'Night Shift')]
+    expect(lines).toHaveLength(3)
+    for (const line of lines) {
+      expect(line.textContent).toContain('Not enough Cash yet')
+      const described = byTag(line, 'button')[0]!.attr('aria-describedby')!.split(' ')
+      expect(described).toHaveLength(2)
+      expect(described[1]).toMatch(/-short/)
+      expect(withAttr(line, 'id').map((n) => n.attr('id'))).toEqual(described)
+    }
   })
 })
 
@@ -377,6 +403,7 @@ describe('the Shares tab (AC 3)', () => {
       'Float in the Till',
       'Franchise Handbook',
     ])
+    expect(derived().franchise).toHaveLength(4)
     derived().franchise.forEach((line, i) => {
       const entry = config.franchise[i]!
       const row = rows[i]!.textContent
@@ -385,7 +412,6 @@ describe('the Shares tab (AC 3)', () => {
       expect(row).toContain(`Costs ${format(line.cost, { numberFormat: 'named' })} Shares`)
     })
     const text = rows.map((r) => r.textContent)
-    // Each effect in words, per level and as it stands now.
     expect(text[0]).toContain('+20% counter strength per level')
     expect(text[0]).toContain('now +40%')
     expect(text[1]).toMatch(/customers arrive.*x0\.95 per level/i)
@@ -394,11 +420,26 @@ describe('the Shares tab (AC 3)', () => {
     expect(text[3]).toContain('now x1.33')
   })
 
+  it('says where each leveled effect stands now, from the level, not from the per-level figure', async () => {
+    const { root, derived } = mount({ ...third, franchiseLevels: { 'open-late': 3, 'float-in-the-till': 3 } })
+    const panel = await open(root, 'Shares')
+    const rows = items(byTag(section(panel, 'Franchise upgrades'), 'ul')[0]!).map((r) => r.textContent)
+    const late = config.franchise.find((f) => f.id === 'open-late')!
+    // The core's own multiplier for that level over the one at level 0.
+    const base = core.derive({ ...core.initialState(1), ...third, franchiseLevels: {} }, core.context())
+    const ratio = derived().customerIntervalMultiplier / base.customerIntervalMultiplier
+    expect(ratio).toBeCloseTo(late.effect ** 3, 12)
+    expect(rows[1]).toContain(`now x${shownNumber(ratio)}`)
+    expect(rows[1]).toContain('now x0.86')
+    expect(rows[2]).toContain('now +3 minutes')
+  })
+
   it('words the effect of every Franchise upgrade in the config, so a new one is not left with the generic text', async () => {
     const { root } = mount(third)
     const panel = await open(root, 'Shares')
     const rows = items(byTag(section(panel, 'Franchise upgrades'), 'ul')[0]!)
     expect(rows).toHaveLength(config.franchise.length)
+    expect(rows.length).toBeGreaterThan(0)
     for (const row of rows) expect(row.textContent).not.toMatch(/Effect [\d.]+ per level/)
   })
 
@@ -447,12 +488,16 @@ describe('the Achievements tab (AC 4)', () => {
     const { root } = mount({ ...third, achievements: ['hot-off-the-grill'] })
     const panel = await open(root, 'Achievements')
     const rows = rowsOf(panel).map((r) => r.textContent.trim())
+    expect(HIDDEN.length).toBeGreaterThan(0)
     expect(rows.filter((r) => r === 'Hidden achievement: locked')).toHaveLength(HIDDEN.length)
-    for (const { name } of HIDDEN) {
-      expect(root.textContent).not.toContain(name)
-      // Not in an attribute either: an accessible name can come from aria-label, title, alt or a data attribute.
-      for (const node of root.descendants())
-        for (const value of Object.values(node.attrs)) expect(value).not.toContain(name)
+    // The core still returns a hidden entry's id, which is its name in kebab case, so the id must stay off the screen too.
+    for (const { name, id } of HIDDEN) {
+      for (const secret of [name, id]) {
+        expect(root.textContent).not.toContain(secret)
+        // Not in an attribute either: an accessible name can come from aria-label, title, alt or a data attribute.
+        for (const node of root.descendants())
+          for (const value of Object.values(node.attrs)) expect(value).not.toContain(secret)
+      }
     }
   })
 

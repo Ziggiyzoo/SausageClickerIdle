@@ -4,7 +4,7 @@ import { useGame, useGameView } from './useGame.ts'
 
 const mapTiles = slotsFilledIn(1).filter((slot) => slot.kind === 'map-tile')
 
-// Each location's state is a word, so no colour or position carries it (WCAG 1.4.1). The tiles stay as art slots, so a Phase 5
+// Each location's state is a word, so no color or position carries it (WCAG 1.4.1). The tiles stay as art slots, so a Phase 5
 // art pass fills them without a layout change.
 export function MapTab() {
   const { config } = useGameView()

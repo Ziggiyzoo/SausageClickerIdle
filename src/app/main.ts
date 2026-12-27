@@ -314,7 +314,6 @@ function mount(game: BootReady) {
   // both, so the state that broke the render is not saved over the last good game.
   stopGame = routeFailures({ runtime, autosave, problems })
 
-  // The restore notice shows above the shell; export, import and diagnostics are in its Settings tab (Story 10.3).
   let notice = game.restoredFrom
   const controller = createTransferController({
     prepare: (text) => prepareImport(core, config, text, reportError),

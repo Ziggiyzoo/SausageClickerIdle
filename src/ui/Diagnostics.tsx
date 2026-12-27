@@ -5,7 +5,6 @@ export type DiagnosticsProps = {
   readonly onCopy: () => void
   // False on a screen with no game, where the text holds no save. Absent means true.
   readonly includesSave?: boolean
-  // Inside the Settings tab, under the tab's own h2 (Story 10.3).
   readonly nested?: boolean
 }
 

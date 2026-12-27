@@ -5,6 +5,7 @@ import { fromNumber } from '../../src/core/big/index.ts'
 import { createCore } from '../../src/core/index.ts'
 import type { GameState } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
+import { format } from '../../src/ui/format/index.ts'
 
 // Story 10.3 in a real browser: the five tabs of a game with two locations behind the player, Cash, Shares, an unlocked
 // hidden achievement and two locked ones. The state comes from a save built by the real core, so no tab depends on a random
@@ -61,6 +62,7 @@ const openTab = async (page: Page, name: string) => {
   await expect(panel).toBeVisible()
   return panel
 }
+const named = (n: number) => format(fromNumber(n), { numberFormat: 'named' })
 const live = (page: Page, region: string) => page.getByRole('region', { name: region }).locator('[aria-live="polite"]')
 
 test('each tab has a heading and takes its name from its tab (AC 6)', async ({ page }) => {
@@ -87,6 +89,15 @@ test('every button and control in every tab is named and at least 44 px (WCAG 2.
           return { label, width: box.width, height: box.height }
         }),
     )
+    // A tab that has buttons must have been found to have them: an empty list would pass every check below.
+    const expected: Record<string, boolean> = {
+      Map: false,
+      Upgrades: true,
+      Shares: true,
+      Achievements: false,
+      Settings: true,
+    }
+    expect(controls.length > 0, `${name}: has controls`).toBe(expected[name])
     for (const c of controls) {
       expect(c.label.length, `${name}: a control has a name`).toBeGreaterThan(0)
       expect(c.width, `${name}: ${c.label} width`).toBeGreaterThanOrEqual(44)
@@ -115,6 +126,9 @@ test.describe('the Upgrades tab (AC 2)', () => {
     await expect(dividends).toContainText(new RegExp(`${places[1]}: £[\\d.,]+[^/]*/s`))
     await expect(dividends).not.toContainText(`${places[2]}: £`)
     await expect(dividends).toContainText(`${config.balance.DIVIDEND_UPGRADE_SECONDS} seconds of income`)
+    await expect(panel.getByRole('region', { name: 'Night Shift' })).toContainText(
+      `${config.balance.NIGHT_SHIFT_BASE_HOURS} hours of income`,
+    )
   })
 
   test('an upgrade spends Cash and says what it did, and a Night Shift level too', async ({ page }) => {
@@ -158,23 +172,24 @@ test.describe('the Shares tab (AC 3)', () => {
   test('shows the balance, the rate and the four Franchise upgrades with level, cost and effect', async ({ page }) => {
     await start(page)
     const panel = await openTab(page, 'Shares')
-    await expect(panel).toContainText('Shares: 500')
+    await expect(panel.getByText(/^Shares: 500(?![\d,])/)).toHaveCount(1)
     await expect(panel).toContainText(/Shares per second/)
     const rows = panel.getByRole('region', { name: 'Franchise upgrades' }).getByRole('listitem')
     await expect(rows).toHaveCount(4)
     for (const f of config.franchise) {
       const row = rows.filter({ hasText: f.name })
-      await expect(row).toContainText(`Level 0 of ${f.maxLevel}`)
-      await expect(row).toContainText(`Costs ${f.baseCost} Shares`)
+      await expect(row.getByText(`Level 0 of ${f.maxLevel}`, { exact: true })).toHaveCount(1)
+      await expect(row.getByText(`Costs ${named(f.baseCost)} Shares`, { exact: true })).toHaveCount(1)
     }
   })
 
   test('buys a Franchise upgrade with Shares, and says when there are too few', async ({ page }) => {
     await start(page)
     const panel = await openTab(page, 'Shares')
+    const tongs = config.franchise.find((f) => f.id === 'sharper-tongs')!
     await panel.getByRole('button', { name: 'Buy Sharper Tongs' }).click()
     await expect(live(page, 'Share messages')).toHaveText('Bought Sharper Tongs. Now level 1.')
-    await expect(panel).toContainText('Shares: 490')
+    await expect(panel.getByText(new RegExp(`^Shares: ${500 - tongs.baseCost}(?![\\d,])`))).toHaveCount(1)
   })
 
   test('says Shares fall short in words', async ({ page }) => {
@@ -206,12 +221,16 @@ test.describe('the Achievements tab (AC 4)', () => {
     await expect(panel.getByText('Hidden achievement: locked')).toHaveCount(LOCKED_HIDDEN.length)
     const html = await page.content()
     const tree = await page.locator('body').ariaSnapshot()
-    for (const { name } of LOCKED_HIDDEN) {
+    expect(LOCKED_HIDDEN.length).toBeGreaterThan(0)
+    // The id is the name in kebab case and the core still returns it, so it must not reach the page or the aria tree either.
+    for (const { name, id } of LOCKED_HIDDEN) {
       await expect(page.getByText(name)).toHaveCount(0)
       await expect(page.getByLabel(name)).toHaveCount(0)
       await expect(page.getByTitle(name)).toHaveCount(0)
-      expect(html).not.toContain(name)
-      expect(tree).not.toContain(name)
+      for (const secret of [name, id]) {
+        expect(html).not.toContain(secret)
+        expect(tree).not.toContain(secret)
+      }
     }
   })
 })
@@ -229,6 +248,19 @@ test.describe('the Settings tab (AC 5)', () => {
     await expect(panel.getByRole('button', { name: 'Check this save' })).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Copy diagnostics' })).toBeVisible()
   })
+})
+
+test('reflows at 320 px on every tab of a populated game, with its long rows', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 })
+  await start(page)
+  for (const name of ['Map', 'Upgrades', 'Shares', 'Achievements', 'Settings']) {
+    await openTab(page, name)
+    const { scroll, client } = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      client: document.documentElement.clientWidth,
+    }))
+    expect(scroll, `${name} tab`).toBeLessThanOrEqual(client)
+  }
 })
 
 test.describe('accessibility (axe; WCAG 1.3.1, 2.4.6, 2.4.10, 1.4.6)', () => {
@@ -264,6 +296,12 @@ test.describe('accessibility (axe; WCAG 1.3.1, 2.4.6, 2.4.10, 1.4.6)', () => {
       shares: fromNumber(0),
     })
     const upgrades = await openTab(page, 'Upgrades')
+    await expect(upgrades.getByRole('region', { name: 'Dividends' })).toContainText(
+      `The ${places[0]} dividend is at its cap.`,
+    )
+    await expect(upgrades.getByRole('region', { name: 'Night Shift' })).toContainText(
+      'Night Shift is at its top level.',
+    )
     await upgrades.getByRole('button', { name: `Upgrade ${places[1]} dividend to 8%` }).click()
     await expect(live(page, 'Upgrade messages')).not.toBeEmpty()
     expect(await axe(page)).toEqual([])

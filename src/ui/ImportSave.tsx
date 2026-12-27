@@ -30,7 +30,6 @@ export type ImportSaveProps = {
   readonly onConfirm: () => void
   readonly onCancel: () => void
   readonly onReload: () => void
-  // Inside the Settings tab, under the tab's own h2 (Story 10.3).
   readonly nested?: boolean
 }
 
@@ -42,7 +41,7 @@ const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
 
 type Readable = { readonly value: string }
 
-// Drawn in the Settings tab (Story 10.3). No hooks: the stage is a prop the caller owns. The same control is the
+// No hooks: the stage is a prop the caller owns. The same control is the
 // import slot of the all-keys-failed screen.
 export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReload, nested }: ImportSaveProps) {
   const Heading = nested === true ? 'h3' : 'h2'

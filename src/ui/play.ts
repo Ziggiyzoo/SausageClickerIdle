@@ -10,7 +10,6 @@ export type PlayProps = {
   readonly eventNote: string
   readonly boostNote: string
   readonly locationNote: string
-  // What the last dividend or Night Shift purchase did or why it did not (Story 10.3), and the same for the Franchise upgrades.
   readonly upgradeNote: string
   readonly sharesNote: string
   readonly onClick: () => void
