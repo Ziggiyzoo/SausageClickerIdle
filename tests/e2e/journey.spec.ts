@@ -3,7 +3,9 @@ import type { Locator, Page } from '@playwright/test'
 
 // Story 10.7 (AR14, NFR4; WCAG 2.1.1): a location played from boot to Move on with the keyboard alone. The page records every
 // pointer event it sees from before its own scripts run, and the test fails if there was one, so "no pointer" is checked
-// rather than promised: a Playwright `click()` or `page.mouse` call would show up as a pointer or a click with a position.
+// rather than promised: a Playwright `click()` or `page.mouse` call would show up as a pointer or a click with a position, and a
+// click a script fires as an untrusted one. Only the walk from the stand to Move on is a real Tab walk; the other steps move focus
+// with `focus()` and then press keys.
 // Enter and Space on a button make a click with no position (`detail` 0, no pointer type), which is what a keyboard sends.
 // The debug panel's Level, Amount and Grant controls stand in for the minutes a real win takes; they are driven by keys too.
 type Probe = { time: number; cash: number; clicks: number; location: number; win: boolean }
