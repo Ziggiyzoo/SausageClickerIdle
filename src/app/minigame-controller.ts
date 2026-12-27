@@ -85,10 +85,9 @@ export const createMiniGameController = ({
       if (current !== null && (current.session.status() === 'playing' || current.held !== null)) schedule()
     })
   }
-  // Every announcement of a running game goes through these, so no two are within CUE_SPACING_MS. A non-finite or backwards
-  // clock reading keeps the gate shut rather than opening it.
-  const gateOpen = (open: Open, now: number) =>
-    open.lastSaidAt === null || (Number.isFinite(now) && now - open.lastSaidAt >= CUE_SPACING_MS)
+  // Every announcement of a running game goes through these, so no two are within CUE_SPACING_MS. Written as "at least" so
+  // that a reading that is not a number (a comparison with NaN is false) keeps the gate shut rather than opening it.
+  const gateOpen = (open: Open, now: number) => open.lastSaidAt === null || now - open.lastSaidAt >= CUE_SPACING_MS
   const speak = (open: Open, text: string, now: number) => {
     open.said.say(text)
     open.held = null
