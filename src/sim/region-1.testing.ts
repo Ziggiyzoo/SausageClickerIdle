@@ -1,4 +1,4 @@
-import { applyOverrides, createCore } from '../core/index.ts'
+import { createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
@@ -9,7 +9,6 @@ import type { RunResult } from './run.ts'
 // Shared by the region-1 balance tests (sprint-change-proposal-2026-12-26.md P4, D33, D35). They sit in several files so
 // vitest runs them in parallel workers: twenty seeds of one profile is about 15 s, and all of them in one file was 90 s.
 export const core = createCore(config)
-export const quiet = createCore(applyOverrides(config, { EVENT_INTERVAL: 1e12 }))
 export const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1)
 
 // Keyed by the core itself, so a third core (an override) never gets another core's run.

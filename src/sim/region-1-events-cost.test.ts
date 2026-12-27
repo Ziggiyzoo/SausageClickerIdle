@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
-import { SEEDS, core, quiet, regionSeconds, runOf } from './region-1.testing.ts'
+import { applyOverrides, createCore } from '../core/index.ts'
+import { config } from '../data/index.ts'
+import { SEEDS, core, regionSeconds, runOf } from './region-1.testing.ts'
 
 vi.setConfig({ testTimeout: 240_000 })
+
+const quiet = createCore(applyOverrides(config, { EVENT_INTERVAL: 1e12 }))
 
 // D33 (owner, 2026-12-26) replaces D29's per-seed band on seeds 1 to 5: a seed's cost is noise of about 1.5 points, so the
 // mean over 20 seeds is the band and a single seed is bounded only from above. Cost is the `active` region-complete time with
