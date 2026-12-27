@@ -3,7 +3,7 @@ title: 'Story 10.1: Shell, layout and store hook'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '7434afd3fa2a47733cb6fc703953d31186ef8aff'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
