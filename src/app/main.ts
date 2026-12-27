@@ -413,7 +413,8 @@ function mount(game: BootReady) {
     const gameFor = (which: 'test' | typeof SAUSAGE_CATCH_ID) =>
       which === SAUSAGE_CATCH_ID
         ? Promise.resolve(miniGames.get(SAUSAGE_CATCH_ID)!)
-        : import('../minigames/fixture.testing.ts').then(({ tapGame, tapGameConfig }) =>
+        : // eslint-disable-next-line no-restricted-syntax -- the one caller: the debug build's test game, behind `__DEBUG__`
+          import('../minigames/fixture.testing.ts').then(({ tapGame, tapGameConfig }) =>
             createRegistry([...miniGames.list().map((e) => e.game), tapGame], [...config.minigames, tapGameConfig]).get(
               tapGame.id,
             )!,

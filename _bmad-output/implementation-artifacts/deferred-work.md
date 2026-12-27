@@ -15,6 +15,7 @@
   evidence: Verification Gap reviewer, post-epic 7 build review.
   owner: story 10.7
   re-owned: Story 10.1 (2026-12-27): the function is now `createReportError` (`src/app/report-error.ts`, tested in `src/app/report-error.test.ts`), and `prepareImport`, `onFile` and `attempt` call it (tests in `src/app/transfer.test.ts` and `src/app/transfer-controller.test.ts`). What is still untested is that `main.ts` hands it to `createTransferController`, `commitToGame` and `createShowFailure`; the e2e test with a rejecting import and the Copy diagnostics text is an end-to-end check, which Story 10.7 owns.
+  resolved: Story 10.7 (2026-12-27): two e2e cases in `tests/e2e/failures.spec.ts`, "an import whose commit rejects says nothing was imported, and the cause is in Copy diagnostics" (the `commitToGame` hand-over) and "an export that cannot be prepared says so, and the cause is in Copy diagnostics" (the controller's own). A mutant that passes a no-op `reportError` to `commitToGame`, and one that passes it to `createTransferController`, each fail their case. The all-keys-failed screen's hand-over stays covered by `src/app/show-failure.test.ts`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
   summary: `prepareImport` in `src/app/transfer.ts` catches a throw that is not a `SaveError` and returns the plain failure message without reporting it, so an unexpected error while checking an import never reaches Copy diagnostics.
   evidence: Edge Case Hunter, post-epic 7 review (finding 15).
@@ -725,6 +726,7 @@ Recorded 2026-12-16, from the owner.
   evidence: The accessibility standard names axe-core in CI but it is not a dependency; adding one needs the owner's approval.
   owner: story 10.7
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from story 10.6 to story 10.7: renumbered: the former Story 10.6 is now Story 10.7.
+  resolved: Story 10.7 (2026-12-27): `@axe-core/playwright` came with Story 10.2 (OD3); `tests/e2e/axe.spec.ts` scans the whole page (header, tab bar, panels and the debug panel) on each of the five tabs, the debug panel alone, and Sausage Catch paused, with a planted violation to show both scans can fail. `tests/e2e/failures.spec.ts` scans the stopped, boot-failed and load-failed screens. No rule is disabled and nothing is excluded.
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T4: yes, add `@axe-core/playwright` (named in Story 10.6, AR14 and NFR4; `docs/standards/accessibility-web.md` "Machine-checkable"). Story 10.6 adds the dependency and says so in its PR.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T4: from owner decision to story 10.6, which adds the dependency.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
@@ -2014,7 +2016,9 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
   summary: `src/core/state/claim-by-band.testing.ts` says nothing under `src` imports it outside a test, but that is a convention only. Add an ESLint `no-restricted-imports` rule for `**/*.testing.ts` from non-test files, or a marker with a `MARKERS` entry, so a band-naming helper cannot reach the release build.
   evidence: Story 9.6 independent review, finding 14.
-  owner: epic 10
+  owner: story 10.7
+  re-owned: owner decision OD7 (Epic 10 orchestration, 2026-12-26), from epic 10 to story 10.7.
+  resolved: Story 10.7 (2026-12-27), re-owned to story 10.7 by OD7: `eslint.config.js` bans a static import of `**/*.testing(.ts)` from any `src` file that is not a `*.test.ts(x)` or `*.testing.ts` file (`no-restricted-imports`), and a dynamic `import()` of one (`no-restricted-syntax`, because ESLint does not read `import()` as an import). `src/app/main.ts` carries one reasoned `eslint-disable-next-line` for the debug build's test game. Tests: `tests/lint/rules.test.ts` "ESLint testing-file import ban".
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
   summary: After a refused start in `play` (`src/app/offline-offers-controller.ts`) the pressed button can be removed from the DOM and focus falls to the body (WCAG 2.4.3), and an identical consecutive refusal is not re-announced by the polite region. Call `focusRegion()` after such a refusal and clear the announcement before the redraw.
   evidence: Story 9.6 independent review, finding 15; `src/ui/OfflineOffers.tsx`.
@@ -2058,6 +2062,7 @@ Recorded 2026-12-16, from the owner.
   summary: No end-to-end test covers a module-level boot failure (an invalid config, `createWebPlatform` throwing), the Reload and Copy diagnostics buttons on the boot failure screen, or a runtime failure showing "The game has stopped" in a real browser. The `main.ts` wiring (`customer?.dispose()`, `offlineOffers?.dispose()`, the error listeners and `bootStarted`) is covered only through its extracted parts.
   evidence: Blind Hunter and Verification Gap, Story 10.1 build review; `main.ts` cannot be imported under vitest.
   owner: story 10.7
+  resolved: Story 10.7 (2026-12-27), in part: `tests/e2e/failures.spec.ts` covers a failed boot (Reload and Copy diagnostics, the cause in the diagnostics, and no key naming a save in the copied text while a valid save sits in storage), a game stopped by a runtime failure (a clock that stops giving numbers; settings and export stay on the page, import is gone, Reload restarts) and a re-render that throws (the shell boundary). Not covered: a fault at module evaluation (an invalid config, `createWebPlatform` throwing), which a test cannot put into the compiled-in module without a hook in shipped code; a browser that refuses `localStorage` does not reach it either (the game shows the load-failed screen). Also not covered: the `main.ts` calls `customer?.dispose()` and `offlineOffers?.dispose()` and the window error listeners' wiring (the independent review's finding 7). Recorded as an owner decision (the entry below), recommended: accept (the same `showBootFailure` runs in the boot-chain case).
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-1-shell-layout-and-store-hook.md`
   summary: The share bar fill is a background colour only, so it disappears in Windows forced-colors mode; the numeric label still gives the value. Add a `forced-colors` rule.
   evidence: Blind Hunter, Story 10.1 build review.
@@ -2142,6 +2147,7 @@ Recorded 2026-12-16, from the owner.
   summary: No browser test forces a store-driven throw (a selector that throws on a publish) to show the stopped alert and its Reload button. The unit tests cover the boundary, `routeShellError` and `App`; the e2e build has no hook to inject a throwing selector. Story 10.7's end-to-end pass should add one, or record why it cannot.
   evidence: independent review, finding 23; Story 10.1 e2e coverage gap.
   owner: story 10.7
+  resolved: Story 10.7 (2026-12-27): no hook was needed. `tests/e2e/failures.spec.ts` "a re-render that throws stops the game and says so, and Reload brings it back" replaces the `data` setter of `CharacterData` so a text write inside `.play-screen` throws; Preact's render then reaches `ShellBoundary` and the stopped alert shows. A mutant that gives `ShellBoundary` a no-op `onError` fails it.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
   summary: A purchase that reaches the top level (a dividend at its cap, Night Shift, a Franchise upgrade) removes the button that held focus, so focus falls to the page. Move on has `focusStatus`; the tabs need the shared focus-return helper. Also: `focusRegion('beforeYouGo')` falls back to the offers region when the Upgrades tab is not open (`src/app/main.ts`), untested; and the import preview's `focusOnMount` pulls focus when the Settings tab is reopened with a preview showing.
@@ -2157,6 +2163,7 @@ Recorded 2026-12-16, from the owner.
   summary: No browser test draws the settings sections on the page for a halted game or a failed load (the case with no tab); the fake-DOM tests in `src/ui/settings-tab.test.ts` cover it.
   evidence: Story 10.3 build review (Blind Hunter).
   owner: story 10.7
+  resolved: Story 10.7 (2026-12-27): `tests/e2e/failures.spec.ts` "a core failure stops the game ..." (settings and export on the page, no import control) and "a failed load keeps the settings working on the page, and passes axe" (a setting changes and is stored). A mutant that drops the page-level settings parts fails both.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
   summary: Only the selected tab panel is mounted, so text pasted into the import box, a chosen file and the settings, export and import notices vanish when the player changes tab; the "Importing" status and the failure notices exist only while Settings is open. The import box is a textarea with `defaultValue`. Keep the typed text in the transfer controller, focus the preview only on entering it (not on every reopen), and put the notices in a polite region that is always mounted. Related: the Settings content sits inside `ShellBoundary`, so a throw there stops the game and redraws the same throwing component outside a boundary.
   evidence: Story 10.3 independent review, finding 19 (Blind Hunter, Edge Case Hunter).
@@ -2241,6 +2248,7 @@ Recorded 2026-12-16, from the owner.
   summary: The reflow runs (`tests/e2e/reflow.spec.ts`) do not cover the import preview, Show save text, the Problems alert, Sausage Catch paused and result, an active rival event or the boost panel, and `src/ui/a11y-css.test.ts` proves `forced-colors`, `accent-color`, `--focus` and `.visually-hidden` by reading the CSS source. Add those screens to the reflow runs, and a `page.emulateMedia({ forcedColors: 'active' })` case that checks computed styles.
   evidence: Story 10.6 independent review, finding 21.
   owner: story 10.7
+  resolved: Story 10.7 (2026-12-27): `reflow.spec.ts` gains, in each of the three modes, "Show save text, the import preview and the Problems alert fit", "Sausage Catch paused and a finished game fit" (Sausage Catch paused, and the finished game's result is the fixture `tapGame` result, not Sausage Catch's: Sausage Catch's own result screen, with its Burnt label at 320 px, is not covered, see the Story 10.7 entry on it below) and "a rival event and a Food critic boost fit" (mutants that widen the import preview, the Paused group and the boost panel fail them), and `accessibility.spec.ts` "forced colors" reads the computed fill, `forced-color-adjust` and the focus ring with `emulateMedia({ forcedColors: 'active' })`. Not added: `accent-color` of the event `<progress>` and the `.visually-hidden` clip stay source-read in `src/ui/a11y-css.test.ts`; the rendered progress contrast is on the owner's checklist.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-6-accessibility-pass.md`
   summary: `src/app/play-controller.ts` says "You are clicking too fast..." again on every ignored click, and a held Enter at the cap queues one per key repeat in a screen reader. The criterion says an identical message is announced again, so this is as built; whether a burst should be coalesced to one message (as Sausage Catch's cues are) is the owner's call. Recommended: keep as built. `tests/e2e/keyboard.spec.ts` asserts the text appears once, not how often it is announced.
@@ -2266,3 +2274,27 @@ Recorded 2026-12-16, from the owner.
   summary: The end-of-slice dialog's `focusOnShow` guard (`focusIsFree`, "the end-of-slice dialog's `focusOnShow` guard") has no case of its own: the helper is unit-tested and the welcome-back dialog has the e2e case (a text field keeps focus), but nothing opens the end-of-slice dialog while a field is focused.
   evidence: Story 10.6 build review, row 25 of the Review Triage Log.
   owner: story 10.7
+  resolved: Story 10.7 (2026-12-27): `tests/e2e/end-of-slice.spec.ts` "does not take focus from a text field the player is typing in" (Enter in the debug panel's Level field wins the last location, and the dialog opens with focus still in the field). A mutant that drops the `focusIsFree` guard fails it.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-7-end-to-end-accessibility-and-ci.md`
+  summary: No browser test covers a fault at module evaluation in `src/app/main.ts` (an invalid config, `createWebPlatform` throwing, the window `error` listener's `showBootFailure` before `bootStarted`), nor the `customer?.dispose()` and `offlineOffers?.dispose()` calls or the rest of the listener wiring (the remainder of the Story 10.1 boot entry). The compiled-in config and platform cannot be corrupted from a test without a hook in shipped code, and a browser that refuses `localStorage` reaches the load-failed screen instead. The same `showBootFailure` is covered through the boot chain.
+  evidence: Story 10.7 build; remainder of the Story 10.1 entry about module-level boot failure.
+  owner: owner decision
+  note: recommended: accept as is. A shipped test hook would add code to the release build for one path that the boot-chain case already exercises.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-7-end-to-end-accessibility-and-ci.md`
+  summary: Sausage Catch's own result screen (the finished game's result with its Burnt label) has no reflow case at 320 px and no axe scan: `reflow.spec.ts` and `axe.spec.ts` cover Sausage Catch paused, and the finished-game reflow case uses the fixture `tapGame` result. Playing Sausage Catch to its result needs moving sausages caught by script, and a contrast scan of a moving frame is unstable.
+  evidence: Story 10.7 independent review, finding 7 and question 3.
+  owner: owner decision
+  note: recommended: accept as is for Phase 1 and put the result screen on the owner's checklist (Burnt label at 320 px, contrast); a test would need a seeded finished game result without a shipped hook. Accepting keeps the code as it is.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-7-end-to-end-accessibility-and-ci.md`
+  summary: CI time. The `integration` job took 6 m 41 s on a 10-minute `timeout-minutes` (`.github/workflows/ci.yaml`), and the e2e `globalTimeout` is 10 minutes (`playwright.config.ts`), so the job limit fires first. This story added 27 cases per project (about 25 to 30 s of wall time). Raise the job's `timeout-minutes` from 10 to 15 (the complete proposed `ci.yaml` is in PR #114's "Workflow changes needed"), or trim time with desktop-only journey and failure specs. `axe.spec.ts` tab scans partly repeat `tabs.spec.ts` (under 1 s each).
+  evidence: Story 10.7 independent review, finding 12 and question 4.
+  owner: owner decision
+  note: recommended: raise `timeout-minutes` to 15 now and let Story 10.8 (performance and test time) decide on `globalTimeout` and any desktop-only split. Accepting changes the workflow (owner's edit), not the code in this PR.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-7-end-to-end-accessibility-and-ci.md`
+  summary: `tests/make/targets.test.ts` fakes `npm run test:e2e` by a shim keyed on that literal string, and nothing pins the `test:e2e` script in `package.json` to `playwright test`, so repointing it would not fail a test. Existing code, not changed by this story.
+  evidence: Story 10.7 independent review, finding 13.
+  owner: unassigned

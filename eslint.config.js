@@ -31,6 +31,19 @@ const withBigLibs = (rule) => ({
   ],
 })
 
+// Story 10.7: a `*.testing.ts` helper holds things a release build must not (a reward band named by a test, a fixture game), so
+// only a test or another testing file may import one. `no-restricted-imports` does not read `import()`, which is how the debug
+// build loads its test game, so the same ban is a selector below, and the one legitimate caller carries a reasoned disable. Not seen:
+// an `import()` whose path is built at run time, `import.meta.glob`, a bare `require()`, and a helper not named `*.testing.ts`.
+const TESTING_FILES = ['**/*.testing', '**/*.testing.ts']
+const TESTING_MESSAGE =
+  'A *.testing.ts helper is for tests only: import it from a *.test.ts or *.testing.ts file, so it cannot reach a release build.'
+const noTestingImports = (rule) => ({
+  ...rule,
+  patterns: [...(rule.patterns ?? []), { group: TESTING_FILES, message: TESTING_MESSAGE }],
+})
+const testFiles = ['**/*.test.{ts,tsx}', '**/*.testing.ts']
+
 const importRules = {
   app: { patterns: [] },
   debug: { patterns: [] },
@@ -154,6 +167,11 @@ export default tseslint.config(
             "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/], CallExpression[callee.object.property.name='document'][callee.property.name=/^(write|writeln)$/], CallExpression[callee.object.name='document'][callee.property.value=/^(write|writeln)$/], CallExpression[callee.object.property.name='document'][callee.property.value=/^(write|writeln)$/]",
           message: 'document.write is banned (ASVS V1): render through Preact.',
         },
+        {
+          selector:
+            "ImportExpression[source.value=/\\.testing(\\.ts)?([?#].*)?$/], ImportExpression[source.type='TemplateLiteral'][source.quasis.0.value.raw=/\\.testing(\\.ts)?([?#].*)?$/]",
+          message: TESTING_MESSAGE,
+        },
         { selector: 'TSEnumDeclaration', message: 'Enums are not erasable: use a const object (src/AGENTS.md).' },
       ],
     },
@@ -173,6 +191,17 @@ export default tseslint.config(
   {
     files: ['src/core/big/**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': ['error', importRules.core] },
+  },
+  // A later entry replaces an earlier one's `no-restricted-imports` rather than merging, so these repeat every pattern above.
+  ...Object.entries(importRules).map(([dir, rule]) => ({
+    files: [`src/${dir}/**/*.{ts,tsx}`],
+    ignores: [...testFiles, ...(dir === 'core' ? ['src/core/big/**'] : [])],
+    rules: { 'no-restricted-imports': ['error', noTestingImports(withBigLibs(rule))] },
+  })),
+  {
+    files: ['src/core/big/**/*.{ts,tsx}'],
+    ignores: testFiles,
+    rules: { 'no-restricted-imports': ['error', noTestingImports(importRules.core)] },
   },
   {
     files: ['src/core/**/*.{ts,tsx}'],

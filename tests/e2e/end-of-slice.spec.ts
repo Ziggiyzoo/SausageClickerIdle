@@ -1,10 +1,10 @@
-import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { fromNumber } from '../../src/core/big/index.ts'
 import { createCore } from '../../src/core/index.ts'
 import type { GameState } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
+import { axeViolations } from './support/axe.ts'
 
 // Story 10.5 in a real browser: winning the region's last location unlocks the region-complete achievement and then shows the
 // end-of-slice dialog; Keep playing closes it with every system still running; a reload shows it again and unlocks nothing new.
@@ -138,6 +138,25 @@ test.describe('winning the last location (AC 3)', () => {
     await expect(page.getByRole('button', { name: /^Move on/ })).toHaveCount(0)
   })
 
+  // The guard for a field the player is typing in (`focusIsFree`): the welcome-back dialog has its case in accessibility.spec.ts. Enter
+  // in the debug panel's Level field wins the location and leaves focus in that field, so the dialog opens over a text box.
+  test('does not take focus from a text field the player is typing in', async ({ page }) => {
+    await seedSave(page, lastButOne)
+    await open(page)
+    const level = page.getByLabel('Level')
+    for (const item of ['Bun Tray', 'Condiment Station', 'Second Griddle', 'Tea Urn']) {
+      await page.getByLabel('Item').selectOption({ label: item })
+      await level.focus()
+      await page.keyboard.press('Control+A')
+      await page.keyboard.type('3000')
+      await page.keyboard.press('Enter')
+      await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText(`Set ${item} to level 3000.`)
+      if ((await probe(page)).endOfSlice) break
+    }
+    await expect(dialog(page)).toBeVisible(POLL)
+    await expect(level).toBeFocused()
+  })
+
   test('has no focus trap: Tab and Shift+Tab leave it, and the digits belong to the game, not the dialog', async ({
     page,
   }) => {
@@ -179,11 +198,7 @@ test.describe('winning the last location (AC 3)', () => {
     await seedSave(page, finished)
     await open(page)
     await expect(dialog(page)).toBeVisible()
-    const results = await new AxeBuilder({ page })
-      .include('.play-screen')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze()
-    expect(results.violations).toEqual([])
+    expect(await axeViolations(page)).toEqual([])
   })
 })
 
