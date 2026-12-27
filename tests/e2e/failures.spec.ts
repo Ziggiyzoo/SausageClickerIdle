@@ -23,25 +23,25 @@ const diagnostics = async (page: Page, context: BrowserContext) => {
 const stopped = (page: Page) => page.getByRole('alert').filter({ hasText: 'The game has stopped' })
 
 test.describe('a game that stops', () => {
-  // Rival income reads `Math.expm1` on every step; the page's own code does not. A throw there is the core failing.
+  // A clock that stops giving numbers is a core failure the runtime itself raises (`finiteNow`), before any state is published,
+  // and no component reads the clock, so the runtime's failure route is what answers. A throw in a store-driven read would
+  // reach the shell boundary instead, which has the next case.
   test('a core failure stops the game and says so, with the settings still on the page and nothing to import into', async ({
     page,
     context,
   }) => {
     await running(page)
     await page.evaluate(() => {
-      Math.expm1 = () => {
-        throw new Error('core-detail-1')
-      }
+      performance.now = () => NaN
     })
     await expect(stopped(page)).toBeVisible(POLL)
-    expect(await page.locator('body').innerText()).not.toContain('core-detail-1')
+    expect(await page.locator('body').innerText()).not.toContain('monotonicNow')
     await expect(page.getByRole('button', { name: 'Click Grill Master' })).toHaveCount(0)
     // With no tab to hold them, the settings, export and diagnostics sections are on the page; importing into a dead game is not.
     await expect(page.getByRole('heading', { name: 'Export your save' })).toBeVisible()
     await expect(page.getByRole('checkbox', { name: /Reduced motion/ })).toBeVisible()
     await expect(page.getByLabel('Save code or save file text')).toHaveCount(0)
-    expect((await diagnostics(page, context)).errors.join('\n')).toContain('core-detail-1')
+    expect((await diagnostics(page, context)).errors.join('\n')).toContain('monotonicNow returned NaN')
     expect(await axeViolations(page)).toEqual([])
     await page.getByRole('button', { name: 'Reload' }).click()
     await expect(page.getByRole('button', { name: 'Click Grill Master' })).toBeVisible()
