@@ -3,7 +3,7 @@ title: 'Story 10.3: Tabs for Phase 1 features'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '94ec1c5dd7e73942b4730bb1807cdf817e98c640'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
