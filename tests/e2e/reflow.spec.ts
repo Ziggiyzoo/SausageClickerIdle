@@ -83,8 +83,10 @@ const problems = (page: Page): Promise<Problem[]> =>
       const style = getComputedStyle(el)
       return r.width > 0 && r.height > 0 && style.visibility !== 'hidden' && style.display !== 'none'
     }
-    for (const el of document.querySelectorAll('body *')) {
-      if (!visible(el) || el.closest('[data-sc-debug-panel], [data-sc-minigame-check]')) continue
+    // The page's own roots are judged too: `overflow-x: hidden` on html or body hides sideways overflow from the scroll test and
+    // cuts the text off at the same time, which is the failure this check exists to find. A .visually-hidden twin clips by design.
+    for (const el of document.querySelectorAll('html, body, body *')) {
+      if (!visible(el) || el.closest('[data-sc-debug-panel], [data-sc-minigame-check], .visually-hidden')) continue
       const style = getComputedStyle(el)
       const cuts = ['hidden', 'clip'].includes(style.overflowX) || ['hidden', 'clip'].includes(style.overflowY)
       if (cuts && (el.textContent ?? '').trim() !== '' && el.tagName !== 'OPTION') {
@@ -139,9 +141,31 @@ for (const mode of MODES) {
         await expect(grillMaster(page)).toBeVisible()
         await apply(page, mode)
         await page.getByRole('tab', { name: tab, exact: true }).click()
+        // Without it, the check could pass over a tab that never drew its control.
+        if (tab === 'Settings') await expect(page.getByLabel('Buy amount')).toBeVisible()
         await expectFits(page, mode, `${tab} tab`)
       })
     }
+
+    test('a very large figure under Scientific fits in the Upgrades tab', async ({ page }) => {
+      await open(page, {
+        'sc:save:current': saveOf({ ...populated, cash: fromNumber(1e300) }),
+        'sc:settings': JSON.stringify({
+          version: 2,
+          numberFormat: 'scientific',
+          buyAmount: 1,
+          reducedMotion: false,
+          sound: true,
+          timing: 'standard',
+          keyboardShortcuts: true,
+        }),
+      })
+      await expect(grillMaster(page)).toBeVisible()
+      await apply(page, mode)
+      await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
+      await expect(page.getByText(/e300/).first()).toBeVisible()
+      await expectFits(page, mode, 'Upgrades tab, Scientific')
+    })
 
     test('the play screen with a customer fits, offer open', async ({ page }) => {
       await page.goto('/')
