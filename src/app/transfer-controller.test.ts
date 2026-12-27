@@ -385,3 +385,29 @@ describe('import from a file', () => {
     })
   })
 })
+
+// Story 10.1 (post-epic 7 carry): an error the message cannot carry still reaches the diagnostics.
+describe('swallowed errors reach reportError', () => {
+  it('reports the cause when a file cannot be read, and still shows the message', async () => {
+    const boom = new Error('read failed')
+    const { controller, deps } = setup({ readFile: () => Promise.reject(boom) })
+    controller.importProps().onFile({ size: 1 } as File)
+    await flush()
+    expect(deps.reportError).toHaveBeenCalledWith(boom)
+    expect(controller.importProps().view).toMatchObject({
+      stage: 'form',
+      error: expect.stringMatching(/could not be read/i),
+    })
+  })
+
+  it('reports the cause when an export throws, and still shows the message', () => {
+    const boom = new Error('encode failed')
+    const { controller, deps } = setup()
+    deps.exporter!.text.mockImplementation(() => {
+      throw boom
+    })
+    controller.exportProps()!.onShow()
+    expect(deps.reportError).toHaveBeenCalledWith(boom)
+    expect(controller.exportProps()!.notice).toMatch(/could not be prepared/i)
+  })
+})

@@ -37,11 +37,16 @@ const describe = (error: unknown): string => {
 
 // What the shell knows has gone wrong. An unexpected error is shown as a fixed plain message (owner decision OD3e); a game
 // that is not being saved has its own, which clears when a save stores. Both leave their text in the log for the
-// diagnostics. Boot failure and fatal-error routing are Story 10.1.
+// diagnostics. A core failure that halted the runtime is its own message (Story 10.1).
 export const createProblems = ({ redraw }: { readonly redraw: () => void }) => {
   const log: string[] = []
   let unexpected = false
   let saveFailing = false
+  let stopped = false
+  const remember = (line: string) => {
+    log.push(line)
+    if (log.length > MAX_LOGGED_ERRORS) log.shift()
+  }
 
   return {
     record: (error: unknown): void => {
@@ -50,10 +55,15 @@ export const createProblems = ({ redraw }: { readonly redraw: () => void }) => {
       if (!(error instanceof SaveWriteError)) unexpected = true
       // The same failure every 30 seconds would push every other message out, and a redraw for it would show nothing new.
       if (log.at(-1) === line && unexpected === wasUnexpected) return
-      if (log.at(-1) !== line) {
-        log.push(line)
-        if (log.length > MAX_LOGGED_ERRORS) log.shift()
-      }
+      if (log.at(-1) !== line) remember(line)
+      redraw()
+    },
+    // The runtime halted after a core failure (Story 10.1). The error is logged like any other, and the message stays until
+    // the page is reloaded.
+    halted: (error: unknown): void => {
+      stopped = true
+      const line = describe(error)
+      if (log.at(-1) !== line) remember(line)
       redraw()
     },
     saveResult: (stored: boolean): void => {
@@ -65,6 +75,7 @@ export const createProblems = ({ redraw }: { readonly redraw: () => void }) => {
     props: (): ProblemsProps => ({
       unexpected,
       saveFailing,
+      stopped,
       onDismiss: () => {
         unexpected = false
         redraw()

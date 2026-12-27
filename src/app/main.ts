@@ -10,19 +10,23 @@ import { bootGame } from './boot.ts'
 import type { BootReady } from './boot.ts'
 import { createCustomerController } from './customer-controller.ts'
 import { createOfflineOffersController, offerFigures } from './offline-offers-controller.ts'
-import { createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
+import { createBareDiagnostics, createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
 import { format } from '../ui/format/index.ts'
 import type { NumberFormat } from '../ui/format/index.ts'
 import { createMiniGameController } from './minigame-controller.ts'
 import type { FocusTarget } from './minigame-controller.ts'
+import { mountOrStop, routeFailures } from './game-failure.ts'
 import { createProblems } from './problems.ts'
 import { createRenderGuard } from './render-guard.ts'
+import { createReportError } from './report-error.ts'
+import { createShowBootFailure } from './show-boot-failure.ts'
 import { createSettingsController } from './settings-controller.ts'
 import { bulkBuyUnlocked, createSettingsStore, readSettings } from './settings.ts'
 import { createShowFailure } from './show-failure.ts'
 import { commitToGame, createExport, prepareImport } from './transfer.ts'
 import { createTransferController } from './transfer-controller.ts'
 import { GAME_VERSION } from './version.ts'
+import type { GameView } from '../ui/useGame.ts'
 
 const root = document.getElementById('app')
 if (!root) throw new Error('index.html has no #app element')
@@ -31,6 +35,11 @@ const mountPoint = root
 // Whichever screen is showing sets this, so the shell's own state (settings, problems, the motion preference) can redraw it.
 let redraw: () => void = () => {}
 const problems = createProblems({ redraw: () => redraw() })
+// Every listener, import and save error goes here: the console, and the problems log behind the player message and Copy diagnostics.
+const reportError = createReportError({
+  log: (error) => console.error(error),
+  record: (error) => problems.record(error),
+})
 const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)')
 let settings: ReturnType<typeof createSettingsController> | undefined
 let reducedSetting = () => false
@@ -47,7 +56,16 @@ let numberFormat: () => NumberFormat = () => 'named'
 let miniGame: ReturnType<typeof createMiniGameController> | undefined
 let characterKeys = () => true
 
-const show = createRenderGuard({
+// Set when the first screen is drawn. Until then an error leaves a blank page, so it is shown as a boot failure instead.
+let drawn = false
+// Set when the boot chain starts. From then on its own `catch` reports a failure, so an unrelated early error (an extension,
+// a third-party script) cannot put the boot failure screen over a boot that is going fine.
+let bootStarted = false
+// What a render failure stops, set once a game runs: a draw that throws leaves the plain message, and the runtime and
+// autosave must not go on saving the state that broke it over the last good save.
+let stopGame = () => {}
+let gameView: GameView | undefined
+const guard = createRenderGuard({
   mountPoint,
   problems,
   reducedMotion: () => reducedSetting() || motionQuery?.matches === true,
@@ -58,18 +76,56 @@ const show = createRenderGuard({
     const props = miniGame?.props()
     return props === null || props === undefined ? {} : { miniGame: props }
   },
+  gameProps: () => (gameView === undefined ? {} : { game: gameView }),
+  onBroken: () => stopGame(),
 })
+const show: typeof guard = (build) => {
+  drawn = true
+  guard(build)
+}
 // Safari before 14 has `matchMedia` but a `MediaQueryList` that only has `addListener`.
 if (typeof motionQuery?.addEventListener === 'function') motionQuery.addEventListener('change', () => redraw())
 else if (typeof motionQuery?.addListener === 'function') motionQuery.addListener(() => redraw())
+
+// The boot failure screen is built before anything that can fail, so an error while building the rest has somewhere to go.
+// An error with no screen yet would otherwise leave a blank page (Epic 1 retro, Story 7.6).
+// `async` so that a missing clipboard (an insecure page) rejects instead of throwing out of the button's handler.
+const copy = async (text: string) => navigator.clipboard.writeText(text)
+// The imported game is stored; a reload boots it through the ordinary load path (offline settling, welcome back, debug
+// panel), which a second boot in this page would have to repeat.
+const reload = () => window.location.reload()
+// No game exists on the failure screens, so their Copy diagnostics holds no save.
+const bareDiagnostics = createDiagnosticsController({
+  diagnostics: createBareDiagnostics({
+    gameVersion: GAME_VERSION,
+    userAgent: navigator.userAgent,
+    errors: problems.errors,
+  }),
+  copy,
+  redraw: () => redraw(),
+  includesSave: false,
+})
+const showBootFailure = createShowBootFailure({
+  show,
+  setRedraw: (next) => {
+    redraw = next
+  },
+  record: (error) => problems.record(error),
+  reload,
+  diagnostics: () => bareDiagnostics.props(),
+})
 // An error nobody caught still reaches the player as the plain message, and the diagnostics.
 // An event with no error object is browser noise (a cross-origin "Script error.", a ResizeObserver notice), not ours.
 window.addEventListener('error', (event) => {
-  if (event.error !== null && event.error !== undefined) problems.record(event.error)
+  if (event.error === null || event.error === undefined) return
+  problems.record(event.error)
+  if (!drawn && !bootStarted) showBootFailure(event.error)
 })
 // A rejection with no reason is noise for the same reason.
 window.addEventListener('unhandledrejection', (event) => {
-  if (event.reason !== null && event.reason !== undefined) problems.record(event.reason)
+  if (event.reason === null || event.reason === undefined) return
+  problems.record(event.reason)
+  if (!drawn && !bootStarted) showBootFailure(event.reason)
 })
 
 const core = createCore(config, {}, {}, undefined, undefined, () => timeScale())
@@ -96,11 +152,6 @@ const download = (name: string, content: string) => {
   // Revoked late: some browsers and WebViews start the download after the click returns.
   setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
-// `async` so that a missing clipboard (an insecure page) rejects instead of throwing out of the button's handler.
-const copy = async (text: string) => navigator.clipboard.writeText(text)
-// The imported game is stored; a reload boots it through the ordinary load path (offline settling, welcome back, debug
-// panel), which a second boot in this page would have to repeat.
-const reload = () => window.location.reload()
 
 function mount(game: BootReady) {
   const { runtime, autosave } = game
@@ -109,6 +160,8 @@ function mount(game: BootReady) {
     autosave.stop()
     runtime.stop()
     miniGame?.dispose()
+    customer?.dispose()
+    offlineOffers?.dispose()
   })
 
   // Test-only: Vite replaces MODE at build time, so the production bundle drops this branch
@@ -165,6 +218,7 @@ function mount(game: BootReady) {
   const topScore = config.minigames.find((g) => g.id === SAUSAGE_CATCH_ID)!.bands.at(-1)!.minScore
   const bestCritic = core.customerReward('food-critic', SAUSAGE_CATCH_ID, topScore)
   // A second mount (a new game after a failed boot) replaces the controller, which listened to the first runtime.
+  customer?.dispose()
   customer = createCustomerController({
     store: runtime,
     dispatch: (action) => runtime.dispatch(action),
@@ -185,6 +239,7 @@ function mount(game: BootReady) {
 
   // The welcome-back and before-you-go offers play the same game as a customer's bigger reward. Their wording quotes the
   // balance config, so a line cannot drift from what the core pays.
+  offlineOffers?.dispose()
   offlineOffers = createOfflineOffersController({
     store: runtime,
     dispatch: (action) => runtime.dispatch(action),
@@ -209,10 +264,16 @@ function mount(game: BootReady) {
     redraw()
   })
 
-  // The runtime is not wired to the rest of the UI yet (Epic 10); only the restore notice and save export and import show.
+  // The shell reads the game through this (Story 10.1); `format` follows the player's number format as it changes.
+  gameView = { store: runtime, core, config, format: (value) => format(value, { numberFormat: numberFormat() }) }
+  // A core failure halts the runtime: the player is told the game has stopped, and no autosave runs. A draw that fails stops
+  // both, so the state that broke the render is not saved over the last good game.
+  stopGame = routeFailures({ runtime, autosave, problems })
+
+  // The shell is not wired to everything yet (Epic 10): the restore notice and save export and import show beside it.
   let notice = game.restoredFrom
   const controller = createTransferController({
-    prepare: (text) => prepareImport(core, config, text),
+    prepare: (text) => prepareImport(core, config, text, reportError),
     commit: (prepared) => commitToGame(game, prepared, platform, reportError),
     replaces: 'game',
     exporter: createExport({ core, runtime, platform, gameVersion: GAME_VERSION }),
@@ -309,11 +370,6 @@ function mount(game: BootReady) {
   }
 }
 
-const reportError = (error: unknown) => {
-  console.error(error)
-  problems.record(error)
-}
-
 const showFailure = createShowFailure({
   core,
   config,
@@ -327,11 +383,14 @@ const showFailure = createShowFailure({
   download,
   reload,
   reportError,
+  showBootFailure,
+  diagnostics: () => bareDiagnostics.props(),
 })
 
-// An invalid config is a boot failure, never a silent default (architecture 6.5). Boot failures are shown by Story 10.1;
-// until then a failed boot is logged and, with no screen drawn yet, the page stays blank (Story 10.1).
+// An invalid config is a boot failure, never a silent default (architecture 6.5), and so is any other failure before the
+// first screen: it is shown as the boot failure screen, not a blank page (Story 10.1).
 // Settings first, so the first draw already has the player's reduced-motion choice. A read that fails gives the defaults.
+bootStarted = true
 readSettings(platform.storage)
   .then((initial) => {
     const store = createSettingsStore({
@@ -355,7 +414,11 @@ readSettings(platform.storage)
     })
   })
   .then((result) => {
-    if (result.status === 'ready') mount(result)
-    else showFailure(result)
+    if (result.status === 'ready') {
+      mountOrStop({ ready: result, mount, drawn: () => drawn, problems })
+    } else showFailure(result)
   })
-  .catch(reportError)
+  .catch((error: unknown) => {
+    reportError(error)
+    if (!drawn) showBootFailure(error)
+  })

@@ -4,6 +4,7 @@ import type { GameConfig } from '../core/config/index.ts'
 import type { Platform } from '../core/ports/index.ts'
 import { ImportSave } from '../ui/ImportSave.tsx'
 import type { AppProps } from '../ui/App.tsx'
+import type { DiagnosticsProps } from '../ui/Diagnostics.tsx'
 import type { BootFailed, BootReady } from './boot.ts'
 import { commitToFailed, prepareImport } from './transfer.ts'
 import { createTransferController } from './transfer-controller.ts'
@@ -20,15 +21,32 @@ export type ShowFailureDeps = {
   readonly download: (name: string, content: string) => void
   readonly reload: () => void
   readonly reportError: (error: unknown) => void
+  // Where a game that was started and then could not be mounted goes: the boot failure screen.
+  readonly showBootFailure: (error: unknown) => void
+  // Copy diagnostics for this screen, without a save, so an import error can be copied before the reload discards it.
+  readonly diagnostics: () => DiagnosticsProps
 }
 
 // Every key failed: the player starts a new game or imports a save (Story 7.4, owner decision OD3a).
 export const createShowFailure =
-  ({ core, config, platform, show, setRedraw, mount, copy, download, reload, reportError }: ShowFailureDeps) =>
+  ({
+    core,
+    config,
+    platform,
+    show,
+    setRedraw,
+    mount,
+    copy,
+    download,
+    reload,
+    reportError,
+    showBootFailure,
+    diagnostics,
+  }: ShowFailureDeps) =>
   (result: BootFailed) => {
     let confirming = false
     const controller = createTransferController({
-      prepare: (text) => prepareImport(core, config, text),
+      prepare: (text) => prepareImport(core, config, text, reportError),
       commit: (prepared) => commitToFailed(result, prepared, platform, reportError),
       replaces: 'saves',
       readFile: (file) => file.text(),
@@ -54,11 +72,32 @@ export const createShowFailure =
             draw()
           },
           // A game started while the import is writing would autosave over it.
+          // The screen is left even when the new game cannot be mounted: a game already started would otherwise run beside
+          // this screen, and an import written under it would be overwritten by its autosave.
           onNewGame: () => {
-            controller.leave(() => mount(result.startNewGame()))
+            controller.leave(() => {
+              let game: BootReady | undefined
+              try {
+                game = result.startNewGame()
+                mount(game)
+              } catch (error) {
+                try {
+                  game?.autosave.stop()
+                } finally {
+                  try {
+                    game?.runtime.stop()
+                  } finally {
+                    // As in the boot chain: the console and the log first, then the screen.
+                    reportError(error)
+                    showBootFailure(error)
+                  }
+                }
+              }
+            })
           },
           importSlot: h(ImportSave, controller.importProps()),
         },
+        diagnostics: diagnostics(),
       }))
     setRedraw(draw)
     draw()

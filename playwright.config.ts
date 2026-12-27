@@ -5,6 +5,8 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: 'tests/e2e',
   forbidOnly: !!process.env.CI,
+  // Bounds a hang: the suite takes about 3 minutes, and a CI run once printed nothing for 24 minutes before it failed.
+  globalTimeout: 10 * 60_000,
   webServer: {
     // The e2e bundle (mode `e2e`) carries the runtime probe in tests/e2e/runtime.spec.ts. It goes to its
     // own folder so `npm run build` and the smoke check still see the shipped bundle in dist/.

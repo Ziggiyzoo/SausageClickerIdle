@@ -8,3 +8,193 @@
   transition: none !important;
   scroll-behavior: auto !important;
 }
+
+/* The shell (Story 10.1): one column for a phone, centered and capped for a desktop. The colors give text at least 7:1
+   (WCAG 1.4.6). Every size is in rem or percent, so text can be enlarged (1.4.4) and the page reflows at 320 px (1.4.10). */
+:root {
+  --ink: #14181f;
+  --paper: #ffffff;
+  --line: #5b6472;
+  --accent: #0b3fa8;
+  --track: #dfe3ea;
+  --focus: #0b3fa8;
+}
+html {
+  font-size: 100%;
+  color: var(--ink);
+  background: var(--paper);
+}
+/* No font-family is set. The oversized-import e2e test (a one-million-character textarea) timed out at 30 s on the Linux CI
+   runner and took 1 s locally. It passed on CI after commit 4c12a04, which dropped `system-ui, sans-serif` here and added
+   `contain` to the share bar track. Which of the two mattered is unproven: the other candidates are `overflow-wrap: anywhere`
+   on main and `font: inherit` on textarea (deferred-work.md, owner decision). */
+body {
+  margin: 0;
+  line-height: 1.5;
+}
+main {
+  box-sizing: border-box;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0.5rem;
+  overflow-wrap: anywhere;
+}
+h1 {
+  font-size: 1.5rem;
+  margin: 0.25rem 0 0.5rem;
+}
+h2 {
+  font-size: 1.125rem;
+  margin: 0.75rem 0 0.5rem;
+}
+ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+img,
+textarea,
+select,
+input[type='file'] {
+  max-width: 100%;
+}
+
+/* Focus (WCAG 2.4.7, 2.4.13): a 3 px outline well apart from the control, in a color with 3:1 against the page and the
+   control. Nothing in the shell is sticky or fixed, so a focused control is never covered (2.4.12). */
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Targets (WCAG 2.5.5): 44 by 44 CSS px for everything a pointer can press. A checkbox is pressed through its label row. */
+button,
+select,
+input:not([type='checkbox']):not([type='radio']),
+textarea,
+[role='tab'] {
+  box-sizing: border-box;
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  color: var(--ink);
+}
+button,
+[role='tab'] {
+  padding: 0.25rem 0.75rem;
+  border: 2px solid var(--line);
+  border-radius: 0.375rem;
+  background: var(--paper);
+  cursor: pointer;
+}
+label {
+  display: inline-block;
+  min-height: 44px;
+}
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.share-bar {
+  margin: 0.5rem 0;
+}
+.share-bar-label {
+  font-weight: 700;
+}
+.share-bar-track {
+  height: 1.25rem;
+  border: 2px solid var(--line);
+  border-radius: 0.625rem;
+  background: var(--track);
+  overflow: hidden;
+  /* Keeps the fill's ten updates a second from laying out the page again. Not measured; see the font note above. */
+  contain: layout paint;
+}
+.share-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.3s ease-out;
+}
+
+/* The stand and the rival stay side by side, even at 320 px: each takes half, and a long label wraps inside its card. */
+.stage-row {
+  display: flex;
+  gap: 0.5rem;
+}
+.stage-row > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.art-card {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.25rem;
+  min-height: 6rem;
+  padding: 0.5rem;
+  border: 2px dashed var(--line);
+  border-radius: 0.375rem;
+  text-align: center;
+}
+.art-card-note {
+  font-size: 0.875rem;
+}
+.customer-slots,
+.map-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+.customer-slots > li,
+.map-tiles > li {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.customer-slots .art-card,
+.map-tiles .art-card {
+  min-height: 3rem;
+}
+
+.items li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 1rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.item-name {
+  font-weight: 700;
+}
+
+.tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+/* The selected tab says so in more than color: a heavy weight and a thick underline (WCAG 1.4.1). */
+[role='tab'][aria-selected='true'] {
+  font-weight: 700;
+  border-bottom: 6px solid var(--accent);
+}
+.tabpanel {
+  margin-top: 0.5rem;
+  padding: 0.5rem;
+  border: 2px solid var(--line);
+  border-radius: 0.375rem;
+}
+.tabpanel > h2 {
+  margin-top: 0;
+}
+
+@media (min-width: 48rem) {
+  main {
+    padding: 1rem;
+  }
+  .art-card {
+    min-height: 10rem;
+  }
+}

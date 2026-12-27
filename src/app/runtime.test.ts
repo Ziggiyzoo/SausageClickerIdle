@@ -630,3 +630,94 @@ describe('runtime entitlement context', () => {
     for (const set of seen) expect(set).toBe(live)
   })
 })
+
+// Story 10.1 (Epic 1 retro carry): how a failed step reaches the UI. The decision: the loop halts, `onFailure` listeners
+// are told once, and nothing from the failed pass is published or delivered, because the state it reached is the one
+// that may be the cause. The shell shows "the game has stopped" instead (src/app/main.ts).
+describe('runtime failure route', () => {
+  const failing = () => {
+    const config = { ...core.config, balance: { ...core.config.balance, TICK_MS: PUBLISH_MS / 5 } }
+    let calls = 0
+    return setup({
+      config,
+      step: (s, dt, rng) => {
+        if (++calls === 3) throw new Error('step failed')
+        return core.step(s, dt, rng)
+      },
+    })
+  }
+
+  it('tells onFailure listeners once, with the error, when a step fails', () => {
+    const { runtime, frame } = failing()
+    const failures: unknown[] = []
+    runtime.onFailure((error) => failures.push(error))
+    expect(() => frame(PUBLISH_MS)).toThrow('step failed')
+    expect(failures).toHaveLength(1)
+    expect((failures[0] as Error).message).toBe('step failed')
+    expect(runtime.isRunning()).toBe(false)
+  })
+
+  it('does not publish or deliver the events of the earlier ticks of the failed pass', () => {
+    const { runtime, frame } = failing()
+    const published = vi.fn()
+    const delivered = vi.fn()
+    runtime.subscribe(published)
+    runtime.onEvents(delivered)
+    expect(() => frame(PUBLISH_MS)).toThrow('step failed')
+    expect(published).not.toHaveBeenCalled()
+    expect(delivered).not.toHaveBeenCalled()
+  })
+
+  it('tells listeners when a bad clock reading halts the runtime, and not for an ordinary stop', () => {
+    const { runtime } = setup()
+    const failure = vi.fn()
+    runtime.onFailure(failure)
+    runtime.stop()
+    expect(failure).not.toHaveBeenCalled()
+    const second = setup()
+    const failure2 = vi.fn()
+    second.runtime.onFailure(failure2)
+    vi.spyOn(second.platform.clock, 'monotonicNow').mockReturnValue(Number.NaN)
+    expect(() => second.runtime.dispatch({ type: 'click' })).toThrow()
+    expect(failure2).toHaveBeenCalledTimes(1)
+    expect((failure2.mock.calls[0]![0] as Error).message).toMatch(/monotonicNow returned NaN/)
+  })
+
+  it('stops telling a listener that has unsubscribed, and survives a listener that throws', () => {
+    const { runtime, frame, reportError } = failing()
+    const gone = vi.fn()
+    runtime.onFailure(gone)()
+    runtime.onFailure(() => {
+      throw new Error('listener broke')
+    })
+    expect(() => frame(PUBLISH_MS)).toThrow('step failed')
+    expect(gone).not.toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'listener broke' }))
+  })
+
+  it('tells listeners when pending time never clears, with that error', () => {
+    const { runtime } = setup({ step: (s) => ({ ...s, pending: 1 }) }, { ...earning(), pending: 2 })
+    const failure = vi.fn()
+    runtime.onFailure(failure)
+    expect(() => runtime.dispatch({ type: 'click' })).toThrow(/pending/)
+    expect(failure).toHaveBeenCalledTimes(1)
+    expect((failure.mock.calls[0]![0] as Error).message).toMatch(/pending time did not clear/)
+  })
+
+  it('tells nobody of a failure on a runtime that has already stopped', () => {
+    let fail = false
+    const { runtime, platform } = setup({
+      step: (s, dt, rng) => {
+        if (fail) throw new Error('late')
+        return core.step(s, dt, rng)
+      },
+    })
+    runtime.stop()
+    const failure = vi.fn()
+    runtime.onFailure(failure)
+    fail = true
+    platform.clock.advance(TICK_MS)
+    expect(() => runtime.dispatch({ type: 'click' })).toThrow('late')
+    expect(failure).not.toHaveBeenCalled()
+  })
+})

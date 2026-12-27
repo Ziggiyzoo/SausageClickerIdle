@@ -108,7 +108,7 @@ export const createOfflineOffersController = ({
     return changed
   }
 
-  store.subscribe(() => {
+  const stopListening = store.subscribe(() => {
     const state = store.getSnapshot().state
     const redrawNeeded = arrived(state)
     const now = sessionOf(state)
@@ -265,6 +265,8 @@ export const createOfflineOffersController = ({
   if (first.welcomeBack !== null && !first.welcomeBack.claimed) announcement = welcome(first)?.text ?? ''
 
   return {
+    // A second mount replaces this controller, which must then stop listening to the store (Story 10.1).
+    dispose: stopListening,
     props: (): OfflineOffersProps => {
       const state = store.getSnapshot().state
       return {

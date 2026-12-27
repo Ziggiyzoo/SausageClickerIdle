@@ -40,13 +40,38 @@ export const createDiagnostics = ({ core, runtime, platform, gameVersion, userAg
   },
 })
 
+export type BareDiagnosticsDeps = Pick<DiagnosticsDeps, 'gameVersion' | 'userAgent' | 'errors'>
+
+// For a screen with no game (a failed boot, or every save damaged): the same fields without a save (Story 10.1). It needs
+// no core, so it works when the core could not be built.
+export const createBareDiagnostics = ({ gameVersion, userAgent, errors }: BareDiagnosticsDeps) => ({
+  text: (): string =>
+    JSON.stringify(
+      {
+        gameVersion,
+        schemaVersion: SCHEMA_VERSION,
+        userAgent: userAgent.slice(0, MAX_USER_AGENT_CHARS),
+        errors: errors(),
+      },
+      null,
+      2,
+    ),
+})
+
 export type DiagnosticsControllerDeps = {
   readonly diagnostics: { text(): string }
+  // False for the bare diagnostics: the screen says the text holds no save.
+  readonly includesSave?: boolean
   readonly copy: (text: string) => Promise<void>
   readonly redraw: () => void
 }
 
-export const createDiagnosticsController = ({ diagnostics, copy, redraw }: DiagnosticsControllerDeps) => {
+export const createDiagnosticsController = ({
+  diagnostics,
+  copy,
+  redraw,
+  includesSave = true,
+}: DiagnosticsControllerDeps) => {
   let notice: string | null = null
   let shown: string | null = null
   const say = (next: string, text: string | null) => {
@@ -58,6 +83,7 @@ export const createDiagnosticsController = ({ diagnostics, copy, redraw }: Diagn
     props: (): DiagnosticsProps => ({
       notice,
       shown,
+      ...(includesSave ? {} : { includesSave: false }),
       onCopy: () => {
         // Made when pressed, so a clock or state that cannot be written is a message and not a silent click.
         let text: string

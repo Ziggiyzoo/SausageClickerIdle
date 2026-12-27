@@ -109,7 +109,18 @@ const setup = (first: Patch = { welcomeBack: offer() }) => {
     formatCash: (cash) => String(toNumber(cash)),
     bandOf: (_gameId, score) => (score >= 16 ? 'good' : 'bad'),
   })
-  return { controller, dispatch, redraw, focusRegion, set, next, miniGame, options, current: () => current.state }
+  return {
+    controller,
+    dispatch,
+    redraw,
+    focusRegion,
+    set,
+    next,
+    miniGame,
+    options,
+    listeners,
+    current: () => current.state,
+  }
 }
 const CHANGED = 'Your offer changed while the game was open. Sausage Catch closed and nothing was paid.'
 const FRESH = 'Welcome back. You were away 8 hours and earned 9000 Cash. Play Sausage Catch to claim up to 7200 more.'
@@ -462,5 +473,18 @@ describe('closing, and the game being taken away (Story 9.6)', () => {
     miniGame.close()
     expect(dispatch).not.toHaveBeenCalled()
     expect(controller.props().announcement).toBe('')
+  })
+})
+
+// Story 10.1 (spec-9-1 carry): a second mount replaces the controller, so the first must stop listening to the store.
+describe('dispose', () => {
+  it('removes its store subscription, so a replaced controller no longer redraws', () => {
+    const { controller, listeners, set, redraw } = setup()
+    expect(listeners.size).toBe(1)
+    controller.dispose()
+    expect(listeners.size).toBe(0)
+    redraw.mockClear()
+    set({ welcomeBack: null })
+    expect(redraw).not.toHaveBeenCalled()
   })
 })

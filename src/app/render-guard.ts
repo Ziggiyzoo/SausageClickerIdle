@@ -13,6 +13,10 @@ export type RenderGuardDeps = {
   readonly customerProps?: () => Pick<AppProps, 'customer'>
   readonly offlineOffersProps?: () => Pick<AppProps, 'offlineOffers'>
   readonly miniGameProps?: () => Pick<AppProps, 'miniGame'>
+  // Empty until a game runs (Story 10.1).
+  readonly gameProps?: () => Pick<AppProps, 'game'>
+  // Told once, with the error, when a draw fails (Story 10.1): the caller stops what would keep saving over the last good game.
+  readonly onBroken?: (error: unknown) => void
 }
 
 // A render that throws leaves nothing Preact can safely update, so the page is replaced by a plain message, with no stack
@@ -25,6 +29,8 @@ export const createRenderGuard = ({
   customerProps = () => ({}),
   offlineOffersProps = () => ({}),
   miniGameProps = () => ({}),
+  gameProps = () => ({}),
+  onBroken,
 }: RenderGuardDeps) => {
   let drawing = false
   let broken = false
@@ -38,18 +44,35 @@ export const createRenderGuard = ({
         h(App, {
           ...props,
           reducedMotion: reducedMotion(),
-          problems: { ...problems.props(), canReport: props.diagnostics !== undefined },
+          problems: {
+            ...problems.props(),
+            canReport: props.diagnostics !== undefined,
+            reportHasSave: props.diagnostics?.includesSave !== false,
+          },
           ...settingsProps(),
           ...customerProps(),
           ...offlineOffersProps(),
           ...miniGameProps(),
+          ...gameProps(),
         }),
         mountPoint,
       )
     } catch (error) {
       console.error(error)
       broken = true
+      // First, before the page is replaced and before anything that can fail: a failure there must not leave the game saving.
+      try {
+        onBroken?.(error)
+      } catch (stopError) {
+        console.error(stopError)
+      }
       problems.record(error)
+      // The old tree's subscriptions to the store would otherwise outlive the nodes they draw to.
+      try {
+        render(null, mountPoint)
+      } catch (unmountError) {
+        console.error(unmountError)
+      }
       const message = document.createElement('p')
       message.setAttribute('role', 'alert')
       message.textContent = 'Something unexpected went wrong. Reload the page to carry on.'

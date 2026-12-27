@@ -84,7 +84,7 @@ const setup = (first: GameState['customer'] = null, focusRegion: () => void = ()
     snapshot = state(customer, served, extra)
     for (const l of [...listeners]) l()
   }
-  return { controller, dispatch, redraw, move, miniGame, options, redrawn: () => redraw.mock.calls.length }
+  return { controller, dispatch, redraw, move, miniGame, options, listeners, redrawn: () => redraw.mock.calls.length }
 }
 const critic = { type: 'food-critic', arrivedAt: 10, leavesAt: 25 } as const
 const bulk = { type: 'bulk-order', arrivedAt: 300, leavesAt: 315 } as const
@@ -449,5 +449,18 @@ describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
     expect(() => controller.props().onPlay()).toThrow('already open')
     expect(dispatch).toHaveBeenLastCalledWith({ type: 'endCustomerGame' })
     expect(controller.props().announcement).toBe('Sausage Catch could not open. Nothing was paid.')
+  })
+})
+
+// Story 10.1 (spec-9-1 carry): a second mount replaces the controller, so the first must stop listening to the store.
+describe('dispose', () => {
+  it('removes its store subscription, so a replaced controller no longer redraws', () => {
+    const { controller, listeners, move, redraw } = setup()
+    expect(listeners.size).toBe(1)
+    controller.dispose()
+    expect(listeners.size).toBe(0)
+    redraw.mockClear()
+    move(critic)
+    expect(redraw).not.toHaveBeenCalled()
   })
 })

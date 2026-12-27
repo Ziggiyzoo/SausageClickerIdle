@@ -41,7 +41,8 @@ describe('the render guard', () => {
     show(() => {
       throw new Error('bad props')
     })
-    expect(render).not.toHaveBeenCalled()
+    // The only render is the unmount of the old tree.
+    expect(render.mock.calls.map(([vnode]) => vnode)).toEqual([null])
     expect(message.setAttribute).toHaveBeenCalledWith('role', 'alert')
     expect(message.textContent).toMatch(/Something unexpected went wrong/)
     expect(mountPoint.replaceChildren).toHaveBeenCalledWith(message)
@@ -53,8 +54,9 @@ describe('the render guard', () => {
     show(() => {
       throw new Error('bad props')
     })
+    const rendersAfterFailure = render.mock.calls.length
     show(() => props)
-    expect(render).not.toHaveBeenCalled()
+    expect(render).toHaveBeenCalledTimes(rendersAfterFailure)
   })
 
   it('drops a draw requested from inside a draw', () => {
@@ -73,5 +75,80 @@ describe('the render guard', () => {
     show(() => props)
     show(() => props)
     expect(render).toHaveBeenCalledTimes(2)
+  })
+})
+
+// Story 10.1 (7.6 carry): a render that throws must not leave the runtime and autosave overwriting the last good save.
+describe('onBroken', () => {
+  it('is called once, with the error, when a draw fails, and not again', () => {
+    const onBroken = vi.fn()
+    const message = { setAttribute: vi.fn(), textContent: '' }
+    vi.stubGlobal('document', { createElement: vi.fn(() => message) })
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const show = createRenderGuard({
+      mountPoint: { replaceChildren: vi.fn() } as unknown as HTMLElement,
+      problems: createProblems({ redraw: vi.fn() }),
+      reducedMotion: () => false,
+      settingsProps: () => ({}),
+      onBroken,
+    })
+    const boom = new Error('bad props')
+    show(() => {
+      throw boom
+    })
+    show(() => {
+      throw boom
+    })
+    expect(onBroken).toHaveBeenCalledTimes(1)
+    expect(onBroken).toHaveBeenCalledWith(boom)
+  })
+
+  it('is not called for a draw that succeeds', () => {
+    const onBroken = vi.fn()
+    const show = createRenderGuard({
+      mountPoint: {} as unknown as HTMLElement,
+      problems: createProblems({ redraw: vi.fn() }),
+      reducedMotion: () => false,
+      settingsProps: () => ({}),
+      onBroken,
+    })
+    show(() => props)
+    expect(onBroken).not.toHaveBeenCalled()
+  })
+
+  it('stops the game before it records the error, so a failing record cannot leave it saving', () => {
+    const { mountPoint, problems } = setup()
+    const order: string[] = []
+    vi.spyOn(problems, 'record').mockImplementation(() => void order.push('record'))
+    const show = createRenderGuard({
+      mountPoint: mountPoint as unknown as HTMLElement,
+      problems,
+      reducedMotion: () => false,
+      settingsProps: () => ({}),
+      onBroken: () => void order.push('onBroken'),
+    })
+    show(() => {
+      throw new Error('bad props')
+    })
+    expect(order).toEqual(['onBroken', 'record'])
+  })
+})
+
+// After the page is replaced, the Preact tree and its useGame subscriptions would stay alive on detached nodes.
+describe('a failed draw', () => {
+  it('unmounts the tree before it replaces the page, and replaces it even if the unmount throws', () => {
+    const { show, mountPoint } = setup()
+    const order: string[] = []
+    render.mockImplementation((vnode: unknown) => {
+      order.push(vnode === null ? 'unmount' : 'draw')
+      if (vnode === null) throw new Error('unmount failed')
+    })
+    mountPoint.replaceChildren.mockImplementation(() => void order.push('replace'))
+    show(() => props)
+    show(() => {
+      throw new Error('bad props')
+    })
+    expect(render.mock.calls.at(-1)).toEqual([null, mountPoint])
+    expect(order).toEqual(['draw', 'unmount', 'replace'])
   })
 })

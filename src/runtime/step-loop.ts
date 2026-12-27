@@ -28,7 +28,7 @@ export type StepLoopDeps = {
   readonly state: GameState | undefined
   readonly reportError: (error: unknown) => void
   readonly finiteNow: () => number
-  readonly halt: () => void
+  readonly halt: (error: unknown) => void
 }
 
 // The game state and the monotonic time carried toward the next step, with everything that steps, settles and
@@ -65,7 +65,7 @@ export const createStepLoop = ({
       state = fn()
     } catch (error) {
       rng = restoreRng(state.rng)
-      halt()
+      halt(error)
       throw error
     }
     const drained = drainOutbox(state)
@@ -148,8 +148,9 @@ export const createStepLoop = ({
   const finishPending = () => {
     for (let pass = 0; state.pending > 0; pass++) {
       if (pass === MAX_PENDING_PASSES) {
-        halt()
-        throw new Error(`pending time did not clear after ${MAX_PENDING_PASSES} steps; no action applied`)
+        const error = new Error(`pending time did not clear after ${MAX_PENDING_PASSES} steps; no action applied`)
+        halt(error)
+        throw error
       }
       stepBy(0)
     }

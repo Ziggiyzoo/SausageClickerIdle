@@ -75,7 +75,8 @@ export const createTransferController = (deps: TransferDeps) => {
         (text) => {
           if (current()) check(text)
         },
-        () => {
+        (error: unknown) => {
+          deps.reportError(error)
           if (current())
             show({
               stage: 'form',
@@ -120,7 +121,8 @@ export const createTransferController = (deps: TransferDeps) => {
     const attempt = (act: () => void) => {
       try {
         act()
-      } catch {
+      } catch (error) {
+        deps.reportError(error)
         notice = 'The save could not be prepared for export. Reload the page and try again.'
         deps.redraw()
       }
