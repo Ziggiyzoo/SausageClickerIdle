@@ -27,14 +27,17 @@ const mount = (patch: Partial<GameState> = {}) => {
 
 describe('the shell', () => {
   it('shows the share bar as a progressbar with a numeric value and label', () => {
-    const root = mount()
+    // Income, so the share is not zero and a constant cannot pass.
+    const earning = { owned: { [config.regions[0]!.itemIds[0]!]: 5 }, revision: 1 }
+    const root = mount(earning)
     const [bar] = byRole(root, 'progressbar')
     expect(bar).toBeDefined()
     expect(bar!.attr('aria-valuenow')).toMatch(/^\d+(\.\d)?$/)
     expect(bar!.attr('aria-label') ?? bar!.attr('aria-labelledby')).toBeTruthy()
     expect(root.textContent).toMatch(/\d+(\.\d)?%/)
-    const state = core.initialState(1)
+    const state = { ...core.initialState(1), ...earning }
     const share = Math.round(core.rival.share(state, core.context()) * 1000) / 10
+    expect(share).toBeGreaterThan(0)
     expect(Number(bar!.attr('aria-valuenow'))).toBe(share)
     expect(root.textContent).toContain(`Your market share: ${share}%`)
     expect(bar!.attr('aria-valuemin')).toBe('0')
