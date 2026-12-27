@@ -89,7 +89,7 @@ context:
 2. `core.achievements.list` still returns a hidden entry's `id` (for example `cod-almighty`). No screen prints it, but it is the name in kebab case. Masking it too would change `src/sim/hidden-achievements.test.ts` and any caller matching on ids.
 3. The Upgrades, Shares and Night Shift entries carry Buy buttons although the epic's criteria only say "shows". Without them no player could buy a dividend upgrade, a Franchise upgrade or a Night Shift level (the Night Shift deferred entry says no UI buys one).
 4. The Achievements tab also lists the generated milestone families (next threshold), because the bonus total counts them.
-5. Night Shift's cost is shown in seconds of income (7,200 at level 0) as the dividend's is, though the GDD prices it in hours.
+5. Night Shift's cost is shown in hours of income (2 at level 0), as the GDD, FR27 and D19 price it; the dividend upgrades are in seconds of income. (Corrected after the independent review; see Spec Change Log 3.)
 6. The Map tab shows the region being played (region 1 in Phase 1), not a world map.
 7. A zero price (no income at a new location) reads "Not enough Cash yet", because the core refuses it.
 8. The settings section is renamed "Preferences" inside the tab, so the tab's "Settings" heading is not repeated.
@@ -103,9 +103,12 @@ Recorded in the build's own review, 2026-12-27. The owner confirms each in the P
 
 1. **Locked hidden row wording (matrix).** The matrix says "Hidden achievement, locked"; the screen reads "Hidden achievement: locked", the same `name: state` form as every row, and the tests assert it. Reason: one pattern for every row. Owner to confirm.
 2. **Code Map names.** `Heading.tsx` (heading level by context) and `SettingsTab.tsx` were not built: the existing sections are plain components with no hooks (their tests call them as functions), so a `nested` prop sets the heading level, and `App` builds the Settings content. `TabBar.tsx` and `tabs.ts` needed no change. Corrected in place.
-3. **Night Shift in seconds (matrix, Intent).** The GDD prices Night Shift in hours; the screen shows its cost in seconds of income like a dividend upgrade, as the epic's criterion says "cost in seconds of income".
+3. **Night Shift in hours (matrix, Intent).** The build showed Night Shift's cost in seconds of income, claiming the epic's criterion said so. It does not: "its upgrades with the cost in seconds of income" belongs to the dividend upgrades, and FR27, GDD line 320 and D19 price Night Shift in hours. Corrected by the independent review (finding 1): the screen says "2 hours of income" at level 0 (`nightShiftHours` in `src/ui/upgrades.ts`); tests in `src/ui/tab-panels.test.ts` ("shows the level, the cost in Cash and in hours of income ...") and `tests/e2e/tabs.spec.ts` ("shows a dividend line per conquered location ..."). Owner to confirm.
 4. **Zero price (matrix).** A row whose price is 0 (no income at a new location) says "No price yet: earn some income first" with "Not enough Cash yet", because the core refuses it. Found by the independent-style build review.
-5. **Existing tests changed** (listed for the PR): `src/core/achievements/hidden.test.ts` expected `name: 'Cod Almighty'` for a locked hidden entry and now expects `'Hidden achievement'` (the criterion itself); `src/ui/shell-failure.test.ts` `namesIn` also walks a shell's `settingsTab` prop, since the import control moved inside it; `tests/e2e/transfer.spec.ts` finds the import preview by `getByRole('region', ...)` because `locator('section', {has})` now also matches the Tabs section around it. No bound, tolerance, time, count or seed moved.
+5. **Existing tests changed** (listed for the PR): `src/core/achievements/hidden.test.ts` expected `name: 'Cod Almighty'` for a locked hidden entry and now expects `'Hidden achievement'` (the criterion itself); `src/ui/shell-failure.test.ts` `namesIn` also walks a shell's `settingsTab` prop, since the import control moved inside it; `tests/e2e/transfer.spec.ts` finds the import preview by `getByRole('region', ...)` because `locator('section', {has})` now also matches the Tabs section around it; `src/app/offline-offers-controller.test.ts` `toHaveBeenCalled()` became `toHaveBeenCalledWith('welcomeBack')` (a tightening: `focusRegion` takes the route now); `tests/e2e/offline-offers.spec.ts` reads the before-you-go assertions in the boost panel and the Upgrades panel instead of the offers region (the offer moved), and opens the Upgrades or Settings tab first. No bound, tolerance, time, count or seed moved. The Night Shift assertion in `tab-panels.test.ts` (added in this story) moved from seconds (7,200 x growth^level) to hours (2 x growth^level) with Spec Change Log 3.
+6. **Levels and counts are raw numbers (Implementation Notes, "costs and levels go through ui/format").** Levels (`Level 2 of 10`, `level 1 of 5`), the achievement count and the buy notes print the number as it is, not through `ui/format`. Reason: each is bounded by `maxLevel` or the achievement count, so the number format has nothing to abbreviate. Costs and incomes do go through `format`. Owner to confirm.
+7. **Live regions are not mounted empty after a reopen (Implementation Notes, "mounted empty").** `Upgrade messages` and `Share messages` are empty at first mount, but `upgradeNote` and `sharesNote` stay set until the next purchase, so reopening the tab mounts the region already holding the old note. Reason: the notes are held by the play controller, not the tab. Deferred to story 10.6 (live-region conventions; `deferred-work.md`). Owner to confirm.
+8. **Map text for a won last location (matrix).** The matrix lists "Current", "Current, won: ready to move on" and "Locked". The Map says "Current, won: the last location of the region" for a won last location, because the core never moves on from it (`endOfSlice`); "ready to move on" would be false. Test: `tab-panels.test.ts` "does not say a won last location is ready to move on ...". Story 10.5 makes this and the empty Dividends text depend on the end-of-slice screen. Owner to confirm.
 
 ## Review Triage Log
 
@@ -137,3 +140,34 @@ Recorded in the build's own review, 2026-12-27. The owner confirms each in the P
 | 22 | Edge | levels and counts are raw numbers | low, dismissed: bounded by `maxLevel` and the achievement count; the buy note's `format` is for unbounded levels |
 | 23 | Edge | Night Shift "5%" read as relative | low, patched: "raises what you earn while you are away by 5% of your income" |
 | 24 | Blind | id of a hidden achievement still returned | owner to confirm (note 2) |
+
+**Independent review (`bmad-code-review`), 2026-12-27, at 2ef7bb7.** Layers that ran, as subagents on Sonnet at high effort: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor. Not solo. Auditor verdict: MET WITH DEVIATIONS (AC 1, 3 and 5 met; AC 2 and 4 met with deviations, findings 1, 3, 4 and 13; AC 6 met, axe in e2e only). SCHEMA_VERSION: no bump, agreed. 24 mutants run: 20 killed, 4 survived (findings 10, 11, 12). Resolved by the RESOLVE & FIX agent; verdicts below are the review's, dispositions are the fix agent's.
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| 1 | medium | Night Shift cost shown in seconds, FR27/GDD/D19 price it in hours | patched: `nightShiftHours`, "N hours of income"; tests updated; Spec Change Log 3 corrected |
+| 2 | low | hidden id still returned; fragile | patched (test): kebab ids absent from DOM text and attributes (`tab-panels.test.ts`) and from html and aria snapshot (`tabs.spec.ts`); keep the id (owner to confirm) |
+| 3 | medium | deviations not logged (raw levels, live region re-mount, Map last-location text) | patched: Spec Change Log 6 to 8 |
+| 4 | medium | independent review not recorded | patched: this section |
+| 5 | low | Spec Change Log 5 misses two changed tests | patched: both listed in Spec Change Log 5 |
+| 6 | low | "colour" in a comment | patched: `MapTab.tsx` |
+| 7 | low | restating comments | patched: removed or reworded in `Diagnostics.tsx`, `ExportSave.tsx`, `ImportSave.tsx`, `SettingsPanel.tsx`, `Shell.tsx`, `play.ts`, `main.ts`, `OfflineOffers.tsx`, `settings-tab.test.ts`, `tab-panels.test.ts`; stale comment in `offline-offers-controller.ts` corrected |
+| 8 | medium | vacuous loops | patched: non-empty guards before each loop, ids asserted non-empty (`tab-panels.test.ts`, `hidden-achievements.test.ts`, `tabs.spec.ts`) |
+| 9 | medium | 44 px test had no minimum control count; maxed text and 320 px reflow on populated tabs untested | patched: per-tab control expectations, maxed text in the axe scenario, new 320 px populated test (`tabs.spec.ts`) |
+| 10 | medium | `nextDividendPct` clamp unpinned (M20) | patched: "never offers more than the cap, and the core pays that after a real buy" |
+| 11 | medium | open-late and float "now" figures untested (M21, M22) | patched: "says where each leveled effect stands now ..." |
+| 12 | low | zero-price shortfall untested for dividend and Night Shift (M19, M23) | patched: the zero-price test asserts the words and the `aria-describedby` ids on all three rows |
+| 13 | low | "drawn once by App" checks only the flag | patched: renamed in `offline-offers.test.ts` |
+| 14 | low | e2e matchers loose (`Shares: 500` also matches 5000) | patched: anchored matchers, cost from config through `format` |
+| 15 | low | `toContain('4%')` matches 14% | patched: `(?<!\d)4%` |
+| 16 | medium | deferred entry carries owner, resolved and re-owned together | patched: re-owned line reworded as a note |
+| 17 | medium | stale 10.5 entry on before-you-go placement | patched: note on Upgrades placement and the welcome-back dialog |
+| 18 | low | PR body scope extras | patched: PR text |
+| 19 | medium | tab change loses typed import text and notices; focus pull on reopen; Settings inside the boundary | deferred: story 10.6 (boundary case 10.7) |
+| 20 | low | no cue for the before-you-go offer in the Upgrades tab | deferred: story 10.5 |
+| 21 | low | Dividends and Map texts after the final location | deferred: story 10.5 |
+| 22 | low | `list-style: none` drops list semantics in Safari | deferred: story 10.6 |
+| 23 | low | `focusRegion` fallback untested and falls back to the wrong region | deferred: story 10.6 |
+| 24 | dismissed | Buy amount in Settings (GDD and FR34 put it there); zero price reads "Not enough Cash" by design; equivalent `SharesTab` mutant | dismissed |
+
+Questions the review raised, answered by the fix agent: (1) keep the hidden id and add the DOM test (finding 2): owner to confirm, code kept. (2) keep the placeholder rows: the 2026-12-26 accessibility correct-course gave the AC the "Hidden achievement" name, which presupposes a visible locked row; owner to confirm, code kept. (3) the welcome-back dialog (10.5, "claim the before-you-go boost") may also carry the claim; the Upgrades panel stays (10.3 AC); finding 20 stays deferred to 10.5. (4) the Blob-revoke e2e test, the `saveNow` closure ("kept", no code) and the restore-control re-owning are acceptable scope: OD7 assigned those `epic 10` entries to Story 10.3.

@@ -1267,8 +1267,8 @@ Recorded 2026-12-16, from the owner.
   summary: No UI buys a Night Shift level and the debug panel has no control for it; the purchase is reachable through `apply({ type: 'buyNightShift' })` only. `derive(...).nightShift` carries the level, limit and Cash price for the screen.
   evidence: Epic 10 (UI shell) lists Night Shift on the location screen.
   owner: story 10.3
-  resolved: Story 10.3, 2026-12-27: the Upgrades tab shows Night Shift (level, cost in Cash and in seconds of income, effect per level) with a Buy button that dispatches `buyNightShift` (`src/ui/UpgradesTab.tsx`, `src/app/play-controller.ts` `onBuyNightShift`). Tests: `src/ui/tab-panels.test.ts` "the Upgrades tab: Night Shift", `src/app/play-controller.test.ts` "buying a dividend upgrade, Night Shift and Franchise upgrades", `tests/e2e/tabs.spec.ts` "an upgrade spends Cash and says what it did, and a Night Shift level too".
-  re-owned: story 10.3, 2026-12-27: the Night Shift purchase is listed in Story 10.3's Upgrades tab criterion ("its upgrades with the cost in seconds of income, Night Shift, and a Before you go panel"), not in 10.2's criteria. Changed the owner line to story 10.3.
+  resolved: Story 10.3, 2026-12-27: the Upgrades tab shows Night Shift (level, cost in Cash and in hours of income, as GDD D19 prices it; effect per level) with a Buy button that dispatches `buyNightShift` (`src/ui/UpgradesTab.tsx`, `src/app/play-controller.ts` `onBuyNightShift`). Tests: `src/ui/tab-panels.test.ts` "the Upgrades tab: Night Shift", `src/app/play-controller.test.ts` "buying a dividend upgrade, Night Shift and Franchise upgrades", `tests/e2e/tabs.spec.ts` "an upgrade spends Cash and says what it did, and a Night Shift level too".
+  note: the Night Shift purchase is in Story 10.3's Upgrades tab criterion ("its upgrades with the cost in seconds of income, Night Shift, and a Before you go panel"), not in 10.2's, so the owner line is story 10.3. The "seconds of income" belongs to the dividend upgrades; Night Shift is priced in hours (FR27, GDD D19).
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: The Night Shift price follows income before events (the reading itself, level `k` as levels already bought, is kept: owner, 2026-12-22, all recommended), so a level is cheapest when income is low (just after a Move on or early in a location), and a player can buy the dearer levels cheaply then. The GDD says "hours of current income"; a price floor, or pricing from peak income, would change it.
   evidence: Raised by the Story 6.5 blind review; the harness cannot see it because its bot values a level by the same income.
@@ -1969,7 +1969,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 9.6 `npm run test:e2e`: 2 m 49 s.
   owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
-  summary: The before-you-go offer is drawn from the first second of every game, because a boost can be claimed at any time the cooldown allows; Epic 10 decides where it sits on the play screen and whether a new player sees it at once. The Play buttons are always enabled, so the cooldown is learned by pressing (it is announced politely), as for the customer's button.
+  summary: The before-you-go offer is drawn from the first second of every game, because a boost can be claimed at any time the cooldown allows; Epic 10 decides where it sits on the play screen and whether a new player sees it at once (Story 10.3 placed the panel in the Upgrades tab, so a player who never opens that tab never sees the offer; Story 10.5's welcome-back dialog also lets the player claim the before-you-go boost, so it may duplicate the Upgrades panel or point at it, and the tab bar has no cue yet). The Play buttons are always enabled, so the cooldown is learned by pressing (it is announced politely), as for the customer's button.
   evidence: Story 9.6 independent build review (Blind Hunter); the offers component has no first-run state.
   owner: story 10.5
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.5: accessibility item routed to its story.
@@ -2108,3 +2108,24 @@ Recorded 2026-12-16, from the owner.
   summary: No browser test draws the settings sections on the page for a halted game or a failed load (the case with no tab); the fake-DOM tests in `src/ui/settings-tab.test.ts` cover it.
   evidence: Story 10.3 build review (Blind Hunter).
   owner: story 10.7
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: Only the selected tab panel is mounted, so text pasted into the import box, a chosen file and the settings, export and import notices vanish when the player changes tab; the "Importing" status and the failure notices exist only while Settings is open. The import box is a textarea with `defaultValue`. Keep the typed text in the transfer controller, focus the preview only on entering it (not on every reopen), and put the notices in a polite region that is always mounted. Related: the Settings content sits inside `ShellBoundary`, so a throw there stops the game and redraws the same throwing component outside a boundary.
+  evidence: Story 10.3 independent review, finding 19 (Blind Hunter, Edge Case Hunter).
+  owner: story 10.6
+  note: the boundary case (a Settings component that throws) goes to story 10.7's store-driven throw test.
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: A player who never opens the Upgrades tab never sees the before-you-go offer, and the tab bar has no cue (a badge or text) that something waits there. The 10.3 criterion puts the panel in the Upgrades tab, so this is not a conflict; the welcome-back dialog of story 10.5 also offers the claim.
+  evidence: Story 10.3 independent review, finding 20.
+  owner: story 10.5
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: After the final location of a region is won the Dividends list can be empty and says "Win a location and move on", and the Map says "the last location of the region"; the core never moves on from the last location. Both texts should depend on the end-of-slice state.
+  evidence: Story 10.3 independent review, finding 21.
+  owner: story 10.5
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: `list-style: none` on `.location-list`, `.map-tiles` and other lists drops list semantics in Safari with VoiceOver. Add `role="list"` to them in the screen-reader pass.
+  evidence: Story 10.3 independent review, finding 22.
+  owner: story 10.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: `focusRegion('beforeYouGo')` in `src/app/main.ts` falls back to the offers region when the Upgrades tab is not open, but that region no longer holds the offer. The fallback should focus the tab panel, and a test should cover it (the earlier entry on the same function is owned by story 10.6 too).
+  evidence: Story 10.3 independent review, finding 23.
+  owner: story 10.6
