@@ -92,6 +92,17 @@ describe('the mini-game host component (Story 9.3)', () => {
     const tree = render(props())
     expect(text(tree)).toContain('Score: 3')
     expect(text(tree)).toContain('Time left: 12 seconds')
+    // The App's region holds only the announcement: a score that ticks is never written into it.
+    const shell = expand(
+      h(App, {
+        game: undefined,
+        problems: { unexpected: false, saveFailing: false, onDismiss: () => {} },
+        miniGame: props(),
+      }),
+    )
+    const region = all(shell).find((e) => e.props['data-region'] === 'mini-game')!
+    expect(text(region.children)).not.toMatch(/Score|Time left/)
+    expect(text(shell)).toContain('Score: 3')
   })
 })
 
