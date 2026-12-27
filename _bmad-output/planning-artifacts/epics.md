@@ -282,10 +282,10 @@ Collected here so a fresh session can see them. Update the status column as item
 | 7 | Reference phone for the performance check | Story 10.8 | Decided: iPhone SE (3rd generation), Safari. The proxy throttle is calibrated against it at the Phase 1 exit check. Architecture §7.4 and the GDD now name it. | Decided |
 | 9 | `docs/standards/planning.md` requires a PRD with 2 to 4 success metrics | Decided 2026-12-12 (Option B): a thin `prd.md` points at the GDD and holds four headline metrics. The owner sets any calendar date | Decided |
 | 10 | Assumptions D4, D6, D8 to D24. See `decision-log.md` | Owner confirmed all on 2026-12-12 | Decided |
-| 11 | ASVS and WCAG IDs cited in stories are not yet checked against ASVS 5.0.0 and WCAG 2.2 text | Check at Story 10.9 and before each story starts | Open |
+| 11 | ASVS and WCAG IDs cited in stories are not yet checked against ASVS 5.0.0 and WCAG 2.2 text | Check at Story 10.9 and before each story starts | Checked at Story 10.9 (2026-12-27): every cited ID exists and fits its use, no mismatch (`phase-1-exit-report.md` section 5). Owner to close; a story that cites a new ID checks it as it is written |
 | 12 | Not Today, Chippy needs 50 countered events (seed). At the placeholder `EVENT_INTERVAL` (105 s since Story 9.5, D31; 120 s from 2026-12-21, D29) that is about 1.46 h of attended play if every event were countered, more at the two in three the `active` profile counters, and region 1 targets 1 to 3 h, so the auto-counter cannot unlock inside Phase 1 | Owner accepted 2026-12-12: Phase 1 tests it by test setup, and it is revisited at playtest | Decided |
 | 13 | Rival soft-lock: an unbounded exponential rival could never be caught | Decided 2026-12-12 (D23): the rival's curve is bounded by a per-location ceiling, and the `location-attainable` target checks each location | Decided |
-| 14 | Dividend band feasibility: with `DIVIDEND_CAP` 0.15, one conquered location gives at most a 13% dividend share of income | Harness result decides; retune `DIVIDEND_CAP` or `DIVIDEND_STEP` if the band fails | Open, watch |
+| 14 | Dividend band feasibility: with `DIVIDEND_CAP` 0.15, one conquered location gives at most a 13% dividend share of income | Harness result decides; retune `DIVIDEND_CAP` or `DIVIDEND_STEP` if the band fails | Met at the Phase 1 exit (Story 10.9, 2026-12-27): 0.117 to 0.121 on seeds 1 to 5 for `idle`, `active` and `baseline`, band 0.1 to 0.4, no tolerance. Owner to close |
 | 15 | Epic 4 readings: one shared `RIVAL_LIMIT_RATIO`, the retuned rival placeholders, the append-only `conquered` list, no refresh of the final location's record in Phase 1, events not cutting click income, hidden-tab event handling, the Tea Urn reading, the counting rules (D26, D27, D28), CI running `activeHeld`, and the exit-run stall rule | Stories 4.1 to 4.6 | Owner confirmed each recommended answer on 2026-12-18 | Decided |
 | 16 | Placeholder `counterFactor` values (0.25, 0.30, 0.15): an `active` run counters every event it meets, so events may not bite a clicker. Epic 4 agents may not retune them (OD1) | Stories 4.5, 4.6 | Owner decided 2026-12-18: larger factors, with a seconds-to-counter figure in the harness report. Done in the post-epic fixes; values are agent-proposed and the owner confirms them (D28) | Decided |
 
@@ -2311,6 +2311,8 @@ So that I can see where I stand at a glance.
 
 **Also carries (owner-requested 2026-12-23):** the `deferred-work.md` entries with `owner: story 10.1`, cited by summary text (`grep -n 'owner: story 10.1'`): a render error while the runtime and autosave keep running; a boot failure before mount that leaves a blank page; an import into a runtime that has halted; swallowed errors in `prepareImport`, `onFile` and `exportProps.attempt`; and the unchecked `reportError` wiring in `src/app/main.ts`. Source: Epic 7 retro item 64.
 
+**As built (Story 10.1; not an acceptance criterion):** see architecture 7.3 "As built (Story 10.1)" and `spec-10-1-shell-layout-and-store-hook.md`. `SCHEMA_VERSION` stays 4.
+
 ### Story 10.2: Play screen, share bar and rival events
 
 As a player,
@@ -2350,6 +2352,8 @@ So that the core loop is playable.
 **Given** axe runs on this screen
 **When** it finishes
 **Then** it reports no violations
+
+**As built (Story 10.2; not an acceptance criterion):** see architecture 7.3 "As built (Story 10.2)" and `spec-10-2-play-screen-share-bar-and-rival-events.md`. `SCHEMA_VERSION` stays 4.
 
 ### Story 10.3: Tabs for Phase 1 features
 
@@ -2626,3 +2630,5 @@ So that I know whether the loop is fun before Phase 2 starts.
 **Given** the deferred open items (placeholder balance targets, the test phone and Open Items 9 to 14)
 **When** this story is done
 **Then** they are listed for the owner
+
+**As built (Story 10.9; not an acceptance criterion):** the exit report is `_bmad-output/implementation-artifacts/phase-1-exit-report.md` (verdicts with numbers, the ASVS and WCAG check, the owner list, and the playthrough checklist, unticked, OD4). On the shipped config `idle`, `active` and `baseline` pass every target on nominal bounds on seeds 1 to 5 with no `pass (tolerance)`, `move-on-delay` passes and no required stage is `not-yet-available` (`src/sim/phase-1-exit.test.ts`, which reads the CI profile set as a `--phase-exit` run); the events cost is 0.98% on average and 3.37% at worst over seeds 1 to 20 (D33); `mixed` and `longAbsence` are inside their bands. No constant moved and `SCHEMA_VERSION` stays 4. The playthrough, the keyboard-only Sausage Catch run, the Float in the Till revisit and the `mixed` pacing judgement are the owner's.

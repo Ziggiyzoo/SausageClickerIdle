@@ -1196,10 +1196,11 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: At the GDD's "1 minute of previous income per level", one level of Float in the Till lets a player win the next location on arrival (the idle bot's location 4 took 0 s after its Move on). The effect, the rival's step between locations, or Float's cost may need a design decision.
   evidence: The harness shows it for `idle` and `activeHeld` at Float 40 (location 1.3 and 1.4 share one win time); the golden effect is `idle` seed 1 region 1 from 9,283 s to 6,214 s (-33%) with the last location at 0 s, and `activeHeld` from 4,654 s to 4,220 s. The shipped targets still pass because the last stage is the shortest, but a Float bought earlier fails the stall rule, which is why the cost was raised.
-  owner: story 10.9
+  owner: owner decision
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from story 10.8 to story 10.9: renumbered: the former Story 10.8 is now Story 10.9.
   re-owned: owner decision 2026-12-21 (agent/post-epic-5): the Float in the Till design stays open and is not changed in this PR. The owner will decide before Epic 9 whether to bound the gift or reshape it (Epic 5 retro, F9 and action item 4). Superseded by the `decided:` line below (Q7).
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), Q7: keep the design as shipped (Float in the Till stays as built). Re-owned from epic 9 to story 10.8: revisit it in the Story 10.8 playthrough. The bot's valuation of Float is the separate `unassigned` entry below.
+  re-owned: owner decision 2026-12-27 (Story 10.9): folded into the owner's playthrough as checklist item C12 in `_bmad-output/implementation-artifacts/phase-1-exit-report.md`, with the measured effect at the shipped Float 40 (the `idle` bot ends region 1 with one Float level and one Handbook level and `activeHeld` with one Float level, and no stall-ratio, dividend-band or location-attainable target fails on seeds 1 to 5). The design decision (keep as built, Q7) stands; the revisit is the owner's (OD4). No constant moves in this story (OD2).
 - source_spec: same
   summary: The bot never buys Sharper Tongs, so its harness effect (countering time saved) is untested end to end. Value Tongs by the countering time it saves.
   evidence: The policy's payback is cost in Shares over income gained per second, and Tongs adds none. Tongs is tested in core (strength, cost, limit). It concerns countering, so it belongs to the Epic 4 harness work.
@@ -1315,10 +1316,11 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
   summary: `mixed` finishes region 1 in about 2,100 s of play (against about 3,860 s for `active`) because one 8 hour absence credits far more than the play before it (the first, after 20 minutes of play, pays about 84 million Cash and the x2 about 54 million). No target judges it (D22); if the owner reads this as too generous (`longAbsence` shows it too: on return location 1.2 is won at the return instant with zero duration from the credited Cash and x2 alone, which is this generosity, not the departure rule), OFFLINE_RATE, OFFLINE_CAP_HOURS, BEFORE_YOU_GO_* and MINIGAME_REWARD_CAP are the levers.
   evidence: `npm run sim:nightly` seeds 1 to 5.
-  owner: story 10.9
+  owner: owner decision
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from story 10.8 to story 10.9: renumbered: the former Story 10.8 is now Story 10.9.
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T16: accept for Phase 1 (report-only, D22). The owner judges it in the Story 10.8 playthrough; the levers are `OFFLINE_RATE`, `OFFLINE_CAP_HOURS`, `BEFORE_YOU_GO_*` and `MINIGAME_REWARD_CAP`. Keeps the code.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T16: from owner decision to story 10.8, judged in the playthrough.
+  re-owned: owner decision 2026-12-27 (Story 10.9): folded into the owner's playthrough as checklist item C17 in `_bmad-output/implementation-artifacts/phase-1-exit-report.md` (the agent cannot judge pacing, OD4), with the measured figures: `mixed` finishes region 1 in 2,400 s of game time on every seed against `active` 3,697 to 3,802 s (about 35% sooner), and `sim:nightly` passes its band. The judgement and the levers (`OFFLINE_RATE`, `OFFLINE_CAP_HOURS`, `BEFORE_YOU_GO_*`, `MINIGAME_REWARD_CAP`) stay the owner's; no constant moves in this story (OD2).
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
   summary: `sim compare` knows nothing of the `offline` section, so it shows no change in share lost or time to region complete between two nightly reports.
   evidence: Story 6.6 scope: the report and the Markdown only.
@@ -1904,6 +1906,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 9.4 build; epics.md names five parameters as config keys and no more.
   owner: owner decision
   note: Story 9.4 independent review, question 1 (dynamic programming over seeds 1-300 with perfect foresight): one lane per 800 ms reaches the top band (22) on 20% of seeds, 2 lanes 90%, 3 lanes 98%, 4 lanes 99.7%, so a keyboard-only player needs about 2.5-4 presses a second with no misses, or a held arrow slide; a mouse or touch player reaches it easily. Recommended: keep the GDD bands and controls and take it to the Phase 1 playtest.
+  note: Story 10.9 (2026-12-27): folded into the owner's playthrough as checklist item C15 in `_bmad-output/implementation-artifacts/phase-1-exit-report.md` (a keyboard-only run, arrow keys only, with a note on whether the top band is reachable; D37). The judgement is the owner's (OD4); the controls stay unchanged. Stays `owner decision`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
   summary: The "Burnt" word and the cross sit in a 32 px high, one-fifth-wide box with `overflow: hidden`; at 200% text size or with text-spacing overrides (WCAG 1.4.4, 1.4.12) the word or the cross can clip. No test uses a narrow viewport or enlarged text.
   evidence: Story 9.4 build review, Blind Hunter. Normal and 320 px widths fit.
@@ -2080,7 +2083,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
   summary: Nightly regression band design (P5, owner placeholders). (1) The region-time band is on the game clock, since the wall clock is the absences; the proposal says "region-1 completion time" without naming the clock. (2) `mixed` completes region 1 at the second return, 2,400 s game time on all five seeds, so its band (1,800 to 3,000 s) moves by whole sessions of 1,200 s, not smoothly. (3) End income is the last sample, which is after rival events and boosts, so it carries event timing: `longAbsence` seed 1 reads 452,257 per second against 173,992 to 195,026 on seeds 2 to 5, and the bands span 3.3x and 4.3x. A steadier end reading (income before events) would allow tighter bands. (4) A run on any other seed or with `--set` can leave a band by design.
   evidence: `src/sim/nightly-bands.test.ts` ranges; `npm run sim:nightly` on the fix; review findings (Blind Hunter 5 and 6, Edge Case Hunter 7 and 8).
-  owner: story 10.9
+  owner: owner decision
+  re-owned: owner decision 2026-12-27 (Story 10.9): read at the Phase 1 exit. `npm run sim:nightly` passes inside every band (`mixed` 2,400 s on all five seeds against 1,800 to 3,000; `longAbsence` 3,035 to 3,109 s against 2,270 to 3,890; end income `mixed` 698,625 to 1,388,860 against 523,000 to 1,740,000, `longAbsence` 173,992 to 452,257 against 130,000 to 566,000), and readings (1) to (4) still hold as built. Recommended: keep the bands as placeholders for Phase 1 and revisit their design (a steadier end reading) at Phase 2 balance. Accepting keeps the code. Detail in `_bmad-output/implementation-artifacts/phase-1-exit-report.md`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
   summary: At `CUSTOMER_CRITIC_BIG_MULTIPLIER` 3.5 the Food critic's lowest band (`bad`, fraction 0.4) scales to x1.8, under the free x2, so the bigger-reward floor makes it pay exactly the free reward; `ok` pays x2.2, `good` x2.6, `perfect` x3. The offer line reads "up to x3". If a bad score should still beat the free reward, the multiplier must be at least about 4.2 (x4.5 passes the harness with an `active` margin of 11 s over 3,600 s) or the free multiplier falls; that is owner-only (D34) for the free value.
   evidence: `tests/e2e/customers.spec.ts` "a finished Sausage Catch claims the bigger reward" (floor 2 instead of 2.28); fix probes on seeds 1 to 20.
@@ -2317,3 +2321,4 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 10.8 independent review, finding 22 and question 5.
   owner: owner decision
   note: recommended: accept for Phase 1 and cover a late-region save and Move on in the Story 10.9 exit verification or the owner's iPhone SE check. Accepting keeps the code.
+  note: Story 10.9 (2026-12-27): the exit verification cannot measure it (the agent has no phone, and a late-region save plus Move on is a manual run); it is owner checklist item O3 in `_bmad-output/implementation-artifacts/phase-1-exit-report.md`. Stays `owner decision`.
