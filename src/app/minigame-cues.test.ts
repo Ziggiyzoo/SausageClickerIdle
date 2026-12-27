@@ -107,10 +107,62 @@ describe('announcing a game as it plays, at most once a second (Story 10.6, AC 9
     frame(100)
     frame(100)
     lifecycle.hide()
-    expect(said()).toMatch(/Paused/)
     controller.props()!.onResume()
+    frame(1000)
+    // The 3 hits and 1 miss before the pause are not in it: 10 hits and 3 misses are what the second since Resume held.
+    expect(said()).toBe('10 hit, 3 miss')
+  })
+
+  it('says a pause that arrives inside the second after a cue once that second is up, and no sooner', () => {
+    const { controller, frame, lifecycle, said, seq } = setup()
+    controller.open(entry, { seed: 1, rewards: 'none' })
     frame(100)
-    // Only what happened since Resume: nothing was said for the held cues, and no announcement carries their counts.
-    expect(said()).not.toMatch(/^[3-9] hit/)
+    const first = seq()
+    lifecycle.hide()
+    expect(seq()).toBe(first)
+    expect(said()).toBe('1 hit, 0 miss')
+    frame(950)
+    expect(said()).toBe('1 hit, 0 miss')
+    frame(50)
+    expect(said()).toMatch(/^Paused/)
+    expect(seq()).toBe(first + 1)
+  })
+
+  it('never makes two announcements within a second, the finish included', () => {
+    const { controller, frame, seq, said } = setup()
+    controller.open(entry, { seed: 1, rewards: 'none' })
+    const seqs: number[] = []
+    // To the end of the game and two seconds beyond, in frames of 50 ms.
+    for (let t = 0; t < 32_000; t += 50) {
+      frame(50)
+      seqs.push(seq())
+    }
+    for (let from = 0; from + 19 < seqs.length; from++) expect(seqs[from + 19]! - seqs[from]!).toBeLessThanOrEqual(1)
+    expect(said()).toBe('Finished. Your score is 300.')
+  })
+
+  it('holds what it cannot place in time when the clock gives a reading that is not a number', () => {
+    let now = 0
+    const frames = createManualFrameScheduler()
+    const controller = createMiniGameController({
+      frames,
+      clock: { monotonicNow: () => now },
+      lifecycle: createFakeLifecycle({ hidden: false }),
+      onBlur: () => () => undefined,
+      timeScale: () => 1,
+      characterKeys: () => true,
+      redraw: vi.fn(),
+      focus: vi.fn(),
+    })
+    controller.open(entry, { seed: 1, rewards: 'none' })
+    now = 100
+    frames.tick(now)
+    expect(controller.props()!.announcement).toBe('1 hit, 0 miss')
+    now = Number.NaN
+    frames.tick(now)
+    now = 200
+    frames.tick(now)
+    // Two announcements 100 ms apart would break the rule; the bad reading must not have opened the gate.
+    expect(controller.props()!.announcement).toBe('1 hit, 0 miss')
   })
 })

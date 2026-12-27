@@ -43,9 +43,11 @@ type Open = {
   readonly session: Session<unknown>
   readonly options: OpenOptions
   readonly said: ReturnType<typeof createChannel>
-  // `lastCueAt` is null before the first announcement.
+  // Cues not yet spoken, and a pause or finish message the gate held back. `lastSaidAt` is null until the first announcement
+  // made while the game runs: the opening one does not start the window, so a game that ends at once is not delayed.
   pending: string[]
-  lastCueAt: number | null
+  held: string | null
+  lastSaidAt: number | null
   claimed: boolean
 }
 
@@ -79,12 +81,37 @@ export const createMiniGameController = ({
     handle = frames.request(() => {
       handle = null
       guardedPump()
-      if (current?.session.status() === 'playing') schedule()
+      // A held message needs a frame to be said once its second is up, even when the game has stopped.
+      if (current !== null && (current.session.status() === 'playing' || current.held !== null)) schedule()
     })
   }
-  const finished = (open: Open) => {
-    open.said.say(`Finished. Your score is ${open.session.result()!.score}.`)
+  // Every announcement of a running game goes through these, so no two are within CUE_SPACING_MS. A non-finite or backwards
+  // clock reading keeps the gate shut rather than opening it.
+  const gateOpen = (open: Open, now: number) =>
+    open.lastSaidAt === null || (Number.isFinite(now) && now - open.lastSaidAt >= CUE_SPACING_MS)
+  const speak = (open: Open, text: string, now: number) => {
+    open.said.say(text)
+    open.held = null
+    open.lastSaidAt = now
+  }
+  // A pause or finish replaces the cues waiting behind it; if the gate is shut it is held, not dropped.
+  const announceState = (open: Open, text: string, now: number) => {
+    open.pending = []
+    if (gateOpen(open, now)) speak(open, text, now)
+    else open.held = text
+  }
+  const flush = (open: Open, now: number) => {
+    if (!gateOpen(open, now)) return
+    if (open.held !== null) speak(open, open.held, now)
+    else if (open.pending.length > 0) {
+      speak(open, open.game.cues!.say(open.pending), now)
+      open.pending = []
+    }
+  }
+  const finished = (open: Open, now: number) => {
+    announceState(open, `Finished. Your score is ${open.session.result()!.score}.`, now)
     stopFrames()
+    if (open.held !== null) schedule()
     redraw()
     focus('result')
   }
@@ -92,22 +119,19 @@ export const createMiniGameController = ({
     const cues = open.game.cues
     if (cues === undefined) return
     open.pending.push(...cues.diff(before, open.session.gameState()))
-    if (open.pending.length === 0) return
-    if (open.lastCueAt !== null && now - open.lastCueAt < CUE_SPACING_MS) return
-    open.said.say(cues.say(open.pending))
-    open.pending = []
-    open.lastCueAt = now
+    flush(open, now)
   }
   const pump = () => {
-    if (current === null || current.session.status() !== 'playing') return
+    if (current === null) return
+    if (current.session.status() !== 'playing') return flush(current, clock.monotonicNow())
     const now = clock.monotonicNow()
     // The port promises a clock that never goes backwards; a reading that breaks it counts as no time, not a throw in the host.
     const gap = now - last
     const before = current.session.gameState()
     current.session.advance(Number.isFinite(gap) ? Math.max(0, gap) : 0, queue.drain())
     last = now
+    if (current.session.status() === 'finished') return finished(current, now)
     announce(current, before, now)
-    if (current.session.status() === 'finished') return finished(current)
     redraw()
   }
   // A game that throws would leave a session that looks alive and never moves, so it is closed before the error goes on.
@@ -127,9 +151,9 @@ export const createMiniGameController = ({
     stopFrames()
     queue.clear()
     current.session.pause()
-    // What happened before the pause would be spoken after Resume as if it had just happened.
-    current.pending = []
-    current.said.say(PAUSED)
+    // Announcing the pause drops the cues before it, which would otherwise be spoken after Resume as if just happened.
+    announceState(current, PAUSED, clock.monotonicNow())
+    if (current.held !== null) schedule()
     redraw()
     // A blur sends no visibility event, and the play area has just left the page, so focus would fall to the body.
     focus('resume')
@@ -138,7 +162,9 @@ export const createMiniGameController = ({
     if (current === null || current.session.status() !== 'paused') return
     current.session.resume()
     current.said.clear()
+    current.held = null
     last = clock.monotonicNow()
+    stopFrames()
     schedule()
     redraw()
     focus('playArea')
@@ -190,17 +216,18 @@ export const createMiniGameController = ({
         options,
         said: createChannel(),
         pending: [],
-        lastCueAt: null,
+        held: null,
+        lastSaidAt: null,
         claimed: false,
       }
       current.said.say(`${entry.name} started.`)
       queue.clear()
       last = clock.monotonicNow()
       // A game can be finished the moment it starts, and a page opened in the background starts paused.
-      if (session.status() === 'finished') finished(current)
+      if (session.status() === 'finished') finished(current, clock.monotonicNow())
       else if (lifecycle.isHidden()) {
         session.pause()
-        current.said.say(PAUSED)
+        announceState(current, PAUSED, clock.monotonicNow())
         redraw()
         focus('resume')
       } else {
