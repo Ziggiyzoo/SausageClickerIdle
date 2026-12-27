@@ -17,6 +17,8 @@ import type { ProblemsProps } from './Problems.tsx'
 import { RestoredNotice } from './RestoredNotice.tsx'
 import type { RestoredNoticeProps } from './RestoredNotice.tsx'
 import { Shell } from './Shell.tsx'
+import { ShellBoundary } from './ShellBoundary.tsx'
+import type { PlayProps } from './play.ts'
 import { SettingsPanel } from './SettingsPanel.tsx'
 import type { SettingsPanelProps } from './SettingsPanel.tsx'
 import { GameContext } from './useGame.ts'
@@ -46,6 +48,9 @@ export type AppProps = {
   // Story 10.1: the running game the shell reads (UX-DR1), and the screen for a boot that failed.
   readonly game?: GameView
   readonly bootFailed?: BootFailedProps
+  // Story 10.2: what the play screen says and does, and where an error thrown while the shell redraws goes.
+  readonly play?: PlayProps
+  readonly onShellError?: (error: unknown) => void
 }
 
 export function App({
@@ -61,7 +66,12 @@ export function App({
   miniGame,
   game,
   bootFailed,
+  play,
+  onShellError,
 }: AppProps = {}) {
+  // A halted game has nothing to play: its controls would dispatch to a runtime that is gone, so they are not drawn (Story 10.2).
+  const stopped = problems?.stopped === true
+  const running = bootFailed === undefined && !stopped
   return (
     <main class={reducedMotion === true ? 'reduced-motion' : undefined}>
       <h1>Sausage Clicker Idle</h1>
@@ -69,16 +79,18 @@ export function App({
       {bootFailed === undefined ? null : <BootFailed {...bootFailed} />}
       {failure !== undefined ? (
         <LoadFailed {...failure} />
-      ) : game !== undefined && bootFailed === undefined ? (
+      ) : game !== undefined && running ? (
         <GameContext.Provider value={game}>
-          <Shell />
+          <ShellBoundary onError={onShellError ?? (() => {})}>
+            <Shell play={play} customer={customer} />
+          </ShellBoundary>
         </GameContext.Provider>
-      ) : bootFailed === undefined ? (
+      ) : bootFailed === undefined && !stopped ? (
         <p>The shop is being built.</p>
       ) : null}
-      {customer === undefined || bootFailed !== undefined ? null : <Customer {...customer} />}
-      {offlineOffers === undefined || bootFailed !== undefined ? null : <OfflineOffers {...offlineOffers} />}
-      {miniGame === undefined || bootFailed !== undefined ? null : (
+      {customer === undefined || game !== undefined || !running ? null : <Customer {...customer} />}
+      {offlineOffers === undefined || !running ? null : <OfflineOffers {...offlineOffers} />}
+      {miniGame === undefined || !running ? null : (
         <MiniGameHost {...miniGame} reducedMotion={reducedMotion === true} />
       )}
       {problems === undefined || bootFailed !== undefined ? null : <Problems {...problems} />}
@@ -86,7 +98,7 @@ export function App({
       {transfer === undefined ? null : (
         <>
           <ExportSave {...transfer} />
-          <ImportSave {...transfer} view={transfer.importView} />
+          {stopped ? null : <ImportSave {...transfer} view={transfer.importView} />}
         </>
       )}
       {diagnostics === undefined ? null : <Diagnostics {...diagnostics} />}

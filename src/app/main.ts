@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 import { GRILL_MASTER_ID, createCore } from '../core/index.ts'
-import { toNumber } from '../core/big/index.ts'
+import { fromNumber, mul, toNumber } from '../core/big/index.ts'
 import { config } from '../data/index.ts'
 import { createGames, createRegistry } from '../minigames/registry.ts'
 import { SAUSAGE_CATCH_ID } from '../minigames/sausage-catch/game.ts'
@@ -8,6 +8,7 @@ import { createWebPlatform } from '../platform/index.ts'
 import '../ui/app.css'
 import { bootGame } from './boot.ts'
 import type { BootReady } from './boot.ts'
+import { buyAction, effectiveBuyAmount } from './buy-amount.ts'
 import { createCustomerController } from './customer-controller.ts'
 import { createOfflineOffersController, offerFigures } from './offline-offers-controller.ts'
 import { createBareDiagnostics, createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
@@ -15,13 +16,15 @@ import { format } from '../ui/format/index.ts'
 import type { NumberFormat } from '../ui/format/index.ts'
 import { createMiniGameController } from './minigame-controller.ts'
 import type { FocusTarget } from './minigame-controller.ts'
-import { mountOrStop, routeFailures } from './game-failure.ts'
+import { mountOrStop, routeFailures, routeShellError } from './game-failure.ts'
+import { createPlayController } from './play-controller.ts'
 import { createProblems } from './problems.ts'
 import { createRenderGuard } from './render-guard.ts'
 import { createReportError } from './report-error.ts'
 import { createShowBootFailure } from './show-boot-failure.ts'
 import { createSettingsController } from './settings-controller.ts'
 import { bulkBuyUnlocked, createSettingsStore, readSettings } from './settings.ts'
+import type { BuyAmount } from './settings.ts'
 import { createShowFailure } from './show-failure.ts'
 import { commitToGame, createExport, prepareImport } from './transfer.ts'
 import { createTransferController } from './transfer-controller.ts'
@@ -32,6 +35,9 @@ const root = document.getElementById('app')
 if (!root) throw new Error('index.html has no #app element')
 const mountPoint = root
 
+// The imported game is stored; a reload boots it through the ordinary load path (offline settling, welcome back, debug
+// panel), which a second boot in this page would have to repeat. The stopped message offers it too.
+const reload = () => window.location.reload()
 // Whichever screen is showing sets this, so the shell's own state (settings, problems, the motion preference) can redraw it.
 let redraw: () => void = () => {}
 const problems = createProblems({ redraw: () => redraw() })
@@ -55,6 +61,9 @@ let offlineOffers: ReturnType<typeof createOfflineOffersController> | undefined
 let numberFormat: () => NumberFormat = () => 'named'
 let miniGame: ReturnType<typeof createMiniGameController> | undefined
 let characterKeys = () => true
+// The play screen's messages and handlers (Story 10.2), once a game runs, and the stored amount a Buy press buys.
+let play: ReturnType<typeof createPlayController> | undefined
+let buyAmountSetting = (): BuyAmount => 1
 
 // Set when the first screen is drawn. Until then an error leaves a blank page, so it is shown as a boot failure instead.
 let drawn = false
@@ -77,8 +86,13 @@ const guard = createRenderGuard({
     return props === null || props === undefined ? {} : { miniGame: props }
   },
   gameProps: () => (gameView === undefined ? {} : { game: gameView }),
+  playProps: () => (play === undefined ? {} : { play: play.props() }),
+  onShellError: (error) => onShellError(error),
+  reload,
   onBroken: () => stopGame(),
 })
+// An error the shell's boundary catches while the screen redraws from the store (Story 10.2): stop the game, then say so.
+const onShellError = routeShellError({ stop: () => stopGame(), problems })
 const show: typeof guard = (build) => {
   drawn = true
   guard(build)
@@ -91,9 +105,6 @@ else if (typeof motionQuery?.addListener === 'function') motionQuery.addListener
 // An error with no screen yet would otherwise leave a blank page (Epic 1 retro, Story 7.6).
 // `async` so that a missing clipboard (an insecure page) rejects instead of throwing out of the button's handler.
 const copy = async (text: string) => navigator.clipboard.writeText(text)
-// The imported game is stored; a reload boots it through the ordinary load path (offline settling, welcome back, debug
-// panel), which a second boot in this page would have to repeat.
-const reload = () => window.location.reload()
 // No game exists on the failure screens, so their Copy diagnostics holds no save.
 const bareDiagnostics = createDiagnosticsController({
   diagnostics: createBareDiagnostics({
@@ -177,6 +188,12 @@ function mount(game: BootReady) {
           attention: state.attention,
           debugUsed: state.debugUsed,
           grillMaster: state.grillMaster,
+          clicks: state.clicks,
+          location: state.location,
+          win: state.win !== null,
+          activeEvent:
+            state.activeEvent === null ? null : { id: state.activeEvent.id, endsAt: state.activeEvent.endsAt },
+          nextEventAt: state.boundaries.find((b) => b.kind === 'eventStart')?.at ?? null,
           cash: toNumber(state.cash),
           customer:
             state.customer === null
@@ -232,9 +249,24 @@ function mount(game: BootReady) {
       bigCriticSeconds: bestCritic.seconds,
       bigBulkBestSeconds: core.customerReward('bulk-order', SAUSAGE_CATCH_ID, topScore).seconds,
     },
+    // A Bulk order pays its seconds of income as Cash, from the income at the serve; the announcement says how much.
+    cashFor: (seconds) =>
+      `£${format(mul(runtime.getSnapshot().derived.incomePerSecond, fromNumber(seconds)), { numberFormat: numberFormat() })}`,
     miniGame,
     game: miniGames.get(SAUSAGE_CATCH_ID)!,
     reward: (type, gameId, score) => core.customerReward(type, gameId, score),
+  })
+
+  // The click, the buys, Move on and what the screen says about events and boosts (Story 10.2).
+  play?.dispose()
+  play = createPlayController({
+    store: runtime,
+    dispatch: (action) => runtime.dispatch(action),
+    buyAction: (item) => buyAction(item, { buyAmount: buyAmountSetting() }, bulkBuy()),
+    config,
+    format: (value) => format(value, { numberFormat: numberFormat() }),
+    redraw: () => redraw(),
+    focusStatus: () => document.querySelector<HTMLElement>('section[aria-label="Location status"]')?.focus(),
   })
 
   // The welcome-back and before-you-go offers play the same game as a customer's bigger reward. Their wording quotes the
@@ -265,7 +297,13 @@ function mount(game: BootReady) {
   })
 
   // The shell reads the game through this (Story 10.1); `format` follows the player's number format as it changes.
-  gameView = { store: runtime, core, config, format: (value) => format(value, { numberFormat: numberFormat() }) }
+  gameView = {
+    store: runtime,
+    core,
+    config,
+    format: (value) => format(value, { numberFormat: numberFormat() }),
+    buyAmount: () => effectiveBuyAmount({ buyAmount: buyAmountSetting() }, bulkBuy()),
+  }
   // A core failure halts the runtime: the player is told the game has stopped, and no autosave runs. A draw that fails stops
   // both, so the state that broke the render is not saved over the last good game.
   stopGame = routeFailures({ runtime, autosave, problems })
@@ -400,6 +438,7 @@ readSettings(platform.storage)
       reportError,
     })
     reducedSetting = () => store.get().reducedMotion
+    buyAmountSetting = () => store.get().buyAmount
     numberFormat = () => store.get().numberFormat
     timeScale = () => store.timeScale()
     characterKeys = () => store.get().keyboardShortcuts

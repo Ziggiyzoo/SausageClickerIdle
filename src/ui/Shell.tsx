@@ -1,6 +1,15 @@
 import { slotsFilledIn } from '../data/artSlots.ts'
 import { ArtCard } from './ArtCard.tsx'
+import { BoostPanel } from './BoostPanel.tsx'
+import { ClickArea } from './ClickArea.tsx'
+import { Customer } from './Customer.tsx'
+import type { CustomerProps } from './Customer.tsx'
+import { EventPanel } from './EventPanel.tsx'
 import { ItemList } from './ItemList.tsx'
+import { LocationStatus } from './LocationStatus.tsx'
+import { NO_PLAY } from './play.ts'
+import type { PlayProps } from './play.ts'
+import { PlayStatus } from './PlayStatus.tsx'
 import { ShareBar } from './ShareBar.tsx'
 import { Stage } from './Stage.tsx'
 import { TabBar } from './TabBar.tsx'
@@ -26,13 +35,26 @@ const PANELS = {
   settings: <p>The settings, saving and diagnostics are further down this page for now.</p>,
 }
 
-export function Shell() {
+export type ShellProps = {
+  readonly play?: PlayProps
+  // Story 9.1's component, drawn on the play screen between the stand and the equipment (Story 10.2).
+  readonly customer?: CustomerProps
+}
+
+// The play screen (UX-DR1): the share bar across the top, the stand facing the rival, the click, the customer and the item list.
+export function Shell({ play = NO_PLAY, customer }: ShellProps) {
   return (
-    <>
+    <div class="play-screen">
       <ShareBar />
+      <PlayStatus />
+      <EventPanel note={play.eventNote} />
       <Stage />
-      <ItemList />
+      <ClickArea play={play} />
+      <BoostPanel note={play.boostNote} />
+      {customer === undefined ? null : <Customer {...customer} />}
+      <LocationStatus play={play} />
+      <ItemList play={play} />
       <TabBar panels={PANELS} />
-    </>
+    </div>
   )
 }

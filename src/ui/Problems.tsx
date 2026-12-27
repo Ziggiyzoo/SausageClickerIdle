@@ -9,22 +9,39 @@ export type ProblemsProps = {
   readonly reportHasSave?: boolean
   // The runtime halted after a core failure (Story 10.1). It cannot be dismissed: nothing runs until the page is reloaded.
   readonly stopped?: boolean
+  // Reloads the page. Shown beside the stopped message, which says to reload: the game is stopped, so it is the way out.
+  readonly onReload?: () => void
 }
 
 const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
 
 // Plain words only: no error text and no stack reach the screen (owner decision OD3e, ASVS 16.5.1). The text of the error
 // is in the diagnostics. Each message says what is wrong and what to do (WCAG 3.3.1, 3.3.3) and is an alert (WCAG 4.1.3).
-export function Problems({ unexpected, saveFailing, onDismiss, canReport, reportHasSave, stopped }: ProblemsProps) {
+export function Problems({
+  unexpected,
+  saveFailing,
+  onDismiss,
+  canReport,
+  reportHasSave,
+  stopped,
+  onReload,
+}: ProblemsProps) {
   return (
     <>
       {stopped === true ? (
-        <div role="alert">
-          <p>
-            The game has stopped because of an error, and it will not save again. Reload the page to start again.
-            {canReport === false ? '' : ' To report it, press Copy diagnostics below.'}
-          </p>
-        </div>
+        <>
+          <div role="alert">
+            <p>
+              The game has stopped because of an error, and it will not save again. Reload the page to start again.
+              {canReport === false ? '' : ' To report it, press Copy diagnostics below.'}
+            </p>
+          </div>
+          {onReload === undefined ? null : (
+            <button type="button" onClick={onReload} style={buttonStyle}>
+              Reload
+            </button>
+          )}
+        </>
       ) : null}
       {saveFailing ? (
         <div role="alert">

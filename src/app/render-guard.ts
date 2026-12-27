@@ -15,6 +15,12 @@ export type RenderGuardDeps = {
   readonly miniGameProps?: () => Pick<AppProps, 'miniGame'>
   // Empty until a game runs (Story 10.1).
   readonly gameProps?: () => Pick<AppProps, 'game'>
+  // Empty until a game runs (Story 10.2): what the play screen says and does.
+  readonly playProps?: () => Pick<AppProps, 'play'>
+  // Where an error caught by the shell's boundary goes (Story 10.2).
+  readonly onShellError?: (error: unknown) => void
+  // Reloads the page, for the stopped message's button (Story 10.2).
+  readonly reload?: () => void
   // Told once, with the error, when a draw fails (Story 10.1): the caller stops what would keep saving over the last good game.
   readonly onBroken?: (error: unknown) => void
 }
@@ -30,6 +36,9 @@ export const createRenderGuard = ({
   offlineOffersProps = () => ({}),
   miniGameProps = () => ({}),
   gameProps = () => ({}),
+  playProps = () => ({}),
+  onShellError,
+  reload,
   onBroken,
 }: RenderGuardDeps) => {
   let drawing = false
@@ -48,12 +57,15 @@ export const createRenderGuard = ({
             ...problems.props(),
             canReport: props.diagnostics !== undefined,
             reportHasSave: props.diagnostics?.includesSave !== false,
+            ...(reload === undefined ? {} : { onReload: reload }),
           },
           ...settingsProps(),
           ...customerProps(),
           ...offlineOffersProps(),
           ...miniGameProps(),
           ...gameProps(),
+          ...playProps(),
+          ...(onShellError === undefined ? {} : { onShellError }),
         }),
         mountPoint,
       )

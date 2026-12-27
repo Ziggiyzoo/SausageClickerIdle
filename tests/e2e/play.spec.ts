@@ -44,7 +44,7 @@ const EVENT_NAMES = /Fish Friday rush|Free mushy peas promotion|Rain shower/
 
 // Some income first, so a counter has a goal, then skip to a second past the next event's start.
 const startEvent = async (page: Page) => {
-  await open(page)
+  if ((await page.getByRole('button', { name: 'Click Grill Master' }).count()) === 0) await open(page)
   await setLevel(page, 'Bun Tray', 10)
   await expect.poll(async () => (await probe(page)).nextEventAt, POLL).not.toBeNull()
   const { time, nextEventAt } = await probe(page)
@@ -79,10 +79,11 @@ test.describe('Grill Master and buying (AC 2)', () => {
   }) => {
     await open(page)
     const note = page.getByRole('region', { name: 'Play messages' })
-    const buy = page.getByRole('button', { name: /^Buy Bun Tray/ })
+    // The game starts with 10 Cash: a Bun Tray is within reach, a Condiment Station is not.
     await expect(page.getByText('Not enough Cash yet').first()).toBeVisible()
-    await buy.click()
-    await expect(live(note)).toHaveText('Not enough Cash to buy Bun Tray.')
+    await page.getByRole('button', { name: /^Buy Condiment Station/ }).click()
+    await expect(live(note)).toHaveText('Not enough Cash to buy Condiment Station.')
+    const buy = page.getByRole('button', { name: /^Buy Bun Tray/ })
     await page.getByLabel('Amount').fill('1e6')
     await page.getByRole('button', { name: 'Grant', exact: true }).click()
     await expect(page.getByRole('status')).toHaveText('Granted 1e6 Cash.')
@@ -113,9 +114,17 @@ test.describe('a rival event (AC 4)', () => {
   })
 
   test('a click moves the counter, and a countered event is announced as countered', async ({ page }) => {
+    await open(page)
+    // A click worth a few percent of the goal, so the counter moves in steps and a handful of clicks finish it.
+    await setLevel(page, 'Grill Master', 20)
     const event = await startEvent(page)
     const click = page.getByRole('button', { name: 'Click Grill Master' })
-    // The counter fills from counted clicks: keep clicking, a few at a time so the cap lets them count, until it is done.
+    await expect(event).toContainText('Counter: 0%')
+    await click.click()
+    await expect(event).not.toContainText('Counter: 0%')
+    const bar = event.getByRole('progressbar', { name: 'Counter progress' })
+    expect(Number(await bar.getAttribute('value'))).toBeGreaterThan(0)
+    // Keep clicking, a few at a time so the cap lets them count, until the counter is full.
     await expect
       .poll(
         async () => {
@@ -178,7 +187,11 @@ test.describe('customers and the boost (AC 5, 6)', () => {
       const customer = at('section[aria-label="Customer"]')!
       const items = at('.items')!
       const before = (a: Element, b: Element) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)
-      return { standFirst: before(stand, customer), itemsLast: before(customer, items), inPlay: !!customer.closest('.play-screen') }
+      return {
+        standFirst: before(stand, customer),
+        itemsLast: before(customer, items),
+        inPlay: !!customer.closest('.play-screen'),
+      }
     })
     expect(order).toEqual({ standFirst: true, itemsLast: true, inPlay: true })
   })
@@ -189,8 +202,7 @@ test.describe('customers and the boost (AC 5, 6)', () => {
     await open(page)
     await setLevel(page, 'Bun Tray', 10)
     const region = await visitUntil(page, 'Food critic')
-    await region.getByRole('button', { name: 'Food critic' }).focus()
-    await page.keyboard.press('Tab')
+    await region.getByRole('button', { name: 'Food critic', exact: true }).click()
     await region.getByRole('button', { name: 'Take the free reward' }).click()
     const boost = page.getByRole('region', { name: 'Food critic boost' })
     await expect(boost).toContainText(/Food critic boost: income x2, \d+ seconds left/)
@@ -209,25 +221,51 @@ test.describe('customers and the boost (AC 5, 6)', () => {
     await setLevel(page, 'Bun Tray', 10)
     const region = await visitUntil(page, 'Bulk order')
     const before = await probe(page)
-    await region.getByRole('button', { name: 'Bulk order' }).focus()
-    await page.keyboard.press('Tab')
+    await region.getByRole('button', { name: 'Bulk order', exact: true }).click()
     await region.getByRole('button', { name: 'Take the free reward' }).click()
-    await expect(live(region)).toHaveText(/^Bulk order served: £[\d.,]+[A-Za-z ]* Cash added, worth 60 seconds of your income\.$/)
+    await expect(live(region)).toHaveText(
+      /^Bulk order served: £[\d.,]+[A-Za-z ]* Cash added, worth 60 seconds of your income\.$/,
+    )
     expect((await probe(page)).cash).toBeGreaterThan(before.cash)
   })
 })
 
 test.describe('accessibility (axe; WCAG 1.4.1, 1.4.3, 1.4.6, 4.1.3)', () => {
-  test('axe reports no violations on the play screen with an event and a customer showing', async ({ page }) => {
-    await startEvent(page)
-    const { time, nextCustomerAt } = await probe(page)
-    if (nextCustomerAt !== null) await skip(page, Math.max(1, Math.ceil(nextCustomerAt - time) + 1))
-    const results = await new AxeBuilder({ page })
-      .include('.play-screen')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      // 1.4.6: the adopted AAA contrast criterion.
-      .withRules(['color-contrast-enhanced'])
-      .analyze()
-    expect(results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+  // The play screen only: the Epic 7 sections below it move into tabs in Story 10.3, and Story 10.7 covers every tab and the
+  // debug panel. 1.4.6 is the adopted AAA contrast criterion, so its enhanced rule runs with the A and AA tags.
+  const axe = async (page: Page) => {
+    const scan = () => new AxeBuilder({ page }).include('.play-screen')
+    // `withRules` replaces the tag selection, so the enhanced contrast rule is a second scan.
+    const tagged = await scan().withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+    const enhanced = await scan().withRules(['color-contrast-enhanced']).analyze()
+    // Rules ran: a scan that checked nothing would also report no violations.
+    expect(tagged.passes.length).toBeGreaterThan(10)
+    expect(enhanced.passes.length + enhanced.violations.length).toBeGreaterThan(0)
+    return [...tagged.violations, ...enhanced.violations].map(
+      (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+    )
+  }
+
+  test('axe reports no violations on the play screen at rest', async ({ page }) => {
+    await open(page)
+    expect(await axe(page)).toEqual([])
+  })
+
+  test('axe reports no violations with a rival event showing', async ({ page }) => {
+    const event = await startEvent(page)
+    await expect(event.getByRole('progressbar', { name: 'Counter progress' })).toBeVisible()
+    expect(await axe(page)).toEqual([])
+  })
+
+  test('axe reports no violations with a customer, its offer and a boost showing', async ({ page }) => {
+    await open(page)
+    await setLevel(page, 'Bun Tray', 10)
+    const region = await visitUntil(page, 'Food critic')
+    await region.getByRole('button', { name: 'Food critic', exact: true }).click()
+    await expect(region.getByRole('button', { name: 'Take the free reward' })).toBeVisible()
+    expect(await axe(page)).toEqual([])
+    await region.getByRole('button', { name: 'Take the free reward' }).click()
+    await expect(page.getByRole('region', { name: 'Food critic boost' })).toContainText('income x2')
+    expect(await axe(page)).toEqual([])
   })
 })

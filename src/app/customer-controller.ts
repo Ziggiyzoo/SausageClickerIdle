@@ -21,6 +21,9 @@ export type CustomerControllerDeps = {
     readonly bigCriticSeconds: number
     readonly bigBulkBestSeconds: number
   }
+  // The Cash a Bulk order pays for that many seconds of income, as the shell prints it (Story 10.2: the announcement says what
+  // was paid, not only the seconds). Read when the reward is announced, from the state the serve left.
+  readonly cashFor: (seconds: number) => string
   // The bigger reward is played in the mini-game host, in claim mode, for this game.
   readonly miniGame: Pick<MiniGameController, 'isOpen' | 'open' | 'close' | 'onOpenChange'>
   readonly game: RegistryEntry
@@ -41,6 +44,7 @@ export const createCustomerController = ({
   redraw,
   focusRegion,
   rewards,
+  cashFor,
   miniGame,
   game,
   reward,
@@ -50,8 +54,9 @@ export const createCustomerController = ({
   let open = false
   // What taking the reward says, kept only while its dispatch runs: the store subscriber reads it, so a serve is announced
   // as the reward and not as the customer leaving. It counts only if `customersServed` rose, because the runtime steps the
-  // game before the action and the customer may have expired by then, in which case nothing was paid.
-  let taken: { readonly text: string; readonly servedBefore: number } | null = null
+  // game before the action and the customer may have expired by then, in which case nothing was paid. The text is built when
+  // it is announced, so the Cash figure comes from the state the serve left.
+  let taken: { readonly text: () => string; readonly servedBefore: number } | null = null
 
   // Why a claim was refused, kept until the host closes after it, so closing does not replace the explanation.
   let refusal: string | null = null
@@ -66,7 +71,7 @@ export const createCustomerController = ({
       }
       return
     }
-    const paid = taken !== null && customersServed > taken.servedBefore ? taken.text : null
+    const paid = taken !== null && customersServed > taken.servedBefore ? taken.text() : null
     const wasHere = shown
     announcement = now === null ? (paid ?? left(wasHere?.type ?? '')) : arrived(now.type)
     shown = now
@@ -112,7 +117,8 @@ export const createCustomerController = ({
     const before = store.getSnapshot().state
     const paid = reward(type, claimed.gameId, claimed.score)
     taken = {
-      text: `${nameOf(type)} served with Sausage Catch (${paid.band}, score ${claimed.score}): ${bigServed(type, paid)}`,
+      text: () =>
+        `${nameOf(type)} served with Sausage Catch (${paid.band}, score ${claimed.score}): ${bigServed(type, paid, cashFor)}`,
       servedBefore: before.customersServed,
     }
     try {
@@ -150,7 +156,8 @@ export const createCustomerController = ({
       bigOffer: shown === null ? '' : bigOfferOf(shown.type, rewards),
       onTake: () => {
         if (shown === null) return
-        taken = { text: served(shown.type, rewards), servedBefore: store.getSnapshot().state.customersServed }
+        const type = shown.type
+        taken = { text: () => served(type, rewards, cashFor), servedBefore: store.getSnapshot().state.customersServed }
         try {
           dispatch({ type: 'serveCustomer' })
         } finally {
@@ -233,17 +240,21 @@ function bigOfferOf(type: string, r: Rewards): string {
       throw new Error(`no bigger offer wording for customer type "${type}"`)
   }
 }
-function bigServed(type: CustomerType, paid: { multiplier: number | null; seconds: number }): string {
+function bigServed(
+  type: CustomerType,
+  paid: { multiplier: number | null; seconds: number },
+  cashFor: (seconds: number) => string,
+): string {
   return type === 'food-critic'
     ? `income x${shownNumber(paid.multiplier ?? 1)} for ${paid.seconds} seconds.`
-    : `Cash worth ${shownNumber(paid.seconds)} seconds of your income added.`
+    : `${cashFor(paid.seconds)} Cash added, worth ${shownNumber(paid.seconds)} seconds of your income.`
 }
-function served(type: string, r: Rewards): string {
+function served(type: string, r: Rewards, cashFor: (seconds: number) => string): string {
   switch (type) {
     case 'food-critic':
       return `${nameOf(type)} served: income x${r.criticMultiplier} for ${r.criticSeconds} seconds.`
     case 'bulk-order':
-      return `${nameOf(type)} served: Cash worth ${r.bulkSeconds} seconds of your income added.`
+      return `${nameOf(type)} served: ${cashFor(r.bulkSeconds)} Cash added, worth ${r.bulkSeconds} seconds of your income.`
     default:
       throw new Error(`no served wording for customer type "${type}"`)
   }

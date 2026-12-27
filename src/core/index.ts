@@ -3,6 +3,7 @@ import { configHash, validateConfig } from './config/index.ts'
 import type { GameConfig } from './config/index.ts'
 import { createDominance, createEvents, createRival, createWinCheck } from './rival/index.ts'
 import { createApply } from './state/apply.ts'
+import { createBulk } from './state/bulk.ts'
 import { createAutoCounter } from './state/auto-counter.ts'
 import { EMPTY_ENTITLEMENTS, createContextSource } from './state/context.ts'
 import { isLevel } from './state/night-shift.ts'
@@ -103,6 +104,9 @@ export type Core = {
   readonly applyResult: ReturnType<typeof createApply>['applyResult']
   // What `buy` accepts in the state's region: Grill Master, then that region's item ids.
   readonly buyable: ReturnType<typeof createApply>['buyable']
+  // The price of several levels at once and how many a sum of Cash buys, the arithmetic `buy` itself uses (Story 8.5), so the
+  // screen can show the cost of the amount it will buy without a second formula.
+  readonly bulk: ReturnType<typeof createBulk>
   readonly step: ReturnType<typeof createStep>
   readonly derive: ReturnType<typeof createDerive>
   readonly context: () => DeriveContext
@@ -258,6 +262,7 @@ export const createCore = (
     apply,
     applyResult,
     buyable,
+    bulk: createBulk(config),
     step: createStep(
       config,
       derive,

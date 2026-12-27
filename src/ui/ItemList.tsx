@@ -1,16 +1,47 @@
-import { fromNumber } from '../core/big/index.ts'
+import { fromNumber, gte } from '../core/big/index.ts'
+import type { Big } from '../core/big/index.ts'
 import { GRILL_MASTER_ID } from '../core/index.ts'
+import type { BuyAmount, Core, GameState } from '../core/index.ts'
+import type { Snapshot } from '../runtime/index.ts'
+import type { PlayProps } from './play.ts'
 import { useGame, useGameView } from './useGame.ts'
 
+const levelOf = (state: GameState, id: string): number =>
+  id === GRILL_MASTER_ID ? state.grillMaster : (state.owned[id] ?? 0)
+
+// What a press of Buy buys, from the core's own arithmetic: `max` takes as many levels as the Cash covers, and at least the
+// one the player is saving for, so the button always names a price.
+const planOf = (
+  core: Core,
+  { state, derived }: Snapshot,
+  id: string,
+  amount: BuyAmount,
+): { count: number; cost: Big } | null => {
+  const first = derived.itemCosts[id]
+  if (first === undefined) return null
+  const room = Number.MAX_SAFE_INTEGER - levelOf(state, id)
+  const count = amount === 'max' ? Math.max(1, core.bulk.affordable(first, state.cash, room)) : amount
+  return { count, cost: core.bulk.cost(first, count) }
+}
+
 // One row. Its figures are selected as formatted strings, so a row re-renders only when what it shows changes.
-function Row({ id, name }: { readonly id: string; readonly name: string }) {
-  const { format } = useGameView()
-  const level = useGame((s) =>
-    format(fromNumber(id === GRILL_MASTER_ID ? s.state.grillMaster : (s.state.owned[id] ?? 0))),
-  )
+function Row({ id, name, play }: { readonly id: string; readonly name: string; readonly play: PlayProps }) {
+  const { core, format, buyAmount } = useGameView()
+  const level = useGame((s) => format(fromNumber(levelOf(s.state, id))))
   const cost = useGame((s) => {
     const price = s.derived.itemCosts[id]
     return price === undefined ? '' : format(price)
+  })
+  // The amount follows the stored setting once bulk-buy is unlocked (Story 8.5); the screen redraws when either changes.
+  const amount = buyAmount?.() ?? 1
+  const detail = useGame((s) => {
+    const plan = amount === 1 ? null : planOf(core, s, id, amount)
+    return plan === null ? '' : ` ${plan.count} for £${format(plan.cost)}`
+  })
+  // In words, not only dimmed (WCAG 1.4.1).
+  const short = useGame((s) => {
+    const plan = planOf(core, s, id, amount)
+    return plan !== null && !gte(s.state.cash, plan.cost)
   })
   return (
     <li>
@@ -19,12 +50,16 @@ function Row({ id, name }: { readonly id: string; readonly name: string }) {
         Level {level}
         {cost === '' ? '' : `, costs £${cost}`}
       </span>
+      {short ? <span class="item-short">Not enough Cash yet</span> : null}
+      <button type="button" onClick={() => play.onBuy(id)}>
+        Buy {name}
+        {detail}
+      </button>
     </li>
   )
 }
 
-// Read-only text: the buy controls are Story 10.2's.
-export function ItemList() {
+export function ItemList({ play }: { readonly play: PlayProps }) {
   const { config } = useGameView()
   const region = useGame((s) => s.state.region)
   const ids = config.regions[region]?.itemIds ?? []
@@ -36,9 +71,9 @@ export function ItemList() {
     <section class="items">
       <h2 id="equipment-heading">Equipment</h2>
       <ul aria-labelledby="equipment-heading">
-        <Row key={GRILL_MASTER_ID} id={GRILL_MASTER_ID} name="Grill Master" />
+        <Row key={GRILL_MASTER_ID} id={GRILL_MASTER_ID} name="Grill Master" play={play} />
         {items.map((item) => (
-          <Row key={item.id} id={item.id} name={item.name} />
+          <Row key={item.id} id={item.id} name={item.name} play={play} />
         ))}
       </ul>
     </section>

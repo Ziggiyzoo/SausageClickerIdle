@@ -57,3 +57,24 @@ export const mountOrStop = <
     throw error
   }
 }
+
+// An error caught by the shell's boundary (Story 10.2), such as a selector that throws on a store-driven redraw: the game is
+// stopped at once so it saves nothing more, and the player is told after the draw that failed has finished, because telling
+// redraws the page and the boundary is still inside a draw.
+export const routeShellError = ({
+  stop,
+  problems,
+  defer = (fn) => void setTimeout(fn, 0),
+}: {
+  readonly stop: () => void
+  readonly problems: Pick<ReturnType<typeof createProblems>, 'halted'>
+  readonly defer?: (fn: () => void) => void
+}): ((error: unknown) => void) => {
+  return (error) => {
+    try {
+      stop()
+    } finally {
+      defer(() => problems.halted(error))
+    }
+  }
+}

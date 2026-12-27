@@ -33,7 +33,10 @@ const mount = (
 ) => {
   dom = installFakeDom()
   const state = { ...core.initialState(1), ...patch }
-  const { store, publish } = createSnapshotStore({ state, derived: core.derive(state, core.context()) }, () => undefined)
+  const { store, publish } = createSnapshotStore(
+    { state, derived: core.derive(state, core.context()) },
+    () => undefined,
+  )
   const view: GameView = {
     store,
     core,
@@ -42,7 +45,11 @@ const mount = (
     buyAmount: () => options.amount ?? 1,
   }
   const tree = (nextPlay: Partial<PlayProps>) =>
-    h(GameContext.Provider, { value: view }, h(Shell, { play: { ...NO_PLAY, ...nextPlay }, customer: options.customer }))
+    h(
+      GameContext.Provider,
+      { value: view },
+      h(Shell, { play: { ...NO_PLAY, ...nextPlay }, customer: options.customer }),
+    )
   dom.draw(tree(play))
   const move = async (next: Partial<GameState>) => {
     const moved = { ...store.getSnapshot().state, ...next }
@@ -77,9 +84,11 @@ describe('Grill Master and the Cash line (AC 2)', () => {
   })
 
   it('shows the Cash and the income through the number format', () => {
-    const { root } = mount({ ...earning, cash: fromNumber(1234) })
+    const { root } = mount({ ...earning, cash: fromNumber(1.5e9) })
     const income = toIncome({ ...core.initialState(1), ...earning })
-    expect(root.textContent).toContain('Cash £1.23K')
+    // Named, not the raw digits: the figure goes through ui/format.
+    expect(named(1.5e9)).not.toBe('1500000000')
+    expect(root.textContent).toContain(`Cash £${named(1.5e9)}`)
     expect(root.textContent).toContain(`£${income} per second`)
   })
 
@@ -113,7 +122,10 @@ describe('Grill Master and the Cash line (AC 2)', () => {
 describe('buying (AC 2)', () => {
   it('has a native Buy button for Grill Master and for each item of the region, named for what it buys', () => {
     const { root } = mount()
-    const names = ['Grill Master', ...config.regions[0]!.itemIds.map((id) => config.items.find((i) => i.id === id)!.name)]
+    const names = [
+      'Grill Master',
+      ...config.regions[0]!.itemIds.map((id) => config.items.find((i) => i.id === id)!.name),
+    ]
     for (const name of names) {
       const buy = button(root, new RegExp(`^Buy ${name}`))
       expect(buy.attr('type')).toBe('button')
@@ -130,7 +142,8 @@ describe('buying (AC 2)', () => {
 
   it('prints levels and costs through the number format', () => {
     const { root } = mount({ owned: { [bun]: 1234 }, revision: 1 })
-    const cost = core.derive({ ...core.initialState(1), owned: { [bun]: 1234 }, revision: 1 }, core.context()).itemCosts[bun]!
+    const cost = core.derive({ ...core.initialState(1), owned: { [bun]: 1234 }, revision: 1 }, core.context())
+      .itemCosts[bun]!
     const [list] = withAttr(root, 'aria-labelledby', 'equipment-heading')
     expect(list!.textContent).toContain(`Level 1,234, costs £${format(cost, { numberFormat: 'named' })}`)
   })
@@ -278,7 +291,7 @@ describe('a won location (AC 3)', () => {
     expect(byTag(root, 'button').some((b) => /Move on/.test(b.textContent))).toBe(false)
   })
 
-  it('has no Move on button at the region\'s last location, where Move on never leaves', () => {
+  it("has no Move on button at the region's last location, where Move on never leaves", () => {
     const last = config.regions[0]!.locations.length - 1
     const { root } = mount({ win, location: last, endOfSlice: true })
     expect(byTag(root, 'button').some((b) => /Move on/.test(b.textContent))).toBe(false)

@@ -1,0 +1,36 @@
+// What the play screen needs from its controller (src/app/play-controller.ts) and the words both share. The controller keeps
+// the UI-only state (the last click's feedback, what was said); the components read the game itself through `useGame`.
+export type PlayProps = {
+  // The last click, by sequence number: a new sequence remounts the feedback, so its CSS animation plays again. Null before the
+  // first click.
+  readonly feedback: { readonly sequence: number; readonly counted: boolean } | null
+  // What was last said about a click or a buy that did not go through, or what a buy did. Empty when there is nothing.
+  readonly actionNote: string
+  readonly eventNote: string
+  readonly boostNote: string
+  readonly locationNote: string
+  readonly onClick: () => void
+  readonly onBuy: (item: string) => void
+  readonly onMoveOn: () => void
+}
+
+// A screen with no controller (a component test of one part): nothing said, nothing done.
+export const NO_PLAY: PlayProps = {
+  feedback: null,
+  actionNote: '',
+  eventNote: '',
+  boostNote: '',
+  locationNote: '',
+  onClick: () => {},
+  onBuy: () => {},
+  onMoveOn: () => {},
+}
+
+// Two decimals at most, without a trailing zero: x0.75, not x0.7500000000000001.
+export const shownNumber = (n: number): string => String(Number(n.toFixed(2)))
+
+// What a rival event does, in words: the multiplier as it applies (the Tea Urn already applied).
+export const effectOf = (target: 'yours' | 'rival', multiplier: number): string =>
+  `${target === 'yours' ? 'your' : 'rival'} income x${shownNumber(multiplier)}`
+
+export const secondsLeft = (seconds: number): string => `${seconds} ${seconds === 1 ? 'second' : 'seconds'} left`

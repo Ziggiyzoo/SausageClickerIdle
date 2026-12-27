@@ -121,7 +121,9 @@ describe('a rival event (AC 4)', () => {
     const { props, move } = setup()
     expect(props().eventNote).toBe('')
     move({ activeEvent: event(rain, 10), revision: 1 })
-    expect(props().eventNote).toBe(`${rain.name} has started: your income x${rain.multiplier}. Click Grill Master to counter it.`)
+    expect(props().eventNote).toBe(
+      `${rain.name} has started: your income x${rain.multiplier}. Click Grill Master to counter it.`,
+    )
   })
 
   it('words the effect of a rival event as the rival earning more', () => {
