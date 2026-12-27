@@ -1,6 +1,9 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
+import { fromNumber } from '../../src/core/big/index.ts'
+import { createCore } from '../../src/core/index.ts'
+import { config } from '../../src/data/index.ts'
 
 // Story 10.2 in a real browser: the play screen's click and buy controls, the rival event and Food critic boost panels, Move on,
 // the customer in the screen, and axe. The e2e build is a debug build, so the panel moves the game deterministically: skip to
@@ -95,6 +98,34 @@ test.describe('Grill Master and buying (AC 2)', () => {
   })
 })
 
+test.describe('buying with a chosen amount (AC 2)', () => {
+  // A save that holds the achievement carrying bulk-buy and plenty of Cash, built by the real core.
+  const seedBulk = (page: Page) => {
+    const core = createCore(config)
+    const now = Date.now()
+    const state = { ...core.initialState(1), achievements: ['fete-worse-than-death'], cash: fromNumber(1e9) }
+    const save = core.save.encode(state, { gameVersion: '0.0.0', savedAt: now, highWater: now })
+    return page.addInitScript((text: string) => {
+      if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
+      sessionStorage.setItem('sc-e2e-seeded', '1')
+      localStorage.setItem('sc:save:current', text)
+    }, save)
+  }
+
+  test('with x10 chosen, the button names the amount and one press buys that many levels', async ({ page }) => {
+    await seedBulk(page)
+    await open(page)
+    await page.getByRole('combobox', { name: 'Buy amount' }).selectOption('10')
+    const buy = page.getByRole('button', { name: /^Buy Bun Tray 10 for £/ })
+    await expect(buy).toBeVisible()
+    await buy.click()
+    await expect(live(page.getByRole('region', { name: 'Play messages' }))).toHaveText(
+      'Bought 10 Bun Tray. Now level 10.',
+    )
+    await expect(page.locator('.items')).toContainText(/Bun Tray\s*Level 10, costs £/)
+  })
+})
+
 test.describe('a rival event (AC 4)', () => {
   test('shows its name, effect, time left and counter progress, announces its start and end politely', async ({
     page,
@@ -138,12 +169,17 @@ test.describe('a rival event (AC 4)', () => {
   })
 })
 
+// Levels far past the rival's income at arrival: the win check runs on the change, so the location is won at once.
+const winLocation = async (page: Page) => {
+  for (const item of ['Bun Tray', 'Condiment Station', 'Second Griddle', 'Tea Urn']) await setLevel(page, item, 3000)
+  await expect.poll(async () => (await probe(page)).win, POLL).toBe(true)
+}
+
 test.describe('a won location (AC 3)', () => {
   test('shows Move on only after the win, and nothing advances until it is pressed', async ({ page }) => {
     await open(page)
     expect(await page.getByRole('button', { name: /^Move on/ }).count()).toBe(0)
-    for (const item of ['Bun Tray', 'Condiment Station', 'Second Griddle', 'Tea Urn']) await setLevel(page, item, 3000)
-    await expect.poll(async () => (await probe(page)).win, POLL).toBe(true)
+    await winLocation(page)
     const moveOn = page.getByRole('button', { name: /^Move on/ })
     await expect(moveOn).toBeVisible()
     await skip(page, 60)
@@ -223,10 +259,18 @@ test.describe('customers and the boost (AC 5, 6)', () => {
     const before = await probe(page)
     await region.getByRole('button', { name: 'Bulk order', exact: true }).click()
     await region.getByRole('button', { name: 'Take the free reward' }).click()
-    await expect(live(region)).toHaveText(
+    const said = live(region)
+    await expect(said).toHaveText(
       /^Bulk order served: £[\d.,]+[A-Za-z ]* Cash added, worth 60 seconds of your income\.$/,
     )
-    expect((await probe(page)).cash).toBeGreaterThan(before.cash)
+    const after = await probe(page)
+    expect(after.cash).toBeGreaterThan(before.cash)
+    // The figure is the Cash the serve added: the whole numbers of a small income print as digits, so it can be compared with
+    // the Cash that moved (a little extra is income earned between the two readings).
+    const stated = Number(/£([\d,]+(?:\.\d+)?) Cash/.exec((await said.textContent()) ?? '')![1]!.replaceAll(',', ''))
+    expect(stated).toBeGreaterThan(0)
+    expect(after.cash - before.cash).toBeGreaterThanOrEqual(stated * 0.95)
+    expect(after.cash - before.cash).toBeLessThanOrEqual(stated * 1.1 + 5)
   })
 })
 
@@ -254,6 +298,15 @@ test.describe('accessibility (axe; WCAG 1.4.1, 1.4.3, 1.4.6, 4.1.3)', () => {
   test('axe reports no violations with a rival event showing', async ({ page }) => {
     const event = await startEvent(page)
     await expect(event.getByRole('progressbar', { name: 'Counter progress' })).toBeVisible()
+    expect(await axe(page)).toEqual([])
+  })
+
+  test('axe reports no violations with Move on and a message showing', async ({ page }) => {
+    await open(page)
+    await winLocation(page)
+    await expect(page.getByRole('button', { name: /^Move on/ })).toBeVisible()
+    await page.getByRole('button', { name: /^Buy Condiment Station/ }).click()
+    await expect(live(page.getByRole('region', { name: 'Location status' }))).toContainText('You have won')
     expect(await axe(page)).toEqual([])
   })
 

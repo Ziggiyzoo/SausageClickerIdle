@@ -36,7 +36,7 @@ function Row({ id, name, play }: { readonly id: string; readonly name: string; r
   const amount = buyAmount?.() ?? 1
   const detail = useGame((s) => {
     const plan = amount === 1 ? null : planOf(core, s, id, amount)
-    return plan === null ? '' : ` ${plan.count} for £${format(plan.cost)}`
+    return plan === null ? '' : ` ${format(fromNumber(plan.count))} for £${format(plan.cost)}`
   })
   // In words, not only dimmed (WCAG 1.4.1).
   const short = useGame((s) => {
@@ -50,8 +50,12 @@ function Row({ id, name, play }: { readonly id: string; readonly name: string; r
         Level {level}
         {cost === '' ? '' : `, costs £${cost}`}
       </span>
-      {short ? <span class="item-short">Not enough Cash yet</span> : null}
-      <button type="button" onClick={() => play.onBuy(id)}>
+      {short ? (
+        <span class="item-short" id={`short-${id}`}>
+          Not enough Cash yet
+        </span>
+      ) : null}
+      <button type="button" aria-describedby={short ? `short-${id}` : undefined} onClick={() => play.onBuy(id)}>
         Buy {name}
         {detail}
       </button>

@@ -7,6 +7,7 @@ import type { GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { createSnapshotStore } from '../runtime/index.ts'
 import { installFakeDom } from './fake-dom.testing.ts'
+import { App } from './App.tsx'
 import { ShellBoundary } from './ShellBoundary.tsx'
 import { GameContext, useGame } from './useGame.ts'
 import type { GameView } from './useGame.ts'
@@ -67,5 +68,51 @@ describe('the shell error boundary', () => {
     await dom.flush()
     expect(onError).toHaveBeenCalledTimes(1)
     expect(dom.root.textContent).toBe('')
+  })
+})
+
+describe('the shell error boundary, several failures', () => {
+  it('tells the page once, with the first error, when two children throw in one pass', async () => {
+    dom = installFakeDom()
+    const onError = vi.fn()
+    const first = () => {
+      throw new Error('first')
+    }
+    const second = () => {
+      throw new Error('second')
+    }
+    dom.draw(h(ShellBoundary, { onError }, h(first, null), h(second, null)))
+    await dom.flush()
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect((onError.mock.calls[0]![0] as Error).message).toBe('first')
+  })
+})
+
+describe('the boundary in App', () => {
+  it('reaches the page through onShellError when a selector of the shell throws on a redraw', async () => {
+    dom = installFakeDom()
+    const state = core.initialState(1)
+    const { store, publish } = createSnapshotStore({ state, derived: core.derive(state, core.context()) }, vi.fn())
+    // The share bar's selector reads the rival's share: make it fail once time has moved.
+    const failing = {
+      ...core,
+      rival: {
+        ...core.rival,
+        share: (s: GameState, ctx: Parameters<typeof core.rival.share>[1]) => {
+          if (s.time > 5) throw new Error('share failed')
+          return core.rival.share(s, ctx)
+        },
+      },
+    } as typeof core
+    const view = { store, core: failing, config, format: () => '' } as unknown as GameView
+    const onShellError = vi.fn()
+    dom.draw(h(App, { game: view, onShellError }))
+    await dom.flush()
+    expect(onShellError).not.toHaveBeenCalled()
+    const moved = { ...store.getSnapshot().state, time: 6 }
+    publish({ state: moved, derived: core.derive(moved, core.context()) })
+    await dom.flush()
+    expect(onShellError).toHaveBeenCalledTimes(1)
+    expect((onShellError.mock.calls[0]![0] as Error).message).toBe('share failed')
   })
 })

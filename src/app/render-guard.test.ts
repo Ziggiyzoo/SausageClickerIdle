@@ -36,6 +36,27 @@ describe('the render guard', () => {
     expect(render).toHaveBeenCalledTimes(1)
   })
 
+  it('hands App the play props, the shell error handler and the page reload', () => {
+    const { mountPoint, problems } = setup()
+    const onShellError = vi.fn()
+    const reload = vi.fn()
+    const play = {} as never
+    const show = createRenderGuard({
+      mountPoint: mountPoint as unknown as HTMLElement,
+      problems,
+      reducedMotion: () => false,
+      settingsProps: () => ({}),
+      playProps: () => ({ play }),
+      onShellError,
+      reload,
+    })
+    show(() => props)
+    const drawn = render.mock.calls[0]![0] as { props: AppProps }
+    expect(drawn.props.play).toBe(play)
+    expect(drawn.props.onShellError).toBe(onShellError)
+    expect(drawn.props.problems?.onReload).toBe(reload)
+  })
+
   it('replaces the page with a plain alert, and records the error, when a build throws', () => {
     const { show, mountPoint, message, problems } = setup()
     show(() => {

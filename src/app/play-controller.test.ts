@@ -1,6 +1,7 @@
 // Story 10.2: what the play screen says and does, from the game's own state. Component rendering is in src/ui/play.test.ts.
 import { describe, expect, it, vi } from 'vitest'
 import { ZERO, toNumber } from '../core/big/index.ts'
+import type { Big } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import type { Action, ApplyResult, GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
@@ -24,9 +25,11 @@ const event = (def: (typeof config.events)[number], now: number) => ({
   endsAt: now + def.durationSeconds,
 })
 
+const format = (value: Big) => String(toNumber(value))
+const first = () => core.initialState(1)
+
 const setup = (patch: Partial<GameState> = {}, results: ApplyResult[] = ['ok']) => {
-  const first = { ...core.initialState(1), ...patch }
-  const { store, publish } = createSnapshotStore(snapshotOf(first), () => undefined)
+  const { store, publish } = createSnapshotStore(snapshotOf({ ...first(), ...patch }), () => undefined)
   const dispatched: Action[] = []
   const queue = [...results]
   const dispatch = vi.fn((action: Action): ApplyResult => {
@@ -40,7 +43,7 @@ const setup = (patch: Partial<GameState> = {}, results: ApplyResult[] = ['ok']) 
     dispatch,
     buyAction: (item) => ({ type: 'buy', item, amount: 1 }),
     config,
-    format: (value) => String(toNumber(value)),
+    format,
     redraw,
     focusStatus,
   })
@@ -54,7 +57,9 @@ describe('Grill Master clicks (AC 2)', () => {
     expect(props().feedback).toBeNull()
     props().onClick()
     expect(dispatched).toEqual([{ type: 'click' }])
-    expect(props().feedback).toEqual({ sequence: 1, counted: true })
+    // Fixed at the click: the figure the click paid, as the number format prints it.
+    const paid = format(core.derive(first(), core.context()).clickValue)
+    expect(props().feedback).toEqual({ sequence: 1, counted: true, text: `+£${paid}` })
     expect(props().actionNote).toBe('')
     expect(redraw).toHaveBeenCalled()
   })
@@ -62,7 +67,7 @@ describe('Grill Master clicks (AC 2)', () => {
   it('shows feedback even when the cap ignores the click, and says so politely', () => {
     const { props } = setup({}, ['capped'])
     props().onClick()
-    expect(props().feedback).toEqual({ sequence: 1, counted: false })
+    expect(props().feedback).toEqual({ sequence: 1, counted: false, text: 'Too fast: that click did not count.' })
     expect(props().actionNote).toMatch(/too fast/i)
     expect(props().actionNote).toMatch(/did not count/i)
   })
@@ -132,9 +137,9 @@ describe('a rival event (AC 4)', () => {
     expect(props().eventNote).toContain(`rival income x${fish.multiplier}`)
   })
 
-  it('announces an event that was running when the screen was built', () => {
-    const { props } = setup({ activeEvent: event(rain, 10) })
-    expect(props().eventNote).toContain(`${rain.name} has started`)
+  it('starts every note empty, so the first message is a change a screen reader announces', () => {
+    const { props } = setup()
+    expect([props().eventNote, props().boostNote, props().locationNote, props().actionNote]).toEqual(['', '', '', ''])
   })
 
   it('announces an end by the counter as countered', () => {
@@ -204,10 +209,20 @@ describe('a won location (AC 3)', () => {
     expect(props().locationNote).toBe('You have moved on to Duck Pond Fair. You now face Batterside Pond Stall.')
   })
 
-  it('says a refused Move on did not happen', () => {
-    const { props } = setup({}, ['notWon'])
+  it('says a refused Move on did not happen, and leaves focus on the button that is still there', () => {
+    const { props, focusStatus } = setup({}, ['notWon'])
     props().onMoveOn()
     expect(props().locationNote).toMatch(/cannot move on/i)
+    expect(focusStatus).not.toHaveBeenCalled()
+  })
+
+  it('says the region is done when the win is at its last location', () => {
+    const last = config.regions[0]!.locations.length - 1
+    const { props, move } = setup({ location: last })
+    move({ win, endOfSlice: true, revision: 1 })
+    expect(props().locationNote).toBe(
+      `You have won ${config.regions[0]!.locations[last]!.name}, the last location of ${config.regions[0]!.name}.`,
+    )
   })
 })
 

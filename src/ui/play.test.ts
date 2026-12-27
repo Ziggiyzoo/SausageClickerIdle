@@ -92,14 +92,14 @@ describe('Grill Master and the Cash line (AC 2)', () => {
     expect(root.textContent).toContain(`£${income} per second`)
   })
 
-  it('shows a counted click as its value, and an ignored one as words, both as visible text', () => {
-    const counted = mount({ ...earning }, { feedback: { sequence: 1, counted: true } })
-    const value = format(core.derive({ ...core.initialState(1), ...earning }, core.context()).clickValue, {
-      numberFormat: 'named',
-    })
-    expect(counted.root.textContent).toContain(`+£${value}`)
+  it('shows a counted click as the value it paid, and an ignored one as words, both as visible text', () => {
+    const counted = mount({ ...earning }, { feedback: { sequence: 1, counted: true, text: '+£7' } })
+    expect(counted.root.textContent).toContain('+£7')
     dom!.dispose()
-    const ignored = mount({}, { feedback: { sequence: 2, counted: false } })
+    const ignored = mount(
+      {},
+      { feedback: { sequence: 2, counted: false, text: 'Too fast: that click did not count.' } },
+    )
     expect(ignored.root.textContent).toMatch(/Too fast: that click did not count/)
     expect(ignored.root.textContent).not.toContain('+£')
   })
@@ -111,9 +111,9 @@ describe('Grill Master and the Cash line (AC 2)', () => {
   })
 
   it('restarts the feedback for each click by giving it a new key, so a CSS animation plays again', async () => {
-    const { root, redraw } = mount({}, { feedback: { sequence: 1, counted: true } })
+    const { root, redraw } = mount({}, { feedback: { sequence: 1, counted: true, text: '+£1' } })
     const first = withAttr(root, 'data-click-feedback')[0]!
-    redraw({ feedback: { sequence: 2, counted: true } })
+    redraw({ feedback: { sequence: 2, counted: true, text: '+£1' } })
     await dom!.flush()
     expect(withAttr(root, 'data-click-feedback')[0]).not.toBe(first)
   })
@@ -171,6 +171,25 @@ describe('buying (AC 2)', () => {
     expect(count).toBeGreaterThan(10)
     const { root } = mount({ cash: fromNumber(1e15) }, {}, { amount: 'max' })
     expect(button(root, new RegExp(`^Buy ${bunName}`)).textContent).toContain(`${count} for £`)
+  })
+
+  it('links the button to the words that say the Cash falls short, and to nothing when it does not', () => {
+    const poor = mount({ cash: ZERO })
+    const buy = button(poor.root, new RegExp(`^Buy ${bunName}`))
+    const short = withAttr(poor.root, 'id', `short-${bun}`)[0]!
+    expect(buy.attr('aria-describedby')).toBe(`short-${bun}`)
+    expect(short.textContent).toBe('Not enough Cash yet')
+    dom!.dispose()
+    const rich = mount({ cash: fromNumber(1e12) })
+    expect(button(rich.root, new RegExp(`^Buy ${bunName}`)).attr('aria-describedby')).toBeUndefined()
+  })
+
+  it('never disables a Buy button: the core decides, and says why', () => {
+    const { root } = mount({ cash: ZERO })
+    for (const b of byTag(root, 'button')) {
+      expect(b.attr('disabled')).toBeUndefined()
+      expect(b.attr('aria-disabled')).toBeUndefined()
+    }
   })
 
   it('shows a single level without a count', () => {

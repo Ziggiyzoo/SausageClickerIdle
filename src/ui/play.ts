@@ -1,9 +1,10 @@
 // What the play screen needs from its controller (src/app/play-controller.ts) and the words both share. The controller keeps
 // the UI-only state (the last click's feedback, what was said); the components read the game itself through `useGame`.
 export type PlayProps = {
-  // The last click, by sequence number: a new sequence remounts the feedback, so its CSS animation plays again. Null before the
-  // first click.
-  readonly feedback: { readonly sequence: number; readonly counted: boolean } | null
+  // The last click, by sequence number: a new sequence remounts the feedback, so its CSS animation plays again. `text` is fixed
+  // at the click (what it paid, or that the cap ignored it), so a later change of the click's value does not rewrite it. Null
+  // before the first click.
+  readonly feedback: { readonly sequence: number; readonly counted: boolean; readonly text: string } | null
   // What was last said about a click or a buy that did not go through, or what a buy did. Empty when there is nothing.
   readonly actionNote: string
   readonly eventNote: string

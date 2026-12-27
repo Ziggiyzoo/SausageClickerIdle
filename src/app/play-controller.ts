@@ -22,6 +22,8 @@ export type PlayControllerDeps = {
 }
 
 const TOO_FAST = 'You are clicking too fast, so that click did not count.'
+const TOO_FAST_SHORT = 'Too fast: that click did not count.'
+const NOT_COUNTED = 'That click could not be counted.'
 
 // What the play screen says and does (Story 10.2). It reads the game's state, not the outbox, so something already under way
 // when the screen is built is announced too, and a rival event that ends without an event of its own (Move on) is still told.
@@ -51,8 +53,9 @@ export const createPlayController = ({
   const started = (event: NonNullable<GameState['activeEvent']>) =>
     `${eventName(event.id)} has started: ${effectOf(event.target, event.multiplier)}. Click Grill Master to counter it.`
 
+  // Every live region starts empty, so the first message is a change a screen reader announces. No event is saved, so none is
+  // running when a game is built.
   let seen = store.getSnapshot().state
-  if (seen.activeEvent !== null) eventNote = started(seen.activeEvent)
 
   const stopListening = store.subscribe(() => {
     const before = seen
@@ -105,8 +108,15 @@ export const createPlayController = ({
       onClick: () => {
         const result = dispatch({ type: 'click' })
         sequence += 1
-        feedback = { sequence, counted: result === 'ok' }
-        actionNote = result === 'ok' ? '' : result === 'capped' ? TOO_FAST : 'That click could not be counted.'
+        // What the click paid is its value in the state it left, read now: it may change before the next draw.
+        const text =
+          result === 'ok'
+            ? `+£${format(store.getSnapshot().derived.clickValue)}`
+            : result === 'capped'
+              ? TOO_FAST_SHORT
+              : NOT_COUNTED
+        feedback = { sequence, counted: result === 'ok', text }
+        actionNote = result === 'ok' ? '' : result === 'capped' ? TOO_FAST : NOT_COUNTED
         redraw()
       },
       onBuy: (item) => {
@@ -116,7 +126,7 @@ export const createPlayController = ({
         if (result === 'ok') {
           const level = levelOf(store.getSnapshot().state, item)
           const bought = level - before
-          actionNote = `Bought ${bought > 1 ? `${bought} ` : ''}${name}. Now level ${format(fromNumber(level))}.`
+          actionNote = `Bought ${bought > 1 ? `${format(fromNumber(bought))} ` : ''}${name}. Now level ${format(fromNumber(level))}.`
         } else
           actionNote = result === 'insufficient' ? `Not enough Cash to buy ${name}.` : `${name} could not be bought.`
         redraw()
@@ -129,7 +139,8 @@ export const createPlayController = ({
           locationNote = 'This is the last location of the region, so there is nowhere to move on to.'
         else if (result !== 'ok') locationNote = 'Move on did not happen.'
         redraw()
-        focusStatus()
+        // Only after a Move on that happened, which removes the button that held focus. A refusal leaves the button in place.
+        if (result === 'ok') focusStatus()
       },
     }),
   }

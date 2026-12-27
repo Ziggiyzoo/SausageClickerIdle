@@ -9,10 +9,14 @@ export class ShellBoundary extends Component<
   { readonly failed: boolean }
 > {
   override state = { failed: false }
+  // Several components can throw in one pass; the page is told once, with the first error.
+  private reported = false
   static getDerivedStateFromError() {
     return { failed: true }
   }
   override componentDidCatch(error: unknown) {
+    if (this.reported) return
+    this.reported = true
     this.props.onError(error)
   }
   override render() {
