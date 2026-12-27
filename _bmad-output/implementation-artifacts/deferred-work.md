@@ -2040,3 +2040,8 @@ Recorded 2026-12-16, from the owner.
   summary: `AGENTS.md` "Project commands" still calls the nightly offline profiles "report-only", but `npm run sim:nightly` now exits 1 outside a regression band (P5). Proposed wording for the owner: "inside regression bands (P5)". Agents do not edit `AGENTS.md`.
   evidence: independent review, finding 4c; orchestrator guidance Q4.
   owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-1-shell-layout-and-store-hook.md`
+  summary: With `font-family: system-ui, sans-serif` on `body`, the oversized-import e2e test (`tests/e2e/transfer.spec.ts`, a one-million-character textarea) timed out at 30 s on the Linux CI runner, against 1.3 s locally and on Windows; the shell therefore sets no `font-family`. The cause is not isolated (font fallback or the share bar's ten-per-second layout are the candidates). The same CI job then printed nothing for about 24 minutes before ending (28 min in all).
+  evidence: CI run 52040378977 on `4e1c308`, PR #108; fixed in `4c12a04`, run 52044152733 passed.
+  owner: story 10.6
+
