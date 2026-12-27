@@ -101,3 +101,34 @@ RESULTS_PLACEHOLDER
 ## Spec Change Log
 
 ## Review Triage Log
+
+**Build's own review (bmad-build step 4), 2026-12-27.** Layers that ran, as subagents on Sonnet at high effort: Blind Hunter, Edge Case Hunter and Verification Gap. The Acceptance Auditor does not run in `bmad-build` and did not run here. Not solo. Verdicts are mine; the reviewers' severities were disregarded. Patches are in the commit after the first perf run (`fix: patch the Story 10.8 build review`).
+
+| # | Layer | Finding | Verdict, disposition |
+|---|---|---|---|
+| 1 | Gap, Blind, Edge | `reportPasses` and a failing or missing catch-up result are untested; a missing result passed | medium, patched: `frame-stats.test.ts` "reportPasses" (slow catch-up fails with its figure; none fails); `reportPasses` now fails a missing catch-up |
+| 2 | Gap, Blind | three of five traversal inputs never reach the server (`fetch` tidies `..`) and only `not 200` is asserted | medium, patched: `serve.test.ts` sends seven forms with a raw `http.request`; the body must not hold the outside file |
+| 3 | Gap | `perf.test.ts` reads the config as text | low, patched: it imports both configs and checks `testDir` |
+| 4 | Gap, Blind, Edge | UK spellings in comments (serialised, normalising) | low, patched |
+| 5 | Gap, Blind, Edge | comments that restate the code | low, partly patched: `splitByWindows` and `PerfHandle` comments reduced; "nearest rank" kept (it is the percentile definition) and the `percent()` round-down reason added |
+| 6 | Gap, Blind | the gzip assertion ran inside a response callback | low, patched: the raw helper returns headers and body to the test |
+| 7 | Gap, Blind, Edge | the report's duration was the configured one, 0 for a failed run | low, patched: measured; a run that never reached its session says "did not finish" |
+| 8 | Blind | `expectProduction` has no positive control | low, dismissed with a comment: `debug.spec.ts` and `runtime.spec.ts` assert the strip, the panel marker and `__sausageProbe` in the e2e build; the check now also runs on each cold load (Edge 16) |
+| 9 | Blind | the 8 hour case is unthrottled on CI, a 1 s bound that is almost never at risk | low, dismissed: measured 82 ms against 1,000 (12 times the margin); the throttled twin is in `npm run perf`; the case never retries |
+| 10 | Blind, Edge | the docs said three loads and the run judges four (the session's own is a returning player's) | medium, patched in the docs: four judged, and why |
+| 11 | Blind, Edge | the gate leaves out `.cjs`, an upper-case extension, inline script and style, wasm and fonts | low, patched for `.cjs` and case (`release-bundle.test.ts`); inline script and style cannot exist under the CSP (comment); no wasm or font is in the build |
+| 12 | Blind | driver rates (10 clicks a second) drift under throttle, and the report does not say | medium, patched: the report gives ticks run against ticks a 100 ms timer would give, and the run fails if the driver played under half the session |
+| 13 | Blind | the session is one early-game save | medium, owner to confirm, not patched: Phase 1 is region 1 and the session buys the dearest affordable item every second, so the state grows through the run (reported under owner-to-confirm) |
+| 14 | Blind, Edge | `serve.ts`: no stream error handler, the first gzip paid on the first request, a duplicate `node:fs` import | medium, patched: error handler, files compressed at start, one import |
+| 15 | Blind | `AGENTS.md` does not list `npm run perf` | low, deferred as a follow-up in the PR (an agent-context file, so not edited here) |
+| 16 | Blind | `release-bundle.test.ts` hard-codes 150,000 and an unexplained floor | low, patched: reads the budget and explains the floor; the extra real build is the pattern of the file's other cases and stays |
+| 17 | Edge | `clicks` counted every tick, so "the driver never played" was vacuous | medium, patched: a click counts only when the button exists |
+| 18 | Edge | an idle or stuck page passes the frame share | medium, patched: the run fails if clicks and keys are under half the ticks or idle ticks are over a tenth |
+| 19 | Edge | the return to the Map hangs on `tick % 300` and a skipped tick leaves the page away | medium, patched: the return counts ticks from the switch |
+| 20 | Edge | `judgeFrames` skips its floor for a NaN, zero or negative duration | low, patched with a test |
+| 21 | Edge | the pass rule counts intervals, so a run stalled for about half its time can pass | medium, owner to confirm, partly patched: the report gives the share of time in slow intervals (`slowTimeShare`, unit-tested) and the 30 frames a second floor bounds it; not a pass rule, as the criterion counts intervals |
+| 22 | Edge | the session context is left open when the run throws | low, patched |
+| 23 | Edge | `MutationObserver` without `characterData` could miss the button | false: the button is inserted as an element by Preact and its text never changes before it exists |
+| 24 | Edge | `querySelector` finds only the first dialog | low, patched: every dialog is checked |
+| 25 | Edge | a mistyped option is taken for the folder | low, patched with a test |
+| 26 | Edge | `perf.test.ts` passes on any non-zero exit | low, patched: the failure must name Playwright |
