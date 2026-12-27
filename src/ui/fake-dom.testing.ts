@@ -114,6 +114,8 @@ export const installFakeDom = () => {
     root,
     // Inside `act`, so the effects of the render run before the call returns.
     draw: (vnode: ComponentChildren) => void act(() => render(vnode, root as unknown as HTMLElement)),
+    // Renders without `act`: the effects stay queued, so a test can publish between a render and its subscription.
+    drawQueued: (vnode: ComponentChildren) => void render(vnode, root as unknown as HTMLElement),
     // Preact runs effects after paint, from a timer: `act` runs them and the renders they cause at once.
     flush: async () => {
       await act(() => undefined)

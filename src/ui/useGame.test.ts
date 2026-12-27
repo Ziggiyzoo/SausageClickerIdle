@@ -54,10 +54,34 @@ describe('useGame', () => {
   })
 
   it('reads a change published between its render and its subscription', async () => {
-    const { publish, text } = setup()
+    dom = installFakeDom()
+    const { store, publish } = createSnapshotStore(snap(1, 1), () => undefined)
+    const Reader = () => h('p', null, String(useGame((s) => slice(s, 'a'))))
+    const view = { store } as unknown as GameView
+    // Drawn without `act`: the render is done and the effect that subscribes has not run yet.
+    dom.drawQueued(h(GameContext.Provider, { value: view }, h(Reader, null)))
+    expect(dom.root.textContent).toBe('1')
     publish(snap(5, 1))
+    // Outside `act`, Preact runs the queued effect from a timer (about 35 ms when there is no requestAnimationFrame).
+    await new Promise<void>((resolve) => setTimeout(resolve, 100))
+    await dom.flush()
+    expect(dom.root.textContent).toBe('5')
+  })
+
+  it('reads through the selector of its latest render, not its first', async () => {
+    const { publish, text, store } = setup()
     await dom!.flush()
-    expect(text()).toBe('51')
+    const Reader = ({ which }: { which: keyof Fake }) => h('p', null, String(useGame((s) => slice(s, which))))
+    const view = { store } as unknown as GameView
+    dom!.draw(h(GameContext.Provider, { value: view }, h(Reader, { which: 'a' })))
+    await dom!.flush()
+    dom!.draw(h(GameContext.Provider, { value: view }, h(Reader, { which: 'b' })))
+    await dom!.flush()
+    expect(text()).toBe('1')
+    // Only b changes: a selector kept from the first render would see nothing.
+    publish(snap(1, 7))
+    await dom!.flush()
+    expect(text()).toBe('7')
   })
 
   it('removes its subscription when the component unmounts', async () => {
@@ -88,7 +112,9 @@ describe('useGame', () => {
 
 describe('no component holds game state', () => {
   // The selected tab is the one piece of UI state, and the hook itself is how every component reads the game.
-  const ALLOWED = new Set(['TabBar.tsx', 'useGame.ts'])
+  const ALLOWED = new Set(['ui/TabBar.tsx', 'ui/useGame.ts'])
+  // A heuristic: it catches the ways a component usually keeps state, not every way (a closure or a class would pass).
+  const KEEPS_STATE = /\b(useState|useReducer|useRef|useMemo|useSignal)\b|^(let|var)\s/m
   const sources = (dir: URL): URL[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((entry) =>
       entry.isDirectory()
@@ -99,8 +125,8 @@ describe('no component holds game state', () => {
     )
   it('no source under src/ui keeps state of its own except the allowed UI-only ones', () => {
     const offenders = sources(new URL('.', import.meta.url))
-      .filter((file) => !ALLOWED.has(file.pathname.split('/').at(-1)!))
-      .filter((file) => /\b(useState|useReducer)\b/.test(readFileSync(file, 'utf8')))
+      .filter((file) => !ALLOWED.has(file.pathname.split('/').slice(-2).join('/')))
+      .filter((file) => KEEPS_STATE.test(readFileSync(file, 'utf8')))
       .map((file) => file.pathname)
     expect(offenders).toEqual([])
   })
