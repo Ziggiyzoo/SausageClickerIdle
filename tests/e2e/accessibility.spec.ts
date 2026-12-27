@@ -12,7 +12,7 @@ import { config } from '../../src/data/index.ts'
 type Probe = {
   time: number
   cash: number
-  customer: { type: string; stay: number; held: boolean; waits: boolean } | null
+  customer: { type: string; stay: number | null; held: boolean; waits: boolean } | null
   nextCustomerAt: number | null
   customersServed: number
   minigameReadyAt: number

@@ -221,7 +221,7 @@ function mount(game: BootReady) {
               ? null
               : {
                   type: state.customer.type,
-                  stay: state.customer.leavesAt - state.customer.arrivedAt,
+                  stay: Number.isFinite(state.customer.leavesAt) ? state.customer.leavesAt - state.customer.arrivedAt : null,
                   held: state.customer.session !== undefined,
                   waits: !Number.isFinite(state.customer.leavesAt),
                 },
