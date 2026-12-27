@@ -104,7 +104,6 @@ export const createPlayController = ({
         changed = true
       }
     }
-    // An end-of-slice achievement that appeared since the last change, so the screen can name it once.
     const fresh = [...endIds].filter(([id]) => now.achievements.includes(id) && !before.achievements.includes(id))
     if (fresh.length > 0) {
       unlockedNow = [...unlockedNow, ...fresh.map(([, name]) => name)]

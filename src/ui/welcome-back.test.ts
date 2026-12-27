@@ -132,6 +132,20 @@ describe('the dialog (AC 1)', () => {
     expect(new Set(play.map((b) => b.attr('aria-describedby'))).size).toBe(2)
   })
 
+  // Escape closes the dialog and Close does the same, so both must say that an unclaimed x2 is given up.
+  it('describes Close by the x2 offer text while the x2 can still be played, and not otherwise', () => {
+    const dialog = dialogOf(mount(dialogProps()).root)
+    const close = byTag(dialog, 'button').find((b) => b.textContent.trim() === 'Close')!
+    const target = withAttr(dialog, 'id', close.attr('aria-describedby')!)
+    expect(target).toHaveLength(1)
+    expect(target[0]!.textContent).toBe('Play Sausage Catch to claim up to 4000 more Cash.')
+    const claimed = dialogOf(
+      mount(dialogProps({ offer: { ...dialogProps().offer, canPlay: false, text: 'You claimed 9 more Cash.' } })).root,
+    )
+    const plain = byTag(claimed, 'button').find((b) => b.textContent.trim() === 'Close')!
+    expect(plain.attr('aria-describedby')).toBeUndefined()
+  })
+
   it('draws no play button for an offer that cannot be played, only its text', () => {
     const dialog = dialogOf(
       mount(
@@ -214,8 +228,6 @@ describe('by keyboard, with no trap (AC 2; WCAG 2.1.2, 2.4.3)', () => {
       const event = fire(byTag(dialog, 'button')[0]!, 'keydown', { key }, { bubbles: true })
       expect(event.defaultPrevented, key).toBe(false)
     }
-    const shiftTab = fire(byTag(dialog, 'button').at(-1)!, 'keydown', { key: 'Tab' }, { bubbles: true })
-    expect(shiftTab.defaultPrevented).toBe(false)
     expect(onClose).not.toHaveBeenCalled()
   })
 

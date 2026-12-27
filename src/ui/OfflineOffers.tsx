@@ -9,7 +9,6 @@ export type OfflineOffer = {
   readonly onPlay: () => void
 }
 
-// What the controller says to a returning player: one sentence per fact of the summary, then the two offers (Story 10.5).
 export type WelcomeBackDialogProps = {
   readonly lines: readonly string[]
   readonly offer: OfflineOffer

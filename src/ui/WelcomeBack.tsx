@@ -9,7 +9,7 @@ const focusOnShow = (dialog: HTMLElement | null) => dialog?.focus()
 
 // The welcome-back dialog (UX-DR7; WCAG 2.1.2, 2.4.3). Non-modal on purpose: no `aria-modal` and no key handler on Tab, so focus
 // can leave it in either direction. It sits before the play area in the page, outside it, so the digits and B never act behind
-// it. Escape closes it, as the Close button does; the controller puts focus back on the play area.
+// it.
 export function WelcomeBack({ dialog }: { readonly dialog: WelcomeBackDialogProps }) {
   const onKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || dialog.playing) return
@@ -37,7 +37,11 @@ export function WelcomeBack({ dialog }: { readonly dialog: WelcomeBackDialogProp
         <>
           <Offer id="welcome-x2-offer" offer={dialog.offer} />
           <Offer id="welcome-boost-offer" offer={dialog.boost} />
-          <button type="button" onClick={dialog.onClose}>
+          <button
+            type="button"
+            aria-describedby={dialog.offer.canPlay ? 'welcome-x2-offer' : undefined}
+            onClick={dialog.onClose}
+          >
             Close
           </button>
         </>

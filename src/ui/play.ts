@@ -75,7 +75,6 @@ export const equipmentRows = (
   }),
 ]
 
-// Said about a location that is won, when it is won and when a game loads already won.
 export const wonNote = (
   config: Pick<GameConfig, 'regions'>,
   state: { readonly region: number; readonly location: number },

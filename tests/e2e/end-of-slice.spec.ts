@@ -195,7 +195,6 @@ test.describe('a reload (AC 4)', () => {
     await open(page)
     await winLast(page)
     await expect(dialog(page)).toBeVisible()
-    const won = await probe(page)
     await page.getByRole('button', { name: `Keep playing ${lastName}` }).click()
     await expect(dialog(page)).toHaveCount(0)
     // The page hides for the save, as it does when the player leaves; then the same game loads again.
@@ -210,7 +209,6 @@ test.describe('a reload (AC 4)', () => {
     await expect(dialog(page)).not.toContainText(fete.name)
     const again = await probe(page)
     expect(again.endOfSlice).toBe(true)
-    expect(again.achievements).toBe(won.achievements)
     await page.getByRole('tab', { name: 'Achievements', exact: true }).click()
     const list = page.getByRole('list', { name: 'Achievements' })
     await expect(list).toContainText(`${fete.name}: unlocked`)

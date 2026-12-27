@@ -102,7 +102,6 @@ export type OfflineSummary = {
   // The Cash the before-you-go boost added to `cashEarned` (0 when none applied), so a screen and the harness can
   // show what it was worth.
   readonly boostCashEarned: Big
-  // The Shares the boost added to `sharesEarned`, the same way (0 when none applied).
   readonly boostSharesEarned: Big
 }
 

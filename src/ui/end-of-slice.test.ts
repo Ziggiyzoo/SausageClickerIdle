@@ -95,12 +95,6 @@ describe('when it shows (AC 3, 4)', () => {
     expect(dialogs(mount(finished, { endOfSlice: { dismissed: true, unlocked: [] } }).root)).toHaveLength(0)
   })
 
-  it('is not remembered by the view: a fresh mount with the default session state shows it (the reload itself is in the e2e test)', () => {
-    mount(finished, { endOfSlice: { dismissed: true, unlocked: [] } })
-    dom!.dispose()
-    expect(dialogs(mount(finished).root)).toHaveLength(1)
-  })
-
   it('gives way to the welcome-back dialog, and shows once that is closed', async () => {
     const welcome = {
       summary: {

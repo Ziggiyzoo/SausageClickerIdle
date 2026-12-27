@@ -270,8 +270,6 @@ export const createOfflineOffersController = ({
     }
   }
 
-  // The welcome-back dialog (Story 10.5): every fact of the summary as a sentence, then the two offers. It reads the state's
-  // record, so a dialog drawn late shows it too.
   const RESTING = 'If Sausage Catch is still resting, a press is refused and says how long to wait.'
   const resting = (state: GameState, offer: OfflineOffer): OfflineOffer =>
     offer.canPlay && state.minigameReadyAt > state.time ? { ...offer, text: `${offer.text} ${RESTING}` } : offer
