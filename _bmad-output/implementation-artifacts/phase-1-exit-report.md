@@ -14,9 +14,9 @@ Verdicts: **PASS** means the agent measured it and it meets the criterion. **FAI
 | E4 | `mixed` and `longAbsence` inside their regression bands | PASS | section 3 |
 | E5 | All unit and end-to-end tests pass, and the save round-trip and migration tests pass | PASS | section 4 |
 | E6 | Full internal playthrough of region 1, with the keyboard-only Sausage Catch run (PRD M4; D37) | OWNER | section 8 |
-| E7 | Cited ASVS and WCAG IDs checked against ASVS 5.0.0 and WCAG 2.2 (Open Item 11) | PASS | section 5: 25 ASVS and 41 WCAG IDs, no mismatch |
+| E7 | Cited ASVS and WCAG IDs checked against ASVS 5.0.0 and WCAG 2.2 (Open Item 11) | PASS (agent-checked, one-off, owner to confirm) | section 5: 25 ASVS and 41 WCAG IDs, no mismatch; the lookup is not committed |
 | E8 | Deferred open items listed for the owner | PASS | section 6 |
-| E9 | GDD, architecture and epics match the as-built behaviour | PASS | section 7 |
+| E9 | GDD, architecture and epics match the as-built behaviour | PASS (agent-checked, one-off, owner to confirm) | section 7; the 52-constant GDD against `balance.ts` comparison is not committed (deferred entry) |
 
 No criterion failed. Nothing needed an owner decision to pass (no `pass (tolerance)`, no exception recorded).
 
@@ -100,7 +100,7 @@ Notes for the owner (no change made, none is an error):
 | 13 | Rival soft-lock | Decided (D23 ceiling and `location-attainable`); PASS, slowest location 2,989 s of 5,400 |
 | 14 | Dividend band feasibility | Met: 0.117 to 0.121 on seeds 1 to 5 (band 0.1 to 0.4). Owner to close |
 
-**Other `deferred-work.md` entries:** 417 entries, of which about 250 are resolved or decided and closed; no entry is still owned by a Story 10.x or by `epic 10`. Open at this exit: 86 `unassigned`, 67 `owner decision` (three added by this story: Float in the Till revisit, `mixed` pacing, nightly band design), 5 `phase 2`, 4 `P2-E2`, 2 `phase 3`, 1 `phase 4`, 1 `unassigned (for TEA test review)`, and the Story 6.2 `performance.now` through sleep measurement (owner item O4).
+**Other `deferred-work.md` entries:** 419 entries (counted as the lines starting `- source_spec:`; 418 at the build head and one added by the independent review's finding 15), of which 249 have a `resolved:` line. No entry is still owned by a Story 10.x or by `epic 10`. Open at this exit, counted as entries with no `resolved:` or `decided:` line, by the last `owner:` line: 86 `unassigned`, 51 `owner decision` (three re-owned to `owner decision` by this story's build, for the owner: Float in the Till revisit, `mixed` pacing, nightly band design), 3 `phase 2`, 4 `P2-E2`, 2 `phase 3`, 1 `phase 4` and 1 `unassigned (for TEA test review)`. The Story 6.2 `performance.now` through sleep entry is now `owner decision` (owner item O4).
 
 ## 7. Documents updated to the as-built behaviour
 
@@ -138,10 +138,10 @@ Play region 1 from a fresh game to the end-of-slice screen on the release build 
 | C9 | Winning a location, Move on, dominance reward | [ ] | |
 | C10 | Dividends and location prestige | [ ] | |
 | C11 | Shares and the Franchise tree | [ ] | |
-| C12 | **Float in the Till revisit** (deferred entry; D-Q7 keeps it as built): does one level winning the next location on arrival feel right, or should the gift be bounded or reshaped? | [ ] | |
+| C12 | **Float in the Till revisit** (deferred entry; D-Q7 keeps it as built): does one level winning the next location on arrival feel right, or should the gift be bounded or reshaped? Measured at Float 40 on seeds 1 to 5: `idle` ends region 1 with one Float in the Till level and one Franchise Handbook level, `activeHeld` with one Float level. | [ ] | |
 | C13 | Customers: Food critic and Bulk order, the free reward and the bigger reward through Sausage Catch | [ ] | |
 | C14 | Sausage Catch with mouse or touch | [ ] | |
-| C15 | **Sausage Catch keyboard-only run (arrow keys only, then Space for Action):** play at least five games. Note the best band you reach and whether the top band (score 22) is reachable. Story 9.4 review question 1: with perfect foresight one lane per 800 ms reaches the top band on 20% of seeds, 2 lanes 90%, so a keyboard-only player needs 2.5 to 4 presses a second with no misses, or a held arrow slide. D37 keeps the controls unchanged. Reachable? ______ | [ ] | |
+| C15 | **Sausage Catch keyboard-only run (arrow keys only, no Space; optionally a second run with Space for Action):** play at least five games. Note the best band you reach and whether the top band (score 22) is reachable. Story 9.4 review question 1: with perfect foresight one lane per 800 ms reaches the top band on 20% of seeds, 2 lanes 90%, so a keyboard-only player needs 2.5 to 4 presses a second with no misses, or a held arrow slide. D37 keeps the controls unchanged. Reachable? ______ | [ ] | |
 | C16 | Offline: leave for a few minutes and return: welcome-back dialog, x2 through Sausage Catch, the before-you-go boost, Night Shift | [ ] | |
 | C17 | **`mixed` offline pacing judgement** (deferred entry; D22): `mixed` finishes region 1 in 2,400 s of game time against `active` 3,697 to 3,802 s (about 35 to 37% sooner), because the long absence credits far more than the play before it. Too generous? Levers if so: `OFFLINE_RATE`, `OFFLINE_CAP_HOURS`, `BEFORE_YOU_GO_*`, `MINIGAME_REWARD_CAP` | [ ] | |
 | C18 | Achievements features: bulk buy unlock (and the buy amount control), auto-counter unlock (Not Today, Chippy needs 50 countered events, Open Item 12), generated families | [ ] | |
@@ -161,5 +161,11 @@ Play region 1 from a fresh game to the end-of-slice screen on the release build 
 | O3 | A late-region save and Move on on the phone (the 10-minute perf session never reaches Move on; `deferred-work.md` Story 10.8 note) | with O1: load a save from late in region 1, win a location and press Move on | [ ] |
 | O4 | `performance.now` through device sleep on desktop Chromium, desktop Firefox and the iPhone SE (architecture 7.4 and 8.3; `deferred-work.md` Story 6.2 entry) | with O1 | [ ] |
 | O5 | Confirm the owner-to-confirm readings recorded in the specs of Stories 10.1 to 10.9 and the PR descriptions | PRs #108 to #115 | [ ] |
-| O7 | Close Open Items 11 and 14 in `epics.md`; decide the nightly band design (`deferred-work.md`) and whether a `bad` Food critic score should still beat the free reward (`CUSTOMER_CRITIC_BIG_MULTIPLIER`, owner-only, D34) | this report, section 6 | [ ] |
 | O6 | Add the scheduled perf job proposed in PR #115 ("Workflow changes needed"), if wanted | PR #115 | [ ] |
+| O7 | Close Open Items 11 and 14 in `epics.md`; decide the nightly band design (`deferred-work.md`) and whether a `bad` Food critic score should still beat the free reward (`CUSTOMER_CRITIC_BIG_MULTIPLIER`, owner-only, D34) | this report, section 6 | [ ] |
+
+### Owner-to-confirm readings of this story (O5)
+
+1. `make integration` runs the CI profile set without `--phase-exit`, so it cannot enforce the exit rules (H-1). The unit test `src/sim/phase-1-exit.test.ts` plus a recorded `--phase-exit` CLI run stand in for the acceptance criterion's "`make integration` passes the exit rules". Enforcing it in `make integration` would change the golden report's `meta`. Recommended: accept the substitute. Accepting keeps the code.
+2. There is no D35 exception mechanism, so the exit test allows no `pass (tolerance)`. Recommended: accept for Phase 1; an owner exception is recorded by changing the test in a PR the owner approves. Accepting keeps the code.
+3. Dated as-built harness results stay in the GDD and architecture (they go stale at the next balance change). Recommended: keep; the report holds the numbers. Accepting keeps the code.
