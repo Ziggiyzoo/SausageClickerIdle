@@ -3,7 +3,7 @@ title: 'Story 10.5: Welcome-back and end-of-slice screens'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '0c0dbff1390ddd51d7d4efbd9ec90fd984c72d38'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
