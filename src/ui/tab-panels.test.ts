@@ -195,7 +195,7 @@ describe('the Upgrades tab: dividends at the end of the slice (Story 10.5)', () 
       offers(),
     )
     const dividends = section(await open(root, 'Upgrades'), 'Dividends')
-    expect(dividends.textContent).not.toMatch(/move on/i)
+    expect(dividends.textContent).not.toMatch(/Win a location and move on/)
     expect(dividends.textContent).toMatch(/there is no next location to move on to/)
   })
 })

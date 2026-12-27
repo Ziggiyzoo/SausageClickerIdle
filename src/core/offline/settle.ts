@@ -57,6 +57,7 @@ export const createSettle = (
           shareBefore,
           shareAfter: shareBefore,
           boostCashEarned: ZERO,
+          boostSharesEarned: ZERO,
         }),
       }
 
@@ -73,7 +74,11 @@ export const createSettle = (
     }
     const { credited, cashEarned } = earn(d)
     const boostCashEarned = spent ? sub(cashEarned, earn(plain).cashEarned) : ZERO
-    const sharesEarned = mul(d.sharesPerSecond, fromNumber(d.offlineRate * credited))
+    // Shares ignore a running event, as before; only the rate and the cap differ between the boosted and the plain figures.
+    const sharesFor = (figures: Derived) =>
+      mul(figures.sharesPerSecond, fromNumber(figures.offlineRate * Math.min(awaySeconds, figures.offlineCapSeconds)))
+    const sharesEarned = sharesFor(d)
+    const boostSharesEarned = spent ? sub(sharesEarned, sharesFor(plain)) : ZERO
 
     // The rival gets a tenth of the whole absence, however little of it was credited (A-3). Moving `arrivedAt` back
     // is the same as adding to its seconds, and keeps `time` where step left it.
@@ -113,6 +118,7 @@ export const createSettle = (
       shareBefore,
       shareAfter: rival.share(settled, ctx),
       boostCashEarned,
+      boostSharesEarned,
     })
     // A later worthwhile absence replaces a claimed record because time away reopens the cooldown. An absence that
     // earned nothing makes none: a claim would pay 0 and still burn the shared cooldown.

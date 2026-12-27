@@ -4,7 +4,7 @@ import { GRILL_MASTER_ID } from '../core/index.ts'
 import type { Action, ApplyResult, BuyAmount, GameState } from '../core/index.ts'
 import type { GameConfig } from '../core/config/index.ts'
 import type { Store } from '../runtime/store.ts'
-import { effectOf, equipmentRows, shownNumber } from '../ui/play.ts'
+import { effectOf, equipmentRows, shownNumber, wonNote } from '../ui/play.ts'
 import type { PlayProps } from '../ui/play.ts'
 
 export type PlayControllerDeps = {
@@ -14,11 +14,13 @@ export type PlayControllerDeps = {
   readonly buyAction: (item: string) => Action
   // Null when bulk-buy is locked and nothing changed.
   readonly cycleBuyAmount: () => BuyAmount | null
-  readonly config: Pick<GameConfig, 'items' | 'events' | 'regions' | 'franchise'>
+  readonly config: Pick<GameConfig, 'items' | 'events' | 'regions' | 'franchise' | 'achievements'>
   readonly format: (value: Big) => string
   readonly redraw: () => void
   // Move on removes the button that held focus, so the screen puts it on the location region (WCAG 2.4.3).
   readonly focusStatus: () => void
+  // Closing the end-of-slice dialog removes the button that held focus, so the screen puts it on Click Grill Master (WCAG 2.4.3).
+  readonly focusPlay: () => void
 }
 
 const TOO_FAST = 'You are clicking too fast, so that click did not count.'
@@ -35,6 +37,7 @@ export const createPlayController = ({
   format,
   redraw,
   focusStatus,
+  focusPlay,
 }: PlayControllerDeps) => {
   let sequence = 0
   let feedback: PlayProps['feedback'] = null
@@ -42,8 +45,14 @@ export const createPlayController = ({
   let eventNote = ''
   let boostNote = ''
   let locationNote = ''
+  let keptPlaying = false
+  let unlockedNow: readonly string[] = []
   let upgradeNote = ''
   let sharesNote = ''
+
+  const endIds = new Map(
+    config.achievements.filter((a) => a.condition.kind === 'endOfSlice').map((a) => [a.id, a.name]),
+  )
 
   const eventName = (id: string) => config.events.find((e) => e.id === id)?.name ?? id
   const itemName = (id: string) =>
@@ -85,11 +94,7 @@ export const createPlayController = ({
       changed = true
     }
     if (before.win === null && now.win !== null) {
-      const here = place(now.region, now.location)
-      const hasNext = place(now.region, now.location + 1) !== undefined
-      locationNote = hasNext
-        ? `You have won ${here?.name ?? 'this location'}. Press Move on when you are ready.`
-        : `You have won ${here?.name ?? 'this location'}, the last location of ${config.regions[now.region]?.name ?? 'the region'}.`
+      locationNote = wonNote(config, now)
       changed = true
     }
     if (now.region !== before.region || now.location !== before.location) {
@@ -98,6 +103,12 @@ export const createPlayController = ({
         locationNote = `You have moved on to ${here.name}. You now face ${here.rivalName}.`
         changed = true
       }
+    }
+    // An end-of-slice achievement that appeared since the last change, so the screen can name it once.
+    const fresh = [...endIds].filter(([id]) => now.achievements.includes(id) && !before.achievements.includes(id))
+    if (fresh.length > 0) {
+      unlockedNow = [...unlockedNow, ...fresh.map(([, name]) => name)]
+      changed = true
     }
     if (changed) redraw()
   })
@@ -125,6 +136,12 @@ export const createPlayController = ({
       locationNote,
       upgradeNote,
       sharesNote,
+      endOfSlice: { dismissed: keptPlaying, unlocked: unlockedNow },
+      onKeepPlaying: () => {
+        keptPlaying = true
+        redraw()
+        focusPlay()
+      },
       onClick: () => {
         // Read before the dispatch: a click that unlocks an achievement lifts the click value, and the figure must be what
         // this click paid.

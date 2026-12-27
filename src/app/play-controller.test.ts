@@ -556,23 +556,3 @@ describe('the end of the slice (Story 10.5, AC 3 and 4)', () => {
     expect(setup(placed).props().endOfSlice.dismissed).toBe(false)
   })
 })
-
-describe('a game that loads already won (spec-10-2 entry)', () => {
-  const win = { heldSince: 5, peakShare: 0.96 }
-
-  it('says the location is won and Move on is up to the player, before any change', () => {
-    expect(setup({ win }).props().locationNote).toBe('You have won Parish Green. Press Move on when you are ready.')
-  })
-
-  it('says the last location of the region is won, with no Move on to press', () => {
-    const last = config.regions[0]!.locations.length - 1
-    const note = setup({ location: last, win, endOfSlice: true }).props().locationNote
-    expect(note).toBe(
-      `You have won ${config.regions[0]!.locations[last]!.name}, the last location of ${config.regions[0]!.name}.`,
-    )
-  })
-
-  it('says nothing for a location that is not won', () => {
-    expect(setup().props().locationNote).toBe('')
-  })
-})

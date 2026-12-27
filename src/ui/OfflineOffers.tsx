@@ -9,14 +9,28 @@ export type OfflineOffer = {
   readonly onPlay: () => void
 }
 
+// What the controller says to a returning player: one sentence per fact of the summary, then the two offers (Story 10.5).
+export type WelcomeBackDialogProps = {
+  readonly lines: readonly string[]
+  readonly offer: OfflineOffer
+  readonly boost: OfflineOffer
+  // True while a Sausage Catch game is open for an offer: no buttons are drawn under it, and the core would refuse Close.
+  readonly playing: boolean
+  readonly onClose: () => void
+}
+
 export type OfflineOffersProps = {
   readonly announcement: string
   // True while the game is open for an offer: no buttons are drawn under it.
   readonly playing: boolean
   readonly welcomeBack: OfflineOffer | null
   readonly beforeYouGo: OfflineOffer
+  // The welcome-back dialog the shell draws (Story 10.5); null when there is no record. Absent in a screen with no shell.
+  readonly dialog?: WelcomeBackDialogProps | null
 }
 
+// `hosted`: the shell draws the offers itself (the welcome-back dialog, and the Before you go panel in the Upgrades tab), so this
+// section keeps only the live region that announces them.
 export type OfflineOffersViewProps = OfflineOffersProps & { readonly hosted?: boolean }
 
 export function Offer({ id, offer }: { readonly id: string; readonly offer: OfflineOffer }) {
@@ -39,12 +53,12 @@ export function OfflineOffers({ announcement, playing, welcomeBack, beforeYouGo,
       <div aria-live="polite" aria-atomic="true">
         {announcement}
       </div>
-      {playing ? (
+      {hosted === true ? null : playing ? (
         <p>Sausage Catch is open. Finish or close it to see your offers.</p>
       ) : (
         <>
           {welcomeBack === null ? null : <Offer id="welcome-back-offer" offer={welcomeBack} />}
-          {hosted === true ? null : <Offer id="before-you-go-offer" offer={beforeYouGo} />}
+          <Offer id="before-you-go-offer" offer={beforeYouGo} />
         </>
       )}
     </section>

@@ -11,12 +11,15 @@ export function MapTab() {
   const region = useGame((s) => s.state.region)
   const location = useGame((s) => s.state.location)
   const won = useGame((s) => s.state.win !== null)
+  const ended = useGame((s) => s.state.endOfSlice)
   const places = config.regions[region]?.locations ?? []
   const stateOf = (i: number): string => {
     if (i < location) return 'Won'
     if (i > location) return 'Locked'
     if (!won) return 'Current'
-    return i + 1 < places.length ? 'Current, won: ready to move on' : 'Current, won: the last location of the region'
+    if (i + 1 < places.length) return 'Current, won: ready to move on'
+    // The core never leaves a region's last location, so there is nothing to move on to (D17).
+    return ended ? 'Current, won: the region is complete' : 'Current, won: the last location of the region'
   }
   return (
     <>

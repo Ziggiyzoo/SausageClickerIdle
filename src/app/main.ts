@@ -64,6 +64,9 @@ let characterKeys = () => true
 let play: ReturnType<typeof createPlayController> | undefined
 let buyAmountSetting = (): BuyAmount => 1
 
+// Closing a dialog removes the button that held focus: it goes to the play screen's first control (WCAG 2.4.3).
+const focusPlay = () => document.querySelector<HTMLElement>('.click-button')?.focus()
+
 // Set when the first screen is drawn. Until then an error leaves a blank page, so it is shown as a boot failure instead.
 let drawn = false
 // Set when the boot chain starts. From then on its own `catch` reports a failure, so an unrelated early error (an extension,
@@ -190,6 +193,8 @@ function mount(game: BootReady) {
           clicks: state.clicks,
           location: state.location,
           win: state.win !== null,
+          endOfSlice: state.endOfSlice,
+          achievements: state.achievements.length,
           activeEvent:
             state.activeEvent === null ? null : { id: state.activeEvent.id, endsAt: state.activeEvent.endsAt },
           nextEventAt: state.boundaries.find((b) => b.kind === 'eventStart')?.at ?? null,
@@ -268,6 +273,7 @@ function mount(game: BootReady) {
     format: (value) => format(value, { numberFormat: numberFormat() }),
     redraw: () => redraw(),
     focusStatus: () => document.querySelector<HTMLElement>('section[aria-label="Location status"]')?.focus(),
+    focusPlay,
   })
 
   // The welcome-back and before-you-go offers play the same game as a customer's bigger reward. Their wording quotes the
@@ -277,13 +283,19 @@ function mount(game: BootReady) {
     store: runtime,
     dispatch: (action) => runtime.dispatch(action),
     redraw: () => redraw(),
-    // The Before you go panel is drawn only while the Upgrades tab is open, so the offers region takes focus when it is not.
-    focusRegion: (route) =>
-      (route === 'beforeYouGo'
-        ? (document.querySelector<HTMLElement>('section[aria-label="Before you go"]') ??
-          document.querySelector<HTMLElement>('section[aria-label="Offline offers"]'))
-        : document.querySelector<HTMLElement>('section[aria-label="Offline offers"]')
+    // An offer played from the welcome-back dialog returns to it. The Before you go panel is drawn only while the Upgrades tab is
+    // open, so the offers region takes focus when it is not.
+    focusRegion: (route, from) =>
+      (
+        (from === 'dialog'
+          ? document.querySelector<HTMLElement>('[role="dialog"][aria-label="Welcome back"]')
+          : null) ??
+        (route === 'beforeYouGo'
+          ? (document.querySelector<HTMLElement>('section[aria-label="Before you go"]') ??
+            document.querySelector<HTMLElement>('section[aria-label="Offline offers"]'))
+          : document.querySelector<HTMLElement>('section[aria-label="Offline offers"]'))
       )?.focus(),
+    focusPlay,
     ...offerFigures(core.config.balance, config.minigames, SAUSAGE_CATCH_ID),
     miniGame,
     game: miniGames.get(SAUSAGE_CATCH_ID)!,

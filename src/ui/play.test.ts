@@ -362,6 +362,33 @@ describe('a won location (AC 3)', () => {
     expect(byTag(root, 'button').some((b) => /Move on/.test(b.textContent))).toBe(false)
   })
 
+  // The spec-10-2 entry: a game that loads already won has said nothing in the live region, which is mounted empty.
+  it('states a win the game loaded with as plain text, and keeps the live region empty', () => {
+    const { root } = mount({ win })
+    const status = section(root, 'Location status')
+    expect(liveRegions(status).map((n) => n.textContent)).toEqual([''])
+    expect(status.textContent).toContain('You have won Parish Green. Press Move on when you are ready.')
+  })
+
+  it('states a loaded win of the last location without a Move on to press', () => {
+    const last = config.regions[0]!.locations.length - 1
+    const { root } = mount({ win, location: last, endOfSlice: true })
+    expect(section(root, 'Location status').textContent).toContain(
+      `You have won ${config.regions[0]!.locations[last]!.name}, the last location of ${config.regions[0]!.name}.`,
+    )
+  })
+
+  it('does not say it twice once the live region has said it', () => {
+    const note = 'You have won Parish Green. Press Move on when you are ready.'
+    const { root } = mount({ win }, { locationNote: note })
+    const said = section(root, 'Location status').textContent.split(note).length - 1
+    expect(said).toBe(1)
+  })
+
+  it('says nothing before a win', () => {
+    expect(section(mount().root, 'Location status').textContent).not.toContain('You have won')
+  })
+
   it('is a focusable region that holds a polite live region, so focus has somewhere to go after Move on', () => {
     const { root } = mount()
     const status = section(root, 'Location status')

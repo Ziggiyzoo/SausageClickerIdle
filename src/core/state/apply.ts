@@ -35,6 +35,7 @@ export type Action =
   | { readonly type: 'startOfflineGame'; readonly route: OfflineRoute; readonly gameId: string }
   | { readonly type: 'claimOfflineGame'; readonly gameId: string; readonly score: number }
   | { readonly type: 'endOfflineGame' }
+  | { readonly type: 'dismissWelcomeBack' }
   | { readonly type: 'dismissCustomer' }
   | { readonly type: 'serveCustomer' }
   | { readonly type: 'startCustomerGame'; readonly gameId: string }
@@ -52,7 +53,8 @@ export type Action =
 // welcome-back that earned no Cash (owner decision OD10), `cooldown` while the shared mini-game cooldown runs and `inSession`
 // while any session is open, a customer's or an offline one. `claimOfflineGame` takes the game and the score the host produced,
 // never a band, and pays by the route the session was opened for; it is `noSession` with none open and `unknown` for another
-// game or a score that is not a finite number of at least 0. `endOfflineGame` closes the session unpaid. Dismissing a customer is `noCustomer` when none is present (Story 9.1); so is taking its free reward (Story 9.2).
+// game or a score that is not a finite number of at least 0. `endOfflineGame` closes the session unpaid. `dismissWelcomeBack` (Story 10.5,
+// the screen's Close) clears the record, claimed or not: `noOffer` with none, `inSession` while the game played for it is open. Dismissing a customer is `noCustomer` when none is present (Story 9.1); so is taking its free reward (Story 9.2).
 // The bigger reward (Story 9.5): `startCustomerGame` opens a session for the present customer and is `unknown` for a game that is
 // not in the config, `inSession` when any session is open (the customer's, or an offline one), `cooldown` as above. `claimCustomerGame` takes the game and the score the host
 // produced, never a band: `noSession` with none open, `unknown` for another game or a score that is not a finite number of at
@@ -383,6 +385,14 @@ export const createApply = (
       ? { state, result: 'noSession' }
       : { state: deepFreeze({ ...state, offlineSession: null }), result: 'ok' }
 
+  // Forfeits an unclaimed x2 on purpose: the player closed the screen that offered it. The game played for that offer must
+  // finish first, or its claim would pay a record that was gone.
+  const dismissWelcomeBack = (state: GameState): { state: GameState; result: ApplyResult } => {
+    if (state.welcomeBack === null) return { state, result: 'noOffer' }
+    if (state.offlineSession?.route === 'welcomeBack') return { state, result: 'inSession' }
+    return { state: deepFreeze({ ...state, welcomeBack: null }), result: 'ok' }
+  }
+
   const startCustomerGame = (
     state: GameState,
     gameId: unknown,
@@ -454,6 +464,8 @@ export const createApply = (
         return claimOfflineGame(state, action)
       case 'endOfflineGame':
         return endOfflineGame(state)
+      case 'dismissWelcomeBack':
+        return dismissWelcomeBack(state)
       case 'dismissCustomer': {
         if (state.customer === null) return { state, result: 'noCustomer' }
         if (state.customer.session !== undefined) return { state, result: 'inSession' }

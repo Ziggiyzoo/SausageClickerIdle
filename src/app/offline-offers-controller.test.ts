@@ -337,6 +337,7 @@ describe('the figures the shell quotes come from the shipped config (review: the
       dispatch: () => {},
       redraw: () => {},
       focusRegion: () => {},
+      focusPlay: () => {},
       ...figures,
       miniGame: { isOpen: () => false, open: () => {}, close: () => {}, onOpenChange: () => () => {} },
       game: ENTRY,
@@ -596,22 +597,22 @@ describe('the welcome-back dialog (Story 10.5, AC 1 and 2)', () => {
   })
 
   it('says a waiting boost is waiting, and offers no second one', () => {
-    const { controller } = setup({ beforeYouGo: { band: 'good', fraction: 0.8 } })
+    const { controller } = setup({ welcomeBack: offer(), beforeYouGo: { band: 'good', fraction: 0.8 } })
     expect(controller.props().dialog!.boost).toMatchObject({ canPlay: false })
     expect(controller.props().dialog!.boost.text).toContain('Your before-you-go boost is waiting')
   })
 
   it('says Sausage Catch is resting while the shared cooldown runs, on both offers, before anything is pressed', () => {
-    const { controller } = setup({ time: 100, minigameReadyAt: 160 })
+    const { controller } = setup({ welcomeBack: offer(), time: 100, minigameReadyAt: 160 })
     const resting = 'Sausage Catch is resting, so a press may be refused until it is ready.'
     expect(controller.props().dialog!.offer.text).toContain(resting)
     expect(controller.props().dialog!.boost.text).toContain(resting)
-    const ready = setup({ time: 100, minigameReadyAt: 100 })
+    const ready = setup({ welcomeBack: offer(), time: 100, minigameReadyAt: 100 })
     expect(ready.controller.props().dialog!.offer.text).not.toContain('resting')
   })
 
   it('says the game is open while a session is open', () => {
-    const { controller } = setup({ offlineSession: SESSION })
+    const { controller } = setup({ welcomeBack: offer(), offlineSession: SESSION })
     expect(controller.props().dialog!.playing).toBe(true)
     expect(setup().controller.props().dialog!.playing).toBe(false)
   })

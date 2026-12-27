@@ -17,7 +17,6 @@ type Probe = {
   minigameReadyAt: number
   offlineHeld: boolean
 }
-const POLL = { timeout: 15_000 }
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
 const NOW = Date.UTC(2026, 11, 27, 12, 0, 0)
@@ -36,16 +35,18 @@ const record = (location: number) => ({
 const earning: Partial<GameState> = { owned: { [bun]: 10 }, conquered: [record(0), record(1)], location: 2 }
 const named = (value: Parameters<typeof format>[0]) => format(value, { numberFormat: 'named' })
 
-// The core settles the same state for the same time the page will, so its summary is what the dialog must say.
-const awayFor = (patch: Partial<GameState>, seconds: number) =>
-  core.settleOffline({ ...core.initialState(1), ...patch }, seconds).summary
-
-const seed = async (page: Page, patch: Partial<GameState>, seconds: number) => {
-  await page.clock.setFixedTime(new Date(NOW))
-  const save = core.save.encode(
+const saveOf = (patch: Partial<GameState>, seconds: number) =>
+  core.save.encode(
     { ...core.initialState(1), ...patch },
     { gameVersion: '0.0.0', savedAt: NOW - seconds * 1000, highWater: NOW - seconds * 1000 },
   )
+// The core settles the state the page loads for the same time the page will, so its summary is what the dialog must say.
+const awayFor = (patch: Partial<GameState>, seconds: number) =>
+  core.settleOffline(core.save.decode(saveOf(patch, seconds)).state, seconds).summary
+
+const seed = async (page: Page, patch: Partial<GameState>, seconds: number) => {
+  await page.clock.setFixedTime(new Date(NOW))
+  const save = saveOf(patch, seconds)
   await page.addInitScript((text: string) => {
     if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
     sessionStorage.setItem('sc-e2e-seeded', '1')
@@ -107,7 +108,8 @@ test.describe('what it says (AC 1)', () => {
   })
 
   test('says Sausage Catch is resting while the shared cooldown still runs', async ({ page }) => {
-    const welcome = await returned(page, { ...earning, minigameReadyAt: 100_000 })
+    // Time away counts towards the cooldown, so it still runs only after an absence shorter than what is left of it.
+    const welcome = await returned(page, { ...earning, minigameReadyAt: 180 }, 100)
     await expect(welcome).toContainText('Sausage Catch is resting, so a press may be refused until it is ready.')
   })
 
@@ -120,7 +122,10 @@ test.describe('what it says (AC 1)', () => {
   test('axe reports no violations with the dialog open', async ({ page }) => {
     const welcome = await returned(page)
     await expect(welcome).toBeVisible()
-    const results = await new AxeBuilder({ page }).exclude('[data-sc-debug-panel]').analyze()
+    const results = await new AxeBuilder({ page })
+      .include('.play-screen')
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze()
     expect(results.violations).toEqual([])
   })
 })

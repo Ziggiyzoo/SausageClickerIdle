@@ -34,7 +34,17 @@ describe("dismissing the welcome-back record (the screen's Close)", () => {
     const { state, result } = core.applyResult(before, { type: 'dismissWelcomeBack' })
     expect(result).toBe('ok')
     expect(state.welcomeBack).toBeNull()
-    expect({ ...state, welcomeBack: null, revision: 0 }).toEqual({ ...before, welcomeBack: null, revision: 0 })
+    // The after-action achievement pass may move `highestIncome` and the revision; nothing a player holds changes.
+    for (const key of [
+      'cash',
+      'shares',
+      'owned',
+      'achievements',
+      'beforeYouGo',
+      'minigameReadyAt',
+      'conquered',
+    ] as const)
+      expect(state[key], key).toEqual(before[key])
   })
 
   it('clears a claimed record too, and keeps the cooldown the claim started', () => {
