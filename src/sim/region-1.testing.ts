@@ -12,13 +12,16 @@ export const core = createCore(config)
 export const quiet = createCore(applyOverrides(config, { EVENT_INTERVAL: 1e12 }))
 export const SEEDS = Array.from({ length: 20 }, (_, i) => i + 1)
 
-const runs = new Map<string, RunResult>()
+// Keyed by the core itself, so a third core (an override) never gets another core's run.
+const runs = new WeakMap<typeof core, Map<string, RunResult>>()
 export const runOf = (c: typeof core, profile: string, seed: number): RunResult => {
-  const key = `${c === quiet ? 'quiet' : 'shipped'}:${profile}:${seed}`
-  let r = runs.get(key)
+  let byRun = runs.get(c)
+  if (byRun === undefined) runs.set(c, (byRun = new Map()))
+  const key = `${profile}:${seed}`
+  let r = byRun.get(key)
   if (r === undefined) {
     r = runOne(c, PROFILES[profile]!, seed)
-    runs.set(key, r)
+    byRun.set(key, r)
   }
   return r
 }
@@ -36,7 +39,12 @@ export const reportOf = (profile: string, seed: number, result: RunResult = runO
     maxSimDays: 14,
   })
 
-export const regionSeconds = (r: RunResult): number => r.stages.find((s) => s.kind === 'region')!.reachedAtSec
+export const regionSeconds = (r: RunResult): number => {
+  const region = r.stages.find((s) => s.kind === 'region')
+  if (region === undefined)
+    throw new Error(`the run (stopped early: ${String(r.stats.stoppedEarly)}) never completed region 1`)
+  return region.reachedAtSec
+}
 
 // The measured value is compared with the nominal bound itself, so a check built on it holds whatever the status label says.
 export const outsideNominal = (t: Report['targets'][number]): boolean =>
@@ -50,7 +58,10 @@ export const offNominal = (profile: string): string[] => {
   for (const seed of SEEDS) {
     const report = reportOf(profile, seed)
     for (const t of report.targets)
-      if (t.status === 'pass (tolerance)' || t.status === 'fail' || outsideNominal(t))
+      // milestone-1000-reachable is the one target with no producer in Phase 1; any other target that is not measured is a gap.
+      if (t.status === 'not-yet-available' && t.id !== 'milestone-1000-reachable')
+        bad.push(`seed ${seed} ${t.id} was not measured`)
+      else if (t.status === 'pass (tolerance)' || t.status === 'fail' || outsideNominal(t))
         bad.push(`seed ${seed} ${t.id} ${t.status} (${t.actual}, nominal ${JSON.stringify(t.nominal)})`)
     if (report.verdict !== 'pass') bad.push(`seed ${seed} verdict ${report.verdict}`)
   }

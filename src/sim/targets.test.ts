@@ -527,6 +527,12 @@ describe('regression bands of the offline profiles (P5, owner placeholders)', ()
     expect(out.verdict).toBe('fail')
   })
 
+  it('fails, rather than reporting not-yet-available, a run with no end income', () => {
+    const out = run('longAbsence', offlineFacts({ endIncomePerSecond: null }))
+    expect(result(out, incomeId).status).toBe('fail')
+    expect(out.verdict).toBe('fail')
+  })
+
   it('keeps the per-PR profiles free of the regression targets', () => {
     for (const profile of ['idle', 'active', 'baseline', 'activeHeld'])
       expect(run(profile, facts()).targets.map((t) => t.id)).not.toContain(regionId)

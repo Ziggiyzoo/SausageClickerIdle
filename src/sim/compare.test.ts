@@ -208,6 +208,17 @@ describe('compareReports', () => {
     expect(compareReports([a], [b])).toContain('pass -> fail: no purchase was made')
   })
 
+  it('shows a pass becoming a pass (tolerance) as a status change (D35)', () => {
+    const a = make('idle', 1)
+    const b: Report = {
+      ...a,
+      targets: a.targets.map((t) => (t.id === 'income-curve' ? { ...t, status: 'pass (tolerance)' as const } : t)),
+    }
+    expect(compareReports([a], [b])).toContain(
+      '| target income-curve status | pass | pass (tolerance) | pass -> pass (tolerance) |',
+    )
+  })
+
   it('warns when a file holds the same profile and seed twice', () => {
     const a = make('idle', 1)
     const text = compareReports([a, a], [a])

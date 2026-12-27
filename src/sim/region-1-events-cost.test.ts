@@ -13,8 +13,9 @@ describe('rival events cost the active profile on average over seeds 1 to 20 (D3
       return ((regionSeconds(runOf(core, 'active', seed)) - without) / without) * 100
     })
     const mean = costs.reduce((a, b) => a + b, 0) / costs.length
-    expect(mean).toBeGreaterThanOrEqual(0.5)
-    expect(mean).toBeLessThanOrEqual(1.5)
+    const spread = `mean ${mean.toFixed(2)}%, per seed ${costs.map((c) => c.toFixed(2)).join(' ')}`
+    expect(mean, spread).toBeGreaterThanOrEqual(0.5)
+    expect(mean, spread).toBeLessThanOrEqual(1.5)
     const worst = SEEDS.filter((_, i) => costs[i]! > 4).map((seed) => `seed ${seed}: ${costs[seed - 1]!.toFixed(2)}%`)
     expect(worst).toEqual([])
   })

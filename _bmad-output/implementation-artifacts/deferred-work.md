@@ -1980,3 +1980,26 @@ Recorded 2026-12-16, from the owner.
   summary: The Story 9.1 As built note in `epics.md` omits two decisions the spec records: the customer-gap jitter (uniform 0.5 to 1.5 times `CUSTOMER_INTERVAL`, owner to confirm) and the WCAG 2.2.1 decision (Relaxed timing adjusts the stay and Dismiss turns it off). Optional enrichment of the note.
   evidence: Post-epic 9 independent review, finding 20 (PR #103).
   owner: story 10.5
+
+## Deferred from: post-Epic-9 region-1 balance fix (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
+  summary: `make lint unit` went from 123 s on `main` to about 150 s (soft budget 120 s). The new 20-seed checks (`src/sim/region-1-idle.test.ts`, `region-1-active.test.ts`, `region-1-baseline.test.ts`, `region-1-events-cost.test.ts`, about 15 to 40 s each in parallel workers) and `nightly-bands.test.ts` (13 s) are the done criteria of the fix, so they were not shrunk. Options: accept an exception, move the 20-seed checks to `make integration` (which has its own 120 s budget), or share runs between files.
+  evidence: `docs/standards/testing.md` "Test-time budget"; ten slowest files are in the PR.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
+  summary: Nightly regression band design (P5, owner placeholders). (1) The region-time band is on the game clock, since the wall clock is the absences; the proposal says "region-1 completion time" without naming the clock. (2) `mixed` completes region 1 at the second return, 2,400 s game time on all five seeds, so its band (1,800 to 3,000 s) moves by whole sessions of 1,200 s, not smoothly. (3) End income is the last sample, which is after rival events and boosts, so it carries event timing: `longAbsence` seed 1 reads 452,257 per second against 173,992 to 195,026 on seeds 2 to 5, and the bands span 3.3x and 4.3x. A steadier end reading (income before events) would allow tighter bands. (4) A run on any other seed or with `--set` can leave a band by design.
+  evidence: `src/sim/nightly-bands.test.ts` ranges; `npm run sim:nightly` on the fix; review findings (Blind Hunter 5 and 6, Edge Case Hunter 7 and 8).
+  owner: story 10.9
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
+  summary: At `CUSTOMER_CRITIC_BIG_MULTIPLIER` 3.5 the Food critic's lowest band (`bad`, fraction 0.4) scales to x1.8, under the free x2, so the bigger-reward floor makes it pay exactly the free reward; `ok` pays x2.2, `good` x2.6, `perfect` x3. The offer line reads "up to x3". If a bad score should still beat the free reward, the multiplier must be at least about 4.2 (x4.5 passes the harness with an `active` margin of 11 s over 3,600 s) or the free multiplier falls; that is owner-only (D34) for the free value.
+  evidence: `tests/e2e/customers.spec.ts` "a finished Sausage Catch claims the bigger reward" (floor 2 instead of 2.28); fix probes on seeds 1 to 20.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
+  summary: The per-PR harness (`CI_SIM`) stays on seeds 1 to 5 and the 20-seed check runs only in `make unit`; the golden report holds seeds 1 to 5. Seeds 21 to 40 (not tuned on) pass the nominal bounds too (`active` 3,619 to 3,809 s, `idle` first win 1,709 to 1,786 s, events cost mean 1.19%, worst 3.40%), but the margins are 19 s and 14 s.
+  evidence: holdout run in the fix PR.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
+  summary: `.github/workflows/nightly.yaml` line 18 still says the nightly job fails only on a stall, a non-finite state or a location won while away. It now also fails outside a regression band (exit 1). A comment-only change for the owner to make.
+  evidence: Verification Gap and Blind Hunter findings; the agent's GitHub App cannot edit workflows.
+  owner: owner decision

@@ -109,8 +109,12 @@ const measure = (target: Target, facts: RunFacts, group: string): Measured => {
         ? { actual: null, failure: 'region 1 was not completed, so its time has no value to hold to the band' }
         : { actual: seconds }
     }
-    case 'endIncome':
-      return { actual: facts.endIncomePerSecond ?? null }
+    case 'endIncome': {
+      const income = facts.endIncomePerSecond ?? null
+      return income === null
+        ? { actual: null, failure: 'the run has no sample, so its end income has no value to hold to the band' }
+        : { actual: income }
+    }
     case 'milestone1000':
       return { actual: ofKind(stages, 'milestone1000')[0]?.reachedAtSec ?? null }
     case 'noStall':

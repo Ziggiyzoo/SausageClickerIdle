@@ -182,7 +182,8 @@ test('a finished Sausage Catch claims the bigger reward, announced politely, and
   expect(after.customer).toBeNull()
   expect(after.customersServed).toBe(before.customersServed + 1)
   expect(after.minigameReadyAt).toBeGreaterThan(after.time)
-  // The lowest band pays 1 + (5 - 1) * 0.8 * 0.4 = 2.28 (the GDD's x5, cap and bad-band fraction), above the free x2.
-  if (name === 'Food critic') expect(after.boost!.multiplier).toBeGreaterThanOrEqual(2.28 - 1e-9)
+  // The lowest band scales to 1 + (3.5 - 1) * 0.8 * 0.4 = 1.8 (the GDD's x3.5, cap and bad-band fraction), under the free x2, so the
+  // free x2 is the floor (Story 9.5: a retune cannot pay less than the free reward). It was 2.28 at x5 (post-Epic-9 balance fix).
+  if (name === 'Food critic') expect(after.boost!.multiplier).toBeGreaterThanOrEqual(2 - 1e-9)
   else expect(after.boost).toBeNull()
 })
