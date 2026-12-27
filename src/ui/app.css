@@ -24,9 +24,10 @@ html {
   color: var(--ink);
   background: var(--paper);
 }
+/* No font-family is set, on purpose: with `system-ui, sans-serif` here the oversized-import e2e test (a one-million-character
+   textarea) timed out at 30 s on the Linux CI runner and took 1 s locally and on Windows. The cause was not isolated. */
 body {
   margin: 0;
-  font-family: system-ui, sans-serif;
   line-height: 1.5;
 }
 main {
@@ -105,6 +106,8 @@ input[type='radio'] {
   border-radius: 0.625rem;
   background: var(--track);
   overflow: hidden;
+  /* The fill changes ten times a second; the box is fixed in height, so the rest of the page need not be laid out again. */
+  contain: layout paint;
 }
 .share-bar-fill {
   height: 100%;
