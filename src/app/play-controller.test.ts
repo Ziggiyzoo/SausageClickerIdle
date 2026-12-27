@@ -1,6 +1,6 @@
 // Story 10.2: what the play screen says and does, from the game's own state. Component rendering is in src/ui/play.test.ts.
 import { describe, expect, it, vi } from 'vitest'
-import { ZERO, toNumber } from '../core/big/index.ts'
+import { ZERO, fromNumber, toNumber } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import type { Action, ApplyResult, GameState } from '../core/index.ts'
@@ -48,7 +48,22 @@ const setup = (patch: Partial<GameState> = {}, results: ApplyResult[] = ['ok']) 
     focusStatus,
   })
   const move = (next: Partial<GameState>) => publish(snapshotOf({ ...store.getSnapshot().state, ...next }))
-  return { controller, dispatched, dispatch, redraw, focusStatus, move, store, props: () => controller.props() }
+  // A publish whose derived click value differs from the state's own, as an achievement's bonus makes it.
+  const moveWithClickValue = (next: Partial<GameState>, clickValue: Big) => {
+    const snap = snapshotOf({ ...store.getSnapshot().state, ...next })
+    publish({ ...snap, derived: { ...snap.derived, clickValue } })
+  }
+  return {
+    controller,
+    dispatched,
+    dispatch,
+    redraw,
+    focusStatus,
+    move,
+    moveWithClickValue,
+    store,
+    props: () => controller.props(),
+  }
 }
 
 describe('Grill Master clicks (AC 2)', () => {
@@ -62,6 +77,21 @@ describe('Grill Master clicks (AC 2)', () => {
     expect(props().feedback).toEqual({ sequence: 1, counted: true, text: `+£${paid}` })
     expect(props().actionNote).toBe('')
     expect(redraw).toHaveBeenCalled()
+  })
+
+  it('shows what the click paid, not a click value an achievement it unlocked then raised', () => {
+    const { props, dispatch, dispatched, moveWithClickValue } = setup({}, ['ok'])
+    const paid = format(core.derive(first(), core.context()).clickValue)
+    dispatch.mockImplementation((action: Action) => {
+      dispatched.push(action)
+      moveWithClickValue(
+        { clicks: 1, revision: 1 },
+        fromNumber(toNumber(core.derive(first(), core.context()).clickValue) * 2),
+      )
+      return 'ok'
+    })
+    props().onClick()
+    expect(props().feedback?.text).toBe(`+£${paid}`)
   })
 
   it('shows feedback even when the cap ignores the click, and says so politely', () => {
@@ -177,6 +207,22 @@ describe('a Food critic boost (AC 6)', () => {
     move({ customerBoost: { multiplier: 3, endsAt: 90 } })
     expect(props().boostNote).toBe('')
   })
+
+  it('clears the ended note when a new boost starts', () => {
+    const { props, move } = setup({ customerBoost: { multiplier: 2, endsAt: 40 } })
+    move({ customerBoost: null })
+    expect(props().boostNote).toBe('The Food critic boost has ended.')
+    move({ customerBoost: { multiplier: 3, endsAt: 90 } })
+    expect(props().boostNote).toBe('')
+  })
+
+  it('does not redraw for a publish that changes nothing about the boost', () => {
+    const { move, redraw } = setup({ customerBoost: { multiplier: 2, endsAt: 40 } })
+    move({ customerBoost: null })
+    const calls = redraw.mock.calls.length
+    move({ time: 12 })
+    expect(redraw.mock.calls.length).toBe(calls)
+  })
 })
 
 describe('a won location (AC 3)', () => {
@@ -223,6 +269,43 @@ describe('a won location (AC 3)', () => {
     expect(props().locationNote).toBe(
       `You have won ${config.regions[0]!.locations[last]!.name}, the last location of ${config.regions[0]!.name}.`,
     )
+  })
+})
+
+describe('what survives an unrelated publish (AC 3, 4)', () => {
+  const win = { heldSince: 5, peakShare: 0.96 }
+
+  it('says a win once: a later publish leaves the note and the redraw count alone', () => {
+    const { props, move, redraw } = setup()
+    move({ win, revision: 1 })
+    const note = props().locationNote
+    const calls = redraw.mock.calls.length
+    move({ time: 12 })
+    expect(redraw.mock.calls.length).toBe(calls)
+    expect(props().locationNote).toBe(note)
+  })
+
+  it('keeps a refused Move on message through a later publish', () => {
+    const { props, move } = setup({}, ['notWon'])
+    props().onMoveOn()
+    move({ time: 12 })
+    expect(props().locationNote).toBe('You cannot move on yet.')
+  })
+
+  it('tells a new start of the same event again, by when it started', () => {
+    const { props, move, redraw } = setup()
+    move({ activeEvent: event(rain, 10), revision: 1 })
+    const calls = redraw.mock.calls.length
+    move({ activeEvent: event(rain, 50), revision: 2 })
+    expect(redraw.mock.calls.length).toBe(calls + 1)
+    expect(props().eventNote).toContain('has started')
+  })
+
+  it('tells a running event ended when a Move on clears it, as well as the move', () => {
+    const { props, move } = setup({ win, activeEvent: event(rain, 10) })
+    move({ activeEvent: null, win: null, location: 1, revision: 2 })
+    expect(props().eventNote).toBe(`${rain.name} has ended.`)
+    expect(props().locationNote).toBe('You have moved on to Duck Pond Fair. You now face Batterside Pond Stall.')
   })
 })
 
