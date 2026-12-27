@@ -291,7 +291,7 @@ const AchievementSchema = v.strictObject({
   name: v.string(),
   condition: ConditionSchema,
   unlock: v.optional(v.picklist(ACHIEVEMENT_UNLOCKS)),
-  // A hidden achievement is shown by name only once unlocked (Story 8.3; the screen is Epic 10's).
+  // A hidden achievement's name is withheld by `core.achievements.list` until it unlocks (Story 8.3, 10.3).
   hidden: v.optional(v.boolean()),
 })
 
