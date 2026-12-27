@@ -194,6 +194,8 @@ function mount(game: BootReady) {
             state.activeEvent === null ? null : { id: state.activeEvent.id, endsAt: state.activeEvent.endsAt },
           nextEventAt: state.boundaries.find((b) => b.kind === 'eventStart')?.at ?? null,
           cash: toNumber(state.cash),
+          incomePerSecond: toNumber(runtime.getSnapshot().derived.incomePerSecond),
+          eventsCountered: state.eventsCountered,
           customer:
             state.customer === null
               ? null

@@ -119,6 +119,21 @@ describe('Grill Master and the Cash line (AC 2)', () => {
   })
 })
 
+describe('the share bar on the play screen (AC 1)', () => {
+  const bar = (root: FakeNode) => byRole(root, 'progressbar')[0]!
+  const shown = (root: FakeNode) => /Your market share: ([\d.]+)%/.exec(root.textContent)![1]!
+
+  it('keeps its numeric label and its value the same as the game moves', async () => {
+    const { root, move } = mount()
+    const before = Number(bar(root).attr('aria-valuenow'))
+    expect(String(before)).toBe(shown(root))
+    await move({ owned: { [bun]: 50 }, revision: 1 })
+    const after = Number(bar(root).attr('aria-valuenow'))
+    expect(after).toBeGreaterThan(before)
+    expect(String(after)).toBe(shown(root))
+  })
+})
+
 describe('buying (AC 2)', () => {
   it('has a native Buy button for Grill Master and for each item of the region, named for what it buys', () => {
     const { root } = mount()
@@ -190,6 +205,25 @@ describe('buying (AC 2)', () => {
       expect(b.attr('disabled')).toBeUndefined()
       expect(b.attr('aria-disabled')).toBeUndefined()
     }
+  })
+
+  it('says in words that the Cash falls short of the chosen amount, though it covers one level', () => {
+    const state = core.initialState(1)
+    const first = core.derive(state, core.context()).itemCosts[bun]!
+    const cash = fromNumber(toNumber(first) * 2)
+    expect(toNumber(core.bulk.cost(first, 10))).toBeGreaterThan(toNumber(cash))
+    const { root } = mount({ cash }, {}, { amount: 10 })
+    expect(root.textContent).toContain('Not enough Cash yet')
+    expect(button(root, new RegExp(`^Buy ${bunName}`)).attr('aria-describedby')).toBe(`short-${bun}`)
+  })
+
+  it('names the price of one level for Max when the Cash covers none, and says it falls short', () => {
+    const state = core.initialState(1)
+    const first = core.derive(state, core.context()).itemCosts[bun]!
+    const { root } = mount({ cash: ZERO }, {}, { amount: 'max' })
+    const label = button(root, new RegExp(`^Buy ${bunName}`)).textContent
+    expect(label).toBe(`Buy ${bunName} 1 for £${format(first, { numberFormat: 'named' })}`)
+    expect(root.textContent).toContain('Not enough Cash yet')
   })
 
   it('shows a single level without a count', () => {

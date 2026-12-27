@@ -1,9 +1,11 @@
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
-import { fromNumber } from '../../src/core/big/index.ts'
+import { fromNumber, mul } from '../../src/core/big/index.ts'
 import { createCore } from '../../src/core/index.ts'
+import type { GameState } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
+import { format } from '../../src/ui/format/index.ts'
 
 // Story 10.2 in a real browser: the play screen's click and buy controls, the rival event and Food critic boost panels, Move on,
 // the customer in the screen, and axe. The e2e build is a debug build, so the panel moves the game deterministically: skip to
@@ -12,6 +14,8 @@ import { config } from '../../src/data/index.ts'
 type Probe = {
   time: number
   cash: number
+  incomePerSecond: number
+  eventsCountered: number
   clicks: number
   location: number
   win: boolean
@@ -41,9 +45,40 @@ const setLevel = async (page: Page, item: string, level: number) => {
   await page.getByRole('button', { name: 'Set level' }).click()
   await expect(page.getByRole('status')).toHaveText(`Set ${item} to level ${level}.`)
 }
+// A save built by the real core, put in storage once per tab.
+const seedSave = (page: Page, patch: Partial<GameState>) => {
+  const core = createCore(config)
+  const now = Date.now()
+  const save = core.save.encode(
+    { ...core.initialState(1), ...patch },
+    { gameVersion: '0.0.0', savedAt: now, highWater: now },
+  )
+  return page.addInitScript((text: string) => {
+    if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
+    sessionStorage.setItem('sc-e2e-seeded', '1')
+    localStorage.setItem('sc:save:current', text)
+  }, save)
+}
+const seedSettings = (page: Page, buyAmount: number) =>
+  page.addInitScript(
+    (value: string) => {
+      if (sessionStorage.getItem('sc-e2e-settings') !== null) return
+      sessionStorage.setItem('sc-e2e-settings', '1')
+      localStorage.setItem('sc:settings', value)
+    },
+    JSON.stringify({
+      version: 1,
+      numberFormat: 'named',
+      buyAmount,
+      reducedMotion: false,
+      sound: true,
+      relaxedTiming: false,
+      keyboardShortcuts: true,
+    }),
+  )
 const live = (region: Locator) => region.locator('[aria-live="polite"]')
 
-const EVENT_NAMES = /Fish Friday rush|Free mushy peas promotion|Rain shower/
+const EVENT_NAMES = new RegExp(config.events.map((e) => e.name).join('|'))
 
 const startEvent = async (page: Page) => {
   if ((await page.getByRole('button', { name: 'Click Grill Master' }).count()) === 0) await open(page)
@@ -73,7 +108,8 @@ test.describe('Grill Master and buying (AC 2)', () => {
     await expect(page.getByText('Too fast: that click did not count.')).toBeVisible()
     await expect(page.getByRole('region', { name: 'Play messages' })).toContainText('did not count')
     const capped = await probe(page)
-    expect(capped.clicks).toBeLessThan(after.clicks + 10)
+    // The bucket holds CLICK_BURST tokens and refills in real time, so a click or two more may count while the loop runs.
+    expect(capped.clicks - after.clicks).toBeLessThanOrEqual(config.balance.CLICK_BURST + 1)
   })
 
   test('buying goes through the buy button, shows the level and cost, and says so when Cash falls short', async ({
@@ -97,19 +133,32 @@ test.describe('Grill Master and buying (AC 2)', () => {
   })
 })
 
+test.describe('the share bar and motion (AC 1, 2)', () => {
+  test('the share bar value follows the game and matches its visible label', async ({ page }) => {
+    await open(page)
+    const bar = page.getByRole('progressbar', { name: /Your market share/ })
+    const value = async () => Number(await bar.getAttribute('aria-valuenow'))
+    const before = await value()
+    await setLevel(page, 'Bun Tray', 30)
+    await expect.poll(value, POLL).toBeGreaterThan(before)
+    await expect(page.locator('.share-bar-label')).toHaveText(`Your market share: ${await value()}%`)
+  })
+
+  test('the click feedback animates by default and not when the device asks for reduced motion', async ({ page }) => {
+    const animation = () =>
+      page.locator('[data-click-feedback]').evaluate((el: HTMLElement) => getComputedStyle(el).animationName)
+    await open(page)
+    await page.getByRole('button', { name: 'Click Grill Master' }).click()
+    expect(await animation()).toBe('click-pop')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await page.getByRole('button', { name: 'Click Grill Master' }).click()
+    await expect.poll(animation).toBe('none')
+  })
+})
+
 test.describe('buying with a chosen amount (AC 2)', () => {
   // A save that holds the achievement carrying bulk-buy and plenty of Cash, built by the real core.
-  const seedBulk = (page: Page) => {
-    const core = createCore(config)
-    const now = Date.now()
-    const state = { ...core.initialState(1), achievements: ['fete-worse-than-death'], cash: fromNumber(1e9) }
-    const save = core.save.encode(state, { gameVersion: '0.0.0', savedAt: now, highWater: now })
-    return page.addInitScript((text: string) => {
-      if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
-      sessionStorage.setItem('sc-e2e-seeded', '1')
-      localStorage.setItem('sc:save:current', text)
-    }, save)
-  }
+  const seedBulk = (page: Page) => seedSave(page, { achievements: ['fete-worse-than-death'], cash: fromNumber(1e9) })
 
   test('with x10 chosen, the button names the amount and one press buys that many levels', async ({ page }) => {
     await seedBulk(page)
@@ -122,6 +171,19 @@ test.describe('buying with a chosen amount (AC 2)', () => {
       'Bought 10 Bun Tray. Now level 10.',
     )
     await expect(page.locator('.items')).toContainText(/Bun Tray\s*Level 10, costs £/)
+  })
+
+  test('a stored amount of 10 buys one level while bulk-buy is locked, and the button does not name the amount', async ({
+    page,
+  }) => {
+    await seedSave(page, { cash: fromNumber(1e9) })
+    await seedSettings(page, 10)
+    await open(page)
+    await expect(page.getByRole('combobox', { name: 'Buy amount' })).toHaveCount(0)
+    const buy = page.getByRole('button', { name: /^Buy Bun Tray/ })
+    await expect(buy).toHaveText('Buy Bun Tray')
+    await buy.click()
+    await expect(live(page.getByRole('region', { name: 'Play messages' }))).toHaveText('Bought Bun Tray. Now level 1.')
   })
 })
 
@@ -152,6 +214,7 @@ test.describe('a rival event (AC 4)', () => {
     await expect(event).toContainText('Counter: 0%')
     await click.click()
     await expect(event).not.toContainText('Counter: 0%')
+    const countered = (await probe(page)).eventsCountered
     const bar = event.getByRole('progressbar', { name: 'Counter progress' })
     expect(Number(await bar.getAttribute('value'))).toBeGreaterThan(0)
     // Keep clicking, a few at a time so the cap lets them count, until the counter is full.
@@ -159,11 +222,11 @@ test.describe('a rival event (AC 4)', () => {
       .poll(
         async () => {
           await click.click()
-          return (await probe(page)).activeEvent
+          return (await probe(page)).eventsCountered
         },
         { timeout: 60_000, intervals: [80] },
       )
-      .toBeNull()
+      .toBeGreaterThan(countered)
     await expect(live(event)).toContainText(/was countered\.$/)
   })
 })
@@ -205,6 +268,16 @@ const visitUntil = async (page: Page, type: 'Food critic' | 'Bulk order') => {
     await region.getByRole('button', { name: /^Dismiss / }).click()
   }
   throw new Error(`no ${type} arrived in 14 visits`)
+}
+
+// The said figure is exactly 60 seconds of the income the screen holds once the serve is done (the core's own paid amount is
+// the income before it, which differs only when the serve itself unlocks an achievement).
+const expectBulkFigure = async (page: Page, region: Locator) => {
+  const said = live(region)
+  await expect(said).toHaveText(/^Bulk order served: £.* Cash added, worth 60 seconds of your income\.$/)
+  const { incomePerSecond } = await probe(page)
+  const cash = format(mul(fromNumber(incomePerSecond), fromNumber(60)), { numberFormat: 'named' })
+  await expect(said).toHaveText(`Bulk order served: £${cash} Cash added, worth 60 seconds of your income.`)
 }
 
 test.describe('customers and the boost (AC 5, 6)', () => {
@@ -258,18 +331,22 @@ test.describe('customers and the boost (AC 5, 6)', () => {
     const before = await probe(page)
     await region.getByRole('button', { name: 'Bulk order', exact: true }).click()
     await region.getByRole('button', { name: 'Take the free reward' }).click()
-    const said = live(region)
-    await expect(said).toHaveText(
-      /^Bulk order served: £[\d.,]+[A-Za-z ]* Cash added, worth 60 seconds of your income\.$/,
-    )
-    const after = await probe(page)
-    expect(after.cash).toBeGreaterThan(before.cash)
-    // The figure is the Cash the serve added: the whole numbers of a small income print as digits, so it can be compared with
-    // the Cash that moved (a little extra is income earned between the two readings).
-    const stated = Number(/£([\d,]+(?:\.\d+)?) Cash/.exec((await said.textContent()) ?? '')![1]!.replaceAll(',', ''))
-    expect(stated).toBeGreaterThan(0)
-    expect(after.cash - before.cash).toBeGreaterThanOrEqual(stated * 0.95)
-    expect(after.cash - before.cash).toBeLessThanOrEqual(stated * 1.1 + 5)
+    await expectBulkFigure(page, region)
+    expect((await probe(page)).cash).toBeGreaterThan(before.cash)
+  })
+
+  test('a Bulk order that unlocks an achievement states the income after the serve, as the screen shows it', async ({
+    page,
+  }) => {
+    // One serve short of the first Customers served tier: this serve lifts the income before the figure is worked out.
+    await seedSave(page, { customersServed: 49, owned: { [config.regions[0]!.itemIds[0]!]: 10 } })
+    await open(page)
+    const region = await visitUntil(page, 'Bulk order')
+    const before = (await probe(page)).incomePerSecond
+    await region.getByRole('button', { name: 'Bulk order', exact: true }).click()
+    await region.getByRole('button', { name: 'Take the free reward' }).click()
+    await expectBulkFigure(page, region)
+    expect((await probe(page)).incomePerSecond).toBeGreaterThan(before)
   })
 })
 
@@ -281,10 +358,12 @@ test.describe('accessibility (axe; WCAG 1.4.1, 1.4.3, 1.4.6, 4.1.3)', () => {
     // `withRules` replaces the tag selection, so the enhanced contrast rule is a second scan.
     const tagged = await scan().withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
     const enhanced = await scan().withRules(['color-contrast-enhanced']).analyze()
+    // axe cannot decide some contrast checks (text over an animation, say) and files them as incomplete: that is not a pass.
+    const undecided = [...tagged.incomplete, ...enhanced.incomplete].filter((i) => i.id.startsWith('color-contrast'))
     // Rules ran: a scan that checked nothing would also report no violations.
     expect(tagged.passes.length).toBeGreaterThan(10)
     expect(enhanced.passes.length + enhanced.violations.length).toBeGreaterThan(0)
-    return [...tagged.violations, ...enhanced.violations].map(
+    return [...tagged.violations, ...enhanced.violations, ...undecided].map(
       (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
     )
   }
@@ -300,11 +379,38 @@ test.describe('accessibility (axe; WCAG 1.4.1, 1.4.3, 1.4.6, 4.1.3)', () => {
     expect(await axe(page)).toEqual([])
   })
 
+  test('axe reports no violations with click feedback, a too-fast click and a counted event percent showing', async ({
+    page,
+  }) => {
+    await open(page)
+    await setLevel(page, 'Grill Master', 20)
+    const event = await startEvent(page)
+    const click = page.getByRole('button', { name: 'Click Grill Master' })
+    await click.click()
+    await expect(page.getByText(/^\+£/)).toBeVisible()
+    await expect(event).not.toContainText('Counter: 0%')
+    expect(await axe(page)).toEqual([])
+    await click.evaluate((button: HTMLButtonElement) => {
+      for (let i = 0; i < 50; i++) button.click()
+    })
+    await expect(page.getByText('Too fast: that click did not count.')).toBeVisible()
+    expect(await axe(page)).toEqual([])
+  })
+
+  test('axe reports no violations with x10 chosen on the Buy buttons', async ({ page }) => {
+    await seedSave(page, { achievements: ['fete-worse-than-death'], cash: fromNumber(1e9) })
+    await open(page)
+    await page.getByRole('combobox', { name: 'Buy amount' }).selectOption('10')
+    await expect(page.getByRole('button', { name: /^Buy Bun Tray 10 for £/ })).toBeVisible()
+    expect(await axe(page)).toEqual([])
+  })
+
   test('axe reports no violations with Move on and a message showing', async ({ page }) => {
     await open(page)
     await winLocation(page)
     await expect(page.getByRole('button', { name: /^Move on/ })).toBeVisible()
     await page.getByRole('button', { name: /^Buy Condiment Station/ }).click()
+    await expect(live(page.getByRole('region', { name: 'Play messages' }))).not.toBeEmpty()
     await expect(live(page.getByRole('region', { name: 'Location status' }))).toContainText('You have won')
     expect(await axe(page)).toEqual([])
   })
