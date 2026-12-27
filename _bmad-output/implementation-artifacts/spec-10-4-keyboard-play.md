@@ -3,7 +3,7 @@ title: 'Story 10.4: Keyboard play'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '08c2f69ecfc13063fbf87cdbc89f513a11a6a15c'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
