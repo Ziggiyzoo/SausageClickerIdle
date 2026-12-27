@@ -14,7 +14,7 @@ import { createCustomerController } from './customer-controller.ts'
 import { createOfflineOffersController, offerFigures } from './offline-offers-controller.ts'
 import { createBareDiagnostics, createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
 import { format, formatSpoken } from '../ui/format/index.ts'
-import { returnFocus } from '../ui/focus.ts'
+import { focusOrReturn, returnFocus } from '../ui/focus.ts'
 import type { NumberFormat } from '../ui/format/index.ts'
 import { createMiniGameController } from './minigame-controller.ts'
 import type { FocusTarget } from './minigame-controller.ts'
@@ -250,7 +250,7 @@ function mount(game: BootReady) {
     timeScale: () => timeScale(),
     characterKeys: () => characterKeys(),
     redraw: () => redraw(),
-    focus: (target) => document.querySelector<HTMLElement>(FOCUS_SELECTORS[target])?.focus(),
+    focus: (target) => focusOrReturn(FOCUS_SELECTORS[target], 'customerGameClosed'),
   })
 
   // What a perfect score pays, for the offer line: the core's own figures, so the line cannot drift from the payment.
@@ -356,6 +356,7 @@ function mount(game: BootReady) {
     redraw: () => draw(),
     reportError,
     focus: (row) => returnFocus(row),
+    onScreen: () => document.querySelector('#import-heading, #import-preview-heading') !== null,
   })
   const diagnostics = createDiagnosticsController({
     diagnostics: createDiagnostics({

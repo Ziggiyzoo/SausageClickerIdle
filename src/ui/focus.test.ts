@@ -1,7 +1,7 @@
 // Story 10.6, AC 4 (WCAG 2.4.3): focus goes back through one helper to the target the focus table names, never to <body>. The
 // real pages are checked by tests/e2e/accessibility.spec.ts, one case per row.
 import { describe, expect, it } from 'vitest'
-import { FOCUS_ROWS, FOCUS_SELECTORS, FOCUS_TABLE, focusIsFree, returnFocus } from './focus.ts'
+import { FOCUS_ROWS, FOCUS_SELECTORS, FOCUS_TABLE, focusIsFree, focusOrReturn, returnFocus } from './focus.ts'
 import type { FocusTarget } from './focus.ts'
 
 // A page that has only the named targets, and records who took focus.
@@ -40,10 +40,13 @@ describe('the focus table (Story 10.6, AC 4)', () => {
     )
   })
 
-  it('names a target for every row, and never <body>', () => {
+  it('lands every row on its own first target when the page has it, and on the page root when it has nothing else', () => {
     for (const row of FOCUS_ROWS) {
-      expect(FOCUS_TABLE[row].length).toBeGreaterThan(0)
-      for (const target of FOCUS_TABLE[row]) expect(FOCUS_SELECTORS[target]).not.toMatch(/^body$/i)
+      const first = FOCUS_TABLE[row][0]
+      const own = page([first, 'main'])
+      expect(returnFocus(row, own.find)).toBe(first)
+      expect(own.taken).toEqual([first])
+      expect(returnFocus(row, page(['main']).find)).toBe('main')
     }
   })
 
@@ -74,6 +77,21 @@ describe('the focus table (Story 10.6, AC 4)', () => {
     expect(FOCUS_TABLE.offerClosedFromDialog[0]).toBe('welcomeBack')
     expect(FOCUS_TABLE.beforeYouGoClosed[0]).toBe('beforeYouGo')
     expect(FOCUS_TABLE.beforeYouGoClosed).toContain('tabPanel')
+  })
+})
+
+describe('focusOrReturn (Story 10.6, review finding 12)', () => {
+  it('focuses the named element when it is on the page', () => {
+    const taken: string[] = []
+    const find = (selector: string) => ({ focus: () => void taken.push(selector) })
+    focusOrReturn('#here', 'customerGameClosed', find)
+    expect(taken).toEqual(['#here'])
+  })
+
+  it('falls to the row, and never to the body, when the element is not on the page', () => {
+    const { taken, find } = page(['customer', 'play', 'main'])
+    focusOrReturn('#gone', 'customerGameClosed', find)
+    expect(taken).toEqual(['customer'])
   })
 })
 

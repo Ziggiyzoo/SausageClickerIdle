@@ -1,7 +1,8 @@
 // The focus table (WCAG 2.4.3). When a control that holds focus leaves the page, focus goes to the first target of its row that
 // is on the page, and never to <body>. Every row ends at Click Grill Master and then the page root, so a row whose own targets
-// are missing still lands somewhere a player can carry on from. `returnFocus` is the one helper: nothing else calls `.focus()` to
-// repair focus. tests/e2e/accessibility.spec.ts has one case per row.
+// are missing still lands somewhere a player can carry on from. `returnFocus` repairs focus after a control leaves; dialogs and
+// the mini-game host also move focus in when they open. tests/e2e/accessibility.spec.ts has a case for each row that a page
+// can reach; the Spec Change Log names the rest.
 export type FocusTarget =
   | 'customer'
   | 'location'
@@ -73,6 +74,18 @@ export const returnFocus = (
     return target
   }
   return null
+}
+
+// A specific element if it is on the page, else the row: a session's play area or Resume button can be gone by the time
+// the frame that draws it has run.
+export const focusOrReturn = (
+  selector: string,
+  row: FocusRow,
+  find: (selector: string) => Focusable | null = fromPage,
+): void => {
+  const element = find(selector)
+  if (element === null) returnFocus(row, find)
+  else element.focus()
 }
 
 // A dialog that opens takes focus unless the player is typing, choosing from a list or playing a game: it would pull them out of

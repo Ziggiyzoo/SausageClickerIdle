@@ -16,6 +16,7 @@ const setup = (
     exporter?: boolean
     copy?: (text: string) => Promise<void>
     readFile?: (file: File) => Promise<string>
+    onScreen?: boolean
   } = {},
 ) => {
   const deps = {
@@ -36,6 +37,7 @@ const setup = (
     redraw: vi.fn(),
     reportError: vi.fn(),
     focus: vi.fn(),
+    onScreen: vi.fn(() => over.onScreen ?? true),
   }
   return { deps, controller: createTransferController(deps) }
 }
@@ -444,6 +446,31 @@ describe('focus after a control leaves (Story 10.6, AC 4)', () => {
     const { controller, deps } = setup({ prepare: () => ({ ok: false, message: 'Bad.' }) })
     controller.importProps().onCheck('x')
     expect(deps.focus).not.toHaveBeenCalled()
+  })
+})
+
+describe('focus after the player has left the Settings tab (Story 10.6, review finding 20)', () => {
+  it('does not take focus for a file read that finishes on another tab', async () => {
+    const { controller, deps } = setup({ onScreen: false })
+    controller.importProps().onFile(new File(['x'], 'save.json'))
+    await flush()
+    expect(deps.focus).not.toHaveBeenCalled()
+  })
+
+  it('does not take focus when a refused or stopped commit settles on another tab', async () => {
+    const refused = setup({
+      onScreen: false,
+      commit: () => Promise.resolve<CommitResult>({ ok: false, stage: 'backup', retired: false, message: 'No.' }),
+    })
+    refused.controller.importProps().onCheck('SC1:abc')
+    refused.controller.importProps().onConfirm()
+    await flush()
+    expect(refused.deps.focus).not.toHaveBeenCalled()
+    const thrown = setup({ onScreen: false, commit: () => Promise.reject(new Error('boom')) })
+    thrown.controller.importProps().onCheck('SC1:abc')
+    thrown.controller.importProps().onConfirm()
+    await flush()
+    expect(thrown.deps.focus).not.toHaveBeenCalled()
   })
 })
 

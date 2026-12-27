@@ -21,6 +21,9 @@ export type TransferDeps = {
   readonly reportError: (error: unknown) => void
   // Puts focus where the focus table says when the control that held it has left the page (WCAG 2.4.3). Absent means nowhere.
   readonly focus?: (row: FocusRow) => void
+  // Whether the import screen is in the page. A read or a commit can settle after the player has gone to another tab, and
+  // focus must not then be pulled to Click Grill Master. Absent means yes.
+  readonly onScreen?: () => boolean
 }
 
 // A file of 1,048,576 characters is at most three bytes a character; more than that cannot be a save and is not read.
@@ -57,7 +60,11 @@ export const createTransferController = (deps: TransferDeps) => {
     }
     prepared = result.prepared
     show({ stage: 'preview', preview: result.prepared.preview, replaces: deps.replaces })
-    deps.focus?.('importPreview')
+    focusIfShown('importPreview')
+  }
+
+  const focusIfShown = (row: FocusRow) => {
+    if (deps.onScreen?.() ?? true) deps.focus?.(row)
   }
 
   const importProps = (): ImportSaveProps => ({
@@ -97,7 +104,7 @@ export const createTransferController = (deps: TransferDeps) => {
       if (disposed || choice === null || view.stage !== 'preview') return
       prepared = null
       show({ stage: 'working' })
-      deps.focus?.('importWorking')
+      focusIfShown('importWorking')
       deps.commit(choice).then(
         (result) => {
           if (result.ok) deps.reload()
@@ -107,7 +114,7 @@ export const createTransferController = (deps: TransferDeps) => {
                 ? { stage: 'stopped', message: result.message }
                 : { stage: 'form', error: result.message, text: lastText },
             )
-            if (!disposed) deps.focus?.('importFailed')
+            if (!disposed) focusIfShown('importFailed')
           }
         },
         (error: unknown) => {
@@ -116,7 +123,7 @@ export const createTransferController = (deps: TransferDeps) => {
             stage: 'stopped',
             message: 'The import stopped unexpectedly. Reload the page to carry on with your saved game.',
           })
-          if (!disposed) deps.focus?.('importFailed')
+          if (!disposed) focusIfShown('importFailed')
         },
       )
     },
