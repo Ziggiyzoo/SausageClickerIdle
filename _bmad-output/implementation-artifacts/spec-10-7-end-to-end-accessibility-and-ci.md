@@ -52,10 +52,10 @@ context:
 
 **Execution:**
 - [x] Failing tests first, own `test:` commit (the lint fixtures fail; the e2e cases cover shipped behaviour and are shown to fail by mutation)
-- [ ] `eslint.config.js` -- ban `*.testing.ts` imports from non-test source -- finding 14 of the Story 9.6 review
-- [ ] `src/app/main.ts` -- a reasoned `eslint-disable` on its one dynamic import
-- [ ] Mutation checks of the new e2e cases and of `scripts/integration.mjs`
-- [ ] `deferred-work.md`, architecture, epics note, this spec
+- [x] `eslint.config.js` -- ban `*.testing.ts` imports from non-test source -- finding 14 of the Story 9.6 review
+- [x] `src/app/main.ts` -- a reasoned `eslint-disable` on its one dynamic import
+- [x] Mutation checks of the new e2e cases and of `scripts/integration.mjs`
+- [x] `deferred-work.md`, architecture, epics note, this spec
 
 **Acceptance Criteria (test that checks each):**
 - AC 1, `make integration` runs the harness and the e2e suite and fails if either fails -> existing `tests/make/targets.test.ts` ("exits non-zero when e2e fails", "exits non-zero when the harness fails and still compares and runs the other checks", "make integration, through make" `it.each`); both paths re-proved with a throwaway mutation of `scripts/integration.mjs` (Implementation Notes).
@@ -89,6 +89,35 @@ context:
 
 1. **The core-failure case was rewritten after a mutant survived** (see Implementation Notes, "Faults without hooks"). Known-bad state avoided: a failure test that passes whichever of the two stop routes answers. KEEP: the case still checks the alert, the page-level settings, no import control, the diagnostics, axe and Reload.
 2. **No frozen claim was found false.** The two I/O rows about "a module-level fault" were not claimed (the matrix has none); the gap is the new deferred entry.
+3. **The frozen "Faults are injected after load" has one exception.** The failed-boot case installs its fault with `addInitScript` (the boot path runs before any test code can). Found by the Edge Case Hunter. The claim is otherwise true; the exception is recorded here and in the header of `failures.spec.ts`. Owner to confirm.
 
 ## Review Triage Log
 
+**Build's own review (bmad-build step 4), 2026-12-27.** Layers that ran, as subagents on Sonnet at high effort: Blind Hunter, Edge Case Hunter and Verification Gap. The Acceptance Auditor does not run in `bmad-build` and did not run here. Not solo. Verdicts are mine; the reviewers' severities were disregarded.
+
+| # | Layer | Finding | Verdict, disposition |
+|---|---|---|---|
+| 1 | Gap, Blind | the `src/core/big` ban block has no test | medium, patched: `tests/lint/rules.test.ts` "src/core/big has its own import rules"; mutant (block without the ban) killed |
+| 2 | Gap, Blind, Edge | the dynamic-import selector also flags test files; untested | low, patched: the behaviour is pinned (`it.each` incl. `src/ui/a.test.ts`) and the config comment says it |
+| 3 | Gap, Blind, Edge | the one-shot `TextEncoder` fault can be taken by the autosave between arming and the click | medium, patched: armed and clicked in one script task, both cases; mutants re-run and killed |
+| 4 | Gap, Blind, Edge | the Food critic loop falls through to an unclear locator error, and `nextCustomerAt!` | low, patched: null check and `expect(critic, 'no Food critic arrived in 14 visits')` |
+| 5 | Blind | `sourceOnly` is misnamed | low, patched: `testFiles` |
+| 6 | Blind | the ban does not cover a directory outside `importRules` or a file directly in `src/` | low, dismissed: `src/` holds only the nine listed directories and `env.d.ts`; a new directory needs its own import rules by architecture 5.1 before this matters |
+| 7 | Blind | `export from`, `import type`, `.testing.tsx` and run-time-built `import()` paths | low, partly patched: `export {..} from`, `export * from` and `import type` are tested and reported; `.tsx` testing files and computed paths are not seen, said in the config comment (no `.testing.tsx` exists; `src/AGENTS.md` keeps `.tsx` to `ui/`) |
+| 8 | Blind | nothing asserts the release bundle lacks the helper | low, dismissed: the finding's own alternative is the entry's "or"; `tests/make/release-bundle.test.ts` already guards the fixture game, and the new lint rule is the entry's chosen fix |
+| 9 | Blind | axe skips the dialogs, overlays and the import preview | medium, partly patched: the import preview is scanned (`axe.spec.ts`); the welcome-back and end-of-slice dialogs, the rival event, the boost and the customer already have scans in `welcome-back.spec.ts`, `end-of-slice.spec.ts` and `play.spec.ts`; the Sausage Catch result and dark scheme are not scanned (no criterion asks) |
+| 10 | Blind, Edge | `waitForTimeout(150)` between Enter and Space can hit the click cap | medium, patched: Space is pressed in a poll until it counts |
+| 11 | Blind, Edge | the select's type-ahead may stop at a space | low, patched: the checked option is asserted before the level is set |
+| 12 | Blind | the journey skips the tab bar, save and reload by keyboard | low, dismissed: the criterion is "plays a location to Move on"; those flows are other cases |
+| 13 | Blind | helpers duplicated across specs | low, dismissed: the existing convention (Story 10.6 triage row 27); only the new shared scan is in `support/` |
+| 14 | Blind | the forced-colors probe may not resolve `Highlight` | false: the case passes with the mode on and its control differs with it off, and a mutant that replaces `Highlight` fails it |
+| 15 | Blind, Edge | `passes.length > 5` is arbitrary; the planted test's `toEqual` is brittle | low, patched: asserts the rule id `button-name` ran; the planted test uses `toContainEqual` |
+| 16 | Blind | other incomplete results are dropped | low, dismissed: the same scan as Stories 10.2 and 10.3; only contrast "incomplete" is a failure there, and a wider rule needs the owner |
+| 17 | Edge | `waitForFunction` on animations can hang on an infinite animation | false: every scan ran, and the Sausage Catch scan is taken paused |
+| 18 | Edge | forced-colors case may read before the fill exists | low, patched: `toBeAttached` (it has zero width at 0% share, so not visible) |
+| 19 | Edge | end-of-slice loop may clamp a level or flip a tick late | low, dismissed: it stops at the first win and the dialog is awaited with `POLL`; `winLast` in the same file does the same |
+| 20 | Edge | claim: faults are all injected after load | low, patched: Spec Change Log 3 |
+| 21 | Blind | deferred-work `owner:` of the ESLint entry still `epic 10`; the module-level entry stays owned by 10.7 | low, patched: owner `story 10.7` with a `re-owned:` line; the module-level remainder is its own `owner decision` entry |
+| 22 | Blind | no mention of CI runtime; a long comment line | low, dismissed: the PR states the runtime; Prettier passes |
+
+The independent `bmad-code-review` pass (all four layers, with the Acceptance Auditor) is run by the next agent in the pipeline.
