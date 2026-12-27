@@ -4,22 +4,27 @@
   summary: If `startNewGame()` succeeds on the all-keys-failed screen and `mount` then throws, the failed screen stays live (its import form works) beside a running game with an armed autosave, and an import would write under it. `leave` in `src/app/transfer-controller.ts` disposes only after its action returns.
   evidence: Edge Case Hunter, post-epic 7 build review; `controller.leave(() => mount(result.startNewGame()))` in `showFailure`, `src/app/show-failure.ts`.
   owner: story 10.1
+  resolved: Story 10.1 (2026-12-27): `onNewGame` in `src/app/show-failure.ts` catches a failed `mount`, stops the started game's autosave and runtime, shows the boot failure screen, and the import controller is left by `leave`, so no import can write under the stopped game. Tested in `src/app/show-failure.test.ts` ("stops the started game and shows the boot failure when mounting it throws", "leaves the import screen once the mount has failed").
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
   summary: The all-keys-failed screen has no Copy diagnostics, so an import error reported there reaches `problems.errors()` and the console but cannot be copied, and the reload that follows discards it. Story 10.1 should give the failure screen the diagnostics control.
   evidence: Edge Case Hunter, post-epic 7 build review; `showFailure` in `src/app/show-failure.ts` builds no diagnostics controller.
   owner: story 10.1
+  resolved: Story 10.1 (2026-12-27): `createShowFailure` takes a `diagnostics` supplier and passes it to the screen; `main.ts` builds it from `createBareDiagnostics` (`src/app/diagnostics.ts`: version, browser, errors, no save) and the Diagnostics text says it holds no save. Tested in `src/app/show-failure.test.ts` ("hands the shell the diagnostics control") and `src/app/diagnostics.test.ts` ("diagnostics without a save").
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
   summary: Nothing tests the `reportError` wiring in `src/app/main.ts`: replacing it with a no-op at its `createTransferController` or its `commitToGame` call leaves every test green (mutant M9). The failure screen's half (M10) is covered by `src/app/show-failure.test.ts` since the runtime split. What remains is a unit test of the `main.ts` game-screen wiring, which needs that wiring extracted into a factory like `createShowFailure`, or an e2e test with a rejecting import that checks the Copy diagnostics text.
   evidence: Verification Gap reviewer, post-epic 7 build review.
-  owner: story 10.1
+  owner: story 10.7
+  re-owned: Story 10.1 (2026-12-27): the function is now `createReportError` (`src/app/report-error.ts`, tested in `src/app/report-error.test.ts`), and `prepareImport`, `onFile` and `attempt` call it (tests in `src/app/transfer.test.ts` and `src/app/transfer-controller.test.ts`). What is still untested is that `main.ts` hands it to `createTransferController`, `commitToGame` and `createShowFailure`; the e2e test with a rejecting import and the Copy diagnostics text is an end-to-end check, which Story 10.7 owns.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
   summary: `prepareImport` in `src/app/transfer.ts` catches a throw that is not a `SaveError` and returns the plain failure message without reporting it, so an unexpected error while checking an import never reaches Copy diagnostics.
   evidence: Edge Case Hunter, post-epic 7 review (finding 15).
   owner: story 10.1
+  resolved: Story 10.1 (2026-12-27): `prepareImport` takes a `reportError` and reports a throw that is not a `SaveError` (a refusal is not reported). Tested in `src/app/transfer.test.ts` ("prepareImport reporting").
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
   summary: The `onFile` read-failure handler and the bare `catch {}` in `exportProps.attempt` (`src/app/transfer-controller.ts`) swallow their errors, so a file that cannot be read or an export that throws is not in Copy diagnostics.
   evidence: Edge Case Hunter, post-epic 7 review (finding 16).
   owner: story 10.1
+  resolved: Story 10.1 (2026-12-27): both call `deps.reportError` before showing their message. Tested in `src/app/transfer-controller.test.ts` ("swallowed errors reach reportError").
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-7-fixes.md`
   summary: The save size limit has three copies (`MAX_SAVE_CHARS` in `src/core/save/index.ts`, `MAX_FILE_BYTES` in `src/app/transfer-controller.ts`, and the literal "1,048,576" in messages and `tests/e2e/transfer.spec.ts`); export one constant for the character limit and build the messages from it. The failure text "This save could not be read." is also written in both `failureOf` (`save-store.ts`) and `prepareImport`.
   evidence: Epic 7 retro finding F3, disposition "defer the size-limit export (low)". The `Date.now()` seed in `src/app/main.ts` is accepted by the retro and has no entry.
@@ -60,6 +65,7 @@
   evidence: Owner decision OD3e leaves boot failure and fatal-error routing with Story 10.1.
   owner: story 10.1
   note: Story 7.6 review (findings 11, 12): when a render throws, the plain message replaces the page but the runtime and autosave keep running, so the saved game can be overwritten by the state that broke the render; Story 10.1 decides whether to stop them. A redraw requested while a draw is in progress is dropped, not queued. A boot that rejects before the first draw (`readSettings`, `createSettingsStore`, `bootGame`) leaves a blank page, because `redraw` is still a no-op; 10.1 should render the plain `role="alert"` message there.
+  resolved: Story 10.1 (2026-12-27): the boot failure screen (`src/app/show-boot-failure.ts`, `src/ui/BootFailed.tsx`) has a Reload button and the diagnostics without a save, and `main.ts` shows it for an error before the first screen (the `error` and `unhandledrejection` listeners and the boot chain's catch). A render that throws calls the guard's `onBroken`, which stops the autosave and the runtime (`src/app/render-guard.test.ts` "onBroken"). A redraw requested while a draw is in progress is still dropped, by design: the draw in progress builds its props from the latest state, and the next publish redraws. Tests: `src/app/show-boot-failure.test.ts`, `tests/e2e/shell-layout.spec.ts` ("boot failure").
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: Settings are read once at start. A change made in another open tab is not seen here until a reload, and this tab's next change writes all six values and so overwrites it. A stored value from a newer build (unknown `version`) reads as the defaults and is replaced at the next change. Owner-to-confirm, recommended: accept for Phase 1 (one device, one tab); a `storage` event listener or a per-field merge would be the fix.
   evidence: Story 7.6 design (`readSettings` once, `createSettingsStore.set` writes the whole object).
@@ -91,6 +97,7 @@
   evidence: Story 7.5 scope; epics.md Story 10.2 already says "costs and levels formatted by Story 7.5".
   owner: story 10.6
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
+  note: Story 10.1 (2026-12-27): the first screen that prints a `Big`, the item list (`src/ui/ItemList.tsx`), formats costs through `ui/format` with the stored number format (`GameView.format`, built in `src/app/main.ts`). Every later Epic 10 figure follows the same path; the screen-reader check stays with Story 10.6.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
   summary: Number format choices the documents left open, taken as the simplest reading and to be confirmed: trailing zeros dropped above 1e6 in Named and Scientific (`1 million`, not `1.00 million`) while Logarithmic keeps two decimals; negatives print `-` before the magnitude's text (`-e6.17` in Logarithmic); a nonzero value under 0.01 reads `0`; the 100 unit names (Conway-Wechsler with `quindecillion`, `sexdecillion`, `novemdecillion` as the dictionary spells them; the others from the systematic rule, for example `tresvigintillion`).
   evidence: Story 7.5 spec Design Notes; OD4 states only the two-decimal, grouping, truncation and zero rules.
@@ -134,6 +141,7 @@
   summary: An import into a game whose runtime has halted (a core failure) stops at the backup step, because a forced save refuses a runtime that is not running; the message tells the player to reload, after which the import works from the all-keys or running screen. Fatal-error routing is Story 10.1's, which may offer import directly.
   evidence: Story 7.4 matrix row "Runtime not running"; `commitToGame` in `src/app/transfer.ts`.
   owner: story 10.1
+  resolved: Story 10.1 (2026-12-27): decided: no direct import from the stopped screen. A halted runtime shows the stopped message ("Reload the page to carry on"), and after the reload the import works from the game or all-keys screen, as before. `Problems` says so (`src/ui/Problems.tsx`).
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: A second tab that still runs the old game keeps autosaving, so within 30 s of an import in another tab (or after the reload) its save can overwrite the imported `current`. The retire step stops only this tab's autosave. There is no cross-tab lock or storage-event listener anywhere (Story 7.2 did not add one).
   evidence: Story 7.4 review (Blind Hunter); `commitToGame` in `src/app/transfer.ts` stops `game.autosave` and `game.runtime` of the importing page only.
@@ -171,7 +179,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
   summary: `Autosave` does not re-arm its timer after the runtime has stopped and started again (only a hot reload does that, and it rebuilds both). When Epic 10's shell can pause and resume the runtime, call `autosave.start()` again or arm the timer from `Runtime.start`.
   evidence: Story 7.2 `autosave.ts` (`arm` stops at the first tick that finds the runtime not running).
-  owner: epic 10
+  owner: unassigned
+  re-owned: Story 10.1 (2026-12-27): the Phase 1 shell never pauses and resumes the runtime: it starts once at boot and stops only at a hot reload (which rebuilds both) or a failure (which ends autosave on purpose). Nothing in Epic 10 calls `runtime.start()` a second time, so there is no consumer to test against. A Capacitor app-lifecycle pause (Phase 4) is where it matters.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
   summary: Story 7.3 calls `autosave.saveNow('migration')` before a migration commits, and must meet architecture 9.3 ("the pre-migration envelope is backed up first"). `saveNow` does NOT do that today: a forced save writes the NEW state to backup 1 and `current`, so the old on-disk `current` is never kept, and migration runs on load before any runtime exists (`saveNow` then resolves `{ ok: false, failedKeys: [] }`). Story 7.3 needs a forced mode (or a store method) that shifts the existing raw `current` text into backup 1 before writing, so the raw pre-migration text ends in backup 1. Story 7.3's AC "a forced backup was written first" is the home. It must also refresh the store's picture of the keys (a `load()`) if it writes by another route.
   evidence: Story 7.2 review finding 3 (`save-store.ts` `issue`, `meta.force` branch); Story 7.2 acceptance criterion 1 ("Move on, import or a migration is about to run"); only Move on exists today and is sound, because its `beforeAction` checkpoint passes the pre-move state.
@@ -527,7 +536,8 @@
 - Decide whether frame time and `Clock.monotonicNow` share an origin in the fake platform (1.7).
   resolved: frame time is ignored in favour of `Clock.monotonicNow` (Story 1.7, recorded under "From Story 1.7") (agent/fix/epic-4-decisions, 2026-12-21).
 - bfcache restore signal (`pageshow`) and `persist` retry after denial, if the shell needs them. `pageshow` is still open after the Epic 2 retro fixes.
-  owner: epic 10
+  owner: unassigned
+  re-owned: Story 10.1 (2026-12-27): the earlier note stands: after a bfcache restore the runtime's next wake-up settles the wall gap, so no `pageshow` signal is needed; the `persist` retry needs a screen that tells the player storage may be cleared, and no Phase 1 UX requirement asks for one.
   note: re-owned from epic 7 (Story 7.1, 2026-12-22): `pageshow` and the `persist` retry are storage and lifecycle wiring, which Story 7.2 builds.
   note: re-owned from story 7.2 (Story 7.2, 2026-12-22): not needed yet. After a bfcache restore the runtime's next wake-up reads the wall gap since the `highWater` stamped at `pagehide` and settles it, so no `pageshow` signal is required; a `persist` retry matters only once the shell can tell the player that storage may be cleared, which is a shell screen.
 
@@ -547,6 +557,7 @@
 - Done: the owner confirmed the reworded Story 1.7 AC on 2026-12-15.
 - A step that fails mid-tick-loop leaves earlier ticks unpublished and halts the loop; decide how a fatal error reaches the UI (Story 10.1). Events queued by those earlier ticks are never delivered.
   owner: story 10.1
+  resolved: Story 10.1 (2026-12-27): decided and pinned: the loop halts, `Runtime.onFailure` listeners are told once with the error, the earlier ticks' state and events are neither published nor delivered (that state may be the cause), a halted runtime saves nothing, and the shell shows "The game has stopped" (`Problems.stopped`, `main.ts`). Tests: `src/app/runtime.test.ts` ("runtime failure route"), `src/app/problems.test.ts` ("a stopped game").
 - Done in the Epic 1 cleanup: `stop()` publishes pending throttled state (not after a failure).
 - Events emitted while no `onEvents` listener exists are discarded; settle with Story 7.2, the first story to subscribe to `onEvents` (proposed note in `epics.md`; Epic 2 raises events but adds no consumer).
   owner: story 7.2
@@ -555,8 +566,10 @@
 - Done in the Epic 1 cleanup: tests for hide/show from inside a subscriber during a wake, `start()` after `stop()` (drops the gap, assumes visible) and `dispatch` on a stopped runtime (steps to now, applies, schedules nothing); `main.ts` stops the runtime on hot reload.
 - `main.ts`: blank page on boot failure (Story 10.1, per the Epic 1 retro).
   owner: story 10.1
+  resolved: Story 10.1 (2026-12-27): see the 7.6 entry above: the boot failure screen replaces the blank page.
 - `main.ts` passes `console.error` as `reportError`, so subscriber and listener failures are effectively silent in production until Story 10.1 routes them to the UI.
   owner: story 10.1
+  resolved: Story 10.1 (2026-12-27): `reportError` is `createReportError` (`src/app/report-error.ts`): the console and the problems log, which shows the plain message and feeds Copy diagnostics. It had recorded to the problems log since Epic 7; Story 10.1 extracts and tests it.
 - Homes in `epics.md`: fatal-error routing, boot failure and silent `reportError` are proposed notes at the end of Story 10.1 (before 10.2); events with no listener is a proposed note at the end of Story 7.2 (before 7.3). Both wait for the owner to confirm. Still without a home: `owned` count validation (Story 7.1) and action payload validation (Epic 2).
   owner: story 7.1
   resolved: `owned` count validation is in the save reader (`payload.ts`). Action payload validation stays with Epic 2, which this note already named. (Story 7.1, 2026-12-22)
@@ -1358,7 +1371,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-damaged-current-backup.md`
   summary: A `current` that could not be read at all (a `storage` failure) has no text to copy, so a new game from the all-keys-failed screen still overwrites it. A backup 1 that cannot be read is not written over, so the failed text is not kept at all in that case (the rest of the rotation still runs). A backup 2 or 3 that cannot be read follows Story 7.2: it counts as empty and may be written over.
   evidence: `readAll` in `src/runtime/save-store.ts` returns no `raw` for a rejected read; `remember` therefore arms nothing, and `issue` skips backup 1 when `unreadable[1]`.
-  owner: epic 10
+  owner: owner decision
+  re-owned: Story 10.1 (2026-12-27): a `current` that cannot be read is a storage-layer fault (`readAll` in `src/runtime/save-store.ts` returns no text), not a shell concern. The failure screen now has Copy diagnostics, but the unreadable key has no text to keep. Recommended: keep as is (the stored key is still not deleted by a failed read); a fix means a save-store change and a decision on what 'new game' may overwrite.
 
 ## Deferred from: fix damaged-current-followup (2026-12-23)
 
@@ -1711,6 +1725,7 @@ Recorded 2026-12-16, from the owner.
   summary: `mount()` in `src/app/main.ts` never unsubscribes the previous `createCustomerController` after a second mount. Keep `store.subscribe`'s unsubscribe and call it before replacing the controller.
   evidence: Story 9.1 independent review, finding 12 (Edge Case Hunter).
   owner: epic 10
+  resolved: Story 10.1 (2026-12-27): both controllers return `dispose` (their `store.subscribe` unsubscribe), and `mount` and the hot-reload hook call it before replacing them. Tested in `src/app/customer-controller.test.ts` and `src/app/offline-offers-controller.test.ts` ("dispose").
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
   summary: `dismissCustomer` does not bump `revision`, which is right while a dismissal pays nothing. When Story 9.2 attaches a reward whose effect changes derived income (a timed multiplier), the action that applies it must bump `revision` so derive's memo is not stale.
   evidence: Story 9.1 independent review, finding 15 (Verification Gap).
@@ -1797,7 +1812,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
   summary: The Paused overlay and the result are in the shell's plain layout (OD8); the play area has no styling beyond a border and the browser's focus ring, and a frame redraws the whole app (the render guard rebuilds every prop each frame while a session is playing).
   evidence: Story 9.3 spec, Implementation Notes. A per-frame redraw of the whole page is cheap for one session but Epic 10's shell should scope it.
-  owner: epic 10
+  owner: story 10.8
+  re-owned: Story 10.1 (2026-12-27): the shell's own components now read the store through `useGame` and re-render per slice, but the mini-game's frame redraw still goes through the render guard and rebuilds the whole `App` tree each frame. Whether that matters is a measurement, which Story 10.8's throttled performance run takes; scoping it before that would be a guess.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
   summary: A held key sends a `primary` or direction input at key-repeat rate (the keydown handler does not check `event.repeat`) and there is no key-up input, so a tap-counting game can be scored by holding Space. The queue (64) and the host (64 waiting for a slice) bound the cost only. Story 9.4 decides, from Sausage Catch's controls, whether repeats are ignored or are how a held direction works.
   evidence: Story 9.3 build review (triage row 17), Blind Hunter and Edge Case Hunter.

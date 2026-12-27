@@ -73,6 +73,28 @@ context:
 
 ## Implementation Notes
 
+**SCHEMA_VERSION: no bump.** The story adds no payload field and changes no cap, cost, `maxLevel` or band fraction; the settings key `sc:settings` is untouched (OD9 is Story 10.6). OD2 holds: no file under `src/data` except the new `artSlots.ts` changed, and no balance constant moved.
+
+**What was built.** `useGame(selector)` (`src/ui/useGame.ts`) subscribes through the runtime `Store` with `useSyncExternalStore` semantics on Preact's own hooks; `GameContext` carries `{ store, core, config, format }`. `Shell` renders `ShareBar` (a `role="progressbar"` with `aria-valuenow` and a visible numeric label, rounded to 0.1 so it re-renders only when the figure changes), `Stage` (stand and rival placeholder cards from `data/artSlots.ts`, the customer-type cards), `ItemList` (read-only rows: level and formatted cost) and `TabBar` (tablist, roving tabindex, arrows, Home and End, five Phase 1 tabs). `App` stays hook-free and mounts the shell when it is given a `game`. The Epic 7 to 9 sections stay where they were, below the shell, until Stories 10.3 to 10.5.
+
+**Fatal-error route (the epic's "Carries").** Decided with tests:
+- A failed step: the loop halts; the new `Runtime.onFailure` tells listeners once. The failed pass's state and events are not published or delivered (that state may be the cause, which is what the runtime already did). `main.ts` stops the autosave and `Problems` shows a non-dismissable "The game has stopped" alert (and hides the generic one).
+- A render that throws: the guard's `onBroken` stops the autosave and the runtime, so the broken state cannot overwrite the last good save.
+- Boot failure: any error before the first screen draws the boot failure screen (Reload, Copy diagnostics without a save) from the `error` and `unhandledrejection` listeners and the boot chain's `catch`. The screen is built before anything that can fail.
+- Listener errors: `reportError` is `createReportError` (console plus the problems log), now tested; `prepareImport`, `onFile` and the export `attempt` report what they swallowed.
+
+**Deferred entries.** Closed or re-owned in `deferred-work.md` (see the PR for the list).
+
+**Owner-to-confirm (OD10, simplest reading taken).**
+1. The share bar is built here as a real progressbar (the layout AC needs a bar at the top); Story 10.2 adds the event, colour-independent and axe criteria on top.
+2. The item list is read-only (level and cost); buy controls are Story 10.2, as is the price wording "costs £X".
+3. Tab panels hold placeholder text and the Map's four tile cards; the Settings tab points at the Epic 7 sections below the page, which move in Story 10.3.
+4. The share bar is not sticky: a sticky bar could cover a focused control (WCAG 2.4.12). Revisit in 10.2 with `scroll-padding`.
+5. Art slots use the GDD's tier, rival-shop and customer names (8, 8, 5) and one tile per location in `regions.ts` (regions 1 to 3); tiles for regions 4 to 8 wait for the Phase 3 names. Phase 1 renders stand 1, rival shop 1, the two Phase 1 customers and region 1's four tiles.
+6. The list is headed "Equipment" and not "Items": the debug panel's own `getByLabel('Item')` e2e lookups would otherwise match a second element.
+7. `useGame` tests use a 130-line fake DOM (`src/ui/fake-dom.testing.ts`), not a DOM library, to add no dependency; a real DOM library (jsdom or happy-dom) is a choice for the owner.
+8. Reduced motion is checked on `.share-bar-fill`'s transition (the only animation the shell has); the class stays on `<main>` until Story 10.6 moves it to `<html>`.
+
 ## Spec Change Log
 
 ## Review Triage Log
