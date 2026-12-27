@@ -96,7 +96,7 @@ test('a damaged current is replaced by backup 1 and the notice says so', async (
   const text = await makeSave(browser)
   await seed(page, { [CURRENT]: '{"format": "sausage-clicker-sa', [BACKUP_1]: text })
   await page.goto('/')
-  const notice = page.getByRole('status').filter({ hasText: 'Restored from backup 1' })
+  const notice = page.getByRole('region', { name: 'Restored from backup' })
   await expect(notice).toBeVisible(POLL)
   await expect(notice).toContainText('saved')
   await expect.poll(() => pollProbe(page), POLL).toBeDefined()

@@ -4,6 +4,7 @@ import type { Claim, Session } from '../minigames/host.ts'
 import type { RegistryEntry } from '../minigames/registry.ts'
 import type { GameInput, MiniGame } from '../minigames/types.ts'
 import { createInputQueue } from '../ui/input/index.ts'
+import { createChannel } from './channel.ts'
 import type { MiniGameHostProps } from '../ui/MiniGameHost.tsx'
 
 const PAUSED = 'Paused. Choose Resume to carry on.'
@@ -32,12 +33,19 @@ export type OpenOptions = {
   readonly returnFocus?: () => void
 } & ({ readonly rewards: 'none' } | { readonly rewards: 'claim'; readonly onClaim: (claim: Claim) => void })
 
+// A game's cues are spoken at most once a second, however many things happen in it (D37, WCAG 4.1.3: a polite region that is
+// written to every frame is noise, and a screen reader queues what it cannot say).
+export const CUE_SPACING_MS = 1000
+
 type Open = {
   readonly name: string
   readonly game: MiniGame
   readonly session: Session<unknown>
   readonly options: OpenOptions
-  announcement: string
+  readonly said: ReturnType<typeof createChannel>
+  // The cues that happened since the last announcement, and when that was (null before the first).
+  pending: string[]
+  lastCueAt: number | null
   claimed: boolean
 }
 
@@ -75,18 +83,31 @@ export const createMiniGameController = ({
     })
   }
   const finished = (open: Open) => {
-    open.announcement = `Finished. Your score is ${open.session.result()!.score}.`
+    open.said.say(`Finished. Your score is ${open.session.result()!.score}.`)
     stopFrames()
     redraw()
     focus('result')
+  }
+  // The cues since the last announcement go out together, and no sooner than CUE_SPACING_MS after it.
+  const announce = (open: Open, before: unknown, now: number) => {
+    const cues = open.game.cues
+    if (cues === undefined) return
+    open.pending.push(...cues.diff(before, open.session.gameState()))
+    if (open.pending.length === 0) return
+    if (open.lastCueAt !== null && now - open.lastCueAt < CUE_SPACING_MS) return
+    open.said.say(cues.say(open.pending))
+    open.pending = []
+    open.lastCueAt = now
   }
   const pump = () => {
     if (current === null || current.session.status() !== 'playing') return
     const now = clock.monotonicNow()
     // The port promises a clock that never goes backwards; a reading that breaks it counts as no time, not a throw in the host.
     const gap = now - last
+    const before = current.session.gameState()
     current.session.advance(Number.isFinite(gap) ? Math.max(0, gap) : 0, queue.drain())
     last = now
+    announce(current, before, now)
     if (current.session.status() === 'finished') return finished(current)
     redraw()
   }
@@ -107,7 +128,7 @@ export const createMiniGameController = ({
     stopFrames()
     queue.clear()
     current.session.pause()
-    current.announcement = PAUSED
+    current.said.say(PAUSED)
     redraw()
     // A blur sends no visibility event, and the play area has just left the page, so focus would fall to the body.
     focus('resume')
@@ -115,7 +136,7 @@ export const createMiniGameController = ({
   const resume = () => {
     if (current === null || current.session.status() !== 'paused') return
     current.session.resume()
-    current.announcement = ''
+    current.said.clear()
     last = clock.monotonicNow()
     schedule()
     redraw()
@@ -166,16 +187,19 @@ export const createMiniGameController = ({
         game: entry.game,
         session,
         options,
-        announcement: `${entry.name} started.`,
+        said: createChannel(),
+        pending: [],
+        lastCueAt: null,
         claimed: false,
       }
+      current.said.say(`${entry.name} started.`)
       queue.clear()
       last = clock.monotonicNow()
       // A game can be finished the moment it starts, and a page opened in the background starts paused.
       if (session.status() === 'finished') finished(current)
       else if (lifecycle.isHidden()) {
         session.pause()
-        current.announcement = PAUSED
+        current.said.say(PAUSED)
         redraw()
         focus('resume')
       } else {
@@ -225,7 +249,8 @@ export const createMiniGameController = ({
         name: open.name,
         hint: open.game.hint,
         status: status === 'finished' ? 'finished' : status === 'paused' ? 'paused' : 'playing',
-        announcement: open.announcement,
+        announcement: open.said.text,
+        announcementSeq: open.said.seq,
         score: session.score(),
         secondsLeft: Math.max(0, Math.ceil((session.limitMs() - session.elapsedMs()) / 1000)),
         gameState: session.gameState(),

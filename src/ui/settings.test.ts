@@ -54,7 +54,7 @@ const settings = {
   buyAmount: 1,
   reducedMotion: false,
   sound: true,
-  relaxedTiming: false,
+  timing: 'standard',
   keyboardShortcuts: true,
 } as const
 const panelProps = (over: Partial<SettingsPanelProps> = {}): SettingsPanelProps => ({
@@ -67,7 +67,7 @@ const panelProps = (over: Partial<SettingsPanelProps> = {}): SettingsPanelProps 
   onBuyAmount: vi.fn(),
   onReducedMotion: vi.fn(),
   onSound: vi.fn(),
-  onRelaxedTiming: vi.fn(),
+  onTiming: vi.fn(),
   onKeyboardShortcuts: vi.fn(),
   ...over,
 })
@@ -82,7 +82,6 @@ describe('SettingsPanel (AC 1)', () => {
       /buy amount/i,
       /reduced motion/i,
       /sound/i,
-      /relaxed timing/i,
       /keyboard shortcuts/i,
     ])
       expect(controlNamed(tree, name), String(name)).toBeDefined()
@@ -118,7 +117,6 @@ describe('SettingsPanel (AC 1)', () => {
     const state = (name: RegExp) => [controlNamed(tree, name)!.props.type, controlNamed(tree, name)!.props.checked]
     expect(state(/reduced motion/i)).toEqual(['checkbox', true])
     expect(state(/sound/i)).toEqual(['checkbox', false])
-    expect(state(/relaxed timing/i)).toEqual(['checkbox', false])
     expect(state(/keyboard shortcuts/i)).toEqual(['checkbox', true])
   })
 
@@ -129,17 +127,15 @@ describe('SettingsPanel (AC 1)', () => {
     changed(controlNamed(tree, /buy amount/i), '10')
     changed(controlNamed(tree, /reduced motion/i), true)
     changed(controlNamed(tree, /sound/i), false)
-    changed(controlNamed(tree, /relaxed timing/i), true)
     changed(controlNamed(tree, /keyboard shortcuts/i), false)
     expect(props.onNumberFormat).toHaveBeenCalledWith('logarithmic')
     expect(props.onBuyAmount).toHaveBeenCalledWith('10')
     expect(props.onReducedMotion).toHaveBeenCalledWith(true)
     expect(props.onSound).toHaveBeenCalledWith(false)
-    expect(props.onRelaxedTiming).toHaveBeenCalledWith(true)
     expect(props.onKeyboardShortcuts).toHaveBeenCalledWith(false)
   })
 
-  it('says what Relaxed timing does and by how much (WCAG 2.2.1)', () => {
+  it('says what the Relaxed timing level does and by how much (WCAG 2.2.1)', () => {
     const words = text(panel({ relaxedScale: 2 }))
     expect(words).toMatch(/customers stay/i)
     expect(words).toMatch(/mini-games/i)
@@ -269,10 +265,10 @@ describe('App (AC 3)', () => {
   const rootOf = (props: AppProps) => byType(expand(h(App, props)), 'main')[0]!
   const classes = (el: El) => String(el.props.class ?? el.props.className ?? '').split(/\s+/)
 
-  it('puts the reduced-motion class on the root when asked, and not otherwise', () => {
-    expect(classes(rootOf({ reducedMotion: true }))).toContain('reduced-motion')
-    expect(classes(rootOf({ reducedMotion: false }))).not.toContain('reduced-motion')
-    expect(classes(rootOf({}))).not.toContain('reduced-motion')
+  // Story 10.6 moved the class to `document.documentElement` (the render guard sets it; src/app/render-guard.test.ts), so an overlay
+  // or the debug panel outside <main> is covered. Before: this test expected the class on <main>.
+  it('no longer puts the reduced-motion class on <main>, which would leave everything outside it moving', () => {
+    expect(classes(rootOf({ reducedMotion: true }))).not.toContain('reduced-motion')
   })
 
   it('shows the settings, the problems and the diagnostics where given', () => {

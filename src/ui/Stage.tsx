@@ -22,7 +22,7 @@ export function Stage() {
         {stand === undefined ? null : <ArtCard slot={stand} />}
         {shop === undefined ? null : <ArtCard slot={shop} note={place?.rivalName} />}
       </div>
-      <ul class="customer-slots" aria-label="Customer types">
+      <ul class="customer-slots" aria-label="Customer types" role="list">
         {customers.map((slot) => (
           <li key={slot.id}>
             <ArtCard slot={slot} />

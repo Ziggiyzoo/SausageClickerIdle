@@ -71,8 +71,6 @@ describe('the mini-game host component (Story 9.3)', () => {
   })
 
   it('is announced through a role="status" region the App keeps mounted before a session and after it (Story 10.6, AC 3)', () => {
-    const none = all(expand(h(App, { reducedMotion: false, miniGame: undefined })))
-    expect(none.some((e) => e.props.role === 'status' && e.props['data-region'] === 'mini-game')).toBe(false)
     const regionOf = (miniGame?: MiniGameHostProps) =>
       all(expand(h(App, { game: undefined, problems: { unexpected: false, saveFailing: false, onDismiss: () => {} }, miniGame }))).find(
         (e) => e.props['data-region'] === 'mini-game',

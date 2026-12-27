@@ -63,7 +63,8 @@ const openTab = async (page: Page, name: string) => {
   return panel
 }
 const named = (n: number) => format(fromNumber(n), { numberFormat: 'named' })
-const live = (page: Page, region: string) => page.getByRole('region', { name: region }).locator('[aria-live="polite"]')
+// Purchases in the tabs are spoken through the play region above the tabs, which is in the page whichever tab is open (Story 10.6).
+const live = (page: Page, _region: string) => page.locator('[data-region="play-messages"]')
 
 test('each tab has a heading and takes its name from its tab (AC 6)', async ({ page }) => {
   await start(page)

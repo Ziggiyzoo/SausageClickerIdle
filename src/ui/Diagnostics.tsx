@@ -1,7 +1,10 @@
+import { LiveRegion } from './LiveRegion.tsx'
+
 export type DiagnosticsProps = {
   // Set when the clipboard refused, so the text can be copied by hand.
   readonly shown: string | null
   readonly notice: string | null
+  readonly noticeSeq?: number
   readonly onCopy: () => void
   // False on a screen with no game, where the text holds no save. Absent means true.
   readonly includesSave?: boolean
@@ -11,7 +14,7 @@ export type DiagnosticsProps = {
 const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
 
 // The text includes the player's save, and this says so before it is copied (architecture 9.4).
-export function Diagnostics({ shown, notice, onCopy, includesSave, nested }: DiagnosticsProps) {
+export function Diagnostics({ shown, notice, noticeSeq, onCopy, includesSave, nested }: DiagnosticsProps) {
   const Heading = nested === true ? 'h3' : 'h2'
   return (
     <section aria-labelledby="diagnostics-heading">
@@ -25,9 +28,7 @@ export function Diagnostics({ shown, notice, onCopy, includesSave, nested }: Dia
       <button type="button" onClick={onCopy} style={buttonStyle}>
         Copy diagnostics
       </button>
-      <p aria-live="polite" aria-atomic="true">
-        {notice}
-      </p>
+      <LiveRegion text={notice ?? ''} seq={noticeSeq ?? 0} />
       {shown === null ? null : (
         <div>
           <label htmlFor="diagnostics-text">Diagnostics text</label>

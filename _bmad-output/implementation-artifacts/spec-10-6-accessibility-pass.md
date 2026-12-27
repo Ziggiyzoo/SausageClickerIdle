@@ -57,16 +57,27 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] Failing acceptance tests first, own `test:` commit
-- [ ] Core and settings: customers wait, the Timing setting and the v2 migration
-- [ ] `LiveRegion`, channels, `role="status"`, scoped debug locators, alert scope
-- [ ] The focus helper and table, one e2e case per row, `detail` 0 refocus, dialog focus
-- [ ] Take one Tab from the customer; cooldown text; spoken figures
-- [ ] Sausage Catch cues, always-mounted host region, the Burnt label
-- [ ] Reflow, 1.4.12 and 200% text; reduced motion on the root
-- [ ] `deferred-work.md` entries, architecture, GDD, epics, this spec
+- [x] Failing acceptance tests first, own `test:` commit
+- [x] Core and settings: customers wait, the Timing setting and the v2 migration
+- [x] `LiveRegion`, channels, `role="status"`, scoped debug locators, alert scope
+- [x] The focus helper and table, one e2e case per row, `detail` 0 refocus, dialog focus
+- [x] Take one Tab from the customer; cooldown text; spoken figures
+- [x] Sausage Catch cues, always-mounted host region, the Burnt label
+- [x] Reflow, 1.4.12 and 200% text; reduced motion on the root
+- [x] `deferred-work.md` entries, architecture, GDD, epics, this spec
 
-**Acceptance Criteria (test that checks each):** filled in as the tests land (see the PR's mapping).
+**Acceptance Criteria (test that checks each):**
+- AC 1, Timing setting with three levels, Customers wait, the `sc:settings` 1 to 2 migration -> `src/app/settings-timing.test.ts` (levels, version 2, `timeScale`, `customersWait`, the store, the migration, garbled and unknown values, a read never writes), `src/ui/settings-timing.test.ts` (the radio group), `src/core/customers/customers-wait.test.ts` (no `customerLeave`, no next spawn, a fresh gap after a serve or dismissal, the saved customer, the harness default), `tests/e2e/accessibility.spec.ts` ("offers Standard, Relaxed (x2) and Customers wait", "a stored version 1 relaxedTiming: true reads as Relaxed", "under Customers wait a customer stays ...").
+- AC 2, Take one Tab from the customer button -> `src/ui/customer.test.ts` ("Take and the cooldown": "puts Take immediately after the customer button"), e2e "Take is one Tab from the customer button, with the offer closed".
+- AC 3, live regions -> `src/ui/live-region.test.ts`, `src/app/channel.test.ts`, `src/ui/live-conventions.test.ts` (no `aria-live=`, `role="status"` only in `LiveRegion`, `role="alert"` wraps text only), the controllers' `start()` and sequence tests in `src/app/customer-controller.test.ts`, `offline-offers-controller.test.ts`, `play-controller.test.ts`, `settings-controller.test.ts`; e2e "every live region is mounted empty and is role=\"status\"", "an identical consecutive message is announced again", "the debug panel owns its own status". The debug locators are scoped to `[data-sc-debug-panel]` in `customers`, `end-of-slice`, `keyboard`, `offline-offers`, `debug` and `play` specs.
+- AC 4, the focus table and `detail` 0 -> `src/ui/focus.test.ts` (every row has a target, fallbacks), `src/app/transfer-controller.test.ts` ("focus after a control leaves"), the controller tests (customerLeft, purchaseMaxed, refusal), and one e2e case per row in `tests/e2e/accessibility.spec.ts` (customerDismissed, customerTaken, customerLeft, customerGameClosed, movedOn, purchaseMaxed, importPreview and importCancelled, importFailed, newGameKept, noticeDismissed, problemDismissed); welcomeBackClosed, keptPlaying, offerClosedFromDialog and beforeYouGoClosed are checked by the existing `welcome-back.spec.ts`, `end-of-slice.spec.ts` and `offline-offers.spec.ts` cases that assert focus after Close, Keep playing and a closed offer game. `detail` 0: `src/ui/minigame-host.test.ts`, e2e "a click with no pointer ...".
+- AC 5, cooldown as text -> `src/app/customer-controller.test.ts`, `src/app/offline-offers-controller.test.ts`, `src/ui/customer.test.ts`, `src/ui/a11y-names.test.ts`, e2e "the mini-game cooldown is text before Play is pressed".
+- AC 6, figures as words -> `src/ui/format/spoken.test.ts` (each number format), `src/ui/figure.test.ts`, e2e "figures read as words".
+- AC 7, 320 px, 1.4.12, 200% text -> `tests/e2e/reflow.spec.ts` (every tab, customer, host and Sausage Catch with the Burnt label, welcome-back, end-of-slice, load-failed, restored notice).
+- AC 8, reduced motion on the root -> `src/app/render-guard.test.ts`, `src/ui/settings.test.ts`, e2e "reduced motion".
+- AC 9, Sausage Catch announcements and the D37 exception -> `src/minigames/sausage-catch/cues.test.ts`, `src/app/minigame-cues.test.ts`, e2e "Sausage Catch announces what happens, at most once a second"; the exception is recorded in the Implementation Notes below.
+- AC 10, the manual screen-reader pass -> not met by the agent (OD4): the PR carries the checklist, unticked, for the owner.
+- Entries: `src/app/bulk-buy-watcher.test.ts`, `src/ui/a11y-css.test.ts`, `src/ui/a11y-names.test.ts`.
 
 ## Implementation Notes
 

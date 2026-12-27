@@ -2511,6 +2511,8 @@ So that I can play all of region 1.
 
 **Carries (not an acceptance criterion):** the `deferred-work.md` entries with `owner: story 10.6`, cited by summary text (`grep -n 'owner: story 10.6'`), re-owned by the 2026-12-26 accessibility correct-course, and the manual screen-reader pass left over from the Story 3.3 review (T8).
 
+**As built (Story 10.6; not an acceptance criterion):** the Timing setting is a radio group (Standard, Relaxed (x2), Customers wait) in `sc:settings` version 2; `SCHEMA_VERSION` stays 4. Take is one Tab from the customer button. Every live region is a `LiveRegion`, the focus table is `src/ui/focus.ts`, figures have spoken words, and Sausage Catch announces its play at most once a second. The manual screen-reader pass and the checklist ticks that need a human are the owner's (OD4). See `spec-10-6-accessibility-pass.md` and architecture 7.3 "As built (Story 10.6)".
+
 ### Story 10.7: End-to-end, accessibility and CI
 
 Renumbered from 10.6 by the 2026-12-26 accessibility correct-course.

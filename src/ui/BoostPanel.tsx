@@ -1,8 +1,9 @@
+import { LiveRegion } from './LiveRegion.tsx'
 import { secondsLeft, shownNumber, wholeSecondsLeft } from './play.ts'
 import { useGame } from './useGame.ts'
 
 // The boost's start is announced with the serve, so only its end is told here.
-export function BoostPanel({ note }: { readonly note: string }) {
+export function BoostPanel({ note, seq }: { readonly note: string; readonly seq: number }) {
   const text = useGame((s) => {
     const boost = s.state.customerBoost
     if (boost === null) return ''
@@ -10,9 +11,7 @@ export function BoostPanel({ note }: { readonly note: string }) {
   })
   return (
     <section aria-label="Food critic boost" class="boost-panel">
-      <div aria-live="polite" aria-atomic="true">
-        {note}
-      </div>
+      <LiveRegion text={note} seq={seq} />
       {text === '' ? null : <p>{text}</p>}
     </section>
   )

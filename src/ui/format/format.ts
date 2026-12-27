@@ -198,3 +198,25 @@ export const format = (value: Big, settings: FormatSettings): string => {
   const body = exponent < PLAIN_BELOW_EXPONENT ? scaled(digits, exponent) : render(digits, exponent)
   return negative && body !== '0' ? `-${body}` : body
 }
+
+const spelled = (name: string): string =>
+  [...name].map((c) => (c === c.toUpperCase() ? `capital ${c}` : c)).join(' ')
+
+// The same figure as words, for a screen reader (Story 10.6; WCAG 1.3.1): "1.23e45" is read letter by letter, "1.23 times ten
+// to the 45" is not. Named keeps its names, which are words, and spells out a letter unit.
+export const formatSpoken = (value: Big, settings: FormatSettings): string => {
+  const shown = format(value, settings)
+  if (shown === 'NaN') return 'not a number'
+  const negative = shown.startsWith('-')
+  const body = negative ? shown.slice(1) : shown
+  const words = ((): string => {
+    const scientific = /^(.+)e(\d+)$/.exec(body)
+    if (scientific !== null) return `${scientific[1]} times ten to the ${scientific[2]}`
+    const logarithmic = /^e(\d+\.\d\d)$/.exec(body)
+    if (logarithmic !== null) return `ten to the ${logarithmic[1]}`
+    const unit = /^(\S+) ([A-Za-z]{2})$/.exec(body)
+    if (unit !== null && !NAMES.includes(unit[2]!)) return `${unit[1]} unit ${spelled(unit[2]!)}`
+    return body
+  })()
+  return negative ? `minus ${words}` : words
+}

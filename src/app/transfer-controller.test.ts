@@ -35,6 +35,7 @@ const setup = (
     reload: vi.fn(),
     redraw: vi.fn(),
     reportError: vi.fn(),
+    focus: vi.fn(),
   }
   return { deps, controller: createTransferController(deps) }
 }
@@ -409,5 +410,35 @@ describe('swallowed errors reach reportError', () => {
     controller.exportProps()!.onShow()
     expect(deps.reportError).toHaveBeenCalledWith(boom)
     expect(controller.exportProps()!.notice).toMatch(/could not be prepared/i)
+  })
+})
+
+describe('focus after a control leaves (Story 10.6, AC 4)', () => {
+  it('goes to the preview heading when the preview opens, and to the import heading after Cancel', () => {
+    const { controller, deps } = setup()
+    controller.importProps().onCheck('SC1:abc')
+    expect(deps.focus).toHaveBeenLastCalledWith('importPreview')
+    controller.importProps().onCancel()
+    expect(deps.focus).toHaveBeenLastCalledWith('importCancelled')
+  })
+
+  it('goes to the import heading while the import is written, and again if it is refused or stopped', async () => {
+    const refused = setup({ commit: () => Promise.resolve<CommitResult>({ ok: false, retired: false, message: 'No.' }) })
+    refused.controller.importProps().onCheck('SC1:abc')
+    refused.controller.importProps().onConfirm()
+    expect(refused.deps.focus).toHaveBeenLastCalledWith('importWorking')
+    await flush()
+    expect(refused.deps.focus).toHaveBeenLastCalledWith('importFailed')
+    const stopped = setup({ commit: () => Promise.resolve<CommitResult>({ ok: false, retired: true, message: 'Stopped.' }) })
+    stopped.controller.importProps().onCheck('SC1:abc')
+    stopped.controller.importProps().onConfirm()
+    await flush()
+    expect(stopped.deps.focus).toHaveBeenLastCalledWith('importFailed')
+  })
+
+  it('does not move focus for a check that is refused: the form and its button stay where they are', () => {
+    const { controller, deps } = setup({ prepare: () => ({ ok: false, message: 'Bad.' }) })
+    controller.importProps().onCheck('x')
+    expect(deps.focus).not.toHaveBeenCalled()
   })
 })

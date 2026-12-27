@@ -1,3 +1,5 @@
+import { LiveRegion } from './LiveRegion.tsx'
+
 // The saved time is shown only as a date and time of day; a savedAt past the largest Date cannot be shown.
 const when = (savedAt: number): string => {
   const date = new Date(savedAt)
@@ -33,24 +35,31 @@ export type ImportSaveProps = {
   readonly nested?: boolean
 }
 
-// A module-level function, so Preact calls it when the heading mounts and not again at each redraw: a press on the Copy
-// button beside it redraws the shell and must not pull focus back here.
-const focusOnMount = (element: HTMLElement | null) => element?.focus()
-
 const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
 
 type Readable = { readonly value: string }
 
 // No hooks: the stage is a prop the caller owns. The same control is the
 // import slot of the all-keys-failed screen.
-export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReload, nested }: ImportSaveProps) {
+// The status region is outside every stage, so it is in the page, empty, before "Importing" is first said (WCAG 4.1.3).
+export function ImportSave(props: ImportSaveProps) {
+  const working = props.view.stage === 'working'
+  return (
+    <div>
+      <LiveRegion text={working ? 'Importing your save. Please wait.' : ''} seq={working ? 1 : 0} />
+      <ImportStage {...props} />
+    </div>
+  )
+}
+
+function ImportStage({ view, onCheck, onFile, onConfirm, onCancel, onReload, nested }: ImportSaveProps) {
   const Heading = nested === true ? 'h3' : 'h2'
   if (view.stage === 'preview') {
     const { preview } = view
     return (
       <section aria-labelledby="import-preview-heading">
-        {/* Focus moves here because the form the player used is gone (WCAG 3.3.6: a step to confirm before it is final). */}
-        <Heading id="import-preview-heading" tabIndex={-1} ref={focusOnMount}>
+        {/* The controller moves focus here because the form the player used is gone (WCAG 3.3.6, 2.4.3). */}
+        <Heading id="import-preview-heading" tabIndex={-1}>
           {view.replaces === 'game' ? 'Replace your current game with this save?' : 'Use this save?'}
         </Heading>
         <dl>
@@ -82,15 +91,18 @@ export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReloa
   if (view.stage === 'working') {
     return (
       <section aria-labelledby="import-heading">
-        <Heading id="import-heading">Import a save</Heading>
-        <p role="status">Importing your save. Please wait.</p>
+        <Heading id="import-heading" tabIndex={-1}>
+          Import a save
+        </Heading>
       </section>
     )
   }
   if (view.stage === 'stopped') {
     return (
       <section aria-labelledby="import-heading">
-        <Heading id="import-heading">Import a save</Heading>
+        <Heading id="import-heading" tabIndex={-1}>
+          Import a save
+        </Heading>
         <p role="alert">{view.message}</p>
         <button type="button" onClick={onReload} style={buttonStyle}>
           Reload the game
@@ -101,7 +113,9 @@ export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReloa
   const { error } = view
   return (
     <section aria-labelledby="import-heading">
-      <Heading id="import-heading">Import a save</Heading>
+      <Heading id="import-heading" tabIndex={-1}>
+        Import a save
+      </Heading>
       <p id="import-hint">
         Paste a save code that starts with SC1:, or the text of a save file. You will see what it holds before anything
         is replaced.

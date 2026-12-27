@@ -1,8 +1,11 @@
 import type { PlayProps } from './play.ts'
+import { focusIsFree } from './focus.ts'
 import { useGame, useGameView } from './useGame.ts'
 
 // Same trap as WelcomeBack's `focusOnShow`: only a mount takes focus.
-const focusOnShow = (dialog: HTMLElement | null) => dialog?.focus()
+const focusOnShow = (dialog: HTMLElement | null) => {
+  if (dialog !== null && focusIsFree(document.activeElement)) dialog.focus()
+}
 
 // The end-of-slice dialog (UX-DR8, FR14, D17; WCAG 2.1.2, 2.4.3). It waits for the region-complete achievement, so it always
 // follows it, and for the welcome-back dialog to be closed, so two dialogs never compete for focus. "Keep playing" is held by
@@ -21,8 +24,8 @@ export function EndOfSlice({ play }: { readonly play: PlayProps }) {
   const placeName = useGame((s) => config.regions[s.state.region]?.locations[s.state.location]?.name ?? 'this location')
   if (!open || !held || play.endOfSlice.dismissed) return null
   return (
-    <section role="dialog" aria-label="Phase 1 ends here" tabIndex={-1} class="dialog" ref={focusOnShow}>
-      <h2>Phase 1 ends here</h2>
+    <section role="dialog" aria-labelledby="end-of-slice-heading" tabIndex={-1} class="dialog" ref={focusOnShow}>
+      <h2 id="end-of-slice-heading">Phase 1 ends here</h2>
       {play.endOfSlice.unlocked.map((name) => (
         <p key={name}>Achievement unlocked: {name}.</p>
       ))}

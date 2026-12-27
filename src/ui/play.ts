@@ -13,8 +13,14 @@ export type PlayProps = {
   readonly eventNote: string
   readonly boostNote: string
   readonly locationNote: string
+  // The last Upgrades and Shares purchase messages, shown as text in their tabs. They are spoken through `actionNote`, because the
+  // region that speaks must be in the page whichever tab is open.
   readonly upgradeNote: string
   readonly sharesNote: string
+  // What was unlocked since the page loaded: a load's own unlocks are retroactive and never announced.
+  readonly achievementNote: string
+  // Changes with every message in that region, so the same words twice are announced twice (WCAG 4.1.3).
+  readonly seq: Readonly<Record<'action' | 'event' | 'boost' | 'location' | 'achievement', number>>
   // The end-of-slice screen's session state (Story 10.5): whether Keep playing was pressed, and the names of the end-of-slice
   // achievements this session saw unlock, so a reload shows the screen again without announcing an unlock a second time.
   readonly endOfSlice: { readonly dismissed: boolean; readonly unlocked: readonly string[] }
@@ -39,6 +45,8 @@ export const NO_PLAY: PlayProps = {
   locationNote: '',
   upgradeNote: '',
   sharesNote: '',
+  achievementNote: '',
+  seq: { action: 0, event: 0, boost: 0, location: 0, achievement: 0 },
   endOfSlice: { dismissed: false, unlocked: [] },
   onKeepPlaying: () => {},
   onClick: () => {},

@@ -31,7 +31,7 @@ test('Reset highWater reports the reset and marks the run as debug-used (Story 7
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
   expect((await probe(page)).debugUsed).toBe(false)
   await page.getByRole('button', { name: 'Reset highWater' }).click()
-  await expect(page.getByRole('status')).toContainText('Reset highWater to the current time')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('Reset highWater to the current time')
   expect((await probe(page)).debugUsed).toBe(true)
 })
 
@@ -42,7 +42,7 @@ test('skipping time moves the game clock and marks the run as debug-used', async
   expect(before.debugUsed).toBe(false)
   await page.getByLabel('Seconds').fill('3600')
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('Skipped 3600 seconds.')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText('Skipped 3600 seconds.')
   const after = await probe(page)
   expect(after.time).toBeGreaterThanOrEqual(before.time + 3600)
   expect(after.debugUsed).toBe(true)
@@ -57,12 +57,12 @@ test('the offline skip option goes through settleOffline: Cash rises at the offl
   await page.getByLabel('Item').selectOption({ label: 'Bun Tray' })
   await page.getByLabel('Level').fill('10')
   await page.getByRole('button', { name: 'Set level' }).click()
-  await expect(page.getByRole('status')).toHaveText('Set Bun Tray to level 10.')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText('Set Bun Tray to level 10.')
   const before = await probe(page)
   await page.getByRole('radio', { name: 'Offline' }).check()
   await page.getByLabel('Seconds').fill('3600')
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('Skipped 3600 seconds offline.')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText('Skipped 3600 seconds offline.')
   const after = await probe(page)
   // A full-rate skip would add 3600 s of game time; a settle moves Cash and the rival clock but not `time`.
   expect(after.time).toBeLessThan(before.time + 60)
@@ -71,7 +71,7 @@ test('the offline skip option goes through settleOffline: Cash rises at the offl
   // Full rate again: the choice is a real radio group, not a one-way switch.
   await page.getByRole('radio', { name: 'Full rate' }).check()
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toHaveText('Skipped 3600 seconds.')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText('Skipped 3600 seconds.')
   expect((await probe(page)).time).toBeGreaterThanOrEqual(after.time + 3600)
 })
 
@@ -81,7 +81,7 @@ test('an offline skip past the cap says what the cap credited, not that the whol
   await page.getByRole('radio', { name: 'Offline' }).check()
   await page.getByLabel('Seconds').fill('100000')
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Skipped 100000 seconds offline; the cap credited')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('Skipped 100000 seconds offline; the cap credited')
 })
 
 test('a refused action says what is wrong and changes nothing', async ({ page }) => {
@@ -89,7 +89,7 @@ test('a refused action says what is wrong and changes nothing', async ({ page })
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
   await page.getByLabel('Amount').fill('lots')
   await page.getByRole('button', { name: 'Grant' }).click()
-  await expect(page.getByRole('status')).toContainText('Not done: enter a number')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('Not done: enter a number')
   expect((await probe(page)).debugUsed).toBe(false)
 })
 
@@ -99,9 +99,9 @@ test('granting Cash says what was granted, echoing the typed amount trimmed', as
   const before = await probe(page)
   await page.getByLabel('Amount').fill('  5e3 ')
   await page.getByRole('button', { name: 'Grant' }).click()
-  await expect(page.getByRole('status')).toContainText('Granted')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('Granted')
   // textContent, because toHaveText collapses the whitespace this checks.
-  expect(await page.getByRole('status').evaluate((el) => el.textContent)).toBe('Granted 5e3 Cash.')
+  expect(await page.locator('[data-sc-debug-panel]').getByRole('status').evaluate((el) => el.textContent)).toBe('Granted 5e3 Cash.')
   const after = await probe(page)
   expect(after.debugUsed).toBe(true)
   // The status text alone would pass a handler that granted nothing. The slack covers income
@@ -115,7 +115,7 @@ test('an empty seconds field is refused, not run as zero', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
   await page.getByLabel('Seconds').fill('')
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Not done: enter seconds')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('Not done: enter seconds')
   expect((await probe(page)).debugUsed).toBe(false)
 })
 
@@ -126,7 +126,7 @@ test('the panel works by keyboard alone', async ({ page }) => {
   await page.keyboard.press('Control+A')
   await page.keyboard.type('5')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('status')).toContainText('Grill Master to level 5')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('Grill Master to level 5')
   const after = await probe(page)
   expect(after.debugUsed).toBe(true)
   expect(after.grillMaster).toBe(5)
@@ -160,10 +160,10 @@ test('out-of-range and fractional input is refused by the panel, not by the brow
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
   await page.getByLabel('Seconds').fill('-1')
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Not done:')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('Not done:')
   await page.getByLabel('Level').fill('1.5')
   await page.getByRole('button', { name: 'Set level' }).click()
-  await expect(page.getByRole('status')).toContainText('Not done:')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('Not done:')
   expect((await probe(page)).debugUsed).toBe(false)
 })
 
@@ -174,7 +174,7 @@ test('text a number field cannot read is reported as not a valid number', async 
   await page.keyboard.press('Control+A')
   await page.keyboard.type('1e')
   await page.keyboard.press('Enter')
-  await expect(page.getByRole('status')).toContainText('not a valid number')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('not a valid number')
 })
 
 test('a repeated identical action is announced again, and success names the item', async ({ page }) => {
@@ -183,7 +183,7 @@ test('a repeated identical action is announced again, and success names the item
   await page.getByLabel('Item').selectOption({ label: 'Grill Master' })
   await page.getByLabel('Level').fill(' 7 ')
   await page.getByRole('button', { name: 'Set level' }).click()
-  const status = page.getByRole('status')
+  const status = page.locator('[data-sc-debug-panel]').getByRole('status')
   await expect(status).toHaveText('Set Grill Master to level 7.')
   const first = await status.locator('span').elementHandle()
   await page.getByRole('button', { name: 'Set level' }).click()

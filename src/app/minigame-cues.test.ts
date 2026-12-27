@@ -24,7 +24,7 @@ const game: MiniGame<S> = {
       ...Array.from({ length: after.hits - before.hits }, () => 'hit'),
       ...Array.from({ length: after.misses - before.misses }, () => 'miss'),
     ],
-    say: (ids) => ids.join(','),
+    say: (ids) => `${ids.filter((id) => id === 'hit').length} hit, ${ids.filter((id) => id === 'miss').length} miss`,
   },
 }
 const entry: RegistryEntry = { game: game as unknown as MiniGame, name: 'Cue test', unlock: { kind: 'start' } }
@@ -47,7 +47,7 @@ const setup = () => {
     frames.tick(clock.monotonicNow())
   }
   const said = () => controller.props()!.announcement
-  return { controller, frame, said, seq: () => controller.props()!.announcementSeq }
+  return { controller, frame, said, seq: () => controller.props()!.announcementSeq! }
 }
 
 describe('announcing a game as it plays, at most once a second (Story 10.6, AC 9)', () => {
@@ -56,7 +56,7 @@ describe('announcing a game as it plays, at most once a second (Story 10.6, AC 9
     controller.open(entry, { seed: 1, rewards: 'none' })
     expect(said()).toBe('Cue test started.')
     frame(100)
-    expect(said()).toBe('hit')
+    expect(said()).toBe('1 hit, 0 miss')
   })
 
   it('holds the cues that arrive within a second of the last announcement and says them together afterwards', () => {
@@ -64,14 +64,14 @@ describe('announcing a game as it plays, at most once a second (Story 10.6, AC 9
     controller.open(entry, { seed: 1, rewards: 'none' })
     frame(100)
     const first = seq()
-    expect(said()).toBe('hit')
-    for (let i = 0; i < 8; i++) frame(100)
+    expect(said()).toBe('1 hit, 0 miss')
+    for (let i = 0; i < 9; i++) frame(100)
     // 900 ms after the first announcement: still the first, and no new announcement.
-    expect(said()).toBe('hit')
+    expect(said()).toBe('1 hit, 0 miss')
     expect(seq()).toBe(first)
     frame(100)
     expect(seq()).toBeGreaterThan(first)
-    expect(said()).toBe('hit,hit,hit,hit,hit,hit,hit,hit,hit,hit,miss,miss,miss')
+    expect(said()).toBe('10 hit, 3 miss')
   })
 
   it('never announces more than once in any second of a whole game', () => {

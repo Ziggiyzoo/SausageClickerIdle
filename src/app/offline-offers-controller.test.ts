@@ -745,13 +745,13 @@ describe('messages and the cooldown (Story 10.6, AC 3 and 5)', () => {
   it('counts an identical refusal as a new message (AC 3)', () => {
     const { controller, set } = setup({ welcomeBack: null, time: 100, minigameReadyAt: 130 })
     controller.props().beforeYouGo.onPlay()
-    const first = controller.props().announcementSeq
+    const first = controller.props().announcementSeq!
     const said = controller.props().announcement
     expect(said).toMatch(/resting/)
     set({ time: 100 })
     controller.props().beforeYouGo.onPlay()
     expect(controller.props().announcement).toBe(said)
-    expect(controller.props().announcementSeq).toBeGreaterThan(first)
+    expect(controller.props().announcementSeq!).toBeGreaterThan(first)
   })
 
   it('shows the wait as text on every offer a Play button is drawn for, and nothing when the game is ready (AC 5)', () => {

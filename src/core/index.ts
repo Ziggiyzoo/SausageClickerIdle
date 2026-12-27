@@ -14,7 +14,7 @@ import { deepFreeze } from './state/freeze.ts'
 import { createSettle } from './offline/settle.ts'
 import { createClockGuard } from './offline/guard.ts'
 import { createCustomers } from './customers/customers.ts'
-import type { TimeScale } from './customers/customers.ts'
+import type { CustomersWait, TimeScale } from './customers/customers.ts'
 import { createSave } from './save/index.ts'
 import type { MigrationChain } from './save/migrations/index.ts'
 import { createBands } from './rewards/bands.ts'
@@ -69,7 +69,7 @@ export {
 } from './state/state.ts'
 export type { DeriveHooks } from './state/derive.ts'
 export type { BoundaryHandler } from './state/step.ts'
-export type { TimeScale } from './customers/customers.ts'
+export type { CustomersWait, TimeScale } from './customers/customers.ts'
 export type {
   ActiveCustomer,
   ActiveEvent,
@@ -156,6 +156,8 @@ export const createCore = (
   // What Relaxed timing multiplies a customer's stay by (D19): read at each arrival, and it must return a finite number
   // above 0. The default is 1, for a caller with no such setting.
   timeScale: TimeScale = () => 1,
+  // Whether customers wait until served or dismissed, read at each arrival (D36). The default is false, so the harness never waits.
+  customersWait: CustomersWait = () => false,
 ): Core => {
   const config = deepFreeze(validateConfig(input))
   // A caller's counterStrength hook multiplies on top of Sharper Tongs.
@@ -170,7 +172,7 @@ export const createCore = (
   const bands = createBands(config)
   const winCheck = createWinCheck(config, rival, dominance.conquer)
   const events = createEvents(config, derive, context)
-  const customers = createCustomers(config, derive, timeScale, context)
+  const customers = createCustomers(config, derive, timeScale, context, customersWait)
   const achievements = createAchievements(config, derive)
   // Evaluates until nothing more unlocks. An unlock raises income, which may win a location, and a win may be what the
   // next achievement waits for, so the win check runs between rounds. A config whose unlocks each lift income past the

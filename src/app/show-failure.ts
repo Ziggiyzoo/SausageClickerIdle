@@ -5,6 +5,7 @@ import type { Platform } from '../core/ports/index.ts'
 import { ImportSave } from '../ui/ImportSave.tsx'
 import type { AppProps } from '../ui/App.tsx'
 import type { DiagnosticsProps } from '../ui/Diagnostics.tsx'
+import type { FocusRow } from '../ui/focus.ts'
 import type { BootFailed, BootReady } from './boot.ts'
 import { commitToFailed, prepareImport } from './transfer.ts'
 import { createTransferController } from './transfer-controller.ts'
@@ -25,6 +26,8 @@ export type ShowFailureDeps = {
   readonly showBootFailure: (error: unknown) => void
   // Copy diagnostics for this screen, without a save, so an import error can be copied before the reload discards it.
   readonly diagnostics: () => DiagnosticsProps
+  // Focus after a control on this screen leaves it (WCAG 2.4.3); absent means nowhere.
+  readonly focus?: (row: FocusRow) => void
 }
 
 // Every key failed: the player starts a new game or imports a save (Story 7.4, owner decision OD3a).
@@ -42,6 +45,7 @@ export const createShowFailure =
     reportError,
     showBootFailure,
     diagnostics,
+    focus,
   }: ShowFailureDeps) =>
   (result: BootFailed) => {
     let confirming = false
@@ -55,6 +59,7 @@ export const createShowFailure =
       reload,
       redraw: () => draw(),
       reportError,
+      ...(focus === undefined ? {} : { focus }),
     })
     const draw = (): void =>
       show(() => ({
@@ -70,6 +75,7 @@ export const createShowFailure =
           onCancel: () => {
             confirming = false
             draw()
+            focus?.('newGameKept')
           },
           // A game started while the import is writing would autosave over it.
           // The screen is left even when the new game cannot be mounted: a game already started would otherwise run beside

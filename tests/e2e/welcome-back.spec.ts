@@ -204,7 +204,7 @@ test.describe('by keyboard, with no trap (AC 2)', () => {
     await welcome.focus()
     await page.keyboard.press('2')
     await page.keyboard.press('b')
-    await expect(page.getByRole('region', { name: 'Play messages' }).locator('[aria-live="polite"]')).toHaveText('')
+    await expect(page.locator('[data-region="play-messages"]')).toHaveText('')
     await expect(welcome).toBeVisible()
   })
 
@@ -222,7 +222,7 @@ test.describe('by keyboard, with no trap (AC 2)', () => {
     await expect(host(page)).toHaveCount(0)
     await expect(welcome).toBeFocused()
     await expect(welcome.getByRole('button', { name: BOOST })).toBeVisible()
-    await expect(offers(page).locator('[aria-live="polite"]')).toHaveText('Sausage Catch closed. Nothing was paid.')
+    await expect(offers(page).locator('[role="status"]')).toHaveText('Sausage Catch closed. Nothing was paid.')
     const after = await probe(page)
     expect(after.beforeYouGo).toBeNull()
     expect(after.welcomeBack).toEqual({ claimed: false })

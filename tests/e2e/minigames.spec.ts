@@ -54,7 +54,7 @@ test('a keyboard-only run completes the game, offers no claim and pays nothing (
   const result = host.getByRole('group', { name: 'Result' })
   await expect(result).toContainText('Your score: 5')
   await expect(result).toBeFocused()
-  await expect(host.locator('[aria-live="polite"]')).toHaveText('Finished. Your score is 5.')
+  await expect(host.locator('[role="status"]')).toHaveText('Finished. Your score is 5.')
   await expect(host.getByRole('button', { name: /claim/i })).toHaveCount(0)
   const after = await probe(page)
   expect(after.minigameReadyAt).toBe(before.minigameReadyAt)
@@ -78,7 +78,7 @@ test('the claim mode hands the score over and the host pays nothing', async ({ p
   for (let i = 0; i < 5; i++) await page.keyboard.press('Space')
   await host.getByRole('button', { name: 'Claim reward' }).click()
   await expect(host).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Mini-game host check' }).locator('[aria-live="polite"]')).toHaveText(
+  await expect(page.getByRole('region', { name: 'Mini-game host check' }).locator('[role="status"]')).toHaveText(
     'Claim handed over: tap-test, score 5. The host paid nothing.',
   )
   const after = await probe(page)
@@ -91,7 +91,7 @@ test('blur pauses behind a Paused overlay and Resume carries on with no time los
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   const overlay = host.getByRole('group', { name: 'Paused' })
   await expect(overlay).toBeVisible()
-  await expect(host.locator('[aria-live="polite"]')).toHaveText('Paused. Choose Resume to carry on.')
+  await expect(host.locator('[role="status"]')).toHaveText('Paused. Choose Resume to carry on.')
   const left = await secondsLeft(host)
   // Longer than the whole 3 s limit: a running session would have finished.
   await page.waitForTimeout(3500)
@@ -292,7 +292,7 @@ test('in claim mode the finished game hands its score over once and pays nothing
   const shown = /Your score: (\d+)/.exec((await host.getByRole('group', { name: 'Result' }).textContent()) ?? '')![1]
   await host.getByRole('button', { name: 'Claim reward' }).click()
   await expect(host).toHaveCount(0)
-  await expect(page.getByRole('region', { name: 'Mini-game host check' }).locator('[aria-live="polite"]')).toHaveText(
+  await expect(page.getByRole('region', { name: 'Mini-game host check' }).locator('[role="status"]')).toHaveText(
     `Claim handed over: sausage-catch, score ${shown}. The host paid nothing.`,
   )
   const after = await probe(page)

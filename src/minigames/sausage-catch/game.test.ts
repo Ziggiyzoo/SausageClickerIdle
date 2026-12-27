@@ -68,7 +68,7 @@ const oracle =
 describe('the game obeys the interface (Story 9.4, AC 1)', () => {
   it('has the members architecture 11 names, a 30 s limit and hint text for both lines', () => {
     expect(Object.keys(game).sort()).toEqual(
-      ['hint', 'id', 'init', 'isFinished', 'maxDurationMs', 'score', 'step'].sort(),
+      ['cues', 'hint', 'id', 'init', 'isFinished', 'maxDurationMs', 'score', 'step'].sort(),
     )
     expect(game.id).toBe(SAUSAGE_CATCH_ID)
     expect(game.id).toBe(minigames[0]!.id)

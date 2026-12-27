@@ -8,11 +8,13 @@ import { createWebPlatform } from '../platform/index.ts'
 import '../ui/app.css'
 import { bootGame } from './boot.ts'
 import type { BootReady } from './boot.ts'
+import { watchBulkBuy } from './bulk-buy-watcher.ts'
 import { buyAction, effectiveBuyAmount } from './buy-amount.ts'
 import { createCustomerController } from './customer-controller.ts'
 import { createOfflineOffersController, offerFigures } from './offline-offers-controller.ts'
 import { createBareDiagnostics, createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
-import { format } from '../ui/format/index.ts'
+import { format, formatSpoken } from '../ui/format/index.ts'
+import { returnFocus } from '../ui/focus.ts'
 import type { NumberFormat } from '../ui/format/index.ts'
 import { createMiniGameController } from './minigame-controller.ts'
 import type { FocusTarget } from './minigame-controller.ts'
@@ -40,7 +42,7 @@ const mountPoint = root
 const reload = () => window.location.reload()
 // Whichever screen is showing sets this, so the shell's own state (settings, problems, the motion preference) can redraw it.
 let redraw: () => void = () => {}
-const problems = createProblems({ redraw: () => redraw() })
+const problems = createProblems({ redraw: () => redraw(), focus: (row) => returnFocus(row) })
 // Every listener, import and save error goes here: the console, and the problems log behind the player message and Copy diagnostics.
 const reportError = createReportError({
   log: (error) => console.error(error),
@@ -56,6 +58,7 @@ let stopWatchingBulkBuy = () => {}
 // The customer's visit, once a game runs (Story 9.1), and the time scale Relaxed timing sets: 1 until the settings store exists.
 let customer: ReturnType<typeof createCustomerController> | undefined
 let timeScale = () => 1
+let customersWait = () => false
 // The welcome-back and before-you-go offers (Story 9.6), once a game runs, and the player's number format for them.
 let offlineOffers: ReturnType<typeof createOfflineOffersController> | undefined
 let numberFormat: () => NumberFormat = () => 'named'
@@ -65,9 +68,10 @@ let play: ReturnType<typeof createPlayController> | undefined
 let buyAmountSetting = (): BuyAmount => 1
 
 // Closing a dialog removes the button that held focus: it goes to the play screen's first control (WCAG 2.4.3), unless another
-// dialog opened in the same redraw (the end-of-slice one follows the welcome-back one) and took it.
-const focusPlay = () => {
-  if (document.querySelector('[role="dialog"]') === null) document.querySelector<HTMLElement>('.click-button')?.focus()
+// dialog opened in the same redraw (the end-of-slice one follows the welcome-back one) and took it. Every return of focus goes
+// through `returnFocus` and the table in src/ui/focus.ts (Story 10.6).
+const whenNoDialog = (row: 'welcomeBackClosed' | 'keptPlaying') => () => {
+  if (document.querySelector('[role="dialog"]') === null) returnFocus(row)
 }
 
 // Set when the first screen is drawn. Until then an error leaves a blank page, so it is shown as a boot failure instead.
@@ -143,7 +147,7 @@ window.addEventListener('unhandledrejection', (event) => {
   if (!drawn && !bootStarted) showBootFailure(event.reason)
 })
 
-const core = createCore(config, {}, {}, undefined, undefined, () => timeScale())
+const core = createCore(config, {}, {}, undefined, undefined, () => timeScale(), () => customersWait())
 const platform = createWebPlatform()
 // Asserts every registered game's limit and unlock rule at startup (architecture 11), and that every config game is registered.
 const miniGames = createRegistry(createGames(config.balance), config.minigames)
@@ -211,6 +215,7 @@ function mount(game: BootReady) {
                   type: state.customer.type,
                   stay: state.customer.leavesAt - state.customer.arrivedAt,
                   held: state.customer.session !== undefined,
+                  waits: !Number.isFinite(state.customer.leavesAt),
                 },
           customersServed: state.customersServed,
           boost: state.customerBoost,
@@ -249,7 +254,8 @@ function mount(game: BootReady) {
     store: runtime,
     dispatch: (action) => runtime.dispatch(action),
     redraw: () => redraw(),
-    focusRegion: () => document.querySelector<HTMLElement>('section[aria-label="Customer"]')?.focus(),
+    focusRegion: (row) => returnFocus(row),
+    holdsFocus: () => document.querySelector('section[aria-label="Customer"]')?.contains(document.activeElement) === true,
     rewards: {
       criticMultiplier: core.config.balance.CUSTOMER_CRITIC_FREE_MULTIPLIER,
       criticSeconds: core.config.balance.CUSTOMER_CRITIC_FREE_SECONDS,
@@ -275,8 +281,9 @@ function mount(game: BootReady) {
     config,
     format: (value) => format(value, { numberFormat: numberFormat() }),
     redraw: () => redraw(),
-    focusStatus: () => document.querySelector<HTMLElement>('section[aria-label="Location status"]')?.focus(),
-    focusPlay,
+    focusStatus: () => returnFocus('movedOn'),
+    focusPlay: whenNoDialog('keptPlaying'),
+    focusPanel: () => returnFocus('purchaseMaxed'),
   })
 
   // The welcome-back and before-you-go offers play the same game as a customer's bigger reward. Their wording quotes the
@@ -287,18 +294,12 @@ function mount(game: BootReady) {
     dispatch: (action) => runtime.dispatch(action),
     redraw: () => redraw(),
     // An offer played from the welcome-back dialog returns to it. The Before you go panel is drawn only while the Upgrades tab is
-    // open, so the offers region takes focus when it is not.
+    // open, so the table falls back to the tab panel and then the offers region.
     focusRegion: (route, from) =>
-      (
-        (from === 'dialog'
-          ? document.querySelector<HTMLElement>('[role="dialog"][aria-label="Welcome back"]')
-          : null) ??
-        (route === 'beforeYouGo'
-          ? (document.querySelector<HTMLElement>('section[aria-label="Before you go"]') ??
-            document.querySelector<HTMLElement>('section[aria-label="Offline offers"]'))
-          : document.querySelector<HTMLElement>('section[aria-label="Offline offers"]'))
-      )?.focus(),
-    focusPlay,
+      returnFocus(
+        from === 'dialog' ? 'offerClosedFromDialog' : route === 'beforeYouGo' ? 'beforeYouGoClosed' : 'welcomeOfferClosed',
+      ),
+    focusPlay: whenNoDialog('welcomeBackClosed'),
     ...offerFigures(core.config.balance, config.minigames, SAUSAGE_CATCH_ID),
     miniGame,
     game: miniGames.get(SAUSAGE_CATCH_ID)!,
@@ -308,15 +309,9 @@ function mount(game: BootReady) {
 
   // The Buy amount control appears the moment bulk-buy unlocks, not at the next change of a setting (Story 8.5).
   bulkBuy = () => bulkBuyUnlocked(core, runtime.getSnapshot().state)
-  let bulkBuyShown = bulkBuy()
   // A second mount (a new game after a failed boot) replaces the first one's listener instead of adding to it.
   stopWatchingBulkBuy()
-  stopWatchingBulkBuy = runtime.subscribe(() => {
-    const now = bulkBuy()
-    if (now === bulkBuyShown) return
-    bulkBuyShown = now
-    redraw()
-  })
+  stopWatchingBulkBuy = watchBulkBuy({ store: runtime, unlocked: () => bulkBuy(), redraw: () => redraw() })
 
   // The shell reads the game through this (Story 10.1); `format` follows the player's number format as it changes.
   gameView = {
@@ -324,6 +319,7 @@ function mount(game: BootReady) {
     core,
     config,
     format: (value) => format(value, { numberFormat: numberFormat() }),
+    say: (value) => formatSpoken(value, { numberFormat: numberFormat() }),
     buyAmount: () => effectiveBuyAmount({ buyAmount: buyAmountSetting() }, bulkBuy()),
     keyboardShortcuts: () => characterKeys(),
   }
@@ -332,6 +328,8 @@ function mount(game: BootReady) {
   stopGame = routeFailures({ runtime, autosave, problems })
 
   let notice = game.restoredFrom
+  // What the restored notice says to a screen reader: empty on the first draw, so the region is in the page before its message.
+  let noticeSaid = { text: '', seq: 0 }
   const controller = createTransferController({
     prepare: (text) => prepareImport(core, config, text, reportError),
     commit: (prepared) => commitToGame(game, prepared, platform, reportError),
@@ -343,6 +341,7 @@ function mount(game: BootReady) {
     reload,
     redraw: () => draw(),
     reportError,
+    focus: (row) => returnFocus(row),
   })
   const diagnostics = createDiagnosticsController({
     diagnostics: createDiagnostics({
@@ -366,9 +365,13 @@ function mount(game: BootReady) {
           : {
               notice: {
                 ...notice,
+                announcement: noticeSaid.text,
+                announcementSeq: noticeSaid.seq,
                 onDismiss: () => {
                   notice = null
+                  noticeSaid = { text: '', seq: noticeSaid.seq + 1 }
                   draw()
+                  returnFocus('noticeDismissed')
                 },
               },
             }),
@@ -376,6 +379,11 @@ function mount(game: BootReady) {
       }
     })
   redraw = draw
+  draw()
+  // Now the regions are in the page, empty: what was already true when the screen opened is said (WCAG 4.1.3).
+  if (notice !== null) noticeSaid = { text: `Restored from backup ${notice.backup}.`, seq: 1 }
+  customer.start()
+  offlineOffers.start()
   draw()
 
   // A release build has __DEBUG__ false, so this branch and the whole of src/debug are dropped.
@@ -445,6 +453,7 @@ const showFailure = createShowFailure({
   reportError,
   showBootFailure,
   diagnostics: () => bareDiagnostics.props(),
+  focus: (row) => returnFocus(row),
 })
 
 // An invalid config is a boot failure, never a silent default (architecture 6.5), and so is any other failure before the
@@ -463,6 +472,7 @@ readSettings(platform.storage)
     buyAmountSetting = () => store.get().buyAmount
     numberFormat = () => store.get().numberFormat
     timeScale = () => store.timeScale()
+    customersWait = () => store.customersWait()
     characterKeys = () => store.get().keyboardShortcuts
     settings = createSettingsController({ store, bulkBuyUnlocked: () => bulkBuy(), redraw: () => redraw() })
     return bootGame({

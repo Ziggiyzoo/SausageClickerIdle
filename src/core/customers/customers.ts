@@ -12,6 +12,9 @@ import type { ActiveCustomer, CustomerType, Derived, DeriveContext, GameState } 
 // What `timeScale` multiplies the stay by (Relaxed timing, D19). A supplier, like entitlements, because the setting lives in
 // the shell and can change while the game runs.
 export type TimeScale = () => number
+// Whether a customer waits until it is served or dismissed (the Timing setting's Customers wait level, D36, WCAG 2.2.1). Read at
+// each arrival, like the time scale, so a change applies to the next customer.
+export type CustomersWait = () => boolean
 
 const TYPES: readonly CustomerType[] = ['food-critic', 'bulk-order']
 
@@ -23,6 +26,7 @@ export const createCustomers = (
   derive: (state: GameState, ctx: DeriveContext) => Derived,
   timeScale: TimeScale,
   context: ContextSource = NO_CONTEXT,
+  customersWait: CustomersWait = () => false,
 ) => {
   const {
     CUSTOMER_INTERVAL,
@@ -58,8 +62,15 @@ export const createCustomers = (
     // is dropped the same way.
     if (!state.attention || state.customer !== null) return state
     // First, so a bad supplier throws before any draw and leaves the stream where state.rng has it.
-    const stayFor = stay()
+    const waits = customersWait()
+    const stayFor = waits ? Number.POSITIVE_INFINITY : stay()
     const type = rng.stream('customers').next() * total < CUSTOMER_WEIGHT_CRITIC ? TYPES[0]! : TYPES[1]!
+    if (waits) {
+      // No leaving and no next spawn: `prepare` draws a fresh gap once the customer is served or dismissed, so one customer is
+      // present at a time and the gap is measured from that moment.
+      const customer: ActiveCustomer = { type, arrivedAt: state.time, leavesAt: stayFor }
+      return emit(deepFreeze({ ...state, customer }), { type: 'customerArrived', at: state.time, id: type })
+    }
     const next = gap(state, rng)
     const leavesAt = state.time + stayFor
     const customer: ActiveCustomer = { type, arrivedAt: state.time, leavesAt }
@@ -179,6 +190,8 @@ export const createCustomers = (
     if (customer === null || customer.session === undefined) return state
     const { session: held, ...rest } = customer
     const leavesAt = state.time + held.remaining
+    // A customer that waits has no leaving to put back.
+    if (!Number.isFinite(leavesAt)) return deepFreeze({ ...state, customer: { ...rest, leavesAt: Number.POSITIVE_INFINITY } })
     return schedule(deepFreeze({ ...state, customer: { ...rest, leavesAt } }), { at: leavesAt, kind: 'customerLeave' })
   }
 

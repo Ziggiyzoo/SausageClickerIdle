@@ -5,7 +5,8 @@ import type { OfflineOffersProps } from './OfflineOffers.tsx'
 import { nextDividendPct, dividendSeconds, nightShiftHours } from './upgrades.ts'
 import { shownNumber } from './play.ts'
 import type { PlayProps } from './play.ts'
-import { useGame, useGameView } from './useGame.ts'
+import { Num } from './Figure.tsx'
+import { useGame, useGameView, useSay } from './useGame.ts'
 
 function DividendRow({
   region,
@@ -17,6 +18,7 @@ function DividendRow({
   readonly play: PlayProps
 }) {
   const { config, format } = useGameView()
+  const say = useSay()
   const line = useGame((s) => s.derived.dividends.find((l) => l.region === region && l.location === location))
   const short = useGame((s) => {
     const own = s.derived.dividends.find((l) => l.region === region && l.location === location)
@@ -31,7 +33,7 @@ function DividendRow({
   return (
     <li>
       <span class="item-name">
-        {name}: £{format(line.income)}/s
+        {name}: £<Num visual={format(line.income)} spoken={say(line.income)} />/s
       </span>
       <span class="item-figures">{shownNumber(line.pct * 100)}% of your current location's income</span>
       {line.maxed ? (
@@ -39,9 +41,13 @@ function DividendRow({
       ) : (
         <>
           <span class="item-figures" id={`dividend-cost-${id}`}>
-            {gt(line.upgradeCost, ZERO)
-              ? `Costs £${format(line.upgradeCost)}, ${seconds} seconds of income`
-              : 'No price yet: earn some income first'}
+            {gt(line.upgradeCost, ZERO) ? (
+              <>
+                Costs £<Num visual={format(line.upgradeCost)} spoken={say(line.upgradeCost)} />, {seconds} seconds of income
+              </>
+            ) : (
+              'No price yet: earn some income first'
+            )}
           </span>
           {short ? (
             <span class="item-short" id={`dividend-short-${id}`}>
@@ -77,7 +83,7 @@ function Dividends({ play }: { readonly play: PlayProps }) {
           <p>No dividends yet. Win a location and move on, and it will pay you a share of what you earn.</p>
         )
       ) : (
-        <ul>
+        <ul role="list">
           {lines.map((l) => (
             <DividendRow key={dividendKey(l.region, l.location)} region={l.region} location={l.location} play={play} />
           ))}
@@ -89,6 +95,7 @@ function Dividends({ play }: { readonly play: PlayProps }) {
 
 function NightShift({ play }: { readonly play: PlayProps }) {
   const { config, format } = useGameView()
+  const say = useSay()
   const line = useGame((s) => s.derived.nightShift)
   const short = useGame((s) => {
     const own = s.derived.nightShift
@@ -110,9 +117,14 @@ function NightShift({ play }: { readonly play: PlayProps }) {
       ) : (
         <>
           <p id="night-shift-cost">
-            {gt(line.cost, ZERO)
-              ? `Costs £${format(line.cost)}, ${shownNumber(priceHours)} ${priceHours === 1 ? 'hour' : 'hours'} of income`
-              : 'No price yet: earn some income first'}
+            {gt(line.cost, ZERO) ? (
+              <>
+                Costs £<Num visual={format(line.cost)} spoken={say(line.cost)} />, {shownNumber(priceHours)}{' '}
+                {priceHours === 1 ? 'hour' : 'hours'} of income
+              </>
+            ) : (
+              'No price yet: earn some income first'
+            )}
           </p>
           {short ? (
             <p class="item-short" id="night-shift-short">
@@ -144,11 +156,7 @@ export function UpgradesTab({
       <Dividends play={play} />
       <NightShift play={play} />
       {offlineOffers === undefined ? null : <BeforeYouGo offers={offlineOffers} />}
-      <section aria-label="Upgrade messages">
-        <div aria-live="polite" aria-atomic="true">
-          {play.upgradeNote}
-        </div>
-      </section>
+      {play.upgradeNote === '' ? null : <p class="panel-note">{play.upgradeNote}</p>}
     </>
   )
 }

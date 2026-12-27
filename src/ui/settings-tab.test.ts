@@ -23,7 +23,7 @@ const settings: NonNullable<AppProps['settings']> = {
     buyAmount: 1,
     reducedMotion: false,
     sound: true,
-    relaxedTiming: false,
+    timing: 'standard',
     keyboardShortcuts: true,
   },
   bulkBuyUnlocked: false,
@@ -34,7 +34,7 @@ const settings: NonNullable<AppProps['settings']> = {
   onBuyAmount: vi.fn(),
   onReducedMotion: vi.fn(),
   onSound: vi.fn(),
-  onRelaxedTiming: vi.fn(),
+  onTiming: vi.fn(),
   onKeyboardShortcuts: vi.fn(),
 }
 const transfer: NonNullable<AppProps['transfer']> = {

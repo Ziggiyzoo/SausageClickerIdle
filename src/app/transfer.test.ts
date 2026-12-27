@@ -479,7 +479,7 @@ describe('commit into a running game (AC 3)', () => {
       buyAmount: 100,
       reducedMotion: true,
       sound: false,
-      relaxedTiming: true,
+      timing: 'relaxed',
       keyboardShortcuts: false,
     }
     const raw = serializeSettings(chosen)

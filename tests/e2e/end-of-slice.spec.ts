@@ -70,7 +70,7 @@ const setLevel = async (page: Page, item: string, level: number) => {
   await page.getByLabel('Item').selectOption({ label: item })
   await page.getByLabel('Level').fill(String(level))
   await page.getByRole('button', { name: 'Set level' }).click()
-  await expect(page.getByRole('status')).toHaveText(`Set ${item} to level ${level}.`)
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText(`Set ${item} to level ${level}.`)
 }
 // Levels far past the rival's income at arrival: the win check runs on the change, so the location is won at once.
 const winLast = async (page: Page) => {
@@ -153,7 +153,7 @@ test.describe('winning the last location (AC 3)', () => {
     // With focus inside the dialog, a digit buys nothing: the dialog is outside the play area.
     await dialog(page).focus()
     await page.keyboard.press('2')
-    await expect(page.getByRole('region', { name: 'Play messages' }).locator('[aria-live="polite"]')).toHaveText('')
+    await expect(page.locator('[data-region="play-messages"]')).toHaveText('')
     await expect(dialog(page)).toBeVisible()
   })
 

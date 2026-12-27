@@ -73,15 +73,19 @@ export const createDiagnosticsController = ({
   includesSave = true,
 }: DiagnosticsControllerDeps) => {
   let notice: string | null = null
+  // Counts the messages, so the same words after a second press are announced again (WCAG 4.1.3).
+  let noticeSeq = 0
   let shown: string | null = null
   const say = (next: string, text: string | null) => {
     notice = next
+    noticeSeq += 1
     shown = text
     redraw()
   }
   return {
     props: (): DiagnosticsProps => ({
       notice,
+      noticeSeq,
       shown,
       ...(includesSave ? {} : { includesSave: false }),
       onCopy: () => {

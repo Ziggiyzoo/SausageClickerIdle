@@ -45,7 +45,7 @@ export function MiniGameCheck({ open }: MiniGameCheckDeps) {
           Open Sausage Catch (rewards on)
         </button>
       </div>
-      <p aria-live="polite">
+      <p role="status">
         <span key={count}>{message}</span>
       </p>
     </section>

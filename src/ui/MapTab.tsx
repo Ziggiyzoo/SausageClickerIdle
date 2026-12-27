@@ -24,7 +24,7 @@ export function MapTab() {
   return (
     <>
       <h3>{config.regions[region]?.name ?? 'The region'}</h3>
-      <ul aria-label="Locations" class="location-list">
+      <ul aria-label="Locations" class="location-list" role="list">
         {places.map((place, i) => (
           <li key={place.id}>
             {place.name}: {stateOf(i)}
@@ -32,7 +32,7 @@ export function MapTab() {
         ))}
       </ul>
       <h3>Map tiles</h3>
-      <ul class="map-tiles" aria-label="Map tiles">
+      <ul class="map-tiles" aria-label="Map tiles" role="list">
         {mapTiles.map((slot) => (
           <li key={slot.id}>
             <ArtCard slot={slot} />

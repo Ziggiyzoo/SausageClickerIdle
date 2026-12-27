@@ -29,12 +29,10 @@ export function Problems({
     <>
       {stopped === true ? (
         <>
-          <div role="alert">
-            <p>
-              The game has stopped because of an error, and it will not save again. Reload the page to start again.
-              {canReport === false ? '' : ' To report it, press Copy diagnostics below.'}
-            </p>
-          </div>
+          <p role="alert">
+            The game has stopped because of an error, and it will not save again. Reload the page to start again.
+            {canReport === false ? '' : ' To report it, press Copy diagnostics below.'}
+          </p>
           {onReload === undefined ? null : (
             <button type="button" onClick={onReload} style={buttonStyle}>
               Reload
@@ -43,17 +41,14 @@ export function Problems({
         </>
       ) : null}
       {saveFailing ? (
-        <div role="alert">
-          <p>
-            Your game could not be saved on this device. Storage may be full or blocked. Your progress since the last
-            save is at risk: use Download save file under Export your save to keep a copy, and free some space on this
-            device.
-          </p>
-        </div>
+        <p role="alert">
+          Your game could not be saved on this device. Storage may be full or blocked. Your progress since the last save
+          is at risk: use Download save file under Export your save to keep a copy, and free some space on this device.
+        </p>
       ) : null}
       {unexpected && stopped !== true ? (
-        <div role="alert">
-          <p>
+        <div>
+          <p role="alert">
             Something unexpected went wrong. Reloading the page usually clears it.
             {canReport === false
               ? ''

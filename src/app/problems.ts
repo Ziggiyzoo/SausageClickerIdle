@@ -1,4 +1,5 @@
 import { SaveWriteError } from '../runtime/index.ts'
+import type { FocusRow } from '../ui/focus.ts'
 import type { ProblemsProps } from '../ui/Problems.tsx'
 
 export const MAX_LOGGED_ERRORS = 10
@@ -38,7 +39,14 @@ const describe = (error: unknown): string => {
 // What the shell knows has gone wrong. An unexpected error is shown as a fixed plain message (owner decision OD3e); a game
 // that is not being saved has its own, which clears when a save stores. Both leave their text in the log for the
 // diagnostics. A core failure that halted the runtime is its own message (Story 10.1).
-export const createProblems = ({ redraw }: { readonly redraw: () => void }) => {
+export const createProblems = ({
+  redraw,
+  focus,
+}: {
+  readonly redraw: () => void
+  // Dismissing the message removes the button that held focus (WCAG 2.4.3).
+  readonly focus?: (row: FocusRow) => void
+}) => {
   const log: string[] = []
   let unexpected = false
   let saveFailing = false
@@ -79,6 +87,7 @@ export const createProblems = ({ redraw }: { readonly redraw: () => void }) => {
       onDismiss: () => {
         unexpected = false
         redraw()
+        focus?.('problemDismissed')
       },
     }),
   }

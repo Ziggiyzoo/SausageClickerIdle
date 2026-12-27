@@ -176,7 +176,7 @@ test.describe('live regions (AC 3)', () => {
   test('an identical consecutive message is announced again: the region gets a new node each time', async ({ page }) => {
     await start(page)
     await page.evaluate(() => {
-      const region = document.querySelector('[aria-label="Play messages"] [role="status"]')!
+      const region = document.querySelector('[data-region="play-messages"] [role="status"]')!
       const log: string[] = []
       ;(window as unknown as { __added: string[] }).__added = log
       new MutationObserver((records) => {
@@ -187,7 +187,7 @@ test.describe('live regions (AC 3)', () => {
     await bun.click()
     await bun.click()
     await bun.click()
-    await expect(page.getByRole('region', { name: 'Play messages' })).toHaveText('Not enough Cash to buy Bun Tray.')
+    await expect(page.locator('[data-region="play-messages"]')).toHaveText('Not enough Cash to buy Bun Tray.')
     const added = await page.evaluate(() => (window as unknown as { __added: string[] }).__added)
     expect(added.filter((text) => text === 'Not enough Cash to buy Bun Tray.').length).toBe(3)
   })

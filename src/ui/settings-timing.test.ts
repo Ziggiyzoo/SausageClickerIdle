@@ -82,7 +82,7 @@ describe('the Timing setting (Story 10.6, AC 1)', () => {
 
   it('describes each level in words, by what it does to a customer and to a mini-game, with the factor', () => {
     const words = text(tree({ relaxedScale: 2 }))
-    expect(words).toMatch(/Standard: customers stay about 15 seconds/i)
+    expect(words).toMatch(/Standard: customers stay, and mini-games last, their usual time/i)
     expect(words).toMatch(/Relaxed: customers stay, and mini-games last, 2 times as long/i)
     expect(words).toMatch(/Customers wait: a customer stays until you serve or dismiss it/i)
     expect(words).toMatch(/mini-games last 2 times as long/i)

@@ -104,6 +104,27 @@ export const createSausageCatch = (params: SausageCatchParams): MiniGame<CatchSt
     },
     isFinished: (s) => s.elapsedMs + SLACK >= limitOf(s),
     score: (s) => s.score,
+    cues: {
+      // A landing is a catch or a burnt catch when the catcher's lane took it, a miss when a good sausage fell past, and nothing
+      // when a burnt one did (it was dodged). The counts say which; the deal says what landed.
+      diff: (before, after) => {
+        const out: string[] = []
+        let goodLanded = 0
+        for (let k = before.landed; k < after.landed; k++) if (!after.dealt[k]!.burnt) goodLanded++
+        for (let i = before.caught; i < after.caught; i++) out.push('caught')
+        for (let i = before.burntCaught; i < after.burntCaught; i++) out.push('burnt')
+        for (let i = 0; i < goodLanded - (after.caught - before.caught); i++) out.push('missed')
+        return out
+      },
+      say: (ids) => {
+        const count = (id: string) => ids.filter((x) => x === id).length
+        const parts: string[] = []
+        if (count('caught') > 0) parts.push(`Caught ${plural(count('caught'), 'sausage')}.`)
+        if (count('burnt') > 0) parts.push(`Caught ${plural(count('burnt'), 'burnt sausage')}.`)
+        if (count('missed') > 0) parts.push(`Missed ${plural(count('missed'), 'sausage')}.`)
+        return parts.join(' ')
+      },
+    },
   }
 }
 

@@ -1,4 +1,5 @@
 import { ZERO, div, fromNumber, gt, mul, toNumber } from '../core/big/index.ts'
+import { LiveRegion } from './LiveRegion.tsx'
 import { effectOf, secondsLeft, wholeSecondsLeft } from './play.ts'
 import { useGame, useGameView } from './useGame.ts'
 
@@ -44,13 +45,11 @@ function EventDetails() {
 // A rival event (FR48): its name, effect, time left and counter progress as text and a progress element, so no part of it rests
 // on color. The region is always in the page and its live region always mounted, so the start and the end are announced
 // (WCAG 4.1.3).
-export function EventPanel({ note }: { readonly note: string }) {
+export function EventPanel({ note, seq }: { readonly note: string; readonly seq: number }) {
   const active = useGame((s) => s.state.activeEvent !== null)
   return (
     <section aria-label="Rival event" class="event-panel">
-      <div aria-live="polite" aria-atomic="true">
-        {note}
-      </div>
+      <LiveRegion text={note} seq={seq} />
       {active ? <EventDetails /> : null}
     </section>
   )

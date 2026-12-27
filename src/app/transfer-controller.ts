@@ -1,4 +1,5 @@
 import type { TransferProps } from '../ui/App.tsx'
+import type { FocusRow } from '../ui/focus.ts'
 import type { ExportSaveProps } from '../ui/ExportSave.tsx'
 import type { ImportSaveProps, ImportView } from '../ui/ImportSave.tsx'
 import type { CommitResult, PrepareResult, PreparedImport } from './transfer.ts'
@@ -18,6 +19,8 @@ export type TransferDeps = {
   readonly redraw: () => void
   // Where an error nobody can act on goes (the problems log, so Copy diagnostics holds it). Must not throw.
   readonly reportError: (error: unknown) => void
+  // Puts focus where the focus table says when the control that held it has left the page (WCAG 2.4.3). Absent means nowhere.
+  readonly focus?: (row: FocusRow) => void
 }
 
 // A file of 1,048,576 characters is at most three bytes a character; more than that cannot be a save and is not read.
@@ -27,6 +30,7 @@ const NOT_CHANGED = 'Your game has not been changed.'
 export const createTransferController = (deps: TransferDeps) => {
   let exported: string | null = null
   let notice: string | null = null
+  let noticeSeq = 0
   let view: ImportView = { stage: 'form', error: null }
   // The last text the player gave, put back in the box when the form returns so that nothing is typed twice (WCAG 3.3.7).
   let lastText = ''
@@ -53,6 +57,7 @@ export const createTransferController = (deps: TransferDeps) => {
     }
     prepared = result.prepared
     show({ stage: 'preview', preview: result.prepared.preview, replaces: deps.replaces })
+    deps.focus?.('importPreview')
   }
 
   const importProps = (): ImportSaveProps => ({
@@ -92,11 +97,18 @@ export const createTransferController = (deps: TransferDeps) => {
       if (disposed || choice === null || view.stage !== 'preview') return
       prepared = null
       show({ stage: 'working' })
+      deps.focus?.('importWorking')
       deps.commit(choice).then(
         (result) => {
           if (result.ok) deps.reload()
-          else if (result.retired) show({ stage: 'stopped', message: result.message })
-          else show({ stage: 'form', error: result.message, text: lastText })
+          else {
+            show(
+              result.retired
+                ? { stage: 'stopped', message: result.message }
+                : { stage: 'form', error: result.message, text: lastText },
+            )
+            deps.focus?.('importFailed')
+          }
         },
         (error: unknown) => {
           deps.reportError(error)
@@ -110,6 +122,7 @@ export const createTransferController = (deps: TransferDeps) => {
     onCancel: () => {
       prepared = null
       show({ stage: 'form', error: null, text: lastText })
+      deps.focus?.('importCancelled')
     },
     onReload: deps.reload,
   })
@@ -124,12 +137,14 @@ export const createTransferController = (deps: TransferDeps) => {
       } catch (error) {
         deps.reportError(error)
         notice = 'The save could not be prepared for export. Reload the page and try again.'
+        noticeSeq += 1
         deps.redraw()
       }
     }
     return {
       exported,
       notice,
+      noticeSeq,
       onShow: () =>
         attempt(() => {
           exported = exporter.text()
@@ -144,10 +159,12 @@ export const createTransferController = (deps: TransferDeps) => {
           deps.copy(text).then(
             () => {
               notice = 'Copied.'
+              noticeSeq += 1
               deps.redraw()
             },
             () => {
               notice = 'Could not copy. Select the text in the box and copy it yourself.'
+              noticeSeq += 1
               deps.redraw()
             },
           )

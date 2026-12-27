@@ -486,11 +486,11 @@ describe('messages, the cooldown and focus (Story 10.6, AC 2 to 5)', () => {
   it('counts an identical arrival as a new message, so a second customer of the same type is announced again (AC 3)', () => {
     const { controller, move } = setup()
     move(critic)
-    const first = controller.props().announcementSeq
+    const first = controller.props().announcementSeq!
     move(null)
     move({ ...critic, arrivedAt: 20, leavesAt: 35 })
     expect(controller.props().announcement).toBe('A Food critic has arrived.')
-    expect(controller.props().announcementSeq).toBeGreaterThan(first)
+    expect(controller.props().announcementSeq!).toBeGreaterThan(first)
   })
 
   it('shows the cooldown as text the Play button is described by, and clears it when the game is ready (AC 5)', () => {
@@ -532,11 +532,11 @@ describe('messages, the cooldown and focus (Story 10.6, AC 2 to 5)', () => {
     const { controller, dispatch, move } = setup()
     move(critic, false, { time: 100, minigameReadyAt: 130 })
     controller.props().onPlay()
-    const first = controller.props().announcementSeq
+    const first = controller.props().announcementSeq!
     const said = controller.props().announcement
     controller.props().onPlay()
     expect(dispatch).toHaveBeenCalledTimes(2)
     expect(controller.props().announcement).toBe(said)
-    expect(controller.props().announcementSeq).toBeGreaterThan(first)
+    expect(controller.props().announcementSeq!).toBeGreaterThan(first)
   })
 })

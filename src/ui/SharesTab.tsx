@@ -1,10 +1,12 @@
 import { gte } from '../core/big/index.ts'
 import { franchiseEffect } from './upgrades.ts'
 import type { PlayProps } from './play.ts'
-import { useGame, useGameView } from './useGame.ts'
+import { Num } from './Figure.tsx'
+import { useGame, useGameView, useSay } from './useGame.ts'
 
 function FranchiseRow({ id, play }: { readonly id: string; readonly play: PlayProps }) {
   const { config, format } = useGameView()
+  const say = useSay()
   const line = useGame((s) => s.derived.franchise.find((l) => l.id === id))
   const short = useGame((s) => {
     const own = s.derived.franchise.find((l) => l.id === id)
@@ -24,7 +26,7 @@ function FranchiseRow({ id, play }: { readonly id: string; readonly play: PlayPr
       ) : (
         <>
           <span class="item-figures" id={`franchise-cost-${id}`}>
-            Costs {format(line.cost)} Shares
+            Costs <Num visual={format(line.cost)} spoken={say(line.cost)} /> Shares
           </span>
           {short ? (
             <span class="item-short" id={`franchise-short-${id}`}>
@@ -46,28 +48,31 @@ function FranchiseRow({ id, play }: { readonly id: string; readonly play: PlayPr
 
 export function SharesTab({ play }: { readonly play: PlayProps }) {
   const { config, format } = useGameView()
+  const say = useSay()
   const balance = useGame((s) => format(s.state.shares))
+  const balanceSaid = useGame((s) => say(s.state.shares))
   const rate = useGame((s) => format(s.derived.sharesPerSecond))
+  const rateSaid = useGame((s) => say(s.derived.sharesPerSecond))
   return (
     <>
       <section aria-label="Your Shares">
         <h3>Your Shares</h3>
-        <p>Shares: {balance}</p>
-        <p>You earn {rate} Shares per second from the locations you have won.</p>
+        <p>
+          Shares: <Num visual={balance} spoken={balanceSaid} />
+        </p>
+        <p>
+          You earn <Num visual={rate} spoken={rateSaid} /> Shares per second from the locations you have won.
+        </p>
       </section>
       <section aria-label="Franchise upgrades">
         <h3>Franchise upgrades</h3>
-        <ul>
+        <ul role="list">
           {config.franchise.map((f) => (
             <FranchiseRow key={f.id} id={f.id} play={play} />
           ))}
         </ul>
       </section>
-      <section aria-label="Share messages">
-        <div aria-live="polite" aria-atomic="true">
-          {play.sharesNote}
-        </div>
-      </section>
+      {play.sharesNote === '' ? null : <p class="panel-note">{play.sharesNote}</p>}
     </>
   )
 }
