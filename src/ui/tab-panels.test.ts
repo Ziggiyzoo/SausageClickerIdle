@@ -144,6 +144,12 @@ describe('the Map tab (AC 1)', () => {
     expect(states(root)[2]).toBe(`${region.locations[2]!.name}: Current, won: ready to move on`)
   })
 
+  it('does not say a won last location is ready to move on, because the core never leaves it', async () => {
+    const { root } = mount({ ...third, location: 3, win: { heldSince: 0, peakShare: 0.9 }, endOfSlice: true })
+    await open(root, 'Map')
+    expect(states(root)[3]).toBe(`${region.locations[3]!.name}: Current, won: the last location of the region`)
+  })
+
   it('shows a fresh game with the first location current and the others locked', async () => {
     const { root } = mount()
     await open(root, 'Map')
@@ -243,6 +249,27 @@ describe('the Upgrades tab: dividends (AC 2)', () => {
     expect(up.attr('disabled')).toBeUndefined()
     expect(up.attr('aria-disabled')).toBeUndefined()
     expect(section(panel, 'Dividends').textContent).toContain('Not enough Cash yet')
+  })
+})
+
+describe('the shortfall words (AC 2, AC 3)', () => {
+  it('are absent, and not described by, a row the player can afford', async () => {
+    const { root } = mount({ ...third, cash: fromNumber(1e12), shares: fromNumber(1e6), conquered: [record(0)] })
+    const upgrades = await open(root, 'Upgrades')
+    expect(upgrades.textContent).not.toContain('Not enough')
+    for (const b of byTag(upgrades, 'button').filter((n) => /^(Upgrade|Buy Night)/.test(n.textContent)))
+      expect(b.attr('aria-describedby')).toMatch(/^(dividend|night-shift)-cost\S*$/)
+    const shares = await open(root, 'Shares')
+    expect(shares.textContent).not.toContain('Not enough')
+  })
+
+  it('show for a zero price, which the core refuses, and the row says there is no price yet', async () => {
+    // A new location with no income: every price is 0.
+    const { root } = mount({ ...third, owned: {}, cash: fromNumber(1e12), revision: 2 })
+    const upgrades = await open(root, 'Upgrades')
+    expect(upgrades.textContent).toContain('Not enough Cash yet')
+    expect(upgrades.textContent).toContain('No price yet: earn some income first')
+    expect(upgrades.textContent).not.toContain('Costs £0')
   })
 })
 
@@ -363,6 +390,14 @@ describe('the Shares tab (AC 3)', () => {
     expect(text[2]).toContain('+1 minute of previous income')
     expect(text[3]).toContain('income x1.1 per level')
     expect(text[3]).toContain('now x1.33')
+  })
+
+  it('words the effect of every Franchise upgrade in the config, so a new one is not left with the generic text', async () => {
+    const { root } = mount(third)
+    const panel = await open(root, 'Shares')
+    const rows = items(byTag(section(panel, 'Franchise upgrades'), 'ul')[0]!)
+    expect(rows).toHaveLength(config.franchise.length)
+    for (const row of rows) expect(row.textContent).not.toMatch(/Effect [\d.]+ per level/)
   })
 
   it('buys through the handler with the id, never disabled, and says in words when Shares are short', async () => {

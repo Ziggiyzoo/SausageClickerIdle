@@ -63,6 +63,9 @@ test('the panel supplies no band: it has no claim controls, and the offers are i
   await expect(panel.getByLabel('Band')).toHaveCount(0)
   await expect(region.getByRole('button', { name: WELCOME })).toBeVisible()
   await expect(boostPanel.getByRole('button', { name: BOOST })).toBeVisible()
+  // Drawn once: in the Upgrades tab, not also in the offers section (Story 10.3).
+  await expect(region.getByRole('button', { name: BOOST })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: BOOST })).toHaveCount(1)
 })
 
 test('the welcome-back offer is text and a native button, and closing the game unfinished pays nothing (Story 9.6)', async ({

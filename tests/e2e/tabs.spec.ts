@@ -72,6 +72,29 @@ test('each tab has a heading and takes its name from its tab (AC 6)', async ({ p
   }
 })
 
+test('every button and control in every tab is named and at least 44 px (WCAG 2.5.5)', async ({ page }) => {
+  await start(page)
+  for (const name of ['Map', 'Upgrades', 'Shares', 'Achievements', 'Settings']) {
+    const panel = await openTab(page, name)
+    const controls = await panel.locator('button, input, select, textarea').evaluateAll((els) =>
+      els
+        .filter((el) => el.getClientRects().length > 0)
+        .map((el) => {
+          const target = (el as HTMLInputElement).type === 'checkbox' ? (el.closest('label') ?? el) : el
+          const box = target.getBoundingClientRect()
+          const labels = (el as HTMLInputElement).labels
+          const label = (el.getAttribute('aria-label') ?? labels?.[0]?.textContent ?? el.textContent ?? '').trim()
+          return { label, width: box.width, height: box.height }
+        }),
+    )
+    for (const c of controls) {
+      expect(c.label.length, `${name}: a control has a name`).toBeGreaterThan(0)
+      expect(c.width, `${name}: ${c.label} width`).toBeGreaterThanOrEqual(44)
+      expect(c.height, `${name}: ${c.label} height`).toBeGreaterThanOrEqual(44)
+    }
+  }
+})
+
 test('the Map tab lists the locations as Won, Current and Locked in text (AC 1)', async ({ page }) => {
   await start(page)
   const list = (await openTab(page, 'Map')).getByRole('list', { name: 'Locations' })

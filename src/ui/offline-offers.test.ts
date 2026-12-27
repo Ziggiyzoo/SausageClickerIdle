@@ -139,3 +139,34 @@ describe('the offline offers component (Story 9.6)', () => {
     )
   })
 })
+
+// Story 10.3: the before-you-go offer is drawn in the Upgrades tab, so a running game's offers section must not draw it too.
+describe('a before-you-go offer hosted by the Upgrades tab', () => {
+  it('is left out of the offers section, which keeps the welcome-back offer and the live region', () => {
+    const tree = expand(h(OfflineOffers, { ...props(), hosted: true }))
+    const words = text(tree)
+    expect(words).toContain('Welcome back.')
+    expect(words).not.toContain('Before you go')
+    expect(all(tree).filter((e) => e.props.id === 'before-you-go-offer')).toHaveLength(0)
+    expect(all(tree).some((e) => e.props['aria-live'] === 'polite')).toBe(true)
+  })
+
+  it('is drawn there when it is not hosted, as before', () => {
+    const tree = render(props())
+    expect(all(tree).filter((e) => e.props.id === 'before-you-go-offer')).toHaveLength(1)
+  })
+
+  it('is drawn once by App with a running game: in the shell, not in the offers section', () => {
+    const names: string[] = []
+    const walk = (node: ComponentChildren): void => {
+      if (Array.isArray(node)) return node.forEach(walk)
+      if (node === null || typeof node !== 'object') return
+      const v = node as VNode<{ children?: ComponentChildren; hosted?: boolean }>
+      if (typeof v.type === 'function') names.push(`${v.type.name}${v.props.hosted === true ? ':hosted' : ''}`)
+      walk(v.props.children)
+    }
+    const never = {} as never
+    walk(App({ game: never, play: never, onShellError: () => {}, offlineOffers: props() }))
+    expect(names).toContain('OfflineOffers:hosted')
+  })
+})

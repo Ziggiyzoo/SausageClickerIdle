@@ -107,14 +107,6 @@ describe('AC4: the hidden flag is config, and the derived list carries it', () =
     expect(core.achievements.list(both).map((a) => a.name)).toEqual(['Shown One', 'Cod Almighty', 'Mushy Pea Soup'])
   })
 
-  it('does not change what is saved or counted: the withheld name is a view of the list only', () => {
-    const core = plain([{ ...COD, name: 'Cod Almighty' }])
-    const s = core.initialState(1)
-    core.achievements.list(s)
-    expect(s.achievements).toEqual([])
-    expect(core.config.achievements[0]!.name).toBe('Cod Almighty')
-  })
-
   it('does not mutate the state, and gives the same list for the same state', () => {
     const core = plain([COD])
     const s = core.initialState(1)

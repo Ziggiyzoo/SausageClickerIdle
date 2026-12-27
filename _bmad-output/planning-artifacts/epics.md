@@ -2386,6 +2386,8 @@ So that I can manage dividends, Shares and achievements.
 **When** it renders
 **Then** it has a heading and an accessible name, and axe reports no violations
 
+**As built (Story 10.3; not an acceptance criterion):** a locked hidden achievement is listed as "Hidden achievement: locked" (so the count is visible) and takes its real name when it unlocks; the Upgrades, Shares and Night Shift entries carry Buy buttons; Settings, export, import and Copy diagnostics are in the Settings tab while a game runs (the settings section reads "Preferences" there). `SCHEMA_VERSION` stays 4. See architecture "As built (Story 10.3".
+
 ### Story 10.4: Keyboard play
 
 As a player who does not use a pointer,

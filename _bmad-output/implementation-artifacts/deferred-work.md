@@ -152,7 +152,7 @@
   summary: The export Blob URL is revoked 10 seconds after the click (`download` in `src/app/main.ts`) and no test covers the revoke, nor that the download starts. The preview shows an absolute date and time (`toLocaleString`), not "saved 3 days ago" (architecture 9.4 gives that as an example); recorded in the 9.4 as-built note, owner-to-confirm (low).
   evidence: Story 7.4 review (Verification Gap, mutant S15; Acceptance Auditor).
   owner: owner decision
-  resolved: partly, Story 10.3, 2026-12-27: the revoke is now tested in a real browser (`tests/e2e/transfer.spec.ts`, "the export's Blob URL is revoked 10 seconds after the download starts", with the page clock moved on); the download itself was already covered ("export as a file downloads ..."). Not done: the relative date ("saved 3 days ago") in the import preview. No Story 10.3 criterion asks for it and an absolute date and time is the clearer text for a screen reader, so it re-owns to the owner. Recommended: keep the absolute date.
+  resolved: partly, Story 10.3, 2026-12-27: the revoke is now tested in a real browser (`tests/e2e/transfer.spec.ts`, "the export's Blob URL is revoked 10 seconds after the download starts", with the page's own 10 second timer held and fired by the test); the download itself was already covered ("export as a file downloads ..."). Not done: the relative date ("saved 3 days ago") in the import preview. No Story 10.3 criterion asks for it and an absolute date and time is the clearer text for a screen reader, so it re-owns to the owner. Recommended: keep the absolute date.
 
 ## Deferred from: Story 7.3 (2026-12-22)
 
@@ -2094,4 +2094,17 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-2-play-screen-share-bar-and-rival-events.md`
   summary: No browser test forces a store-driven throw (a selector that throws on a publish) to show the stopped alert and its Reload button. The unit tests cover the boundary, `routeShellError` and `App`; the e2e build has no hook to inject a throwing selector. Story 10.7's end-to-end pass should add one, or record why it cannot.
   evidence: independent review, finding 23; Story 10.1 e2e coverage gap.
+  owner: story 10.7
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: A purchase that reaches the top level (a dividend at its cap, Night Shift, a Franchise upgrade) removes the button that held focus, so focus falls to the page. Move on has `focusStatus`; the tabs need the shared focus-return helper. Also: `focusRegion('beforeYouGo')` falls back to the offers region when the Upgrades tab is not open (`src/app/main.ts`), untested; and the import preview's `focusOnMount` pulls focus when the Settings tab is reopened with a preview showing.
+  evidence: Story 10.3 build review (Blind Hunter, Edge Case Hunter, Verification Gap).
+  owner: story 10.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: `upgradeNote` and `sharesNote` stay set until the next purchase, so reopening the Upgrades or Shares tab mounts the live region already holding an old message, and an identical refusal twice is not re-announced. The empty `Upgrade messages` and `Share messages` sections and the repeated section label and heading add landmarks.
+  evidence: Story 10.3 build review (Blind Hunter, Edge Case Hunter).
+  owner: story 10.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: No browser test draws the settings sections on the page for a halted game or a failed load (the case with no tab); the fake-DOM tests in `src/ui/settings-tab.test.ts` cover it.
+  evidence: Story 10.3 build review (Blind Hunter).
   owner: story 10.7

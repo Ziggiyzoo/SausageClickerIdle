@@ -39,7 +39,9 @@ function DividendRow({
       ) : (
         <>
           <span class="item-figures" id={`dividend-cost-${id}`}>
-            Costs £{format(line.upgradeCost)}, {seconds} seconds of income
+            {gt(line.upgradeCost, ZERO)
+              ? `Costs £${format(line.upgradeCost)}, ${seconds} seconds of income`
+              : 'No price yet: earn some income first'}
           </span>
           {short ? (
             <span class="item-short" id={`dividend-short-${id}`}>
@@ -91,16 +93,18 @@ function NightShift({ play }: { readonly play: PlayProps }) {
     <section aria-label="Night Shift">
       <h3>Night Shift</h3>
       <p>
-        Night Shift is at level {line.level} of {line.maxLevel}. Each level adds{' '}
-        {shownNumber(NIGHT_SHIFT_RATE_STEP * 100)}% to what you earn while you are away, and {hours}{' '}
-        {hours === '1' ? 'hour' : 'hours'} to the most you can earn.
+        Night Shift is at level {line.level} of {line.maxLevel}. Each level raises what you earn while you are away by{' '}
+        {shownNumber(NIGHT_SHIFT_RATE_STEP * 100)}% of your income, and raises the most you can earn by {hours}{' '}
+        {hours === '1' ? 'hour' : 'hours'}.
       </p>
       {line.maxed ? (
         <p>Night Shift is at its top level.</p>
       ) : (
         <>
           <p id="night-shift-cost">
-            Costs £{format(line.cost)}, {seconds} seconds of income
+            {gt(line.cost, ZERO)
+              ? `Costs £${format(line.cost)}, ${seconds} seconds of income`
+              : 'No price yet: earn some income first'}
           </p>
           {short ? (
             <p class="item-short" id="night-shift-short">
