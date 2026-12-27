@@ -394,11 +394,19 @@ function mount(game: BootReady) {
     })
   redraw = draw
   draw()
-  // Now the regions are in the page, empty: what was already true when the screen opened is said (WCAG 4.1.3).
-  if (notice !== null) noticeSaid = { text: `Restored from backup ${notice.backup}.`, seq: 1 }
-  customer.start()
-  offlineOffers.start()
-  draw()
+  // What was already true when the screen opened is said once the empty regions have been in the page for a frame: a region
+  // inserted already holding text is not announced (WCAG 4.1.3). Two frames, because the first may run before the insertion
+  // is seen by the accessibility tree.
+  const opening = { customer, offlineOffers }
+  platform.frames.request(() =>
+    platform.frames.request(() => {
+      if (customer !== opening.customer || offlineOffers !== opening.offlineOffers) return
+      if (notice !== null) noticeSaid = { text: `Restored from backup ${notice.backup}.`, seq: 1 }
+      customer.start()
+      offlineOffers.start()
+      draw()
+    }),
+  )
 
   // A release build has __DEBUG__ false, so this branch and the whole of src/debug are dropped.
   if (__DEBUG__ && runtime.debugHooks) {

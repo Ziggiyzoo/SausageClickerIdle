@@ -140,10 +140,9 @@ test('Take is one Tab from the customer button, with the offer closed (AC 2)', a
 })
 
 test.describe('live regions (AC 3)', () => {
-  test('every live region is mounted empty and is role="status"; nothing uses aria-live; no alert shows on a healthy page', async ({
-    page,
-  }) => {
-    await page.addInitScript(() => {
+  // Records the text each live region held when it was first inserted into the page, before any script can have filled it.
+  const watchFirstTexts = (page: Page) =>
+    page.addInitScript(() => {
       const first = new WeakMap<Element, string>()
       ;(window as unknown as { __firstText: WeakMap<Element, string> }).__firstText = first
       const note = (node: Node) => {
@@ -156,10 +155,8 @@ test.describe('live regions (AC 3)', () => {
         for (const r of records) r.addedNodes.forEach(note)
       }).observe(document, { childList: true, subtree: true })
     })
-    await start(page)
-    await page.getByRole('tab', { name: 'Settings', exact: true }).click()
-    await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
-    const found = await page.evaluate(() => {
+  const regionReport = (page: Page) =>
+    page.evaluate(() => {
       const first = (window as unknown as { __firstText: WeakMap<Element, string> }).__firstText
       const regions = [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')].filter(
         (el) => !el.closest('[data-sc-debug-panel], [data-sc-minigame-check]'),
@@ -171,9 +168,42 @@ test.describe('live regions (AC 3)', () => {
         firstTexts: regions.map((el) => first.get(el) ?? '(unseen)'),
       }
     })
-    expect(found.count).toBeGreaterThanOrEqual(6)
-    expect(found.ariaLive).toBe(0)
-    expect(found.alerts).toBe(0)
+
+  test('every live region is mounted empty and is role="status"; nothing uses aria-live; no alert shows on a healthy page', async ({
+    page,
+  }) => {
+    await watchFirstTexts(page)
+    await start(page)
+    // Read with Settings open, then with Upgrades open: each tab's own regions are only in the page while it shows.
+    await page.getByRole('tab', { name: 'Settings', exact: true }).click()
+    await expect(page.getByRole('group', { name: 'Timing' })).toBeVisible()
+    const withSettings = await regionReport(page)
+    await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
+    const withUpgrades = await regionReport(page)
+    expect(withSettings.count).toBeGreaterThan(withUpgrades.count)
+    for (const found of [withSettings, withUpgrades]) {
+      expect(found.count).toBeGreaterThanOrEqual(6)
+      expect(found.ariaLive).toBe(0)
+      expect(found.alerts).toBe(0)
+      expect(found.firstTexts.filter((text) => text !== '')).toEqual([])
+    }
+  })
+
+  test('regions are in the page empty even when the screen opens with something to say: a restored backup and a returned save', async ({
+    page,
+  }) => {
+    await watchFirstTexts(page)
+    const hourAgo = Date.now() - 3_600_000
+    const away = core.save.encode(
+      { ...core.initialState(1), owned: { [bun]: 10 } },
+      { gameVersion: '0.0.0', savedAt: hourAgo, highWater: hourAgo },
+    )
+    await start(page, { [CURRENT]: '{"format": "sausage-clicker-sa', [BACKUP_1]: away })
+    const notice = page.getByRole('region', { name: 'Restored from backup' })
+    await expect(notice.getByRole('status')).toHaveText('Restored from backup 1.')
+    await expect(page.getByRole('region', { name: 'Offline offers' }).getByRole('status')).toHaveText(/\S/)
+    const found = await regionReport(page)
+    expect(found.count).toBeGreaterThanOrEqual(7)
     expect(found.firstTexts.filter((text) => text !== '')).toEqual([])
   })
 
