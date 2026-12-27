@@ -3,7 +3,7 @@ title: 'Story 10.7: End-to-end, accessibility and CI'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '364bdaea7984814ceb624d59a8479f0497416fca'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
