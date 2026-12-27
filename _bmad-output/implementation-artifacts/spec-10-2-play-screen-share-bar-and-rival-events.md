@@ -105,11 +105,14 @@ context:
 
 Recorded in the build's own review, 2026-12-27. The owner confirms each in the PR.
 
-1. **Click ignored (matrix).** The row says "the same feedback plays". The feedback element is the same and remounts with the same CSS animation on every press, but its text differs: a counted click shows `+£value` (fixed at the click, so a later change of the click's value does not rewrite it), an ignored one shows "Too fast: that click did not count." (WCAG 1.4.1: the difference is in words). Reason: showing `+£value` for a click that paid nothing would be false.
+1. **Click ignored (matrix).** The row says "the same feedback plays". The feedback element is the same and remounts with the same CSS animation on every press, but its text differs: a counted click shows `+£value` (the click value read just before the dispatch, so a click that unlocks an achievement and lifts the click value still shows what it paid; corrected in the independent review, which found the first build read it after the dispatch), an ignored one shows "Too fast: that click did not count." (WCAG 1.4.1: the difference is in words). Reason: showing `+£value` for a click that paid nothing would be false.
 2. **"Every figure ... goes through `ui/format`" (Always).** Cash, costs, levels, the counts in "Buy Bun Tray 10 for £X" and "Bought 10 Bun Tray" do. The rival event's counter percent, its multiplier ("x0.5"), the seconds left and the Food critic's multiplier are not `Big` values and are printed as plain numbers (`shownNumber`, whole seconds), as Story 10.1's share percentage is. Reason: `ui/format` has no form for them.
 3. **A selector that throws (matrix).** The row says an error boundary stops the game. A boundary alone does not catch it: `useGame` ran the selector in the store listener, outside Preact's render, where the store reports it as a listener error and the component stays stale. `useGame` now redraws the component when its selector throws there, so the throw happens inside Preact's render and the boundary catches it (`src/ui/useGame.ts`). Reason: the row's claim was unachievable by the boundary alone.
 4. **Code Map names.** `ClickButton.tsx` became `ClickArea.tsx` (it also holds the "Play messages" region) and `WinPanel.tsx` became `LocationStatus.tsx`; `ShareBar.tsx` needed no change. Corrected in place.
 5. **Bulk order Cash (Intent).** The announcement states the Cash as the income per second after the serve times the seconds, read from the state the serve left. The core pays from the income before the serve, so the two differ only if the serve itself unlocks an achievement that lifts income. Recommended: keep; an exact figure would need the core to report what it paid (a new outbox event).
+6. **A game loaded already won (matrix).** The matrix says a won location shows the Move on button and a polite message. A game loaded with the location already won shows the button, which names the next location, and no message, because every live region starts empty so its first message is a change a screen reader announces. Reason: announcing at load is a separate decision (deferred-work entry, owner story 10.5). Owner to confirm.
+7. **State in a component.** `ShellBoundary` holds component state (whether it has told the page). The architecture keeps UI-only state out of components except where Preact needs it; an error boundary has no other way to hold it, so this is the one allowed case. Owner to confirm.
+8. **Bulk order Cash is exact, not toleranced (e2e).** The build's e2e compared the stated figure with the Cash that moved within 0.95x to 1.1x+5. The independent review showed that bound let a wrong figure through (a mutation adding one second survived). The e2e now asserts the stated text equals the income the screen holds times 60, formatted; a second case seeds `customersServed` one short of an achievement tier and asserts the same exactness while the income rises across the serve (Spec Change Log 5 still stands: the core pays from the income before the serve).
 
 ## Review Triage Log
 
@@ -142,3 +145,34 @@ Recorded in the build's own review, 2026-12-27. The owner confirms each in the P
 | 23 | Edge | the Cash is read at a later publish than the serve | false: the subscriber that sees `customersServed` rise is the publish `dispatch` forces after the apply |
 | 24 | Verification Gap | the last-location win wording is never asserted | low, patched: `play-controller.test.ts` ("says the region is done...") |
 | 25 | Blind | no test for a selector that throws once and then succeeds | low, dismissed: the redraw is Preact's, and the throwing path is tested |
+
+**Independent review (`bmad-code-review`, run on PR #109 at a54ffd8), 2026-12-27.** Layers that ran as subagents, not solo: Blind Hunter, Edge Case Hunter, Verification Gap, Acceptance Auditor. Auditor verdict: PASS (no acceptance criterion unmet; the share bar's "colour never the only signal" half was rated vacuous, finding 5). The reviewer also checked that the dispatch change keeps the core pure, that the lockfile changed only for `@axe-core/playwright` and `axe-core` (exact, dev only), and that no `src/data` or `src/sim` file changed. It ran 20 mutants; 14 were killed, and the survivors are findings 3, 4 and 6 (plus M17 and two with no action). Disposition by the resolve agent.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | boost-ended note never cleared; shows beside the next boost | patched: cleared when a boost starts (`play-controller.ts`); `play-controller.test.ts` "clears the ended note when a new boost starts" |
+| 2 | `+£` figure read after the dispatch can exceed what was paid | patched: read before the dispatch; test "shows what the click paid..."; Spec Change Log 1 corrected |
+| 3 | Bulk Cash figure only toleranced in e2e; mutant seconds+1 survived | patched: exact e2e figure from the probe's `incomePerSecond`, and an achievement-tier case (Spec Change Log 8); the core-reported amount stays the owner-decision entry |
+| 4 | "Not enough Cash yet" tested only at amount 1; Max floor of 1 untested | patched: two `play.test.ts` cases (amount 10 between prices; Max with no Cash names one level) |
+| 5 | share-bar AC covered only by 10.1 and axe | patched: `play.test.ts` "the share bar on the play screen", e2e "the share bar value follows the game"; the colour-only half is a checklist entry in the PR |
+| 6 | no-redraw and note-survival gaps in the controller tests | patched: four cases in "what survives an unrelated publish" and two in the boost group |
+| 7 | `buyAction` and `buyAmount` closures never compared while bulk-buy is locked | patched: e2e "a stored amount of 10 buys one level while bulk-buy is locked" |
+| 8 | e2e cap bound `< clicks + 10` far looser than `CLICK_BURST` | patched (tightens a bound): `capped.clicks - after.clicks <= CLICK_BURST + 1` |
+| 9 | axe helper dropped incomplete; missing states; message never asserted | patched: incomplete `color-contrast*` fails; scans with click feedback, "Too fast", a counted percent and x10; the message is asserted before the Move on scan; scans wait for the 0.35 s pop to finish (a mid-pop scan reported a transient contrast) |
+| 10 | reduced motion for the click feedback untested | patched: e2e "the click feedback animates by default and not when the device asks for reduced motion" |
+| 11 | `onShellError ?? noop` and `NO_PLAY` fallback hide a missing wire | patched: `Shell` requires `play`; `App` throws when a running game lacks `play` or `onShellError` (runtime check, not a type: the guard composes props from separate functions); `shell-failure.test.ts` "refuses a running game..." |
+| 12 | restating comments | patched: removed or reduced in the files named |
+| 13 | `.item-short` comment says dimmed | patched |
+| 14 | UK spelling in `play.test.ts` | patched ("labeled", American in code) |
+| 15 | hot reload does not dispose the play controller | patched (`main.ts`) |
+| 16 | e2e counter loop could stop on natural expiry | patched: waits on `eventsCountered` (new probe field) |
+| 17 | hard-coded event names in the e2e | patched: built from `config.events` |
+| 18 | no running-state control for the offers, mini-game and import | patched: `shell-failure.test.ts` "draws the offers, the mini-game and the import while the game is running" |
+| 19 | Spec Change Log lacks the loaded-won case and the boundary's state | patched: Spec Change Log 6 and 7 |
+| 20 | untested `noNext`, generic and `NOT_COUNTED` branches; one wording for three refusals | deferred: owner story 10.6 |
+| 21 | counter `<progress>` has no `accent-color`; 1.4.11 unchecked | deferred: owner story 10.6 |
+| 22 | `routeShellError` throws if `stop()` throws | patched: the stop's error is reported and the stopped alert still follows; `game-failure.test.ts` "reports a stop that throws..." (an existing test's expectation changed from rethrow) |
+| 23 | no browser test forces a store-driven throw | deferred: owner story 10.7 |
+| 24 | dismissed items (unknown type in `served()`, duplicate `.boost-panel > p` margin, stale-selector click, changed existing tests, event replaced in one publish) | dismissed as the reviewer triaged them |
+| M17 | `bought > 1` mutant has no unit test | patched: `play-controller.test.ts` "names a one-level buy without a count" |
+| M15, M9 | percent clamp at 100; `endOfSlice` in Move on | no action (likely equivalent) |

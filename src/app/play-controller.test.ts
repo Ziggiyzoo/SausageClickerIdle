@@ -138,6 +138,17 @@ describe('buying (AC 2)', () => {
     expect(props().actionNote).toBe(`Bought 3 ${bunName}. Now level 3.`)
   })
 
+  it('names a one-level buy without a count', () => {
+    const { props, dispatch, dispatched, move } = setup({}, ['ok'])
+    dispatch.mockImplementation((action: Action) => {
+      dispatched.push(action)
+      move({ owned: { [bun]: 1 }, revision: 1 })
+      return 'ok'
+    })
+    props().onBuy(bun)
+    expect(props().actionNote).toBe(`Bought ${bunName}. Now level 1.`)
+  })
+
   it('says there is not enough Cash for an insufficient buy', () => {
     const { props } = setup({}, ['insufficient'])
     props().onBuy(bun)

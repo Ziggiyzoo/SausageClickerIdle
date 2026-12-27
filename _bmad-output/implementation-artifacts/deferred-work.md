@@ -2078,3 +2078,15 @@ Recorded 2026-12-16, from the owner.
   summary: A game loaded with a location already won shows the Move on button but no message in the "Location status" live region (every live region starts empty). The button names the next location.
   evidence: Edge Case Hunter, Story 10.2 build review (finding 1).
   owner: story 10.5
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-play-screen-share-bar-and-rival-events.md`
+  summary: `onBuy` and `onMoveOn` in `src/app/play-controller.ts` have untested branches (`noNext`, the generic "Move on did not happen", `NOT_COUNTED`), and `onBuy` words `maxed`, `capped` and `notUnlocked` all as "could not be bought". Test the branches; the wording is fine.
+  evidence: independent review, finding 20.
+  owner: story 10.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-play-screen-share-bar-and-rival-events.md`
+  summary: The event counter `<progress>` (`src/ui/app.css`, `.event-details progress`) has no `accent-color`, so its fill-to-track contrast against WCAG 1.4.11 (3:1) is unchecked and rests on the browser default. Set an accent colour from the 7:1 palette and check it in the contrast pass. The agent cannot measure a rendering it has not seen.
+  evidence: independent review, finding 21 and question 4.
+  owner: story 10.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-play-screen-share-bar-and-rival-events.md`
+  summary: No browser test forces a store-driven throw (a selector that throws on a publish) to show the stopped alert and its Reload button. The unit tests cover the boundary, `routeShellError` and `App`; the e2e build has no hook to inject a throwing selector. Story 10.7's end-to-end pass should add one, or record why it cannot.
+  evidence: independent review, finding 23; Story 10.1 e2e coverage gap.
+  owner: story 10.7
