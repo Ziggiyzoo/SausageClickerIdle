@@ -164,7 +164,15 @@ test.describe('the pointer recorder', () => {
     ],
     ['dblclick', 'a double click', (page) => page.mouse.dblclick(120, 120)],
     ['contextmenu', 'a right click', (page) => page.mouse.click(120, 120, { button: 'right' })],
-    ['auxclick', 'a middle click', (page) => page.mouse.click(120, 120, { button: 'middle' })],
+    // A real middle click starts autoscroll on Windows and sends no `auxclick` there, so the event is dispatched: what is under test
+    // is that the recorder listens for it.
+    [
+      'auxclick',
+      'an auxclick event',
+      async (page) => {
+        await page.evaluate(() => window.dispatchEvent(new MouseEvent('auxclick', { button: 1 })))
+      },
+    ],
   ]
   for (const [seen, label, act] of inputs)
     test(`sees ${label} as ${seen}`, async ({ page }) => {
