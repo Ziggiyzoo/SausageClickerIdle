@@ -55,8 +55,8 @@
   evidence: Story 7.6 acceptance criterion 1 asks only for the switches; the switches change nothing today.
   owner: phase 5
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.4: the keyboardShortcuts half goes to Story 10.4; the sound half stays with whatever first plays audio (Phase 1 has none).
-  resolved: the keyboardShortcuts half, by Story 10.4 (2026-12-27): the digit and `B` keys honour `keyboardShortcuts` through `GameView.keyboardShortcuts` and the play area's handler (`src/ui/input/play-keys.ts`, `src/ui/Shell.tsx`), tested in `src/ui/keyboard-play.test.ts` ("Keyboard shortcuts off") and `tests/e2e/keyboard.spec.ts` ("with Keyboard shortcuts off ...", "turning the setting off in the Settings tab ..."). The Settings hint now says what the shortcuts are.
-  re-owned: the sound half, by Story 10.4 (2026-12-27), to phase 5: the GDD (Audio and Music) puts audio in Phase 5 and Phase 1 has only event hooks, so nothing yet reads `sound`.
+  resolved: partly, the keyboardShortcuts half, by Story 10.4 (2026-12-27): the digit and `B` keys honour `keyboardShortcuts` through `GameView.keyboardShortcuts` and the play area's handler (`src/ui/input/play-keys.ts`, `src/ui/Shell.tsx`), tested in `src/ui/keyboard-play.test.ts` ("Keyboard shortcuts off") and `tests/e2e/keyboard.spec.ts` ("with Keyboard shortcuts off ...", "turning the setting off in the Settings tab ..."). The Settings hint now says what the shortcuts are.
+  re-owned: the open sound half, by Story 10.4 (2026-12-27), to phase 5: the GDD (Audio and Music) puts audio in Phase 5 and Phase 1 has only event hooks, so nothing yet reads `sound`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: `SettingsPanel`, `Diagnostics` and `Problems` sit under the placeholder shell as plain sections; Epic 10 arranges them into the Settings tab. The screen-reader and keyboard pass should cover: the always-mounted polite regions (settings notice, copy result), the `role="alert"` messages (mounted with their text), focus after Dismiss (the focused button leaves the page), the read-only diagnostics box shown after a refused copy, and the 24 px checkboxes inside 44 px label rows.
   evidence: Story 7.6 build; only tree-shape and Playwright role checks exist, which cannot check announcement or focus.
@@ -1859,7 +1859,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 9.3 independent review, finding 21 (Blind Hunter).
   owner: story 10.4
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.4: accessibility item routed to its story.
-  resolved: Story 10.4 (2026-12-27): the shortcut handler (`handlePlayKey`, `src/ui/input/play-keys.ts`) returns on a `defaultPrevented` event, and it sits on the play area, which the mini-game host is not inside, so a game key reaches neither the handler's element nor, by the check, its commands. Tested in `src/ui/keyboard-play.test.ts` ("a key that was already handled", "a mini-game key never reaches the shortcuts") and `tests/e2e/keyboard.spec.ts` ("a customer opens, plays Sausage Catch ...": a digit and `B` in the game buy nothing).
+  resolved: Story 10.4 (2026-12-27): the shortcut handler (`handlePlayKey`, `src/ui/input/play-keys.ts`) returns on a `defaultPrevented` event, and it sits on the play area, which the mini-game host is not inside, so a game key reaches neither the handler's element nor, by the check, its commands. The `defaultPrevented` guard is pinned by unit tests only, in `src/ui/keyboard-play.test.ts` ("ignores a key that was already handled (defaultPrevented): a game key never also buys" and "a game key from a host inside the play area never reaches onBuyNth or onCycleBuyAmount (defaultPrevented)", which nests a real `MiniGameHost` in the play area). `tests/e2e/keyboard.spec.ts` ("a customer opens, plays Sausage Catch ...") pins the layout (the host is outside `.play-area`) and the outcome only, and passes without the guard.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
   summary: `OpenOptions.returnFocus` is optional, so a caller that omits it leaves focus on the body when a session closes (WCAG 2.4.3). Story 9.5's customer caller must pass one (or `open` defaults to `document.activeElement` at the call).
   evidence: Story 9.3 independent review, finding 22 (Edge Case Hunter).
@@ -2138,10 +2138,18 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 10.4 build; the GDD (Controls and Input) says "Grill Master is focused by default on the Map tab".
   owner: story 10.6
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-4-keyboard-play.md`
-  summary: The digit keys count rows from 1 to 9, and region 1 has five (Grill Master and four items), so a later region with more than nine rows leaves the rest reachable only by Tab or a pointer. Nothing in Phase 1 needs more.
+  summary: The digit keys count rows from 1 to 9, and region 1 has five (Grill Master and four items), so a later region with more than nine rows leaves the rest reachable only by Tab or a pointer. Nothing in Phase 1 needs more. The story that first adds such a region also adds an `ItemList` assertion with more than nine rows (the cap `row < 9` and `Math.min(rows.length, 9)` survive a `< 10` mutant while a region has five rows).
   evidence: Story 10.4 build; AC 1 names digits 1 to 9.
   owner: phase 2
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-4-keyboard-play.md`
   summary: The digit and `B` shortcuts match `event.key`, so a keyboard whose unshifted top row is not digits (AZERTY) or whose `B` key types another script cannot use them without Shift or at all. Matching `event.code` (`Digit1` to `Digit9`, `KeyB`) would fix the shell's keys and the mini-game's (`src/ui/input/keys.ts` has the same limit); Tab, Space and Enter always work, so nothing is unreachable (WCAG 2.1.1).
   evidence: Story 10.4 build review, Blind Hunter and Edge Case Hunter; AC 1 names the digits 1 to 9 and the key `B`.
   owner: story 10.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-4-keyboard-play.md`
+  summary: A held Enter on a focused Buy button repeats the browser's click natively and buys until Cash runs out, as a held Enter does on Grill Master (there the core's bucket bounds it). A digit or `B` is guarded (a held one acts once), a Buy button is not. Decide whether a repeated keydown on a Buy button is ignored (WCAG 2.1.1 is met either way: the click works by Space, Enter, digit and pointer).
+  evidence: Story 10.4 independent review, finding 5 and question 1. Recommended: keep the native repeat; only Cash bounds it.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-4-keyboard-play.md`
+  summary: A welcome-back dialog drawn inside `.play-area` would let the digits and `B` act behind it, because `handlePlayKey` treats everything in the play area as playable. Story 10.5 renders its dialog outside `.play-area`, or `handlePlayKey` learns to ignore targets inside `dialog, [role=dialog], [aria-modal=true]`, with a test.
+  evidence: Story 10.4 independent review, finding 19 (Edge Case Hunter).
+  owner: story 10.5
