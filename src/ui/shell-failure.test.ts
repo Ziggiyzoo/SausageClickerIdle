@@ -37,7 +37,9 @@ describe('the stopped message', () => {
     const tree = expand(h(Problems, { ...base, stopped: true }))
     expect(alerts(tree)).toHaveLength(1)
     expect(text(tree)).toMatch(/game has stopped/)
-    expect(text(tree)).not.toMatch(/save is safe/i)
+    // No claim about the save either way: there may be none, or it may be the one that failed.
+    expect(text(tree)).not.toMatch(/saved|last save|save is safe/i)
+    expect(text(tree)).toMatch(/Reload the page to start again/)
   })
 
   it('has no Dismiss button, and hides the generic unexpected message beside it', () => {
@@ -87,5 +89,29 @@ describe('the boot failure screen', () => {
     expect(text(tree)).toMatch(/could not start/)
     expect(text(tree)).not.toMatch(/Something unexpected/)
     expect(text(tree)).not.toMatch(/shop is being built/)
+  })
+
+  it('leaves out the shell and every other game part when the boot failed, whatever props came with it', () => {
+    const never = {} as never
+    const vnode = App({
+      game: never,
+      customer: never,
+      offlineOffers: never,
+      miniGame: never,
+      problems: { ...base, unexpected: true, stopped: true },
+      bootFailed: { onReload: () => {} },
+    })
+    const names: string[] = []
+    const walk = (node: ComponentChildren): void => {
+      if (Array.isArray(node)) return node.forEach(walk)
+      if (node === null || typeof node !== 'object') return
+      const v = node as VNode<{ children?: ComponentChildren }>
+      if (typeof v.type === 'function') names.push(v.type.name)
+      walk(v.props.children)
+    }
+    walk(vnode)
+    expect(names).toContain('BootFailed')
+    for (const part of ['Shell', 'Customer', 'OfflineOffers', 'MiniGameHost', 'Problems', 'Provider'])
+      expect(names).not.toContain(part)
   })
 })

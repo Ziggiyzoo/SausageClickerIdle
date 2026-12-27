@@ -37,12 +37,21 @@ describe('the boot failure screen', () => {
     expect(reload).toHaveBeenCalledTimes(1)
   })
 
-  it('makes itself the screen that later redraws draw, and draws once for a second failure', () => {
+  it('makes itself the screen that later redraws draw', () => {
     const { show, setRedraw, showBootFailure } = setup()
     showBootFailure(new Error('one'))
     const redraw = setRedraw.mock.calls[0]![0] as () => void
     const before = show.mock.calls.length
     redraw()
     expect(show.mock.calls.length).toBe(before + 1)
+  })
+
+  it('draws once for each failure and registers its redraw each time, so a second failure is not lost', () => {
+    const { show, setRedraw, record, showBootFailure } = setup()
+    showBootFailure(new Error('one'))
+    showBootFailure(new Error('two'))
+    expect(show).toHaveBeenCalledTimes(2)
+    expect(setRedraw).toHaveBeenCalledTimes(2)
+    expect(record).toHaveBeenCalledTimes(2)
   })
 })

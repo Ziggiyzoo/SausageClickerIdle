@@ -144,7 +144,11 @@ export const withAttr = (root: FakeNode, name: string, value?: string): FakeNode
   root.descendants().filter((n) => (value === undefined ? n.attr(name) !== undefined : n.attr(name) === value))
 
 // Runs the listeners an element has for an event, as a browser would.
-export const fire = (node: FakeNode, type: string, init: { key?: string; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {}): FakeEvent => {
+export const fire = (
+  node: FakeNode,
+  type: string,
+  init: { key?: string; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean } = {},
+): FakeEvent => {
   const event: FakeEvent = {
     type,
     ...init,
