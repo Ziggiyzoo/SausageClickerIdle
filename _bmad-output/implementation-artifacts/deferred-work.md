@@ -1917,6 +1917,7 @@ Recorded 2026-12-16, from the owner.
   summary: Post-Epic-9 region-1 balance fix (P4, P5). Start from `CUSTOMER_BULK_BIG_SECONDS` 900 to 300 and, as authorised, move `RIVAL_REGION_BASE` near 45 with the customer reward constants, until `active`, `baseline` and `idle` pass every timing target on its nominal bounds on seeds 1 to 20 (today `active` region 1 and `idle` first win both pass only on the tolerance), D33 holds and `activeHeld` still passes `move-on-delay`. Build the `pass (tolerance)` report label (D35), move the events-cost test in `src/sim/run.test.ts` to D33, set the `mixed` and `longAbsence` regression bands (post-retune range on seeds 1 to 5, widened 25% each side) and fail `sim:nightly` outside them, regenerate the golden report, re-report `beforeYouGoClaims`. No `SCHEMA_VERSION` bump expected (no saved field, cap or `maxLevel` changes).
   evidence: 20-seed probes in the proposal, section 1 (`npm run sim` with `--set`): Bulk 300 puts `active` at 3,690 to 3,851 s with cost mean 1.07%, worst 3.42%; adding `RIVAL_REGION_BASE` 45 puts `idle` first win at 1,711 to 1,787 s but three `active` seeds up to 22 s under 3,600 s.
   owner: post-epic-9 balance fix
+  resolved: post-Epic-9 balance fix, 2026-12-26 (`spec-post-epic-9-balance.md`, branch `agent/fix/region-1-balance`; the final constants are owner to confirm in its PR): `CUSTOMER_BULK_BIG_SECONDS` 900 to 300, `CUSTOMER_CRITIC_BIG_MULTIPLIER` 5 to 3.5 and `RIVAL_REGION_BASE` 50 to 45 (no other knob moved). On seeds 1 to 20 `active` and `baseline` complete region 1 in 3,652 to 3,851 s, `idle`'s first win comes at 1,711 to 1,787 s, every timing target is inside its nominal bound, the events cost is 0.98% on average and 3.37% at worst (D33), and `activeHeld` passes `move-on-delay` (0.99 to 1.31). The `pass (tolerance)` label, the 20-seed events-cost test and the nightly regression bands are built; the golden report is regenerated; `SCHEMA_VERSION` stays 4.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-5-bigger-customer-rewards-through-the-mini-game.md`
   summary: The Play button is always enabled, so a player learns of the cooldown only by pressing it (the refusal is announced politely). Show the wait in the big offer text or reference it with `aria-describedby`.
   evidence: Story 9.5 independent review, finding 18.
@@ -1928,6 +1929,7 @@ Recorded 2026-12-16, from the owner.
   owner: story 9.6
   resolved: Story 9.6 (2026-12-25): retired in effect, decided by the harness. Holding a customer's bigger reward back before the end of the window so the claim fits moved `active` region 1 by up to 156 s and the events cost out of its band (OD16 forbids), so the end of the window is not a departure and the claim is left to the cooldown. It is still made whenever the cooldown allows (short runs, every absence of `mixed` and `longAbsence`); `src/sim/before-you-go-claim.test.ts` pins both. Owner to confirm (pending owner decision, see the Story 9.6 owner-decision entry below).
   note: owner decision OD18, 2026-12-26 (Epic 9 correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26.md` P6): confirmed as built.
+  note: re-reported by the post-Epic-9 balance fix (P6): with its constants the end-of-run claim is made on seeds 1, 3, 4 and 5 of 1 to 5 (10 of 20: the cooldown is over there) and not on seed 2, where the cooldown a bigger reward started is still running. `src/sim/before-you-go-claim.test.ts` now holds each outcome to the cooldown instead of pinning a count of 0. The claim comes after the last step, so it moves no stage time.
 
 ## Deferred from: Story 9.6 (2026-12-25)
 
@@ -1978,3 +1980,31 @@ Recorded 2026-12-16, from the owner.
   summary: The Story 9.1 As built note in `epics.md` omits two decisions the spec records: the customer-gap jitter (uniform 0.5 to 1.5 times `CUSTOMER_INTERVAL`, owner to confirm) and the WCAG 2.2.1 decision (Relaxed timing adjusts the stay and Dismiss turns it off). Optional enrichment of the note.
   evidence: Post-epic 9 independent review, finding 20 (PR #103).
   owner: story 10.5
+
+## Deferred from: post-Epic-9 region-1 balance fix (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
+  summary: `make lint unit` went from 123 s on `main` to about 150 s (soft budget 120 s). The new 20-seed checks (`src/sim/region-1-idle.test.ts`, `region-1-active.test.ts`, `region-1-baseline.test.ts`, `region-1-events-cost.test.ts`, about 15 to 40 s each in parallel workers) and `nightly-bands.test.ts` (13 s) are the done criteria of the fix, so they were not shrunk. Options: accept an exception, move the 20-seed checks to `make integration` (which has its own 120 s budget), or share runs between files.
+  evidence: `docs/standards/testing.md` "Test-time budget"; ten slowest files are in the PR.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
+  summary: Nightly regression band design (P5, owner placeholders). (1) The region-time band is on the game clock, since the wall clock is the absences; the proposal says "region-1 completion time" without naming the clock. (2) `mixed` completes region 1 at the second return, 2,400 s game time on all five seeds, so its band (1,800 to 3,000 s) moves by whole sessions of 1,200 s, not smoothly. (3) End income is the last sample, which is after rival events and boosts, so it carries event timing: `longAbsence` seed 1 reads 452,257 per second against 173,992 to 195,026 on seeds 2 to 5, and the bands span 3.3x and 4.3x. A steadier end reading (income before events) would allow tighter bands. (4) A run on any other seed or with `--set` can leave a band by design.
+  evidence: `src/sim/nightly-bands.test.ts` ranges; `npm run sim:nightly` on the fix; review findings (Blind Hunter 5 and 6, Edge Case Hunter 7 and 8).
+  owner: story 10.9
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
+  summary: At `CUSTOMER_CRITIC_BIG_MULTIPLIER` 3.5 the Food critic's lowest band (`bad`, fraction 0.4) scales to x1.8, under the free x2, so the bigger-reward floor makes it pay exactly the free reward; `ok` pays x2.2, `good` x2.6, `perfect` x3. The offer line reads "up to x3". If a bad score should still beat the free reward, the multiplier must be at least about 4.2 (x4.5 passes the harness with an `active` margin of 11 s over 3,600 s) or the free multiplier falls; that is owner-only (D34) for the free value.
+  evidence: `tests/e2e/customers.spec.ts` "a finished Sausage Catch claims the bigger reward" (floor 2 instead of 2.28); fix probes on seeds 1 to 20.
+  owner: owner decision
+  note: the e2e test now asserts the exact multiplier of the announced band and that the boost pays more multiplier-seconds than the free reward; `src/sim/big-customers.test.ts` asserts it on the shipped config for every band (independent review, finding 1).
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
+  summary: The per-PR harness (`CI_SIM`) stays on seeds 1 to 5 and the 20-seed check runs only in `make unit`; the golden report holds seeds 1 to 5. Seeds 21 to 40 (not tuned on) pass the nominal bounds too (`active` 3,619 to 3,809 s, `idle` first win 1,709 to 1,786 s, events cost mean 1.19%, worst 3.40%), but the margins are 19 s and 14 s.
+  evidence: holdout run in the fix PR.
+  owner: unassigned
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
+  summary: `.github/workflows/nightly.yaml` line 18 still says the nightly job fails only on a stall, a non-finite state or a location won while away. It now also fails outside a regression band (exit 1). A comment-only change for the owner to make.
+  evidence: Verification Gap and Blind Hunter findings; the agent's GitHub App cannot edit workflows.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
+  summary: `AGENTS.md` "Project commands" still calls the nightly offline profiles "report-only", but `npm run sim:nightly` now exits 1 outside a regression band (P5). Proposed wording for the owner: "inside regression bands (P5)". Agents do not edit `AGENTS.md`.
+  evidence: independent review, finding 4c; orchestrator guidance Q4.
+  owner: owner decision

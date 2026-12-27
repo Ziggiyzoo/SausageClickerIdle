@@ -1,6 +1,6 @@
 // Story 9.5 acceptance tests: the bigger reward of a customer, claimed from a finished mini-game session. Core tests may not
-// import src/data, so the values come from the tiny config, whose customer balance is the GDD's (x5 for 60 s, 900 s of
-// income, cap 0.8) and whose Sausage Catch bands are 0, 25, 50 and 75.
+// import src/data, so the values come from the tiny config (x5 for 60 s, 900 s of income, cap 0.8, Sausage Catch bands 0, 25,
+// 50 and 75), not the shipped ones.
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { toNumber } from '../big/index.ts'

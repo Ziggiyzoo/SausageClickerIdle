@@ -343,9 +343,9 @@ describe('a longAbsence run (AC 2)', () => {
 })
 
 describe('the report of an offline profile (AC 4, D22)', () => {
-  it('judges only that the run finishes: no pass range, a verdict that passes and one target row', () => {
+  it('judges that the run finishes and stays inside its regression bands: no design target, a verdict that passes', () => {
     const r = report(PROFILES.mixed!, runOne(core, PROFILES.mixed!, 2), 2)
-    expect(r.targets.map((t) => t.id)).toEqual(['no-stall'])
+    expect(r.targets.map((t) => t.id)).toEqual(['no-stall', 'regression-region-complete', 'regression-end-income'])
     expect(r.verdict).toBe('pass')
     expect(r.offline).toBeDefined()
     expect(toMarkdown([r])).toContain('## Offline absences')

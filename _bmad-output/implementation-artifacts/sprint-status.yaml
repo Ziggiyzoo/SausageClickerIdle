@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-26-2026 01:30
+last_updated: 12-27-2026 01:06
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -110,6 +110,7 @@ development_status:
   9-5-bigger-customer-rewards-through-the-mini-game: done
   9-6-offline-claims-through-sausage-catch: done
   epic-9-retrospective: done
+  post-epic-9-region-1-balance: done
 
   epic-10: backlog
   10-1-shell-layout-and-store-hook: backlog

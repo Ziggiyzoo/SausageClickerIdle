@@ -1,5 +1,5 @@
-// Backs `npm run sim:nightly`: the offline profiles over seeds 1 to 5, report-only (D22). Exit codes are the harness's:
-// 0 every run finished, 1 a run failed or stopped early, 3 a fault (a non-finite state, a location won while away).
+// Backs `npm run sim:nightly`: the offline profiles over seeds 1 to 5 (D22). Exit codes are the harness's:
+// 0 every run finished inside its regression bands (P5), 1 a run failed, stopped early or left a band, 3 a fault (a non-finite state, a location won while away).
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, rmSync } from 'node:fs'
 import { nightlySimArgs } from './ci-sim-args.mjs'

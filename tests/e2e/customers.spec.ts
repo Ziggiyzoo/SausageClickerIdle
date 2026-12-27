@@ -182,7 +182,17 @@ test('a finished Sausage Catch claims the bigger reward, announced politely, and
   expect(after.customer).toBeNull()
   expect(after.customersServed).toBe(before.customersServed + 1)
   expect(after.minigameReadyAt).toBeGreaterThan(after.time)
-  // The lowest band pays 1 + (5 - 1) * 0.8 * 0.4 = 2.28 (the GDD's x5, cap and bad-band fraction), above the free x2.
-  if (name === 'Food critic') expect(after.boost!.multiplier).toBeGreaterThanOrEqual(2.28 - 1e-9)
-  else expect(after.boost).toBeNull()
+  // Each band's multiplier is max(free x2, 1 + (3.5 - 1) * cap 0.8 * band fraction), for 60 s against the free 30 s, so every
+  // band pays more value (multiplier x seconds) than the free reward even where the multiplier floors at x2.
+  if (name === 'Food critic') {
+    const announced = (await region.locator('[aria-live="polite"]').textContent()) ?? ''
+    const band = /\((\w+), score \d+\)/.exec(announced)?.[1] ?? ''
+    const fraction: Record<string, number> = { bad: 0.4, ok: 0.6, good: 0.8, perfect: 1 }
+    expect(Object.keys(fraction), announced).toContain(band)
+    const multiplier = Math.max(2, 1 + 2.5 * 0.8 * fraction[band]!)
+    expect(after.boost!.multiplier).toBeCloseTo(multiplier, 9)
+    const seconds = after.boost!.endsAt - after.time
+    expect(seconds).toBeGreaterThan(30)
+    expect(after.boost!.multiplier * seconds).toBeGreaterThan(2 * 30)
+  } else expect(after.boost).toBeNull()
 })

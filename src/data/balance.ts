@@ -63,9 +63,11 @@ export const balance = {
   CUSTOMER_CRITIC_FREE_MULTIPLIER: 2,
   CUSTOMER_CRITIC_FREE_SECONDS: 30,
   CUSTOMER_BULK_FREE_SECONDS: 60,
-  CUSTOMER_CRITIC_BIG_MULTIPLIER: 5,
+  // Trap (D34, owner to confirm; candidates in spec-post-epic-9-balance.md): x3.5 scales the lowest band to x1.8, under the
+  // free x2, so that band pays the free multiplier.
+  CUSTOMER_CRITIC_BIG_MULTIPLIER: 3.5,
   CUSTOMER_CRITIC_BIG_SECONDS: 60,
-  CUSTOMER_BULK_BIG_SECONDS: 900,
+  CUSTOMER_BULK_BIG_SECONDS: 300,
   START_CASH: 10,
   RELAXED_TIME_SCALE: 2,
   NIGHT_SHIFT_MAX_LEVEL: 5,
@@ -89,7 +91,7 @@ export const balance = {
   DIVIDEND_MIN: 0.02,
   DIVIDEND_MAX: 0.06,
   SHARES_DOMINANCE_MAX: 0.5,
-  RIVAL_REGION_BASE: 50,
+  RIVAL_REGION_BASE: 45,
   RIVAL_REGION_STEP: 14,
   RIVAL_LOCATION_STEP: 2.45,
   RIVAL_LIMIT_RATIO: 10,

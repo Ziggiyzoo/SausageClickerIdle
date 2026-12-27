@@ -33,18 +33,30 @@ describe('the harness boost', () => {
     expect(run.finalState.beforeYouGo!.band).toBe('good')
   })
 
-  // Story 9.5 disclosed that the cooldown a customer's bigger reward started is still running when a full run ends, so this
-  // claim is refused. Story 9.6 decides to leave it so (owner to confirm): the end of the window is no departure the player
-  // plans for, and holding rewards back before it moved `active` region 1 by up to 156 s on a knife-edge (OD16). The claim
-  // is still made whenever the cooldown allows it (the short runs here, and before every absence of `mixed` and
-  // `longAbsence`, which the nightly profiles exist to measure).
-  it('makes no end-of-run claim through the shipped active profile over a full run (the shared cooldown is running)', () => {
+  // Story 9.5 disclosed that the cooldown a customer's bigger reward started could still be running when a full run ends, so
+  // this claim is refused. Story 9.6 decided to leave it to the cooldown (OD18): the end of the window is no departure the
+  // player plans for, and holding rewards back before it moved `active` region 1 by up to 156 s on a knife-edge (OD16). The
+  // claim is made whenever the cooldown allows it (the short runs here, and before every absence of `mixed` and
+  // `longAbsence`). With the post-Epic-9 balance fix's constants four of seeds 1 to 5 end with the cooldown over and claim
+  // (none did at Story 9.6), and seed 2 does not, so the test holds both outcomes to the cooldown instead of pinning a count.
+  it('claims at the end of a full active run exactly when the shared cooldown is over, and not otherwise', () => {
+    const claimed: number[] = []
     for (const seed of [1, 2, 3, 4, 5]) {
       const run = runOne(core, PROFILES.active!, seed)
       expect(run.fault, `seed ${seed}`).toBeNull()
-      expect(run.beforeYouGoClaims, `seed ${seed}`).toBe(0)
-      expect(run.finalState.minigameReadyAt, `seed ${seed}`).toBeGreaterThan(run.finalState.time)
+      if (run.beforeYouGoClaims === 1) {
+        claimed.push(seed)
+        expect(run.finalState.beforeYouGo!.band, `seed ${seed}`).toBe('good')
+        expect(run.finalState.minigameReadyAt, `seed ${seed}`).toBe(run.finalState.time + MINIGAME_COOLDOWN)
+      } else {
+        expect(run.beforeYouGoClaims, `seed ${seed}`).toBe(0)
+        expect(run.finalState.minigameReadyAt, `seed ${seed}`).toBeGreaterThan(run.finalState.time)
+        expect(run.finalState.beforeYouGo, `seed ${seed}`).toBeNull()
+      }
     }
+    // Both outcomes occur over seeds 1 to 5, so neither branch above is vacuous; which seeds claim is the cooldown's business.
+    expect(claimed.length).toBeGreaterThan(0)
+    expect(claimed.length).toBeLessThan(5)
   }, 60_000)
 
   it('claims once when the run ends, and the next absence earns more for it', () => {

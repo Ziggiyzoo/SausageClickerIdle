@@ -113,9 +113,11 @@ describe('range boundaries', () => {
   const region = (sec: number) =>
     result(run('active', facts({ stages: [stage('region', sec)] })), 'first-region-complete').status
   it('widens first-region-complete by 10 percent each way for the active profile', () => {
-    expect(region(3240)).toBe('pass')
+    expect(region(3600)).toBe('pass')
+    expect(region(10800)).toBe('pass')
+    expect(region(3240)).toBe('pass (tolerance)')
     expect(region(3239)).toBe('fail')
-    expect(region(11880)).toBe('pass')
+    expect(region(11880)).toBe('pass (tolerance)')
     expect(region(11881)).toBe('fail')
   })
   const attain = (...durations: number[]) =>
@@ -125,25 +127,52 @@ describe('range boundaries', () => {
     )
   it('widens location-attainable by 10 percent and takes the longest arrival-to-win', () => {
     const limit = Math.round(balance.LOCATION_MAX_SECONDS * 1.1)
-    expect(attain(limit).status).toBe('pass')
+    expect(attain(balance.LOCATION_MAX_SECONDS).status).toBe('pass')
+    expect(attain(limit).status).toBe('pass (tolerance)')
     expect(attain(limit + 1).status).toBe('fail')
     expect(attain(100, limit + 1).status).toBe('fail')
     expect(attain(limit + 1, 100).status).toBe('fail')
-    expect(attain(100, limit).status).toBe('pass')
+    expect(attain(100, limit).status).toBe('pass (tolerance)')
   })
 })
 
 describe('tolerance and reporting', () => {
   const at = (sec: number) => run('active', facts({ stages: [stage('location', sec)] }))
   it('widens each bound outwards by 10 percent, relative', () => {
-    expect(result(at(990), 'first-location-win').status).toBe('pass')
+    expect(result(at(900), 'first-location-win').status).toBe('pass')
+    expect(result(at(990), 'first-location-win').status).toBe('pass (tolerance)')
     expect(result(at(991), 'first-location-win').status).toBe('fail')
-    expect(result(at(270), 'first-location-win').status).toBe('pass')
+    expect(result(at(300), 'first-location-win').status).toBe('pass')
+    expect(result(at(270), 'first-location-win').status).toBe('pass (tolerance)')
     expect(result(at(269), 'first-location-win').status).toBe('fail')
   })
   it('uses the idle bounds for idle', () => {
-    expect(result(run('idle', facts({ stages: [stage('location', 1980)] })), 'first-location-win').status).toBe('pass')
+    expect(result(run('idle', facts({ stages: [stage('location', 1800)] })), 'first-location-win').status).toBe('pass')
+    expect(result(run('idle', facts({ stages: [stage('location', 1980)] })), 'first-location-win').status).toBe(
+      'pass (tolerance)',
+    )
     expect(result(run('idle', facts({ stages: [stage('location', 1981)] })), 'first-location-win').status).toBe('fail')
+  })
+  // D35 (owner, 2026-12-26): a pass that needs the tolerance is reported as such and still passes the run, so CI stays green
+  // while the Markdown and the golden report show it.
+  it('labels a value between the nominal and the effective bound pass (tolerance) and keeps the verdict pass', () => {
+    const inside = run(
+      'active',
+      facts({ stages: [stage('firstPurchase', 0), stage('incomeCurve', 3600), stage('location', 950)] }),
+    )
+    expect(result(inside, 'first-location-win').status).toBe('pass (tolerance)')
+    expect(inside.verdict).toBe('pass')
+    expect(inside.reasons).toEqual([])
+  })
+  it('labels a stall ratio between the limit and the effective limit, and never a value inside the nominal bound', () => {
+    const ratio = (second: number) =>
+      result(
+        run('active', facts({ stages: [stage('location', 100, 100), stage('location', 100 + second, second)] })),
+        'stall-ratio',
+      )
+    expect(ratio(300).status).toBe('pass')
+    expect(ratio(330).status).toBe('pass (tolerance)')
+    expect(ratio(331).status).toBe('fail')
   })
   it('prints nominal and effective bounds and the measured value', () => {
     const r = result(at(500), 'first-location-win')
@@ -155,13 +184,16 @@ describe('tolerance and reporting', () => {
   })
   it('checks a band over a window and a move-on ratio limit', () => {
     const band = (v: number) => result(run('active', facts({ stages: [stage('dividend', 1, 1, v)] })), 'dividend-band')
-    expect(band(0.09).status).toBe('pass')
+    expect(band(0.1).status).toBe('pass')
+    expect(band(0.09).status).toBe('pass (tolerance)')
     expect(band(0.0899).status).toBe('fail')
-    expect(band(0.44).status).toBe('pass')
+    expect(band(0.4).status).toBe('pass')
+    expect(band(0.44).status).toBe('pass (tolerance)')
     expect(band(0.45).status).toBe('fail')
     const ratio = (v: number) =>
       result(run('activeHeld', facts({ stages: [stage('moveOn', 1, 1, v)] })), 'move-on-delay')
-    expect(ratio(0.81).status).toBe('pass')
+    expect(ratio(0.9).status).toBe('pass')
+    expect(ratio(0.81).status).toBe('pass (tolerance)')
     expect(ratio(0.8).status).toBe('fail')
   })
 })
@@ -327,8 +359,8 @@ describe('stall detection', () => {
     expect(result(r, 'stall-ratio').actual).toBeCloseTo(3.31, 9)
     expect(r.verdict).toBe('fail')
   })
-  it('passes at the effective ratio of 3.3', () => {
-    expect(result(run('active', facts({ stages: locs(100, 330) })), 'stall-ratio').status).toBe('pass')
+  it('passes at the effective ratio of 3.3, labeled as a tolerance pass', () => {
+    expect(result(run('active', facts({ stages: locs(100, 330) })), 'stall-ratio').status).toBe('pass (tolerance)')
   })
   it('treats a zero-length previous stage as a stall rather than hiding it', () => {
     const r = run('active', facts({ stages: [stage('location', 0, 0), stage('location', 50, 50)] }))
@@ -417,7 +449,8 @@ describe('income-curve target', () => {
   })
   it('bounds the first purchase with the tolerance', () => {
     const at = (s: number) => run('idle', facts({ stages: [stage('firstPurchase', s), stage('incomeCurve', 3600)] }))
-    expect(result(at(66), 'income-curve').status).toBe('pass')
+    expect(result(at(60), 'income-curve').status).toBe('pass')
+    expect(result(at(66), 'income-curve').status).toBe('pass (tolerance)')
     expect(result(at(67), 'income-curve').status).toBe('fail')
   })
   it('fails a run that never reached the horizon, even with a first purchase', () => {
@@ -442,5 +475,66 @@ describe('income-curve target', () => {
     const f = facts({ formulas: { ...ALL_FORMULAS, grillMaster: { count: 0, of: 1 } } })
     expect(result(run('idle', f), 'income-curve').status).toBe('pass')
     expect(result(run('active', f), 'income-curve').status).toBe('fail')
+  })
+})
+
+describe('regression bands of the offline profiles (P5, owner placeholders)', () => {
+  const regionId = 'regression-region-complete'
+  const incomeId = 'regression-end-income'
+  const offlineFacts = (over: Partial<RunFacts> = {}) =>
+    facts({ regionPlaySeconds: 2400, endIncomePerSecond: 1e6, ...over })
+  const band = (id: string, profile: 'mixed' | 'longAbsence') => byId(id).profiles[profile]!
+
+  it('puts mixed and longAbsence in groups of their own, each with a band on both measures', () => {
+    expect(profileGroups.mixed).toBe('mixed')
+    expect(profileGroups.longAbsence).toBe('longAbsence')
+    for (const profile of ['mixed', 'longAbsence'] as const) {
+      expect(run(profile, offlineFacts()).targets.map((t) => t.id)).toEqual(['no-stall', regionId, incomeId])
+      for (const id of [regionId, incomeId]) {
+        const b = band(id, profile)
+        expect(b.min, `${profile} ${id}`).toBeGreaterThan(0)
+        expect(b.max, `${profile} ${id}`).toBeGreaterThan(b.min!)
+      }
+    }
+  })
+
+  it('judges the bands exactly: the 10% tolerance does not widen a regression band', () => {
+    for (const id of [regionId, incomeId]) {
+      const { min, max } = band(id, 'mixed')
+      const at = (value: number) => {
+        const f = id === regionId ? { regionPlaySeconds: value } : { endIncomePerSecond: value }
+        return result(run('mixed', offlineFacts(f)), id)
+      }
+      expect(at(min!).status).toBe('pass')
+      expect(at(max!).status).toBe('pass')
+      expect(at(min! * 0.99).status).toBe('fail')
+      expect(at(max! * 1.01).status).toBe('fail')
+      expect(result(run('mixed', offlineFacts()), id).effective).toEqual(band(id, 'mixed'))
+    }
+  })
+
+  it('fails the run, which makes sim:nightly exit non-zero, when a value leaves its band', () => {
+    const out = run('longAbsence', offlineFacts({ endIncomePerSecond: band(incomeId, 'longAbsence').max! * 2 }))
+    expect(result(out, incomeId).status).toBe('fail')
+    expect(out.verdict).toBe('fail')
+    expect(out.reasons.join('\n')).toMatch(new RegExp(`target ${incomeId} failed`))
+  })
+
+  it('fails, rather than reporting not-yet-available, a run that never completed region 1', () => {
+    const out = run('mixed', offlineFacts({ regionPlaySeconds: null }))
+    expect(result(out, regionId).status).toBe('fail')
+    expect(result(out, regionId).detail).toMatch(/region 1/)
+    expect(out.verdict).toBe('fail')
+  })
+
+  it('fails, rather than reporting not-yet-available, a run with no end income', () => {
+    const out = run('longAbsence', offlineFacts({ endIncomePerSecond: null }))
+    expect(result(out, incomeId).status).toBe('fail')
+    expect(out.verdict).toBe('fail')
+  })
+
+  it('keeps the per-PR profiles free of the regression targets', () => {
+    for (const profile of ['idle', 'active', 'baseline', 'activeHeld'])
+      expect(run(profile, facts()).targets.map((t) => t.id)).not.toContain(regionId)
   })
 })
