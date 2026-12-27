@@ -26,7 +26,7 @@ export function WelcomeBack({ dialog }: { readonly dialog: WelcomeBackDialogProp
       onKeyDown={onKeyDown}
     >
       <h2>Welcome back</h2>
-      <ul class="dialog-lines">
+      <ul>
         {dialog.lines.map((line) => (
           <li key={line}>{line}</li>
         ))}

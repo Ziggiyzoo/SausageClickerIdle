@@ -349,7 +349,7 @@
   summary: An absence that ends while the shared cooldown still runs makes a fresh offer that `apply` refuses as `cooldown`. The screen must compare `state.minigameReadyAt` with `state.time` to grey the offer or show the wait; no selector exists.
   evidence: Story 6.3 review (edge-case hunter, blind hunter): the record does not say it is blocked.
   owner: epic 10
-  resolved: Story 10.5, 2026-12-27: the dialog's two play offers say "Sausage Catch is resting, so a press may be refused until it is ready." when `minigameReadyAt` is above `time` at the draw (`resting` in the controller; tests "says Sausage Catch is resting while the shared cooldown runs, on both offers, before anything is pressed" and the e2e test of the same name idea). The sentence has no seconds, because the dialog redraws on a change and not on a tick; a press still says how long. The Upgrades panel and a countdown are Story 10.6's ("the cooldown shown before Play").
+  resolved: Story 10.5, 2026-12-27: the dialog's two play offers say "If Sausage Catch is still resting, a press is refused and says how long to wait." when `minigameReadyAt` is above `time` at the draw (`resting` in the controller; tests "says Sausage Catch is resting while the shared cooldown runs, on both offers, before anything is pressed" and the e2e test "says Sausage Catch is resting while the shared cooldown still runs"). Partly resolved: the sentence is conditional and has no seconds, because the dialog redraws on a change and not on a tick; a press still says how long. Showing the wait as seconds, the Upgrades panel and a countdown are Story 10.6's ("the cooldown shown before Play").
 - source_spec: same
   summary: A welcome-back record that is never claimed stays in state until a later absence replaces it (Move on keeps it, D16). The screen must dismiss it, which needs an action, because nothing clears it today.
   evidence: Story 6.3 scope: the screen is Epic 10's; the epic says only that a record is held and that Move on keeps it.
@@ -2078,7 +2078,7 @@ Recorded 2026-12-16, from the owner.
   resolved: Story 10.2, 2026-12-27: while `problems.stopped`, `App` draws no shell, customer, offers, mini-game or import, and the alert has a Reload button (`src/ui/App.tsx`, `src/ui/Problems.tsx`; `src/ui/shell-failure.test.ts` "a halted game"). Export and the settings stay (owner to confirm).
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-1-shell-layout-and-store-hook.md`
   summary: `ul { list-style: none }` in `src/ui/app.css` drops list semantics in Safari with VoiceOver (Equipment, Locations, Customer types). Add `role="list"` or confirm in the screen-reader pass. The selected tab's 6 px underline and the focus outline share one colour (`--accent` and `--focus`), and `<section aria-label="Tabs">` repeats the tablist's name; give the focus ring its own colour and drop the redundant landmark label.
-  evidence: independent review, findings 24 and 26.
+  evidence: independent review, findings 24 and 26. Story 10.5 independent review, finding 16, adds two more accessible-name repeats: the before-you-go play button appears twice with the same name (in the welcome-back dialog and in the Upgrades tab) and the welcome-back dialog's `aria-label="Welcome back"` duplicates its h2 (`aria-labelledby` is better).
   owner: story 10.6
 
 ## Deferred from: Story 10.2 (2026-12-27)
@@ -2139,9 +2139,9 @@ Recorded 2026-12-16, from the owner.
   summary: After the final location of a region is won the Dividends list can be empty and says "Win a location and move on", and the Map says "the last location of the region"; the core never moves on from the last location. Both texts should depend on the end-of-slice state.
   evidence: Story 10.3 independent review, finding 21.
   owner: story 10.5
-  resolved: Story 10.5, 2026-12-27: the Map reads "Current, won: the region is complete" and an empty Dividends list reads "No dividends to show ... there is no next location to move on to" once `endOfSlice` is set (`src/ui/MapTab.tsx`, `src/ui/UpgradesTab.tsx`; tests in `src/ui/tab-panels.test.ts`; the Map test's expected text changed, listed in the PR).
+  resolved: Story 10.5, 2026-12-27: the Map reads "Current, won: the region is complete" and an empty Dividends list reads "No dividends to show ... there is no next location to move on to" once `endOfSlice` is set (`src/ui/MapTab.tsx`, `src/ui/UpgradesTab.tsx`; tests in `src/ui/tab-panels.test.ts`; the Map test's expected text changed, listed in the PR). The entry's premise, an empty Dividends list at the end of the slice, cannot happen in region 1: four conquered locations hold dividends, so the empty-state text and its test (`src/ui/tab-panels.test.ts`, conquered empty) cover a state region 1 cannot reach; the branch stays for a region with fewer locations.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
-  summary: `list-style: none` on `.location-list`, `.map-tiles` and other lists drops list semantics in Safari with VoiceOver. Add `role="list"` to them in the screen-reader pass.
+  summary: `list-style: none` on `.location-list`, `.map-tiles` and other lists drops list semantics in Safari with VoiceOver. Add `role="list"` to them in the screen-reader pass. The same holds for `.dialog ul { list-style: none }` in `src/ui/app.css` and the lines list of `src/ui/WelcomeBack.tsx` (Story 10.5 independent review, finding 15).
   evidence: Story 10.3 independent review, finding 22.
   owner: story 10.6
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
@@ -2173,10 +2173,10 @@ Recorded 2026-12-16, from the owner.
 ## Deferred from: Story 10.5 (2026-12-27)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-5-welcome-back-and-end-of-slice-screens.md`
-  summary: A dialog takes focus when it mounts, whatever else has it. A settle that lands while a mini-game is open (a debug test game; a customer's game is closed by the settle) would move focus from the game to the welcome-back dialog. The screen-reader pass should decide whether the dialog should wait, or announce without taking focus, when a host is open.
+  summary: A dialog takes focus when it mounts, whatever else has it. A settle that lands while a mini-game is open (a debug test game; a customer's game is closed by the settle) would move focus from the game to the welcome-back dialog. The same happens from a text field, select or file input (a win or wake-up settle while the player is typing in Settings or importing a save). The screen-reader pass should decide whether the dialog should wait, or announce without taking focus, when a host is open.
   evidence: Story 10.5 build (`focusOnShow` in `src/ui/WelcomeBack.tsx` and `src/ui/EndOfSlice.tsx`).
   owner: story 10.6
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-5-welcome-back-and-end-of-slice-screens.md`
-  summary: Both dialogs are non-modal `role="dialog"` regions that take focus and rely on the focus move to be read; the end-of-slice dialog has no live region, and its "Achievement unlocked" line exists only in the dialog. A screen reader may read only the dialog's name, or switch to a forms mode. The screen-reader pass should judge the role (dialog, region or alertdialog) and whether the end-of-slice text, and the achievement unlock, need a polite announcement.
+  summary: Both dialogs are non-modal `role="dialog"` regions that take focus and rely on the focus move to be read; the end-of-slice dialog has no live region, and its "Achievement unlocked" line exists only in the dialog. A screen reader may read only the dialog's name, or switch to a forms mode, and the arrival announcement in the Offline offers region plus the focus move may be read twice (owner-to-confirm 12; the owner checks this by hand in the story 10.6 pass, OD4). The screen-reader pass should judge the role (dialog, region or alertdialog) and whether the end-of-slice text, and the achievement unlock, need a polite announcement.
   evidence: Story 10.5 build review (Blind Hunter findings 7 and 14); no agent can run a screen reader (OD4).
   owner: story 10.6
