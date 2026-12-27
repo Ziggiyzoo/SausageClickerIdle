@@ -51,9 +51,9 @@ describe('the Phase 1 exit run on the shipped config (seeds 1 to 5, as CI runs t
         ).toBe('reached')
     }
     // The held profile is the one that is asked for the move-on stage, so the check above is not vacuous for it.
-    expect(
-      stageDefs.filter((d) => d.requiredAtPhase1Exit && d.groups?.includes('held')).map((d) => d.kind),
-    ).toEqual(['moveOn'])
+    expect(stageDefs.filter((d) => d.requiredAtPhase1Exit && d.groups?.includes('held')).map((d) => d.kind)).toEqual([
+      'moveOn',
+    ])
   })
 
   it('passes every target on its nominal bound, with no pass (tolerance), and only milestone-1000 unmeasured (D35)', () => {
