@@ -89,7 +89,7 @@ const failed = async (platform: TestPlatform): Promise<BootFailed> => {
 const cashIn = (platform: TestPlatform, key: string) =>
   toNumber(core.save.decode(platform.storage.dump()[key]!).state.cash)
 const prepared = (input: string) => {
-  const result = prepareImport(core, config, input)
+  const result = prepareImport(core, config, input, () => undefined)
   if (!result.ok) throw new Error(`expected a valid import: ${result.message}`)
   return result.prepared
 }
@@ -205,7 +205,7 @@ describe('invalid input: a clear message, and the current game untouched (AC 4)'
     const writesBefore = platform.storage.writeKeys().length
     const stateBefore = game.runtime.getSnapshot().state
 
-    const result = prepareImport(core, config, input)
+    const result = prepareImport(core, config, input, () => undefined)
     expect(result.ok).toBe(false)
     if (result.ok) return
     expect(result.message.length).toBeGreaterThan(10)
@@ -248,7 +248,7 @@ describe('invalid input: a clear message, and the current game untouched (AC 4)'
       'not a save',
     ]
     for (const input of inputs) {
-      const result = prepareImport(core, config, input)
+      const result = prepareImport(core, config, input, () => undefined)
       expect(result.ok).toBe(false)
       if (result.ok) continue
       expect(result.message).not.toMatch(/Invalid|Expected|received|script|alert/i)
@@ -263,7 +263,7 @@ describe('invalid input: a clear message, and the current game untouched (AC 4)'
   })
 
   it('shows the cause and a fix, not only the fact (WCAG 3.3.3)', () => {
-    const result = prepareImport(core, config, 'SC1:not*base64*at*all')
+    const result = prepareImport(core, config, 'SC1:not*base64*at*all', () => undefined)
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.message).toMatch(/copy|export|whole|again/i)
   })
@@ -278,7 +278,7 @@ describe('invalid input: a clear message, and the current game untouched (AC 4)'
         },
       },
     }
-    const result = prepareImport(broken as unknown as typeof core, config, friend)
+    const result = prepareImport(broken as unknown as typeof core, config, friend, () => undefined)
     expect(result.ok).toBe(false)
     if (!result.ok) expect(result.message).not.toMatch(/secret|x\.ts/)
   })
@@ -542,6 +542,7 @@ describe('the all-keys-failed screen (AC 6)', () => {
       core,
       config,
       reseal(friendJson, (p) => (p.cash = '-9')),
+      () => undefined,
     )
     expect(result.ok).toBe(false)
     expect(platform.storage.dump()).toEqual(before)

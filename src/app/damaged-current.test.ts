@@ -242,7 +242,7 @@ describe('route 3: an import on the all-keys-failed screen', () => {
       savedAt: T0,
       highWater: T0,
     })
-    const result = prepareImport(core, config, friend)
+    const result = prepareImport(core, config, friend, () => undefined)
     if (!result.ok) throw new Error(result.message)
     await expect(commitToFailed(screen, result.prepared, platform, vi.fn())).resolves.toEqual({ ok: true })
     expect(core.save.decode(platform.storage.dump()[CURRENT]!).state.clicks).toBe(777)

@@ -28,7 +28,7 @@ export const prepareImport = (
   core: Core,
   config: GameConfig,
   input: string,
-  reportError: (error: unknown) => void = () => undefined,
+  reportError: (error: unknown) => void,
 ): PrepareResult => {
   let loaded: LoadedSave
   try {
