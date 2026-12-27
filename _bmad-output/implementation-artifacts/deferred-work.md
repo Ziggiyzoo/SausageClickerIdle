@@ -1320,7 +1320,7 @@ Recorded 2026-12-16, from the owner.
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from story 10.8 to story 10.9: renumbered: the former Story 10.8 is now Story 10.9.
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T16: accept for Phase 1 (report-only, D22). The owner judges it in the Story 10.8 playthrough; the levers are `OFFLINE_RATE`, `OFFLINE_CAP_HOURS`, `BEFORE_YOU_GO_*` and `MINIGAME_REWARD_CAP`. Keeps the code.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T16: from owner decision to story 10.8, judged in the playthrough.
-  re-owned: owner decision 2026-12-27 (Story 10.9): folded into the owner's playthrough as checklist item C17 in `_bmad-output/implementation-artifacts/phase-1-exit-report.md` (the agent cannot judge pacing, OD4), with the measured figures: `mixed` finishes region 1 in 2,400 s of game time on every seed against `active` 3,697 to 3,802 s (about 35% sooner), and `sim:nightly` passes its band. The judgement and the levers (`OFFLINE_RATE`, `OFFLINE_CAP_HOURS`, `BEFORE_YOU_GO_*`, `MINIGAME_REWARD_CAP`) stay the owner's; no constant moves in this story (OD2).
+  re-owned: owner decision 2026-12-27 (Story 10.9): folded into the owner's playthrough as checklist item C17 in `_bmad-output/implementation-artifacts/phase-1-exit-report.md` (the agent cannot judge pacing, OD4), with the measured figures: `mixed` finishes region 1 in 2,400 s of game time on every seed against `active` 3,697 to 3,802 s (about 35 to 37% sooner), and `sim:nightly` passes its band. The judgement and the levers (`OFFLINE_RATE`, `OFFLINE_CAP_HOURS`, `BEFORE_YOU_GO_*`, `MINIGAME_REWARD_CAP`) stay the owner's; no constant moves in this story (OD2).
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
   summary: `sim compare` knows nothing of the `offline` section, so it shows no change in share lost or time to region complete between two nightly reports.
   evidence: Story 6.6 scope: the report and the Markdown only.
@@ -2322,3 +2322,7 @@ Recorded 2026-12-16, from the owner.
   owner: owner decision
   note: recommended: accept for Phase 1 and cover a late-region save and Move on in the Story 10.9 exit verification or the owner's iPhone SE check. Accepting keeps the code.
   note: Story 10.9 (2026-12-27): the exit verification cannot measure it (the agent has no phone, and a late-region save plus Move on is a manual run); it is owner checklist item O3 in `_bmad-output/implementation-artifacts/phase-1-exit-report.md`. Stays `owner decision`.
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-9-phase-1-exit-verification.md`
+  summary: No test checks that the GDD's constants tables, the architecture's numbers and `src/data/balance.ts` agree. The Story 10.9 build compared the 52 constants the GDD tables name by a one-off script and found them equal; a check that parses the tables would catch a stale value after the next balance change.
+  evidence: Story 10.9 build review (Blind Hunter, AC 5 met by assertion); the one-off comparison is described in `phase-1-exit-report.md` section 7.
+  owner: unassigned

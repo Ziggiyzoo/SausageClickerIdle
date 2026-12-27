@@ -14,7 +14,7 @@ Verdicts: **PASS** means the agent measured it and it meets the criterion. **FAI
 | E4 | `mixed` and `longAbsence` inside their regression bands | PASS | section 3 |
 | E5 | All unit and end-to-end tests pass, and the save round-trip and migration tests pass | PASS | section 4 |
 | E6 | Full internal playthrough of region 1, with the keyboard-only Sausage Catch run (PRD M4; D37) | OWNER | section 8 |
-| E7 | Cited ASVS and WCAG IDs checked against ASVS 5.0.0 and WCAG 2.2 (Open Item 11) | PASS | section 5: 25 ASVS and 40 WCAG IDs, no mismatch |
+| E7 | Cited ASVS and WCAG IDs checked against ASVS 5.0.0 and WCAG 2.2 (Open Item 11) | PASS | section 5: 25 ASVS and 41 WCAG IDs, no mismatch |
 | E8 | Deferred open items listed for the owner | PASS | section 6 |
 | E9 | GDD, architecture and epics match the as-built behaviour | PASS | section 7 |
 
@@ -23,6 +23,7 @@ No criterion failed. Nothing needed an owner decision to pass (no `pass (toleran
 Margins the owner may want to know about (all inside the nominal bounds, none a failure):
 
 - `idle` first location win is 1,719 to 1,787 s against a nominal ceiling of 1,800 s: seed 5 is 12.5 s (0.7%) under it.
+- The events cost worst case is 3.37% (seed 13) against the 4% cap, and the `activeHeld` stall ratio reaches 2.50 against 3.
 - `active` first region complete is 3,697 to 3,802 s against a nominal floor of 3,600 s: the shortest seed is 96.7 s (2.7%) over it.
 - `idle` dividend share is 0.1206 to 0.1210 and `active` 0.1173 to 0.1203, against a floor of 0.1 (the band is 0.1 to 0.4).
 
@@ -58,7 +59,7 @@ Local timings on this VM (the sandbox, 5 cores, not a CI runner):
 | `npm run test:e2e` | pass: 546 tests | 326 s (5.4 min; 90 s) |
 | `make integration` | pass (build, release-bundle scan, smoke, 546 e2e, harness Overall verdict pass); compared with the golden report: same config hash, all 339 metric rows change 0 or n/a | 342 s (5.7 min; 120 s) |
 
-The `make lint unit` figure is over the soft budget by the same margin Story 10.8 recorded (168 s); this story adds one 17 s file that runs in a parallel worker. The existing deferred entry on the `make lint unit` time (owner decision) already covers it.
+The `make lint unit` figure is over the soft budget by the same margin Story 10.8 recorded (168 s); this story adds one 17 s file that runs in a parallel worker. The existing deferred entry on the `make lint unit` time (owner decision) already covers it. `npm run test:e2e` (326 s against its 90 s soft budget) and `make integration` (342 s against 120 s) are over budget by the same margins as Story 10.8 recorded (326 s and 343 s); this story adds no e2e test, and the budgets are an owner decision already raised there.
 
 ## 5. ASVS 5.0.0 and WCAG 2.2 ID check (Open Item 11)
 
@@ -66,9 +67,9 @@ Method: the requirement text of ASVS v5.0.0 was fetched from `OWASP/ASVS` (tag `
 
 **ASVS (25 distinct IDs, all exist in 5.0.0, all at Level 1 or 2 so inside the Level 2 target, all fit their use):** 1.3.2 (no `eval`), 1.5.2 (deserialising untrusted data: save import), 2.1.1 (documented validation rules), 2.2.1 (input validated against an expected structure and limits: refused buys, saves, clocks), 2.2.3 (related data items reasonable), 2.3.2 (business logic limits: click cap, offline caps), 2.4.1 (anti-automation: click cap), 3.2.2 (text rendered as text), 3.4.1, 3.4.3, 3.4.4, 3.4.5, 3.4.6 (HSTS, CSP, nosniff, Referrer-Policy and `frame-ancestors` in `public/_headers`), 5.2.1 (file size) and 5.2.2 (file type and content: import), 12.2.1 (TLS), 13.4.2 (debug off in production), 14.2.3 and 14.3.3 (no sensitive data to untrusted parties or in browser storage), 15.1.2 (dependency inventory), 15.2.3 (production holds only what it needs), 15.3.5 (type checks), 15.3.6 (prototype pollution), 16.5.1 (generic error message) and 16.5.3 (fail gracefully). The chapter titles in architecture section 15 (V1 to V17) and the chapter lists in NFR6 and the test design match the 5.0.0 chapter names and numbering.
 
-**WCAG (40 distinct IDs, all exist in WCAG 2.2, every one named for the criterion the citation means):** the adopted-by-default AAA set in `accessibility-web.md` (1.4.6, 2.1.3, 2.2.6, 2.4.9, 2.4.10, 2.4.12, 2.4.13, 2.5.5, 3.1.3, 3.1.4, 3.2.5, 3.3.6, 3.3.9, with their WCAG 2.2 titles) and the not-applicable pair 1.2.6 and 1.2.8; and the criteria cited by stories (1.1.1, 1.3.1, 1.3.3, 1.4.1, 1.4.3, 1.4.4, 1.4.10, 1.4.11, 1.4.12, 2.1.1, 2.1.2, 2.1.4, 2.2.1, 2.2.2, 2.3.3, 2.4.3, 2.4.6, 2.4.7, 2.5.3, 3.3.1, 3.3.2, 3.3.3, 3.3.7, 4.1.2, 4.1.3). No document cites 4.1.1 (removed in 2.2). No ASVS ID was written where a WCAG one was meant, or the reverse (checked where both use the same number, for example 2.2.1 and 3.3.1).
+**WCAG (41 distinct IDs, all exist in WCAG 2.2, every one named for the criterion the citation means):** the adopted-by-default AAA set in `accessibility-web.md` (1.4.6, 2.1.3, 2.2.6, 2.4.9, 2.4.10, 2.4.12, 2.4.13, 2.5.5, 3.1.3, 3.1.4, 3.2.5, 3.3.6, 3.3.9, with their WCAG 2.2 titles) and the not-applicable pair 1.2.6 and 1.2.8; and the criteria cited by stories (1.1.1, 1.3.1, 1.3.3, 1.4.1, 1.4.3, 1.4.4, 1.4.10, 1.4.11, 1.4.12, 2.1.1, 2.1.2, 2.1.4, 2.2.1, 2.2.2, 2.3.3, 2.4.3, 2.4.6, 2.4.7, 2.5.3, 2.5.8, 3.3.1, 3.3.2, 3.3.3, 3.3.7, 4.1.2, 4.1.3). No document cites 4.1.1 (removed in 2.2). No ASVS ID was written where a WCAG one was meant, or the reverse (checked where both use the same number, for example 2.2.1 and 3.3.1).
 
-**Mismatches: none.** Nothing was corrected in the documents.
+**Mismatches: none** (every ID exists and is named for the requirement the citation means). Nothing was corrected in the documents. The one inconsistency, the `V2.2.1` notation, and the loose 14.2.3 fit are listed below for the owner, not corrected: the standards files are the owner's and the reading is not in doubt.
 
 Notes for the owner (no change made, none is an error):
 
@@ -99,7 +100,7 @@ Notes for the owner (no change made, none is an error):
 | 13 | Rival soft-lock | Decided (D23 ceiling and `location-attainable`); PASS, slowest location 2,989 s of 5,400 |
 | 14 | Dividend band feasibility | Met: 0.117 to 0.121 on seeds 1 to 5 (band 0.1 to 0.4). Owner to close |
 
-**Other `deferred-work.md` entries:** 417 entries; no entry is still owned by a Story 10.x or by `epic 10`. Open at this exit: 86 `unassigned`, 67 `owner decision` (three added by this story: Float in the Till revisit, `mixed` pacing, nightly band design), 5 `phase 2`, 4 `P2-E2`, 2 `phase 3`, 1 `phase 4`, 1 `unassigned (for TEA test review)`, and the Story 6.2 `performance.now` through sleep measurement (owner item O4).
+**Other `deferred-work.md` entries:** 417 entries, of which about 250 are resolved or decided and closed; no entry is still owned by a Story 10.x or by `epic 10`. Open at this exit: 86 `unassigned`, 67 `owner decision` (three added by this story: Float in the Till revisit, `mixed` pacing, nightly band design), 5 `phase 2`, 4 `P2-E2`, 2 `phase 3`, 1 `phase 4`, 1 `unassigned (for TEA test review)`, and the Story 6.2 `performance.now` through sleep measurement (owner item O4).
 
 ## 7. Documents updated to the as-built behaviour
 
@@ -116,7 +117,7 @@ Stories 10.1 to 10.8 and the balance fix updated the GDD, architecture and epics
 | `epics.md` Stories 10.1 and 10.2 | "As built" pointers to the architecture paragraphs and specs (they had none) |
 | `game-architecture.md` section 12 (testing) and the targets paragraph | Names `src/sim/phase-1-exit.test.ts`; `move-on-delay` no longer "waits for Epic 5" |
 
-Nothing here looks like a requirement change. Historic text that is still right for its time (the Story 10.8 Epic 7 notes about a "placeholder shell", the sprint change proposals naming "Story 10.8's playthrough") was left alone.
+A GDD-versus-`balance.ts` constants comparison was a one-off script and is not committed (a docs-versus-config test is recorded as a deferred entry). Nothing here looks like a requirement change. Historic text that is still right for its time (the Story 10.8 Epic 7 notes about a "placeholder shell", the sprint change proposals naming "Story 10.8's playthrough") was left alone.
 
 ## 8. Owner checklists (not ticked by the agent, OD4)
 
@@ -142,7 +143,7 @@ Play region 1 from a fresh game to the end-of-slice screen on the release build 
 | C14 | Sausage Catch with mouse or touch | [ ] | |
 | C15 | **Sausage Catch keyboard-only run (arrow keys only, then Space for Action):** play at least five games. Note the best band you reach and whether the top band (score 22) is reachable. Story 9.4 review question 1: with perfect foresight one lane per 800 ms reaches the top band on 20% of seeds, 2 lanes 90%, so a keyboard-only player needs 2.5 to 4 presses a second with no misses, or a held arrow slide. D37 keeps the controls unchanged. Reachable? ______ | [ ] | |
 | C16 | Offline: leave for a few minutes and return: welcome-back dialog, x2 through Sausage Catch, the before-you-go boost, Night Shift | [ ] | |
-| C17 | **`mixed` offline pacing judgement** (deferred entry; D22): `mixed` finishes region 1 in 2,400 s of game time against `active` 3,697 to 3,802 s (about 35% sooner), because the long absence credits far more than the play before it. Too generous? Levers if so: `OFFLINE_RATE`, `OFFLINE_CAP_HOURS`, `BEFORE_YOU_GO_*`, `MINIGAME_REWARD_CAP` | [ ] | |
+| C17 | **`mixed` offline pacing judgement** (deferred entry; D22): `mixed` finishes region 1 in 2,400 s of game time against `active` 3,697 to 3,802 s (about 35 to 37% sooner), because the long absence credits far more than the play before it. Too generous? Levers if so: `OFFLINE_RATE`, `OFFLINE_CAP_HOURS`, `BEFORE_YOU_GO_*`, `MINIGAME_REWARD_CAP` | [ ] | |
 | C18 | Achievements features: bulk buy unlock (and the buy amount control), auto-counter unlock (Not Today, Chippy needs 50 countered events, Open Item 12), generated families | [ ] | |
 | C19 | Saves: autosave and reload, export then import, the three backups | [ ] | |
 | C20 | Number formats (Named, Scientific, Logarithmic) | [ ] | |
@@ -160,4 +161,5 @@ Play region 1 from a fresh game to the end-of-slice screen on the release build 
 | O3 | A late-region save and Move on on the phone (the 10-minute perf session never reaches Move on; `deferred-work.md` Story 10.8 note) | with O1: load a save from late in region 1, win a location and press Move on | [ ] |
 | O4 | `performance.now` through device sleep on desktop Chromium, desktop Firefox and the iPhone SE (architecture 7.4 and 8.3; `deferred-work.md` Story 6.2 entry) | with O1 | [ ] |
 | O5 | Confirm the owner-to-confirm readings recorded in the specs of Stories 10.1 to 10.9 and the PR descriptions | PRs #108 to #115 | [ ] |
+| O7 | Close Open Items 11 and 14 in `epics.md`; decide the nightly band design (`deferred-work.md`) and whether a `bad` Food critic score should still beat the free reward (`CUSTOMER_CRITIC_BIG_MULTIPLIER`, owner-only, D34) | this report, section 6 | [ ] |
 | O6 | Add the scheduled perf job proposed in PR #115 ("Workflow changes needed"), if wanted | PR #115 | [ ] |
