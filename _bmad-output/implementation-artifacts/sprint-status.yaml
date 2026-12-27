@@ -1,5 +1,6 @@
 # STATUS DEFINITIONS:
-# ===========# Epic Status:
+# ==================
+# Epic Status:
 #   - backlog: Epic not yet started
 #   - in-progress: Epic actively being worked on
 #   - done: All stories in epic completed
@@ -29,7 +30,6 @@
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
 last_updated: 12-27-2026 01:44
-=======
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
