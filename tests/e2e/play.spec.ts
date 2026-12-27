@@ -101,9 +101,12 @@ test.describe('Grill Master and buying (AC 2)', () => {
     const after = await probe(page)
     expect(after.clicks).toBe(before.clicks + 1)
     expect(after.cash).toBeGreaterThan(before.cash)
-    // Fifty clicks in one task: the bucket holds CLICK_BURST tokens and no time passes, so most are ignored.
+    // Up to fifty clicks in one task, stopping at the first one the cap ignores: the bucket holds CLICK_BURST tokens and no time
+    // passes, so one is ignored well inside fifty. Stopping there keeps the message on the page; a loop that always ran fifty
+    // could end on a click that counted after a slow run let the bucket refill (a flake on the Windows runner, Story 10.6).
     await click.evaluate((button: HTMLButtonElement) => {
-      for (let i = 0; i < 50; i++) button.click()
+      const messages = document.querySelector('[data-region="play-messages"]')!
+      for (let i = 0; i < 50 && !(messages.textContent ?? '').includes('did not count'); i++) button.click()
     })
     await expect(page.getByText('Too fast: that click did not count.')).toBeVisible()
     await expect(page.locator('[data-region="play-messages"]')).toContainText('did not count')
