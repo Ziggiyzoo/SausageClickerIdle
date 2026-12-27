@@ -354,6 +354,9 @@ test.describe('accessibility (axe; WCAG 1.4.1, 1.4.3, 1.4.6, 4.1.3)', () => {
   // The play screen only: the Epic 7 sections below it move into tabs in Story 10.3, and Story 10.7 covers every tab and the
   // debug panel. 1.4.6 is the adopted AAA contrast criterion, so its enhanced rule runs with the A and AA tags.
   const axe = async (page: Page) => {
+    // The click feedback pops over its neighbours for 0.35 s, and axe reads the colour behind an element where it is drawn, so
+    // a scan mid-pop reports a contrast that is not the resting one.
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
     const scan = () => new AxeBuilder({ page }).include('.play-screen')
     // `withRules` replaces the tag selection, so the enhanced contrast rule is a second scan.
     const tagged = await scan().withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
