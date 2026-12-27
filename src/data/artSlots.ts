@@ -24,6 +24,8 @@ const RIVAL_SHOPS = [
   'Sit-down fish restaurant',
   'Chain HQ',
 ] as const
+// The phase each region opens in (GDD "Level Types").
+const REGION_PHASES = [1, 2, 2, 3, 3, 3, 3, 3] as const
 // The GDD's five customer types and the phase each arrives in.
 const CUSTOMERS = [
   ['food-critic', 'Food critic', 1],
@@ -37,14 +39,14 @@ export const artSlots: readonly ArtSlot[] = [
   ...TIERS.map((tier, i): ArtSlot => ({
     id: `stand-${i + 1}`,
     kind: 'stand',
-    label: `Stand: ${tier}`,
-    phase: i === 0 ? 1 : 2,
+    label: `Tier ${i + 1}: ${tier}`,
+    phase: REGION_PHASES[i]!,
   })),
   ...RIVAL_SHOPS.map((shop, i): ArtSlot => ({
     id: `rival-shop-${i + 1}`,
     kind: 'rival-shop',
     label: `Rival shop: ${shop}`,
-    phase: i === 0 ? 1 : 2,
+    phase: REGION_PHASES[i]!,
   })),
   ...CUSTOMERS.map(([id, name, phase]): ArtSlot => ({
     id: `customer-${id}`,

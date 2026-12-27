@@ -28,4 +28,28 @@ describe('art slots', () => {
     expect(ids).not.toContain('customer-investor')
     expect(ids).toHaveLength(4 + regions[0]!.locations.length)
   })
+
+  // GDD "Level Types": region 1 is Phase 1, regions 2 and 3 Phase 2, regions 4 to 8 Phase 3.
+  it('gives each stand and rival shop its region phase (1, 2, 2, 3, 3, 3, 3, 3)', () => {
+    const phases = [1, 2, 2, 3, 3, 3, 3, 3]
+    expect(ofKind('stand').map((s) => s.phase)).toEqual(phases)
+    expect(ofKind('rival-shop').map((s) => s.phase)).toEqual(phases)
+  })
+
+  it('shows more slots in each later phase, ending with all of them', () => {
+    const count = (phase: number) => slotsFilledIn(phase).length
+    expect(count(1)).toBeLessThan(count(2))
+    expect(count(2)).toBeLessThan(count(3))
+    expect(count(3)).toBe(artSlots.length)
+    const ids2 = slotsFilledIn(2).map((s) => s.id)
+    expect(ids2).toEqual(expect.arrayContaining(['stand-2', 'stand-3', 'rival-shop-3', 'customer-investor']))
+    expect(ids2).not.toContain('stand-4')
+    expect(ids2).not.toContain('customer-street-performer')
+  })
+
+  it('labels each stand with its tier number and name', () => {
+    const labels = ofKind('stand').map((s) => s.label)
+    expect(labels[0]).toBe('Tier 1: Cart')
+    expect(labels[1]).toBe('Tier 2: Stand')
+  })
 })
