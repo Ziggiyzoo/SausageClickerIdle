@@ -257,6 +257,11 @@ describe('a rival event (AC 4)', () => {
     expect(panel.textContent).toContain(`${rain.durationSeconds} seconds left`)
   })
 
+  it('does not count a float error as an extra second for an event either', () => {
+    const { root } = mount({ ...active({ startedAt: 2.2, endsAt: 32.2 }), time: 2.2 })
+    expect(section(root, 'Rival event').textContent).toContain('30 seconds left')
+  })
+
   it('rounds the time left up, and says one second for one', () => {
     const { root } = mount(active({ endsAt: 100.2 }))
     expect(section(root, 'Rival event').textContent).toContain('1 second left')
@@ -306,6 +311,12 @@ describe('a rival event (AC 4)', () => {
 })
 
 describe('a Food critic boost (AC 6)', () => {
+  it('does not count a float error as an extra second: 30 seconds of boost read 30', () => {
+    // 32.2 - 2.2 is 30.000000000000004, which rounded up would read 31.
+    const { root } = mount({ time: 2.2, customerBoost: { multiplier: 2, endsAt: 32.2 } })
+    expect(section(root, 'Food critic boost').textContent).toContain('income x2, 30 seconds left')
+  })
+
   it('shows its multiplier and time left as text', () => {
     const { root } = mount({ time: 50, customerBoost: { multiplier: 2, endsAt: 62.4 } })
     expect(section(root, 'Food critic boost').textContent).toContain('Food critic boost: income x2, 13 seconds left')

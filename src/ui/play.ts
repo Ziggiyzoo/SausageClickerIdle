@@ -33,4 +33,8 @@ export const shownNumber = (n: number): string => String(Number(n.toFixed(2)))
 export const effectOf = (target: 'yours' | 'rival', multiplier: number): string =>
   `${target === 'yours' ? 'your' : 'rival'} income x${shownNumber(multiplier)}`
 
+// Whole seconds up to `endsAt`. The tiny allowance is a trap: `endsAt - time` of a 30 second span can come out as
+// 30.000000000000004, which rounded up would read 31.
+export const wholeSecondsLeft = (endsAt: number, time: number): number => Math.max(0, Math.ceil(endsAt - time - 1e-9))
+
 export const secondsLeft = (seconds: number): string => `${seconds} ${seconds === 1 ? 'second' : 'seconds'} left`

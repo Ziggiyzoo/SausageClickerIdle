@@ -1,5 +1,5 @@
 import { ZERO, div, fromNumber, gt, mul, toNumber } from '../core/big/index.ts'
-import { effectOf, secondsLeft } from './play.ts'
+import { effectOf, secondsLeft, wholeSecondsLeft } from './play.ts'
 import { useGame, useGameView } from './useGame.ts'
 
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1)
@@ -16,7 +16,7 @@ function EventDetails() {
   })
   const left = useGame((s) => {
     const event = s.state.activeEvent
-    return event === null ? 0 : Math.max(0, Math.ceil(event.endsAt - s.state.time))
+    return event === null ? 0 : wholeSecondsLeft(event.endsAt, s.state.time)
   })
   // The goal is this location's income before events times the event's counter factor, as the core's own counter reads it.
   const percent = useGame((s) => {
