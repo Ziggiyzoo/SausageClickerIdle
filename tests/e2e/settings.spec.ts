@@ -225,15 +225,12 @@ test('a render that throws replaces the page with a plain message and no stack, 
 }) => {
   await play(page)
   await page.evaluate(() => {
-    // Story 10.6: the root class is set from `classList`, so the fault is injected where the next draw does write: the checkbox.
-    // Before: `setAttribute('class', ...)` and `className` threw, which the old <main> class change reached.
-    Object.defineProperty(HTMLInputElement.prototype, 'checked', {
-      configurable: true,
-      get: () => false,
-      set: () => {
-        throw new Error('render-detail-3')
-      },
-    })
+    // Story 10.6: the root class is set from `classList` inside the guard's draw, so that is where the fault goes. A throw inside a
+    // component is caught by the shell's own boundary and says the game has stopped (src/ui/shell-failure.test.ts); this is the
+    // guard's message. Before: `setAttribute('class', ...)` and `className` threw, which the old <main> class change reached.
+    DOMTokenList.prototype.toggle = () => {
+      throw new Error('render-detail-3')
+    }
   })
   // `click`, not `check`: the page is replaced by the fault, so there is no checkbox left to verify.
   await reducedMotion(page).click()
