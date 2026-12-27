@@ -171,7 +171,16 @@ describe('the welcome-back offer (Story 9.6, AC 1)', () => {
     expect(miniGame.open.mock.calls[0]![0]).toBe(ENTRY)
     expect(options.current).toMatchObject({ seed: 4242, rewards: 'claim' })
     options.current!.returnFocus!()
-    expect(focusRegion).toHaveBeenCalled()
+    expect(focusRegion).toHaveBeenCalledWith('welcomeBack')
+  })
+
+  // Story 10.3: the before-you-go offer is in the Upgrades tab, so focus returns to its own panel, not the welcome-back one.
+  it('hands the route to the focus function when the game for the before-you-go boost closes', () => {
+    const { controller, next, options, focusRegion } = setup()
+    next.patch = { offlineSession: { ...SESSION, route: 'beforeYouGo' } }
+    controller.props().beforeYouGo.onPlay()
+    options.current!.returnFocus!()
+    expect(focusRegion).toHaveBeenCalledWith('beforeYouGo')
   })
 
   it('hands the finished score to the core as a game and a score, never a band, and announces what was paid', () => {

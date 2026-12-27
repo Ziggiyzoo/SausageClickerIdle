@@ -77,13 +77,42 @@ describe('AC4: the hidden flag is config, and the derived list carries it', () =
     const fresh = core.initialState(1)
     expect(core.achievements.list(fresh)).toEqual([
       { id: 'shown', name: 'shown', hidden: false, unlocked: false },
-      { id: 'cod', name: 'Cod Almighty', hidden: true, unlocked: false },
+      { id: 'cod', name: 'Hidden achievement', hidden: true, unlocked: false },
     ])
     const after = deepFreeze({ ...fresh, achievements: ['cod'] })
     expect(core.achievements.list(after).map((a) => [a.id, a.unlocked])).toEqual([
       ['shown', false],
       ['cod', true],
     ])
+  })
+
+  // Story 10.3: the list is what the Achievements tab draws, so the core is where the name is withheld.
+  it('withholds the name of a locked hidden achievement, whatever the state, and gives it once unlocked', () => {
+    const core = plain([
+      ach('shown', { kind: 'counter', counter: 'clicks', threshold: 1 }, { name: 'Shown One' }),
+      { ...COD, name: 'Cod Almighty' },
+      { ...MUSHY, name: 'Mushy Pea Soup' },
+    ])
+    const fresh = core.initialState(1)
+    const locked = core.achievements.list(fresh)
+    const text = JSON.stringify(locked)
+    expect(text).not.toContain('Cod Almighty')
+    expect(text).not.toContain('Mushy Pea Soup')
+    expect(locked.filter((a) => a.hidden).map((a) => a.name)).toEqual(['Hidden achievement', 'Hidden achievement'])
+    // A visible locked entry keeps its name: only a hidden one is withheld.
+    expect(locked[0]!.name).toBe('Shown One')
+    const one = deepFreeze({ ...fresh, achievements: ['cod'] })
+    expect(core.achievements.list(one).map((a) => a.name)).toEqual(['Shown One', 'Cod Almighty', 'Hidden achievement'])
+    const both = deepFreeze({ ...fresh, achievements: ['cod', 'mushy', 'shown'] })
+    expect(core.achievements.list(both).map((a) => a.name)).toEqual(['Shown One', 'Cod Almighty', 'Mushy Pea Soup'])
+  })
+
+  it('does not change what is saved or counted: the withheld name is a view of the list only', () => {
+    const core = plain([{ ...COD, name: 'Cod Almighty' }])
+    const s = core.initialState(1)
+    core.achievements.list(s)
+    expect(s.achievements).toEqual([])
+    expect(core.config.achievements[0]!.name).toBe('Cod Almighty')
   })
 
   it('does not mutate the state, and gives the same list for the same state', () => {

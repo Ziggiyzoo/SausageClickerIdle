@@ -1,0 +1,252 @@
+import AxeBuilder from '@axe-core/playwright'
+import { test, expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { fromNumber } from '../../src/core/big/index.ts'
+import { createCore } from '../../src/core/index.ts'
+import type { GameState } from '../../src/core/index.ts'
+import { config } from '../../src/data/index.ts'
+
+// Story 10.3 in a real browser: the five tabs of a game with two locations behind the player, Cash, Shares, an unlocked
+// hidden achievement and two locked ones. The state comes from a save built by the real core, so no tab depends on a random
+// arrival. The hidden names are read from the config, so a rename cannot leave a stale string in the checks.
+type Probe = { time: number; cash: number }
+const POLL = { timeout: 15_000 }
+const probe = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
+
+const places = config.regions[0]!.locations.map((l) => l.name)
+const HIDDEN = config.achievements.filter((a) => a.hidden === true)
+const UNLOCKED_HIDDEN = HIDDEN[0]!
+const LOCKED_HIDDEN = HIDDEN.slice(1)
+const record = (location: number, startDividendPct: number) => ({
+  region: 0,
+  location,
+  peakShare: 0.9,
+  secondsHeld: 60,
+  dominance: 0.5,
+  startDividendPct,
+  dominanceBonus: 0.1,
+})
+const populated: Partial<GameState> = {
+  location: 2,
+  owned: { [config.regions[0]!.itemIds[0]!]: 20 },
+  conquered: [record(0, 0.04), record(1, 0.06)],
+  cash: fromNumber(1e9),
+  shares: fromNumber(500),
+  sharesEarned: fromNumber(500),
+  achievements: ['hot-off-the-grill', UNLOCKED_HIDDEN.id],
+}
+const seed = (page: Page, patch: Partial<GameState>) => {
+  const core = createCore(config)
+  const now = Date.now()
+  const save = core.save.encode(
+    { ...core.initialState(1), ...patch },
+    { gameVersion: '0.0.0', savedAt: now, highWater: now },
+  )
+  return page.addInitScript((text: string) => {
+    if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
+    sessionStorage.setItem('sc-e2e-seeded', '1')
+    localStorage.setItem('sc:save:current', text)
+  }, save)
+}
+const start = async (page: Page, patch: Partial<GameState> = populated) => {
+  await seed(page, patch)
+  await page.goto('/')
+  await expect(page.getByRole('button', { name: 'Click Grill Master' })).toBeVisible()
+  await expect.poll(async () => (await probe(page)).time, POLL).toBeGreaterThan(0.5)
+}
+const openTab = async (page: Page, name: string) => {
+  await page.getByRole('tab', { name, exact: true }).click()
+  const panel = page.getByRole('tabpanel', { name, exact: true })
+  await expect(panel).toBeVisible()
+  return panel
+}
+const live = (page: Page, region: string) => page.getByRole('region', { name: region }).locator('[aria-live="polite"]')
+
+test('each tab has a heading and takes its name from its tab (AC 6)', async ({ page }) => {
+  await start(page)
+  for (const name of ['Map', 'Upgrades', 'Shares', 'Achievements', 'Settings']) {
+    const panel = await openTab(page, name)
+    await expect(panel.getByRole('heading', { name, level: 2, exact: true })).toBeVisible()
+    await expect(panel.getByRole('heading', { level: 3 }).first()).toBeVisible()
+  }
+})
+
+test('the Map tab lists the locations as Won, Current and Locked in text (AC 1)', async ({ page }) => {
+  await start(page)
+  const list = (await openTab(page, 'Map')).getByRole('list', { name: 'Locations' })
+  await expect(list.getByRole('listitem')).toHaveText([
+    `${places[0]}: Won`,
+    `${places[1]}: Won`,
+    `${places[2]}: Current`,
+    `${places[3]}: Locked`,
+  ])
+})
+
+test.describe('the Upgrades tab (AC 2)', () => {
+  test('shows a dividend line per conquered location, priced in seconds of income', async ({ page }) => {
+    await start(page)
+    const panel = await openTab(page, 'Upgrades')
+    const dividends = panel.getByRole('region', { name: 'Dividends' })
+    await expect(dividends).toContainText(new RegExp(`${places[0]}: £[\\d.,]+[^/]*/s`))
+    await expect(dividends).toContainText(new RegExp(`${places[1]}: £[\\d.,]+[^/]*/s`))
+    await expect(dividends).not.toContainText(`${places[2]}: £`)
+    await expect(dividends).toContainText(`${config.balance.DIVIDEND_UPGRADE_SECONDS} seconds of income`)
+  })
+
+  test('an upgrade spends Cash and says what it did, and a Night Shift level too', async ({ page }) => {
+    await start(page)
+    const panel = await openTab(page, 'Upgrades')
+    const before = await probe(page)
+    await panel.getByRole('button', { name: `Upgrade ${places[0]} dividend to 6%` }).click()
+    await expect(live(page, 'Upgrade messages')).toHaveText(`The ${places[0]} dividend is now 6%.`)
+    expect((await probe(page)).cash).toBeLessThan(before.cash)
+    const night = panel.getByRole('region', { name: 'Night Shift' })
+    await expect(night).toContainText('level 0 of')
+    await night.getByRole('button', { name: 'Buy Night Shift level 1' }).click()
+    await expect(live(page, 'Upgrade messages')).toHaveText('Night Shift is now level 1.')
+    await expect(night).toContainText('level 1 of')
+  })
+
+  test('says when the Cash is short, and changes nothing', async ({ page }) => {
+    await start(page, { ...populated, cash: fromNumber(0) })
+    const panel = await openTab(page, 'Upgrades')
+    await panel.getByRole('button', { name: 'Buy Night Shift level 1' }).click()
+    await expect(live(page, 'Upgrade messages')).toHaveText('Not enough Cash to buy Night Shift.')
+    await expect(panel.getByRole('region', { name: 'Night Shift' })).toContainText('level 0 of')
+  })
+
+  test('has a Before you go panel with the offer to claim the boost', async ({ page }) => {
+    await start(page)
+    const panel = await openTab(page, 'Upgrades')
+    const before = panel.getByRole('region', { name: 'Before you go' })
+    await expect(before).toBeVisible()
+    await expect(before.getByRole('button', { name: 'Play Sausage Catch for a before-you-go boost' })).toBeVisible()
+  })
+
+  test('says there are no dividends yet in a fresh game', async ({ page }) => {
+    await start(page, {})
+    const panel = await openTab(page, 'Upgrades')
+    await expect(panel.getByRole('region', { name: 'Dividends' })).toContainText('No dividends yet')
+  })
+})
+
+test.describe('the Shares tab (AC 3)', () => {
+  test('shows the balance, the rate and the four Franchise upgrades with level, cost and effect', async ({ page }) => {
+    await start(page)
+    const panel = await openTab(page, 'Shares')
+    await expect(panel).toContainText('Shares: 500')
+    await expect(panel).toContainText(/Shares per second/)
+    const rows = panel.getByRole('region', { name: 'Franchise upgrades' }).getByRole('listitem')
+    await expect(rows).toHaveCount(4)
+    for (const f of config.franchise) {
+      const row = rows.filter({ hasText: f.name })
+      await expect(row).toContainText(`Level 0 of ${f.maxLevel}`)
+      await expect(row).toContainText(`Costs ${f.baseCost} Shares`)
+    }
+  })
+
+  test('buys a Franchise upgrade with Shares, and says when there are too few', async ({ page }) => {
+    await start(page)
+    const panel = await openTab(page, 'Shares')
+    await panel.getByRole('button', { name: 'Buy Sharper Tongs' }).click()
+    await expect(live(page, 'Share messages')).toHaveText('Bought Sharper Tongs. Now level 1.')
+    await expect(panel).toContainText('Shares: 490')
+  })
+
+  test('says Shares fall short in words', async ({ page }) => {
+    await start(page, { ...populated, shares: fromNumber(0) })
+    const panel = await openTab(page, 'Shares')
+    await panel.getByRole('button', { name: 'Buy Open Late' }).click()
+    await expect(live(page, 'Share messages')).toHaveText('Not enough Shares to buy Open Late.')
+  })
+})
+
+test.describe('the Achievements tab (AC 4)', () => {
+  test('lists unlocked and locked achievements and the bonus total', async ({ page }) => {
+    await start(page)
+    const panel = await openTab(page, 'Achievements')
+    const list = panel.getByRole('list', { name: 'Achievements' })
+    await expect(list.getByRole('listitem')).toHaveCount(config.achievements.length)
+    await expect(list).toContainText('Hot Off the Grill: unlocked')
+    await expect(list).toContainText('Mustard Keen: locked')
+    const bonus = Math.round(2 * config.balance.ACHIEVEMENT_BONUS * 100)
+    await expect(panel).toContainText(`Achievement bonus: +${bonus}% income from 2 achievements`)
+  })
+
+  test('a locked hidden achievement is "Hidden achievement" and its name is nowhere, an unlocked one is named', async ({
+    page,
+  }) => {
+    await start(page)
+    const panel = await openTab(page, 'Achievements')
+    await expect(panel).toContainText(`${UNLOCKED_HIDDEN.name}: unlocked`)
+    await expect(panel.getByText('Hidden achievement: locked')).toHaveCount(LOCKED_HIDDEN.length)
+    const html = await page.content()
+    const tree = await page.locator('body').ariaSnapshot()
+    for (const { name } of LOCKED_HIDDEN) {
+      await expect(page.getByText(name)).toHaveCount(0)
+      await expect(page.getByLabel(name)).toHaveCount(0)
+      await expect(page.getByTitle(name)).toHaveCount(0)
+      expect(html).not.toContain(name)
+      expect(tree).not.toContain(name)
+    }
+  })
+})
+
+test.describe('the Settings tab (AC 5)', () => {
+  test('holds the settings, export, import and Copy diagnostics, which are not on the Map tab', async ({ page }) => {
+    await start(page)
+    await expect(page.getByLabel('Number format')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Copy diagnostics' })).toHaveCount(0)
+    const panel = await openTab(page, 'Settings')
+    await expect(panel.getByLabel('Number format')).toBeVisible()
+    for (const name of [/Reduced motion/, /Sound/, /Relaxed timing/, /Keyboard shortcuts/])
+      await expect(panel.getByRole('checkbox', { name })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Show save text' })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Check this save' })).toBeVisible()
+    await expect(panel.getByRole('button', { name: 'Copy diagnostics' })).toBeVisible()
+  })
+})
+
+test.describe('accessibility (axe; WCAG 1.3.1, 2.4.6, 2.4.10, 1.4.6)', () => {
+  // The same scan as tests/e2e/play.spec.ts: A and AA tags and the enhanced contrast rule, and an undecided contrast check
+  // is not a pass.
+  const axe = async (page: Page) => {
+    await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
+    const scan = () => new AxeBuilder({ page }).include('.play-screen')
+    const tagged = await scan().withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
+    const enhanced = await scan().withRules(['color-contrast-enhanced']).analyze()
+    const undecided = [...tagged.incomplete, ...enhanced.incomplete].filter((i) => i.id.startsWith('color-contrast'))
+    expect(tagged.passes.length).toBeGreaterThan(10)
+    return [...tagged.violations, ...enhanced.violations, ...undecided].map(
+      (v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`,
+    )
+  }
+
+  for (const name of ['Map', 'Upgrades', 'Shares', 'Achievements', 'Settings']) {
+    test(`axe reports no violations on the ${name} tab of a populated game`, async ({ page }) => {
+      await start(page)
+      await openTab(page, name)
+      expect(await axe(page)).toEqual([])
+    })
+  }
+
+  test('axe reports no violations with an upgrade message, a refused one and a maxed line showing', async ({
+    page,
+  }) => {
+    await start(page, {
+      ...populated,
+      dividendLevels: { '0.0': 6 },
+      dimensionScope: { nightShift: 5 },
+      shares: fromNumber(0),
+    })
+    const upgrades = await openTab(page, 'Upgrades')
+    await upgrades.getByRole('button', { name: `Upgrade ${places[1]} dividend to 8%` }).click()
+    await expect(live(page, 'Upgrade messages')).not.toBeEmpty()
+    expect(await axe(page)).toEqual([])
+    await openTab(page, 'Shares')
+    await page.getByRole('button', { name: 'Buy Open Late' }).click()
+    await expect(live(page, 'Share messages')).not.toBeEmpty()
+    expect(await axe(page)).toEqual([])
+  })
+})
