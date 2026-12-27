@@ -1851,6 +1851,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 9.3 spec, Implementation Notes. A per-frame redraw of the whole page is cheap for one session but Epic 10's shell should scope it.
   owner: story 10.8
   re-owned: Story 10.1 (2026-12-27): the shell's own components now read the store through `useGame` and re-render per slice, but the mini-game's frame redraw still goes through the render guard and rebuilds the whole `App` tree each frame. Whether that matters is a measurement, which Story 10.8's throttled performance run takes; scoping it before that would be a guess.
+  resolved: Story 10.8 (2026-12-27): measured, not scoped. `npm run perf` splits out the frames drawn while Sausage Catch was open (two sessions in the 10 minute run, under 4x CPU and Slow 4G): 3,551 frames, 99.9% at 20 ms or less, p50 16.7, p95 16.8, p99 16.8 ms; two intervals over 50 ms, the longest 683 ms at the first open of the game (the same instant as a 676 ms long task, which is the game mounting and its first frames, not a per-frame cost). The whole-tree redraw per frame is therefore inside the budget on the proxy, and `src/app/render-guard.ts` is left as it is. Test: `splitByWindows` and `worstFrames` in `tests/perf/frame-stats.test.ts`, and the 'Frames while Sausage Catch was open' line of `reports/perf.md` (`tests/perf/perf.spec.ts`). Reopen if the owner's iPhone SE check shows jank in Sausage Catch.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-3-mini-game-interface-host-and-registry.md`
   summary: A held key sends a `primary` or direction input at key-repeat rate (the keydown handler does not check `event.repeat`) and there is no key-up input, so a tap-counting game can be scored by holding Space. The queue (64) and the host (64 waiting for a slice) bound the cost only. Story 9.4 decides, from Sausage Catch's controls, whether repeats are ignored or are how a held direction works.
   evidence: Story 9.3 build review (triage row 17), Blind Hunter and Edge Case Hunter.
@@ -2259,6 +2260,7 @@ Recorded 2026-12-16, from the owner.
   summary: `src/app/offline-offers-controller.ts` redraws once a second for the whole of any mini-game cooldown (the wait text ticks), even when no offer is on the page. Unmeasured: Story 10.8 should look at it with the other costs of this story (unit 3 m 02 s, e2e 5.0 min, integration 5 m 20 s).
   evidence: Story 10.6 independent review, finding 23.
   owner: story 10.8
+  resolved: Story 10.8 (2026-12-27): measured, not changed. The 10 minute run has two 180 s cooldowns after Sausage Catch, so about 360 once-a-second redraws, and the whole run holds 35,822 frames with 6 intervals over 50 ms, none at a one-second cadence (the long tasks are at 13.6 s, 198.4 s and 460.6 s; see the new entry on buys below). A redraw that cost enough to matter would show as hundreds of slow frames. The controller cannot tell whether an offer is on the page (the Before you go panel is in the Upgrades tab and the welcome-back dialog is in the shell), so a smarter redraw would need the tab as an input; not warranted by the measurement. Test: the run's frame verdict and its 'Worst long tasks' line (`tests/perf/perf.spec.ts`).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-6-accessibility-pass.md`
   summary: The cooldown wording is built in three places (`cooldownText` in `src/app/customer-controller.ts`, `waitText` in `src/app/offline-offers-controller.ts`, and an older copy near line 104 of the latter), and `src/app/diagnostics.ts` and `src/app/transfer-controller.ts` keep their own `noticeSeq` instead of `createChannel`. Join them in one helper when next touched.
@@ -2298,3 +2300,8 @@ Recorded 2026-12-16, from the owner.
   summary: `tests/make/targets.test.ts` fakes `npm run test:e2e` by a shim keyed on that literal string, and nothing pins the `test:e2e` script in `package.json` to `playwright test`, so repointing it would not fail a test. Existing code, not changed by this story.
   evidence: Story 10.7 independent review, finding 13.
   owner: unassigned
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-8-performance-and-bundle-gates.md`
+  summary: In the 10 minute `npm run perf` run three main-thread stalls of 280 to 490 ms (4x CPU) sit within a second of a purchase (long tasks at 198.4 s of 387 ms and at 460.6 s of 281 ms and 490 ms, frames of 400 and 783 ms), and one of 676 ms at 13.6 s when Sausage Catch first opened (no driver action recorded, the click was not noted). About 100 ms unthrottled, so under the frame target's 95% but visible as a freeze. Not attributed: a purchase that crosses an unlock or an achievement, or the first draw of a new row, are the guesses.
+  evidence: Story 10.8 build, `reports/perf.md` "Worst long tasks" and "Worst frames" lines of the full run on 2026-12-27 (35,822 frames, 99.8% at 20 ms or less, 6 intervals over 50 ms).
+  owner: owner decision
