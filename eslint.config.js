@@ -31,6 +31,19 @@ const withBigLibs = (rule) => ({
   ],
 })
 
+// Story 10.7: a `*.testing.ts` helper holds things a release build must not (a reward band named by a test, a fixture game), so
+// only a test or another testing file may import one. `no-restricted-imports` does not read `import()`, which is how the debug
+// build loads its test game, so the same ban is a selector below, and the one legitimate caller carries a reasoned disable.
+const TESTING_FILES = ['**/*.testing', '**/*.testing.ts']
+const TESTING_MESSAGE =
+  'A *.testing.ts helper is for tests only: import it from a *.test.ts or *.testing.ts file (Story 10.7), so it cannot reach a release build.'
+const noTestingImports = (rule) => ({
+  ...rule,
+  patterns: [...(rule.patterns ?? []), { group: TESTING_FILES, message: TESTING_MESSAGE }],
+})
+// Every `src` file that is not a test or a testing file.
+const sourceOnly = ['**/*.test.{ts,tsx}', '**/*.testing.ts']
+
 const importRules = {
   app: { patterns: [] },
   debug: { patterns: [] },
@@ -154,6 +167,10 @@ export default tseslint.config(
             "CallExpression[callee.object.name='document'][callee.property.name=/^(write|writeln)$/], CallExpression[callee.object.property.name='document'][callee.property.name=/^(write|writeln)$/], CallExpression[callee.object.name='document'][callee.property.value=/^(write|writeln)$/], CallExpression[callee.object.property.name='document'][callee.property.value=/^(write|writeln)$/]",
           message: 'document.write is banned (ASVS V1): render through Preact.',
         },
+        {
+          selector: 'ImportExpression[source.value=/\\.testing(\\.ts)?$/]',
+          message: TESTING_MESSAGE,
+        },
         { selector: 'TSEnumDeclaration', message: 'Enums are not erasable: use a const object (src/AGENTS.md).' },
       ],
     },
@@ -173,6 +190,17 @@ export default tseslint.config(
   {
     files: ['src/core/big/**/*.{ts,tsx}'],
     rules: { 'no-restricted-imports': ['error', importRules.core] },
+  },
+  // Later still: source files, but not tests or testing files, may not import a testing file.
+  ...Object.entries(importRules).map(([dir, rule]) => ({
+    files: [`src/${dir}/**/*.{ts,tsx}`],
+    ignores: [...sourceOnly, ...(dir === 'core' ? ['src/core/big/**'] : [])],
+    rules: { 'no-restricted-imports': ['error', noTestingImports(withBigLibs(rule))] },
+  })),
+  {
+    files: ['src/core/big/**/*.{ts,tsx}'],
+    ignores: sourceOnly,
+    rules: { 'no-restricted-imports': ['error', noTestingImports(importRules.core)] },
   },
   {
     files: ['src/core/**/*.{ts,tsx}'],
