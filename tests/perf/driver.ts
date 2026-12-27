@@ -26,6 +26,10 @@ export type DriverResult = {
   // What the driver did that is not a plain click, with the time (performance.now()), to match a stall to an action.
   events: { t: number; kind: string }[]
   visibility: string
+  // The page was not visible at some moment while sampling; the frames of a hidden page are not a measure.
+  everHidden: boolean
+  // More frames came than the buffer holds, so the later ones were dropped.
+  overflowed: boolean
   // Cash as the page shows it, so the report says the session did play.
   screen: { cash: string }
 }
@@ -48,6 +52,8 @@ export function installDriver(): void {
   const MAX_FRAMES = 1 << 20
   const frames = new Float64Array(MAX_FRAMES)
   let frameCount = 0
+  let overflowed = false
+  let everHidden = false
   let sampling = false
   let readyAt: number | null = null
   const windows: FrameWindow[] = []
@@ -84,15 +90,27 @@ export function installDriver(): void {
     // A browser without long task entries reports zero of them.
   }
 
+  // Stamped in the frame after the button is seen in the DOM, so it is the time of a draw and not of an insertion.
+  let readyQueued = false
   const watchReady = () => {
-    if (readyAt !== null) return
+    if (readyAt !== null || readyQueued) return
     const found = [...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Click Grill Master')
-    if (found) readyAt = performance.now()
+    if (!found) return
+    readyQueued = true
+    requestAnimationFrame(() => {
+      readyAt = performance.now()
+    })
   }
-  new MutationObserver(watchReady).observe(document, { childList: true, subtree: true })
+  new MutationObserver(watchReady).observe(document, { childList: true, subtree: true, characterData: true })
+  document.addEventListener('visibilitychange', () => {
+    if (sampling && document.visibilityState !== 'visible') everHidden = true
+  })
 
   const frame = (t: number) => {
-    if (sampling && frameCount < MAX_FRAMES) frames[frameCount++] = t
+    if (sampling) {
+      if (frameCount < MAX_FRAMES) frames[frameCount++] = t
+      else overflowed = true
+    }
     requestAnimationFrame(frame)
   }
   requestAnimationFrame(frame)
@@ -144,8 +162,10 @@ export function installDriver(): void {
       const sausageCatch = buttonIn(dialog, /^Play Sausage Catch/)
       const leave = buttonIn(dialog, /^(Close|Keep playing)/)
       // The first offer is played (the welcome-back bonus); one that is refused, or comes again, is closed.
-      if (sausageCatch !== undefined && stats.sausageCatchOpened === 0) sausageCatch.click()
-      else if (leave !== undefined) {
+      if (sausageCatch !== undefined && stats.sausageCatchOpened === 0) {
+        note('open Sausage Catch offer')
+        sausageCatch.click()
+      } else if (leave !== undefined) {
         leave.click()
         stats.dialogsClosed++
       } else stats.idleTicks++
@@ -158,9 +178,13 @@ export function installDriver(): void {
       const blocked = customer.querySelector('#customer-cooldown') !== null
       const opener = [...customer.querySelectorAll('button')].find((b) => b.getAttribute('aria-expanded') === 'false')
       const take = buttonIn(customer, /^Take the free reward/)
-      if (big !== undefined && !blocked) big.click()
-      else if (opener !== undefined && !blocked && tick % 2 === 0) opener.click()
-      else if (take !== undefined) {
+      if (big !== undefined && !blocked) {
+        note('open Sausage Catch for a customer')
+        big.click()
+      } else if (opener !== undefined && !blocked && tick % 2 === 0) {
+        note('open a customer offer')
+        opener.click()
+      } else if (take !== undefined) {
         take.click()
         note('take free reward')
         stats.freeRewardsTaken++
@@ -174,13 +198,13 @@ export function installDriver(): void {
       stats.moveOns++
     }
 
-    const grill = document.querySelector<HTMLElement>('.click-button')
-    if (grill !== null) {
+    const grill = document.querySelector<HTMLButtonElement>('.click-button')
+    if (grill !== null && !grill.disabled) {
       grill.click()
       stats.clicks++
     }
 
-    // A second apart: the dearest thing that is affordable, which is what an active player buys.
+    // A second apart: the last affordable Buy button in the page's order.
     if (tick % 10 === 0) {
       const affordable = [...document.querySelectorAll('button')].filter(
         (b) => /^Buy /.test(name(b)) && !(b.getAttribute('aria-describedby') ?? '').includes('short-'),
@@ -220,6 +244,7 @@ export function installDriver(): void {
     },
     start: () => {
       frameCount = 0
+      everHidden = document.visibilityState !== 'visible'
       sampling = true
       timer = setInterval(play, 100)
     },
@@ -235,6 +260,8 @@ export function installDriver(): void {
         longTasks: { ...longTasks, worst: [...longList].sort((a, b) => b.ms - a.ms).slice(0, 8) },
         events,
         visibility: document.visibilityState,
+        everHidden: everHidden || document.visibilityState !== 'visible',
+        overflowed,
         screen: { cash: /Cash £[^\n]*/.exec(document.body.innerText)?.[0] ?? '' },
       }
     },

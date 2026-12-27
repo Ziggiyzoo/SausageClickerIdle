@@ -5,11 +5,12 @@ import { awaySummary, saveAway, seedSave, watchWelcomeBack } from '../e2e/suppor
 import { installDriver } from './driver.ts'
 import type { DriverResult } from './driver.ts'
 import {
-  CATCH_UP_LIMIT_MS,
   frameStats,
   intervalsOf,
+  judgeCatchUp,
   judgeFrames,
   judgeLoads,
+  judgeSession,
   renderReport,
   reportPasses,
   splitByWindows,
@@ -38,7 +39,7 @@ const throttle = async (context: BrowserContext, page: Page, network: boolean) =
 // game can be played. Measured in the page, from the start of the navigation (`performance.now()`), so it includes the network.
 const loadedAt = async (page: Page): Promise<number> => {
   await page.waitForFunction(() => window.__perf?.readyAt() != null && window.__perf?.loadEnd() != null, null, {
-    timeout: 60_000,
+    timeout: 30_000,
   })
   return page.evaluate(() => Math.max(window.__perf!.readyAt()!, window.__perf!.loadEnd()!))
 }
@@ -83,8 +84,10 @@ const catchUp = async (browser: Browser): Promise<number> => {
     await page.addInitScript(watchWelcomeBack)
     await page.goto('/')
     await expect(page.getByRole('dialog', { name: 'Welcome back' })).toBeVisible()
+    await page.waitForFunction(() => window.__welcomeShownAt !== undefined)
     const shownAt = await page.evaluate(() => window.__welcomeShownAt)
     expect(shownAt, 'the observer never saw the dialog').toBeDefined()
+    expect(shownAt!, 'a stamp of zero is no measurement').toBeGreaterThan(0)
     return shownAt!
   } finally {
     await context.close()
@@ -158,14 +161,19 @@ test('the production build holds 60 fps for the session and loads in 3 s under 4
         .map((w) => `${(w.atMs / 1000).toFixed(1)} s ${w.ms.toFixed(0)} ms`)
         .join('; ')}.`,
     )
-    expect(result.visibility).toBe('visible')
-    // The driver must have played for most of the session (half the ticks, a tenth of a second each, a click or a key), or a page
-    // that stopped answering would pass the frame share by sitting still.
-    const played = result.stats.clicks + result.stats.sausageCatchKeys
-    expect(played, 'the driver played for under half the session').toBeGreaterThanOrEqual(durationMs / 100 / 2)
-    expect(result.stats.idleTicks, 'the driver was stuck on a dialog or mini-game').toBeLessThanOrEqual(
-      result.stats.ticks / 10,
-    )
+    const sessionReasons = judgeSession({
+      durationMs,
+      full: SESSION_MS >= FULL_MS,
+      everHidden: result.everHidden,
+      overflowed: result.overflowed,
+      stats: result.stats,
+    })
+    // They fail the frames verdict, so the report names them beside the numbers.
+    frames = {
+      ...frames,
+      pass: frames.pass && sessionReasons.length === 0,
+      reasons: [...frames.reasons, ...sessionReasons],
+    }
   } catch (error) {
     failure = error
     // The throttled session page would otherwise keep playing while the report is written.
@@ -180,7 +188,7 @@ test('the production build holds 60 fps for the session and loads in 3 s under 4
       frames: frames ?? { pass: false, reasons: ['the session did not finish'], stats: frameStats([]) },
       ...(miniGameFrames === undefined ? {} : { miniGameFrames }),
       loads,
-      catchUp: catchUpMs === null ? null : { ms: catchUpMs, pass: catchUpMs < CATCH_UP_LIMIT_MS },
+      catchUp: catchUpMs === null ? null : judgeCatchUp(catchUpMs),
       notes: failure === undefined ? notes : [...notes, `The run stopped early: ${String(failure)}`],
     }
     mkdirSync(REPORT_DIR, { recursive: true })

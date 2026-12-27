@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { format } from '../../src/ui/format/index.ts'
-import { CATCH_UP_LIMIT_MS } from '../perf/frame-stats.ts'
+import { judgeCatchUp } from '../perf/frame-stats.ts'
 import { awaySummary, saveAway, seedSave, watchWelcomeBack } from './support/absence.ts'
 
 // Story 10.8, AC 3: an 8 hour absence settled in the browser, within the catch-up target (GDD D14, architecture 7.4: under 1 s).
@@ -27,9 +27,10 @@ test('an 8 hour absence is settled and the Welcome back dialog is up within a se
   await expect(items.nth(3)).toHaveText(`Cash earned: ${format(away.cashEarned, { numberFormat: 'named' })}.`)
   expect(away.creditedSeconds).toBe(8 * HOUR)
 
+  await page.waitForFunction(() => window.__welcomeShownAt !== undefined)
   const shownAt = await page.evaluate(() => window.__welcomeShownAt)
   expect(shownAt, 'the observer never saw the dialog').toBeDefined()
   expect(shownAt!).toBeGreaterThan(0)
   test.info().annotations.push({ type: 'dialog shown at (ms from navigation start)', description: shownAt!.toFixed(0) })
-  expect(shownAt!).toBeLessThan(CATCH_UP_LIMIT_MS)
+  expect(judgeCatchUp(shownAt!).pass, `${shownAt!.toFixed(0)} ms`).toBe(true)
 })

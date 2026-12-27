@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import type { IncomingHttpHeaders, Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -22,6 +22,8 @@ beforeAll(async () => {
   writeFileSync(join(root, 'assets', 'app.js'), `console.log("${'x'.repeat(2000)}")`)
   writeFileSync(join(root, 'assets', 'app.css'), 'body{margin:0}')
   writeFileSync(join(secretDir, 'secret.txt'), 'outside the folder')
+  // A link inside the folder to a file outside it: the path is inside, the file is not.
+  symlinkSync(join(secretDir, 'secret.txt'), join(root, 'linked.txt'))
   server = createStaticServer(root)
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
@@ -63,6 +65,17 @@ describe('createStaticServer', () => {
     expect(headers['content-encoding']).toBe('gzip')
     expect(gunzipSync(body).toString()).toContain('console.log')
     expect(body.length).toBeLessThan(200)
+  })
+
+  it('sends no-store, so the run sees a cold cache every time', async () => {
+    expect((await get('/')).response.headers.get('cache-control')).toBe('no-store')
+    expect((await raw('/assets/app.js', { 'accept-encoding': 'gzip' })).headers['cache-control']).toBe('no-store')
+  })
+
+  it('refuses a symlink that leads out of the folder', async () => {
+    const { response, body } = await get('/linked.txt')
+    expect(response.status).toBe(403)
+    expect(body.toString()).not.toContain('outside the folder')
   })
 
   it('serves css with its type', async () => {

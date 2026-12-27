@@ -178,7 +178,6 @@ describe('the gzip size gate (Story 10.8)', () => {
     const total = Object.values(files).reduce((sum, text) => sum + gzipBytes(text), 0)
     const dir = bundle(files)
     expect(sizeOf(check(dir))).toBe(total)
-    // Each file is under this limit; only the sum is over it.
     const limit = total - 1
     expect(Object.values(files).every((text) => gzipBytes(text) < limit)).toBe(true)
     expect(check(dir, '--budget', budget({ gzipLimitBytes: limit })).status).toBe(1)
@@ -228,16 +227,48 @@ describe('the gzip size gate (Story 10.8)', () => {
     expect(r.stderr).toMatch(/unknown option --budgt/)
   })
 
-  it('counts .cjs and upper-case extensions too', () => {
-    expect(check(bundle({ 'assets/a.cjs': noise(260_000) })).status).toBe(1)
-    expect(check(bundle({ 'assets/A.JS': noise(260_000) })).status).toBe(1)
+  // Each fixture has a small .js beside it: with no .js the script stops at "no built scripts" and never reaches the size gate.
+  it.each([
+    ['a .cjs file', 'assets/a.cjs'],
+    ['an upper-case .JS file', 'assets/A.JS'],
+  ])('counts %s in the size, naming it', (_name, path) => {
+    const r = check(bundle({ 'assets/ok.js': '1', [path]: noise(260_000) }))
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/over the 150000 limit/)
+    expect(r.stderr).toContain(path)
+  })
+
+  it('counts a build made only of .cjs scripts as a built bundle, not as no scripts', () => {
+    const r = check(bundle({ 'assets/a.cjs': '1' }))
+    expect(r.status).toBe(0)
+  })
+
+  // The page's CSP forbids inline script and style, and Vite emits none, so the gate counts only files. An inline one would
+  // escape the count, so it fails instead.
+  it.each([
+    ['an inline script', '<script>run()</script>'],
+    ['an inline module script', '<script type="module">run()</script>'],
+    ['an upper-case inline script', '<SCRIPT>run()</SCRIPT>'],
+    ['an inline style block', '<style>body{margin:0}</style>'],
+  ])('fails when the page holds %s, which the size would not count', (_name, html) => {
+    const r = check(bundle({ 'index.html': `<html>${html}</html>`, 'assets/app.js': '1' }))
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/inline/)
+    expect(r.stderr).toContain('index.html')
+  })
+
+  it('passes a page whose scripts and styles are files', () => {
+    const html =
+      '<html><script type="module" crossorigin src="/assets/app.js"></script><link rel="stylesheet" href="/assets/a.css"></html>'
+    expect(check(bundle({ 'index.html': html, 'assets/app.js': '1', 'assets/a.css': 'a{}' })).status).toBe(0)
   })
 
   it('fails on --budget with no file name', () => {
     expect(check(bundle({ 'assets/app.js': '1' }), '--budget').status).toBe(1)
   })
 
-  // The real build is the one `make lint` checks. This proves the shipped bundle is inside the shipped limit.
+  // The real build is the one `make lint` checks. This proves the shipped bundle is inside the limit in the budget file; the
+  // limit itself is pinned by "ships a limit of 150,000 bytes" above.
   it('passes the real production build under the shipped limit', { timeout: 120_000 }, () => {
     const out = mkdtempSync(join(tmpdir(), 'bundle-production-'))
     dirs.push(out)

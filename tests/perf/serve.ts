@@ -1,4 +1,4 @@
-import { createReadStream, readdirSync, readFileSync, statSync } from 'node:fs'
+import { createReadStream, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { Server } from 'node:http'
 import { extname, join, normalize, sep } from 'node:path'
@@ -23,6 +23,7 @@ const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '
 
 export const createStaticServer = (root: string): Server => {
   const base = normalize(root.endsWith(sep) ? root : root + sep)
+  const realBase = realpathSync(base) + sep
   // Compressed before the first request, so the first cold load of a run does not also pay for gzip.
   const zipped = new Map<string, Buffer>()
   const bodyOf = (file: string): Buffer => {
@@ -60,6 +61,12 @@ export const createStaticServer = (root: string): Server => {
       return fail(404)
     }
     if (!info.isFile()) return fail(404)
+    // `statSync` follows a symlink, so a link inside the folder could lead out of it.
+    try {
+      if (!realpathSync(file).startsWith(realBase)) return fail(403)
+    } catch {
+      return fail(404)
+    }
     const ext = extname(file)
     const headers: Record<string, string | number> = {
       'content-type': TYPES[ext] ?? 'application/octet-stream',

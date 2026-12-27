@@ -19,7 +19,7 @@ export default defineConfig({
     // The production build, checked for debug markers and the size limit before it is served; `dist-perf` is its own folder so
     // `dist/` and `dist-e2e/` stay as they are.
     command:
-      'npx vite build --outDir dist-perf --emptyOutDir && node scripts/check-release-bundle.mjs dist-perf && node tests/perf/serve.ts dist-perf 4174',
+      'npx --no-install vite build --outDir dist-perf --emptyOutDir && node scripts/check-release-bundle.mjs dist-perf && node tests/perf/serve.ts dist-perf 4174',
     timeout: 180_000,
     url: 'http://127.0.0.1:4174',
     reuseExistingServer: false,

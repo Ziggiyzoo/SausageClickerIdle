@@ -88,7 +88,9 @@ try {
 } catch {
   // Falls through to the no-scripts failure.
 }
-if (!all.some((f) => ['.js', '.mjs'].includes(extname(f)))) fail(`check-release-bundle: no built scripts in ${dir}`)
+const SCRIPTS = ['.js', '.mjs', '.cjs']
+if (!all.some((f) => SCRIPTS.includes(extname(f).toLowerCase())))
+  fail(`check-release-bundle: no built scripts in ${dir}`)
 
 let found = false
 for (const marker of MARKERS) {
@@ -105,9 +107,18 @@ for (const marker of MARKERS) {
   }
 }
 
-// Each file is gzipped on its own at level 9 and the sizes are added, as a host compresses each response. The page, images and
-// source maps are not counted: the budget is for what a first load runs, and the page's CSP forbids inline script and style,
-// so index.html holds none (docs/proposed-ci/public/_headers).
+// A page's inline script or style would escape the size below (only files are counted), and Vite emits none, so one fails here.
+// A script tag without src is inline; so is any style block.
+const inline = all.filter(
+  (f) => extname(f).toLowerCase() === '.html' && /<style\b|<script\b(?![^>]*\bsrc\s*=)/i.test(readFileSync(f, 'utf8')),
+)
+for (const f of inline)
+  console.error(
+    `check-release-bundle: ${relative(dir, f).split('\\').join('/')} holds an inline script or style, which the size does not count`,
+  )
+
+// Gzipped one file at a time, as a host compresses each response. The page, images and source maps are not counted: the budget
+// is for what a first load runs.
 const SIZED = ['.js', '.mjs', '.cjs', '.css']
 const sized = all
   .filter((f) => SIZED.includes(extname(f).toLowerCase()))
@@ -120,6 +131,6 @@ if (over) {
       sized.map((f) => `  ${f.name} ${f.bytes} bytes`).join('\n'),
   )
 }
-if (found || over) process.exit(1)
+if (found || over || inline.length > 0) process.exit(1)
 console.log(`check-release-bundle: gzip total ${total} bytes of the ${limit} limit`)
 console.log('check-release-bundle: ok')

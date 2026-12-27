@@ -34,17 +34,25 @@ declare global {
   }
 }
 
-// Serialized into the page by `addInitScript`: `performance.now()` counts from the start of the navigation, so the time at
-// which the Welcome back dialog first exists is the whole cost of getting there. The page is watched from the first script,
-// before anything draws.
+// Serialized into the page by `addInitScript`: `performance.now()` counts from the start of the navigation, so the time of the
+// frame after the Welcome back dialog first exists is the whole cost of getting there. The page is watched from the first
+// script, before anything draws.
 export function watchWelcomeBack(): void {
+  let queued = false
   const seen = () => {
-    if (window.__welcomeShownAt !== undefined) return
+    if (window.__welcomeShownAt !== undefined || queued) return
     // Any dialog: the end-of-slice one can sit before it in the page.
-    for (const dialog of document.querySelectorAll('[role="dialog"]'))
-      if (/Welcome back/.test(dialog.textContent ?? '')) window.__welcomeShownAt = performance.now()
+    for (const dialog of document.querySelectorAll('[role="dialog"]')) {
+      if (!/Welcome back/.test(dialog.textContent ?? '')) continue
+      // The stamp is taken in the next frame, so it is the time of a draw and not of the insertion.
+      queued = true
+      requestAnimationFrame(() => {
+        window.__welcomeShownAt = performance.now()
+      })
+      return
+    }
   }
-  new MutationObserver(seen).observe(document, { childList: true, subtree: true })
+  new MutationObserver(seen).observe(document, { childList: true, subtree: true, characterData: true })
 }
 
 // Serialized into the page by `addInitScript`: stores the save once per tab, so a reload keeps the game it made.
