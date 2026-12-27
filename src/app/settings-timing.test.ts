@@ -43,9 +43,9 @@ describe('the Timing setting (Story 10.6, AC 1)', () => {
 
   it('stores version 2 with the timing level and reads it back', () => {
     expect(SETTINGS_VERSION).toBe(2)
-    const { version: _v, ...fields } = V2
     const settings = parseSettings(JSON.stringify(V2))
-    expect(settings).toEqual(fields)
+    expect(settings).toEqual({ ...V2, version: undefined })
+    expect('version' in settings).toBe(false)
     expect(JSON.parse(serializeSettings(settings))).toEqual(V2)
   })
 
@@ -82,7 +82,11 @@ describe('the Timing setting (Story 10.6, AC 1)', () => {
 
 describe('the version 1 to 2 migration (Story 10.6, AC 1, OD9)', () => {
   it('reads relaxedTiming true as Relaxed and false as Standard, and keeps every other setting', () => {
-    expect(parseSettings(JSON.stringify(V1))).toMatchObject({ timing: 'relaxed', numberFormat: 'scientific', buyAmount: 10 })
+    expect(parseSettings(JSON.stringify(V1))).toMatchObject({
+      timing: 'relaxed',
+      numberFormat: 'scientific',
+      buyAmount: 10,
+    })
     expect(parseSettings(JSON.stringify({ ...V1, relaxedTiming: false })).timing).toBe('standard')
     expect('relaxedTiming' in parseSettings(JSON.stringify(V1))).toBe(false)
   })

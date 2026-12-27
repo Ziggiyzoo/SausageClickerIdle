@@ -55,7 +55,10 @@ describe('the live-region conventions (Story 10.6, AC 3)', () => {
     { stage: 'stopped', message: 'The import stopped.' },
   ]
   const screens: [string, ComponentChildren][] = [
-    ['Problems, everything wrong at once', h(Problems, { unexpected: true, saveFailing: true, stopped: true, onDismiss: vi.fn(), onReload: vi.fn() })],
+    [
+      'Problems, everything wrong at once',
+      h(Problems, { unexpected: true, saveFailing: true, stopped: true, onDismiss: vi.fn(), onReload: vi.fn() }),
+    ],
     ['Problems, an unexpected error', h(Problems, { unexpected: true, saveFailing: false, onDismiss: vi.fn() })],
     ['BootFailed', h(BootFailed, { onReload: vi.fn() })],
     [
@@ -74,17 +77,27 @@ describe('the live-region conventions (Story 10.6, AC 3)', () => {
     ],
     ...stages.map((view): [string, ComponentChildren] => [
       `ImportSave ${view.stage}`,
-      h(ImportSave, { view, onCheck: vi.fn(), onFile: vi.fn(), onConfirm: vi.fn(), onCancel: vi.fn(), onReload: vi.fn() }),
+      h(ImportSave, {
+        view,
+        onCheck: vi.fn(),
+        onFile: vi.fn(),
+        onConfirm: vi.fn(),
+        onCancel: vi.fn(),
+        onReload: vi.fn(),
+      }),
     ]),
   ]
 
-  it.each(screens)('%s: every role="alert" wraps text only, never a heading, list, button or section', (_name, node) => {
-    for (const alert of all(expand(node)).filter((e) => e.props.role === 'alert'))
-      expect(
-        alert.children.every((child) => typeof child === 'string'),
-        JSON.stringify(alert.props),
-      ).toBe(true)
-  })
+  it.each(screens)(
+    '%s: every role="alert" wraps text only, never a heading, list, button or section',
+    (_name, node) => {
+      for (const alert of all(expand(node)).filter((e) => e.props.role === 'alert'))
+        expect(
+          alert.children.every((child) => typeof child === 'string'),
+          JSON.stringify(alert.props),
+        ).toBe(true)
+    },
+  )
 
   it('keeps the error text of LoadFailed in an alert, so it is announced when the screen appears', () => {
     const tree = expand(
@@ -98,7 +111,14 @@ describe('the live-region conventions (Story 10.6, AC 3)', () => {
   it('draws the import progress status through a role="status" region that exists in every stage but "working" holds the words', () => {
     for (const view of stages) {
       const tree = expand(
-        h(ImportSave, { view, onCheck: vi.fn(), onFile: vi.fn(), onConfirm: vi.fn(), onCancel: vi.fn(), onReload: vi.fn() }),
+        h(ImportSave, {
+          view,
+          onCheck: vi.fn(),
+          onFile: vi.fn(),
+          onConfirm: vi.fn(),
+          onCancel: vi.fn(),
+          onReload: vi.fn(),
+        }),
       )
       expect(all(tree).filter((e) => e.props.role === 'status').length, view.stage).toBe(1)
     }

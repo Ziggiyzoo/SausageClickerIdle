@@ -199,8 +199,7 @@ export const format = (value: Big, settings: FormatSettings): string => {
   return negative && body !== '0' ? `-${body}` : body
 }
 
-const spelled = (name: string): string =>
-  [...name].map((c) => (c === c.toUpperCase() ? `capital ${c}` : c)).join(' ')
+const spelled = (name: string): string => [...name].map((c) => (c === c.toUpperCase() ? `capital ${c}` : c)).join(' ')
 
 // The same figure as words, for a screen reader (Story 10.6; WCAG 1.3.1): "1.23e45" is read letter by letter, "1.23 times ten
 // to the 45" is not. Named keeps its names, which are words, and spells out a letter unit.

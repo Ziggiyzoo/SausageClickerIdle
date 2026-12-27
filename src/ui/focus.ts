@@ -62,7 +62,10 @@ export type Focusable = { focus(): void }
 const fromPage = (selector: string): Focusable | null => document.querySelector<HTMLElement>(selector)
 
 // Returns the target that took focus, or null when the page has none of them.
-export const returnFocus = (row: FocusRow, find: (selector: string) => Focusable | null = fromPage): FocusTarget | null => {
+export const returnFocus = (
+  row: FocusRow,
+  find: (selector: string) => Focusable | null = fromPage,
+): FocusTarget | null => {
   const targets: readonly FocusTarget[] = [...FOCUS_TABLE[row], 'play', 'main']
   for (const target of targets) {
     const element = find(FOCUS_SELECTORS[target])
@@ -77,8 +80,9 @@ export const returnFocus = (row: FocusRow, find: (selector: string) => Focusable
 // it, and its arrival is announced politely instead.
 export const focusIsFree = (active: Element | null): boolean => {
   if (active === null) return true
-  const tag = active.tagName
+  const tag = (active.tagName ?? '').toUpperCase()
   if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return false
   if ((active as HTMLElement).isContentEditable) return false
-  return active.closest('section[aria-label="Mini-game"]') === null
+  // A fake or detached node has no `closest`; it is not inside a game.
+  return typeof active.closest !== 'function' || active.closest('section[aria-label="Mini-game"]') === null
 }

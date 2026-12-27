@@ -56,7 +56,14 @@ export function Offer({ id, offer }: { readonly id: string; readonly offer: Offl
   )
 }
 
-export function OfflineOffers({ announcement, announcementSeq, playing, welcomeBack, beforeYouGo, hosted }: OfflineOffersViewProps) {
+export function OfflineOffers({
+  announcement,
+  announcementSeq,
+  playing,
+  welcomeBack,
+  beforeYouGo,
+  hosted,
+}: OfflineOffersViewProps) {
   return (
     <section aria-label="Offline offers" tabIndex={-1}>
       <LiveRegion text={announcement} seq={announcementSeq ?? 0} />

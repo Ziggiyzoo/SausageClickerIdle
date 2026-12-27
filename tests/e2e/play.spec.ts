@@ -169,9 +169,7 @@ test.describe('buying with a chosen amount (AC 2)', () => {
     const buy = page.getByRole('button', { name: /^Buy Bun Tray 10 for £/ })
     await expect(buy).toBeVisible()
     await buy.click()
-    await expect(page.locator('[data-region="play-messages"]')).toHaveText(
-      'Bought 10 Bun Tray. Now level 10.',
-    )
+    await expect(page.locator('[data-region="play-messages"]')).toHaveText('Bought 10 Bun Tray. Now level 10.')
     await expect(page.locator('.items')).toContainText(/Bun Tray\s*Level 10, costs £/)
   })
 

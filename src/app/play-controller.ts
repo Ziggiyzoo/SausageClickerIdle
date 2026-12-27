@@ -147,8 +147,11 @@ export const createPlayController = ({
     if (result === 'ok') {
       const level = levelOf(store.getSnapshot().state, item)
       const bought = level - before
-      saidAction.say(`Bought ${bought > 1 ? `${format(fromNumber(bought))} ` : ''}${name}. Now level ${format(fromNumber(level))}.`)
-    } else saidAction.say(result === 'insufficient' ? `Not enough Cash to buy ${name}.` : `${name} could not be bought.`)
+      saidAction.say(
+        `Bought ${bought > 1 ? `${format(fromNumber(bought))} ` : ''}${name}. Now level ${format(fromNumber(level))}.`,
+      )
+    } else
+      saidAction.say(result === 'insufficient' ? `Not enough Cash to buy ${name}.` : `${name} could not be bought.`)
     redraw()
   }
 
@@ -233,7 +236,8 @@ export const createPlayController = ({
         const name = franchiseName(id)
         const result = dispatch({ type: 'buyFranchise', id })
         const line = store.getSnapshot().derived.franchise.find((l) => l.id === id)
-        if (result === 'ok') sharesNote = `Bought ${name}. Now level ${store.getSnapshot().state.franchiseLevels[id] ?? 0}.`
+        if (result === 'ok')
+          sharesNote = `Bought ${name}. Now level ${store.getSnapshot().state.franchiseLevels[id] ?? 0}.`
         else if (result === 'insufficient') sharesNote = `Not enough Shares to buy ${name}.`
         else if (result === 'maxed') sharesNote = `${name} is already at its top level.`
         else sharesNote = `${name} could not be bought.`

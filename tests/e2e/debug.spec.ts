@@ -31,7 +31,9 @@ test('Reset highWater reports the reset and marks the run as debug-used (Story 7
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
   expect((await probe(page)).debugUsed).toBe(false)
   await page.getByRole('button', { name: 'Reset highWater' }).click()
-  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('Reset highWater to the current time')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText(
+    'Reset highWater to the current time',
+  )
   expect((await probe(page)).debugUsed).toBe(true)
 })
 
@@ -81,7 +83,9 @@ test('an offline skip past the cap says what the cap credited, not that the whol
   await page.getByRole('radio', { name: 'Offline' }).check()
   await page.getByLabel('Seconds').fill('100000')
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('Skipped 100000 seconds offline; the cap credited')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText(
+    'Skipped 100000 seconds offline; the cap credited',
+  )
 })
 
 test('a refused action says what is wrong and changes nothing', async ({ page }) => {
@@ -101,7 +105,12 @@ test('granting Cash says what was granted, echoing the typed amount trimmed', as
   await page.getByRole('button', { name: 'Grant' }).click()
   await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('Granted')
   // textContent, because toHaveText collapses the whitespace this checks.
-  expect(await page.locator('[data-sc-debug-panel]').getByRole('status').evaluate((el) => el.textContent)).toBe('Granted 5e3 Cash.')
+  expect(
+    await page
+      .locator('[data-sc-debug-panel]')
+      .getByRole('status')
+      .evaluate((el) => el.textContent),
+  ).toBe('Granted 5e3 Cash.')
   const after = await probe(page)
   expect(after.debugUsed).toBe(true)
   // The status text alone would pass a handler that granted nothing. The slack covers income

@@ -147,7 +147,15 @@ window.addEventListener('unhandledrejection', (event) => {
   if (!drawn && !bootStarted) showBootFailure(event.reason)
 })
 
-const core = createCore(config, {}, {}, undefined, undefined, () => timeScale(), () => customersWait())
+const core = createCore(
+  config,
+  {},
+  {},
+  undefined,
+  undefined,
+  () => timeScale(),
+  () => customersWait(),
+)
 const platform = createWebPlatform()
 // Asserts every registered game's limit and unlock rule at startup (architecture 11), and that every config game is registered.
 const miniGames = createRegistry(createGames(config.balance), config.minigames)
@@ -255,7 +263,8 @@ function mount(game: BootReady) {
     dispatch: (action) => runtime.dispatch(action),
     redraw: () => redraw(),
     focusRegion: (row) => returnFocus(row),
-    holdsFocus: () => document.querySelector('section[aria-label="Customer"]')?.contains(document.activeElement) === true,
+    holdsFocus: () =>
+      document.querySelector('section[aria-label="Customer"]')?.contains(document.activeElement) === true,
     rewards: {
       criticMultiplier: core.config.balance.CUSTOMER_CRITIC_FREE_MULTIPLIER,
       criticSeconds: core.config.balance.CUSTOMER_CRITIC_FREE_SECONDS,
@@ -297,7 +306,11 @@ function mount(game: BootReady) {
     // open, so the table falls back to the tab panel and then the offers region.
     focusRegion: (route, from) =>
       returnFocus(
-        from === 'dialog' ? 'offerClosedFromDialog' : route === 'beforeYouGo' ? 'beforeYouGoClosed' : 'welcomeOfferClosed',
+        from === 'dialog'
+          ? 'offerClosedFromDialog'
+          : route === 'beforeYouGo'
+            ? 'beforeYouGoClosed'
+            : 'welcomeOfferClosed',
       ),
     focusPlay: whenNoDialog('welcomeBackClosed'),
     ...offerFigures(core.config.balance, config.minigames, SAUSAGE_CATCH_ID),

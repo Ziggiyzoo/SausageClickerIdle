@@ -423,13 +423,17 @@ describe('focus after a control leaves (Story 10.6, AC 4)', () => {
   })
 
   it('goes to the import heading while the import is written, and again if it is refused or stopped', async () => {
-    const refused = setup({ commit: () => Promise.resolve<CommitResult>({ ok: false, retired: false, message: 'No.' }) })
+    const refused = setup({
+      commit: () => Promise.resolve<CommitResult>({ ok: false, stage: 'backup', retired: false, message: 'No.' }),
+    })
     refused.controller.importProps().onCheck('SC1:abc')
     refused.controller.importProps().onConfirm()
     expect(refused.deps.focus).toHaveBeenLastCalledWith('importWorking')
     await flush()
     expect(refused.deps.focus).toHaveBeenLastCalledWith('importFailed')
-    const stopped = setup({ commit: () => Promise.resolve<CommitResult>({ ok: false, retired: true, message: 'Stopped.' }) })
+    const stopped = setup({
+      commit: () => Promise.resolve<CommitResult>({ ok: false, stage: 'write', retired: true, message: 'Stopped.' }),
+    })
     stopped.controller.importProps().onCheck('SC1:abc')
     stopped.controller.importProps().onConfirm()
     await flush()

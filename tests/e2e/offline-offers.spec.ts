@@ -124,9 +124,7 @@ test('a finished game pays the welcome-back by its band, announces it, and start
   // The cooldown is shared, so the boost is refused and the reason is said, politely.
   await boostPanel.getByRole('button', { name: BOOST }).click()
   await expect(host(page)).toHaveCount(0)
-  await expect(region.locator('[role="status"]')).toHaveText(
-    /^Sausage Catch is resting\. Try again in \d+ seconds?\.$/,
-  )
+  await expect(region.locator('[role="status"]')).toHaveText(/^Sausage Catch is resting\. Try again in \d+ seconds?\.$/)
   expect((await probe(page)).beforeYouGo).toBeNull()
 })
 
@@ -151,11 +149,17 @@ test('a finished game stores the before-you-go boost, and the next absence uses 
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   // The boost lifts the cap from 8 hours by 4 hours x 0.8 x the band's fraction, and is spent by this absence.
   const credited = Math.round((8 + 4 * 0.8 * FRACTION[band]!) * 3600)
-  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText('Skipped 100000 seconds offline; the cap credited')
-  const said = (await page.locator('[data-sc-debug-panel]').getByRole('status').textContent())!.match(/credited ([\d.]+) seconds/)![1]!
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toContainText(
+    'Skipped 100000 seconds offline; the cap credited',
+  )
+  const said = (await page.locator('[data-sc-debug-panel]').getByRole('status').textContent())!.match(
+    /credited ([\d.]+) seconds/,
+  )![1]!
   expect(Number(said)).toBeCloseTo(credited, 3)
   expect((await probe(page)).beforeYouGo).toBeNull()
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
-  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText('Skipped 100000 seconds offline; the cap credited 28800 seconds.')
+  await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText(
+    'Skipped 100000 seconds offline; the cap credited 28800 seconds.',
+  )
   await expect(boostPanel.getByRole('button', { name: BOOST })).toBeVisible()
 })

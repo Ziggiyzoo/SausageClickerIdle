@@ -42,7 +42,13 @@ describe('names and lists (Story 10.6)', () => {
 
   it('names the welcome-back dialog by its heading, and not by a second label that repeats it', () => {
     const offer = { text: 'x', label: 'Play', canPlay: true, cooldown: '', onPlay: vi.fn() }
-    const dialog: WelcomeBackDialogProps = { lines: ['You were away 1 hour.'], offer, boost: offer, playing: false, onClose: vi.fn() }
+    const dialog: WelcomeBackDialogProps = {
+      lines: ['You were away 1 hour.'],
+      offer,
+      boost: offer,
+      playing: false,
+      onClose: vi.fn(),
+    }
     const tree = all(expand(h(WelcomeBack, { dialog })))
     const section = tree.find((e) => e.props.role === 'dialog')!
     expect(section.props['aria-label']).toBeUndefined()
@@ -51,7 +57,13 @@ describe('names and lists (Story 10.6)', () => {
   })
 
   it('describes an offer button by its text and by the wait while the game rests', () => {
-    const resting = { text: 'Offer text.', label: 'Play', canPlay: true, cooldown: 'Sausage Catch is resting. Try again in 5 seconds.', onPlay: vi.fn() }
+    const resting = {
+      text: 'Offer text.',
+      label: 'Play',
+      canPlay: true,
+      cooldown: 'Sausage Catch is resting. Try again in 5 seconds.',
+      onPlay: vi.fn(),
+    }
     const tree = all(expand(h(Offer, { id: 'x-offer', offer: resting })))
     const button = tree.find((e) => e.type === 'button')!
     expect(button.props['aria-describedby']).toBe('x-offer x-offer-cooldown')

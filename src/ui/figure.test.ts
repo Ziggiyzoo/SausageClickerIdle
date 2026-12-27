@@ -24,7 +24,10 @@ describe('Num (Story 10.6, AC 6)', () => {
   })
 
   it('draws the written form hidden from assistive technology beside the words, visually hidden, when they differ', () => {
-    const [shown, said] = expand(h(Num, { visual: '1.23e45', spoken: '1.23 times ten to the 45' })) as Exclude<Tree, string>[]
+    const [shown, said] = expand(h(Num, { visual: '1.23e45', spoken: '1.23 times ten to the 45' })) as Exclude<
+      Tree,
+      string
+    >[]
     expect(shown!.props['aria-hidden']).toBe('true')
     expect(shown!.children).toEqual(['1.23e45'])
     expect(said!.props.class).toBe('visually-hidden')

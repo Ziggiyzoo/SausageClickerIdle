@@ -33,7 +33,8 @@ const populated: Partial<GameState> = {
   cash: fromNumber(1e9),
   shares: fromNumber(500),
   sharesEarned: fromNumber(500),
-  achievements: ['hot-off-the-grill'],
+  // Held, so bulk-buy is unlocked and the Settings tab shows the Buy amount control (a Story 8.5 entry asked for its text spacing).
+  achievements: ['hot-off-the-grill', fete.id],
 }
 const finished: Partial<GameState> = {
   location: last,
@@ -58,7 +59,8 @@ const seed = (page: Page, entries: Record<string, string>) =>
 type Mode = 'narrow' | 'spacing' | 'zoom'
 const MODES: readonly Mode[] = ['narrow', 'spacing', 'zoom']
 // WCAG 1.4.12: line height 1.5, paragraph spacing 2, letter spacing 0.12 and word spacing 0.16, all times the font size.
-const SPACING = '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important } p { margin-bottom: 2em !important }'
+const SPACING =
+  '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important } p { margin-bottom: 2em !important }'
 const ZOOM = 'html { font-size: 200% !important }'
 const apply = async (page: Page, mode: Mode) => {
   await page.setViewportSize({ width: 320, height: 640 })
@@ -71,9 +73,11 @@ type Problem = { kind: 'scroll' | 'clip' | 'overlap'; what: string }
 const problems = (page: Page): Promise<Problem[]> =>
   page.evaluate(() => {
     const out: { kind: 'scroll' | 'clip' | 'overlap'; what: string }[] = []
-    const name = (el: Element) => `${el.tagName.toLowerCase()}${el.getAttribute('aria-label') ? `[${el.getAttribute('aria-label')}]` : ''} "${(el.textContent ?? '').trim().slice(0, 30)}"`
+    const name = (el: Element) =>
+      `${el.tagName.toLowerCase()}${el.getAttribute('aria-label') ? `[${el.getAttribute('aria-label')}]` : ''} "${(el.textContent ?? '').trim().slice(0, 30)}"`
     const root = document.documentElement
-    if (root.scrollWidth > window.innerWidth) out.push({ kind: 'scroll', what: `page ${root.scrollWidth} > ${window.innerWidth}` })
+    if (root.scrollWidth > window.innerWidth)
+      out.push({ kind: 'scroll', what: `page ${root.scrollWidth} > ${window.innerWidth}` })
     const visible = (el: Element) => {
       const r = el.getBoundingClientRect()
       const style = getComputedStyle(el)
@@ -85,7 +89,10 @@ const problems = (page: Page): Promise<Problem[]> =>
       const cuts = ['hidden', 'clip'].includes(style.overflowX) || ['hidden', 'clip'].includes(style.overflowY)
       if (cuts && (el.textContent ?? '').trim() !== '' && el.tagName !== 'OPTION') {
         if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
-          out.push({ kind: 'clip', what: `${name(el)} ${el.scrollWidth}x${el.scrollHeight} in ${el.clientWidth}x${el.clientHeight}` })
+          out.push({
+            kind: 'clip',
+            what: `${name(el)} ${el.scrollWidth}x${el.scrollHeight} in ${el.clientWidth}x${el.clientHeight}`,
+          })
       }
     }
     const controls = [...document.querySelectorAll('button, input, select, textarea, a[href], [role="tab"]')].filter(
@@ -117,7 +124,18 @@ for (const mode of MODES) {
   test.describe(`at ${mode === 'narrow' ? '320 px' : mode === 'spacing' ? '320 px with the 1.4.12 text-spacing overrides' : '320 px with text at 200%'}`, () => {
     for (const tab of ['Map', 'Upgrades', 'Shares', 'Achievements', 'Settings']) {
       test(`the ${tab} tab fits`, async ({ page }) => {
-        await open(page, { 'sc:save:current': saveOf(populated), 'sc:settings': JSON.stringify({ version: 2, numberFormat: 'named', buyAmount: 10, reducedMotion: false, sound: true, timing: 'standard', keyboardShortcuts: true }) })
+        await open(page, {
+          'sc:save:current': saveOf(populated),
+          'sc:settings': JSON.stringify({
+            version: 2,
+            numberFormat: 'named',
+            buyAmount: 10,
+            reducedMotion: false,
+            sound: true,
+            timing: 'standard',
+            keyboardShortcuts: true,
+          }),
+        })
         await expect(grillMaster(page)).toBeVisible()
         await apply(page, mode)
         await page.getByRole('tab', { name: tab, exact: true }).click()

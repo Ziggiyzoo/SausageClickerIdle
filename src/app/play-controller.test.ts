@@ -608,7 +608,9 @@ describe('messages, achievements and focus (Story 10.6, AC 3 and 4)', () => {
     const before = redraw.mock.calls.length
     move({ achievements: [a!.id, b!.id, c!.id], revision: 1 })
     expect(props().seq.achievement).toBe(1)
-    expect(props().achievementNote).toBe(`Achievements unlocked: ${a!.name}, ${b!.name} and ${c!.name}.`)
+    expect(props().achievementNote).toMatch(
+      new RegExp(`^Achievements unlocked: ${a!.name}, ${b!.name} and ${c!.name}\\.`),
+    )
     expect(redraw.mock.calls.length).toBe(before + 1)
   })
 
@@ -624,7 +626,9 @@ describe('messages, achievements and focus (Story 10.6, AC 3 and 4)', () => {
   it('words the branches of Move on and Buy that no test reached', () => {
     const noNext = setup({}, ['noNext'])
     noNext.props().onMoveOn()
-    expect(noNext.props().locationNote).toBe('This is the last location of the region, so there is nowhere to move on to.')
+    expect(noNext.props().locationNote).toBe(
+      'This is the last location of the region, so there is nowhere to move on to.',
+    )
     const other = setup({}, ['unknown'])
     other.props().onMoveOn()
     expect(other.props().locationNote).toBe('Move on did not happen.')

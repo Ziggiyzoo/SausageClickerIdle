@@ -216,7 +216,8 @@ export const createOfflineOffersController = ({
       said.say(reasonFor(state, route) ?? `Sausage Catch could not start. ${NOT_PAID}`)
       redraw()
       // A refusal can take the offer away (it was claimed, or a boost now waits), and its button with it.
-      const offer = route === 'welcomeBack' ? (from === 'dialog' ? dialogOffer(state) : welcome(state)) : boost(state, from)
+      const offer =
+        route === 'welcomeBack' ? (from === 'dialog' ? dialogOffer(state) : welcome(state)) : boost(state, from)
       if (offer === null || !offer.canPlay) focusRegion(route, from)
       return
     }
@@ -260,7 +261,11 @@ export const createOfflineOffersController = ({
         ? ` and earned ${formatCash(cashEarned)} Cash.`
         : ', but earned no Cash, so there is nothing to claim.')
     const counted = capped && gt(cashEarned, ZERO) ? ` Only the first ${duration(creditedSeconds)} counted.` : ''
-    const base = { label: 'Play Sausage Catch to claim the welcome-back bonus', cooldown: '', onPlay: play('welcomeBack') }
+    const base = {
+      label: 'Play Sausage Catch to claim the welcome-back bonus',
+      cooldown: '',
+      onPlay: play('welcomeBack'),
+    }
     if (!gt(cashEarned, ZERO)) return { ...base, text: head, canPlay: false }
     if (offer.claimed)
       return {
@@ -277,7 +282,11 @@ export const createOfflineOffersController = ({
   }
 
   const boost = (state: GameState, from?: 'dialog'): OfflineOffer => {
-    const base = { label: 'Play Sausage Catch for a before-you-go boost', cooldown: '', onPlay: play('beforeYouGo', from) }
+    const base = {
+      label: 'Play Sausage Catch for a before-you-go boost',
+      cooldown: '',
+      onPlay: play('beforeYouGo', from),
+    }
     if (state.beforeYouGo !== null)
       return {
         ...base,
@@ -291,7 +300,6 @@ export const createOfflineOffersController = ({
       canPlay: true,
     })
   }
-
 
   const summaryLines = (summary: NonNullable<GameState['welcomeBack']>['summary']): readonly string[] => {
     const { awaySeconds, creditedSeconds, capped, cashEarned, sharesEarned, shareBefore, shareAfter } = summary
@@ -326,7 +334,11 @@ export const createOfflineOffersController = ({
   const dialogOffer = (state: GameState): OfflineOffer => {
     const record = state.welcomeBack!
     const { cashEarned } = record.summary
-    const base = { label: 'Play Sausage Catch to claim the welcome-back bonus', cooldown: '', onPlay: play('welcomeBack', 'dialog') }
+    const base = {
+      label: 'Play Sausage Catch to claim the welcome-back bonus',
+      cooldown: '',
+      onPlay: play('welcomeBack', 'dialog'),
+    }
     if (!gt(cashEarned, ZERO))
       return { ...base, text: 'Your welcome-back earned no Cash, so there is nothing to claim.', canPlay: false }
     if (record.claimed)
@@ -350,7 +362,9 @@ export const createOfflineOffersController = ({
       return
     }
     // Only the open game can refuse it (the core says `inSession`); the record stays and the offers come back with the game.
-    said.say(sessionOf(after) !== null ? 'Finish the game that is open first.' : 'The welcome-back could not be closed.')
+    said.say(
+      sessionOf(after) !== null ? 'Finish the game that is open first.' : 'The welcome-back could not be closed.',
+    )
     redraw()
   }
 
@@ -364,7 +378,6 @@ export const createOfflineOffersController = ({
           playing: sessionOf(state) !== null,
           onClose: close,
         }
-
 
   return {
     // A second mount replaces this controller, which must then stop listening to the store (Story 10.1).

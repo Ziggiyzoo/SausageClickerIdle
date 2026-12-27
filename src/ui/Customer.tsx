@@ -63,7 +63,9 @@ export function Customer({
               {(cooldown ?? '') === '' ? null : <p id="customer-cooldown">{cooldown}</p>}
               <button
                 type="button"
-                aria-describedby={(cooldown ?? '') === '' ? 'customer-big-offer' : 'customer-big-offer customer-cooldown'}
+                aria-describedby={
+                  (cooldown ?? '') === '' ? 'customer-big-offer' : 'customer-big-offer customer-cooldown'
+                }
                 onClick={onPlay}
               >
                 Play Sausage Catch for a bigger reward

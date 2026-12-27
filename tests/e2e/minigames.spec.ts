@@ -54,7 +54,7 @@ test('a keyboard-only run completes the game, offers no claim and pays nothing (
   const result = host.getByRole('group', { name: 'Result' })
   await expect(result).toContainText('Your score: 5')
   await expect(result).toBeFocused()
-  await expect(host.locator('[role="status"]')).toHaveText('Finished. Your score is 5.')
+  await expect(page.locator('[data-region="mini-game"]')).toHaveText('Finished. Your score is 5.')
   await expect(host.getByRole('button', { name: /claim/i })).toHaveCount(0)
   const after = await probe(page)
   expect(after.minigameReadyAt).toBe(before.minigameReadyAt)
@@ -91,7 +91,7 @@ test('blur pauses behind a Paused overlay and Resume carries on with no time los
   await page.evaluate(() => window.dispatchEvent(new Event('blur')))
   const overlay = host.getByRole('group', { name: 'Paused' })
   await expect(overlay).toBeVisible()
-  await expect(host.locator('[role="status"]')).toHaveText('Paused. Choose Resume to carry on.')
+  await expect(page.locator('[data-region="mini-game"]')).toHaveText('Paused. Choose Resume to carry on.')
   const left = await secondsLeft(host)
   // Longer than the whole 3 s limit: a running session would have finished.
   await page.waitForTimeout(3500)

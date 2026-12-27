@@ -52,7 +52,9 @@ const grillMaster = (page: Page) => page.getByRole('button', { name: 'Click Gril
 const activeName = (page: Page) =>
   page.evaluate(() => {
     const el = document.activeElement
-    return el === null || el === document.body ? 'BODY' : `${el.tagName.toLowerCase()}|${el.getAttribute('aria-label') ?? el.textContent?.slice(0, 40) ?? ''}`
+    return el === null || el === document.body
+      ? 'BODY'
+      : `${el.tagName.toLowerCase()}|${el.getAttribute('aria-label') ?? el.textContent?.slice(0, 40) ?? ''}`
   })
 const notBody = async (page: Page) => expect(await activeName(page)).not.toBe('BODY')
 
@@ -158,8 +160,9 @@ test.describe('live regions (AC 3)', () => {
     await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
     const found = await page.evaluate(() => {
       const first = (window as unknown as { __firstText: WeakMap<Element, string> }).__firstText
-      const regions = [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')]
-        .filter((el) => !el.closest('[data-sc-debug-panel], [data-sc-minigame-check]'))
+      const regions = [...document.querySelectorAll('[role="status"], [role="alert"], [aria-live]')].filter(
+        (el) => !el.closest('[data-sc-debug-panel], [data-sc-minigame-check]'),
+      )
       return {
         count: regions.length,
         ariaLive: regions.filter((el) => el.hasAttribute('aria-live')).length,
@@ -173,23 +176,25 @@ test.describe('live regions (AC 3)', () => {
     expect(found.firstTexts.filter((text) => text !== '')).toEqual([])
   })
 
-  test('an identical consecutive message is announced again: the region gets a new node each time', async ({ page }) => {
+  test('an identical consecutive message is announced again: the region gets a new node each time', async ({
+    page,
+  }) => {
     await start(page)
     await page.evaluate(() => {
-      const region = document.querySelector('[data-region="play-messages"] [role="status"]')!
+      const region = document.querySelector('[data-region="play-messages"]')!
       const log: string[] = []
       ;(window as unknown as { __added: string[] }).__added = log
       new MutationObserver((records) => {
         for (const r of records) r.addedNodes.forEach((n) => log.push(n.textContent ?? ''))
       }).observe(region, { childList: true, subtree: true })
     })
-    const bun = page.getByRole('button', { name: /^Buy Bun Tray/ })
-    await bun.click()
-    await bun.click()
-    await bun.click()
-    await expect(page.locator('[data-region="play-messages"]')).toHaveText('Not enough Cash to buy Bun Tray.')
+    const buy = page.getByRole('button', { name: /^Buy Condiment Station/ })
+    await buy.click()
+    await buy.click()
+    await buy.click()
+    await expect(page.locator('[data-region="play-messages"]')).toHaveText('Not enough Cash to buy Condiment Station.')
     const added = await page.evaluate(() => (window as unknown as { __added: string[] }).__added)
-    expect(added.filter((text) => text === 'Not enough Cash to buy Bun Tray.').length).toBe(3)
+    expect(added.filter((text) => text === 'Not enough Cash to buy Condiment Station.').length).toBe(3)
   })
 
   test('the debug panel owns its own status: scoping to it finds exactly one, and the page has several', async ({
@@ -228,14 +233,18 @@ test.describe('focus never falls to the page (AC 4)', () => {
     await expect(region).toBeFocused()
   })
 
-  test('customerLeft: a customer that expires while its button holds focus leaves focus on the region', async ({ page }) => {
+  test('customerLeft: a customer that expires while its button holds focus leaves focus on the region', async ({
+    page,
+  }) => {
     const region = await visit(page)
     await region.getByRole('button').first().focus()
     await expect.poll(async () => (await probe(page)).customer, { timeout: 20_000 }).toBeNull()
     await expect(region).toBeFocused()
   })
 
-  test('customerGameClosed: closing the customer\'s Sausage Catch puts focus on the customer region', async ({ page }) => {
+  test("customerGameClosed: closing the customer's Sausage Catch puts focus on the customer region", async ({
+    page,
+  }) => {
     const region = await visit(page)
     await region.getByRole('button').first().click()
     await region.getByRole('button', { name: 'Play Sausage Catch for a bigger reward' }).click()
@@ -326,7 +335,9 @@ test.describe('focus never falls to the page (AC 4)', () => {
     await expect(grillMaster(page)).toBeFocused()
   })
 
-  test('problemDismissed: dismissing an unexpected-error message puts focus on Click Grill Master', async ({ page }) => {
+  test('problemDismissed: dismissing an unexpected-error message puts focus on Click Grill Master', async ({
+    page,
+  }) => {
     await start(page)
     await page.evaluate(() => window.dispatchEvent(new ErrorEvent('error', { error: new Error('synthetic') })))
     const alert = page.getByRole('alert')
@@ -366,7 +377,7 @@ test.describe('focus never falls to the page (AC 4)', () => {
 })
 
 test.describe('the mini-game cooldown is text before Play is pressed (AC 5)', () => {
-  test('the customer\'s Play button is described by the wait', async ({ page }) => {
+  test("the customer's Play button is described by the wait", async ({ page }) => {
     const resting = { [CURRENT]: saveOf({ minigameReadyAt: 4000 }) }
     const region = await visit(page, resting)
     await region.getByRole('button').first().click()
@@ -407,12 +418,16 @@ test.describe('reduced motion (AC 8)', () => {
     expect(await debug(page).evaluate((el) => !!el.closest('.reduced-motion'))).toBe(true)
     await page.getByRole('tab', { name: 'Settings', exact: true }).click()
     await page.getByRole('checkbox', { name: 'Reduced motion' }).uncheck()
-    await expect.poll(() => page.evaluate(() => document.documentElement.classList.contains('reduced-motion'))).toBe(false)
+    await expect
+      .poll(() => page.evaluate(() => document.documentElement.classList.contains('reduced-motion')))
+      .toBe(false)
   })
 })
 
 test.describe('Sausage Catch announces what happens, at most once a second (AC 9, D37)', () => {
-  test('a game of Sausage Catch says catches and misses in its region, no faster than once a second', async ({ page }) => {
+  test('a game of Sausage Catch says catches and misses in its region, no faster than once a second', async ({
+    page,
+  }) => {
     await start(page)
     await page.getByRole('button', { name: 'Open Sausage Catch (rewards off)' }).click()
     const messages = page.locator('[data-region="mini-game"]')

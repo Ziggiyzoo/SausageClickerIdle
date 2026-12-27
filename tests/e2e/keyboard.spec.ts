@@ -197,7 +197,7 @@ test.describe('a held key (AC 2)', () => {
       w.__keydowns = 0
       w.__repeats = 0
       w.__said = []
-      const region = document.querySelector('[data-region="play-messages"] [role="status"]')!
+      const region = document.querySelector('[data-region="play-messages"]')!
       new MutationObserver(() => w.__said.push(region.textContent ?? '')).observe(region, {
         childList: true,
         characterData: true,

@@ -103,7 +103,11 @@ describe('the customer component (Story 9.1, AC 5)', () => {
 
   it('names the Bulk order too', () => {
     const tree = render(props({ customer: { type: 'bulk-order', name: 'Bulk order' } }))
-    expect(buttons(tree).map((b) => text(b.children))).toEqual(['Bulk order', 'Take the free reward', 'Dismiss Bulk order'])
+    expect(buttons(tree).map((b) => text(b.children))).toEqual([
+      'Bulk order',
+      'Take the free reward',
+      'Dismiss Bulk order',
+    ])
   })
 
   it('is part of the App when the shell supplies it', () => {
@@ -113,7 +117,11 @@ describe('the customer component (Story 9.1, AC 5)', () => {
 
   it('shows the free offer and Take at once, and the bigger offer and Play only while the customer button is open (Stories 9.2, 10.6)', () => {
     const closed = render(props({ open: false }))
-    expect(buttons(closed).map((b) => text(b.children))).toEqual(['Food critic', 'Take the free reward', 'Dismiss Food critic'])
+    expect(buttons(closed).map((b) => text(b.children))).toEqual([
+      'Food critic',
+      'Take the free reward',
+      'Dismiss Food critic',
+    ])
     const free = all(closed).find((e) => e.props.id === 'customer-offer')!
     expect(text(free.children)).toBe('Food critic is waiting. Income x2 for 30 seconds.')
     const open = render(props({ open: true }))

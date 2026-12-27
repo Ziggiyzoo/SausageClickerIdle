@@ -135,7 +135,7 @@ describe('onBroken', () => {
     const onBroken = vi.fn()
     const message = { setAttribute: vi.fn(), textContent: '' }
     const toggle = vi.fn()
-  vi.stubGlobal('document', { createElement: vi.fn(() => message), documentElement: { classList: { toggle } } })
+    vi.stubGlobal('document', { createElement: vi.fn(() => message), documentElement: { classList: { toggle } } })
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const show = createRenderGuard({
       mountPoint: { replaceChildren: vi.fn() } as unknown as HTMLElement,

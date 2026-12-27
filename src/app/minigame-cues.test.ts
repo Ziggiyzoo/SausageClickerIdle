@@ -89,7 +89,11 @@ describe('announcing a game as it plays, at most once a second (Story 10.6, AC 9
 
   it('says nothing for a game with no cues', () => {
     const { controller, frame, said } = setup()
-    const plain: RegistryEntry = { game: { ...game, cues: undefined } as unknown as MiniGame, name: 'Plain', unlock: { kind: 'start' } }
+    const plain: RegistryEntry = {
+      game: { ...game, cues: undefined } as unknown as MiniGame,
+      name: 'Plain',
+      unlock: { kind: 'start' },
+    }
     controller.open(plain, { seed: 1, rewards: 'none' })
     frame(500)
     expect(said()).toBe('Plain started.')

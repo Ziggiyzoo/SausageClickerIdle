@@ -81,7 +81,7 @@ describe('when it shows (AC 3, 4)', () => {
   })
 
   it('shows once the slice has ended and the region-complete achievement is held', () => {
-    expect(dialogOf(mount().root).attr('aria-label')).toBe('Phase 1 ends here')
+    expect(dialogOf(mount().root).attr('aria-labelledby')).toBe('end-of-slice-heading')
   })
 
   it('waits for the region-complete achievement, so it always follows it, and shows the moment it is held', async () => {
@@ -115,7 +115,7 @@ describe('when it shows (AC 3, 4)', () => {
     const { root, move } = mount({ ...finished, welcomeBack: welcome })
     expect(dialogs(root)).toHaveLength(0)
     await move({ welcomeBack: null, revision: 2 })
-    expect(dialogOf(root).attr('aria-label')).toBe('Phase 1 ends here')
+    expect(dialogOf(root).attr('aria-labelledby')).toBe('end-of-slice-heading')
   })
 })
 

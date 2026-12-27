@@ -64,7 +64,7 @@ const openTab = async (page: Page, name: string) => {
 }
 const named = (n: number) => format(fromNumber(n), { numberFormat: 'named' })
 // Purchases in the tabs are spoken through the play region above the tabs, which is in the page whichever tab is open (Story 10.6).
-const live = (page: Page, _region: string) => page.locator('[data-region="play-messages"]')
+const live = (page: Page) => page.locator('[data-region="play-messages"]')
 
 test('each tab has a heading and takes its name from its tab (AC 6)', async ({ page }) => {
   await start(page)
@@ -137,12 +137,12 @@ test.describe('the Upgrades tab (AC 2)', () => {
     const panel = await openTab(page, 'Upgrades')
     const before = await probe(page)
     await panel.getByRole('button', { name: `Upgrade ${places[0]} dividend to 6%` }).click()
-    await expect(live(page, 'Upgrade messages')).toHaveText(`The ${places[0]} dividend is now 6%.`)
+    await expect(live(page)).toHaveText(`The ${places[0]} dividend is now 6%.`)
     expect((await probe(page)).cash).toBeLessThan(before.cash)
     const night = panel.getByRole('region', { name: 'Night Shift' })
     await expect(night).toContainText('level 0 of')
     await night.getByRole('button', { name: 'Buy Night Shift level 1' }).click()
-    await expect(live(page, 'Upgrade messages')).toHaveText('Night Shift is now level 1.')
+    await expect(live(page)).toHaveText('Night Shift is now level 1.')
     await expect(night).toContainText('level 1 of')
   })
 
@@ -150,7 +150,7 @@ test.describe('the Upgrades tab (AC 2)', () => {
     await start(page, { ...populated, cash: fromNumber(0) })
     const panel = await openTab(page, 'Upgrades')
     await panel.getByRole('button', { name: 'Buy Night Shift level 1' }).click()
-    await expect(live(page, 'Upgrade messages')).toHaveText('Not enough Cash to buy Night Shift.')
+    await expect(live(page)).toHaveText('Not enough Cash to buy Night Shift.')
     await expect(panel.getByRole('region', { name: 'Night Shift' })).toContainText('level 0 of')
   })
 
@@ -189,7 +189,7 @@ test.describe('the Shares tab (AC 3)', () => {
     const panel = await openTab(page, 'Shares')
     const tongs = config.franchise.find((f) => f.id === 'sharper-tongs')!
     await panel.getByRole('button', { name: 'Buy Sharper Tongs' }).click()
-    await expect(live(page, 'Share messages')).toHaveText('Bought Sharper Tongs. Now level 1.')
+    await expect(live(page)).toHaveText('Bought Sharper Tongs. Now level 1.')
     await expect(panel.getByText(new RegExp(`^Shares: ${500 - tongs.baseCost}(?![\\d,])`))).toHaveCount(1)
   })
 
@@ -197,7 +197,7 @@ test.describe('the Shares tab (AC 3)', () => {
     await start(page, { ...populated, shares: fromNumber(0) })
     const panel = await openTab(page, 'Shares')
     await panel.getByRole('button', { name: 'Buy Open Late' }).click()
-    await expect(live(page, 'Share messages')).toHaveText('Not enough Shares to buy Open Late.')
+    await expect(live(page)).toHaveText('Not enough Shares to buy Open Late.')
   })
 })
 
@@ -304,11 +304,11 @@ test.describe('accessibility (axe; WCAG 1.3.1, 2.4.6, 2.4.10, 1.4.6)', () => {
       'Night Shift is at its top level.',
     )
     await upgrades.getByRole('button', { name: `Upgrade ${places[1]} dividend to 8%` }).click()
-    await expect(live(page, 'Upgrade messages')).not.toBeEmpty()
+    await expect(live(page)).not.toBeEmpty()
     expect(await axe(page)).toEqual([])
     await openTab(page, 'Shares')
     await page.getByRole('button', { name: 'Buy Open Late' }).click()
-    await expect(live(page, 'Share messages')).not.toBeEmpty()
+    await expect(live(page)).not.toBeEmpty()
     expect(await axe(page)).toEqual([])
   })
 })

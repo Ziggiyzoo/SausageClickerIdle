@@ -65,18 +65,26 @@ describe('the mini-game host component (Story 9.3)', () => {
     expect(text(tree)).toContain('Space or Enter taps.')
   })
 
-  it('has no live region of its own: the always-mounted one is the App\'s, so its first message is a change (Story 10.6, AC 3)', () => {
+  it("has no live region of its own: the always-mounted one is the App's, so its first message is a change (Story 10.6, AC 3)", () => {
     const tree = render(props({ announcement: 'Paused. Choose Resume to carry on.' }))
     expect(all(tree).some((e) => e.props.role === 'status' || e.props['aria-live'] !== undefined)).toBe(false)
   })
 
   it('is announced through a role="status" region the App keeps mounted before a session and after it (Story 10.6, AC 3)', () => {
     const regionOf = (miniGame?: MiniGameHostProps) =>
-      all(expand(h(App, { game: undefined, problems: { unexpected: false, saveFailing: false, onDismiss: () => {} }, miniGame }))).find(
-        (e) => e.props['data-region'] === 'mini-game',
-      )
+      all(
+        expand(
+          h(App, {
+            game: undefined,
+            problems: { unexpected: false, saveFailing: false, onDismiss: () => {} },
+            miniGame,
+          }),
+        ),
+      ).find((e) => e.props['data-region'] === 'mini-game')
     expect(text(regionOf(undefined)!.children)).toBe('')
-    expect(text(regionOf(props({ announcement: 'Tap test started.', announcementSeq: 1 }))!.children)).toBe('Tap test started.')
+    expect(text(regionOf(props({ announcement: 'Tap test started.', announcementSeq: 1 }))!.children)).toBe(
+      'Tap test started.',
+    )
     expect(regionOf(undefined)!.props.role).toBe('status')
   })
 
@@ -163,7 +171,7 @@ describe('input from the play area (Story 9.3, AC 7)', () => {
       ['Action', 'primary'],
     ] as const) {
       const button = buttons(tree).find((b) => text(b.children) === label)!
-      ;(button.props.onClick as (e: unknown) => void)({ detail: 0 })
+      ;(button.props.onClick as (e: unknown) => void)({ detail: 0, currentTarget: { closest: () => null } })
       expect(onInput).toHaveBeenLastCalledWith({ kind: 'action', name })
     }
   })

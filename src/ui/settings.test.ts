@@ -77,13 +77,7 @@ describe('SettingsPanel (AC 1)', () => {
   it('has a heading and a labeled control for each setting', () => {
     const tree = panel({ bulkBuyUnlocked: true })
     expect(byType(tree, 'h2').map((e) => text(e.children))).toContain('Settings')
-    for (const name of [
-      /number format/i,
-      /buy amount/i,
-      /reduced motion/i,
-      /sound/i,
-      /keyboard shortcuts/i,
-    ])
+    for (const name of [/number format/i, /buy amount/i, /reduced motion/i, /sound/i, /keyboard shortcuts/i])
       expect(controlNamed(tree, name), String(name)).toBeDefined()
   })
 
@@ -175,10 +169,10 @@ describe('SettingsPanel (AC 1)', () => {
   })
 
   it('keeps an always-mounted status region for the save notice (WCAG 4.1.3)', () => {
-    const quiet = byType(panel({ notice: null }), 'p').find((p) => p.props['aria-live'] === 'polite')
+    const quiet = byType(panel({ notice: null }), 'div').find((p) => p.props.role === 'status')
     expect(quiet).toBeDefined()
     expect(text(quiet!.children)).toBe('')
-    const loud = byType(panel({ notice: 'Could not be saved.' }), 'p').find((p) => p.props['aria-live'] === 'polite')
+    const loud = byType(panel({ notice: 'Could not be saved.' }), 'div').find((p) => p.props.role === 'status')
     expect(text(loud!.children)).toBe('Could not be saved.')
   })
 
@@ -211,7 +205,7 @@ describe('Diagnostics (AC 5)', () => {
 
   it('keeps a status region mounted for the result, and shows the text to copy by hand when given', () => {
     const quiet = expand(h(Diagnostics, props()))
-    expect(byType(quiet, 'p').some((p) => p.props['aria-live'] === 'polite')).toBe(true)
+    expect(byType(quiet, 'div').some((p) => p.props.role === 'status')).toBe(true)
     expect(byType(quiet, 'textarea')).toHaveLength(0)
     const shown = expand(h(Diagnostics, props({ shown: '{"gameVersion":"0.1.0"}', notice: 'Could not copy.' })))
     const box = byType(shown, 'textarea')[0]!

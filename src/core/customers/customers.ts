@@ -191,7 +191,8 @@ export const createCustomers = (
     const { session: held, ...rest } = customer
     const leavesAt = state.time + held.remaining
     // A customer that waits has no leaving to put back.
-    if (!Number.isFinite(leavesAt)) return deepFreeze({ ...state, customer: { ...rest, leavesAt: Number.POSITIVE_INFINITY } })
+    if (!Number.isFinite(leavesAt))
+      return deepFreeze({ ...state, customer: { ...rest, leavesAt: Number.POSITIVE_INFINITY } })
     return schedule(deepFreeze({ ...state, customer: { ...rest, leavesAt } }), { at: leavesAt, kind: 'customerLeave' })
   }
 

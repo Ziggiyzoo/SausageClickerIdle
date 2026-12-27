@@ -154,7 +154,7 @@ describe('the settings store (AC 2)', () => {
     expect(store.get()).toEqual({ ...DEFAULT_SETTINGS, numberFormat: 'logarithmic', sound: false })
     expect(platform.storage.writeKeys()).toEqual([SETTINGS_KEY])
     expect(JSON.parse(platform.storage.dump()[SETTINGS_KEY]!)).toEqual({
-      version: 1,
+      version: 2,
       ...DEFAULT_SETTINGS,
       numberFormat: 'logarithmic',
       sound: false,

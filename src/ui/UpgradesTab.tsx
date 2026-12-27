@@ -33,7 +33,8 @@ function DividendRow({
   return (
     <li>
       <span class="item-name">
-        {name}: £<Num visual={format(line.income)} spoken={say(line.income)} />/s
+        {name}: £<Num visual={format(line.income)} spoken={say(line.income)} />
+        /s
       </span>
       <span class="item-figures">{shownNumber(line.pct * 100)}% of your current location's income</span>
       {line.maxed ? (
@@ -43,7 +44,8 @@ function DividendRow({
           <span class="item-figures" id={`dividend-cost-${id}`}>
             {gt(line.upgradeCost, ZERO) ? (
               <>
-                Costs £<Num visual={format(line.upgradeCost)} spoken={say(line.upgradeCost)} />, {seconds} seconds of income
+                Costs £<Num visual={format(line.upgradeCost)} spoken={say(line.upgradeCost)} />, {seconds} seconds of
+                income
               </>
             ) : (
               'No price yet: earn some income first'

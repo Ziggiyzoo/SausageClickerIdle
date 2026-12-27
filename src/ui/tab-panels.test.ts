@@ -103,6 +103,11 @@ const button = (root: FakeNode, name: RegExp | string) => {
   expect(found, `a button named ${String(name)}`).toHaveLength(1)
   return found[0]!
 }
+const beforeYouGo = (root: FakeNode) => {
+  const found = withAttr(root, 'aria-labelledby', 'before-you-go-heading')
+  expect(found, 'the Before you go section').toHaveLength(1)
+  return found[0]!
+}
 const section = (root: FakeNode, label: string) => {
   const found = withAttr(root, 'aria-label', label)
   expect(found, `a section labeled ${label}`).toHaveLength(1)
@@ -380,7 +385,7 @@ describe('the Upgrades tab: Before you go and messages (AC 2)', () => {
     const onPlay = vi.fn()
     const { root } = mount(third, {}, offers({ onPlay }))
     const panel = await open(root, 'Upgrades')
-    const before = section(panel, 'Before you go')
+    const before = beforeYouGo(panel)
     expect(before.textContent).toContain(OFFER.text)
     fire(button(before, OFFER.label), 'click')
     expect(onPlay).toHaveBeenCalledTimes(1)
@@ -390,14 +395,14 @@ describe('the Upgrades tab: Before you go and messages (AC 2)', () => {
 
   it('shows a boost that already waits as text only', async () => {
     const { root } = mount(third, {}, offers({ canPlay: false, text: 'Your boost is waiting.' }))
-    const before = section(await open(root, 'Upgrades'), 'Before you go')
+    const before = beforeYouGo(await open(root, 'Upgrades'))
     expect(before.textContent).toContain('Your boost is waiting.')
     expect(byTag(before, 'button')).toHaveLength(0)
   })
 
   it('says the game is open, and draws no button, while Sausage Catch is open', async () => {
     const { root } = mount(third, {}, offers({}, true))
-    const before = section(await open(root, 'Upgrades'), 'Before you go')
+    const before = beforeYouGo(await open(root, 'Upgrades'))
     expect(before.textContent).toMatch(/Sausage Catch is open/)
     expect(byTag(before, 'button')).toHaveLength(0)
   })
@@ -405,18 +410,20 @@ describe('the Upgrades tab: Before you go and messages (AC 2)', () => {
   it('is not drawn on another tab', async () => {
     const { root } = mount(third, {}, offers())
     await open(root, 'Shares')
-    expect(withAttr(root, 'aria-label', 'Before you go')).toHaveLength(0)
+    expect(withAttr(root, 'aria-labelledby', 'before-you-go-heading')).toHaveLength(0)
   })
 
-  it('shows what an upgrade said, in a polite region that is mounted empty', async () => {
+  // Story 10.6 (AC 3). Before: the tab held its own polite region, which mounted already holding an old message when the tab was
+  // reopened. Now the play region above the tabs speaks it, and the tab shows the last message as plain text.
+  it('shows what an upgrade said as plain text, with no live region inside the tab', async () => {
     const { root, redraw } = mount(third, { upgradeNote: '' })
     const panel = await open(root, 'Upgrades')
-    const region = byTag(section(panel, 'Upgrade messages'), 'div').find((d) => d.attr('aria-live') === 'polite')!
-    expect(region.textContent).toBe('')
     expect(withAttr(panel, 'role', 'status')).toHaveLength(0)
+    expect(panel.textContent).not.toContain('Not enough Cash to upgrade Parish Green.')
     redraw({ upgradeNote: 'Not enough Cash to upgrade Parish Green.' })
     await dom!.flush()
-    expect(region.textContent).toBe('Not enough Cash to upgrade Parish Green.')
+    expect(panel.textContent).toContain('Not enough Cash to upgrade Parish Green.')
+    expect(withAttr(panel, 'role', 'status')).toHaveLength(0)
   })
 })
 
@@ -501,11 +508,11 @@ describe('the Shares tab (AC 3)', () => {
     expect(section(panel, 'Franchise upgrades').textContent).toMatch(/Sharper Tongs.*top level/)
   })
 
-  it('shows what a Franchise purchase said, in a polite region', async () => {
+  it('shows what a Franchise purchase said as plain text, with no live region inside the tab (Story 10.6)', async () => {
     const { root } = mount(third, { sharesNote: 'Bought Open Late.' })
     const panel = await open(root, 'Shares')
-    const live = byTag(section(panel, 'Share messages'), 'div').find((d) => d.attr('aria-live') === 'polite')!
-    expect(live.textContent).toBe('Bought Open Late.')
+    expect(panel.textContent).toContain('Bought Open Late.')
+    expect(withAttr(panel, 'role', 'status')).toHaveLength(0)
   })
 })
 

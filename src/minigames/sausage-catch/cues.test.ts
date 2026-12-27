@@ -28,9 +28,9 @@ describe('Sausage Catch cues (Story 10.6, AC 9)', () => {
   })
 
   it('names a burnt catch when a burnt sausage lands in the catcher lane', () => {
-    expect(cues.diff(at({ dealt, landed: 1, caught: 1 }), at({ dealt, landed: 2, caught: 1, burntCaught: 1 }))).toEqual([
-      'burnt',
-    ])
+    expect(cues.diff(at({ dealt, landed: 1, caught: 1 }), at({ dealt, landed: 2, caught: 1, burntCaught: 1 }))).toEqual(
+      ['burnt'],
+    )
   })
 
   it('names a miss when a good sausage lands outside the catcher lane', () => {

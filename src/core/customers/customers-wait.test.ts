@@ -16,7 +16,15 @@ const untilCustomer = (core: Core, from: GameState) => {
 }
 const kinds = (state: GameState) => state.boundaries.filter((b) => b.kind.startsWith('customer')).map((b) => b.kind)
 
-const waiting = createCore(tinyConfig(), {}, {}, undefined, undefined, () => 1, () => true)
+const waiting = createCore(
+  tinyConfig(),
+  {},
+  {},
+  undefined,
+  undefined,
+  () => 1,
+  () => true,
+)
 const standard = createCore(tinyConfig())
 const { CUSTOMER_STAY_SECONDS: STAY, CUSTOMER_INTERVAL: INTERVAL } = standard.config.balance
 
@@ -76,7 +84,15 @@ describe('Customers wait (Story 10.6, AC 1, D36)', () => {
 
   it('reads the supplier at each arrival, so a setting changed mid-game applies to the next customer', () => {
     let wait = false
-    const core = createCore(tinyConfig(), {}, {}, undefined, undefined, () => 1, () => wait)
+    const core = createCore(
+      tinyConfig(),
+      {},
+      {},
+      undefined,
+      undefined,
+      () => 1,
+      () => wait,
+    )
     const first = untilCustomer(core, attended(core))
     expect(kinds(first.state)).toContain('customerLeave')
     wait = true

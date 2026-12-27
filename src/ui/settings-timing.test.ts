@@ -96,7 +96,9 @@ describe('the Timing setting (Story 10.6, AC 1)', () => {
 
   it('has radio rows at least 44 CSS px high, so a pointer can press them (2.5.5)', () => {
     for (const r of radios(tree())) expect(r.type).toBe('input')
-    const labels = all(tree()).filter((l) => l.type === 'label' && all(l.children).some((c) => c.props.type === 'radio'))
+    const labels = all(tree()).filter(
+      (l) => l.type === 'label' && all(l.children).some((c) => c.props.type === 'radio'),
+    )
     for (const l of labels) expect(String((l.props.style as { minHeight?: string })?.minHeight)).toBe('44px')
   })
 })

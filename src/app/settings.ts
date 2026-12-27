@@ -48,7 +48,15 @@ const StoredV1 = v.strictObject({
   relaxedTiming: v.boolean(),
   keyboardShortcuts: v.boolean(),
 })
-const V1_KEYS: ReadonlySet<string> = new Set(['version', 'numberFormat', 'buyAmount', 'reducedMotion', 'sound', 'relaxedTiming', 'keyboardShortcuts'])
+const V1_KEYS: ReadonlySet<string> = new Set([
+  'version',
+  'numberFormat',
+  'buyAmount',
+  'reducedMotion',
+  'sound',
+  'relaxedTiming',
+  'keyboardShortcuts',
+])
 
 // Built field by field, so nothing but the six settings can come out of a value that passed.
 const fromStored = (value: v.InferOutput<typeof Stored>): Settings => ({
