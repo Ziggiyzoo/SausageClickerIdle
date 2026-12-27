@@ -2141,3 +2141,7 @@ Recorded 2026-12-16, from the owner.
   summary: The digit keys count rows from 1 to 9, and region 1 has five (Grill Master and four items), so a later region with more than nine rows leaves the rest reachable only by Tab or a pointer. Nothing in Phase 1 needs more.
   evidence: Story 10.4 build; AC 1 names digits 1 to 9.
   owner: phase 2
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-4-keyboard-play.md`
+  summary: The digit and `B` shortcuts match `event.key`, so a keyboard whose unshifted top row is not digits (AZERTY) or whose `B` key types another script cannot use them without Shift or at all. Matching `event.code` (`Digit1` to `Digit9`, `KeyB`) would fix the shell's keys and the mini-game's (`src/ui/input/keys.ts` has the same limit); Tab, Space and Enter always work, so nothing is unreachable (WCAG 2.1.1).
+  evidence: Story 10.4 build review, Blind Hunter and Edge Case Hunter; AC 1 names the digits 1 to 9 and the key `B`.
+  owner: story 10.6

@@ -3,7 +3,7 @@ title: 'Story 10.4: Keyboard play'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '08c2f69ecfc13063fbf87cdbc89f513a11a6a15c'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -54,19 +54,19 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/ui/input/keymap.test.ts`, `src/ui/keyboard-play.test.ts`, `src/app/play-controller.test.ts`, `src/app/settings-controller.test.ts`, `src/app/buy-amount.test.ts`, `tests/e2e/keyboard.spec.ts` -- failing acceptance tests first, own commit
-- [ ] `src/ui/input/keymap.ts`, `src/ui/Shell.tsx`, `ClickArea.tsx`, `ItemList.tsx`, `play.ts`, `useGame.ts`, `SettingsPanel.tsx` -- table, handler, focus, hints
-- [ ] `src/app/play-controller.ts`, `settings-controller.ts`, `buy-amount.ts`, `main.ts` -- shortcut actions and wiring
-- [ ] `_bmad-output/implementation-artifacts/deferred-work.md` -- close or re-own each entry owned by this story
-- [ ] architecture, epics and this spec -- as built
+- [x] `src/ui/input/keymap.test.ts`, `src/ui/keyboard-play.test.ts`, `src/app/play-controller.test.ts`, `src/app/settings-controller.test.ts`, `src/app/buy-amount.test.ts`, `tests/e2e/keyboard.spec.ts` -- failing acceptance tests first, own commit
+- [x] `src/ui/input/keymap.ts`, `src/ui/Shell.tsx`, `ClickArea.tsx`, `ItemList.tsx`, `play.ts`, `useGame.ts`, `SettingsPanel.tsx` -- table, handler, focus, hints
+- [x] `src/app/play-controller.ts`, `settings-controller.ts`, `buy-amount.ts`, `main.ts` -- shortcut actions and wiring
+- [x] `_bmad-output/implementation-artifacts/deferred-work.md` -- close or re-own each entry owned by this story
+- [x] architecture, epics and this spec -- as built
 
 **Acceptance Criteria (test that checks each):**
-- The keymap is one table: Space and Enter activate, digits 1 to 9 buy, `B` cycles; digits and `B` only with shortcuts on and the play area focused -> `src/ui/input/keymap.test.ts`, `src/ui/keyboard-play.test.ts` ("shortcuts off", "outside the play area"), `tests/e2e/keyboard.spec.ts` ("shortcuts off", "starts on Grill Master").
-- A held key keeps counted clicks within `CLICK_CAP` -> `tests/e2e/keyboard.spec.ts` ("a held Enter").
-- Tab order follows the visual order and never lands on a hidden control -> `src/ui/keyboard-play.test.ts` ("no positive tabindex"), `tests/e2e/keyboard.spec.ts` ("Tab order").
-- A customer, an event, a dialog and a mini-game open, act and dismiss by keyboard, focus returning -> `tests/e2e/keyboard.spec.ts` ("a customer and its mini-game") on top of the Story 9.x specs.
+- The keymap is one table: Space and Enter activate, digits 1 to 9 buy, `B` cycles; digits and `B` only with shortcuts on and the play area focused -> `src/ui/input/keymap.test.ts`, `src/ui/keyboard-play.test.ts` ("does nothing with Keyboard shortcuts off ...", "does nothing when focus is in the tabs or a panel ..."), `tests/e2e/keyboard.spec.ts` ("with Keyboard shortcuts off ...", "starts on Click Grill Master ...", "digits and B belong to the play area ...").
+- A held key keeps counted clicks within `CLICK_CAP` -> `tests/e2e/keyboard.spec.ts` ("a held Enter counts no more clicks than the cap allows ...").
+- Tab order follows the visual order and never lands on a hidden control -> `src/ui/keyboard-play.test.ts` ("has no positive tabindex anywhere ...", "draws the click button before the equipment ..."; the unit tests cover order only), `tests/e2e/keyboard.spec.ts` ("follows the visual order and never lands on a hidden control": real Tab, real boxes, visible).
+- A customer, an event, a dialog and a mini-game open, act and dismiss by keyboard, focus returning -> `tests/e2e/keyboard.spec.ts` ("a rival event is countered by pressing Enter ...", "a customer opens, plays Sausage Catch and is dismissed ...") on top of the Story 9.x specs (`customers.spec.ts`, `minigames.spec.ts`, `offline-offers.spec.ts`).
 - Each bound key dispatches its action once and an unbound key does nothing -> `src/ui/keyboard-play.test.ts`, `src/app/play-controller.test.ts`, `tests/e2e/keyboard.spec.ts`.
-- A key a mini-game handled never also buys or cycles -> `src/ui/keyboard-play.test.ts` ("defaultPrevented"), `src/ui/minigame-host.test.ts`.
+- A key a mini-game handled never also buys or cycles -> `src/ui/keyboard-play.test.ts` ("ignores a key that was already handled ...", "a mini-game key never reaches the shortcuts"), `tests/e2e/keyboard.spec.ts` (the digit and `B` in a running game buy nothing).
 
 ## Implementation Notes
 
@@ -88,8 +88,44 @@ context:
 7. The "dialog" part of AC 4 has no Phase 1 dialog before Story 10.5 builds the welcome-back dialog; the Story 9.6 offers region (`tests/e2e/offline-offers.spec.ts`, Enter on the offer, focus returns to its region) is the nearest and stays covered there. 10.5 owns the keyboard path of its own dialog. An event has nothing to open or dismiss; it is countered with Enter on Grill Master and ends by itself, which the new e2e test covers.
 8. The AC's "defaultPrevented" case is exercised by a unit test of the handler and of the host's `preventDefault`. In the real layout the mini-game is not inside the play area, so no real key event reaches the handler through a game; the check is defence in depth, not a path a browser test can reach. The e2e test pins the outcome (a digit and `B` in the game buy nothing).
 9. No new dependency. The fake DOM test helper's `fire` gains `bubbles` and `defaultPrevented` (default off, so earlier tests are unchanged).
-10. The Pause button and forfeit confirmation (deferred entry, OD7) are kept as they are: WCAG 2.2.1 is met by Relaxed timing, the blur pause and the stopped stay.
+10. The shortcuts match `event.key` (deferred to 10.6 with the mini-game keys); the key hint names its rows ("Keys 1 to 5") and the Settings hint says what the play area is by content, not position (WCAG 1.3.3). The hint line in the Equipment section is not asked for by the epic: it is there so a player can find the keys, and it is hidden with the setting off. Owner to confirm.
+11. The Pause button and forfeit confirmation (deferred entry, OD7) are kept as they are: WCAG 2.2.1 is met by Relaxed timing, the blur pause and the stopped stay.
 
 ## Spec Change Log
 
+Recorded in the build's own review, 2026-12-27. The owner confirms each in the PR.
+
+1. **"Within `CLICK_CAP`" (AC 2).** The core's bucket allows `CLICK_BURST` (2) clicks at once and then `CLICK_CAP` (15) a second, so a held Enter can count `CLICK_BURST + CLICK_CAP x seconds` clicks, not `CLICK_CAP x seconds`. The matrix already says "plus the burst"; the e2e bound is `CLICK_BURST + CLICK_CAP x elapsed game seconds`, with no further slack (a `+ 1` the first draft carried was removed). The AC is read as the core's own rule (Story 2.3), not a stricter one. Owner to confirm.
+2. **Test names in the AC mapping.** The first mapping named tests that were later titled differently; the mapping now quotes the real titles. No behaviour changed.
+
 ## Review Triage Log
+
+**Build's own review (bmad-build step 4), 2026-12-27.** Layers that ran, as subagents on Sonnet at high effort: Blind Hunter, Edge Case Hunter, Verification Gap. The Acceptance Auditor does not run in `bmad-build`; the independent `bmad-code-review` pass (with the Auditor) is recorded here when it runs. Not solo. Verdicts are mine; reviewers' severities were disregarded. About 25 mutants were run by the Verification Gap layer in a throwaway worktree.
+
+| # | Layer | Finding | Verdict, disposition |
+|---|---|---|---|
+| 1 | Blind, Edge | digits and `B` match `event.key`, so an AZERTY top row (needs Shift) or a non-Latin layout cannot use them | low, deferred: owner story 10.6; the mini-game keys (`keys.ts`) have the same limit; owner to confirm |
+| 2 | Blind, Edge | held-key bound carries the burst and a `+ 1` the AC does not name | medium, patched: `+ 1` removed, bound is `CLICK_BURST + CLICK_CAP x elapsed`; Spec Change Log 1 |
+| 3 | Blind | `B` half of the "mini-game key never buys" e2e check is vacuous (bulk-buy locked) | medium, patched: the customer test seeds the Fete save, so `B` would visibly change the amount |
+| 4 | Blind | nothing pins that the mini-game host sits outside `div.play-area` | medium, patched: e2e asserts no `.play-area` ancestor of the host, and the handler checks `defaultPrevented` as well |
+| 5 | Blind | "leaves Space and Enter to the browser" unit test cannot show a click | low, patched: retitled to what it checks (no command, not prevented); the e2e test shows one click |
+| 6 | Blind, Edge | spec bookkeeping: log, task boxes, status, mapping titles | medium, patched: this section, boxes ticked, mapping retitled (status moves to `done` in the status commit, AGENTS.md) |
+| 7 | Blind | hints use position ("above the tabs"), WCAG 1.3.3; "Keys 1 to 9" with five rows | medium, patched: hints name the content; the list hint counts its rows |
+| 8 | Blind | Settings hint claims arrow keys and mixes the mini-game sentence in | low, patched: reworded |
+| 9 | Blind, Edge | the row order is built in `ItemList` and again in `onBuyNth`, with different filters | medium, patched: one `equipmentRows` in `play.ts` for both |
+| 10 | Blind | `.key-hint` unstyled; e2e time not accounted | low, dismissed: it inherits the paragraph style and contrast (axe in `tabs.spec.ts` scans the play screen); the spec adds 24 tests in about 9 s, and the suite total is in the PR |
+| 11 | Blind | brittle or hedged tests (exact table list, `named(true)` five rows, two-way regex, `waitForTimeout`) | low, patched: the regex is exact; the rest dismissed: the table list is the spec's "one table", and the 150 ms is the bucket's refill time, commented |
+| 12 | Blind, Edge | comments restate the code; `key9` misleads | low, patched: `shortcutDigit`, comments trimmed |
+| 13 | Blind, Edge | `focus()` without `preventScroll` | low, dismissed: a focus ring must be on screen (WCAG 2.4.7, 2.4.12), so scrolling to it is wanted |
+| 14 | Blind, Edge | `shortcuts` read at render, not at the key event | low, patched: read at the event; test flips the setting with no redraw |
+| 15 | Blind | `nextBuyAmount` fallback for a stored amount outside the list | low, dismissed: the store's schema refuses any other value, so it cannot occur |
+| 16 | Edge | IME composition delivers a digit with `isComposing` | low, patched: ignored, with a test |
+| 17 | Edge | a repeated refusal says the same words and is not announced again | low, deferred: already owner story 10.6 (identical consecutive message; 10.2 and 10.3 logs); the Buy button has it too |
+| 18 | Edge | `focusFirst` also runs on a later mount | low, dismissed: a remount with nothing focused should put focus somewhere sensible; the spec says "mounts" |
+| 19 | Edge | the fake DOM's bubbling ignores `stopPropagation` | low, patched: honoured |
+| 20 | Edge | AC 3 hidden-control claim is e2e only; AC 4 dialog and event parts | low, dismissed for the first (the mapping says so); the second is owner-to-confirm 7 |
+| 21 | Verification Gap | a redraw after focus was released would pull focus back and no test fails (mutant: unstable ref survived) | medium, patched: test mounts, releases focus, redraws, expects no focus; mutant killed |
+| 22 | Verification Gap | `body` and `documentElement` branches of `focusFirst` untested | low, patched: the test sets each as the active element |
+| 23 | Verification Gap | hint shown with shortcuts off, and the select's `aria-describedby`, untested (two mutants survived) | medium, patched: assertions in `keyboard-play.test.ts` and `settings.test.ts` |
+| 24 | Verification Gap | `isContentEditable` branch untested | low, patched: a case in the field test |
+| 25 | Verification Gap | `Number.isInteger` guard is equivalent | low, patched: the guard is removed, the bad-index test stays |
