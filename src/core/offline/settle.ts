@@ -63,8 +63,8 @@ export const createSettle = (
 
     // Only a `yours` event changes what is earned; a rival one acts on the share, which is read once from the curve.
     const yours = event !== null && event.target === 'yours'
-    // One function for both figures, so the added earnings cannot drift from what is credited.
     const creditedFor = (figures: Derived) => Math.min(awaySeconds, figures.offlineCapSeconds)
+    // One function for both figures, so the added earnings cannot drift from what is credited.
     const earn = (figures: Derived) => {
       const credited = creditedFor(figures)
       // The segment is capped by the credited seconds, not by the whole absence.
