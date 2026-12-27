@@ -100,7 +100,8 @@ const NAME = `(el) => {
 
 test('every control is native, named, at least 44 px and shows a focus indicator', async ({ page }) => {
   await open(page)
-  // Open what a player can open, so the controls inside are present too.
+  // Open what a player can open, so the controls inside are present too: the Settings tab holds the most (Story 10.3).
+  await page.getByRole('tab', { name: 'Settings', exact: true }).click()
   await page.getByRole('button', { name: /Show save text/ }).click()
   const controls = await page.evaluate(`(() => {
     const name = ${NAME}

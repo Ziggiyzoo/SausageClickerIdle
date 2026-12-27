@@ -31,7 +31,14 @@ const returned = async (page: Page) => {
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Skipped 3600 seconds offline.')
   const earned = (await probe(page)).cash - beforeSkip.cash
-  return { region: page.getByRole('region', { name: 'Offline offers' }), earned }
+  // The before-you-go offer is in the Upgrades tab (Story 10.3); the welcome-back offer and the announcements stay in the
+  // offers region.
+  await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
+  return {
+    region: page.getByRole('region', { name: 'Offline offers' }),
+    boostPanel: page.getByRole('region', { name: 'Before you go' }),
+    earned,
+  }
 }
 // What a band pays, as the game's config has it: the fraction of the reward cap (0.8) each band takes.
 const FRACTION: Record<string, number> = { bad: 0.4, ok: 0.6, good: 0.8, perfect: 1 }
@@ -49,13 +56,13 @@ const finish = async (page: Page) => {
 test('the panel supplies no band: it has no claim controls, and the offers are in the page instead (Story 9.6)', async ({
   page,
 }) => {
-  const { region } = await returned(page)
+  const { region, boostPanel } = await returned(page)
   const panel = page.getByRole('region', { name: 'Debug panel' })
   await expect(panel.getByRole('button', { name: 'Claim', exact: true })).toHaveCount(0)
   await expect(panel.getByRole('button', { name: 'Boost' })).toHaveCount(0)
   await expect(panel.getByLabel('Band')).toHaveCount(0)
   await expect(region.getByRole('button', { name: WELCOME })).toBeVisible()
-  await expect(region.getByRole('button', { name: BOOST })).toBeVisible()
+  await expect(boostPanel.getByRole('button', { name: BOOST })).toBeVisible()
 })
 
 test('the welcome-back offer is text and a native button, and closing the game unfinished pays nothing (Story 9.6)', async ({
@@ -87,7 +94,7 @@ test('a finished game pays the welcome-back by its band, announces it, and start
   page,
 }) => {
   test.setTimeout(90_000)
-  const { region, earned } = await returned(page)
+  const { region, boostPanel, earned } = await returned(page)
   const before = await probe(page)
   await region.getByRole('button', { name: WELCOME }).click()
   await finish(page)
@@ -107,7 +114,7 @@ test('a finished game pays the welcome-back by its band, announces it, and start
   await expect(region).toContainText('You claimed')
   await expect(region.getByRole('button', { name: WELCOME })).toHaveCount(0)
   // The cooldown is shared, so the boost is refused and the reason is said, politely.
-  await region.getByRole('button', { name: BOOST }).click()
+  await boostPanel.getByRole('button', { name: BOOST }).click()
   await expect(host(page)).toHaveCount(0)
   await expect(region.locator('[aria-live="polite"]')).toHaveText(
     /^Sausage Catch is resting\. Try again in \d+ seconds?\.$/,
@@ -119,8 +126,8 @@ test('a finished game stores the before-you-go boost, and the next absence uses 
   page,
 }) => {
   test.setTimeout(90_000)
-  const { region } = await returned(page)
-  await region.getByRole('button', { name: BOOST }).click()
+  const { region, boostPanel } = await returned(page)
+  await boostPanel.getByRole('button', { name: BOOST }).click()
   await finish(page)
   await expect(region.locator('[aria-live="polite"]')).toHaveText(
     /^Sausage Catch \(\w+, score \d+\): your next absence will earn [\d.]+% of your income for up to [\d.]+ hours\.$/,
@@ -128,8 +135,10 @@ test('a finished game stores the before-you-go boost, and the next absence uses 
   const after = await probe(page)
   const band = bandOf((await region.locator('[aria-live="polite"]').textContent())!)
   expect(after.beforeYouGo).toBe(band)
-  await expect(region.getByRole('button', { name: BOOST })).toHaveCount(0)
-  await expect(region).toContainText('Your before-you-go boost is waiting')
+  // Focus went back to the panel of the offer that was played (WCAG 2.4.3).
+  await expect(boostPanel).toBeFocused()
+  await expect(boostPanel.getByRole('button', { name: BOOST })).toHaveCount(0)
+  await expect(boostPanel).toContainText('Your before-you-go boost is waiting')
   await page.getByLabel('Seconds').fill('100000')
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   // The boost lifts the cap from 8 hours by 4 hours x 0.8 x the band's fraction, and is spent by this absence.
@@ -140,5 +149,5 @@ test('a finished game stores the before-you-go boost, and the next absence uses 
   expect((await probe(page)).beforeYouGo).toBeNull()
   await page.getByRole('button', { name: 'Skip', exact: true }).click()
   await expect(page.getByRole('status')).toHaveText('Skipped 100000 seconds offline; the cap credited 28800 seconds.')
-  await expect(region.getByRole('button', { name: BOOST })).toBeVisible()
+  await expect(boostPanel.getByRole('button', { name: BOOST })).toBeVisible()
 })

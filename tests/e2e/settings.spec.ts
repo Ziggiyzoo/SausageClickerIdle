@@ -18,9 +18,12 @@ const seed = (page: Page, entries: Record<string, string>) =>
     sessionStorage.setItem('sc-e2e-seeded', '1')
     for (const [key, value] of Object.entries(items)) localStorage.setItem(key, value)
   }, entries)
+// The settings are in the Settings tab (Story 10.3), which is closed after every load.
+const openSettings = (page: Page) => page.getByRole('tab', { name: 'Settings', exact: true }).click()
 const play = async (page: Page) => {
   await page.goto('/')
   await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)
+  await openSettings(page)
 }
 // A save that holds the achievement carrying `bulk-buy`, built by the real core, so the browser needs no unlock route.
 const bulkBuySave = (): string => {
@@ -58,6 +61,7 @@ test('a change is stored in sc:settings with a version, survives a reload, and i
   const json = Buffer.from(code.slice(4), 'base64url').toString('utf8')
   for (const word of ['numberFormat', 'reducedMotion', 'sc:settings']) expect(json).not.toContain(word)
   await page.reload()
+  await openSettings(page)
   await expect(reducedMotion(page)).toBeChecked()
   await expect(page.getByLabel('Number format')).toHaveValue('scientific')
 })
@@ -256,6 +260,7 @@ test('the buy amount shows once Fete Worse Than Death has unlocked bulk-buy, and
   await expect(amount).toHaveValue('10')
   await expect.poll(async () => JSON.parse((await stored(page, SETTINGS)) ?? '{}').buyAmount).toBe(10)
   await page.reload()
+  await openSettings(page)
   await expect(page.getByRole('combobox', { name: 'Buy amount' })).toHaveValue('10')
 })
 
