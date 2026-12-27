@@ -113,15 +113,15 @@ export const readSettings = async (storage: Pick<StorageAdapter, 'read'>): Promi
   }
 }
 
-// What customers and mini-games multiply their time by (D19). The core reads it for a customer's stay (Story 9.1); the
-// mini-game controller reads it when a session opens (Story 9.3).
+// What a customer's stay and a mini-game's time are multiplied by (D19): 1 at Standard, `RELAXED_TIME_SCALE` otherwise. At
+// Customers wait the core ignores it for a customer, which has no stay, and a mini-game still uses it.
 export const timeScale = (settings: Settings, balance: { readonly RELAXED_TIME_SCALE: number }): number => {
   if (settings.timing === 'standard') return 1
   return balance.RELAXED_TIME_SCALE
 }
 
-// Whether a customer stays until it is served or dismissed (D36). A mini-game's own clock is not affected: it keeps the
-// Relaxed factor above, under the 2.2.1 essential exception.
+// Whether a customer stays until it is served or dismissed (D36). It does not touch a mini-game's clock, which `timeScale`
+// lengthens under the 2.2.1 essential exception.
 export const customersWait = (settings: Settings): boolean => settings.timing === 'wait'
 
 // Bulk-buy is the unlock that Fete Worse Than Death carries (Story 8.5, owner decision OD8). It is read from the saved

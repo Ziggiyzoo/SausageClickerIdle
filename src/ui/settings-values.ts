@@ -1,8 +1,8 @@
 import type { NumberFormat } from './format/index.ts'
 
 export const BUY_AMOUNTS = [1, 10, 100, 'max'] as const
-// The Timing setting (D36, WCAG 2.2.1): Customers wait turns a customer's time limit off, and a mini-game keeps the Relaxed
-// factor at both of the other levels.
+// The Timing setting (D36, WCAG 2.2.1): Customers wait turns a customer's time limit off. A mini-game's own clock is essential
+// to it, so it is lengthened at Relaxed and at Customers wait, and never removed.
 export const TIMING_LEVELS = ['standard', 'relaxed', 'wait'] as const
 export type TimingLevel = (typeof TIMING_LEVELS)[number]
 export type BuyAmount = (typeof BUY_AMOUNTS)[number]

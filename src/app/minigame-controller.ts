@@ -43,7 +43,7 @@ type Open = {
   readonly session: Session<unknown>
   readonly options: OpenOptions
   readonly said: ReturnType<typeof createChannel>
-  // The cues that happened since the last announcement, and when that was (null before the first).
+  // `lastCueAt` is null before the first announcement.
   pending: string[]
   lastCueAt: number | null
   claimed: boolean
@@ -88,7 +88,6 @@ export const createMiniGameController = ({
     redraw()
     focus('result')
   }
-  // The cues since the last announcement go out together, and no sooner than CUE_SPACING_MS after it.
   const announce = (open: Open, before: unknown, now: number) => {
     const cues = open.game.cues
     if (cues === undefined) return
@@ -128,6 +127,8 @@ export const createMiniGameController = ({
     stopFrames()
     queue.clear()
     current.session.pause()
+    // What happened before the pause would be spoken after Resume as if it had just happened.
+    current.pending = []
     current.said.say(PAUSED)
     redraw()
     // A blur sends no visibility event, and the play area has just left the page, so focus would fall to the body.

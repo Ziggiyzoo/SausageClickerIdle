@@ -419,7 +419,7 @@ describe('focus after a control leaves (Story 10.6, AC 4)', () => {
     controller.importProps().onCheck('SC1:abc')
     expect(deps.focus).toHaveBeenLastCalledWith('importPreview')
     controller.importProps().onCancel()
-    expect(deps.focus).toHaveBeenLastCalledWith('importCancelled')
+    expect(deps.focus).toHaveBeenLastCalledWith('importCanceled')
   })
 
   it('goes to the import heading while the import is written, and again if it is refused or stopped', async () => {
@@ -444,5 +444,27 @@ describe('focus after a control leaves (Story 10.6, AC 4)', () => {
     const { controller, deps } = setup({ prepare: () => ({ ok: false, message: 'Bad.' }) })
     controller.importProps().onCheck('x')
     expect(deps.focus).not.toHaveBeenCalled()
+  })
+})
+
+describe('notices and a stale commit (Story 10.6)', () => {
+  it('counts a second identical Copied notice as a new message, so it is announced again (AC 3)', async () => {
+    const { controller } = setup()
+    controller.exportProps()!.onCopy()
+    await flush()
+    const first = controller.exportProps()!.noticeSeq!
+    expect(controller.exportProps()!.notice).toBe('Copied.')
+    controller.exportProps()!.onCopy()
+    await flush()
+    expect(controller.exportProps()!.notice).toBe('Copied.')
+    expect(controller.exportProps()!.noticeSeq!).toBeGreaterThan(first)
+  })
+
+  it('puts focus on the import heading when the commit itself throws, as for any other stop (AC 4)', async () => {
+    const { controller, deps } = setup({ commit: () => Promise.reject(new Error('boom')) })
+    controller.importProps().onCheck('SC1:abc')
+    controller.importProps().onConfirm()
+    await flush()
+    expect(deps.focus).toHaveBeenLastCalledWith('importFailed')
   })
 })

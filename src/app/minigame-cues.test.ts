@@ -32,10 +32,11 @@ const entry: RegistryEntry = { game: game as unknown as MiniGame, name: 'Cue tes
 const setup = () => {
   const clock = createFakeClock()
   const frames = createManualFrameScheduler()
+  const lifecycle = createFakeLifecycle({ hidden: false })
   const controller = createMiniGameController({
     frames,
     clock,
-    lifecycle: createFakeLifecycle({ hidden: false }),
+    lifecycle,
     onBlur: () => () => undefined,
     timeScale: () => 1,
     characterKeys: () => true,
@@ -47,7 +48,7 @@ const setup = () => {
     frames.tick(clock.monotonicNow())
   }
   const said = () => controller.props()!.announcement
-  return { controller, frame, said, seq: () => controller.props()!.announcementSeq! }
+  return { controller, frame, lifecycle, said, seq: () => controller.props()!.announcementSeq! }
 }
 
 describe('announcing a game as it plays, at most once a second (Story 10.6, AC 9)', () => {
@@ -97,5 +98,19 @@ describe('announcing a game as it plays, at most once a second (Story 10.6, AC 9
     controller.open(plain, { seed: 1, rewards: 'none' })
     frame(500)
     expect(said()).toBe('Plain started.')
+  })
+
+  it('does not speak what happened before a pause as if it had just happened after Resume', () => {
+    const { controller, frame, lifecycle, said } = setup()
+    controller.open(entry, { seed: 1, rewards: 'none' })
+    frame(100)
+    frame(100)
+    frame(100)
+    lifecycle.hide()
+    expect(said()).toMatch(/Paused/)
+    controller.props()!.onResume()
+    frame(100)
+    // Only what happened since Resume: nothing was said for the held cues, and no announcement carries their counts.
+    expect(said()).not.toMatch(/^[3-9] hit/)
   })
 })

@@ -789,3 +789,12 @@ describe('messages and the cooldown (Story 10.6, AC 3 and 5)', () => {
     expect(focusRegion).toHaveBeenCalledWith('beforeYouGo', 'dialog')
   })
 })
+
+describe('a refused press when the offer is gone (Story 10.6, AC 4)', () => {
+  it('does not throw when the welcome-back record vanished before the press reached the core, and returns focus', () => {
+    const { controller, focusRegion, next } = setup({ welcomeBack: offer() })
+    next.patch = { welcomeBack: null }
+    expect(() => controller.props().dialog!.offer.onPlay()).not.toThrow()
+    expect(focusRegion).toHaveBeenCalledWith('welcomeBack', 'dialog')
+  })
+})

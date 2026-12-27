@@ -17,6 +17,8 @@ export type PlayControllerDeps = {
   readonly cycleBuyAmount: () => BuyAmount | null
   readonly config: Pick<GameConfig, 'items' | 'events' | 'regions' | 'franchise' | 'achievements'>
   readonly format: (value: Big) => string
+  // The same figure as words, for what is spoken (Story 10.6); absent means `format`.
+  readonly say?: (value: Big) => string
   readonly redraw: () => void
   // Move on removes the button that held focus, so the screen puts it on the location region (WCAG 2.4.3).
   readonly focusStatus: () => void
@@ -38,6 +40,7 @@ export const createPlayController = ({
   cycleBuyAmount,
   config,
   format,
+  say = format,
   redraw,
   focusStatus,
   focusPlay,
@@ -45,7 +48,6 @@ export const createPlayController = ({
 }: PlayControllerDeps) => {
   let sequence = 0
   let feedback: PlayProps['feedback'] = null
-  // One channel per live region: each starts empty, and a message with the same words as the last still counts as a new one.
   const saidAction = createChannel()
   const saidEvent = createChannel()
   const saidBoost = createChannel()
@@ -118,8 +120,7 @@ export const createPlayController = ({
       unlockedNow = [...unlockedNow, ...fresh.map(([, name]) => name)]
       changed = true
     }
-    // Everything unlocked since the last publish, as one message. What the loaded game already held is not in `before`'s
-    // difference, so a load announces nothing (the load unlocks are retroactive).
+    // What the loaded game already held is not in `before`'s difference, so a load announces nothing (its unlocks are retroactive).
     const unlocked = now.achievements.filter((id) => !before.achievements.includes(id))
     if (unlocked.length > 0) {
       saidAchievement.say(unlockedText(unlocked))
@@ -137,7 +138,9 @@ export const createPlayController = ({
         : `Achievements unlocked: ${names.slice(0, -1).join(', ')} and ${names.at(-1)}.`
     // The Buy amount control appears in Settings the moment this arrives: say so, or a screen reader never learns of it.
     const bulk = ids.some((id) => config.achievements.find((a) => a.id === id)?.unlock === 'bulk-buy')
-    return bulk ? `${head} Bulk-buy is unlocked: choose a Buy amount in the Settings tab.` : head
+    const ended = ids.some((id) => endIds.has(id))
+    // The end-of-slice dialog may not take focus (the player is typing or playing), so its arrival is said here too.
+    return `${head}${bulk ? ' Bulk-buy is unlocked: choose a Buy amount in the Settings tab.' : ''}${ended ? ' Phase 1 ends here.' : ''}`
   }
 
   const buy = (item: string) => {
@@ -148,7 +151,7 @@ export const createPlayController = ({
       const level = levelOf(store.getSnapshot().state, item)
       const bought = level - before
       saidAction.say(
-        `Bought ${bought > 1 ? `${format(fromNumber(bought))} ` : ''}${name}. Now level ${format(fromNumber(level))}.`,
+        `Bought ${bought > 1 ? `${say(fromNumber(bought))} ` : ''}${name}. Now level ${say(fromNumber(level))}.`,
       )
     } else
       saidAction.say(result === 'insufficient' ? `Not enough Cash to buy ${name}.` : `${name} could not be bought.`)

@@ -273,9 +273,9 @@ function mount(game: BootReady) {
       bigCriticSeconds: bestCritic.seconds,
       bigBulkBestSeconds: core.customerReward('bulk-order', SAUSAGE_CATCH_ID, topScore).seconds,
     },
-    // A Bulk order pays its seconds of income as Cash, from the income at the serve; the announcement says how much.
+    // A Bulk order pays its seconds of income as Cash, from the income at the serve; the announcement says how much, in words.
     cashFor: (seconds) =>
-      `£${format(mul(runtime.getSnapshot().derived.incomePerSecond, fromNumber(seconds)), { numberFormat: numberFormat() })}`,
+      `£${formatSpoken(mul(runtime.getSnapshot().derived.incomePerSecond, fromNumber(seconds)), { numberFormat: numberFormat() })}`,
     miniGame,
     game: miniGames.get(SAUSAGE_CATCH_ID)!,
     reward: (type, gameId, score) => core.customerReward(type, gameId, score),
@@ -289,6 +289,7 @@ function mount(game: BootReady) {
     cycleBuyAmount: () => settings?.cycleBuyAmount() ?? null,
     config,
     format: (value) => format(value, { numberFormat: numberFormat() }),
+    say: (value) => formatSpoken(value, { numberFormat: numberFormat() }),
     redraw: () => redraw(),
     focusStatus: () => returnFocus('movedOn'),
     focusPlay: whenNoDialog('keptPlaying'),

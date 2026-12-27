@@ -39,7 +39,7 @@ const FORMAT_LABELS: Readonly<Record<NumberFormat, string>> = {
   logarithmic: 'Logarithmic',
 }
 // 2.2.1 Timing Adjustable (D36): Customers wait turns a customer's limit off. A mini-game's own clock is essential to it, so it
-// keeps the Relaxed factor at both of the other levels.
+// is lengthened at Relaxed and at Customers wait, and never removed.
 const TIMING_OPTIONS: readonly {
   readonly level: TimingLevel
   readonly label: (scale: number) => string

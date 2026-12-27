@@ -217,7 +217,13 @@ export const createOfflineOffersController = ({
       redraw()
       // A refusal can take the offer away (it was claimed, or a boost now waits), and its button with it.
       const offer =
-        route === 'welcomeBack' ? (from === 'dialog' ? dialogOffer(state) : welcome(state)) : boost(state, from)
+        route === 'welcomeBack'
+          ? state.welcomeBack === null
+            ? null
+            : from === 'dialog'
+              ? dialogOffer(state)
+              : welcome(state)
+          : boost(state, from)
       if (offer === null || !offer.canPlay) focusRegion(route, from)
       return
     }

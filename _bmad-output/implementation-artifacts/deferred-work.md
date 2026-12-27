@@ -136,7 +136,7 @@
   evidence: Story 7.4 review; `src/ui/ImportSave.tsx`, `src/ui/LoadFailed.tsx`.
   owner: story 10.6
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
-  resolved: Story 10.6 (2026-12-27): LoadFailed's section is no longer an alert, only its error paragraph (`src/ui/live-conventions.test.ts`); the import status region is in the page in every stage and says "Importing" when it starts; focus goes to the preview heading when it opens, to the import heading after Cancel, a working import and a refused import, and not when the Settings tab is reopened (`src/app/transfer-controller.test.ts` "focus after a control leaves"; `tests/e2e/accessibility.spec.ts` importPreview, importCancelled, importFailed).
+  resolved: Story 10.6 (2026-12-27): LoadFailed's section is no longer an alert, only its error paragraph (`src/ui/live-conventions.test.ts`); the import status region is in the page in every stage and says "Importing" when it starts; focus goes to the preview heading when it opens, to the import heading after Cancel, a working import and a refused import, and not when the Settings tab is reopened (`src/app/transfer-controller.test.ts` "focus after a control leaves"; `tests/e2e/accessibility.spec.ts` importPreview, importCanceled, importFailed).
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: Story 7.6 adds the settings, so repeat the byte-identical `sc:settings` check of Story 7.4 with real settings values, on both import routes (`src/app/transfer.test.ts`, "leaves the raw settings value byte-identical").
   evidence: Owner decision OD3b; Story 7.4 asserts the raw key only.
@@ -2225,3 +2225,9 @@ Recorded 2026-12-16, from the owner.
   summary: The manual screen-reader pass (NVDA with Firefox, or VoiceOver with Safari) over every screen and the debug panel, and the UI-checklist ticks that need a human: how the live regions, the two dialogs' roles and arrival announcements, list semantics, the first focus on Click Grill Master, the spoken figures under Scientific and Logarithmic, Sausage Catch's cues and the Timing radio group read; contrast of the event counter's fill; Windows forced-colors mode.
   evidence: Story 10.6 acceptance criterion "a manual screen-reader pass"; OD4: an agent cannot run a screen reader. The PR carries the checklist, unticked.
   owner: owner decision
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-6-accessibility-pass.md`
+  summary: The welcome-back lines and the offer texts built in `src/app/offline-offers-controller.ts` print Cash and Shares through the written form (`formatCash`), so under Scientific or Logarithmic a screen reader reads `1.23e45` letter by letter there. Components and the play and Bulk order announcements use the spoken form (`formatSpoken`).
+  evidence: Story 10.6 build review (Blind Hunter and Verification Gap); those strings are both the visible text and the announcement, so a spoken twin changes what a sighted player sees.
+  owner: owner decision
+

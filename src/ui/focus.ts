@@ -47,7 +47,7 @@ export const FOCUS_TABLE = {
   // A purchase that reaches its top level removes its button; the panel it was in holds focus.
   purchaseMaxed: ['tabPanel'],
   importPreview: ['importPreview', 'importHeading'],
-  importCancelled: ['importHeading'],
+  importCanceled: ['importHeading'],
   importWorking: ['importHeading'],
   importFailed: ['importHeading'],
   newGameKept: ['loadFailed'],
@@ -61,7 +61,6 @@ export const FOCUS_ROWS = Object.keys(FOCUS_TABLE) as readonly FocusRow[]
 export type Focusable = { focus(): void }
 const fromPage = (selector: string): Focusable | null => document.querySelector<HTMLElement>(selector)
 
-// Returns the target that took focus, or null when the page has none of them.
 export const returnFocus = (
   row: FocusRow,
   find: (selector: string) => Focusable | null = fromPage,

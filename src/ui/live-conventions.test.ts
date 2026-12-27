@@ -108,6 +108,35 @@ describe('the live-region conventions (Story 10.6, AC 3)', () => {
     expect(alerts[0]!.type).toBe('p')
   })
 
+  it('says "Importing" in the status region while the import is written, and nothing in the other stages', () => {
+    const textOf = (view: ImportView) =>
+      all(
+        expand(
+          h(ImportSave, {
+            view,
+            onCheck: vi.fn(),
+            onFile: vi.fn(),
+            onConfirm: vi.fn(),
+            onCancel: vi.fn(),
+            onReload: vi.fn(),
+          }),
+        ),
+      ).find((e) => e.props.role === 'status')!
+    const words = (el: El): string => el.children.map((c) => (typeof c === 'string' ? c : words(c))).join('')
+    expect(words(textOf({ stage: 'working' }))).toBe('Importing your save. Please wait.')
+    expect(words(textOf({ stage: 'form', error: null }))).toBe('')
+  })
+
+  it('has exactly one alert where an error is shown, and none where none is', () => {
+    const alertsIn = (node: ComponentChildren) => all(expand(node)).filter((e) => e.props.role === 'alert').length
+    const noop = { onCheck: vi.fn(), onFile: vi.fn(), onConfirm: vi.fn(), onCancel: vi.fn(), onReload: vi.fn() }
+    expect(alertsIn(h(ImportSave, { view: { stage: 'form', error: 'Bad.' }, ...noop }))).toBe(1)
+    expect(alertsIn(h(ImportSave, { view: { stage: 'form', error: null }, ...noop }))).toBe(0)
+    expect(alertsIn(h(ImportSave, { view: { stage: 'stopped', message: 'Stopped.' }, ...noop }))).toBe(1)
+    expect(alertsIn(h(BootFailed, { onReload: vi.fn() }))).toBe(1)
+    expect(alertsIn(h(Problems, { unexpected: false, saveFailing: false, onDismiss: vi.fn() }))).toBe(0)
+  })
+
   it('draws the import progress status through a role="status" region that exists in every stage but "working" holds the words', () => {
     for (const view of stages) {
       const tree = expand(

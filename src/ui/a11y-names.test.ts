@@ -73,3 +73,11 @@ describe('names and lists (Story 10.6)', () => {
     expect(ready.find((e) => e.props.id === 'x-offer-cooldown')).toBeUndefined()
   })
 })
+
+describe('the page root (Story 10.6)', () => {
+  it('can take focus, so the focus table has a last resort that is never <body>', async () => {
+    const { App } = await import('./App.tsx')
+    const main = all(expand(h(App as unknown as () => ComponentChildren, {}))).find((e) => e.type === 'main')!
+    expect(main.props.tabIndex).toBe(-1)
+  })
+})

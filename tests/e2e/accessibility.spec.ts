@@ -214,7 +214,8 @@ test.describe('live regions (AC 3)', () => {
     await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
     // The purchase message lives in the play region above the tabs, so no region inside a panel holds an old message.
     const inPanel = page.getByRole('tabpanel').locator('[role="status"]')
-    for (const text of await inPanel.allTextContents()) expect(text).toBe('')
+    expect(await inPanel.count()).toBe(0)
+    await expect(page.locator('[data-region="play-messages"]')).toHaveText(/Night Shift/)
   })
 })
 
@@ -281,7 +282,7 @@ test.describe('focus never falls to the page (AC 4)', () => {
     await expect(page.getByRole('tabpanel')).toBeFocused()
   })
 
-  test('importPreview, importCancelled: the import heading takes focus after a check and after Cancel, and not on a tab revisit', async ({
+  test('importPreview, importCanceled: the import heading takes focus after a check and after Cancel, and not on a tab revisit', async ({
     page,
   }) => {
     await start(page)
@@ -303,7 +304,9 @@ test.describe('focus never falls to the page (AC 4)', () => {
     await expect(page.getByRole('tab', { name: 'Settings', exact: true })).toBeFocused()
   })
 
-  test('importFailed: a refused check leaves focus on the import heading, not the page', async ({ page }) => {
+  test('a refused check leaves focus on the form, not the page (importWorking and importFailed are unit-tested: transfer-controller.test.ts)', async ({
+    page,
+  }) => {
     await start(page)
     await page.getByRole('tab', { name: 'Settings', exact: true }).click()
     await page.getByLabel('Save code or save file text').fill('not a save')
@@ -331,6 +334,8 @@ test.describe('focus never falls to the page (AC 4)', () => {
   test('noticeDismissed: dismissing the restored notice puts focus on Click Grill Master', async ({ page }) => {
     await start(page, { [CURRENT]: '{"format": "sausage-clicker-sa', [BACKUP_1]: saveOf({}) })
     const notice = page.getByRole('region', { name: 'Restored from backup' })
+    // The words are said through the region once the screen has drawn, and the region was in the page before them.
+    await expect(notice.getByRole('status')).toHaveText('Restored from backup 1.')
     await notice.getByRole('button', { name: 'Dismiss' }).focus()
     await page.keyboard.press('Enter')
     await expect(grillMaster(page)).toBeFocused()

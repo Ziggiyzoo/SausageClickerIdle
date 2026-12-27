@@ -23,7 +23,7 @@ describe('the focus table (Story 10.6, AC 4)', () => {
         'customerGameClosed',
         'customerLeft',
         'customerTaken',
-        'importCancelled',
+        'importCanceled',
         'importFailed',
         'importPreview',
         'importWorking',

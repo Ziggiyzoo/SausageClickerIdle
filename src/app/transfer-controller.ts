@@ -107,7 +107,7 @@ export const createTransferController = (deps: TransferDeps) => {
                 ? { stage: 'stopped', message: result.message }
                 : { stage: 'form', error: result.message, text: lastText },
             )
-            deps.focus?.('importFailed')
+            if (!disposed) deps.focus?.('importFailed')
           }
         },
         (error: unknown) => {
@@ -116,13 +116,14 @@ export const createTransferController = (deps: TransferDeps) => {
             stage: 'stopped',
             message: 'The import stopped unexpectedly. Reload the page to carry on with your saved game.',
           })
+          if (!disposed) deps.focus?.('importFailed')
         },
       )
     },
     onCancel: () => {
       prepared = null
       show({ stage: 'form', error: null, text: lastText })
-      deps.focus?.('importCancelled')
+      deps.focus?.('importCanceled')
     },
     onReload: deps.reload,
   })

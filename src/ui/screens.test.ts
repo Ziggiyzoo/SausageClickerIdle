@@ -111,6 +111,24 @@ describe('LoadFailed (AC 6)', () => {
   })
 })
 
+describe('RestoredNotice announcement (Story 10.6, AC 3)', () => {
+  const statusOf = (announcement?: string) =>
+    all(
+      expand(
+        h(RestoredNotice, {
+          backup: 1,
+          savedAt: 1,
+          onDismiss: vi.fn(),
+          ...(announcement === undefined ? {} : { announcement, announcementSeq: 1 }),
+        }),
+      ),
+    ).find((e) => e.props.role === 'status')!
+  it('has an empty status region before it is told to say anything, and says what it is told after', () => {
+    expect(text(statusOf().children)).toBe('')
+    expect(text(statusOf('Restored from backup 1.').children)).toBe('Restored from backup 1.')
+  })
+})
+
 describe('RestoredNotice (AC 5)', () => {
   it('says which backup and when it was saved', () => {
     const savedAt = Date.UTC(2026, 11, 20, 9, 30)

@@ -619,7 +619,7 @@ describe('messages, achievements and focus (Story 10.6, AC 3 and 4)', () => {
     const fete = config.achievements.find((a) => a.unlock === 'bulk-buy')!
     move({ achievements: [fete.id], revision: 1 })
     expect(props().achievementNote).toBe(
-      `Achievement unlocked: ${fete.name}. Bulk-buy is unlocked: choose a Buy amount in the Settings tab.`,
+      `Achievement unlocked: ${fete.name}. Bulk-buy is unlocked: choose a Buy amount in the Settings tab. Phase 1 ends here.`,
     )
   })
 
@@ -671,5 +671,50 @@ describe('messages, achievements and focus (Story 10.6, AC 3 and 4)', () => {
     })
     props().onBuyFranchise(tongs.id)
     expect(focusPanel).toHaveBeenCalledTimes(1)
+  })
+
+  it('puts focus on the tab panel when a dividend reaches its cap, and says a dividend refusal through the play region', () => {
+    const lead = {
+      location: 1,
+      conquered: [
+        {
+          region: 0,
+          location: 0,
+          peakShare: 0.9,
+          secondsHeld: 60,
+          dominance: 0.5,
+          startDividendPct: 0.04,
+          dominanceBonus: 0,
+        },
+      ],
+      owned: { [bun]: 5 },
+      revision: 1,
+    }
+    const { props, dispatch, move, focusPanel } = setup(lead, ['insufficient'])
+    props().onBuyDividend(0, 0)
+    expect(props().actionNote).toBe(props().upgradeNote)
+    expect(props().actionNote).toMatch(/^Not enough Cash to upgrade/)
+    expect(focusPanel).not.toHaveBeenCalled()
+    dispatch.mockImplementation(() => {
+      move({ dividendLevels: { '0.0': 8 }, revision: 3 })
+      return 'ok'
+    })
+    props().onBuyDividend(0, 0)
+    expect(focusPanel).toHaveBeenCalledTimes(1)
+  })
+
+  it('says the end of the slice in the achievement message, because its dialog may not be able to take focus', () => {
+    const { props, move } = setup()
+    const fete = config.achievements.find((a) => a.condition.kind === 'endOfSlice')!
+    move({ achievements: [fete.id], revision: 1 })
+    expect(props().achievementNote).toMatch(/Phase 1 ends here\.$/)
+  })
+
+  it('announces nothing for a publish that changes nothing after a load that held achievements', () => {
+    const ids = config.achievements.slice(0, 4).map((a) => a.id)
+    const { props, move } = setup({ achievements: ids })
+    move({ time: 5 })
+    expect(props().achievementNote).toBe('')
+    expect(props().seq.achievement).toBe(0)
   })
 })

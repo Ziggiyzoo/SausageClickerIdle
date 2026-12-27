@@ -127,6 +127,18 @@ describe('the Copy diagnostics button (AC 5)', () => {
   }
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
 
+  it('counts a second identical result as a new message, so it is announced again (Story 10.6, AC 3)', async () => {
+    const { controller } = build(() => Promise.resolve())
+    controller.props().onCopy()
+    await flush()
+    const first = controller.props().noticeSeq!
+    expect(controller.props().notice).toBe('Copied.')
+    controller.props().onCopy()
+    await flush()
+    expect(controller.props().notice).toBe('Copied.')
+    expect(controller.props().noticeSeq!).toBeGreaterThan(first)
+  })
+
   it('starts with nothing to say', () => {
     const { controller } = build(() => Promise.resolve())
     expect(controller.props()).toMatchObject({ notice: null, shown: null })
