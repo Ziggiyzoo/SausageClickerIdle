@@ -5,15 +5,27 @@ export type ProblemsProps = {
   // False on a screen with no Copy diagnostics button (the all-keys-failed screen has no game to export), so the message
   // does not point at a control that is not there. Absent means true.
   readonly canReport?: boolean
+  // False when the diagnostics hold no save (a screen with no game). Absent means true.
+  readonly reportHasSave?: boolean
+  // The runtime halted after a core failure (Story 10.1). It cannot be dismissed: nothing runs until the page is reloaded.
+  readonly stopped?: boolean
 }
 
 const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
 
 // Plain words only: no error text and no stack reach the screen (owner decision OD3e, ASVS 16.5.1). The text of the error
 // is in the diagnostics. Each message says what is wrong and what to do (WCAG 3.3.1, 3.3.3) and is an alert (WCAG 4.1.3).
-export function Problems({ unexpected, saveFailing, onDismiss, canReport }: ProblemsProps) {
+export function Problems({ unexpected, saveFailing, onDismiss, canReport, reportHasSave, stopped }: ProblemsProps) {
   return (
     <>
+      {stopped === true ? (
+        <div role="alert">
+          <p>
+            The game has stopped because of an error. Your last save is safe. Reload the page to carry on.
+            {canReport === false ? '' : ' To report it, press Copy diagnostics below.'}
+          </p>
+        </div>
+      ) : null}
       {saveFailing ? (
         <div role="alert">
           <p>
@@ -23,11 +35,15 @@ export function Problems({ unexpected, saveFailing, onDismiss, canReport }: Prob
           </p>
         </div>
       ) : null}
-      {unexpected ? (
+      {unexpected && stopped !== true ? (
         <div role="alert">
           <p>
             Something unexpected went wrong. Reloading the page usually clears it.
-            {canReport === false ? '' : ' To report it, press Copy diagnostics below; the text includes your save.'}
+            {canReport === false
+              ? ''
+              : reportHasSave === false
+                ? ' To report it, press Copy diagnostics below.'
+                : ' To report it, press Copy diagnostics below; the text includes your save.'}
           </p>
           <button type="button" onClick={onDismiss} style={buttonStyle}>
             Dismiss

@@ -9,7 +9,7 @@ export type WakeUpDeps = {
   readonly step: StepLoop
   readonly loadedHighWater: number | undefined
   readonly finiteNow: () => number
-  readonly halt: () => void
+  readonly halt: (error: unknown) => void
   readonly isRunning: () => boolean
   readonly isHidden: () => boolean
 }
@@ -32,7 +32,7 @@ export const createWakeUps = ({
     try {
       return finiteNow()
     } catch (error) {
-      halt()
+      halt(error)
       throw error
     }
   }

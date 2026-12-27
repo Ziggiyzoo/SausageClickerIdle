@@ -57,7 +57,7 @@ export const createCustomerController = ({
   let refusal: string | null = null
   const sessionOf = (state: GameState) => state.customer?.session
 
-  store.subscribe(() => {
+  const stopListening = store.subscribe(() => {
     const { customer: now, customersServed } = store.getSnapshot().state
     if (now?.type === shown?.type && now?.arrivedAt === shown?.arrivedAt) {
       if (now?.session !== shown?.session) {
@@ -135,6 +135,8 @@ export const createCustomerController = ({
   }
 
   return {
+    // A second mount replaces this controller, which must then stop listening to the store (Story 10.1).
+    dispose: stopListening,
     props: (): CustomerProps => ({
       customer: shown === null ? null : { type: shown.type, name: nameOf(shown.type) },
       announcement,

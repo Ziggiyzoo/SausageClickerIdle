@@ -36,6 +36,9 @@ export type Runtime = Store & {
   onEvents(listener: (events: readonly GameEvent[]) => void): Unsubscribe
   // Listener errors are reported, never thrown: a failed save must not fail the action or the lifecycle handler.
   onCheckpoint(listener: (checkpoint: Checkpoint) => void): Unsubscribe
+  // Told once, with the error, when a core failure halts the runtime; not for stop(). Nothing the failed pass reached is
+  // published or delivered, and a halted runtime saves nothing. Listener errors are reported, never thrown.
+  onFailure(listener: (error: unknown) => void): Unsubscribe
   // What a save stores: the latest state (not the one the publish throttle may hold back) and the highWater to write.
   // That is highWater plus the monotonic time played live since it last moved (ADR-9), which only differs after a wall
   // clock reading that was behind: a load settles the wall gap since this value, so the interval already played
@@ -71,6 +74,7 @@ export const createRuntime = ({
   let hidden = false
   let unsubscribe: Unsubscribe[] = []
   const checkpointListeners = new Set<(checkpoint: Checkpoint) => void>()
+  const failureListeners = new Set<(error: unknown) => void>()
 
   // A NaN or infinite reading would poison the carried gap for good, so it is refused at the source.
   const finiteNow = (): number => {
@@ -80,14 +84,14 @@ export const createRuntime = ({
   }
 
   // `halt` is a hoisted declaration but reads `wake`, assigned after `step`: neither may call it while being built.
-  const step = createStepLoop({ core, platform, seed, state: initial, reportError, finiteNow, halt })
+  const step = createStepLoop({ core, platform, seed, state: initial, reportError, finiteNow, halt: fail })
   const wake = createWakeUps({
     core,
     platform,
     step,
     loadedHighWater,
     finiteNow,
-    halt,
+    halt: fail,
     isRunning: () => running,
     isHidden: () => hidden,
   })
@@ -111,6 +115,22 @@ export const createRuntime = ({
     step.settle(now, true)
   }
 
+  // A core failure (a step that throws, pending time that never clears, a bad clock reading) stops the loop and tells the
+  // listeners once. What the failed pass reached is neither published nor delivered, because that state may be the cause
+  // (Story 10.1): the shell says the game has stopped, and the last save is not overwritten (a stopped runtime does not save).
+  function fail(error: unknown) {
+    const wasRunning = running
+    halt()
+    if (!wasRunning) return
+    for (const listener of [...failureListeners]) {
+      try {
+        listener(error)
+      } catch (listenerError) {
+        reportError(listenerError)
+      }
+    }
+  }
+
   function halt() {
     running = false
     wake.cancelWakeups()
@@ -126,6 +146,11 @@ export const createRuntime = ({
       const entry = (point: Checkpoint) => listener(point)
       checkpointListeners.add(entry)
       return () => void checkpointListeners.delete(entry)
+    },
+    onFailure: (listener) => {
+      const entry = (error: unknown) => listener(error)
+      failureListeners.add(entry)
+      return () => void failureListeners.delete(entry)
     },
     getSaveInput: () => ({ state: step.state(), highWater: wake.saveHighWater() }),
     isRunning: () => running,

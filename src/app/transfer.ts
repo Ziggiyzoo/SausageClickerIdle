@@ -24,11 +24,18 @@ const FIX = 'Export it again from the other game.'
 
 // A refusal carries the `SaveError` message and nothing else, so no stack or library text reaches the screen (WCAG 3.3.3:
 // each says how to fix it, in the message itself or in `FIX`).
-export const prepareImport = (core: Core, config: GameConfig, input: string): PrepareResult => {
+export const prepareImport = (
+  core: Core,
+  config: GameConfig,
+  input: string,
+  reportError: (error: unknown) => void = () => undefined,
+): PrepareResult => {
   let loaded: LoadedSave
   try {
     loaded = core.save.importText(input)
   } catch (error) {
+    // A refusal is the player's text being wrong; anything else is a fault the diagnostics should hold.
+    if (!(error instanceof SaveError)) reportError(error)
     const reason = error instanceof SaveError ? error.message : 'This save could not be read.'
     return { ok: false, message: `${reason} ${/again/.test(reason) ? '' : `${FIX} `}${UNCHANGED}` }
   }

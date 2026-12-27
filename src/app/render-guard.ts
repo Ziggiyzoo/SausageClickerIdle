@@ -13,6 +13,10 @@ export type RenderGuardDeps = {
   readonly customerProps?: () => Pick<AppProps, 'customer'>
   readonly offlineOffersProps?: () => Pick<AppProps, 'offlineOffers'>
   readonly miniGameProps?: () => Pick<AppProps, 'miniGame'>
+  // Empty until a game runs (Story 10.1): the store, core and format the shell reads.
+  readonly gameProps?: () => Pick<AppProps, 'game'>
+  // Told once, with the error, when a draw fails (Story 10.1): the caller stops what would keep saving over the last good game.
+  readonly onBroken?: (error: unknown) => void
 }
 
 // A render that throws leaves nothing Preact can safely update, so the page is replaced by a plain message, with no stack
@@ -25,6 +29,8 @@ export const createRenderGuard = ({
   customerProps = () => ({}),
   offlineOffersProps = () => ({}),
   miniGameProps = () => ({}),
+  gameProps = () => ({}),
+  onBroken,
 }: RenderGuardDeps) => {
   let drawing = false
   let broken = false
@@ -38,11 +44,16 @@ export const createRenderGuard = ({
         h(App, {
           ...props,
           reducedMotion: reducedMotion(),
-          problems: { ...problems.props(), canReport: props.diagnostics !== undefined },
+          problems: {
+            ...problems.props(),
+            canReport: props.diagnostics !== undefined,
+            reportHasSave: props.diagnostics?.includesSave !== false,
+          },
           ...settingsProps(),
           ...customerProps(),
           ...offlineOffersProps(),
           ...miniGameProps(),
+          ...gameProps(),
         }),
         mountPoint,
       )
@@ -54,6 +65,11 @@ export const createRenderGuard = ({
       message.setAttribute('role', 'alert')
       message.textContent = 'Something unexpected went wrong. Reload the page to carry on.'
       mountPoint.replaceChildren(message)
+      try {
+        onBroken?.(error)
+      } catch (stopError) {
+        console.error(stopError)
+      }
     } finally {
       drawing = false
     }
