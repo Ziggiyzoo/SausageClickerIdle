@@ -70,6 +70,26 @@ context:
 
 ## Implementation Notes
 
+**SCHEMA_VERSION: no bump.** No payload field changes, and no cap, cost, `maxLevel`, band fraction or location moves. The device-level `sc:settings` stays at version 1: `keyboardShortcuts` has been stored since Story 7.6, and no field is added, so OD9's 1 to 2 step stays Story 10.6's. OD2 holds: no file under `src/data` or `src/core` changed, so the golden report is unchanged (`make integration` confirms).
+
+**What was built.**
+- `src/ui/input/keymap.ts`: `KEYMAP` (one table) and `commandForKey`; `src/ui/input/play-keys.ts`: `handlePlayKey`, the play area's keydown handler.
+- `Shell` wraps the play screen but the tabs in `div.play-area` with the handler; the setting is read through `GameView.keyboardShortcuts`. `ClickArea` focuses Grill Master at first mount; `ItemList` names each Buy button's digit with `aria-keyshortcuts` and says the digits in a line of text.
+- `PlayProps.onBuyNth` and `onCycleBuyAmount`; the controller's `buy` is shared by the Buy button and the digit; `settings-controller.cycleBuyAmount` and `nextBuyAmount` cycle the stored amount.
+- The Keyboard shortcuts hint in Settings says what the keys are (it said there were none), and the Buy amount control, once drawn, names `B`. The hint cannot name the buy amount before bulk-buy unlocks (`src/ui/settings.test.ts` hides it).
+
+**Owner-to-confirm (OD10, simplest reading taken).**
+1. "Grill Master is focused by default on the Map tab" is read as: the Click Grill Master button (it is on the play screen above the tabs, not inside the Map panel) takes focus once, when the shell first mounts, if nothing else has focus. It is not taken back on a tab change or a redraw. Screen-reader effect: deferred to Story 10.6.
+2. "Digits 1 to 9 buy items" is read as the nth row of the Equipment list as drawn, Grill Master being 1. Region 1 has five rows, so 6 to 9 do nothing.
+3. "The play area" (D20) is read as the whole play screen except the tab bar and its panels. Focus in a tab, a panel, the debug panel or a field never triggers a shortcut.
+4. A held digit or `B` acts once (`event.repeat` is ignored), so holding a key cannot buy out the shop. Not in the epic.
+5. `B` before bulk-buy unlocks does nothing and says nothing ("once unlocked"); when it works the new amount is said politely.
+6. Space and Enter are in the table as `activate` but nothing dispatches them: the browser activates the focused control, so a press counts once. Space clicks on release, a held Enter repeats and the core's bucket counts at most `CLICK_BURST` plus `CLICK_CAP` a second.
+7. The "dialog" part of AC 4 has no Phase 1 dialog before Story 10.5 builds the welcome-back dialog; the Story 9.6 offers region (`tests/e2e/offline-offers.spec.ts`, Enter on the offer, focus returns to its region) is the nearest and stays covered there. 10.5 owns the keyboard path of its own dialog. An event has nothing to open or dismiss; it is countered with Enter on Grill Master and ends by itself, which the new e2e test covers.
+8. The AC's "defaultPrevented" case is exercised by a unit test of the handler and of the host's `preventDefault`. In the real layout the mini-game is not inside the play area, so no real key event reaches the handler through a game; the check is defence in depth, not a path a browser test can reach. The e2e test pins the outcome (a digit and `B` in the game buy nothing).
+9. No new dependency. The fake DOM test helper's `fire` gains `bubbles` and `defaultPrevented` (default off, so earlier tests are unchanged).
+10. The Pause button and forfeit confirmation (deferred entry, OD7) are kept as they are: WCAG 2.2.1 is met by Relaxed timing, the blur pause and the stopped stay.
+
 ## Spec Change Log
 
 ## Review Triage Log

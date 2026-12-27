@@ -2423,6 +2423,8 @@ So that I can reach every part of the game.
 **When** I press a key it handles
 **Then** the shortcut handler ignores the event (`defaultPrevented`), so a game key never also buys an item or changes the buy amount
 
+**As built (Story 10.4; not an acceptance criterion):** Grill Master is the Click Grill Master button, on the play screen above the tabs, and it takes focus once, when the shell first mounts with nothing else focused (the Map tab is open then); digit `n` buys the nth row of the Equipment list (Grill Master is row 1); the play area is the whole play screen except the tabs and their panels; a held digit or `B` acts once. The Settings hint for Keyboard shortcuts says what the keys are. `SCHEMA_VERSION` stays 4 and `sc:settings` stays at version 1. See architecture "As built (Story 10.4".
+
 ### Story 10.5: Welcome-back and end-of-slice screens
 
 As a player,
