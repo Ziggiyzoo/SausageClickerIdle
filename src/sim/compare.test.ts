@@ -438,6 +438,14 @@ describe('parseReports', () => {
     )
   })
 
+  it('refuses a version 9 file, from before the pass (tolerance) status, with the version message (D35)', () => {
+    const v9 = JSON.stringify([{ ...make('idle', 1), reportVersion: 9 }])
+    expect(() => parseReports(v9, 'golden-v9.json')).toThrow(/golden-v9\.json: report version 9 .*writes 10/)
+    expect(() => compareReports([make('idle', 1)], [{ ...make('idle', 1), reportVersion: 9 as never }])).toThrow(
+      /report version 9 .*writes 10/,
+    )
+  })
+
   it('refuses targets without a string id or status, and meta or stage fields that would print undefined', () => {
     const a = make('idle', 1) as unknown as { meta: object; stages: object[]; targets: object[]; samples: unknown[] }
     const bad: Record<string, unknown>[] = [

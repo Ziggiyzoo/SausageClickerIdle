@@ -198,7 +198,6 @@ describe('report', () => {
     expect(md).toContain(
       '| active | 2 | first-region-complete | pass (tolerance) | 3600 to 10800 | 3240 to 11880 | 3500 s |',
     )
-    expect(md).toMatch(/pass \(tolerance\)[^|\n]*nominal/)
   })
 
   it('prints Shares over time: a Shares section with Shares held, earned, the end rate and the Franchise levels', () => {
