@@ -30,10 +30,11 @@ const counting = (base: Core) => {
 }
 
 describe('the shipped values (Story 9.5, OD1)', () => {
-  it("are the GDD's: critic x5 for 60 s, Bulk order 900 s of income", () => {
+  // Post-Epic-9 balance fix (D31, owner to confirm): the Story 9.5 values were x5 for 60 s and 900 s of income.
+  it("are the GDD's: critic x3.5 for 60 s, Bulk order 300 s of income", () => {
     const b = config.balance
     expect([b.CUSTOMER_CRITIC_BIG_MULTIPLIER, b.CUSTOMER_CRITIC_BIG_SECONDS, b.CUSTOMER_BULK_BIG_SECONDS]).toEqual([
-      5, 60, 900,
+      3.5, 60, 300,
     ])
   })
 })
@@ -122,12 +123,18 @@ describe('the profiles with an absence (Story 9.6)', () => {
   const SESSION = PROFILES.mixed!.absence!.sessionSeconds
 
   it('mixed takes the bigger reward only when its cooldown is over before the next absence, and the free one otherwise', () => {
-    const { counted, seen } = counting(core)
-    runOne(counted, PROFILES.mixed!, 1, { endTime: 1900 })
-    const first = seen.claims.filter(({ at }) => at <= SESSION)
-    expect(first.length).toBeGreaterThan(2)
-    expect(seen.frees).toBeGreaterThan(0)
-    for (const { at } of first) expect(at + MINIGAME_COOLDOWN).toBeLessThanOrEqual(SESSION + 1e-6)
+    // Seeds 1 to 5 since the post-Epic-9 balance fix: on seed 1 alone no customer is served free inside 1,900 s any more
+    // (it took four free rewards before), so the free reward is asked of the five together and the cooldown rule of each.
+    let frees = 0
+    for (const seed of [1, 2, 3, 4, 5]) {
+      const { counted, seen } = counting(core)
+      runOne(counted, PROFILES.mixed!, seed, { endTime: 1900 })
+      const first = seen.claims.filter(({ at }) => at <= SESSION)
+      expect(first.length, `seed ${seed}`).toBeGreaterThan(2)
+      for (const { at } of first) expect(at + MINIGAME_COOLDOWN, `seed ${seed}`).toBeLessThanOrEqual(SESSION + 1e-6)
+      frees += seen.frees
+    }
+    expect(frees).toBeGreaterThan(0)
   })
 
   it('mixed makes every before-you-go claim and every welcome-back claim while taking bigger customer rewards', () => {
