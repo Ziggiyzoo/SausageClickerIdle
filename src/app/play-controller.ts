@@ -4,7 +4,7 @@ import { GRILL_MASTER_ID } from '../core/index.ts'
 import type { Action, ApplyResult, BuyAmount, GameState } from '../core/index.ts'
 import type { GameConfig } from '../core/config/index.ts'
 import type { Store } from '../runtime/store.ts'
-import { effectOf, shownNumber } from '../ui/play.ts'
+import { effectOf, equipmentRows, shownNumber } from '../ui/play.ts'
 import type { PlayProps } from '../ui/play.ts'
 
 export type PlayControllerDeps = {
@@ -137,12 +137,9 @@ export const createPlayController = ({
         redraw()
       },
       onBuy: buy,
-      // The rows are Grill Master and then the region's items, as the Equipment list draws them.
       onBuyNth: (index) => {
-        const state = store.getSnapshot().state
-        const rows = [GRILL_MASTER_ID, ...(config.regions[state.region]?.itemIds ?? [])]
-        const item = Number.isInteger(index) ? rows[index] : undefined
-        if (item !== undefined) buy(item)
+        const row = equipmentRows(config, store.getSnapshot().state.region)[index]
+        if (row !== undefined) buy(row.id)
       },
       onCycleBuyAmount: () => {
         const amount = cycleBuyAmount()

@@ -35,11 +35,11 @@ export function Shell({ play, customer, offlineOffers, settingsTab }: ShellProps
     settings: settingsTab ?? null,
   }
   const { keyboardShortcuts } = useGameView()
-  const shortcuts = keyboardShortcuts?.() ?? true
+  const shortcuts = () => keyboardShortcuts?.() ?? true
   return (
     <div class="play-screen">
       {/* The play area is everything but the tabs: a digit typed in a tab's panel or a field is not a purchase. */}
-      <div class="play-area" onKeyDown={(event) => handlePlayKey(event, shortcuts, play)}>
+      <div class="play-area" onKeyDown={(event) => handlePlayKey(event, shortcuts(), play)}>
         <ShareBar />
         <PlayStatus />
         <EventPanel note={play.eventNote} />
@@ -48,7 +48,7 @@ export function Shell({ play, customer, offlineOffers, settingsTab }: ShellProps
         <BoostPanel note={play.boostNote} />
         {customer === undefined ? null : <Customer {...customer} />}
         <LocationStatus play={play} />
-        <ItemList play={play} shortcuts={shortcuts} />
+        <ItemList play={play} shortcuts={shortcuts()} />
       </div>
       <TabBar panels={panels} />
     </div>

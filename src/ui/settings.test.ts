@@ -158,8 +158,17 @@ describe('SettingsPanel (AC 1)', () => {
     expect(words).not.toMatch(/buy amount/i)
   })
 
-  it('names the B key beside the Buy amount control once bulk-buy is unlocked (Story 10.4)', () => {
-    expect(text(panel({ bulkBuyUnlocked: true }))).toMatch(/\bB\b.*next amount/)
+  it('names the B key beside the Buy amount control once bulk-buy is unlocked, and ties it to the control (Story 10.4)', () => {
+    const tree = panel({ bulkBuyUnlocked: true })
+    expect(text(tree)).toMatch(/\bB\b.*next amount/)
+    const select = controlNamed(tree, /buy amount/i)!
+    const hint = all(tree).find((e) => e.props.id === select.props['aria-describedby'])
+    expect(hint).toBeDefined()
+    expect(text(hint!.children)).toMatch(/\bB\b/)
+  })
+
+  it('describes the shortcuts by what they reach, not by where they are on the screen (WCAG 1.3.3)', () => {
+    expect(text(panel())).not.toMatch(/above the tabs|below|left|right of/i)
   })
 
   it('keeps an always-mounted status region for the save notice (WCAG 4.1.3)', () => {

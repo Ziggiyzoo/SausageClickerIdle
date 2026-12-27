@@ -146,7 +146,7 @@ test.describe('the key map (AC 1, 5)', () => {
     await page.keyboard.press('Tab')
     await expect(page.getByRole('button', { name: /^Buy Grill Master/ })).toBeFocused()
     await page.keyboard.press('Enter')
-    await expect(messages(page)).toHaveText(/^Bought 1 Grill Master|^Bought Grill Master/)
+    await expect(messages(page)).toHaveText(/^Bought Grill Master\. Now level \d+\.$/)
   })
 
   test('turning the setting off in the Settings tab stops the digits, and on again starts them', async ({ page }) => {
@@ -204,9 +204,9 @@ test.describe('a held key (AC 2)', () => {
     })
     expect(repeats).toBeGreaterThan(40)
     const counted = last.clicks - first.clicks
-    // The bucket: the burst, then CLICK_CAP a second of game time; one more for the click at the edge of the window.
+    // The bucket: the burst, then CLICK_CAP a second of game time (Spec Change Log 1).
     expect(counted).toBeLessThanOrEqual(
-      config.balance.CLICK_BURST + config.balance.CLICK_CAP * (last.time - first.time) + 1,
+      config.balance.CLICK_BURST + config.balance.CLICK_CAP * (last.time - first.time),
     )
     // The key really did press more often than the core counted, so the cap was what held it.
     expect(keydowns).toBeGreaterThan(counted)
@@ -292,7 +292,8 @@ test.describe('an event, a customer and a mini-game by keyboard (AC 4)', () => {
   test('a customer opens, plays Sausage Catch and is dismissed by Tab, Enter and Space, with focus returning', async ({
     page,
   }) => {
-    await seedSave(page, RICH)
+    // Bulk-buy unlocked, so a `B` that leaked out of the game would visibly change the buy amount.
+    await seedSave(page, FETE)
     await open(page)
     await expect.poll(async () => (await probe(page)).nextCustomerAt, POLL).not.toBeNull()
     const { time, nextCustomerAt } = await probe(page)
@@ -314,10 +315,12 @@ test.describe('an event, a customer and a mini-game by keyboard (AC 4)', () => {
 
     const host = page.getByRole('region', { name: 'Mini-game', exact: true })
     await expect(host.getByRole('group', { name: /^Play area/ })).toBeFocused()
-    // A key the game plays is the game's: it never also buys an item or changes the buy amount.
+    // The game is not inside the play area, so its keys never reach the shortcuts; and a key it plays is marked handled.
+    await expect(page.locator('.play-area').getByRole('region', { name: 'Mini-game', exact: true })).toHaveCount(0)
     for (const key of ['2', 'b', 'ArrowLeft', 'a', 'Space']) await page.keyboard.press(key)
     await expect(messages(page)).toHaveText('')
     await expect(page.locator('.items')).toContainText(/Bun Tray\s*Level 0, costs £/)
+    await expect(page.getByRole('button', { name: /^Buy Bun Tray/ })).toHaveText('Buy Bun Tray')
 
     const close = host.getByRole('button', { name: /^Close/ })
     for (let i = 0; i < 12 && !(await close.evaluate((el) => el === document.activeElement)); i++)

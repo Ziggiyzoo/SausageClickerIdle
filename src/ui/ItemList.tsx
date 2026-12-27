@@ -3,6 +3,7 @@ import type { Big } from '../core/big/index.ts'
 import { GRILL_MASTER_ID } from '../core/index.ts'
 import type { BuyAmount, Core, GameState } from '../core/index.ts'
 import type { Snapshot } from '../runtime/index.ts'
+import { equipmentRows } from './play.ts'
 import type { PlayProps } from './play.ts'
 import { useGame, useGameView } from './useGame.ts'
 
@@ -29,13 +30,12 @@ function Row({
   id,
   name,
   play,
-  key9,
+  shortcutDigit,
 }: {
   readonly id: string
   readonly name: string
   readonly play: PlayProps
-  // The digit that buys this row, when shortcuts are on and the row has one.
-  readonly key9?: string
+  readonly shortcutDigit?: string
 }) {
   const { core, format, buyAmount } = useGameView()
   const level = useGame((s) => format(fromNumber(levelOf(s.state, id))))
@@ -69,7 +69,7 @@ function Row({
       <button
         type="button"
         aria-describedby={short ? `short-${id}` : undefined}
-        aria-keyshortcuts={key9}
+        aria-keyshortcuts={shortcutDigit}
         onClick={() => play.onBuy(id)}
       >
         Buy {name}
@@ -82,22 +82,20 @@ function Row({
 export function ItemList({ play, shortcuts = true }: { readonly play: PlayProps; readonly shortcuts?: boolean }) {
   const { config } = useGameView()
   const region = useGame((s) => s.state.region)
-  const ids = config.regions[region]?.itemIds ?? []
-  const items = ids.flatMap((id) => {
-    const item = config.items.find((candidate) => candidate.id === id)
-    return item === undefined ? [] : [{ id, name: item.name }]
-  })
+  const rows = equipmentRows(config, region)
   const digit = (row: number) => (shortcuts && row < 9 ? String(row + 1) : undefined)
   return (
     <section class="items">
       <h2 id="equipment-heading">Equipment</h2>
       {shortcuts ? (
-        <p class="key-hint">Keys 1 to 9 buy the equipment in this order. They work while focus is above the tabs.</p>
+        <p class="key-hint">
+          Keys 1 to {Math.min(rows.length, 9)} buy the equipment in this order. They work while focus is on Click Grill
+          Master, on this list or on anything else on the play screen that is not a tab.
+        </p>
       ) : null}
       <ul aria-labelledby="equipment-heading">
-        <Row key={GRILL_MASTER_ID} id={GRILL_MASTER_ID} name="Grill Master" play={play} key9={digit(0)} />
-        {items.map((item, i) => (
-          <Row key={item.id} id={item.id} name={item.name} play={play} key9={digit(i + 1)} />
+        {rows.map((row, i) => (
+          <Row key={row.id} id={row.id} name={row.name} play={play} shortcutDigit={digit(i)} />
         ))}
       </ul>
     </section>

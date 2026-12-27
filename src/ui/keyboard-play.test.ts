@@ -19,7 +19,7 @@ const core = createCore(config)
 let dom: ReturnType<typeof installFakeDom> | undefined
 afterEach(() => dom?.dispose())
 
-const mount = (over: { shortcuts?: boolean } = {}) => {
+const mount = (over: { shortcuts?: boolean; flag?: { on: boolean } } = {}) => {
   dom = installFakeDom()
   const state = core.initialState(1)
   const { store } = createSnapshotStore({ state, derived: core.derive(state, core.context()) }, () => undefined)
@@ -28,7 +28,11 @@ const mount = (over: { shortcuts?: boolean } = {}) => {
     core,
     config,
     format: (value) => format(value, { numberFormat: 'named' }),
-    ...(over.shortcuts === undefined ? {} : { keyboardShortcuts: () => over.shortcuts! }),
+    ...(over.flag !== undefined
+      ? { keyboardShortcuts: () => over.flag!.on }
+      : over.shortcuts === undefined
+        ? {}
+        : { keyboardShortcuts: () => over.shortcuts! }),
   }
   const play = {
     ...NO_PLAY,
@@ -86,7 +90,7 @@ describe('the play area (AC 1, 5)', () => {
     expect(key(grillMaster(root), 'b').defaultPrevented).toBe(true)
   })
 
-  it('leaves Space and Enter to the browser: no command, and the key is not prevented, so the button clicks once', () => {
+  it('leaves Space and Enter to the browser: no command and the key is not prevented (the e2e test shows one click)', () => {
     const { root, play } = mount()
     for (const k of [' ', 'Enter']) {
       const event = key(grillMaster(root), k)
@@ -142,6 +146,25 @@ describe('the play area (AC 1, 5)', () => {
     expect(play.onCycleBuyAmount).not.toHaveBeenCalled()
   })
 
+  it('reads the setting when the key is pressed, so a change with no redraw in between still counts (WCAG 2.1.4)', () => {
+    const flag = { on: true }
+    const { root, play } = mount({ flag })
+    key(grillMaster(root), '1')
+    expect(play.onBuyNth).toHaveBeenCalledTimes(1)
+    flag.on = false
+    key(grillMaster(root), '1')
+    key(grillMaster(root), 'b')
+    expect(play.onBuyNth).toHaveBeenCalledTimes(1)
+    expect(play.onCycleBuyAmount).not.toHaveBeenCalled()
+  })
+
+  it('ignores a key pressed while an input method is composing', () => {
+    const { root, play } = mount()
+    const event = fire(grillMaster(root), 'keydown', { key: '1', isComposing: true }, { bubbles: true })
+    expect(event.defaultPrevented).toBe(false)
+    expect(play.onBuyNth).not.toHaveBeenCalled()
+  })
+
   it('ignores a key typed into a text field', () => {
     const { root, play } = mount()
     const area = playArea(root)
@@ -151,6 +174,11 @@ describe('the play area (AC 1, 5)', () => {
       key(field, '1')
       key(field, 'b')
     }
+    const editable = new FakeNode('div')
+    ;(editable as unknown as { isContentEditable: boolean }).isContentEditable = true
+    area.appendChild(editable)
+    key(editable, '1')
+    key(editable, 'b')
     expect(play.onBuyNth).not.toHaveBeenCalled()
     expect(play.onCycleBuyAmount).not.toHaveBeenCalled()
   })
@@ -209,6 +237,33 @@ describe('focus and tab order (AC 3, WCAG 2.4.3)', () => {
     expect((document as unknown as { activeElement: unknown }).activeElement).toBe(other)
   })
 
+  it('does not take focus back on a redraw once the player has moved it away', () => {
+    const { root } = mount()
+    ;(document as unknown as { activeElement: unknown }).activeElement = null
+    const state = core.initialState(1)
+    const { store } = createSnapshotStore({ state, derived: core.derive(state, core.context()) }, () => undefined)
+    const view: GameView = { store, core, config, format: (value) => format(value, { numberFormat: 'named' }) }
+    dom!.draw(h(GameContext.Provider, { value: view }, h(Shell, { play: NO_PLAY })))
+    expect((document as unknown as { activeElement: unknown }).activeElement).toBeNull()
+    expect(grillMaster(root)).toBeDefined()
+  })
+
+  it('counts the page body and root element as nothing having focus, as a browser reports it', () => {
+    for (const holder of ['body', 'documentElement']) {
+      dom = installFakeDom()
+      const page = document as unknown as Record<string, unknown>
+      page[holder] = new FakeNode(holder)
+      page['activeElement'] = page[holder]
+      const state = core.initialState(1)
+      const { store } = createSnapshotStore({ state, derived: core.derive(state, core.context()) }, () => undefined)
+      const view: GameView = { store, core, config, format: (value) => format(value, { numberFormat: 'named' }) }
+      dom.draw(h(GameContext.Provider, { value: view }, h(Shell, { play: NO_PLAY })))
+      expect(page['activeElement'], holder).toBe(grillMaster(dom.root))
+      dom.dispose()
+    }
+    dom = undefined
+  })
+
   it('has no positive tabindex anywhere, so Tab follows the order of the page', () => {
     const { root } = mount()
     const stops = root.descendants().filter((n) => n.attr('tabindex') !== undefined)
@@ -226,10 +281,16 @@ describe('focus and tab order (AC 3, WCAG 2.4.3)', () => {
     expect(at(buys.at(-1))).toBeLessThan(at(byRole(root, 'tablist')[0]))
   })
 
-  it('names no buy amount in its key hint, which would give away the bulk-buy unlock', () => {
+  it('names no buy amount in its key hint, which would give away the bulk-buy unlock, and counts the rows it has', () => {
     const { root } = mount()
     expect(root.textContent).not.toMatch(/buy amount/i)
-    expect(root.textContent).toMatch(/Keys 1 to 9 buy the equipment/)
+    expect(root.textContent).toContain(`Keys 1 to ${config.regions[0]!.itemIds.length + 1} buy the equipment`)
+    expect(root.textContent).not.toMatch(/above the tabs/)
+  })
+
+  it('shows no key hint and no key names while shortcuts are off, so the page never promises a key that does nothing', () => {
+    const { root } = mount({ shortcuts: false })
+    expect(root.textContent).not.toMatch(/Keys 1 to/)
   })
 
   it('names each Buy button with the digit that buys it while shortcuts are on, and not when they are off', () => {

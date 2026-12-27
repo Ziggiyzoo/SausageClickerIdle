@@ -9,6 +9,7 @@ export type FakeEvent = {
   type: string
   key?: string
   repeat?: boolean
+  isComposing?: boolean
   altKey?: boolean
   ctrlKey?: boolean
   metaKey?: boolean
@@ -155,6 +156,7 @@ export const fire = (
   init: {
     key?: string
     repeat?: boolean
+    isComposing?: boolean
     altKey?: boolean
     ctrlKey?: boolean
     metaKey?: boolean
@@ -164,6 +166,7 @@ export const fire = (
   options: { bubbles?: boolean } = {},
 ): FakeEvent => {
   const { defaultPrevented, ...rest } = init
+  let stopped = false
   const event: FakeEvent = {
     type,
     ...rest,
@@ -173,11 +176,14 @@ export const fire = (
     preventDefault: () => {
       event.defaultPrevented = true
     },
-    stopPropagation: () => undefined,
+    stopPropagation: () => {
+      stopped = true
+    },
   }
   for (let at: FakeNode | null = node; at !== null; at = options.bubbles === true ? at.parentNode : null) {
     event.currentTarget = at
     for (const listener of at.listeners[type] ?? []) listener.call(at, event)
+    if (stopped) break
   }
   return event
 }

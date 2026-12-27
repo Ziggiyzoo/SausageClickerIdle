@@ -15,6 +15,6 @@ export const buyAction = (item: string, settings: Pick<Settings, 'buyAmount'>, u
   amount: effectiveBuyAmount(settings, unlocked),
 })
 
-// The order the settings screen lists, so the `B` key and the select agree; Max wraps to a single level.
+// The order the settings screen lists, so the `B` key and the select agree.
 export const nextBuyAmount = (current: BuyAmount): BuyAmount =>
   BUY_AMOUNTS[(BUY_AMOUNTS.indexOf(current) + 1) % BUY_AMOUNTS.length]!
