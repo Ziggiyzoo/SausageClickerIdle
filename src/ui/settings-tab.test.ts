@@ -11,7 +11,6 @@ import { byRole, byTag, fire, installFakeDom, withAttr } from './fake-dom.testin
 import type { FakeNode } from './fake-dom.testing.ts'
 import { format } from './format/index.ts'
 import { NO_PLAY } from './play.ts'
-import { GameContext } from './useGame.ts'
 import type { GameView } from './useGame.ts'
 
 const core = createCore(config)

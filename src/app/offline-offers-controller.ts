@@ -10,8 +10,9 @@ export type OfflineOffersControllerDeps = {
   readonly store: Pick<Store, 'getSnapshot' | 'subscribe'>
   readonly dispatch: (action: Action) => void
   readonly redraw: () => void
-  // The game closing takes its button with it, so focus goes to the offers region (WCAG 2.4.3).
-  readonly focusRegion: () => void
+  // The game closing takes its button with it, so focus goes to the region of the offer that was played (WCAG 2.4.3): the
+  // welcome-back offer sits in the offers region, the before-you-go one in the Upgrades tab (Story 10.3).
+  readonly focusRegion: (route: OfflineRoute) => void
   // The numbers the offer lines quote, from the balance config, so a line says what the core will pay.
   readonly balance: {
     readonly OFFLINE_CAP_HOURS: number
@@ -205,7 +206,7 @@ export const createOfflineOffersController = ({
         seed: session.seed,
         rewards: 'claim',
         // The offers are not drawn while the game is open, so focus goes to the region (WCAG 2.4.3).
-        returnFocus: focusRegion,
+        returnFocus: () => focusRegion(route),
         onClaim: (claimed) => claim(route, claimed),
       })
     } catch (error) {

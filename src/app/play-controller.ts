@@ -4,7 +4,7 @@ import { GRILL_MASTER_ID } from '../core/index.ts'
 import type { Action, ApplyResult, GameState } from '../core/index.ts'
 import type { GameConfig } from '../core/config/index.ts'
 import type { Store } from '../runtime/store.ts'
-import { effectOf } from '../ui/play.ts'
+import { effectOf, shownNumber } from '../ui/play.ts'
 import type { PlayProps } from '../ui/play.ts'
 
 export type PlayControllerDeps = {
@@ -12,7 +12,7 @@ export type PlayControllerDeps = {
   // The core's own result, so a click the cap ignored and a buy the Cash did not cover can be told apart.
   readonly dispatch: (action: Action) => ApplyResult
   readonly buyAction: (item: string) => Action
-  readonly config: Pick<GameConfig, 'items' | 'events' | 'regions'>
+  readonly config: Pick<GameConfig, 'items' | 'events' | 'regions' | 'franchise'>
   readonly format: (value: Big) => string
   readonly redraw: () => void
   // Move on removes the button that held focus, so the screen puts it on the location region (WCAG 2.4.3).
@@ -39,11 +39,14 @@ export const createPlayController = ({
   let eventNote = ''
   let boostNote = ''
   let locationNote = ''
+  let upgradeNote = ''
+  let sharesNote = ''
 
   const eventName = (id: string) => config.events.find((e) => e.id === id)?.name ?? id
   const itemName = (id: string) =>
     id === GRILL_MASTER_ID ? 'Grill Master' : (config.items.find((i) => i.id === id)?.name ?? id)
   const place = (region: number, location: number) => config.regions[region]?.locations[location]
+  const franchiseName = (id: string) => config.franchise.find((f) => f.id === id)?.name ?? id
   const levelOf = (state: GameState, id: string) =>
     id === GRILL_MASTER_ID ? state.grillMaster : (state.owned[id] ?? 0)
   const started = (event: NonNullable<GameState['activeEvent']>) =>
@@ -105,6 +108,8 @@ export const createPlayController = ({
       eventNote,
       boostNote,
       locationNote,
+      upgradeNote,
+      sharesNote,
       onClick: () => {
         // Read before the dispatch: a click that unlocks an achievement lifts the click value, and the figure must be what
         // this click paid.
@@ -126,6 +131,38 @@ export const createPlayController = ({
           actionNote = `Bought ${bought > 1 ? `${format(fromNumber(bought))} ` : ''}${name}. Now level ${format(fromNumber(level))}.`
         } else
           actionNote = result === 'insufficient' ? `Not enough Cash to buy ${name}.` : `${name} could not be bought.`
+        redraw()
+      },
+      onBuyDividend: (region, location) => {
+        const name = place(region, location)?.name ?? 'location'
+        const result = dispatch({ type: 'buyDividend', region, location })
+        if (result === 'ok') {
+          const line = store.getSnapshot().derived.dividends.find((l) => l.region === region && l.location === location)
+          upgradeNote =
+            line === undefined
+              ? `The ${name} dividend was raised.`
+              : `The ${name} dividend is now ${shownNumber(line.pct * 100)}%.`
+        } else if (result === 'insufficient') upgradeNote = `Not enough Cash to upgrade the ${name} dividend.`
+        else if (result === 'maxed') upgradeNote = `The ${name} dividend is already at its cap.`
+        else upgradeNote = `The ${name} dividend could not be upgraded.`
+        redraw()
+      },
+      onBuyNightShift: () => {
+        const result = dispatch({ type: 'buyNightShift' })
+        if (result === 'ok') upgradeNote = `Night Shift is now level ${store.getSnapshot().derived.nightShift.level}.`
+        else if (result === 'insufficient') upgradeNote = 'Not enough Cash to buy Night Shift.'
+        else if (result === 'maxed') upgradeNote = 'Night Shift is already at its top level.'
+        else upgradeNote = 'Night Shift could not be bought.'
+        redraw()
+      },
+      onBuyFranchise: (id) => {
+        const name = franchiseName(id)
+        const result = dispatch({ type: 'buyFranchise', id })
+        if (result === 'ok')
+          sharesNote = `Bought ${name}. Now level ${store.getSnapshot().state.franchiseLevels[id] ?? 0}.`
+        else if (result === 'insufficient') sharesNote = `Not enough Shares to buy ${name}.`
+        else if (result === 'maxed') sharesNote = `${name} is already at its top level.`
+        else sharesNote = `${name} could not be bought.`
         redraw()
       },
       onMoveOn: () => {

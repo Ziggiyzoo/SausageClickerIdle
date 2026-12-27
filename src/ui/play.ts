@@ -10,9 +10,15 @@ export type PlayProps = {
   readonly eventNote: string
   readonly boostNote: string
   readonly locationNote: string
+  // What the last dividend or Night Shift purchase did or why it did not (Story 10.3), and the same for the Franchise upgrades.
+  readonly upgradeNote: string
+  readonly sharesNote: string
   readonly onClick: () => void
   readonly onBuy: (item: string) => void
   readonly onMoveOn: () => void
+  readonly onBuyDividend: (region: number, location: number) => void
+  readonly onBuyNightShift: () => void
+  readonly onBuyFranchise: (id: string) => void
 }
 
 // A screen with no controller (a component test of one part): nothing said, nothing done.
@@ -22,9 +28,14 @@ export const NO_PLAY: PlayProps = {
   eventNote: '',
   boostNote: '',
   locationNote: '',
+  upgradeNote: '',
+  sharesNote: '',
   onClick: () => {},
   onBuy: () => {},
   onMoveOn: () => {},
+  onBuyDividend: () => {},
+  onBuyNightShift: () => {},
+  onBuyFranchise: () => {},
 }
 
 // Two decimals at most, without a trailing zero: x0.75, not x0.7500000000000001.

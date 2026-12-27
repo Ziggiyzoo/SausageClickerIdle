@@ -237,7 +237,7 @@ describe('the Upgrades tab: dividends (AC 2)', () => {
   })
 
   it('never disables an upgrade, and says in words when the Cash is short', async () => {
-    const { root } = mount({ ...third, cash: fromNumber(0) })
+    const { root } = mount({ ...third, conquered: [record(0)], cash: fromNumber(0) })
     const panel = await open(root, 'Upgrades')
     const up = button(panel, /Upgrade .* dividend to/)
     expect(up.attr('disabled')).toBeUndefined()

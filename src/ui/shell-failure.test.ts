@@ -106,9 +106,11 @@ describe('the boot failure screen', () => {
     const walk = (node: ComponentChildren): void => {
       if (Array.isArray(node)) return node.forEach(walk)
       if (node === null || typeof node !== 'object') return
-      const v = node as VNode<{ children?: ComponentChildren }>
+      const v = node as VNode<{ children?: ComponentChildren; settingsTab?: ComponentChildren }>
       if (typeof v.type === 'function') names.push(v.type.name)
       walk(v.props.children)
+      // The Settings tab's content is a prop of the shell, not a child of it (Story 10.3).
+      walk(v.props.settingsTab)
     }
     walk(vnode)
     expect(names).toContain('BootFailed')
@@ -140,9 +142,11 @@ describe('a halted game', () => {
     const walk = (node: ComponentChildren): void => {
       if (Array.isArray(node)) return node.forEach(walk)
       if (node === null || typeof node !== 'object') return
-      const v = node as VNode<{ children?: ComponentChildren }>
+      const v = node as VNode<{ children?: ComponentChildren; settingsTab?: ComponentChildren }>
       if (typeof v.type === 'function') names.push(v.type.name)
       walk(v.props.children)
+      // The Settings tab's content is a prop of the shell, not a child of it (Story 10.3).
+      walk(v.props.settingsTab)
     }
     walk(App(props))
     return names

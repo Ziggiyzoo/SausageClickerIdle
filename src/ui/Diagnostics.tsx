@@ -5,15 +5,18 @@ export type DiagnosticsProps = {
   readonly onCopy: () => void
   // False on a screen with no game, where the text holds no save. Absent means true.
   readonly includesSave?: boolean
+  // Inside the Settings tab, under the tab's own h2 (Story 10.3).
+  readonly nested?: boolean
 }
 
 const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
 
 // The text includes the player's save, and this says so before it is copied (architecture 9.4).
-export function Diagnostics({ shown, notice, onCopy, includesSave }: DiagnosticsProps) {
+export function Diagnostics({ shown, notice, onCopy, includesSave, nested }: DiagnosticsProps) {
+  const Heading = nested === true ? 'h3' : 'h2'
   return (
     <section aria-labelledby="diagnostics-heading">
-      <h2 id="diagnostics-heading">Diagnostics</h2>
+      <Heading id="diagnostics-heading">Diagnostics</Heading>
       <p>
         Copy diagnostics gives a text that {includesSave === false ? 'holds no save but' : 'includes your save,'} the
         game and browser version, and recent errors. Web addresses, file paths and e-mail addresses are taken out of the

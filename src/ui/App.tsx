@@ -26,7 +26,7 @@ import type { GameView } from './useGame.ts'
 import { BootFailed } from './BootFailed.tsx'
 import type { BootFailedProps } from './BootFailed.tsx'
 
-// Export and import beside the game (Story 7.4), until Epic 10 gives them a settings screen.
+// Export and import (Story 7.4): in the Settings tab of a running game, on the page otherwise.
 export type TransferProps = ExportSaveProps &
   Omit<ImportSaveProps, 'view'> & { readonly importView: ImportSaveProps['view'] }
 
@@ -35,14 +35,14 @@ export type AppProps = {
   readonly failure?: LoadFailedProps
   readonly notice?: RestoredNoticeProps
   readonly transfer?: TransferProps
-  // Story 7.6: settings, diagnostics and the shell's own error messages, until Epic 10 arranges them.
+  // Story 7.6: settings, diagnostics and the shell's own error messages. The first two are the Settings tab's content (Story 10.3).
   readonly settings?: SettingsPanelProps
   readonly diagnostics?: DiagnosticsProps
   readonly problems?: ProblemsProps
   readonly reducedMotion?: boolean
   // Story 9.1: a customer's visit, until Epic 10 gives it a place on the play screen.
   readonly customer?: CustomerProps
-  // Story 9.6: the welcome-back and before-you-go offers, until Epic 10 gives them a place on the play screen.
+  // Story 9.6: the welcome-back and before-you-go offers; the latter is drawn in the Upgrades tab (Story 10.3).
   readonly offlineOffers?: OfflineOffersProps
   readonly miniGame?: MiniGameHostProps
   // Story 10.1: the running game the shell reads (UX-DR1), and the screen for a boot that failed.
@@ -76,6 +76,20 @@ export function App({
   if (game !== undefined && running && play === undefined) throw new Error('A running game needs the play screen')
   if (game !== undefined && running && onShellError === undefined)
     throw new Error('A running game needs the shell error handler')
+  // Inside a running game the Settings tab holds them; with no tab to hold them (a halted game, a failed load) they stay on the page.
+  const inShell = failure === undefined && game !== undefined && running
+  const settingsParts = (nested: boolean) => (
+    <>
+      {settings === undefined ? null : <SettingsPanel {...settings} nested={nested} />}
+      {transfer === undefined ? null : (
+        <>
+          <ExportSave {...transfer} nested={nested} />
+          {stopped ? null : <ImportSave {...transfer} view={transfer.importView} nested={nested} />}
+        </>
+      )}
+      {diagnostics === undefined ? null : <Diagnostics {...diagnostics} nested={nested} />}
+    </>
+  )
   return (
     <main class={reducedMotion === true ? 'reduced-motion' : undefined}>
       <h1>Sausage Clicker Idle</h1>
@@ -86,26 +100,19 @@ export function App({
       ) : game !== undefined && running ? (
         <GameContext.Provider value={game}>
           <ShellBoundary onError={onShellError!}>
-            <Shell play={play!} customer={customer} />
+            <Shell play={play!} customer={customer} offlineOffers={offlineOffers} settingsTab={settingsParts(true)} />
           </ShellBoundary>
         </GameContext.Provider>
       ) : bootFailed === undefined && !stopped ? (
         <p>The shop is being built.</p>
       ) : null}
       {customer === undefined || game !== undefined || !running ? null : <Customer {...customer} />}
-      {offlineOffers === undefined || !running ? null : <OfflineOffers {...offlineOffers} />}
+      {offlineOffers === undefined || !running ? null : <OfflineOffers {...offlineOffers} hosted={inShell} />}
       {miniGame === undefined || !running ? null : (
         <MiniGameHost {...miniGame} reducedMotion={reducedMotion === true} />
       )}
       {problems === undefined || bootFailed !== undefined ? null : <Problems {...problems} />}
-      {settings === undefined ? null : <SettingsPanel {...settings} />}
-      {transfer === undefined ? null : (
-        <>
-          <ExportSave {...transfer} />
-          {stopped ? null : <ImportSave {...transfer} view={transfer.importView} />}
-        </>
-      )}
-      {diagnostics === undefined ? null : <Diagnostics {...diagnostics} />}
+      {inShell ? null : settingsParts(false)}
     </main>
   )
 }
