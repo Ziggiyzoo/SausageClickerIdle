@@ -2,7 +2,7 @@
 title: 'Post-Epic-9 region-1 balance fix'
 type: 'bugfix'
 created: '2026-12-26'
-status: 'in-review'
+status: 'done'
 baseline_commit: '7434afd3fa2a47733cb6fc703953d31186ef8aff'
 route: 'dispatch'
 review_loop_iteration: 0
