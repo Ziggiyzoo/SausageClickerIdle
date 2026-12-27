@@ -1,10 +1,10 @@
-import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { fromNumber } from '../../src/core/big/index.ts'
 import { createCore } from '../../src/core/index.ts'
 import type { GameState } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
+import { axeViolations } from './support/axe.ts'
 
 // Story 10.5 in a real browser: winning the region's last location unlocks the region-complete achievement and then shows the
 // end-of-slice dialog; Keep playing closes it with every system still running; a reload shows it again and unlocks nothing new.
@@ -198,11 +198,7 @@ test.describe('winning the last location (AC 3)', () => {
     await seedSave(page, finished)
     await open(page)
     await expect(dialog(page)).toBeVisible()
-    const results = await new AxeBuilder({ page })
-      .include('.play-screen')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze()
-    expect(results.violations).toEqual([])
+    expect(await axeViolations(page)).toEqual([])
   })
 })
 

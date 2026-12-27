@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { BrowserContext, Page } from '@playwright/test'
+import { createCore } from '../../src/core/index.ts'
+import { config } from '../../src/data/index.ts'
 import { axeViolations } from './support/axe.ts'
 
 // Story 10.7 closes the failure paths no browser test reached (deferred-work.md, Story 10.1 and 10.2 reviews): a game that
@@ -20,6 +22,17 @@ const diagnostics = async (page: Page, context: BrowserContext) => {
   await page.getByRole('button', { name: 'Copy diagnostics' }).click()
   await expect(page.getByText('Copied.')).toBeVisible()
   return JSON.parse(await page.evaluate(() => navigator.clipboard.readText())) as { errors: string[] }
+}
+// A valid save in storage on the first load, so a diagnostics text that held the save would have one to hold.
+const seedSave = async (page: Page) => {
+  const core = createCore(config)
+  const now = Date.now()
+  const text = core.save.encode(core.initialState(1), { gameVersion: '0.0.0', savedAt: now, highWater: now })
+  await page.addInitScript((save: string) => {
+    if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
+    sessionStorage.setItem('sc-e2e-seeded', '1')
+    localStorage.setItem('sc:save:current', save)
+  }, text)
 }
 const stopped = (page: Page) => page.getByRole('alert').filter({ hasText: 'The game has stopped' })
 
@@ -90,6 +103,7 @@ test.describe('a game that could not start', () => {
     page,
     context,
   }) => {
+    await seedSave(page)
     await breakClockOnce(page)
     await page.goto('/')
     const alert = page.getByRole('alert').filter({ hasText: 'could not start' })
@@ -97,7 +111,9 @@ test.describe('a game that could not start', () => {
     expect(await page.locator('body').innerText()).not.toContain('clock-detail-2')
     const copied = await diagnostics(page, context)
     expect(copied.errors.join('\n')).toContain('clock-detail-2')
-    expect(copied).not.toHaveProperty('save')
+    // The full text carries the save under `saveExport` (src/app/diagnostics.ts); a failed boot's text has no key naming one.
+    expect(Object.keys(copied).filter((key) => /save/i.test(key))).toEqual([])
+    expect(Object.keys(copied)).toEqual(expect.arrayContaining(['gameVersion', 'schemaVersion', 'userAgent', 'errors']))
     expect(await axeViolations(page)).toEqual([])
     await page.getByRole('button', { name: 'Reload' }).click()
     await expect.poll(async () => (await probe(page))?.time ?? 0, POLL).toBeGreaterThan(0.5)

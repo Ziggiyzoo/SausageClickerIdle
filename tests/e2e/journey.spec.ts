@@ -17,12 +17,29 @@ const recordPointer = (page: Page) =>
   page.addInitScript(() => {
     const seen: string[] = []
     ;(window as unknown as { __pointerSeen: string[] }).__pointerSeen = seen
-    for (const type of ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend', 'mousemove'])
-      window.addEventListener(type, () => seen.push(type), true)
+    const types = [
+      'pointerdown',
+      'pointerup',
+      'pointermove',
+      'pointerover',
+      'mousedown',
+      'mouseup',
+      'mousemove',
+      'mouseover',
+      'touchstart',
+      'touchend',
+      'dblclick',
+      'auxclick',
+      'contextmenu',
+      'wheel',
+    ]
+    for (const type of types) window.addEventListener(type, () => seen.push(type), true)
+    // A key press makes a trusted click with no position; a script's `click()` or `dispatchEvent` makes an untrusted one.
     window.addEventListener(
       'click',
       (event) => {
-        if (event.detail !== 0 || (event as PointerEvent).pointerType) seen.push('click with a position')
+        if (!event.isTrusted) seen.push('untrusted click')
+        else if (event.detail !== 0 || (event as PointerEvent).pointerType) seen.push('click with a position')
       },
       true,
     )
@@ -48,12 +65,10 @@ test('a location is played from boot to Move on by keyboard alone, with no point
   await recordPointer(page)
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
-  // Boot: the game draws, the stand has focus, and the game clock runs.
   await expect(grillMaster(page)).toBeFocused()
   await expect(page.getByRole('progressbar', { name: /market share/i })).toBeVisible()
   await expect.poll(async () => (await probe(page)).time, POLL).toBeGreaterThan(0.5)
 
-  // Click: Enter and Space on the focused stand.
   const before = await probe(page)
   await page.keyboard.press('Enter')
   await expect.poll(async () => (await probe(page)).clicks, POLL).toBe(before.clicks + 1)
@@ -65,18 +80,16 @@ test('a location is played from boot to Move on by keyboard alone, with no point
     }, POLL)
     .toBeGreaterThanOrEqual(before.clicks + 2)
 
-  // Cash for a purchase: Amount, Tab to Grant, Enter.
   await typeInto(page.getByLabel('Amount'), '1e6')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
   await expect(panel(page).getByRole('status')).toContainText('Granted 1e6 Cash.')
 
-  // Buy: the digit of the second row, pressed with focus back in the play area.
   await grillMaster(page).focus()
   await page.keyboard.press('2')
   await expect(page.locator('[data-region="play-messages"]')).toHaveText('Bought Bun Tray. Now level 1.')
 
-  // Win: levels set from the panel's Level field with Enter, until the location is won. The select takes its item by typing.
+  // The select takes its item by typing, as a keyboard user's does.
   for (const item of ['Bun Tray', 'Condiment Station', 'Second Griddle', 'Tea Urn']) {
     const select = page.getByLabel('Item')
     await select.focus()
@@ -89,7 +102,7 @@ test('a location is played from boot to Move on by keyboard alone, with no point
   }
   await expect.poll(async () => (await probe(page)).win, POLL).toBe(true)
 
-  // Move on: reached by Tab from the stand, pressed with Enter. Nothing advances until it is.
+  // Nothing advances until Move on is pressed.
   const moveOn = page.getByRole('button', { name: /^Move on/ })
   await expect(moveOn).toBeVisible()
   expect((await probe(page)).location).toBe(0)
@@ -104,11 +117,57 @@ test('a location is played from boot to Move on by keyboard alone, with no point
   expect(await pointerSeen(page)).toEqual([])
 })
 
-// The recorder is only worth trusting if it fires: a pointer click must be seen by it.
-test('the pointer recorder sees a mouse click', async ({ page }) => {
-  await recordPointer(page)
-  await page.goto('/')
-  await expect(grillMaster(page)).toBeVisible()
-  await grillMaster(page).click()
-  expect((await pointerSeen(page)).length).toBeGreaterThan(0)
+// The recorder is only worth trusting if it fires: each kind of pointer input, and a click a script fires, must be seen by it
+// under its own name, so a recorder that drops one is caught.
+test.describe('the pointer recorder', () => {
+  const stand = async (page: Page) => {
+    await recordPointer(page)
+    await page.goto('/')
+    await expect(grillMaster(page)).toBeVisible()
+  }
+
+  test('sees a mouse click as its pointer, mouse and click events', async ({ page }) => {
+    await stand(page)
+    await grillMaster(page).click()
+    expect(await pointerSeen(page)).toEqual(
+      expect.arrayContaining(['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click with a position']),
+    )
+  })
+
+  test('sees a click a script fires, by click() and by dispatchEvent', async ({ page }) => {
+    await stand(page)
+    await grillMaster(page).evaluate((el) => (el as HTMLElement).click())
+    expect(await pointerSeen(page)).toContain('untrusted click')
+    await page.evaluate(() => (window as unknown as { __pointerSeen: string[] }).__pointerSeen.splice(0))
+    await grillMaster(page).dispatchEvent('click')
+    expect(await pointerSeen(page)).toContain('untrusted click')
+  })
+
+  test('sees a key press as no pointer event', async ({ page }) => {
+    await stand(page)
+    await grillMaster(page).focus()
+    await page.keyboard.press('Enter')
+    expect(await pointerSeen(page)).toEqual([])
+  })
+
+  const inputs: [string, string, (page: Page) => Promise<void>][] = [
+    ['pointermove', 'a mouse move', (page) => page.mouse.move(120, 120)],
+    [
+      'wheel',
+      'a wheel turn',
+      async (page) => {
+        await page.mouse.move(120, 120)
+        await page.mouse.wheel(0, 40)
+      },
+    ],
+    ['dblclick', 'a double click', (page) => page.mouse.dblclick(120, 120)],
+    ['contextmenu', 'a right click', (page) => page.mouse.click(120, 120, { button: 'right' })],
+    ['auxclick', 'a middle click', (page) => page.mouse.click(120, 120, { button: 'middle' })],
+  ]
+  for (const [seen, label, act] of inputs)
+    test(`sees ${label} as ${seen}`, async ({ page }) => {
+      await stand(page)
+      await act(page)
+      await expect.poll(() => pointerSeen(page), POLL).toContain(seen)
+    })
 })

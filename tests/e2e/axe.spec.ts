@@ -58,6 +58,42 @@ test.describe('axe on the whole page (WCAG 4.1.2)', () => {
     })
   }
 
+  // The states that put a region over the play screen: a rival event and a customer's open offer, each reached the way the
+  // reflow cases reach them (the debug panel's Skip to just past the scheduled time).
+  const skipTo = async (page: Page, key: 'nextEventAt' | 'nextCustomerAt') => {
+    const read = () =>
+      page.evaluate(
+        (k) => (window as unknown as { __sausageProbe: () => Record<string, number | null> }).__sausageProbe()[k],
+        key,
+      )
+    await expect.poll(read, POLL).not.toBeNull()
+    const time = await page.evaluate(
+      () => (window as unknown as { __sausageProbe: () => { time: number } }).__sausageProbe().time,
+    )
+    await page.getByLabel('Seconds').fill(String(Math.ceil((await read())! - time) + 1))
+    await page.getByRole('button', { name: 'Skip', exact: true }).click()
+  }
+
+  test('reports no violations with a rival event showing', async ({ page }) => {
+    await start(page)
+    await page.getByLabel('Item').selectOption({ label: 'Bun Tray' })
+    await page.getByLabel('Level').fill('10')
+    await page.getByRole('button', { name: 'Set level' }).click()
+    await skipTo(page, 'nextEventAt')
+    await expect(page.getByRole('region', { name: 'Rival event' })).toContainText(/Counter: \d+%/)
+    expect(await axeViolations(page)).toEqual([])
+  })
+
+  test('reports no violations with a customer offer open', async ({ page }) => {
+    await start(page)
+    await skipTo(page, 'nextCustomerAt')
+    const customer = page.getByRole('region', { name: 'Customer' })
+    await expect(customer.getByRole('button').first()).toHaveText(/^(Food critic|Bulk order)$/, POLL)
+    await customer.getByRole('button').first().click()
+    await expect(customer.getByRole('button', { name: 'Take the free reward' })).toBeVisible()
+    expect(await axeViolations(page)).toEqual([])
+  })
+
   test('reports no violations with the import preview open', async ({ page }) => {
     await start(page)
     await page.getByRole('tab', { name: 'Settings', exact: true }).click()
@@ -83,6 +119,50 @@ test.describe('axe on the whole page (WCAG 4.1.2)', () => {
     })
     expect(await axeViolations(page, '[data-sc-debug-panel]')).toContainEqual(expect.stringMatching(/^button-name: /))
     expect(await axeViolations(page)).toContainEqual(expect.stringMatching(/^button-name: /))
+  })
+
+  // The helper's own rules each need a case that fails without them: the contrast rule, the WCAG 2.2 target-size rule (only the
+  // `wcag22aa` tag holds it), and an undecided contrast result, which axe files as incomplete rather than as a violation.
+  test('finds low-contrast text planted in the page', async ({ page }) => {
+    await start(page)
+    await page.evaluate(() => {
+      const p = document.createElement('p')
+      p.id = 'planted-contrast'
+      p.style.cssText = 'color:#bbb;background:#fff'
+      p.textContent = 'Pale grey words on white'
+      document.body.append(p)
+    })
+    expect(await axeViolations(page)).toContainEqual(expect.stringMatching(/^color-contrast.*#planted-contrast/))
+  })
+
+  test('finds two named buttons under 24 px side by side (WCAG 2.2 target size)', async ({ page }) => {
+    await start(page)
+    await page.evaluate(() => {
+      const box = document.createElement('div')
+      box.id = 'planted-targets'
+      box.style.cssText = 'position:fixed;top:0;left:0;z-index:99;background:#fff'
+      for (const label of ['Tiny one', 'Tiny two']) {
+        const b = document.createElement('button')
+        b.setAttribute('aria-label', label)
+        b.style.cssText =
+          'display:inline-block;width:10px;height:10px;min-width:0;padding:0;margin:0;border:1px solid #000'
+        box.append(b)
+      }
+      document.body.append(box)
+    })
+    expect(await axeViolations(page)).toContainEqual(expect.stringMatching(/^target-size: .*Tiny one/))
+  })
+
+  test('counts a contrast result axe cannot decide as a failure, not a pass', async ({ page }) => {
+    await start(page)
+    await page.evaluate(() => {
+      const p = document.createElement('p')
+      p.id = 'planted-undecided'
+      p.style.cssText = 'color:#000;background-image:linear-gradient(90deg,#000,#fff)'
+      p.textContent = 'Words over a gradient'
+      document.body.append(p)
+    })
+    expect(await axeViolations(page)).toContainEqual(expect.stringMatching(/^color-contrast.*#planted-undecided/))
   })
 
   // Scanned paused: while it plays the sausages move, and axe reads the color behind one where it is drawn, so a contrast

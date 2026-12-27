@@ -522,7 +522,9 @@ test.describe('forced colors (WCAG 1.4.1, 1.4.11)', () => {
       return { fill: style.backgroundColor, adjust: style.forcedColorAdjust, highlight }
     })
 
-  test('the share bar fill is the system highlight, and the focus ring keeps its computed style', async ({ page }) => {
+  test('the share bar fill is the system highlight, and the focus ring has an outline of at least 2 px in forced colors', async ({
+    page,
+  }) => {
     await start(page)
     await expect(page.locator('.share-bar-fill')).toBeAttached()
     const normal = await computed(page)

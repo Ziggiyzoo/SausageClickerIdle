@@ -183,6 +183,26 @@ describe('ESLint testing-file import ban', () => {
     },
   )
 
+  // Forms of the same call a path-only match missed: no extension, a static template literal, and a query or hash suffix.
+  it.each([
+    "import('./fixture.testing')",
+    'import(`./fixture.testing.ts`)',
+    'import(`./fixture.testing`)',
+    "import('./fixture.testing.ts?raw')",
+    "import('./fixture.testing#x')",
+  ])('the dynamic import form %s is reported', async (call) => {
+    const messages = await lint('src/ui/a.ts', `export const load = () => ${call}\n`)
+    expect(messages.filter((m) => m.ruleId === 'no-restricted-syntax' && /testing/.test(m.message))).not.toEqual([])
+  })
+
+  it.each(["import('./testing-notes.ts')", 'import(`./testing-notes.ts`)', "import('./fixture.testing.json')"])(
+    'the dynamic import %s of an ordinary file is allowed',
+    async (call) => {
+      const messages = await lint('src/ui/a.ts', `export const load = () => ${call}\n`)
+      expect(messages.filter((m) => m.ruleId === 'no-restricted-syntax' && /testing/.test(m.message))).toEqual([])
+    },
+  )
+
   it.each(['src/ui/a.test.ts', 'src/ui/a.test.tsx', 'src/core/a.test.ts', 'src/ui/a.testing.ts', 'tests/a.ts'])(
     '%s may import one',
     async (file) => {

@@ -1,10 +1,10 @@
-import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { fromNumber } from '../../src/core/big/index.ts'
 import { createCore } from '../../src/core/index.ts'
 import type { GameState } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
+import { axeViolations } from './support/axe.ts'
 import { format } from '../../src/ui/format/index.ts'
 
 // Story 10.5 in a real browser: the dialog a returning player gets. The wall clock is fixed, and the save's high-water mark is
@@ -151,11 +151,7 @@ test.describe('what it says (AC 1)', () => {
   test('axe reports no violations with the dialog open', async ({ page }) => {
     const welcome = await returned(page)
     await expect(welcome).toBeVisible()
-    const results = await new AxeBuilder({ page })
-      .include('.play-screen')
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze()
-    expect(results.violations).toEqual([])
+    expect(await axeViolations(page)).toEqual([])
   })
 })
 
