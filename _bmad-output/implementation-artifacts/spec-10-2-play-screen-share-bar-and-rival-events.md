@@ -3,7 +3,7 @@ title: 'Story 10.2: Play screen, share bar and rival events'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '9dc1cba0b5be020688ae620827e0d3ba1ec4992a'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -176,3 +176,5 @@ Recorded in the build's own review, 2026-12-27. The owner confirms each in the P
 | 24 | dismissed items (unknown type in `served()`, duplicate `.boost-panel > p` margin, stale-selector click, changed existing tests, event replaced in one publish) | dismissed as the reviewer triaged them |
 | M17 | `bought > 1` mutant has no unit test | patched: `play-controller.test.ts` "names a one-level buy without a count" |
 | M15, M9 | percent clamp at 100; `endOfSlice` in Move on | no action (likely equivalent) |
+
+**Found by CI after the patches (integration job, run 52057706484).** The e2e "a Food critic boost shows its multiplier..." failed once: a 30 second boost read "31 seconds left", because `endsAt - time` was 30.000000000000004 and was rounded up. Not a flake: a display bug in the build (`BoostPanel` and `EventPanel`). Patched: `wholeSecondsLeft` (`src/ui/play.ts`); `play.test.ts` "does not count a float error as an extra second" (boost and event), seen failing first. The e2e bound was not moved.
