@@ -1,15 +1,15 @@
 import type { BalanceConfig } from '../core/index.ts'
-import { SECONDS_PER_HOUR } from '../core/index.ts'
 import { shownNumber } from './play.ts'
 
-// An upgrade is priced in seconds of income, so the figure the player reads does not grow with their income. These repeat the
-// core's own pricing (`createDividends.price`, `createNightShift.line`), and `tab-panels.test.ts` checks them against the cost
-// the core reports, so a retune of the formula cannot leave the screen saying something else.
+// An upgrade is priced in income, so the figure the player reads does not grow with their income: seconds for a dividend upgrade,
+// hours for Night Shift (GDD D19). These repeat the core's own pricing (`createDividends.price`, `createNightShift.line`), and
+// `tab-panels.test.ts` checks them against the cost the core reports, so a retune of the formula cannot leave the screen saying
+// something else.
 export const dividendSeconds = (balance: BalanceConfig, level: number): number =>
   balance.DIVIDEND_UPGRADE_SECONDS * balance.DIVIDEND_UPGRADE_GROWTH ** level
 
-export const nightShiftSeconds = (balance: BalanceConfig, level: number): number =>
-  balance.NIGHT_SHIFT_BASE_HOURS * SECONDS_PER_HOUR * balance.NIGHT_SHIFT_GROWTH ** level
+export const nightShiftHours = (balance: BalanceConfig, level: number): number =>
+  balance.NIGHT_SHIFT_BASE_HOURS * balance.NIGHT_SHIFT_GROWTH ** level
 
 export const nextDividendPct = (balance: BalanceConfig, pct: number): number =>
   Math.min(balance.DIVIDEND_CAP, pct + balance.DIVIDEND_STEP)

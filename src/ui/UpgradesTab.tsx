@@ -2,7 +2,7 @@ import { ZERO, fromNumber, gt, gte } from '../core/big/index.ts'
 import { dividendKey } from '../core/index.ts'
 import { BeforeYouGo } from './BeforeYouGo.tsx'
 import type { OfflineOffersProps } from './OfflineOffers.tsx'
-import { nextDividendPct, dividendSeconds, nightShiftSeconds } from './upgrades.ts'
+import { nextDividendPct, dividendSeconds, nightShiftHours } from './upgrades.ts'
 import { shownNumber } from './play.ts'
 import type { PlayProps } from './play.ts'
 import { useGame, useGameView } from './useGame.ts'
@@ -88,7 +88,7 @@ function NightShift({ play }: { readonly play: PlayProps }) {
   })
   const { NIGHT_SHIFT_RATE_STEP, NIGHT_SHIFT_CAP_STEP_HOURS } = config.balance
   const hours = shownNumber(NIGHT_SHIFT_CAP_STEP_HOURS)
-  const seconds = format(fromNumber(nightShiftSeconds(config.balance, line.level)))
+  const priceHours = nightShiftHours(config.balance, line.level)
   return (
     <section aria-label="Night Shift">
       <h3>Night Shift</h3>
@@ -103,7 +103,7 @@ function NightShift({ play }: { readonly play: PlayProps }) {
         <>
           <p id="night-shift-cost">
             {gt(line.cost, ZERO)
-              ? `Costs £${format(line.cost)}, ${seconds} seconds of income`
+              ? `Costs £${format(line.cost)}, ${shownNumber(priceHours)} ${priceHours === 1 ? 'hour' : 'hours'} of income`
               : 'No price yet: earn some income first'}
           </p>
           {short ? (

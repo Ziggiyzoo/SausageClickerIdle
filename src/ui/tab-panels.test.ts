@@ -274,7 +274,7 @@ describe('the shortfall words (AC 2, AC 3)', () => {
 })
 
 describe('the Upgrades tab: Night Shift (AC 2)', () => {
-  it('shows the level, the cost in Cash and in seconds of income, and the effect of a level', async () => {
+  it('shows the level, the cost in Cash and in hours of income, and the effect of a level', async () => {
     const { root, derived } = mount({ ...third, dimensionScope: { nightShift: 1 } })
     const panel = await open(root, 'Upgrades')
     const night = section(panel, 'Night Shift')
@@ -282,9 +282,11 @@ describe('the Upgrades tab: Night Shift (AC 2)', () => {
     expect(line.level).toBe(1)
     expect(night.textContent).toContain(`level 1 of ${line.maxLevel}`)
     expect(night.textContent).toContain(`£${format(line.cost, { numberFormat: 'named' })}`)
-    const seconds = balance.NIGHT_SHIFT_BASE_HOURS * 3600 * balance.NIGHT_SHIFT_GROWTH ** line.level
-    expect(Math.round(toNumber(div(line.cost, derived().incomeBeforeEvents)))).toBe(seconds)
-    expect(night.textContent).toContain(`${named(seconds)} seconds of income`)
+    // GDD D19 prices Night Shift in hours of income, so the screen says hours, not seconds.
+    const hours = balance.NIGHT_SHIFT_BASE_HOURS * balance.NIGHT_SHIFT_GROWTH ** line.level
+    expect(Math.round(toNumber(div(line.cost, derived().incomeBeforeEvents)))).toBe(hours * 3600)
+    expect(night.textContent).toContain(`${shownNumber(hours)} hours of income`)
+    expect(night.textContent).not.toContain('seconds of income')
     expect(night.textContent).toContain(`${shownNumber(balance.NIGHT_SHIFT_RATE_STEP * 100)}%`)
     expect(night.textContent).toContain(`${balance.NIGHT_SHIFT_CAP_STEP_HOURS} hour`)
   })
