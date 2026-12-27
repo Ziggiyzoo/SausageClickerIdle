@@ -3,7 +3,7 @@ title: 'Story 10.8: Performance and bundle gates'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '7703082038ab4c725367b324a743e0e74e5c9a2c'
-status: 'review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
