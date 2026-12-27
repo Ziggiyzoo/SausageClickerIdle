@@ -89,6 +89,7 @@ export default tseslint.config(
     ignores: [
       'dist/',
       'dist-e2e/',
+      'dist-perf/',
       'node_modules/',
       'reports/',
       'playwright-report/',

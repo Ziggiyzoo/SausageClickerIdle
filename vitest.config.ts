@@ -5,6 +5,6 @@ export default defineConfig({
   define: { __DEBUG__: 'true' },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts', 'tests/lint/**/*.test.ts', 'tests/make/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'tests/lint/**/*.test.ts', 'tests/make/**/*.test.ts', 'tests/perf/**/*.test.ts'],
   },
 })
