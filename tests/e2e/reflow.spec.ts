@@ -88,9 +88,11 @@ const problems = (page: Page): Promise<Problem[]> =>
     for (const el of document.querySelectorAll('html, body, body *')) {
       if (!visible(el) || el.closest('[data-sc-debug-panel], [data-sc-minigame-check], .visually-hidden')) continue
       const style = getComputedStyle(el)
-      const cuts = ['hidden', 'clip'].includes(style.overflowX) || ['hidden', 'clip'].includes(style.overflowY)
-      if (cuts && (el.textContent ?? '').trim() !== '' && el.tagName !== 'OPTION') {
-        if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+      // Each axis on its own: a page that scrolls down has a scrollHeight above its clientHeight, which is no clipping.
+      const cutsX = ['hidden', 'clip'].includes(style.overflowX)
+      const cutsY = ['hidden', 'clip'].includes(style.overflowY)
+      if ((cutsX || cutsY) && (el.textContent ?? '').trim() !== '' && el.tagName !== 'OPTION') {
+        if ((cutsX && el.scrollWidth > el.clientWidth + 1) || (cutsY && el.scrollHeight > el.clientHeight + 1))
           out.push({
             kind: 'clip',
             what: `${name(el)} ${el.scrollWidth}x${el.scrollHeight} in ${el.clientWidth}x${el.clientHeight}`,
