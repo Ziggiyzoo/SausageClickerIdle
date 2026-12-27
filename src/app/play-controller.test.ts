@@ -2,8 +2,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ZERO, fromNumber, toNumber } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
-import { createCore } from '../core/index.ts'
-import type { Action, ApplyResult, GameState } from '../core/index.ts'
+import { GRILL_MASTER_ID, createCore } from '../core/index.ts'
+import type { Action, ApplyResult, BuyAmount, GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { createSnapshotStore } from '../runtime/index.ts'
 import { createPlayController } from './play-controller.ts'
@@ -28,7 +28,11 @@ const event = (def: (typeof config.events)[number], now: number) => ({
 const format = (value: Big) => String(toNumber(value))
 const first = () => core.initialState(1)
 
-const setup = (patch: Partial<GameState> = {}, results: ApplyResult[] = ['ok']) => {
+const setup = (
+  patch: Partial<GameState> = {},
+  results: ApplyResult[] = ['ok'],
+  cycleBuyAmount: () => BuyAmount | null = () => null,
+) => {
   const { store, publish } = createSnapshotStore(snapshotOf({ ...first(), ...patch }), () => undefined)
   const dispatched: Action[] = []
   const queue = [...results]
@@ -42,6 +46,7 @@ const setup = (patch: Partial<GameState> = {}, results: ApplyResult[] = ['ok']) 
     store,
     dispatch,
     buyAction: (item) => ({ type: 'buy', item, amount: 1 }),
+    cycleBuyAmount,
     config,
     format,
     redraw,
@@ -159,6 +164,78 @@ describe('buying (AC 2)', () => {
     const { props } = setup({}, ['locked'])
     props().onBuy(bun)
     expect(props().actionNote).toBe(`${bunName} could not be bought.`)
+  })
+})
+
+describe('keyboard shortcuts (Story 10.4, AC 1, 5)', () => {
+  const items = config.regions[0]!.itemIds
+
+  it("buys the nth row of the Equipment list: Grill Master first, then the region's items in order", () => {
+    const { props, dispatched } = setup({}, ['ok'])
+    props().onBuyNth(0)
+    props().onBuyNth(1)
+    props().onBuyNth(items.length)
+    expect(dispatched).toEqual([
+      { type: 'buy', item: GRILL_MASTER_ID, amount: 1 },
+      { type: 'buy', item: items[0], amount: 1 },
+      { type: 'buy', item: items[items.length - 1], amount: 1 },
+    ])
+  })
+
+  it('follows the region being played', () => {
+    const { props, dispatched } = setup({ region: 1 }, ['ok'])
+    props().onBuyNth(1)
+    expect(dispatched).toEqual([{ type: 'buy', item: config.regions[1]!.itemIds[0], amount: 1 }])
+  })
+
+  it('does nothing and says nothing for a row that is not there, or a bad index', () => {
+    const { props, dispatch, redraw } = setup({}, ['ok'])
+    for (const index of [items.length + 1, 8, -1, 1.5, Number.NaN]) props().onBuyNth(index)
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(redraw).not.toHaveBeenCalled()
+    expect(props().actionNote).toBe('')
+  })
+
+  it('says the same as the Buy button does, for a refusal and for a buy', () => {
+    const refused = setup({}, ['insufficient'])
+    refused.props().onBuyNth(1)
+    expect(refused.props().actionNote).toBe(`Not enough Cash to buy ${bunName}.`)
+    const bought = setup({}, ['ok'])
+    bought.dispatch.mockImplementation((action: Action) => {
+      bought.dispatched.push(action)
+      bought.move({ owned: { [bun]: 1 }, revision: 1 })
+      return 'ok'
+    })
+    bought.props().onBuyNth(1)
+    expect(bought.props().actionNote).toBe(`Bought ${bunName}. Now level 1.`)
+    expect(bought.redraw).toHaveBeenCalled()
+  })
+
+  it('says Grill Master by name when the first row is bought', () => {
+    const { props } = setup({}, ['insufficient'])
+    props().onBuyNth(0)
+    expect(props().actionNote).toBe('Not enough Cash to buy Grill Master.')
+  })
+
+  it('cycles the buy amount and says the new one politely', () => {
+    const amounts: (BuyAmount | null)[] = [10, 100, 'max', 1]
+    const { props, redraw, dispatch } = setup({}, ['ok'], () => amounts.shift()!)
+    const said: string[] = []
+    for (let i = 0; i < 4; i++) {
+      props().onCycleBuyAmount()
+      said.push(props().actionNote)
+    }
+    expect(said).toEqual(['Buy amount: x10.', 'Buy amount: x100.', 'Buy amount: Max.', 'Buy amount: x1.'])
+    expect(redraw).toHaveBeenCalledTimes(4)
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('does nothing when the buy amount is not unlocked', () => {
+    const { props, redraw, dispatch } = setup({}, ['ok'], () => null)
+    props().onCycleBuyAmount()
+    expect(redraw).not.toHaveBeenCalled()
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(props().actionNote).toBe('')
   })
 })
 

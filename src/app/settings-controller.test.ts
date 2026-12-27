@@ -97,3 +97,35 @@ describe('a refused value', () => {
     expect(controller.props().notice).toBeNull()
   })
 })
+
+describe('cycling the buy amount from the keyboard (Story 10.4, AC 1)', () => {
+  it('goes x1, x10, x100, Max and back to x1, stores each and redraws, once bulk-buy is unlocked', async () => {
+    const { controller, store, platform, redraw } = setup({ bulk: true })
+    const seen: unknown[] = []
+    for (let i = 0; i < 5; i++) {
+      seen.push(controller.cycleBuyAmount())
+      await flush()
+    }
+    expect(seen).toEqual([10, 100, 'max', 1, 10])
+    expect(store.get().buyAmount).toBe(10)
+    expect(JSON.parse(platform.storage.dump()[SETTINGS_KEY]!)).toMatchObject({ buyAmount: 10 })
+    expect(redraw).toHaveBeenCalled()
+  })
+
+  it('does nothing while bulk-buy is locked: the stored amount is kept', async () => {
+    const { controller, store, platform } = setup({ bulk: false })
+    await store.set({ buyAmount: 100 })
+    expect(controller.cycleBuyAmount()).toBeNull()
+    await flush()
+    expect(store.get().buyAmount).toBe(100)
+    expect(JSON.parse(platform.storage.dump()[SETTINGS_KEY]!)).toMatchObject({ buyAmount: 100 })
+  })
+
+  it('goes on from a value the screen shows after a change in the Settings tab', async () => {
+    const { controller, store } = setup({ bulk: true })
+    controller.props().onBuyAmount('100')
+    await flush()
+    expect(controller.cycleBuyAmount()).toBe('max')
+    expect(store.get().buyAmount).toBe('max')
+  })
+})

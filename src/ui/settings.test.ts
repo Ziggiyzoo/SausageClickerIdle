@@ -151,6 +151,13 @@ describe('SettingsPanel (AC 1)', () => {
     expect(text(panel())).toMatch(/only while the play area has focus/i)
   })
 
+  it('says what the shortcuts are, and no longer says there are none (Story 10.4)', () => {
+    const words = text(panel())
+    expect(words).not.toMatch(/no keyboard shortcuts/i)
+    expect(words).toMatch(/1 to 9/)
+    expect(words).toMatch(/\bB\b/)
+  })
+
   it('keeps an always-mounted status region for the save notice (WCAG 4.1.3)', () => {
     const quiet = byType(panel({ notice: null }), 'p').find((p) => p.props['aria-live'] === 'polite')
     expect(quiet).toBeDefined()
