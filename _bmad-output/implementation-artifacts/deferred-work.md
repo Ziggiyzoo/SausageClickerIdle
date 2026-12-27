@@ -2016,7 +2016,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
   summary: `src/core/state/claim-by-band.testing.ts` says nothing under `src` imports it outside a test, but that is a convention only. Add an ESLint `no-restricted-imports` rule for `**/*.testing.ts` from non-test files, or a marker with a `MARKERS` entry, so a band-naming helper cannot reach the release build.
   evidence: Story 9.6 independent review, finding 14.
-  owner: epic 10
+  owner: story 10.7
+  re-owned: owner decision OD7 (Epic 10 orchestration, 2026-12-26), from epic 10 to story 10.7.
   resolved: Story 10.7 (2026-12-27), re-owned to story 10.7 by OD7: `eslint.config.js` bans a static import of `**/*.testing(.ts)` from any `src` file that is not a `*.test.ts(x)` or `*.testing.ts` file (`no-restricted-imports`), and a dynamic `import()` of one (`no-restricted-syntax`, because ESLint does not read `import()` as an import). `src/app/main.ts` carries one reasoned `eslint-disable-next-line` for the debug build's test game. Tests: `tests/lint/rules.test.ts` "ESLint testing-file import ban".
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
   summary: After a refused start in `play` (`src/app/offline-offers-controller.ts`) the pressed button can be removed from the DOM and focus falls to the body (WCAG 2.4.3), and an identical consecutive refusal is not re-announced by the polite region. Call `focusRegion()` after such a refusal and clear the announcement before the redraw.

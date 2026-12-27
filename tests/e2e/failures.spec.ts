@@ -139,15 +139,19 @@ test('an import whose commit rejects says nothing was imported, and the cause is
   await page.getByLabel('Save code or save file text').fill(code)
   await page.getByRole('button', { name: 'Check this save' }).click()
   await expect(page.getByRole('heading', { name: /Replace your current game/ })).toBeVisible()
-  // Once, so the autosave that may run in the same second finds a working encoder.
+  // Armed and pressed in one script task, so a timer (the autosave encodes too) cannot take the fault first. It throws once, so
+  // the autosave that follows finds a working encoder.
   await page.evaluate(() => {
     const encode = TextEncoder.prototype.encode
     TextEncoder.prototype.encode = function (this: TextEncoder) {
       TextEncoder.prototype.encode = encode
       throw new Error('commit-detail-4')
     }
+    const replace = [...document.querySelectorAll('button')].find(
+      (b) => b.textContent === 'Replace my game with this save',
+    )
+    replace!.click()
   })
-  await page.getByRole('button', { name: 'Replace my game with this save' }).click()
   await expect(page.getByText(/nothing was imported/)).toBeVisible()
   expect(await page.locator('body').innerText()).not.toContain('commit-detail-4')
   expect((await diagnostics(page, context)).errors.join('\n')).toContain('commit-detail-4')
@@ -157,14 +161,16 @@ test('an import whose commit rejects says nothing was imported, and the cause is
 test('an export that cannot be prepared says so, and the cause is in Copy diagnostics', async ({ page, context }) => {
   await running(page)
   await page.getByRole('tab', { name: 'Settings', exact: true }).click()
+  // Armed and pressed in one script task, so the autosave's own encoding cannot take the one fault first.
   await page.evaluate(() => {
     const encode = TextEncoder.prototype.encode
     TextEncoder.prototype.encode = function (this: TextEncoder) {
       TextEncoder.prototype.encode = encode
       throw new Error('export-detail-6')
     }
+    const show = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Show save text')
+    show!.click()
   })
-  await page.getByRole('button', { name: 'Show save text' }).click()
   await expect(page.getByText('The save could not be prepared for export')).toBeVisible()
   expect(await page.locator('body').innerText()).not.toContain('export-detail-6')
   expect((await diagnostics(page, context)).errors.join('\n')).toContain('export-detail-6')

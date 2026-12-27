@@ -17,8 +17,8 @@ export const axeViolations = async (page: Page, scope?: string): Promise<string[
   }
   const tagged = await scan().withTags(TAGS).analyze()
   const enhanced = await scan().withRules(['color-contrast-enhanced']).analyze()
-  // Rules ran: a scan that checked nothing also reports no violations.
-  expect(tagged.passes.length).toBeGreaterThan(5)
+  // Rules ran: a scan that checked nothing also reports no violations. Every scanned scope holds a button.
+  expect(tagged.passes.map((r) => r.id)).toContain('button-name')
   // axe cannot decide some contrast checks (text over an animation, say) and files them as incomplete: that is not a pass.
   const undecided = [...tagged.incomplete, ...enhanced.incomplete].filter((i) => i.id.startsWith('color-contrast'))
   return [...tagged.violations, ...enhanced.violations, ...undecided].map(

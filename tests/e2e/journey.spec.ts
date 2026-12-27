@@ -56,9 +56,14 @@ test('a location is played from boot to Move on by keyboard alone, with no point
   // Click: Enter and Space on the focused stand.
   const before = await probe(page)
   await page.keyboard.press('Enter')
-  await page.waitForTimeout(150)
-  await page.keyboard.press('Space')
-  await expect.poll(async () => (await probe(page)).clicks, POLL).toBe(before.clicks + 2)
+  await expect.poll(async () => (await probe(page)).clicks, POLL).toBe(before.clicks + 1)
+  // The click bucket refills in real time, so Space is pressed until it counts rather than after a fixed wait.
+  await expect
+    .poll(async () => {
+      await page.keyboard.press('Space')
+      return (await probe(page)).clicks
+    }, POLL)
+    .toBeGreaterThanOrEqual(before.clicks + 2)
 
   // Cash for a purchase: Amount, Tab to Grant, Enter.
   await typeInto(page.getByLabel('Amount'), '1e6')
@@ -76,6 +81,7 @@ test('a location is played from boot to Move on by keyboard alone, with no point
     const select = page.getByLabel('Item')
     await select.focus()
     await select.pressSequentially(item)
+    await expect(select.locator('option:checked')).toHaveText(item)
     await typeInto(page.getByLabel('Level'), '3000')
     await page.keyboard.press('Enter')
     await expect(panel(page).getByRole('status')).toHaveText(`Set ${item} to level 3000.`)

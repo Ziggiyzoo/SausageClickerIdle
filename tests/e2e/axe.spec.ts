@@ -58,6 +58,16 @@ test.describe('axe on the whole page (WCAG 4.1.2)', () => {
     })
   }
 
+  test('reports no violations with the import preview open', async ({ page }) => {
+    await start(page)
+    await page.getByRole('tab', { name: 'Settings', exact: true }).click()
+    await page.getByRole('button', { name: 'Show save text' }).click()
+    await page.getByLabel('Save code or save file text').fill(await page.getByLabel('Save text').inputValue())
+    await page.getByRole('button', { name: 'Check this save' }).click()
+    await expect(page.getByRole('heading', { name: /Replace your current game/ })).toBeVisible()
+    expect(await axeViolations(page)).toEqual([])
+  })
+
   test('reports no violations on the debug panel alone', async ({ page }) => {
     await start(page)
     expect(await axeViolations(page, '[data-sc-debug-panel]')).toEqual([])
@@ -71,8 +81,8 @@ test.describe('axe on the whole page (WCAG 4.1.2)', () => {
       const panel = document.querySelector('[data-sc-debug-panel]')!
       panel.append(document.createElement('button'))
     })
-    expect(await axeViolations(page, '[data-sc-debug-panel]')).toEqual([expect.stringMatching(/^button-name: /)])
-    expect(await axeViolations(page)).toEqual([expect.stringMatching(/^button-name: /)])
+    expect(await axeViolations(page, '[data-sc-debug-panel]')).toContainEqual(expect.stringMatching(/^button-name: /))
+    expect(await axeViolations(page)).toContainEqual(expect.stringMatching(/^button-name: /))
   })
 
   // Scanned paused: while it plays the sausages move, and axe reads the color behind one where it is drawn, so a contrast

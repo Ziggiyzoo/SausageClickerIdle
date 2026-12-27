@@ -272,14 +272,17 @@ for (const mode of MODES) {
       await expectFits(page, mode, 'a rival event')
       // The boost's own screen: serve Food critics until one arrives (the draw is the game's), then take the reward.
       const customer = page.getByRole('region', { name: 'Customer' })
-      for (let visit = 0; visit < 14; visit++) {
+      let critic = false
+      for (let visit = 0; visit < 14 && !critic; visit++) {
         const next = await probe(page)
-        await skip(Math.ceil(next.nextCustomerAt! - next.time) + 1)
+        if (next.nextCustomerAt === null) throw new Error('no customer is scheduled')
+        await skip(Math.ceil(next.nextCustomerAt - next.time) + 1)
         const arrived = customer.getByRole('button').first()
         await expect(arrived).toHaveText(/^(Food critic|Bulk order)$/, POLL)
-        if ((await arrived.textContent()) === 'Food critic') break
-        await customer.getByRole('button', { name: /^Dismiss / }).click()
+        critic = (await arrived.textContent()) === 'Food critic'
+        if (!critic) await customer.getByRole('button', { name: /^Dismiss / }).click()
       }
+      expect(critic, 'no Food critic arrived in 14 visits').toBe(true)
       await customer.getByRole('button', { name: 'Food critic', exact: true }).click()
       await customer.getByRole('button', { name: 'Take the free reward' }).click()
       await expect(page.getByRole('region', { name: 'Food critic boost' })).toContainText(

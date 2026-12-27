@@ -159,6 +159,15 @@ describe('ESLint testing-file import ban', () => {
     ).not.toEqual([])
   })
 
+  it('a type import and a re-export of one are reported too', async () => {
+    const forms = [
+      "import type { Helper } from './helper.testing.ts'\nexport type X = Helper\n",
+      "export { helper } from './helper.testing.ts'\n",
+      "export * from './helper.testing.ts'\n",
+    ]
+    for (const form of forms) expect(restrictedImport(await lint('src/ui/a.ts', form)), form).not.toEqual([])
+  })
+
   it('src/core/big has its own import rules, so it is checked on its own', async () => {
     expect(restrictedImport(await lint('src/core/big/a.ts', TESTING_IMPORT))).not.toEqual([])
     expect(restrictedImport(await lint('src/core/big/a.test.ts', TESTING_IMPORT))).toEqual([])

@@ -524,6 +524,7 @@ test.describe('forced colors (WCAG 1.4.1, 1.4.11)', () => {
 
   test('the share bar fill is the system highlight, and the focus ring keeps its computed style', async ({ page }) => {
     await start(page)
+    await expect(page.locator('.share-bar-fill')).toBeAttached()
     const normal = await computed(page)
     // The control: outside the mode the fill is the page's own blue, so the equality below can fail.
     expect(normal.fill).not.toBe(normal.highlight)
