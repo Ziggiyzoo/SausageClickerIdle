@@ -17,8 +17,7 @@ export type RunFacts = {
   readonly regionHasDividendWindow?: boolean
   // False when the paired run never completed region 1, so the move-on ratio had nothing to compare with.
   readonly partnerCompletedRegion?: boolean
-  // For the offline regression bands (P5): the game-clock seconds to complete region 1 (null when it never was) and the
-  // income per second at the end of the run, as the report's "End income" column prints it.
+  // Trap: regionPlaySeconds is game-clock time; a profile's stage time is wall clock, mostly time away.
   readonly regionPlaySeconds?: number | null
   readonly endIncomePerSecond?: number | null
 }

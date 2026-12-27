@@ -51,7 +51,6 @@ export const outsideNominal = (t: Report['targets'][number]): boolean =>
   ((t.nominal.min !== undefined && t.actual < t.nominal.min) ||
     (t.nominal.max !== undefined && t.actual > t.nominal.max))
 
-// Every target of a profile's report on every seed that is not inside its nominal bound, as readable lines.
 export const offNominal = (profile: string): string[] => {
   const bad: string[] = []
   for (const seed of SEEDS) {

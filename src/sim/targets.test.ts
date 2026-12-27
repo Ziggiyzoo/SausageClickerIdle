@@ -359,7 +359,7 @@ describe('stall detection', () => {
     expect(result(r, 'stall-ratio').actual).toBeCloseTo(3.31, 9)
     expect(r.verdict).toBe('fail')
   })
-  it('passes at the effective ratio of 3.3, labelled as a tolerance pass', () => {
+  it('passes at the effective ratio of 3.3, labeled as a tolerance pass', () => {
     expect(result(run('active', facts({ stages: locs(100, 330) })), 'stall-ratio').status).toBe('pass (tolerance)')
   })
   it('treats a zero-length previous stage as a stall rather than hiding it', () => {

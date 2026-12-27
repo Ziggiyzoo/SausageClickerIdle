@@ -63,11 +63,8 @@ export const balance = {
   CUSTOMER_CRITIC_FREE_MULTIPLIER: 2,
   CUSTOMER_CRITIC_FREE_SECONDS: 30,
   CUSTOMER_BULK_FREE_SECONDS: 60,
-  // Post-Epic-9 balance fix (D31, D34; owner to confirm): the bigger rewards pay for themselves first. The Bulk order went from 900
-  // to 300 seconds (still 5x the free 60), the Food critic from x5 to x3.5, and RIVAL_REGION_BASE from 50 to 45 (the owner
-  // authorised it for `idle`'s first win). 900 and x5 put `active` region 1 under its nominal 3,600 s on every seed; 300 and
-  // x5 with the rival base at 45 left three seeds under it, and x3.5 clears all twenty. At x3.5 the lowest band scales to x1.8, so
-  // the free x2 is that band's floor.
+  // Trap (D34, owner to confirm; candidates in spec-post-epic-9-balance.md): x3.5 scales the lowest band to x1.8, under the
+  // free x2, so that band pays the free multiplier.
   CUSTOMER_CRITIC_BIG_MULTIPLIER: 3.5,
   CUSTOMER_CRITIC_BIG_SECONDS: 60,
   CUSTOMER_BULK_BIG_SECONDS: 300,

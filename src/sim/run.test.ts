@@ -730,8 +730,6 @@ describe('runOne with rival events', () => {
   // The 2026-12-18 test that a clicking player takes at least half of each event's duration to counter it
   // is retired by owner decision 2026-12-21: it was a proxy for larger counterFactors and the cost band
   // replaces it. The seconds-to-counter figures stay in the report (the test above reads them).
-  // The cost band moved to src/sim/region-1-events-cost.test.ts (D33, 2026-12-26): 0.5 to 1.5% on average over seeds 1 to 20 and
-  // no seed above 4%, where this test asked for it on each of seeds 1 to 5 and measured noise.
 
   it('steps finely while an event runs and stops at an event start, so counter seconds are not hop-sized', () => {
     let tooLong = 0

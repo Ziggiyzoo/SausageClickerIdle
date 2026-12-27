@@ -31,7 +31,7 @@ describe('the nightly regression bands', () => {
       ['regression-region-complete', 'region'],
       ['regression-end-income', 'income'],
     ] as const) {
-      it(`${profile} ${id} is the seeds 1 to 5 range widened by 25% each side, rounded outwards to 3 figures`, () => {
+      it(`${profile} ${id} is the seeds 1 to 5 range widened by 25% each side, rounded outward to 3 figures`, () => {
         const [lo, hi] = RANGE[profile][key]
         const b = band(id, profile)
         expect(b.min).toBeLessThanOrEqual(lo * 0.75)

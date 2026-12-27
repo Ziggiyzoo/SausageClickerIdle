@@ -58,7 +58,7 @@ export type Report = {
   readonly verdict: 'pass' | 'fail'
 }
 
-// The last sample's income, which the report's "End income" column prints; null for a run with no sample.
+// Must equal the "End income" column.
 const endIncome = (samples: readonly Sample[]): number | null => {
   const last = samples[samples.length - 1]
   return last === undefined ? null : toNumber(decodeBig(last.income))

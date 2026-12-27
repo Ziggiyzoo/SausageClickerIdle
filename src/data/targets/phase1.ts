@@ -181,7 +181,7 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
     profiles: { held: { min: 0.9 } },
   },
   // Regression bands (sprint change proposal 2026-12-26 P5, B3; owner placeholders, set by the post-Epic-9 balance fix). Each
-  // is the range over seeds 1 to 5 widened by 25% on each side and rounded outwards to three figures. They catch movement and
+  // is the range over seeds 1 to 5 widened by 25% on each side and rounded outward to three figures. They catch movement and
   // are not design targets; moving one follows D35. Region time is the game clock, since the wall clock is mostly time away.
   {
     id: 'regression-region-complete',
