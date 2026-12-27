@@ -133,7 +133,7 @@ test('Sausage Catch is a native button choice that opens the game, holds the sta
 }) => {
   const { region, play } = await openOffer(page)
   const before = await probe(page)
-  await expect(region.locator('#customer-offer')).toContainText('Play Sausage Catch for up to')
+  await expect(region.locator('#customer-big-offer')).toContainText('Play Sausage Catch for up to')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Tab')
   await expect(play).toBeFocused()

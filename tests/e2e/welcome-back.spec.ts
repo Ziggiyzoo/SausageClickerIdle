@@ -110,8 +110,11 @@ test.describe('what it says (AC 1)', () => {
   test('says Sausage Catch is resting while the shared cooldown still runs', async ({ page }) => {
     // Time away counts toward the cooldown, so it still runs only after an absence shorter than what is left of it.
     const welcome = await returned(page, { ...earning, minigameReadyAt: 180 }, 100)
-    await expect(welcome).toContainText(
-      'If Sausage Catch is still resting, a press is refused and says how long to wait.',
+    // Before (Story 10.5): a sentence in the offer, "If Sausage Catch is still resting, a press is refused and says how long to wait."
+    // Now (Story 10.6): the wait itself, as text the Play button is described by.
+    await expect(welcome).toContainText(/Sausage Catch is resting\. Try again in \d+ seconds?\./)
+    await expect(welcome.getByRole('button', { name: WELCOME })).toHaveAccessibleDescription(
+      /Sausage Catch is resting\. Try again in \d+ seconds?\./,
     )
   })
 

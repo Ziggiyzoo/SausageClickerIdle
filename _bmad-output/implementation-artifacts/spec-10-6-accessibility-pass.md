@@ -83,6 +83,27 @@ context:
 
 **SCHEMA_VERSION: no bump.** `GameState.customer` and its boundaries are never saved (`UNSAVED_BOUNDARY_KINDS`), the payload and every cap, cost, `maxLevel`, band fraction and location are unchanged. `sc:settings` bumps 1 to 2 (device-level, not the payload): `relaxedTiming` becomes `timing`. The released fixtures are untouched. OD2 holds: no file under `src/data` changes, the harness builds `createCore` with the default timing, and `make integration` confirms the golden report.
 
+
+**What was built.** See the architecture's "As built (Story 10.6)" (7.3). Core: `customersWait` (`src/core/customers/customers.ts`). Settings: `timing` and version 2 (`src/app/settings.ts`). UI: `LiveRegion`, `Num`, `focus.ts`, the Take order, cooldown text, the dialogs' focus rule, the Settings radio group, `role="list"`, `forced-colors`, the Burnt box in rem. App: channels, `start()`, the focus wiring in `main.ts`, `watchBulkBuy`, the Sausage Catch `cues` and the host's pacing.
+
+**1.1.1 exception for non-visual play (D37).** Sausage Catch is a picture: its field is hidden from assistive technology because it changes every frame. A catch, a burnt catch and a miss are announced, but a player who cannot see the screen cannot aim, so non-visual play is recorded as a WCAG 1.1.1 exception: the mini-game is optional and the free reward is always offered (GDD, Accessibility, D37). Whether a keyboard-only player reaches the top band (22) is judged in the Story 10.9 playtest; the controls and the balance are unchanged.
+
+**Focus table** (`src/ui/focus.ts`, `FOCUS_TABLE`; each row ends at Click Grill Master, then `<main>`): customerDismissed, customerTaken, customerLeft, customerGameClosed -> the Customer region; movedOn -> Location status; welcomeBackClosed, keptPlaying, noticeDismissed, problemDismissed -> Click Grill Master; offerClosedFromDialog -> the dialog, then Before you go, the tab panel, the offers region; beforeYouGoClosed -> Before you go, the tab panel, the offers region; welcomeOfferClosed -> the offers region; purchaseMaxed -> the tab panel; importPreview -> the preview heading; importCancelled, importWorking, importFailed -> the import heading; newGameKept -> the load-failed heading.
+
+**Owner-to-confirm (OD10, simplest reading taken).**
+1. Take is always drawn next to the customer button and the free offer is always shown; the customer button now opens only the bigger offer and Play. The epic says "Take is one Tab from the customer button, without opening the offer first". Alternative: show the offer line with Take and keep the button as a toggle for Play only (what was built).
+2. A click with `detail` 0 on an on-screen mini-game button now returns focus to the play area, which changes Story 9.4's choice (a keyboard activation kept its focus on the button). The epic's criterion says it does; the cost is that Enter on "Left" moves focus to the play area, where Space is the game's Space. Recommended: keep.
+3. Purchases made in the Upgrades and Shares tabs are spoken through the play region above the tabs, and the tabs keep the last message as plain text. The epic says every live region is mounted empty and `role="status"`; a region inside a tab that is not mounted could not be.
+4. "Achievement unlocks" and the "Buy amount unlock" are one announcement ("Achievement unlocked: X. Bulk-buy is unlocked: choose a Buy amount in the Settings tab."), the first announcement of unlocks in the game. Unlocks that a load raised are not announced (they are retroactive).
+5. The tab-bar cue for the before-you-go offer, the claim-flow helper, matching `event.code`, the typed import text surviving a tab change, and the first-focus judgement are not acceptance criteria and are re-owned to `owner decision` with a recommendation each (deferred-work.md).
+6. Customers wait: `leavesAt` is `Infinity` for a waiting customer, which is a number in a state that is never saved or serialised. The debug probe reports `waits`.
+7. The 320 px, text-spacing and 200% runs measure sideways scroll, clipped text in a box that cannot grow, and overlapping controls. They do not measure text overlapping text, which a generic check cannot judge; the owner's manual pass covers it.
+8. WCAG 2.5.8 and the adopted AAA criteria: none set aside.
+9. No new dependency.
+10. The agent could not run a screen reader (OD4): AC 10 is not met by the agent. Every automatable part of the pass is done and the checklist is in the PR.
+
+**Existing tests and assertions changed** (PR list): the old relaxed switch tests became the Timing radio tests; `aria-live` assertions became `role="status"`; the host's own region test; `settings.test.ts` (reduced motion no longer on `<main>`); `welcome-back.test.ts`, `end-of-slice.test.ts` (named by `aria-labelledby`); `tab-panels.test.ts` (the tab messages are text, not regions); the 9.1, 9.6 and 10.5 tests that read an announcement at construction now call `start()`; the 10.5 "resting" sentence became the cooldown text; the e2e locators. No bound, tolerance, time, count or seed moved.
+
 ## Spec Change Log
 
 ## Review Triage Log

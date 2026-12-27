@@ -83,7 +83,8 @@ test('every button and control in every tab is named and at least 44 px (WCAG 2.
       els
         .filter((el) => el.getClientRects().length > 0)
         .map((el) => {
-          const target = (el as HTMLInputElement).type === 'checkbox' ? (el.closest('label') ?? el) : el
+          const kind = (el as HTMLInputElement).type
+          const target = kind === 'checkbox' || kind === 'radio' ? (el.closest('label') ?? el) : el
           const box = target.getBoundingClientRect()
           const labels = (el as HTMLInputElement).labels
           const label = (el.getAttribute('aria-label') ?? labels?.[0]?.textContent ?? el.textContent ?? '').trim()
@@ -243,8 +244,9 @@ test.describe('the Settings tab (AC 5)', () => {
     await expect(page.getByRole('button', { name: 'Copy diagnostics' })).toHaveCount(0)
     const panel = await openTab(page, 'Settings')
     await expect(panel.getByLabel('Number format')).toBeVisible()
-    for (const name of [/Reduced motion/, /Sound/, /Relaxed timing/, /Keyboard shortcuts/])
+    for (const name of [/Reduced motion/, /Sound/, /Keyboard shortcuts/])
       await expect(panel.getByRole('checkbox', { name })).toBeVisible()
+    await expect(panel.getByRole('group', { name: 'Timing' }).getByRole('radio')).toHaveCount(3)
     await expect(panel.getByRole('button', { name: 'Show save text' })).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Check this save' })).toBeVisible()
     await expect(panel.getByRole('button', { name: 'Copy diagnostics' })).toBeVisible()

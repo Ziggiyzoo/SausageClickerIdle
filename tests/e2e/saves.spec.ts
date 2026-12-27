@@ -110,7 +110,8 @@ test('when every key fails the player is offered a new game and nothing is overw
 }) => {
   await seed(page, { [CURRENT]: 'not a save' })
   await page.goto('/')
-  const alert = page.getByRole('alert')
+  // Story 10.6: only the error paragraph is an alert now, so the screen is found by its name. Before: the whole section was role="alert".
+  const alert = page.getByRole('region', { name: 'Your saved game could not be loaded' })
   await expect(alert).toContainText('could not be loaded', POLL)
   await expect(alert).not.toContainText(/\bat .*:\d+:\d+/)
   // No game runs behind the screen, so there is nothing that could save over the damaged key.
@@ -131,7 +132,7 @@ test('when every key fails the player is offered a new game and nothing is overw
   await page.getByRole('button', { name: /new game/i }).click()
   await page.getByRole('button', { name: /^Yes/ }).click()
   await expect.poll(async () => (await pollProbe(page))?.time ?? -1, POLL).toBeGreaterThanOrEqual(0)
-  await expect(page.getByRole('alert').filter({ hasText: 'could not be loaded' })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Your saved game could not be loaded' })).toHaveCount(0)
   await hide(page)
   await expect.poll(async () => (await pollStored(page, CURRENT))?.startsWith('{'), POLL).toBe(true)
 })
@@ -141,5 +142,5 @@ test('a save from a newer version is refused and the message names the version',
   text.schemaVersion = 99
   await seed(page, { [CURRENT]: JSON.stringify(text) })
   await page.goto('/')
-  await expect(page.getByRole('alert')).toContainText('99', POLL)
+  await expect(page.getByRole('region', { name: 'Your saved game could not be loaded' })).toContainText('99', POLL)
 })

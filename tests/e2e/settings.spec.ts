@@ -40,8 +40,10 @@ test('the settings open with a labeled control for each, and no buy amount until
   await play(page)
   await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
   await expect(page.getByLabel('Number format')).toBeVisible()
-  for (const name of [/Reduced motion/, /Sound/, /Relaxed timing/, /Keyboard shortcuts/])
+  for (const name of [/Reduced motion/, /Sound/, /Keyboard shortcuts/])
     await expect(page.getByRole('checkbox', { name })).toBeVisible()
+  // Story 10.6: the Relaxed timing checkbox became the Timing radio group. Before: a /Relaxed timing/ checkbox.
+  await expect(page.getByRole('group', { name: 'Timing' }).getByRole('radio')).toHaveCount(3)
   await expect(page.getByLabel('Buy amount')).toHaveCount(0)
   await expect(page.getByText(/buy amount/i)).toHaveCount(0)
 })
@@ -55,7 +57,7 @@ test('a change is stored in sc:settings with a version, survives a reload, and i
   await reducedMotion(page).check()
   await expect.poll(() => stored(page, SETTINGS)).not.toBeNull()
   const saved = JSON.parse((await stored(page, SETTINGS))!) as Record<string, unknown>
-  expect(saved).toMatchObject({ version: 1, numberFormat: 'scientific', reducedMotion: true, buyAmount: 1 })
+  expect(saved).toMatchObject({ version: 2, numberFormat: 'scientific', reducedMotion: true, buyAmount: 1 })
   await page.getByRole('button', { name: 'Show save text' }).click()
   const code = await page.getByLabel('Save text').inputValue()
   const json = Buffer.from(code.slice(4), 'base64url').toString('utf8')
@@ -66,9 +68,10 @@ test('a change is stored in sc:settings with a version, survives a reload, and i
   await expect(page.getByLabel('Number format')).toHaveValue('scientific')
 })
 
-test('the reduced-motion setting puts the class on the app root and CSS animation stops', async ({ page }) => {
+test('the reduced-motion setting puts the class on the document root and CSS animation stops', async ({ page }) => {
   await play(page)
-  const root = page.locator('main')
+  // Story 10.6: the class is on <html>, so what sits outside <main> is covered. Before: on <main>.
+  const root = page.locator('html')
   await expect(root).not.toHaveClass(/reduced-motion/)
   const animationOf = () =>
     page.evaluate(() => {
@@ -93,10 +96,10 @@ test('the reduced-motion setting puts the class on the app root and CSS animatio
 test('prefers-reduced-motion alone puts the class on the root', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await play(page)
-  await expect(page.locator('main')).toHaveClass(/reduced-motion/)
+  await expect(page.locator('html')).toHaveClass(/reduced-motion/)
   await expect(reducedMotion(page)).not.toBeChecked()
   await page.emulateMedia({ reducedMotion: 'no-preference' })
-  await expect(page.locator('main')).not.toHaveClass(/reduced-motion/)
+  await expect(page.locator('html')).not.toHaveClass(/reduced-motion/)
 })
 
 test('untrusted sc:settings text gives the defaults, never crashes and is left as it was', async ({ page }) => {
@@ -222,14 +225,11 @@ test('a render that throws replaces the page with a plain message and no stack, 
 }) => {
   await play(page)
   await page.evaluate(() => {
-    const original = Element.prototype.setAttribute
-    Element.prototype.setAttribute = function (name: string, value: string) {
-      if (name === 'class') throw new Error('render-detail-3')
-      return original.call(this, name, value)
-    }
-    Object.defineProperty(Element.prototype, 'className', {
+    // Story 10.6: the root class is set from `classList`, so the fault is injected where the next draw does write: the checkbox.
+    // Before: `setAttribute('class', ...)` and `className` threw, which the old <main> class change reached.
+    Object.defineProperty(HTMLInputElement.prototype, 'checked', {
       configurable: true,
-      get: () => '',
+      get: () => false,
       set: () => {
         throw new Error('render-detail-3')
       },
