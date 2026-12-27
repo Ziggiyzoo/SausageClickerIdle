@@ -62,7 +62,7 @@
   evidence: Story 7.6 build; only tree-shape and Playwright role checks exist, which cannot check announcement or focus.
   owner: story 10.6
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
-  resolved: Story 10.6 (2026-12-27): the settings notice and the Copy result are `LiveRegion`s (`role="status"`, in the page empty, a keyed child so a second identical message is announced again: `src/ui/live-region.test.ts`, `src/app/settings-controller.test.ts` "counts a second failed write as a new message"); every `role="alert"` wraps text only (`src/ui/live-conventions.test.ts`); focus after Dismiss goes to Click Grill Master (`tests/e2e/accessibility.spec.ts` problemDismissed). Listening to it in a screen reader, and the 24 px checkbox rows, are the owner's manual pass (OD4): see the PR checklist and the new entry `owner decision` below.
+  resolved: partly, Story 10.6 (2026-12-27): the settings notice and the Copy result are `LiveRegion`s (`role="status"`, in the page empty, a keyed child so a second identical message is announced again: `src/ui/live-region.test.ts`, `src/app/settings-controller.test.ts` "counts a second failed write as a new message"); every `role="alert"` wraps text only (`src/ui/live-conventions.test.ts`); focus after Dismiss goes to Click Grill Master (`tests/e2e/accessibility.spec.ts` problemDismissed). Listening to it in a screen reader, and the 24 px checkbox rows, are not done here: they are re-owned to the manual screen-reader pass entry (owner: owner decision, near the end of this file; OD4) and the PR checklist.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: The boot-failure and all-keys-failed screens show the plain unexpected-error message and the settings but no Copy diagnostics, because the diagnostics hold the save of a running game and there is none; a boot that throws still leaves a blank page with only the console message (`main.ts`). Story 10.1 decides how a failed boot reaches the player and whether it offers the diagnostics (without a save) and the recorded error text (`app/problems.ts`).
   evidence: Owner decision OD3e leaves boot failure and fatal-error routing with Story 10.1.
@@ -89,9 +89,9 @@
   evidence: Story 7.6 review finding 25.
   owner: story 10.6
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
+  resolved: Story 10.6 (2026-12-27): every region is a `LiveRegion` (`role="status"`); the debug e2e locators are scoped to `[data-sc-debug-panel]` (a locator change, not a weaker check; before and after are in the PR); `src/ui/live-conventions.test.ts` fails on any `aria-live=` attribute in `src/ui` or `src/debug`.
 
 ## Deferred from: Story 7.5 (2026-12-22)
-  resolved: Story 10.6 (2026-12-27): every region is a `LiveRegion` (`role="status"`); the debug e2e locators are scoped to `[data-sc-debug-panel]` (a locator change, not a weaker check; before and after are in the PR); `src/ui/live-conventions.test.ts` fails on any `aria-live=` attribute in `src/ui` or `src/debug`.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-5-number-formatting.md`
   summary: Story 7.6 must pass `{ numberFormat }` (default `'named'`) to `format` from the stored setting; the settings type there should reuse `NumberFormat` from `src/ui/format`.
@@ -206,7 +206,7 @@
   evidence: Story 7.2 review (Blind Hunter); only tree-shape and role tests exist, which cannot check announcement or focus.
   owner: story 10.6
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
-  resolved: Story 10.6 (2026-12-27): LoadFailed's error paragraph is the alert and its heading takes focus after No (`tests/e2e/accessibility.spec.ts` newGameKept); the restored notice is a named region with an empty live region filled after the first draw (`src/ui/live-conventions.test.ts`; e2e noticeDismissed), and Dismiss puts focus on Click Grill Master.
+  resolved: Story 10.6 (2026-12-27): LoadFailed's error paragraph is the alert and its heading takes focus after No (`tests/e2e/accessibility.spec.ts` newGameKept); the restored notice is a named region with an empty live region filled after the first draw (`src/ui/screens.test.ts` "RestoredNotice announcement"; e2e noticeDismissed and "regions are in the page empty even when the screen opens with something to say"), and Dismiss puts focus on Click Grill Master.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
   summary: `GAME_VERSION` (`src/app/version.ts`) is a literal `'0.1.0'` that nothing ties to a release; the `gameVersion` in every envelope and in the diagnostics will go stale at the first release.
   evidence: Story 7.2 review (Blind Hunter); `package.json` has no `version` and no build define exists.
@@ -226,9 +226,9 @@
   evidence: Story 7.2 review finding 24; the confirm step moves focus to its prompt (`LoadFailed.tsx`), the rest is open.
   owner: story 10.6
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
+  resolved: Story 10.6 (2026-12-27): Dismiss and No return focus through `returnFocus` (e2e noticeDismissed, newGameKept); `onNewGame` has caught a failed mount since Story 10.1; the restored notice's region is mounted empty and filled after the first draw.
 
 ## Deferred from: Story 7.1 (2026-12-22)
-  resolved: Story 10.6 (2026-12-27): Dismiss and No return focus through `returnFocus` (e2e noticeDismissed, newGameKept); `onNewGame` has caught a failed mount since Story 10.1; the restored notice's region is mounted empty and filled after the first draw.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: Architecture 9.1 lists payload groups that have no state yet (`dimension`, the permanent tree levels, `achievements` and the `counters` other than clicks and events countered). Each story that adds one adds its field to the payload schema, bumps `schemaVersion` and ships a migration with its fixture (Story 7.3's machinery).
@@ -1773,9 +1773,9 @@ Recorded 2026-12-16, from the owner.
   owner: story 10.6
   decided: owner, 2026-12-26 (accessibility correct-course, D36): no extend control; the Timing setting gains a Customers wait level (a customer stays until served or dismissed), which turns the limit off; mini-games keep x2 under the 2.2.1 essential exception.
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.6: accessibility item routed to its story.
+  resolved: Story 10.6 (2026-12-27): the Timing setting's Customers wait level (`src/core/customers/customers-wait.test.ts`, `src/app/settings-timing.test.ts`, `src/ui/settings-timing.test.ts`, `tests/e2e/accessibility.spec.ts` "under Customers wait ...").
 
 ## Deferred from: Story 9.2 (2026-12-25)
-  resolved: Story 10.6 (2026-12-27): the Timing setting's Customers wait level (`src/core/customers/customers-wait.test.ts`, `src/app/settings-timing.test.ts`, `src/ui/settings-timing.test.ts`, `tests/e2e/accessibility.spec.ts` "under Customers wait ...").
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-2-free-customer-rewards.md`
   summary: A running Food critic boost has no indicator and no remaining time, and its end is not announced; the serve announcement says "income x2 for 30 seconds" once. The Bulk order announcement states the seconds of income, not the Cash paid. Epic 10's play screen should show the boost with its time left (WCAG 4.1.3) and the amount paid.
@@ -2062,10 +2062,10 @@ Recorded 2026-12-16, from the owner.
   summary: The share bar fill is a background colour only, so it disappears in Windows forced-colors mode; the numeric label still gives the value. Add a `forced-colors` rule.
   evidence: Blind Hunter, Story 10.1 build review.
   owner: story 10.6
+  resolved: Story 10.6 (2026-12-27): a `forced-colors` rule gives the fill `Highlight` (`src/ui/a11y-css.test.ts`).
 
 
 ## Deferred from: post-Epic-9 region-1 balance fix (2026-12-27)
-  resolved: Story 10.6 (2026-12-27): a `forced-colors` rule gives the fill `Highlight` (`src/ui/a11y-css.test.ts`).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
   summary: `make lint unit` went from 123 s on `main` to about 150 s (soft budget 120 s). The new 20-seed checks (`src/sim/region-1-idle.test.ts`, `region-1-active.test.ts`, `region-1-baseline.test.ts`, `region-1-events-cost.test.ts`, about 15 to 40 s each in parallel workers) and `nightly-bands.test.ts` (13 s) are the done criteria of the fix, so they were not shrunk. Options: accept an exception, move the 20-seed checks to `make integration` (which has its own 120 s budget), or share runs between files.
@@ -2105,9 +2105,9 @@ Recorded 2026-12-16, from the owner.
   summary: `ul { list-style: none }` in `src/ui/app.css` drops list semantics in Safari with VoiceOver (Equipment, Locations, Customer types). Add `role="list"` or confirm in the screen-reader pass. The selected tab's 6 px underline and the focus outline share one colour (`--accent` and `--focus`), and `<section aria-label="Tabs">` repeats the tablist's name; give the focus ring its own colour and drop the redundant landmark label.
   evidence: independent review, findings 24 and 26. Story 10.5 independent review, finding 16, adds two more accessible-name repeats: the before-you-go play button appears twice with the same name (in the welcome-back dialog and in the Upgrades tab) and the welcome-back dialog's `aria-label="Welcome back"` duplicates its h2 (`aria-labelledby` is better).
   owner: story 10.6
+  resolved: Story 10.6 (2026-12-27): every `<ul>` has `role="list"` (`src/ui/a11y-names.test.ts`), the focus ring has its own colour (`src/ui/a11y-css.test.ts`), the redundant Tabs landmark is gone, and the dialogs are named by their headings with `aria-labelledby` (`src/ui/a11y-names.test.ts`). The Play button of the before-you-go offer still appears in the dialog and in the Upgrades tab: each sits in a named region (the dialog, the Before you go section), so the names are distinguished by their context.
 
 ## Deferred from: Story 10.2 (2026-12-27)
-  resolved: Story 10.6 (2026-12-27): every `<ul>` has `role="list"` (`src/ui/a11y-names.test.ts`), the focus ring has its own colour (`src/ui/a11y-css.test.ts`), the redundant Tabs landmark is gone, and the dialogs are named by their headings with `aria-labelledby` (`src/ui/a11y-names.test.ts`). The Play button of the before-you-go offer still appears in the dialog and in the Upgrades tab: each sits in a named region (the dialog, the Before you go section), so the names are distinguished by their context.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-2-play-screen-share-bar-and-rival-events.md`
   summary: The same message twice in a row (a second "You are clicking too fast", a second "Not enough Cash to buy Bun Tray", the same event starting twice) leaves a polite live region's text unchanged, so a screen reader stays silent the second time.
@@ -2236,3 +2236,28 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 10.6 CI. The same assertion text has not changed. A 50-click loop takes about 20 ms against 16 ms before this story (8 against 6 ms once warm), because each ignored click now replaces the live region's node so that an identical message is announced again (AC 3). Not a property or randomised test; recorded as a flaky e2e for TEA test review, not fixed by loosening the assertion.
   owner: owner decision
   resolved: Story 10.6 (2026-12-27): the second Windows run failed on the same case (desktop), so the case was changed at its root: the loop stops at the first ignored click instead of always running fifty, so a slow run can no longer end on a click that counted. The assertions are the same (the Too fast feedback, the message, the cap bound on counted clicks); under 10 workers 120 of 120 runs passed against about 5 to 10% failing before.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-6-accessibility-pass.md`
+  summary: The reflow runs (`tests/e2e/reflow.spec.ts`) do not cover the import preview, Show save text, the Problems alert, Sausage Catch paused and result, an active rival event or the boost panel, and `src/ui/a11y-css.test.ts` proves `forced-colors`, `accent-color`, `--focus` and `.visually-hidden` by reading the CSS source. Add those screens to the reflow runs, and a `page.emulateMedia({ forcedColors: 'active' })` case that checks computed styles.
+  evidence: Story 10.6 independent review, finding 21.
+  owner: story 10.7
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-6-accessibility-pass.md`
+  summary: `src/app/play-controller.ts` says "You are clicking too fast..." again on every ignored click, and a held Enter at the cap queues one per key repeat in a screen reader. The criterion says an identical message is announced again, so this is as built; whether a burst should be coalesced to one message (as Sausage Catch's cues are) is the owner's call. Recommended: keep as built. `tests/e2e/keyboard.spec.ts` asserts the text appears once, not how often it is announced.
+  evidence: Story 10.6 independent review, finding 22 and question 2.
+  owner: owner decision
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-6-accessibility-pass.md`
+  summary: `src/app/offline-offers-controller.ts` redraws once a second for the whole of any mini-game cooldown (the wait text ticks), even when no offer is on the page. Unmeasured: Story 10.8 should look at it with the other costs of this story (unit 3 m 02 s, e2e 5.0 min, integration 5 m 20 s).
+  evidence: Story 10.6 independent review, finding 23.
+  owner: story 10.8
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-6-accessibility-pass.md`
+  summary: The cooldown wording is built in three places (`cooldownText` in `src/app/customer-controller.ts`, `waitText` in `src/app/offline-offers-controller.ts`, and an older copy near line 104 of the latter), and `src/app/diagnostics.ts` and `src/app/transfer-controller.ts` keep their own `noticeSeq` instead of `createChannel`. Join them in one helper when next touched.
+  evidence: Story 10.6 independent review, finding 24.
+  owner: unassigned
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-6-accessibility-pass.md`
+  summary: `src/ui/tab-panels.test.ts` "names a hidden achievement once it is unlocked, and only that one" failed once in a parallel run of `src/ui` and `src/minigames` (the failure text was not captured) and passed in the three runs that followed. Flaky until shown otherwise: TEA test review should look at its use of `flush`.
+  evidence: Story 10.6 fix pass, one failed run; the case was not rerun until green, only re-run three times to see whether it recurs.
+  owner: unassigned
