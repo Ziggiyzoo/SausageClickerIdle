@@ -3,7 +3,7 @@ title: 'Story 10.2: Play screen, share bar and rival events'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '9dc1cba0b5be020688ae620827e0d3ba1ec4992a'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -47,7 +47,7 @@ context:
 
 - `src/runtime/runtime.ts` (`dispatch`), `src/runtime/step-loop.ts` (`guarded`, `RuntimeCore` already has `applyResult`) -- `dispatch` returns the `ApplyResult`; spec-2-1 entry.
 - `src/core/state/apply.ts` (`click`, `buy`), `src/core/index.ts` (`Core`) -- `capped`, `insufficient`; `Core` gains `bulk` (`createBulk` from `src/core/state/bulk.ts`) so the UI prices a bulk buy with the core's own arithmetic.
-- `src/ui/Shell.tsx`, `ItemList.tsx`, `Stage.tsx`, `ShareBar.tsx`, `App.tsx`, `Problems.tsx`, `useGame.ts`, `Customer.tsx`, `app.css` -- the screen; new `PlayStatus.tsx` (Cash and income), `ClickButton.tsx`, `EventPanel.tsx`, `BoostPanel.tsx`, `WinPanel.tsx`, `ShellBoundary.tsx`.
+- `src/ui/Shell.tsx`, `ItemList.tsx`, `Stage.tsx`, `ShareBar.tsx`, `App.tsx`, `Problems.tsx`, `useGame.ts`, `Customer.tsx`, `app.css` -- the screen; new `play.ts` (`PlayProps`, wording), `PlayStatus.tsx` (Cash and income), `ClickArea.tsx` (the click and the messages), `EventPanel.tsx`, `BoostPanel.tsx`, `LocationStatus.tsx` (Move on), `ShellBoundary.tsx`. `ShareBar.tsx` is Story 10.1's and is unchanged.
 - `src/app/play-controller.ts` (new) -- click feedback, announcements from state changes (event, boost, win, Move on), buy and click handlers; modelled on `customer-controller.ts`.
 - `src/app/customer-controller.ts`, `src/app/main.ts` (`mount`, probe, `gameView`, `reload`), `src/app/render-guard.ts` -- Cash in the Bulk order announcement; wiring; Reload; probe fields for the e2e tests.
 - `src/app/buy-amount.ts` (`buyAction`, `effectiveBuyAmount`), `src/app/settings.ts` (`bulkBuyUnlocked`) -- reuse.
@@ -58,13 +58,13 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/ui/play.test.ts`, `src/app/play-controller.test.ts`, `src/app/runtime.test.ts`, `src/app/customer-controller.test.ts`, `src/ui/shell-failure.test.ts`, `tests/e2e/play.spec.ts` -- failing acceptance tests first, own commit
-- [ ] `src/runtime/runtime.ts`, `src/core/index.ts` -- `dispatch` returns `ApplyResult`; `Core.bulk`
-- [ ] `src/app/play-controller.ts`, `src/app/customer-controller.ts` -- controller and the Cash figure
-- [ ] `src/ui/*.tsx`, `src/ui/app.css` -- the play screen, the boundary, the halted state with Reload
-- [ ] `src/app/main.ts`, `src/app/render-guard.ts` -- wiring, probe, Reload
-- [ ] `package.json`, `package-lock.json` -- `@axe-core/playwright` exact pin
-- [ ] `_bmad-output/implementation-artifacts/deferred-work.md` -- close or re-own each entry owned by this story
+- [x] `src/ui/play.test.ts`, `src/app/play-controller.test.ts`, `src/app/runtime.test.ts`, `src/app/customer-controller.test.ts`, `src/ui/shell-failure.test.ts`, `tests/e2e/play.spec.ts` -- failing acceptance tests first, own commit
+- [x] `src/runtime/runtime.ts`, `src/core/index.ts` -- `dispatch` returns `ApplyResult`; `Core.bulk`
+- [x] `src/app/play-controller.ts`, `src/app/customer-controller.ts` -- controller and the Cash figure
+- [x] `src/ui/*.tsx`, `src/ui/app.css` -- the play screen, the boundary, the halted state with Reload
+- [x] `src/app/main.ts`, `src/app/render-guard.ts` -- wiring, probe, Reload
+- [x] `package.json`, `package-lock.json` -- `@axe-core/playwright` exact pin
+- [x] `_bmad-output/implementation-artifacts/deferred-work.md` -- close or re-own each entry owned by this story
 
 **Acceptance Criteria (test that checks each):**
 - Share bar is a progressbar with `aria-valuenow`, a numeric label, colour never the only signal (UX-DR4; the bar is Story 10.1's, kept) -> `src/ui/shell.test.ts` ("shows the share bar as a progressbar with a numeric value and label") and, in a real browser, the axe scans in `tests/e2e/play.spec.ts`. The label is visible text beside the bar, so the figure never rests on the fill's colour.
@@ -103,4 +103,42 @@ context:
 
 ## Spec Change Log
 
+Recorded in the build's own review, 2026-12-27. The owner confirms each in the PR.
+
+1. **Click ignored (matrix).** The row says "the same feedback plays". The feedback element is the same and remounts with the same CSS animation on every press, but its text differs: a counted click shows `+£value` (fixed at the click, so a later change of the click's value does not rewrite it), an ignored one shows "Too fast: that click did not count." (WCAG 1.4.1: the difference is in words). Reason: showing `+£value` for a click that paid nothing would be false.
+2. **"Every figure ... goes through `ui/format`" (Always).** Cash, costs, levels, the counts in "Buy Bun Tray 10 for £X" and "Bought 10 Bun Tray" do. The rival event's counter percent, its multiplier ("x0.5"), the seconds left and the Food critic's multiplier are not `Big` values and are printed as plain numbers (`shownNumber`, whole seconds), as Story 10.1's share percentage is. Reason: `ui/format` has no form for them.
+3. **A selector that throws (matrix).** The row says an error boundary stops the game. A boundary alone does not catch it: `useGame` ran the selector in the store listener, outside Preact's render, where the store reports it as a listener error and the component stays stale. `useGame` now redraws the component when its selector throws there, so the throw happens inside Preact's render and the boundary catches it (`src/ui/useGame.ts`). Reason: the row's claim was unachievable by the boundary alone.
+4. **Code Map names.** `ClickButton.tsx` became `ClickArea.tsx` (it also holds the "Play messages" region) and `WinPanel.tsx` became `LocationStatus.tsx`; `ShareBar.tsx` needed no change. Corrected in place.
+5. **Bulk order Cash (Intent).** The announcement states the Cash as the income per second after the serve times the seconds, read from the state the serve left. The core pays from the income before the serve, so the two differ only if the serve itself unlocks an achievement that lifts income. Recommended: keep; an exact figure would need the core to report what it paid (a new outbox event).
+
 ## Review Triage Log
+
+**Build's own review (bmad-build step 4), 2026-12-27.** Layers that ran, as subagents on Sonnet at high effort: Blind Hunter, Edge Case Hunter, Verification Gap. The Acceptance Auditor does not run in `bmad-build`; the independent `bmad-code-review` pass (with the Auditor) is recorded here when it runs. Verdicts are mine; reviewers' severities were disregarded.
+
+| # | Layer | Finding | Verdict, disposition |
+|---|---|---|---|
+| 1 | Blind, Edge | the event note is seeded at construction, so a live region is mounted with text; a win present at build has no note | medium, patched: no note is seeded (events are never saved, so none runs at build); a pending win at load shows its Move on button, which names the next location, with no message (low, not patched) |
+| 2 | Blind, Edge | an identical message twice in a row is not announced again | medium, deferred: owner story 10.6, whose criterion is "an identical consecutive message is announced again" |
+| 3 | Blind, Edge | the counted-click feedback shows the current click value, not what that click paid | medium, patched: the text is fixed at the click (`feedback.text`) |
+| 4 | Blind, Edge, Verification Gap | the Bulk order Cash is reconstructed and no test compares it with the Cash paid | medium, patched in part: the e2e test compares the stated figure with the Cash that moved; the inexactness is Spec Change Log 5 (owner to confirm) |
+| 5 | Blind, Edge | counts in "Buy X 10 for" and "Bought 10 X" are raw integers | low, patched: through `ui/format` |
+| 6 | Blind | the always-present empty `section aria-label` regions add landmarks | low, deferred: owner story 10.6 (screen-reader pass) |
+| 7 | Blind | the Buy button is not linked to the "Not enough Cash yet" words | medium, patched: `aria-describedby`; tests for it and for never disabling a Buy button |
+| 8 | Blind | the spec does not match what was built (Code Map names, tasks, Change Log) | medium, patched: Code Map, tasks and Spec Change Log 1 to 5 |
+| 9 | Blind | changed existing tests are not listed | medium, patched: listed in the PR |
+| 10 | Blind | the Bulk order wording change is not in any story or PRD text | low, patched: no document quotes the old text (searched `_bmad-output` and `docs`); the architecture as-built note and this spec record it |
+| 11 | Blind, Verification Gap | the boundary, Reload, render guard and amount wiring have no test through `App` or the browser | medium, patched: `boundary.test.ts` ("the boundary in App"), `render-guard.test.ts` ("hands App the play props..."), e2e "with x10 chosen" and axe with Move on showing |
+| 12 | Blind, Edge | Move on moves focus even when refused | low, patched: only after `ok`; test |
+| 13 | Blind | tests hard-code location names and levels | low, dismissed: the e2e build runs the shipped config and the unit tests read it |
+| 14 | Edge | an event replaced by another in one publish announces only the new start | low, dismissed: the gap between events is at least half of `EVENT_INTERVAL`; only a debug skip can merge them |
+| 15 | Edge | `ShellBoundary` can tell the page twice | low, patched: once, with the first error; test |
+| 16 | Edge | the boundary draws nothing in the moment before the stopped alert | low, dismissed: the alert follows in the next task |
+| 17 | Edge | the customer is hidden on the load-failed screen | false: that screen has no game, so there is no customer controller |
+| 18 | Edge | Export save stays after a halt | owner to confirm (spec note 7) |
+| 19 | Edge | Buy label reads the amount at render, not in the selector | low, dismissed: a changed setting or an unlock redraws the whole page |
+| 20 | Edge | a click whose dispatch throws leaves its feedback | false: a throwing dispatch halted the runtime, and the page shows the stopped alert and no shell |
+| 21 | Edge | `dispatch` starts its result at `ok` | false: `guarded` runs the callback or halts and throws |
+| 22 | Edge | the feedback says "Too fast" for any uncounted click | low, patched: the text follows the result |
+| 23 | Edge | the Cash is read at a later publish than the serve | false: the subscriber that sees `customersServed` rise is the publish `dispatch` forces after the apply |
+| 24 | Verification Gap | the last-location win wording is never asserted | low, patched: `play-controller.test.ts` ("says the region is done...") |
+| 25 | Blind | no test for a selector that throws once and then succeeds | low, dismissed: the redraw is Preact's, and the throwing path is tested |

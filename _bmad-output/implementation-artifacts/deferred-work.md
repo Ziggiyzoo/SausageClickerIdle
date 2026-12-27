@@ -2059,3 +2059,22 @@ Recorded 2026-12-16, from the owner.
   summary: `ul { list-style: none }` in `src/ui/app.css` drops list semantics in Safari with VoiceOver (Equipment, Locations, Customer types). Add `role="list"` or confirm in the screen-reader pass. The selected tab's 6 px underline and the focus outline share one colour (`--accent` and `--focus`), and `<section aria-label="Tabs">` repeats the tablist's name; give the focus ring its own colour and drop the redundant landmark label.
   evidence: independent review, findings 24 and 26.
   owner: story 10.6
+
+## Deferred from: Story 10.2 (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-play-screen-share-bar-and-rival-events.md`
+  summary: The same message twice in a row (a second "You are clicking too fast", a second "Not enough Cash to buy Bun Tray", the same event starting twice) leaves a polite live region's text unchanged, so a screen reader stays silent the second time.
+  evidence: Blind Hunter and Edge Case Hunter, Story 10.2 build review; `src/app/play-controller.ts` notes; Story 10.6's criterion "an identical consecutive message is announced again".
+  owner: story 10.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-play-screen-share-bar-and-rival-events.md`
+  summary: The play screen's always-present, mostly empty `section aria-label` regions ("Rival event", "Food critic boost", "Play messages", "Location status") add landmarks to the screen-reader landmark list. Only "Location status" needs to be a region (it takes focus after Move on); the others could be plain divs with `aria-live`.
+  evidence: Blind Hunter, Story 10.2 build review; axe reports no violation. Decide in the screen-reader pass.
+  owner: story 10.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-play-screen-share-bar-and-rival-events.md`
+  summary: A Bulk order's announced Cash is the income per second after the serve times the seconds, not what the core paid from the income before the serve; they differ only if the serve itself unlocks an achievement that lifts income. An exact figure needs the core to report what it paid (for example a `customerServed` outbox event with the Cash).
+  evidence: Blind, Edge Case and Verification Gap reviews; `cashFor` in `src/app/main.ts`; Spec Change Log 5.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-2-play-screen-share-bar-and-rival-events.md`
+  summary: A game loaded with a location already won shows the Move on button but no message in the "Location status" live region (every live region starts empty). The button names the next location.
+  evidence: Edge Case Hunter, Story 10.2 build review (finding 1).
+  owner: story 10.5
