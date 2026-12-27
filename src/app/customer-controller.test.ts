@@ -22,7 +22,11 @@ const state = (customer: GameState['customer'], customersServed = 0, extra: Extr
 })
 const ENTRY = { name: 'Sausage Catch', game: { id: 'sausage-catch' } } as unknown as RegistryEntry
 
-const setup = (first: GameState['customer'] = null, focusRegion: () => void = () => {}) => {
+const setup = (
+  first: GameState['customer'] = null,
+  focusRegion: () => void = () => {},
+  holdsFocus: () => boolean = () => false,
+) => {
   let snapshot = state(first)
   const listeners = new Set<() => void>()
   const store = {
@@ -61,6 +65,7 @@ const setup = (first: GameState['customer'] = null, focusRegion: () => void = ()
     dispatch,
     redraw,
     focusRegion,
+    holdsFocus,
     rewards: {
       criticMultiplier: 2,
       criticSeconds: 30,
@@ -464,5 +469,74 @@ describe('dispose', () => {
     redraw.mockClear()
     move(critic)
     expect(redraw).not.toHaveBeenCalled()
+  })
+})
+
+// Story 10.6: live regions start empty, an identical message is a new message, the cooldown is text before Play is pressed, and
+// focus goes back when a control the player held leaves.
+describe('messages, the cooldown and focus (Story 10.6, AC 2 to 5)', () => {
+  it('says nothing for a customer already present at construction, until the screen has drawn and `start` is called (AC 3)', () => {
+    const { controller, redraw } = setup(critic)
+    expect(controller.props().announcement).toBe('')
+    controller.start()
+    expect(controller.props().announcement).toBe('A Food critic has arrived.')
+    expect(redraw).toHaveBeenCalled()
+  })
+
+  it('counts an identical arrival as a new message, so a second customer of the same type is announced again (AC 3)', () => {
+    const { controller, move } = setup()
+    move(critic)
+    const first = controller.props().announcementSeq
+    move(null)
+    move({ ...critic, arrivedAt: 20, leavesAt: 35 })
+    expect(controller.props().announcement).toBe('A Food critic has arrived.')
+    expect(controller.props().announcementSeq).toBeGreaterThan(first)
+  })
+
+  it('shows the cooldown as text the Play button is described by, and clears it when the game is ready (AC 5)', () => {
+    const { controller, move } = setup()
+    move(critic, false, { time: 100, minigameReadyAt: 130 })
+    expect(controller.props().cooldown).toBe('Sausage Catch is resting. Try again in 30 seconds.')
+    move(critic, false, { time: 129.5, minigameReadyAt: 130 })
+    expect(controller.props().cooldown).toBe('Sausage Catch is resting. Try again in 1 second.')
+    move(critic, false, { time: 130, minigameReadyAt: 130 })
+    expect(controller.props().cooldown).toBe('')
+  })
+
+  it('redraws when the wait changes by a second while a customer is there, and not otherwise', () => {
+    const { move, redrawn } = setup()
+    move(critic, false, { time: 100, minigameReadyAt: 130 })
+    const base = redrawn()
+    move(critic, false, { time: 100.4, minigameReadyAt: 130 })
+    expect(redrawn()).toBe(base)
+    move(critic, false, { time: 101.2, minigameReadyAt: 130 })
+    expect(redrawn()).toBe(base + 1)
+  })
+
+  it('puts focus back on the customer region when the customer leaves on its own while a control in it held focus (AC 4)', () => {
+    const focusRegion = vi.fn()
+    const { move, redraw } = setup(critic, focusRegion, () => true)
+    move(null)
+    expect(focusRegion).toHaveBeenCalledTimes(1)
+    expect(focusRegion.mock.invocationCallOrder[0]!).toBeGreaterThan(redraw.mock.invocationCallOrder.at(-1)! - 1)
+  })
+
+  it('leaves focus alone when the customer leaves and focus was somewhere else', () => {
+    const focusRegion = vi.fn()
+    const { move } = setup(critic, focusRegion, () => false)
+    move(null)
+    expect(focusRegion).not.toHaveBeenCalled()
+  })
+
+  it('says a refused Play again when the same refusal comes twice (AC 3)', () => {
+    const { controller, dispatch, move } = setup()
+    move(critic, false, { time: 100, minigameReadyAt: 130 })
+    controller.props().onPlay()
+    const first = controller.props().announcementSeq
+    const said = controller.props().announcement
+    controller.props().onPlay()
+    expect(dispatch).toHaveBeenCalledTimes(2)
+    expect(controller.props().announcement).toBe(said)
+    expect(controller.props().announcementSeq).toBeGreaterThan(first)
   })
 })

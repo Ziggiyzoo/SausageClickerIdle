@@ -34,6 +34,8 @@ const buttons = (trees: Tree[]) => all(trees).filter((e) => e.type === 'button')
 const props = (patch: Partial<CustomerProps> = {}): CustomerProps => ({
   customer: { type: 'food-critic', name: 'Food critic' },
   announcement: 'A Food critic has arrived.',
+  announcementSeq: 1,
+  cooldown: '',
   offer: 'Income x2 for 30 seconds.',
   bigOffer: 'Play Sausage Catch for up to income x4.2 for 60 seconds, by your score.',
   playing: false,
@@ -50,7 +52,7 @@ describe('the customer component (Story 9.1, AC 5)', () => {
   it('shows the customer as a native button, and a native button to dismiss it', () => {
     const tree = render(props())
     const named = buttons(tree).map((b) => text(b.children))
-    expect(named).toEqual(['Food critic', 'Dismiss Food critic'])
+    expect(named).toEqual(['Food critic', 'Take the free reward', 'Dismiss Food critic'])
     for (const b of buttons(tree)) expect(b.props.type).toBe('button')
     // Native buttons are keyboard operable: nothing takes them out of the tab order or fakes a role.
     for (const b of buttons(tree)) {
@@ -60,18 +62,18 @@ describe('the customer component (Story 9.1, AC 5)', () => {
     }
   })
 
-  it('announces through a polite live region that is present before any customer arrives', () => {
+  it('announces through a role="status" live region that is present before any customer arrives (Story 10.6, AC 3)', () => {
     const empty = render(props({ customer: null, announcement: '' }))
-    const live = all(empty).find((e) => e.props['aria-live'] === 'polite')
+    const live = all(empty).find((e) => e.props.role === 'status')
     expect(live).toBeDefined()
     expect(buttons(empty)).toEqual([])
-    const arrived = all(render(props())).find((e) => e.props['aria-live'] === 'polite')
+    const arrived = all(render(props())).find((e) => e.props.role === 'status')
     expect(text(arrived!.children)).toBe('A Food critic has arrived.')
   })
 
-  it('does not use role="status", which the debug panel owns, and is a named region', () => {
+  it('has no aria-live attribute, because role="status" carries it, and is a named region', () => {
     const tree = render(props())
-    expect(all(tree).some((e) => e.props.role === 'status')).toBe(false)
+    expect(all(tree).some((e) => e.props['aria-live'] !== undefined)).toBe(false)
     expect(all(tree).some((e) => e.type === 'section' && e.props['aria-label'] === 'Customer')).toBe(true)
   })
 
@@ -94,13 +96,14 @@ describe('the customer component (Story 9.1, AC 5)', () => {
 
   it('dismisses from its own button', () => {
     const onDismiss = vi.fn()
-    ;(buttons(render(props({ onDismiss })))[1]!.props.onClick as () => void)()
+    const dismiss = buttons(render(props({ onDismiss }))).find((b) => text(b.children).startsWith('Dismiss'))!
+    ;(dismiss.props.onClick as () => void)()
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
 
   it('names the Bulk order too', () => {
     const tree = render(props({ customer: { type: 'bulk-order', name: 'Bulk order' } }))
-    expect(buttons(tree).map((b) => text(b.children))).toEqual(['Bulk order', 'Dismiss Bulk order'])
+    expect(buttons(tree).map((b) => text(b.children))).toEqual(['Bulk order', 'Take the free reward', 'Dismiss Bulk order'])
   })
 
   it('is part of the App when the shell supplies it', () => {
@@ -108,9 +111,11 @@ describe('the customer component (Story 9.1, AC 5)', () => {
     expect(all(expand(h(App, { reducedMotion: false }))).some((e) => e.props['aria-label'] === 'Customer')).toBe(false)
   })
 
-  it('shows the offer and a native Take button only while the offer line is open (Story 9.2)', () => {
+  it('shows the free offer and Take at once, and the bigger offer and Play only while the customer button is open (Stories 9.2, 10.6)', () => {
     const closed = render(props({ open: false }))
-    expect(buttons(closed).map((b) => text(b.children))).toEqual(['Food critic', 'Dismiss Food critic'])
+    expect(buttons(closed).map((b) => text(b.children))).toEqual(['Food critic', 'Take the free reward', 'Dismiss Food critic'])
+    const free = all(closed).find((e) => e.props.id === 'customer-offer')!
+    expect(text(free.children)).toBe('Food critic is waiting. Income x2 for 30 seconds.')
     const open = render(props({ open: true }))
     expect(buttons(open).map((b) => text(b.children))).toEqual([
       'Food critic',
@@ -118,10 +123,8 @@ describe('the customer component (Story 9.1, AC 5)', () => {
       'Play Sausage Catch for a bigger reward',
       'Dismiss Food critic',
     ])
-    const offer = all(open).find((e) => e.props.id === 'customer-offer')!
-    expect(text(offer.children)).toBe(
-      'Food critic is waiting. Income x2 for 30 seconds. Play Sausage Catch for up to income x4.2 for 60 seconds, by your score.',
-    )
+    const offer = all(open).find((e) => e.props.id === 'customer-big-offer')!
+    expect(text(offer.children)).toBe('Play Sausage Catch for up to income x4.2 for 60 seconds, by your score.')
     expect(text(open)).not.toContain('not ready yet')
   })
 
@@ -156,5 +159,34 @@ describe('the bigger-reward choice (Story 9.5)', () => {
     const tree = render(props({ open: true, playing: true }))
     expect(buttons(tree)).toEqual([])
     expect(text(tree)).toContain('The Food critic is waiting while you play Sausage Catch')
+  })
+})
+
+describe('Take and the cooldown (Story 10.6, AC 2 and 5)', () => {
+  it('puts Take immediately after the customer button, before Dismiss, with the offer closed (AC 2)', () => {
+    const names = buttons(render(props({ open: false }))).map((b) => text(b.children))
+    expect(names.indexOf('Take the free reward')).toBe(names.indexOf('Food critic') + 1)
+    expect(names.indexOf('Dismiss Food critic')).toBeGreaterThan(names.indexOf('Take the free reward'))
+  })
+
+  it('describes Take by the free offer, so its name need not be the whole story', () => {
+    const take = buttons(render(props())).find((b) => text(b.children) === 'Take the free reward')!
+    expect(take.props['aria-describedby']).toBe('customer-offer')
+  })
+
+  it('describes Play by the wait, shown as text, while the game is resting (AC 5)', () => {
+    const wait = 'Sausage Catch is resting. Try again in 12 seconds.'
+    const tree = render(props({ open: true, cooldown: wait }))
+    const play = buttons(tree).find((b) => text(b.children) === 'Play Sausage Catch for a bigger reward')!
+    const id = play.props['aria-describedby'] as string
+    expect(id).toBeDefined()
+    expect(text(all(tree).find((e) => e.props.id === id.split(' ').at(-1))!.children)).toBe(wait)
+  })
+
+  it('has no description and no wait text when the game is ready', () => {
+    const tree = render(props({ open: true, cooldown: '' }))
+    const play = buttons(tree).find((b) => text(b.children) === 'Play Sausage Catch for a bigger reward')!
+    expect(String(play.props['aria-describedby'] ?? '')).not.toMatch(/cooldown/)
+    expect(text(tree)).not.toMatch(/resting/)
   })
 })

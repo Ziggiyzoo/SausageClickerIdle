@@ -1,0 +1,183 @@
+import { test, expect } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { fromNumber } from '../../src/core/big/index.ts'
+import { createCore } from '../../src/core/index.ts'
+import type { GameState } from '../../src/core/index.ts'
+import { config } from '../../src/data/index.ts'
+
+// Story 10.6, AC 7 (WCAG 1.4.4, 1.4.10, 1.4.12): every Phase 1 screen at 320 CSS px, with the 1.4.12 text-spacing overrides and
+// with text at 200%. Nothing scrolls sideways, no text is clipped by a box that cannot grow, and no two controls overlap. The
+// Burnt label of Sausage Catch is on the list. The checks run in the page, so a layout is judged as drawn.
+type Probe = { time: number; nextCustomerAt: number | null }
+const POLL = { timeout: 15_000 }
+const probe = (page: Page) =>
+  page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
+const core = createCore(config)
+const NOW = Date.UTC(2026, 11, 27, 12, 0, 0)
+const region = config.regions[0]!
+const last = region.locations.length - 1
+const fete = config.achievements.find((a) => a.condition.kind === 'endOfSlice')!
+const record = (location: number) => ({
+  region: 0,
+  location,
+  peakShare: 0.9,
+  secondsHeld: 60,
+  dominance: 0.5,
+  startDividendPct: 0.04,
+  dominanceBonus: 0.1,
+})
+const populated: Partial<GameState> = {
+  location: 2,
+  owned: { [region.itemIds[0]!]: 20 },
+  conquered: [record(0), record(1)],
+  cash: fromNumber(1e9),
+  shares: fromNumber(500),
+  sharesEarned: fromNumber(500),
+  achievements: ['hot-off-the-grill'],
+}
+const finished: Partial<GameState> = {
+  location: last,
+  win: { heldSince: 0, peakShare: 0.97 },
+  endOfSlice: true,
+  conquered: region.locations.map((_, i) => record(i)),
+  achievements: [fete.id],
+  owned: { [region.itemIds[0]!]: 50 },
+}
+const saveOf = (patch: Partial<GameState>, seconds = 0) =>
+  core.save.encode(
+    { ...core.initialState(1), ...patch },
+    { gameVersion: '0.0.0', savedAt: NOW - seconds * 1000, highWater: NOW - seconds * 1000 },
+  )
+const seed = (page: Page, entries: Record<string, string>) =>
+  page.addInitScript((items: Record<string, string>) => {
+    if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
+    sessionStorage.setItem('sc-e2e-seeded', '1')
+    for (const [key, value] of Object.entries(items)) localStorage.setItem(key, value)
+  }, entries)
+
+type Mode = 'narrow' | 'spacing' | 'zoom'
+const MODES: readonly Mode[] = ['narrow', 'spacing', 'zoom']
+// WCAG 1.4.12: line height 1.5, paragraph spacing 2, letter spacing 0.12 and word spacing 0.16, all times the font size.
+const SPACING = '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important } p { margin-bottom: 2em !important }'
+const ZOOM = 'html { font-size: 200% !important }'
+const apply = async (page: Page, mode: Mode) => {
+  await page.setViewportSize({ width: 320, height: 640 })
+  if (mode === 'spacing') await page.addStyleTag({ content: SPACING })
+  if (mode === 'zoom') await page.addStyleTag({ content: ZOOM })
+}
+
+type Problem = { kind: 'scroll' | 'clip' | 'overlap'; what: string }
+// Judged in the page: sideways scroll, text a box that cannot grow has cut off, and two controls drawn on each other.
+const problems = (page: Page): Promise<Problem[]> =>
+  page.evaluate(() => {
+    const out: { kind: 'scroll' | 'clip' | 'overlap'; what: string }[] = []
+    const name = (el: Element) => `${el.tagName.toLowerCase()}${el.getAttribute('aria-label') ? `[${el.getAttribute('aria-label')}]` : ''} "${(el.textContent ?? '').trim().slice(0, 30)}"`
+    const root = document.documentElement
+    if (root.scrollWidth > window.innerWidth) out.push({ kind: 'scroll', what: `page ${root.scrollWidth} > ${window.innerWidth}` })
+    const visible = (el: Element) => {
+      const r = el.getBoundingClientRect()
+      const style = getComputedStyle(el)
+      return r.width > 0 && r.height > 0 && style.visibility !== 'hidden' && style.display !== 'none'
+    }
+    for (const el of document.querySelectorAll('body *')) {
+      if (!visible(el) || el.closest('[data-sc-debug-panel], [data-sc-minigame-check]')) continue
+      const style = getComputedStyle(el)
+      const cuts = ['hidden', 'clip'].includes(style.overflowX) || ['hidden', 'clip'].includes(style.overflowY)
+      if (cuts && (el.textContent ?? '').trim() !== '' && el.tagName !== 'OPTION') {
+        if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
+          out.push({ kind: 'clip', what: `${name(el)} ${el.scrollWidth}x${el.scrollHeight} in ${el.clientWidth}x${el.clientHeight}` })
+      }
+    }
+    const controls = [...document.querySelectorAll('button, input, select, textarea, a[href], [role="tab"]')].filter(
+      (el) => visible(el) && !el.closest('[data-sc-debug-panel], [data-sc-minigame-check], [aria-hidden="true"]'),
+    )
+    for (let i = 0; i < controls.length; i++)
+      for (let j = i + 1; j < controls.length; j++) {
+        const a = controls[i]!.getBoundingClientRect()
+        const b = controls[j]!.getBoundingClientRect()
+        const w = Math.min(a.right, b.right) - Math.max(a.left, b.left)
+        const h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)
+        if (w > 2 && h > 2) out.push({ kind: 'overlap', what: `${name(controls[i]!)} over ${name(controls[j]!)}` })
+      }
+    return out
+  })
+
+const expectFits = async (page: Page, mode: Mode, label: string) => {
+  expect(await problems(page), `${label} (${mode})`).toEqual([])
+}
+const grillMaster = (page: Page) => page.getByRole('button', { name: 'Click Grill Master' })
+const open = async (page: Page, entries: Record<string, string>) => {
+  await page.clock.setFixedTime(new Date(NOW))
+  await seed(page, entries)
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Sausage Clicker Idle' })).toBeVisible()
+}
+
+for (const mode of MODES) {
+  test.describe(`at ${mode === 'narrow' ? '320 px' : mode === 'spacing' ? '320 px with the 1.4.12 text-spacing overrides' : '320 px with text at 200%'}`, () => {
+    for (const tab of ['Map', 'Upgrades', 'Shares', 'Achievements', 'Settings']) {
+      test(`the ${tab} tab fits`, async ({ page }) => {
+        await open(page, { 'sc:save:current': saveOf(populated), 'sc:settings': JSON.stringify({ version: 2, numberFormat: 'named', buyAmount: 10, reducedMotion: false, sound: true, timing: 'standard', keyboardShortcuts: true }) })
+        await expect(grillMaster(page)).toBeVisible()
+        await apply(page, mode)
+        await page.getByRole('tab', { name: tab, exact: true }).click()
+        await expectFits(page, mode, `${tab} tab`)
+      })
+    }
+
+    test('the play screen with a customer fits, offer open', async ({ page }) => {
+      await page.goto('/')
+      await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
+      await expect.poll(async () => (await probe(page)).nextCustomerAt, POLL).not.toBeNull()
+      const { time, nextCustomerAt } = await probe(page)
+      await page.getByLabel('Seconds').fill(String(Math.ceil(nextCustomerAt! - time) + 1))
+      await page.getByRole('button', { name: 'Skip', exact: true }).click()
+      const customer = page.getByRole('region', { name: 'Customer' })
+      await expect(customer.getByRole('button').first()).toHaveText(/^(Food critic|Bulk order)$/, POLL)
+      await customer.getByRole('button').first().click()
+      await apply(page, mode)
+      await expectFits(page, mode, 'customer')
+    })
+
+    test('the mini-game host and Sausage Catch fit, with the Burnt label', async ({ page }) => {
+      await page.goto('/')
+      await expect(page.getByRole('region', { name: 'Mini-game host check' })).toBeVisible(POLL)
+      await apply(page, mode)
+      await page.getByRole('button', { name: 'Open Sausage Catch (rewards on)' }).click()
+      await expect(page.getByRole('region', { name: 'Mini-game', exact: true })).toBeVisible()
+      // Long enough for a burnt sausage to fall into view in the field.
+      await expect(page.locator('[data-kind="burnt"]').first()).toBeVisible({ timeout: 12_000 })
+      await expectFits(page, mode, 'Sausage Catch')
+    })
+
+    test('the welcome-back dialog fits', async ({ page }) => {
+      await open(page, { 'sc:save:current': saveOf({ ...populated, owned: { [region.itemIds[0]!]: 10 } }, 3600) })
+      await expect(page.getByRole('dialog', { name: 'Welcome back' })).toBeVisible()
+      await apply(page, mode)
+      await expectFits(page, mode, 'welcome back')
+    })
+
+    test('the end-of-slice dialog fits', async ({ page }) => {
+      await open(page, { 'sc:save:current': saveOf(finished) })
+      await expect(page.getByRole('dialog', { name: 'Phase 1 ends here' })).toBeVisible()
+      await apply(page, mode)
+      await expectFits(page, mode, 'end of slice')
+    })
+
+    test('the load-failed screen fits, asking and confirming', async ({ page }) => {
+      await open(page, { 'sc:save:current': 'not a save' })
+      await expect(page.getByRole('heading', { name: 'Your saved game could not be loaded' })).toBeVisible()
+      await apply(page, mode)
+      await expectFits(page, mode, 'load failed')
+      await page.getByRole('button', { name: /new game/i }).click()
+      await expectFits(page, mode, 'load failed, confirming')
+    })
+
+    test('the restored notice fits', async ({ page }) => {
+      await open(page, { 'sc:save:current': '{"format": "sausage-clicker-sa', 'sc:save:backup:1': saveOf(populated) })
+      await expect(page.getByRole('region', { name: 'Restored from backup' })).toBeVisible()
+      await apply(page, mode)
+      await expectFits(page, mode, 'restored notice')
+    })
+  })
+}

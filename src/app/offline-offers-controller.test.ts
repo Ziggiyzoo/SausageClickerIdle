@@ -725,3 +725,61 @@ describe('the play catch branch (spec-9-6, Story 10.5)', () => {
     expect(controller.props().announcement).toBe('Sausage Catch could not open. Nothing was paid.')
   })
 })
+
+// Story 10.6: regions start empty, an identical message is a new message, the cooldown is text before Play is pressed.
+describe('messages and the cooldown (Story 10.6, AC 3 and 5)', () => {
+  it('says nothing for an offer already pending at construction until `start` is called (AC 3)', () => {
+    const { controller, redraw } = setup()
+    expect(controller.props().announcement).toBe('')
+    controller.start()
+    expect(controller.props().announcement).toBe(FRESH.replace('9000', '5000').replace('7200', '4000'))
+    expect(redraw).toHaveBeenCalled()
+  })
+
+  it('says nothing at start when there is no pending offer', () => {
+    const { controller } = setup({ welcomeBack: null })
+    controller.start()
+    expect(controller.props().announcement).toBe('')
+  })
+
+  it('counts an identical refusal as a new message (AC 3)', () => {
+    const { controller, set } = setup({ welcomeBack: null, time: 100, minigameReadyAt: 130 })
+    controller.props().beforeYouGo.onPlay()
+    const first = controller.props().announcementSeq
+    const said = controller.props().announcement
+    expect(said).toMatch(/resting/)
+    set({ time: 100 })
+    controller.props().beforeYouGo.onPlay()
+    expect(controller.props().announcement).toBe(said)
+    expect(controller.props().announcementSeq).toBeGreaterThan(first)
+  })
+
+  it('shows the wait as text on every offer a Play button is drawn for, and nothing when the game is ready (AC 5)', () => {
+    const { controller, set } = setup({ welcomeBack: offer(), time: 100, minigameReadyAt: 130 })
+    const wait = 'Sausage Catch is resting. Try again in 30 seconds.'
+    const props = controller.props()
+    expect(props.welcomeBack!.cooldown).toBe(wait)
+    expect(props.beforeYouGo.cooldown).toBe(wait)
+    expect(props.dialog!.offer.cooldown).toBe(wait)
+    expect(props.dialog!.boost.cooldown).toBe(wait)
+    set({ time: 130 })
+    expect(controller.props().welcomeBack!.cooldown).toBe('')
+    expect(controller.props().dialog!.boost.cooldown).toBe('')
+  })
+
+  it('redraws when the wait changes by a second, and not for an unrelated tick', () => {
+    const { set, redraw } = setup({ welcomeBack: offer(), time: 100, minigameReadyAt: 130 })
+    const base = redraw.mock.calls.length
+    set({ time: 100.3 })
+    expect(redraw.mock.calls.length).toBe(base)
+    set({ time: 101.1 })
+    expect(redraw.mock.calls.length).toBe(base + 1)
+  })
+
+  it('sends the offer played from the dialog back to the dialog, and a refusal that removes the button too (AC 4)', () => {
+    const { controller, focusRegion, set } = setup({ welcomeBack: offer(), time: 100, minigameReadyAt: 130 })
+    controller.props().dialog!.boost.onPlay()
+    set({ time: 100 })
+    expect(focusRegion).toHaveBeenCalledWith('beforeYouGo', 'dialog')
+  })
+})
