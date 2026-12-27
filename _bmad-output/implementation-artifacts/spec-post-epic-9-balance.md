@@ -2,7 +2,7 @@
 title: 'Post-Epic-9 region-1 balance fix'
 type: 'bugfix'
 created: '2026-12-26'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '7434afd3fa2a47733cb6fc703953d31186ef8aff'
 route: 'dispatch'
 review_loop_iteration: 0
@@ -53,23 +53,34 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] `src/sim/targets.test.ts` -- add red tests for the label, the per-target tolerance and the regression measures
-- [ ] `src/sim/region-1-balance.test.ts` -- new: nominal bounds over seeds 1 to 20 for `idle`, `active` and `baseline`; D33; `activeHeld` move-on on seeds 1 to 5
-- [ ] `src/sim/nightly-bands.test.ts` -- new: bands equal the seeds 1 to 5 range widened by 25%; the shipped runs sit inside them; a moved value fails
-- [ ] `src/sim/targets.ts`, `src/data/targets/phase1.ts`, `src/sim/report.ts` -- build the label, the tolerance override and the two regression measures
-- [ ] `src/data/balance.ts` -- retune (numbers in Implementation Notes)
-- [ ] `src/sim/run.test.ts` -- remove the per-seed events-cost test (moved)
-- [ ] golden report, documents, `deferred-work.md`, `sprint-status.yaml` -- as the Code Map says
+- [x] `src/sim/targets.test.ts` -- add red tests for the label, the per-target tolerance and the regression measures
+- [x] `src/sim/region-1-idle.test.ts`, `region-1-active.test.ts`, `region-1-baseline.test.ts`, `region-1-events-cost.test.ts`, `region-1.testing.ts` -- new: nominal bounds over seeds 1 to 20 for `idle`, `active` and `baseline`; D33; `activeHeld` move-on on seeds 1 to 5 (separate files so they run in parallel)
+- [x] `src/sim/nightly-bands.test.ts` -- new: bands equal the seeds 1 to 5 range widened by 25%; the shipped runs sit inside them; a moved value fails
+- [x] `src/sim/targets.ts`, `src/data/targets/phase1.ts`, `src/sim/report.ts` -- build the label, the tolerance override and the two regression measures
+- [x] `src/data/balance.ts` -- retune (numbers in Implementation Notes)
+- [x] `src/sim/run.test.ts` -- remove the per-seed events-cost test (moved)
+- [x] golden report, documents, `deferred-work.md`, `sprint-status.yaml` -- as the Code Map says
 
 **Acceptance Criteria:**
-- Given seeds 1 to 20, when `idle`, `active` and `baseline` run, then every timing target (`first-location-win`, `first-region-complete`, `stall-ratio`, `dividend-band`, `location-attainable`) is inside its nominal bound and none reports `pass (tolerance)` (`region-1-balance.test.ts`: "nominal bounds").
-- Given seeds 1 to 20, when `active` runs with and without events, then the cost averages 0.5 to 1.5% and no seed exceeds 4% (D33; `region-1-balance.test.ts`: "events cost").
-- Given `activeHeld` on seeds 1 to 5, then `move-on-delay` passes (`region-1-balance.test.ts`: "move-on").
+- Given seeds 1 to 20, when `idle`, `active` and `baseline` run, then every timing target (`first-location-win`, `first-region-complete`, `stall-ratio`, `dividend-band`, `location-attainable`) is inside its nominal bound and none reports `pass (tolerance)` (`region-1-idle.test.ts`, `region-1-active.test.ts`, `region-1-baseline.test.ts`).
+- Given seeds 1 to 20, when `active` runs with and without events, then the cost averages 0.5 to 1.5% and no seed exceeds 4% (D33; `region-1-events-cost.test.ts`).
+- Given `activeHeld` on seeds 1 to 5, then `move-on-delay` passes (`region-1-active.test.ts`: "activeHeld keeps the move-on delay").
 - Given a value between the nominal and the effective bound, then the status is `pass (tolerance)` and the verdict stays `pass` (`targets.test.ts`; `report.test.ts` for the Markdown).
 - Given `mixed` and `longAbsence` on seeds 1 to 5, then each target is inside its band and a value outside it fails the run, so `sim:nightly` exits 1 (`nightly-bands.test.ts`).
 - Given the golden report regenerated, then the Review guide lists what moved, and `SCHEMA_VERSION` is 4 (`save-fixtures.test.ts`, unchanged).
 
 ## Implementation Notes
+
+Owner to confirm (all numbers from `npm run sim` over seeds 1 to 20, before on `origin/main` `7434afd`):
+
+- **Constants.** `CUSTOMER_BULK_BIG_SECONDS` 900 to 300 (the proposal's start), `CUSTOMER_CRITIC_BIG_MULTIPLIER` 5 to 3.5, `RIVAL_REGION_BASE` 50 to 45 (authorised). The two reward constants are the feature's own (D34). Bulk 300 and base 45 alone leave `active` under 3,600 s (3,578 to 3,738 s); the critic's x3.5 lifts it (3,652 to 3,851 s). Other candidates meeting every criterion (events cost mean, worst, `active` region minimum, `idle` first-win maximum): Bulk 250 and base 45 (0.86%, 2.86%, 3,622 s, 1,787 s); Bulk 300, critic x4, base 45 (1.01%, 3.04%, 3,627 s, 1,787 s); Bulk 300, critic x4, `CUSTOMER_CRITIC_BIG_SECONDS` 45, base 45 (1.15%, 2.96%, 3,668 s, 1,787 s). Also passing: Bulk 300, critic x3, base 45 (1.11%, 3.36%, 3,678 s, 1,787 s). The shipped choice keeps the Bulk at 5x the free reward, gives a 52 s `active` margin and an events-cost mean of 0.98%, mid-band; every candidate keeps `idle`'s first win within 13 s of 1,800 s, because that margin comes from `RIVAL_REGION_BASE` alone (46 gives 1,812 s, 44 gives 1,776 s but puts `active` at 3,563 s).
+- **After versus before.** `active` and `baseline` region 1 3,652 to 3,851 s (3,272 to 3,581 s); first win 368 to 406 s (344 to 407 s); `idle` first win 1,711 to 1,787 s (1,824 to 1,892 s), region 1 8,963 to 9,127 s (9,459 to 9,618 s), `location-attainable` worst 3,001 s; events cost mean 0.98% (1.27%), worst 3.37% (6.80%, one seed over 4%); stall ratio worst 1.95 on `active` and 2.53 on `activeHeld`; dividend band 0.117 to 0.123. `activeHeld` region 1 3,719 to 4,846 s (3,473 to 4,537 s), `move-on-delay` 0.99 to 1.31 (0.98 to 1.30). No `pass (tolerance)` on any profile.
+- **Nightly (P5).** Bands are on the game clock (`regionComplete.playSeconds`), not the wall clock, which is the absences (60,000 s for `mixed`, about 262,000 s for `longAbsence`) and would hide a 25% move in play. The proposal says "region-1 completion time"; the deferred-work entry quotes game seconds. Owner to confirm. Bands round outwards to three figures; `tolerance: 0` on those targets, so the 10% does not widen them again.
+- **`REPORT_VERSION` 9 to 10.** A target's `status` gains `pass (tolerance)`. `compare` refuses to mix versions, so comparing the golden report with a v9 file fails; the PR's golden compare is by script.
+- **Changed existing tests** (before to after): `run.test.ts` per-seed events-cost test (0.5 to 1.5% on each of seeds 1 to 5) moves to `region-1-events-cost.test.ts` (mean over 1 to 20, none above 4%); `run.test.ts` dominance test: `secondsHeld` of `active` was `toBeCloseTo(0, 6)` on seed 1, now between 0 and `EVENT_SLICE_SECONDS` (0.25 s; seed 1 now holds 0.047 s on one location, and on `main` seed 5 already held 0.073 s); `before-you-go-claim.test.ts` pinned no end-of-run claim on seeds 1 to 5, now holds each outcome to the cooldown (claims on 1, 3, 4, 5); `big-customers.test.ts` shipped values (5, 60, 900 to 3.5, 60, 300) and the `mixed` free-reward test (seed 1 alone to seeds 1 to 5, each seed's cooldown rule kept, frees summed: seed 1 serves none free in 1,900 s now); `targets.test.ts` edge cases now expect `pass (tolerance)` where the value sits between nominal and effective; `scenario.test.ts` mini-config accepts either pass label (it is pinned near the bounds by design); version 9 to 10 in `report.test.ts`, `cli.test.ts`, `compare.test.ts`; `offline-profiles.test.ts` target list gains the two bands.
+- **SCHEMA_VERSION stays 4.** No saved field, cap or `maxLevel` changes; the three constants are config, not payload, and the payload's reward values are computed at claim time. `v4.json` untouched.
+- **Test time.** `make lint unit` went from 123 s (`main`) to about 150 s; the new files are `region-1-events-cost` (about 40 s) and three of about 15 s each, in parallel workers, plus `nightly-bands` 13 s. Over the 120 s soft budget (it already was by 3 s): the ten slowest files are listed in the PR.
+- **Not done / follow-ups.** The 20-seed check runs in `make unit`; the per-PR harness stays on seeds 1 to 5 (CI args unchanged). `mixed` completing region 1 at exactly the second return (2,400 s on all five seeds) is a harness quantisation; Story 10.9's playthrough decides whether `mixed` before `active` is good design.
 
 ## Spec Change Log
 
