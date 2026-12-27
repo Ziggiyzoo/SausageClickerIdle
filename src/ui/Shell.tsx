@@ -4,6 +4,7 @@ import { BoostPanel } from './BoostPanel.tsx'
 import { ClickArea } from './ClickArea.tsx'
 import { Customer } from './Customer.tsx'
 import type { CustomerProps } from './Customer.tsx'
+import { EndOfSlice } from './EndOfSlice.tsx'
 import { EventPanel } from './EventPanel.tsx'
 import { ItemList } from './ItemList.tsx'
 import { LocationStatus } from './LocationStatus.tsx'
@@ -17,6 +18,7 @@ import { handlePlayKey } from './input/index.ts'
 import { Stage } from './Stage.tsx'
 import { TabBar } from './TabBar.tsx'
 import { UpgradesTab } from './UpgradesTab.tsx'
+import { WelcomeBack } from './WelcomeBack.tsx'
 import { useGameView } from './useGame.ts'
 
 export type ShellProps = {
@@ -35,8 +37,12 @@ export function Shell({ play, customer, offlineOffers, settingsTab }: ShellProps
     settings: settingsTab ?? null,
   }
   const { keyboardShortcuts: shortcuts } = useGameView()
+  const welcomeBack = offlineOffers?.dialog ?? null
   return (
     <div class="play-screen">
+      {/* Before the play area and outside it: Tab goes from a dialog into the game, and no digit or B acts behind one. */}
+      {welcomeBack === null ? null : <WelcomeBack dialog={welcomeBack} />}
+      <EndOfSlice play={play} />
       <div class="play-area" onKeyDown={(event) => handlePlayKey(event, shortcuts(), play)}>
         <ShareBar />
         <PlayStatus />

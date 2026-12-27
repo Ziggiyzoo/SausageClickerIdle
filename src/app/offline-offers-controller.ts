@@ -4,6 +4,7 @@ import type { Action, GameState, OfflineRoute } from '../core/index.ts'
 import type { RegistryEntry } from '../minigames/registry.ts'
 import type { Store } from '../runtime/store.ts'
 import type { OfflineOffer, OfflineOffersProps } from '../ui/OfflineOffers.tsx'
+import type { WelcomeBackDialogProps } from '../ui/WelcomeBack.tsx'
 import type { MiniGameController } from './minigame-controller.ts'
 
 export type OfflineOffersControllerDeps = {
@@ -12,7 +13,10 @@ export type OfflineOffersControllerDeps = {
   readonly redraw: () => void
   // The game closing takes its button with it, so focus goes to the region of the offer that was played (WCAG 2.4.3): the
   // welcome-back offer sits in the offers region, the before-you-go one in the Upgrades tab (Story 10.3).
-  readonly focusRegion: (route: OfflineRoute) => void
+  // `from` is 'dialog' when the offer was played from the welcome-back dialog, which then takes focus back (Story 10.5).
+  readonly focusRegion: (route: OfflineRoute, from?: 'dialog') => void
+  // Closing the welcome-back dialog removes the button that held focus, so focus goes to Click Grill Master (WCAG 2.4.3).
+  readonly focusPlay: () => void
   // The numbers the offer lines quote, from the balance config, so a line says what the core will pay.
   readonly balance: {
     readonly OFFLINE_CAP_HOURS: number
@@ -53,6 +57,7 @@ export const createOfflineOffersController = ({
   dispatch,
   redraw,
   focusRegion,
+  focusPlay,
   balance,
   topFraction,
   miniGame,
@@ -183,7 +188,7 @@ export const createOfflineOffersController = ({
     redraw()
   }
 
-  const play = (route: OfflineRoute) => () => {
+  const play = (route: OfflineRoute, from?: 'dialog') => () => {
     // The buttons are not drawn while a game is open; this is a press that raced the draw. Asking would answer `inSession`
     // and the host would open on the session that is already there.
     if (sessionOf(store.getSnapshot().state) !== null) {
@@ -206,12 +211,15 @@ export const createOfflineOffersController = ({
         seed: session.seed,
         rewards: 'claim',
         // The offers are not drawn while the game is open, so focus goes to the region of the offer that was played (WCAG 2.4.3).
-        returnFocus: () => focusRegion(route),
+        returnFocus: () => (from === undefined ? focusRegion(route) : focusRegion(route, from)),
         onClaim: (claimed) => claim(route, claimed),
       })
     } catch (error) {
       // The core holds a session no host will end (another session is open, or the seed was refused), and with no buttons
       // drawn the offers would be stuck.
+      // Ending it here is not "the offer was taken away": `held` is cleared first, so the listener does not close a game
+      // this controller never opened (a debug test game holds the host when open throws).
+      held = null
       if (sessionOf(store.getSnapshot().state) !== null) dispatch({ type: 'endOfflineGame' })
       held = sessionOf(store.getSnapshot().state)
       announcement = `Sausage Catch could not open. ${NOT_PAID}`
@@ -246,8 +254,8 @@ export const createOfflineOffersController = ({
     }
   }
 
-  const boost = (state: GameState): OfflineOffer => {
-    const base = { label: 'Play Sausage Catch for a before-you-go boost', onPlay: play('beforeYouGo') }
+  const boost = (state: GameState, from?: 'dialog'): OfflineOffer => {
+    const base = { label: 'Play Sausage Catch for a before-you-go boost', onPlay: play('beforeYouGo', from) }
     if (state.beforeYouGo !== null)
       return {
         ...base,
@@ -257,10 +265,87 @@ export const createOfflineOffersController = ({
     const plain = `${shown(balance.OFFLINE_RATE * 100)}% for ${plural(Number(shown(balance.OFFLINE_CAP_HOURS)), 'hour')}`
     return {
       ...base,
-      text: `Before you go: play Sausage Catch to lift what you earn while you are away, by your score. At best you earn ${boostLine(topFraction)}, instead of ${plain}.`,
+      text: `Before you go: play Sausage Catch to lift what you earn while you are away, by your score. At best you earn ${boostLine(topFraction)}, instead of ${plain}. It counts for your next absence only.`,
       canPlay: true,
     }
   }
+
+  const RESTING = 'If Sausage Catch is still resting, a press is refused and says how long to wait.'
+  const resting = (state: GameState, offer: OfflineOffer): OfflineOffer =>
+    offer.canPlay && state.minigameReadyAt > state.time ? { ...offer, text: `${offer.text} ${RESTING}` } : offer
+
+  const summaryLines = (summary: NonNullable<GameState['welcomeBack']>['summary']): readonly string[] => {
+    const { awaySeconds, creditedSeconds, capped, cashEarned, sharesEarned, shareBefore, shareAfter } = summary
+    const lines = [
+      `You were away ${duration(awaySeconds)}.`,
+      `Time credited: ${duration(creditedSeconds)}.`,
+      capped
+        ? `The offline cap was hit, so only the first ${duration(creditedSeconds)} counted.`
+        : 'The offline cap was not hit.',
+      `Cash earned: ${formatCash(cashEarned)}.`,
+      `Shares earned: ${formatCash(sharesEarned)}.`,
+    ]
+    if (gt(summary.boostCashEarned, ZERO) || gt(summary.boostSharesEarned, ZERO))
+      lines.push(
+        `Your before-you-go boost added ${formatCash(summary.boostCashEarned)} Cash and ${formatCash(summary.boostSharesEarned)} Shares.`,
+      )
+    // The record's `shareBefore` is measured without a running rival event, so it can differ from what the player last saw. The
+    // gap is taken from the figures as printed, so the sentence cannot say "was 50% and is still 49.99%".
+    const before = shown(shareBefore * 100)
+    const after = shown(shareAfter * 100)
+    const gap = shown(Number(before) - Number(after))
+    lines.push(
+      `Your market share was ${before}% when you left and ` +
+        (Number(gap) <= 0
+          ? `is still ${after}%, so the rival did not pull ahead.`
+          : `is ${after}% now, so the rival pulled ahead by ${gap} ${gap === '1' ? 'point' : 'points'}.`) +
+        ' A rival event that was running is not counted in either figure.',
+    )
+    return lines
+  }
+
+  const dialogOffer = (state: GameState): OfflineOffer => {
+    const record = state.welcomeBack!
+    const { cashEarned } = record.summary
+    const base = { label: 'Play Sausage Catch to claim the welcome-back bonus', onPlay: play('welcomeBack', 'dialog') }
+    if (!gt(cashEarned, ZERO))
+      return { ...base, text: 'Your welcome-back earned no Cash, so there is nothing to claim.', canPlay: false }
+    if (record.claimed)
+      return { ...base, text: `You claimed ${formatCash(record.bonus!)} more Cash with Sausage Catch.`, canPlay: false }
+    const best = mul(cashEarned, fromNumber(balance.MINIGAME_REWARD_CAP * topFraction))
+    return resting(state, {
+      ...base,
+      text: `Play Sausage Catch to claim up to ${formatCash(best)} more Cash. Closing this window gives it up.`,
+      canPlay: true,
+    })
+  }
+
+  const close = () => {
+    dispatch({ type: 'dismissWelcomeBack' })
+    const after = store.getSnapshot().state
+    if (after.welcomeBack === null) {
+      // The arrival announcement quoted an offer that is gone.
+      announcement = ''
+      redraw()
+      focusPlay()
+      return
+    }
+    // Only the open game can refuse it (the core says `inSession`); the record stays and the offers come back with the game.
+    announcement =
+      sessionOf(after) !== null ? 'Finish the game that is open first.' : 'The welcome-back could not be closed.'
+    redraw()
+  }
+
+  const dialog = (state: GameState): WelcomeBackDialogProps | null =>
+    state.welcomeBack === null
+      ? null
+      : {
+          lines: summaryLines(state.welcomeBack.summary),
+          offer: dialogOffer(state),
+          boost: resting(state, boost(state, 'dialog')),
+          playing: sessionOf(state) !== null,
+          onClose: close,
+        }
 
   const first = store.getSnapshot().state
   if (first.welcomeBack !== null && !first.welcomeBack.claimed) announcement = welcome(first)?.text ?? ''
@@ -275,6 +360,7 @@ export const createOfflineOffersController = ({
         playing: sessionOf(state) !== null,
         welcomeBack: welcome(state),
         beforeYouGo: boost(state),
+        dialog: dialog(state),
       }
     },
   }

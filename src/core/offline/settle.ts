@@ -57,14 +57,16 @@ export const createSettle = (
           shareBefore,
           shareAfter: shareBefore,
           boostCashEarned: ZERO,
+          boostSharesEarned: ZERO,
         }),
       }
 
     // Only a `yours` event changes what is earned; a rival one acts on the share, which is read once from the curve.
     const yours = event !== null && event.target === 'yours'
+    const creditedFor = (figures: Derived) => Math.min(awaySeconds, figures.offlineCapSeconds)
     // One function for both figures, so the added earnings cannot drift from what is credited.
     const earn = (figures: Derived) => {
-      const credited = Math.min(awaySeconds, figures.offlineCapSeconds)
+      const credited = creditedFor(figures)
       // The segment is capped by the credited seconds, not by the whole absence.
       const segment = yours ? Math.min(credited, Math.max(0, event.endsAt - state.time)) : 0
       const multiplier = yours ? event.multiplier : 1
@@ -73,7 +75,11 @@ export const createSettle = (
     }
     const { credited, cashEarned } = earn(d)
     const boostCashEarned = spent ? sub(cashEarned, earn(plain).cashEarned) : ZERO
-    const sharesEarned = mul(d.sharesPerSecond, fromNumber(d.offlineRate * credited))
+    // Shares ignore a running event, as before; only the rate and the cap differ between the boosted and the plain figures.
+    const sharesFor = (figures: Derived) =>
+      mul(figures.sharesPerSecond, fromNumber(figures.offlineRate * creditedFor(figures)))
+    const sharesEarned = sharesFor(d)
+    const boostSharesEarned = spent ? sub(sharesEarned, sharesFor(plain)) : ZERO
 
     // The rival gets a tenth of the whole absence, however little of it was credited (A-3). Moving `arrivedAt` back
     // is the same as adding to its seconds, and keeps `time` where step left it.
@@ -113,6 +119,7 @@ export const createSettle = (
       shareBefore,
       shareAfter: rival.share(settled, ctx),
       boostCashEarned,
+      boostSharesEarned,
     })
     // A later worthwhile absence replaces a claimed record because time away reopens the cooldown. An absence that
     // earned nothing makes none: a claim would pay 0 and still burn the shared cooldown.

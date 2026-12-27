@@ -102,6 +102,7 @@ export type OfflineSummary = {
   // The Cash the before-you-go boost added to `cashEarned` (0 when none applied), so a screen and the harness can
   // show what it was worth.
   readonly boostCashEarned: Big
+  readonly boostSharesEarned: Big
 }
 
 // The pending welcome-back record (Story 6.3): the last absence that credited enough, and earned Cash, to welcome the player back, and

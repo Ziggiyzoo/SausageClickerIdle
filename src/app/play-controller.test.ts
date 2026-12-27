@@ -42,6 +42,7 @@ const setup = (
   })
   const redraw = vi.fn()
   const focusStatus = vi.fn()
+  const focusPlay = vi.fn()
   const controller = createPlayController({
     store,
     dispatch,
@@ -51,6 +52,7 @@ const setup = (
     format,
     redraw,
     focusStatus,
+    focusPlay,
   })
   const move = (next: Partial<GameState>) => publish(snapshotOf({ ...store.getSnapshot().state, ...next }))
   // A publish whose derived click value differs from the state's own, as an achievement's bonus makes it.
@@ -64,6 +66,7 @@ const setup = (
     dispatch,
     redraw,
     focusStatus,
+    focusPlay,
     move,
     moveWithClickValue,
     store,
@@ -502,5 +505,54 @@ describe('buying a dividend upgrade, Night Shift and Franchise upgrades (AC 2, A
     move({ time: 12 })
     expect(redraw.mock.calls.length).toBe(calls)
     expect(props().upgradeNote).toBe(note)
+  })
+})
+
+// Story 10.5: the end-of-slice screen's session state (whether Keep playing was pressed, and whether the region-complete
+// achievement was unlocked in this session), and the location line of a game that loads already won.
+describe('the end of the slice (Story 10.5, AC 3 and 4)', () => {
+  const last = config.regions[0]!.locations.length - 1
+  const win = { heldSince: 5, peakShare: 0.96 }
+  const fete = config.achievements.find((a) => a.condition.kind === 'endOfSlice')!
+  const placed = { location: last, win, endOfSlice: true }
+
+  it('starts with the screen not dismissed and no unlock this session', () => {
+    expect(setup().props().endOfSlice).toEqual({ dismissed: false, unlocked: [] })
+  })
+
+  it('names the region-complete achievement as unlocked now when it arrives while the player is here', () => {
+    const { props, move, redraw } = setup({ location: last })
+    move({ ...placed, achievements: [fete.id], revision: 1 })
+    expect(props().endOfSlice).toEqual({ dismissed: false, unlocked: [fete.name] })
+    expect(redraw).toHaveBeenCalled()
+  })
+
+  it('names nothing for a game that loads with the achievement already held, so a reload does not repeat it', () => {
+    const { props, move } = setup({ ...placed, achievements: [fete.id] })
+    move({ revision: 1 })
+    expect(props().endOfSlice).toEqual({ dismissed: false, unlocked: [] })
+  })
+
+  it('does not name an achievement that has nothing to do with the end of the slice', () => {
+    const other = config.achievements.find((a) => a.condition.kind !== 'endOfSlice')!
+    const { props, move } = setup()
+    move({ achievements: [other.id], revision: 1 })
+    expect(props().endOfSlice.unlocked).toEqual([])
+  })
+
+  it('Keep playing dismisses the screen for this session, redraws, and puts focus on the play area', () => {
+    const { props, redraw, focusPlay, dispatch } = setup(placed)
+    props().onKeepPlaying()
+    expect(props().endOfSlice.dismissed).toBe(true)
+    expect(redraw).toHaveBeenCalled()
+    expect(focusPlay).toHaveBeenCalledTimes(1)
+    // Nothing is sent to the core: the slice has ended for good and every system already runs (D17).
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('a second controller, as after a reload, starts with the screen not dismissed', () => {
+    const one = setup(placed)
+    one.props().onKeepPlaying()
+    expect(setup(placed).props().endOfSlice.dismissed).toBe(false)
   })
 })

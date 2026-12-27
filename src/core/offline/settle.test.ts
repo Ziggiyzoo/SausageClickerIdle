@@ -357,13 +357,14 @@ describe('settleOffline timed effects (Story 6.1)', () => {
 })
 
 describe('settleOffline summary (Story 6.1)', () => {
-  it('carries the nine fields, and the Big ones decode', () => {
+  it('carries the ten fields (boostSharesEarned joined in Story 10.5), and the Big ones decode', () => {
     const s = playing()
     const { summary } = core.settleOffline(s, 4321)
     expect(Object.keys(summary).sort()).toEqual(
       [
         'awaySeconds',
         'boostCashEarned',
+        'boostSharesEarned',
         'capped',
         'cashEarned',
         'creditedSeconds',

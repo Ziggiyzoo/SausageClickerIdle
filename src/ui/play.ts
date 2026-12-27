@@ -15,6 +15,10 @@ export type PlayProps = {
   readonly locationNote: string
   readonly upgradeNote: string
   readonly sharesNote: string
+  // The end-of-slice screen's session state (Story 10.5): whether Keep playing was pressed, and the names of the end-of-slice
+  // achievements this session saw unlock, so a reload shows the screen again without announcing an unlock a second time.
+  readonly endOfSlice: { readonly dismissed: boolean; readonly unlocked: readonly string[] }
+  readonly onKeepPlaying: () => void
   readonly onClick: () => void
   readonly onBuy: (item: string) => void
   // Both return whether they did anything, so the key handler marks only a key that acted as handled.
@@ -35,6 +39,8 @@ export const NO_PLAY: PlayProps = {
   locationNote: '',
   upgradeNote: '',
   sharesNote: '',
+  endOfSlice: { dismissed: false, unlocked: [] },
+  onKeepPlaying: () => {},
   onClick: () => {},
   onBuy: () => {},
   onBuyNth: () => false,
@@ -68,3 +74,14 @@ export const equipmentRows = (
     return item === undefined ? [] : [{ id, name: item.name }]
   }),
 ]
+
+export const wonNote = (
+  config: Pick<GameConfig, 'regions'>,
+  state: { readonly region: number; readonly location: number },
+): string => {
+  const region = config.regions[state.region]
+  const here = region?.locations[state.location]?.name ?? 'this location'
+  return region?.locations[state.location + 1] !== undefined
+    ? `You have won ${here}. Press Move on when you are ready.`
+    : `You have won ${here}, the last location of ${region?.name ?? 'the region'}.`
+}

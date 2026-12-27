@@ -1,0 +1,51 @@
+import { Offer } from './OfflineOffers.tsx'
+import type { WelcomeBackDialogProps } from './OfflineOffers.tsx'
+
+export type { WelcomeBackDialogProps } from './OfflineOffers.tsx'
+
+// A ref of fixed identity runs when the dialog mounts and not on a redraw, so focus is never taken back from where the player
+// moved it (the same trap as ClickArea's `focusFirst`).
+const focusOnShow = (dialog: HTMLElement | null) => dialog?.focus()
+
+// The welcome-back dialog (UX-DR7; WCAG 2.1.2, 2.4.3). Non-modal on purpose: no `aria-modal` and no key handler on Tab, so focus
+// can leave it in either direction. It sits before the play area in the page, outside it, so the digits and B never act behind
+// it.
+export function WelcomeBack({ dialog }: { readonly dialog: WelcomeBackDialogProps }) {
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || dialog.playing) return
+    event.preventDefault()
+    dialog.onClose()
+  }
+  return (
+    <section
+      role="dialog"
+      aria-label="Welcome back"
+      tabIndex={-1}
+      class="dialog"
+      ref={focusOnShow}
+      onKeyDown={onKeyDown}
+    >
+      <h2>Welcome back</h2>
+      <ul>
+        {dialog.lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      {dialog.playing ? (
+        <p>Sausage Catch is open. Finish or close it to see your offers.</p>
+      ) : (
+        <>
+          <Offer id="welcome-x2-offer" offer={dialog.offer} />
+          <Offer id="welcome-boost-offer" offer={dialog.boost} />
+          <button
+            type="button"
+            aria-describedby={dialog.offer.canPlay ? 'welcome-x2-offer' : undefined}
+            onClick={dialog.onClose}
+          >
+            Close
+          </button>
+        </>
+      )}
+    </section>
+  )
+}

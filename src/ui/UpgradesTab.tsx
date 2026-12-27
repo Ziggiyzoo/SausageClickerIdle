@@ -63,11 +63,19 @@ function DividendRow({
 
 function Dividends({ play }: { readonly play: PlayProps }) {
   const lines = useGame((s) => s.derived.dividends)
+  const ended = useGame((s) => s.state.endOfSlice)
   return (
     <section aria-label="Dividends">
       <h3>Dividends</h3>
       {lines.length === 0 ? (
-        <p>No dividends yet. Win a location and move on, and it will pay you a share of what you earn.</p>
+        ended ? (
+          <p>
+            No dividends to show: the location you are in does not pay one to itself, and there is no next location to
+            move on to.
+          </p>
+        ) : (
+          <p>No dividends yet. Win a location and move on, and it will pay you a share of what you earn.</p>
+        )
       ) : (
         <ul>
           {lines.map((l) => (
