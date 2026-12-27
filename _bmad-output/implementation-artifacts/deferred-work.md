@@ -1994,3 +1994,19 @@ Recorded 2026-12-16, from the owner.
   summary: The Story 9.1 As built note in `epics.md` omits two decisions the spec records: the customer-gap jitter (uniform 0.5 to 1.5 times `CUSTOMER_INTERVAL`, owner to confirm) and the WCAG 2.2.1 decision (Relaxed timing adjusts the stay and Dismiss turns it off). Optional enrichment of the note.
   evidence: Post-epic 9 independent review, finding 20 (PR #103).
   owner: story 10.5
+
+## Deferred from: Story 10.1 (2026-12-27)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-1-shell-layout-and-store-hook.md`
+  summary: A selector or component that throws during a store-driven re-render happens inside Preact's own render, outside the render guard, so `onBroken` does not run: the page keeps a half-updated tree and the runtime and autosave keep running. An error boundary around the shell that calls the guard's stop would close it.
+  evidence: Blind Hunter, Story 10.1 build review; the shell's selectors (`ShareBar`, `ItemList`) are total today, so no failing case is shown yet.
+  owner: story 10.2
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-1-shell-layout-and-store-hook.md`
+  summary: No end-to-end test covers a module-level boot failure (an invalid config, `createWebPlatform` throwing), the Reload and Copy diagnostics buttons on the boot failure screen, or a runtime failure showing "The game has stopped" in a real browser. The `main.ts` wiring (`customer?.dispose()`, `offlineOffers?.dispose()`, the error listeners and `bootStarted`) is covered only through its extracted parts.
+  evidence: Blind Hunter and Verification Gap, Story 10.1 build review; `main.ts` cannot be imported under vitest.
+  owner: story 10.7
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-1-shell-layout-and-store-hook.md`
+  summary: The share bar fill is a background colour only, so it disappears in Windows forced-colors mode; the numeric label still gives the value. Add a `forced-colors` rule.
+  evidence: Blind Hunter, Story 10.1 build review.
+  owner: story 10.6
+

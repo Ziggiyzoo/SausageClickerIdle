@@ -99,6 +99,45 @@ context:
 
 ## Review Triage Log
 
+**Build's own review (bmad-build step 4), 2026-12-27.** Layers that ran, as subagents on Sonnet at high effort: Blind Hunter, Edge Case Hunter, Verification Gap. The Acceptance Auditor does not run in `bmad-build`; the independent `bmad-code-review` pass (with the Auditor) is recorded below when it runs. Verdicts are mine; reviewers' severities were disregarded.
+
+| # | Layer | Finding | Verdict, disposition |
+|---|---|---|---|
+| 1 | Blind | `show-boot-failure.test.ts` order assertion compared with `Infinity` | medium, patched: asserts `setRedraw` before `record` |
+| 2 | Blind | a selector that throws during a store-driven re-render bypasses `onBroken` | medium, deferred: owner story 10.2 (the screen's real selectors); entry in `deferred-work.md` |
+| 3 | Blind, Edge | "Your last save is safe" is unconditional | medium, patched: wording no longer claims it; Problems test checks |
+| 4 | Blind | `halted` copies the log push and trim | low, patched: shared `remember` |
+| 5 | Blind, Edge | boot failure drawn beside a stopped game (`gameView`, controllers still set) | medium, patched: `App` hides the game, customer, offers and mini-game when `bootFailed` is set (test in `shell-failure.test.ts`) |
+| 6 | Edge | `mount` throws before its first draw: runtime and autosave keep running | medium, patched: the boot chain stops them before rethrowing |
+| 7 | Edge | `mount` throws after the first draw: no boot failure screen | low, rejected: the error is recorded and the generic alert shows; the game is on screen |
+| 8 | Edge | `autosave.stop()` throwing skips `runtime.stop()` (stopGame, show-failure catch) | low, patched: try/finally in `routeFailures` and the catch; `game-failure.test.ts` |
+| 9 | Edge | `onBroken` skipped if building the message throws | low, patched: `onBroken` runs before the page is replaced |
+| 10 | Edge | arrows with Alt, Ctrl or Meta are swallowed (Alt+Left is Back) | medium, patched: TabBar ignores them; `shell.test.ts` |
+| 11 | Blind, Edge | an unrelated early window error shows the boot failure screen over a healthy boot | medium, patched: the listeners show it only before the boot chain starts (`bootStarted`); the chain's `catch` reports the rest |
+| 12 | Edge | `fail` does not notify for a runtime already stopped | false: a stopped runtime is not failing; test "tells nobody" pins it |
+| 13 | Edge | spec names `useCore()`; the code exports `useGameView()` | low, spec task text corrected (not the frozen block) |
+| 14 | Blind | invalid-config and module-level boot failures have no e2e; Reload and Copy are not clicked | medium, deferred: owner story 10.7 |
+| 15 | Blind | new components (BootFailed, Problems stopped, Diagnostics wording, App precedence) untested | medium, patched: `src/ui/shell-failure.test.ts` |
+| 16 | Blind | weak assertions: filler `expect(platform)`, cost text, label check, unmount test | low, patched (filler removed, cost and level text asserted, `aria-labelledby` target checked, final assertion removed) |
+| 17 | Blind | the "no game state" scan is top-level and `.tsx` only | low, patched: recursive over `.ts` and `.tsx`, allow-list `TabBar.tsx` and `useGame.ts` |
+| 18 | Blind | share bar not clamped; a non-finite share reads as 0 | low, patched: clamped to 0 to 100; non-finite stays 0 (a missing figure is not a boot failure) |
+| 19 | Blind | `aria-controls` names panels not in the page; list name announced twice | medium, patched: only the selected tab has it; the list is named by the heading |
+| 20 | Blind | no forced-colors rule for the share bar fill | low, deferred: owner story 10.6 |
+| 21 | Blind | hard-coded `£`, "Grill Master", `PHASE = 1`; region without a slot renders nothing | low, rejected: Phase 1 has three regions and every one has slots; the currency sign follows the GDD |
+| 22 | Blind | no documentation in the diff | false: the architecture 7.3 as-built note and the spec are in the same PR (the diff reviewed excluded `_bmad-output`) |
+| 23 | VG | Problems `stopped` rendering untested | medium, patched (finding 15) |
+| 24 | VG | diagnostics "no save" wording and `includesSave` wiring untested | medium, patched: `diagnostics.test.ts`, `shell-failure.test.ts` |
+| 25 | VG | item costs and levels not asserted | medium, patched: `shell.test.ts` |
+| 26 | VG | share bar value not tied to the core's share (a constant 0 passed) | medium, patched with an income state; mutant re-run fails |
+| 27 | VG | `Stage` ignores region and location in tests | medium, patched: region 2, location 3 state |
+| 28 | VG | `prepareImport` not given `reportError` at the call site | medium, patched: `show-failure.test.ts` |
+| 29 | VG | `main.ts` wiring (dispose, onFailure, stopGame, `drawn`) has no test | medium, partly patched: the failure route is `routeFailures` (tested); `dispose` calls and the listeners remain in `main.ts`, deferred to story 10.7 |
+| 30 | VG | `onFailure` for "pending never clears" not asserted | low, patched: `runtime.test.ts` |
+
+Mutants run by the Verification Gap layer: 10 (M1 to M10; M8 did not apply); every survivor above is patched and the mutants M1 (Problems), M3 (Stage), M4 (ItemList) and the share bar constant now fail a test.
+
+**Independent review (`bmad-code-review`).** Not yet run.
+
 ## Verification
 
 **Commands:**
