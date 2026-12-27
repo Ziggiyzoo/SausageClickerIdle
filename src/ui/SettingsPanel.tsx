@@ -18,6 +18,8 @@ export type SettingsPanelProps = {
   readonly onSound: (on: boolean) => void
   readonly onRelaxedTiming: (on: boolean) => void
   readonly onKeyboardShortcuts: (on: boolean) => void
+  // Renders as "Preferences" so the Settings tab's own heading is not repeated.
+  readonly nested?: boolean
 }
 
 // Each row is one label that wraps its control, so the whole row is the target (WCAG 2.5.5) and the name is the label text
@@ -74,10 +76,11 @@ export function SettingsPanel({
   onSound,
   onRelaxedTiming,
   onKeyboardShortcuts,
+  nested,
 }: SettingsPanelProps) {
   return (
     <section aria-labelledby="settings-heading">
-      <h2 id="settings-heading">Settings</h2>
+      {nested === true ? <h3 id="settings-heading">Preferences</h3> : <h2 id="settings-heading">Settings</h2>}
       <p>These stay on this device. Importing a save does not change them.</p>
       <label style={row}>
         Number format

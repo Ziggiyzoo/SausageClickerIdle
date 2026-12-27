@@ -17,7 +17,9 @@ export type OfflineOffersProps = {
   readonly beforeYouGo: OfflineOffer
 }
 
-function Offer({ id, offer }: { readonly id: string; readonly offer: OfflineOffer }) {
+export type OfflineOffersViewProps = OfflineOffersProps & { readonly hosted?: boolean }
+
+export function Offer({ id, offer }: { readonly id: string; readonly offer: OfflineOffer }) {
   return (
     <div>
       <p id={id}>{offer.text}</p>
@@ -30,7 +32,7 @@ function Offer({ id, offer }: { readonly id: string; readonly offer: OfflineOffe
   )
 }
 
-export function OfflineOffers({ announcement, playing, welcomeBack, beforeYouGo }: OfflineOffersProps) {
+export function OfflineOffers({ announcement, playing, welcomeBack, beforeYouGo, hosted }: OfflineOffersViewProps) {
   return (
     <section aria-label="Offline offers" tabIndex={-1}>
       {/* Always in the page, so a screen reader has it before the first change. No role="status": the debug panel owns that. */}
@@ -42,7 +44,7 @@ export function OfflineOffers({ announcement, playing, welcomeBack, beforeYouGo 
       ) : (
         <>
           {welcomeBack === null ? null : <Offer id="welcome-back-offer" offer={welcomeBack} />}
-          <Offer id="before-you-go-offer" offer={beforeYouGo} />
+          {hosted === true ? null : <Offer id="before-you-go-offer" offer={beforeYouGo} />}
         </>
       )}
     </section>

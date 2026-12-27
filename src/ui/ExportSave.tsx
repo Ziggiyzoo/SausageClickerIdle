@@ -4,16 +4,18 @@ export type ExportSaveProps = {
   readonly onShow: () => void
   readonly onCopy: () => void
   readonly onDownload: () => void
+  readonly nested?: boolean
 }
 
 const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
 
-// Epic 10 arranges this into the shell (Story 7.4). The save text is shown in a read-only box, as text, so it can be
+// The save text is shown in a read-only box, as text, so it can be
 // selected and copied by hand where the clipboard is not available.
-export function ExportSave({ exported, notice, onShow, onCopy, onDownload }: ExportSaveProps) {
+export function ExportSave({ exported, notice, onShow, onCopy, onDownload, nested }: ExportSaveProps) {
+  const Heading = nested === true ? 'h3' : 'h2'
   return (
     <section aria-labelledby="export-heading">
-      <h2 id="export-heading">Export your save</h2>
+      <Heading id="export-heading">Export your save</Heading>
       <p>
         Keep a copy of your game, or move it to another device. The text and the file hold your whole save and nothing
         else.

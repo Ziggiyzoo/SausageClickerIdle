@@ -163,6 +163,8 @@ test.describe('buying with a chosen amount (AC 2)', () => {
   test('with x10 chosen, the button names the amount and one press buys that many levels', async ({ page }) => {
     await seedBulk(page)
     await open(page)
+    // The Buy amount control is in the Settings tab (Story 10.3); the Buy buttons are on the play screen.
+    await page.getByRole('tab', { name: 'Settings', exact: true }).click()
     await page.getByRole('combobox', { name: 'Buy amount' }).selectOption('10')
     const buy = page.getByRole('button', { name: /^Buy Bun Tray 10 for £/ })
     await expect(buy).toBeVisible()
@@ -403,6 +405,8 @@ test.describe('accessibility (axe; WCAG 1.4.1, 1.4.3, 1.4.6, 4.1.3)', () => {
   test('axe reports no violations with x10 chosen on the Buy buttons', async ({ page }) => {
     await seedSave(page, { achievements: ['fete-worse-than-death'], cash: fromNumber(1e9) })
     await open(page)
+    // The Buy amount control is in the Settings tab (Story 10.3); the Buy buttons are on the play screen.
+    await page.getByRole('tab', { name: 'Settings', exact: true }).click()
     await page.getByRole('combobox', { name: 'Buy amount' }).selectOption('10')
     await expect(page.getByRole('button', { name: /^Buy Bun Tray 10 for £/ })).toBeVisible()
     expect(await axe(page)).toEqual([])

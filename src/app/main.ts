@@ -276,7 +276,13 @@ function mount(game: BootReady) {
     store: runtime,
     dispatch: (action) => runtime.dispatch(action),
     redraw: () => redraw(),
-    focusRegion: () => document.querySelector<HTMLElement>('section[aria-label="Offline offers"]')?.focus(),
+    // The Before you go panel is drawn only while the Upgrades tab is open, so the offers region takes focus when it is not.
+    focusRegion: (route) =>
+      (route === 'beforeYouGo'
+        ? (document.querySelector<HTMLElement>('section[aria-label="Before you go"]') ??
+          document.querySelector<HTMLElement>('section[aria-label="Offline offers"]'))
+        : document.querySelector<HTMLElement>('section[aria-label="Offline offers"]')
+      )?.focus(),
     ...offerFigures(core.config.balance, config.minigames, SAUSAGE_CATCH_ID),
     miniGame,
     game: miniGames.get(SAUSAGE_CATCH_ID)!,
@@ -308,7 +314,6 @@ function mount(game: BootReady) {
   // both, so the state that broke the render is not saved over the last good game.
   stopGame = routeFailures({ runtime, autosave, problems })
 
-  // The shell is not wired to everything yet (Epic 10): the restore notice and save export and import show beside it.
   let notice = game.restoredFrom
   const controller = createTransferController({
     prepare: (text) => prepareImport(core, config, text, reportError),

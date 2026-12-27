@@ -30,6 +30,7 @@ export type ImportSaveProps = {
   readonly onConfirm: () => void
   readonly onCancel: () => void
   readonly onReload: () => void
+  readonly nested?: boolean
 }
 
 // A module-level function, so Preact calls it when the heading mounts and not again at each redraw: a press on the Copy
@@ -40,17 +41,18 @@ const buttonStyle = { minHeight: '44px', minWidth: '44px', font: 'inherit' }
 
 type Readable = { readonly value: string }
 
-// Epic 10 arranges this into the shell (Story 7.4). No hooks: the stage is a prop the caller owns. The same control is the
+// No hooks: the stage is a prop the caller owns. The same control is the
 // import slot of the all-keys-failed screen.
-export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReload }: ImportSaveProps) {
+export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReload, nested }: ImportSaveProps) {
+  const Heading = nested === true ? 'h3' : 'h2'
   if (view.stage === 'preview') {
     const { preview } = view
     return (
       <section aria-labelledby="import-preview-heading">
         {/* Focus moves here because the form the player used is gone (WCAG 3.3.6: a step to confirm before it is final). */}
-        <h2 id="import-preview-heading" tabIndex={-1} ref={focusOnMount}>
+        <Heading id="import-preview-heading" tabIndex={-1} ref={focusOnMount}>
           {view.replaces === 'game' ? 'Replace your current game with this save?' : 'Use this save?'}
-        </h2>
+        </Heading>
         <dl>
           <dt>Dimension</dt>
           <dd>{preview.dimension}</dd>
@@ -80,7 +82,7 @@ export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReloa
   if (view.stage === 'working') {
     return (
       <section aria-labelledby="import-heading">
-        <h2 id="import-heading">Import a save</h2>
+        <Heading id="import-heading">Import a save</Heading>
         <p role="status">Importing your save. Please wait.</p>
       </section>
     )
@@ -88,7 +90,7 @@ export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReloa
   if (view.stage === 'stopped') {
     return (
       <section aria-labelledby="import-heading">
-        <h2 id="import-heading">Import a save</h2>
+        <Heading id="import-heading">Import a save</Heading>
         <p role="alert">{view.message}</p>
         <button type="button" onClick={onReload} style={buttonStyle}>
           Reload the game
@@ -99,7 +101,7 @@ export function ImportSave({ view, onCheck, onFile, onConfirm, onCancel, onReloa
   const { error } = view
   return (
     <section aria-labelledby="import-heading">
-      <h2 id="import-heading">Import a save</h2>
+      <Heading id="import-heading">Import a save</Heading>
       <p id="import-hint">
         Paste a save code that starts with SC1:, or the text of a save file. You will see what it holds before anything
         is replaced.

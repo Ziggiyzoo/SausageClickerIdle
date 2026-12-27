@@ -158,7 +158,8 @@ input[type='radio'] {
   min-height: 3rem;
 }
 
-.items li {
+.items li,
+.tabpanel section > ul:not(.map-tiles) > li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -250,6 +251,18 @@ input[type='radio'] {
 }
 .tabpanel > h2 {
   margin-top: 0;
+}
+/* The lists of the tabs (Story 10.3) are plain lists of rows, like the equipment list. */
+.tabpanel ul.location-list,
+.tabpanel section > ul {
+  padding: 0;
+  list-style: none;
+}
+.tabpanel ul.location-list > li {
+  padding: 0.25rem 0;
+}
+.tabpanel section button {
+  min-height: 44px;
 }
 
 @media (min-width: 48rem) {

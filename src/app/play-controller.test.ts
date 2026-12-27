@@ -328,3 +328,104 @@ describe('disposing', () => {
     expect(redraw).not.toHaveBeenCalled()
   })
 })
+
+// Story 10.3: the purchases of the Upgrades and Shares tabs go through the core's own actions, and each result is said in words.
+describe('buying a dividend upgrade, Night Shift and Franchise upgrades (AC 2, AC 3)', () => {
+  const conquered = [
+    {
+      region: 0,
+      location: 0,
+      peakShare: 0.9,
+      secondsHeld: 60,
+      dominance: 0.5,
+      startDividendPct: 0.04,
+      dominanceBonus: 0,
+    },
+  ]
+  const parish = config.regions[0]!.locations[0]!.name
+  const tongs = config.franchise.find((f) => f.id === 'sharper-tongs')!
+  const lead = { location: 1, conquered, owned: { [bun]: 5 }, revision: 1 }
+
+  it('has no purchase note until something is bought', () => {
+    const { props } = setup(lead)
+    expect(props().upgradeNote).toBe('')
+    expect(props().sharesNote).toBe('')
+  })
+
+  it('dispatches buyDividend with the place and says the new percentage', () => {
+    const { props, dispatch, dispatched, move, redraw } = setup(lead, ['ok'])
+    dispatch.mockImplementation((action: Action) => {
+      dispatched.push(action)
+      move({ dividendLevels: { '0.0': 1 }, revision: 2 })
+      return 'ok'
+    })
+    props().onBuyDividend(0, 0)
+    expect(dispatched).toEqual([{ type: 'buyDividend', region: 0, location: 0 }])
+    expect(props().upgradeNote).toBe(`The ${parish} dividend is now 6%.`)
+    expect(redraw).toHaveBeenCalled()
+  })
+
+  it.each([
+    ['insufficient', `Not enough Cash to upgrade the ${parish} dividend.`],
+    ['maxed', `The ${parish} dividend is already at its cap.`],
+    ['notConquered', `The ${parish} dividend could not be upgraded.`],
+  ] as const)('says a refused dividend upgrade (%s)', (result, words) => {
+    const { props, dispatch } = setup(lead, [result])
+    props().onBuyDividend(0, 0)
+    expect(props().upgradeNote).toBe(words)
+    expect(dispatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('dispatches buyNightShift and says the new level, or why not', () => {
+    const { props, dispatch, dispatched, move } = setup(lead, ['ok'])
+    dispatch.mockImplementation((action: Action) => {
+      dispatched.push(action)
+      move({ dimensionScope: { nightShift: 1 }, revision: 2 })
+      return 'ok'
+    })
+    props().onBuyNightShift()
+    expect(dispatched).toEqual([{ type: 'buyNightShift' }])
+    expect(props().upgradeNote).toBe('Night Shift is now level 1.')
+    for (const [result, words] of [
+      ['insufficient', 'Not enough Cash to buy Night Shift.'],
+      ['maxed', 'Night Shift is already at its top level.'],
+      ['unknown', 'Night Shift could not be bought.'],
+    ] as const) {
+      dispatch.mockImplementation(() => result)
+      props().onBuyNightShift()
+      expect(props().upgradeNote).toBe(words)
+    }
+  })
+
+  it('dispatches buyFranchise with the id and says the new level, or why not, in the Shares note', () => {
+    const { props, dispatch, dispatched, move } = setup(lead, ['ok'])
+    dispatch.mockImplementation((action: Action) => {
+      dispatched.push(action)
+      move({ franchiseLevels: { [tongs.id]: 1 }, revision: 2 })
+      return 'ok'
+    })
+    props().onBuyFranchise(tongs.id)
+    expect(dispatched).toEqual([{ type: 'buyFranchise', id: tongs.id }])
+    expect(props().sharesNote).toBe(`Bought ${tongs.name}. Now level 1.`)
+    expect(props().upgradeNote).toBe('')
+    for (const [result, words] of [
+      ['insufficient', `Not enough Shares to buy ${tongs.name}.`],
+      ['maxed', `${tongs.name} is already at its top level.`],
+      ['unknown', `${tongs.name} could not be bought.`],
+    ] as const) {
+      dispatch.mockImplementation(() => result)
+      props().onBuyFranchise(tongs.id)
+      expect(props().sharesNote).toBe(words)
+    }
+  })
+
+  it('keeps each note through an unrelated publish, and redraws on a purchase only', () => {
+    const { props, move, redraw } = setup(lead, ['insufficient'])
+    props().onBuyNightShift()
+    const note = props().upgradeNote
+    const calls = redraw.mock.calls.length
+    move({ time: 12 })
+    expect(redraw.mock.calls.length).toBe(calls)
+    expect(props().upgradeNote).toBe(note)
+  })
+})

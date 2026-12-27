@@ -61,6 +61,17 @@ describe('AC1 to AC4: the three hidden jokes are shipped, hidden, and keyed', ()
     expect(list).toHaveLength(14)
     expect(list.every((a) => !a.unlocked)).toBe(true)
   })
+
+  // Story 10.3: the screen draws the list as it is, so the shipped names must not be in it while the jokes are locked.
+  it('does not return the shipped names of the three hidden jokes while they are locked, and does once earned', () => {
+    const fresh = core.achievements.list(core.initialState(1))
+    const text = JSON.stringify(fresh)
+    for (const name of ['Cod Almighty', 'Mushy Pea Soup', 'Wrong Sauce']) expect(text).not.toContain(name)
+    expect(fresh.filter((a) => a.hidden)).toHaveLength(3)
+    expect(fresh.filter((a) => a.hidden).every((a) => a.name === 'Hidden achievement')).toBe(true)
+    const earned = core.achievements.list({ ...core.initialState(1), achievements: ['cod-almighty'] })
+    expect(earned.find((a) => a.id === 'cod-almighty')!.name).toBe('Cod Almighty')
+  })
 })
 
 describe('the shipped table: fires at the right time and not otherwise', () => {

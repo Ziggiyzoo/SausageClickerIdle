@@ -9,6 +9,7 @@ import { bumpRevision } from '../state/state.ts'
 import type { Derived, DeriveContext, GameEvent, GameState } from '../state/types.ts'
 
 type Config = GameConfig['achievements'][number]
+export const HIDDEN_NAME = 'Hidden achievement'
 export type AchievementFeature = NonNullable<Config['unlock']>
 export type AchievementLine = {
   readonly id: string
@@ -123,10 +124,15 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
     return state.achievements.some((id) => ids.has(id))
   }
 
-  // A hidden entry that is not unlocked still carries its name here: blanking it is the Epic 10 screen's job.
+  // A hidden achievement's name is withheld until it unlocks, here and not in the screen, so no caller can print it early
+  // (Story 10.3). The id is kept: it is the key callers match on, and no screen prints it.
   const list = (state: GameState): readonly AchievementLine[] => {
     const held = new Set(state.achievements)
-    return all.map((a) => ({ id: a.id, name: a.name, hidden: a.hidden === true, unlocked: held.has(a.id) }))
+    return all.map((a) => {
+      const unlocked = held.has(a.id)
+      const hidden = a.hidden === true
+      return { id: a.id, name: hidden && !unlocked ? HIDDEN_NAME : a.name, hidden, unlocked }
+    })
   }
 
   const familyById = new Map(config.families.map((f) => [f.id, f]))

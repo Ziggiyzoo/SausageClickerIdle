@@ -74,6 +74,7 @@
   summary: The forced import backup goes through `saveNow` (`src/app/transfer.ts`, `backUp: autosave.saveNow('import')`), not `trigger`, so its failure never raises or clears the "not being saved" alert; the import reports its own backup failure through its import error. Epic 10 decides whether `saveNow` should tell `onResult` too.
   evidence: Story 7.6 review finding 4. Owner-to-confirm, low (recommended: the import flow's own error is enough).
   owner: epic 10
+  resolved: Story 10.3, 2026-12-27: kept as it is, as recommended. `saveNow` still does not tell `onResult`; an import whose backup fails reports it through the import's own error, which the Settings tab shows (the import control moved there). No code changed.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: The `reduced-motion` class is only on `<main>` (`src/ui/App.tsx`); the debug panel, `html { scroll-behavior }` and any future overlay or portal outside `main` are not covered. Move the class to `document.documentElement`, or require overlays to live inside `main`. Also, a settings notice with identical text on a second failed write is not re-announced by a screen reader (`SettingsPanel`'s polite region).
   evidence: Story 7.6 review findings 9 and 16.
@@ -122,7 +123,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: A player has no control to restore backup 1 to 3 (the replaced game after an import is kept there, as the story asks, but only a manual storage edit gets it back). If a restore control is wanted it belongs with settings or the Epic 10 screens.
   evidence: Story 7.4 AC "a forced backup is written, then it commits" holds; nothing reads a backup on demand.
-  owner: epic 10
+  owner: owner decision
+  re-owned: Story 10.3, 2026-12-27: no Story 10.3 criterion asks for a restore control (the Settings tab holds "the Epic 7 settings, export and import, and Copy diagnostics"), so it is not built. Recommended: not in Phase 1; a player can export, and the backups are kept for the owner's support.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: The import control inside `LoadFailed` sits in a `role="alert"` section and has its own `role="alert"` error, so a screen reader may read the whole screen again when the error changes; the file input's focus after a failed check, and focus after Cancel or after the import stops (the preview unmounts with the focused button), are not moved; the export `role="status"` notice and the "Importing" status are mounted already holding their text, which a screen reader may not announce. Only tree-shape and Playwright role and focus-on-open checks exist. Add to the Epic 10 screen-reader and keyboard pass. Review (2026-12-22): an always-mounted, empty live region that is filled later is the cheap fix for the notice and the "Importing" status; focus is lost after Cancel or Replace.
   evidence: Story 7.4 review; `src/ui/ImportSave.tsx`, `src/ui/LoadFailed.tsx`.
@@ -149,7 +151,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: The export Blob URL is revoked 10 seconds after the click (`download` in `src/app/main.ts`) and no test covers the revoke, nor that the download starts. The preview shows an absolute date and time (`toLocaleString`), not "saved 3 days ago" (architecture 9.4 gives that as an example); recorded in the 9.4 as-built note, owner-to-confirm (low).
   evidence: Story 7.4 review (Verification Gap, mutant S15; Acceptance Auditor).
-  owner: epic 10
+  owner: owner decision
+  resolved: partly, Story 10.3, 2026-12-27: the revoke is now tested in a real browser (`tests/e2e/transfer.spec.ts`, "the export's Blob URL is revoked 10 seconds after the download starts", with the page's own 10 second timer held and fired by the test); the download itself was already covered ("export as a file downloads ..."). Not done: the relative date ("saved 3 days ago") in the import preview. No Story 10.3 criterion asks for it and an absolute date and time is the clearer text for a screen reader, so it re-owns to the owner. Recommended: keep the absolute date.
 
 ## Deferred from: Story 7.3 (2026-12-22)
 
@@ -1264,7 +1267,8 @@ Recorded 2026-12-16, from the owner.
   summary: No UI buys a Night Shift level and the debug panel has no control for it; the purchase is reachable through `apply({ type: 'buyNightShift' })` only. `derive(...).nightShift` carries the level, limit and Cash price for the screen.
   evidence: Epic 10 (UI shell) lists Night Shift on the location screen.
   owner: story 10.3
-  re-owned: story 10.3, 2026-12-27: the Night Shift purchase is listed in Story 10.3's Upgrades tab criterion ("its upgrades with the cost in seconds of income, Night Shift, and a Before you go panel"), not in 10.2's criteria. Changed the owner line to story 10.3.
+  resolved: Story 10.3, 2026-12-27: the Upgrades tab shows Night Shift (level, cost in Cash and in hours of income, as GDD D19 prices it; effect per level) with a Buy button that dispatches `buyNightShift` (`src/ui/UpgradesTab.tsx`, `src/app/play-controller.ts` `onBuyNightShift`). Tests: `src/ui/tab-panels.test.ts` "the Upgrades tab: Night Shift", `src/app/play-controller.test.ts` "buying a dividend upgrade, Night Shift and Franchise upgrades", `tests/e2e/tabs.spec.ts` "an upgrade spends Cash and says what it did, and a Night Shift level too".
+  note: the Night Shift purchase is in Story 10.3's Upgrades tab criterion ("its upgrades with the cost in seconds of income, Night Shift, and a Before you go panel"), not in 10.2's, so the owner line is story 10.3. The "seconds of income" belongs to the dividend upgrades; Night Shift is priced in hours (FR27, GDD D19).
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: The Night Shift price follows income before events (the reading itself, level `k` as levels already bought, is kept: owner, 2026-12-22, all recommended), so a level is cheapest when income is low (just after a Move on or early in a location), and a player can buy the dearer levels cheaply then. The GDD says "hours of current income"; a price floor, or pricing from peak income, would change it.
   evidence: Raised by the Story 6.5 blind review; the harness cannot see it because its bot values a level by the same income.
@@ -1571,6 +1575,7 @@ Recorded 2026-12-16, from the owner.
   summary: `core.achievements.list(state)` returns the name of a hidden, locked achievement; the screen must show a blank, and name a locked hidden entry for assistive technology as the accessibility standard asks. Decide whether the list withholds the name itself.
   evidence: Story 8.3 build review (Blind Hunter).
   owner: story 10.3
+  resolved: Story 10.3, 2026-12-27: the core list withholds the name (`HIDDEN_NAME`, `src/core/achievements/achievements.ts` `list`), so a locked hidden entry reads "Hidden achievement" and the real name comes with the unlock. The id is still returned (it is a key, and no screen prints it; owner to confirm). Tests: `src/core/achievements/hidden.test.ts` "withholds the name of a locked hidden achievement", `src/sim/hidden-achievements.test.ts`, `src/ui/tab-panels.test.ts` "the Achievements tab", `tests/e2e/tabs.spec.ts` "a locked hidden achievement is ...".
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.3: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
   summary: The harness recorder counts `eventStart` and `eventCountered` but not `eventExpired`, so the report cannot say how many promotions ran out, which is what Mushy Pea Soup's reach depends on.
@@ -1964,7 +1969,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 9.6 `npm run test:e2e`: 2 m 49 s.
   owner: unassigned
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
-  summary: The before-you-go offer is drawn from the first second of every game, because a boost can be claimed at any time the cooldown allows; Epic 10 decides where it sits on the play screen and whether a new player sees it at once. The Play buttons are always enabled, so the cooldown is learned by pressing (it is announced politely), as for the customer's button.
+  summary: The before-you-go offer is drawn from the first second of every game, because a boost can be claimed at any time the cooldown allows; Epic 10 decides where it sits on the play screen and whether a new player sees it at once (Story 10.3 placed the panel in the Upgrades tab, so a player who never opens that tab never sees the offer; Story 10.5's welcome-back dialog also lets the player claim the before-you-go boost, so it may duplicate the Upgrades panel or point at it, and the tab bar has no cue yet). The Play buttons are always enabled, so the cooldown is learned by pressing (it is announced politely), as for the customer's button.
   evidence: Story 9.6 independent build review (Blind Hunter); the offers component has no first-run state.
   owner: story 10.5
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.5: accessibility item routed to its story.
@@ -2090,3 +2095,37 @@ Recorded 2026-12-16, from the owner.
   summary: No browser test forces a store-driven throw (a selector that throws on a publish) to show the stopped alert and its Reload button. The unit tests cover the boundary, `routeShellError` and `App`; the e2e build has no hook to inject a throwing selector. Story 10.7's end-to-end pass should add one, or record why it cannot.
   evidence: independent review, finding 23; Story 10.1 e2e coverage gap.
   owner: story 10.7
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: A purchase that reaches the top level (a dividend at its cap, Night Shift, a Franchise upgrade) removes the button that held focus, so focus falls to the page. Move on has `focusStatus`; the tabs need the shared focus-return helper. Also: `focusRegion('beforeYouGo')` falls back to the offers region when the Upgrades tab is not open (`src/app/main.ts`), untested; and the import preview's `focusOnMount` pulls focus when the Settings tab is reopened with a preview showing.
+  evidence: Story 10.3 build review (Blind Hunter, Edge Case Hunter, Verification Gap).
+  owner: story 10.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: `upgradeNote` and `sharesNote` stay set until the next purchase, so reopening the Upgrades or Shares tab mounts the live region already holding an old message, and an identical refusal twice is not re-announced. The empty `Upgrade messages` and `Share messages` sections and the repeated section label and heading add landmarks.
+  evidence: Story 10.3 build review (Blind Hunter, Edge Case Hunter).
+  owner: story 10.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: No browser test draws the settings sections on the page for a halted game or a failed load (the case with no tab); the fake-DOM tests in `src/ui/settings-tab.test.ts` cover it.
+  evidence: Story 10.3 build review (Blind Hunter).
+  owner: story 10.7
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: Only the selected tab panel is mounted, so text pasted into the import box, a chosen file and the settings, export and import notices vanish when the player changes tab; the "Importing" status and the failure notices exist only while Settings is open. The import box is a textarea with `defaultValue`. Keep the typed text in the transfer controller, focus the preview only on entering it (not on every reopen), and put the notices in a polite region that is always mounted. Related: the Settings content sits inside `ShellBoundary`, so a throw there stops the game and redraws the same throwing component outside a boundary.
+  evidence: Story 10.3 independent review, finding 19 (Blind Hunter, Edge Case Hunter).
+  owner: story 10.6
+  note: the boundary case (a Settings component that throws) goes to story 10.7's store-driven throw test.
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: A player who never opens the Upgrades tab never sees the before-you-go offer, and the tab bar has no cue (a badge or text) that something waits there. The 10.3 criterion puts the panel in the Upgrades tab, so this is not a conflict; the welcome-back dialog of story 10.5 also offers the claim.
+  evidence: Story 10.3 independent review, finding 20.
+  owner: story 10.5
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: After the final location of a region is won the Dividends list can be empty and says "Win a location and move on", and the Map says "the last location of the region"; the core never moves on from the last location. Both texts should depend on the end-of-slice state.
+  evidence: Story 10.3 independent review, finding 21.
+  owner: story 10.5
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: `list-style: none` on `.location-list`, `.map-tiles` and other lists drops list semantics in Safari with VoiceOver. Add `role="list"` to them in the screen-reader pass.
+  evidence: Story 10.3 independent review, finding 22.
+  owner: story 10.6
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-3-tabs-for-phase-1-features.md`
+  summary: `focusRegion('beforeYouGo')` in `src/app/main.ts` falls back to the offers region when the Upgrades tab is not open, but that region no longer holds the offer. The fallback should focus the tab panel, and a test should cover it (the earlier entry on the same function is owned by story 10.6 too).
+  evidence: Story 10.3 independent review, finding 23.
+  owner: story 10.6
