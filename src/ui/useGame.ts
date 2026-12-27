@@ -5,8 +5,7 @@ import type { Core } from '../core/index.ts'
 import type { GameConfig } from '../core/config/index.ts'
 import type { Snapshot, Store } from '../runtime/index.ts'
 
-// What the shell gives every component under it. The store is the only source of game state; `format` already holds the
-// player's number format.
+// `format` already holds the player's number format, so no component reads the setting.
 export type GameView = {
   readonly store: Store
   readonly core: Core

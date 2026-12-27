@@ -1,6 +1,6 @@
 import { useGame, useGameView } from './useGame.ts'
 
-// The share bar across the top (UX-DR1). The numeric label is the accessible value, so colour is never the only signal
+// The share bar across the top (UX-DR1). The numeric label is the accessible value, so color is never the only signal
 // (architecture 7.3). Rounded to 0.1 so the component re-renders when the figure the player reads changes, not on every
 // publish.
 export function ShareBar() {

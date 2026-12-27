@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Browser, BrowserContext, Page } from '@playwright/test'
 
 // Story 10.1 in a real browser: the portrait-first shell (UX-DR1, UX-DR2), 320 px reflow (1.4.10), the tablist pattern
 // (4.1.2), focus and target size (2.4.7, 2.4.13, 2.5.5), reduced motion (7.6) and the art-slot placeholders (OD6).
@@ -158,33 +158,43 @@ test('removes animation under the device setting and the in-game setting, and ha
 }) => {
   const fill = (p: Page) => p.locator('.share-bar-fill')
   const duration = (p: Page) => fill(p).evaluate((el) => getComputedStyle(el).transitionDuration)
-  const plain = await (await browser.newContext()).newPage()
-  await open(plain)
-  expect(await duration(plain)).not.toBe('0s')
+  const contexts: BrowserContext[] = []
+  const pageIn = async (options?: Parameters<Browser['newContext']>[0]) => {
+    const context = await browser.newContext(options)
+    contexts.push(context)
+    return context.newPage()
+  }
+  try {
+    const plain = await pageIn()
+    await open(plain)
+    expect(await duration(plain)).not.toBe('0s')
 
-  const media = await (await browser.newContext({ reducedMotion: 'reduce' })).newPage()
-  await open(media)
-  expect(await duration(media)).toBe('0s')
+    const media = await pageIn({ reducedMotion: 'reduce' })
+    await open(media)
+    expect(await duration(media)).toBe('0s')
 
-  const setting = await (await browser.newContext()).newPage()
-  await setting.addInitScript(
-    (key) =>
-      localStorage.setItem(
-        key,
-        JSON.stringify({
-          version: 1,
-          numberFormat: 'named',
-          reducedMotion: true,
-          sound: true,
-          relaxedTiming: false,
-          keyboardShortcuts: true,
-          buyAmount: 1,
-        }),
-      ),
-    SETTINGS,
-  )
-  await open(setting)
-  expect(await duration(setting)).toBe('0s')
+    const setting = await pageIn()
+    await setting.addInitScript(
+      (key) =>
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            version: 1,
+            numberFormat: 'named',
+            reducedMotion: true,
+            sound: true,
+            relaxedTiming: false,
+            keyboardShortcuts: true,
+            buyAmount: 1,
+          }),
+        ),
+      SETTINGS,
+    )
+    await open(setting)
+    expect(await duration(setting)).toBe('0s')
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()))
+  }
 })
 
 test('shows a boot failure as a plain alert with Reload and Copy diagnostics, not a blank page', async ({ page }) => {

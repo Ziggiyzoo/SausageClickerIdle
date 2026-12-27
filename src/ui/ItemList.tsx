@@ -1,10 +1,13 @@
+import { fromNumber } from '../core/big/index.ts'
 import { GRILL_MASTER_ID } from '../core/index.ts'
 import { useGame, useGameView } from './useGame.ts'
 
 // One row. Its figures are selected as formatted strings, so a row re-renders only when what it shows changes.
 function Row({ id, name }: { readonly id: string; readonly name: string }) {
   const { format } = useGameView()
-  const level = useGame((s) => (id === GRILL_MASTER_ID ? s.state.grillMaster : (s.state.owned[id] ?? 0)))
+  const level = useGame((s) =>
+    format(fromNumber(id === GRILL_MASTER_ID ? s.state.grillMaster : (s.state.owned[id] ?? 0))),
+  )
   const cost = useGame((s) => {
     const price = s.derived.itemCosts[id]
     return price === undefined ? '' : format(price)
@@ -20,8 +23,7 @@ function Row({ id, name }: { readonly id: string; readonly name: string }) {
   )
 }
 
-// The item list below the stage (UX-DR1): Grill Master, then the current region's items, each with its level and cost. The
-// buy controls are Story 10.2's; here the list is read-only text.
+// Read-only text: the buy controls are Story 10.2's.
 export function ItemList() {
   const { config } = useGameView()
   const region = useGame((s) => s.state.region)

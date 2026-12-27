@@ -9,7 +9,6 @@ export const TABS = [
 ] as const
 export type TabId = (typeof TABS)[number]['id']
 
-// The tablist pattern's keys (WAI-ARIA authoring practices): arrows move and wrap, Home and End jump, anything else is not ours.
 export const nextTab = (index: number, key: string, count: number): number | null => {
   if (key === 'ArrowRight') return (index + 1) % count
   if (key === 'ArrowLeft') return (index + count - 1) % count

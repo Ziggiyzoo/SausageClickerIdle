@@ -9,7 +9,7 @@
   scroll-behavior: auto !important;
 }
 
-/* The shell (Story 10.1): one column for a phone, centred and capped for a desktop. The colours give text at least 7:1
+/* The shell (Story 10.1): one column for a phone, centered and capped for a desktop. The colors give text at least 7:1
    (WCAG 1.4.6). Every size is in rem or percent, so text can be enlarged (1.4.4) and the page reflows at 320 px (1.4.10). */
 :root {
   --ink: #14181f;
@@ -24,8 +24,10 @@ html {
   color: var(--ink);
   background: var(--paper);
 }
-/* No font-family is set, on purpose: with `system-ui, sans-serif` here the oversized-import e2e test (a one-million-character
-   textarea) timed out at 30 s on the Linux CI runner and took 1 s locally and on Windows. The cause was not isolated. */
+/* No font-family is set. The oversized-import e2e test (a one-million-character textarea) timed out at 30 s on the Linux CI
+   runner and took 1 s locally. It passed on CI after commit 4c12a04, which dropped `system-ui, sans-serif` here and added
+   `contain` to the share bar track. Which of the two mattered is unproven: the other candidates are `overflow-wrap: anywhere`
+   on main and `font: inherit` on textarea (deferred-work.md, owner decision). */
 body {
   margin: 0;
   line-height: 1.5;
@@ -57,7 +59,7 @@ input[type='file'] {
   max-width: 100%;
 }
 
-/* Focus (WCAG 2.4.7, 2.4.13): a 3 px outline well apart from the control, in a colour with 3:1 against the page and the
+/* Focus (WCAG 2.4.7, 2.4.13): a 3 px outline well apart from the control, in a color with 3:1 against the page and the
    control. Nothing in the shell is sticky or fixed, so a focused control is never covered (2.4.12). */
 :focus-visible {
   outline: 3px solid var(--focus);
@@ -106,7 +108,7 @@ input[type='radio'] {
   border-radius: 0.625rem;
   background: var(--track);
   overflow: hidden;
-  /* The fill changes ten times a second; the box is fixed in height, so the rest of the page need not be laid out again. */
+  /* Keeps the fill's ten updates a second from laying out the page again. Not measured; see the font note above. */
   contain: layout paint;
 }
 .share-bar-fill {
@@ -173,7 +175,7 @@ input[type='radio'] {
   flex-wrap: wrap;
   gap: 0.25rem;
 }
-/* The selected tab says so in more than colour: a heavy weight and a thick underline (WCAG 1.4.1). */
+/* The selected tab says so in more than color: a heavy weight and a thick underline (WCAG 1.4.1). */
 [role='tab'][aria-selected='true'] {
   font-weight: 700;
   border-bottom: 6px solid var(--accent);

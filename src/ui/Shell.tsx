@@ -26,8 +26,6 @@ const PANELS = {
   settings: <p>The settings, saving and diagnostics are further down this page for now.</p>,
 }
 
-// The running game's screen (UX-DR1): the share bar across the top, your stand facing the rival, the item list below,
-// then the tabs. It reads the game only through useGame and holds none of it.
 export function Shell() {
   return (
     <>

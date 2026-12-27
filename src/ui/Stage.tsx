@@ -6,8 +6,8 @@ const PHASE = 1
 const slotById = (id: string) => artSlots.find((slot) => slot.id === id)
 const customers = slotsFilledIn(PHASE).filter((slot) => slot.kind === 'customer')
 
-// Your stand facing the rival's shop (UX-DR1), as placeholder cards, with where you are. Customers have a slot too, so a
-// later art pass changes no layout; the customer component of Story 9.1 is placed on this screen by Story 10.2.
+// Customers have a slot too, so a later art pass changes no layout; the customer component of Story 9.1 is placed on this
+// screen by Story 10.2.
 export function Stage() {
   const { config } = useGameView()
   const region = useGame((s) => s.state.region)

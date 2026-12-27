@@ -84,6 +84,13 @@ describe('the shell', () => {
     )
   })
 
+  it('prints a level through the number format, grouped like every other figure', () => {
+    const bun = config.regions[0]!.itemIds[0]!
+    const root = mount({ owned: { [bun]: 1234 }, revision: 1 })
+    const [list] = withAttr(root, 'aria-labelledby', 'equipment-heading')
+    expect(list!.textContent).toContain('Level 1,234')
+  })
+
   it('renders a placeholder card with a text label for each Phase 1 art slot, and no image', () => {
     const root = mount()
     const ids = withAttr(root, 'data-art-slot').map((n) => n.attr('data-art-slot'))

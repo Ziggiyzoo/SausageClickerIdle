@@ -64,7 +64,6 @@ let bootStarted = false
 // What a render failure stops, set once a game runs: a draw that throws leaves the plain message, and the runtime and
 // autosave must not go on saving the state that broke it over the last good save.
 let stopGame = () => {}
-// The running game the shell reads, set once a game is mounted.
 let gameView: GameView | undefined
 const guard = createRenderGuard({
   mountPoint,

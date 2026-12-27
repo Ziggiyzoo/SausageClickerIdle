@@ -28,7 +28,6 @@ export type StepLoopDeps = {
   readonly state: GameState | undefined
   readonly reportError: (error: unknown) => void
   readonly finiteNow: () => number
-  // Called with the error that stopped the loop, before it is rethrown.
   readonly halt: (error: unknown) => void
 }
 

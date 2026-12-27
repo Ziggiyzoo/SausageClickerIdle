@@ -13,7 +13,7 @@ export type RenderGuardDeps = {
   readonly customerProps?: () => Pick<AppProps, 'customer'>
   readonly offlineOffersProps?: () => Pick<AppProps, 'offlineOffers'>
   readonly miniGameProps?: () => Pick<AppProps, 'miniGame'>
-  // Empty until a game runs (Story 10.1): the store, core and format the shell reads.
+  // Empty until a game runs (Story 10.1).
   readonly gameProps?: () => Pick<AppProps, 'game'>
   // Told once, with the error, when a draw fails (Story 10.1): the caller stops what would keep saving over the last good game.
   readonly onBroken?: (error: unknown) => void

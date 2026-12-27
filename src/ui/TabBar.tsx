@@ -3,9 +3,8 @@ import type { ComponentChildren } from 'preact'
 import { TABS, nextTab } from './tabs.ts'
 import type { TabId } from './tabs.ts'
 
-// The tablist pattern (WAI-ARIA authoring practices; WCAG 4.1.2, 2.1.1): one tab in the tab order, arrows, Home and End
-// move and select, and Tab leaves for the panel. The selected tab is the one piece of UI state in the shell, so it is the
-// one component allowed `useState` (src/ui/useGame.test.ts).
+// The selected tab is the one piece of UI state in the shell, so this is the one component allowed `useState`
+// (src/ui/useGame.test.ts). Selection follows focus, as the WAI-ARIA tablist pattern has it (WCAG 4.1.2, 2.1.1).
 export function TabBar({ panels }: { readonly panels: Readonly<Record<TabId, ComponentChildren>> }) {
   const [selected, setSelected] = useState(0)
   const onKeyDown = (event: KeyboardEvent) => {

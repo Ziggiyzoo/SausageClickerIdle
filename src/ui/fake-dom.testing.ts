@@ -97,7 +97,6 @@ export class FakeNode {
     const own = (this as unknown as Record<string, unknown>)[name]
     return own === undefined || own === null ? undefined : String(own)
   }
-  // Every element below this one, in document order.
   descendants(): FakeNode[] {
     return this.childNodes.flatMap((c) => (c.nodeType === 1 ? [c, ...c.descendants()] : []))
   }
@@ -143,7 +142,6 @@ export const byTag = (root: FakeNode, tag: string): FakeNode[] => root.descendan
 export const withAttr = (root: FakeNode, name: string, value?: string): FakeNode[] =>
   root.descendants().filter((n) => (value === undefined ? n.attr(name) !== undefined : n.attr(name) === value))
 
-// Runs the listeners an element has for an event, as a browser would.
 export const fire = (
   node: FakeNode,
   type: string,
