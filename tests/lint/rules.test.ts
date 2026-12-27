@@ -159,10 +159,20 @@ describe('ESLint testing-file import ban', () => {
     ).not.toEqual([])
   })
 
-  it('a dynamic import of one is reported as well, because ESLint does not read it as an import', async () => {
-    const messages = await lint('src/app/a.ts', "export const load = () => import('../minigames/fixture.testing.ts')\n")
-    expect(messages.filter((m) => m.ruleId === 'no-restricted-syntax' && /testing/.test(m.message))).not.toEqual([])
+  it('src/core/big has its own import rules, so it is checked on its own', async () => {
+    expect(restrictedImport(await lint('src/core/big/a.ts', TESTING_IMPORT))).not.toEqual([])
+    expect(restrictedImport(await lint('src/core/big/a.test.ts', TESTING_IMPORT))).toEqual([])
   })
+
+  // The selector sits in the block every `src` file shares, so a test file's `import()` of one is reported too: a test
+  // imports it statically, as every one does today.
+  it.each(['src/app/a.ts', 'src/ui/a.tsx', 'src/ui/a.test.ts'])(
+    'a dynamic import of one in %s is reported, because ESLint does not read it as an import',
+    async (file) => {
+      const messages = await lint(file, "export const load = () => import('../minigames/fixture.testing.ts')\n")
+      expect(messages.filter((m) => m.ruleId === 'no-restricted-syntax' && /testing/.test(m.message))).not.toEqual([])
+    },
+  )
 
   it.each(['src/ui/a.test.ts', 'src/ui/a.test.tsx', 'src/core/a.test.ts', 'src/ui/a.testing.ts', 'tests/a.ts'])(
     '%s may import one',
