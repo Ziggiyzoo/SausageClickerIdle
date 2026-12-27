@@ -9,5 +9,9 @@ export const createReportError =
     } catch {
       // A console that throws must not stop the record.
     }
-    record(error)
+    try {
+      record(error)
+    } catch {
+      // A record that throws (a redraw that fails) must not turn a caught error into an uncaught one.
+    }
   }

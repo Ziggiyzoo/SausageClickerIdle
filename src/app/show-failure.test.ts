@@ -107,7 +107,7 @@ describe('the all-keys-failed screen', () => {
     expect(game.autosave.stop).toHaveBeenCalledTimes(1)
     expect(game.runtime.stop).toHaveBeenCalledTimes(1)
     expect(showBootFailure).toHaveBeenCalledWith(boom)
-    expect(reportError).not.toHaveBeenCalled()
+    expect(reportError).toHaveBeenCalledWith(boom)
   })
 
   it('leaves the import screen once the mount has failed, so no import can write under a stopped game', () => {

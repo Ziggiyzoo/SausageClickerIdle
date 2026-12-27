@@ -60,12 +60,18 @@ export const createRenderGuard = ({
     } catch (error) {
       console.error(error)
       broken = true
-      problems.record(error)
-      // Before the page is replaced: a failure there must not leave the game saving.
+      // First, before the page is replaced and before anything that can fail: a failure there must not leave the game saving.
       try {
         onBroken?.(error)
       } catch (stopError) {
         console.error(stopError)
+      }
+      problems.record(error)
+      // The old tree's subscriptions to the store would otherwise outlive the nodes they draw to.
+      try {
+        render(null, mountPoint)
+      } catch (unmountError) {
+        console.error(unmountError)
       }
       const message = document.createElement('p')
       message.setAttribute('role', 'alert')

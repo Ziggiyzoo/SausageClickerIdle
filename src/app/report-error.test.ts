@@ -24,4 +24,16 @@ describe('reportError', () => {
     expect(() => report(new Error('x'))).not.toThrow()
     expect(record).toHaveBeenCalledTimes(1)
   })
+
+  it('never throws when the record does either, and still logs', () => {
+    const log = vi.fn()
+    const report = createReportError({
+      log,
+      record: () => {
+        throw new Error('redraw failed')
+      },
+    })
+    expect(() => report(new Error('x'))).not.toThrow()
+    expect(log).toHaveBeenCalledTimes(1)
+  })
 })

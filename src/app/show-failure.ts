@@ -87,6 +87,8 @@ export const createShowFailure =
                   try {
                     game?.runtime.stop()
                   } finally {
+                    // As in the boot chain: the console and the log first, then the screen.
+                    reportError(error)
                     showBootFailure(error)
                   }
                 }
