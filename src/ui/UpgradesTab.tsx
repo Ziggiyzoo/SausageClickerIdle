@@ -29,7 +29,7 @@ function DividendRow({
   const name = config.regions[region]?.locations[location]?.name ?? 'Location'
   const id = dividendKey(region, location)
   const next = shownNumber(nextDividendPct(config.balance, line.pct) * 100)
-  const seconds = format(fromNumber(dividendSeconds(config.balance, line.level)))
+  const secondsValue = fromNumber(dividendSeconds(config.balance, line.level))
   return (
     <li>
       <span class="item-name">
@@ -44,8 +44,8 @@ function DividendRow({
           <span class="item-figures" id={`dividend-cost-${id}`}>
             {gt(line.upgradeCost, ZERO) ? (
               <>
-                Costs £<Num visual={format(line.upgradeCost)} spoken={say(line.upgradeCost)} />, {seconds} seconds of
-                income
+                Costs £<Num visual={format(line.upgradeCost)} spoken={say(line.upgradeCost)} />,{' '}
+                <Num visual={format(secondsValue)} spoken={say(secondsValue)} /> seconds of income
               </>
             ) : (
               'No price yet: earn some income first'

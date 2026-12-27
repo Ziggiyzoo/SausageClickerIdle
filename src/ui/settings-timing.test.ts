@@ -36,6 +36,7 @@ const props = (over: Partial<SettingsPanelProps> = {}): SettingsPanelProps => ({
   },
   bulkBuyUnlocked: false,
   examples: { named: '1.23 million', scientific: '1.23e6', logarithmic: 'e6.09' },
+  examplesSaid: { named: '1.23 million', scientific: '1.23 times ten to the 6', logarithmic: 'ten to the 6.09' },
   relaxedScale: 2,
   notice: null,
   noticeSeq: 0,

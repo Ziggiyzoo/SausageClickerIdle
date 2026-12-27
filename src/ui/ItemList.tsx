@@ -81,14 +81,22 @@ function Row({
           Not enough Cash yet
         </span>
       ) : null}
+      {/* The button's name keeps the written figure (WCAG 2.5.3 Label in Name); the words are its description. */}
+      {detailSaid === detail ? null : (
+        <span class="visually-hidden" id={`buy-said-${id}`}>
+          {detailSaid.trim()}
+        </span>
+      )}
       <button
         type="button"
-        aria-describedby={short ? `short-${id}` : undefined}
+        aria-describedby={
+          [short ? `short-${id}` : '', detailSaid === detail ? '' : `buy-said-${id}`].join(' ').trim() || undefined
+        }
         aria-keyshortcuts={shortcutDigit}
         onClick={() => play.onBuy(id)}
       >
         Buy {name}
-        <Num visual={detail} spoken={detailSaid} />
+        {detail}
       </button>
     </li>
   )

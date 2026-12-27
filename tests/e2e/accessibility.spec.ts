@@ -460,6 +460,22 @@ test.describe('figures read as words (AC 6)', () => {
   })
 })
 
+test.describe('a control\'s name holds its visible text (WCAG 2.5.3, review question 3)', () => {
+  test('under Scientific a Buy button for several is named by the written figure, and described in words', async ({
+    page,
+  }) => {
+    const unlockers = ['hot-off-the-grill', config.achievements.find((a) => a.condition.kind === 'endOfSlice')!.id]
+    await start(page, {
+      'sc:settings': settingsText({ numberFormat: 'scientific', buyAmount: 10 }),
+      [CURRENT]: saveOf({ location: 2, owned: { [bun]: 600 }, cash: fromNumber(1e300), achievements: unlockers }),
+    })
+    await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
+    const buy = page.getByRole('button', { name: /^Buy Bun Tray \d+ for £[\d.]+e\d+$/ })
+    await expect(buy).toBeVisible()
+    await expect(buy).toHaveAccessibleDescription(/times ten to the \d+/)
+  })
+})
+
 test.describe('reduced motion (AC 8)', () => {
   test('the class is on the document root, not <main>, so the debug panel is covered, and it follows the setting', async ({
     page,

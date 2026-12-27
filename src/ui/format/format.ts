@@ -214,7 +214,7 @@ export const formatSpoken = (value: Big, settings: FormatSettings): string => {
     const logarithmic = /^e(\d+\.\d\d)$/.exec(body)
     if (logarithmic !== null) return `ten to the ${logarithmic[1]}`
     const unit = /^(\S+) ([A-Za-z]{2})$/.exec(body)
-    if (unit !== null && !NAMES.includes(unit[2]!)) return `${unit[1]} unit ${spelled(unit[2]!)}`
+    if (unit !== null) return `${unit[1]} unit ${spelled(unit[2]!)}`
     return body
   })()
   return negative ? `minus ${words}` : words

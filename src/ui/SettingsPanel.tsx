@@ -11,6 +11,8 @@ export type SettingsPanelProps = {
   readonly bulkBuyUnlocked: boolean
   // One sample number in each format, so the choice can be seen before it is made.
   readonly examples: Readonly<Record<NumberFormat, string>>
+  // The same examples as words: a written example such as 1.23e6 is read letter by letter.
+  readonly examplesSaid: Readonly<Record<NumberFormat, string>>
   // What Relaxed and Customers wait multiply mini-game time by, and Relaxed multiplies a customer's stay by.
   readonly relaxedScale: number
   readonly notice: string | null
@@ -96,6 +98,7 @@ export function SettingsPanel({
   settings,
   bulkBuyUnlocked,
   examples,
+  examplesSaid,
   relaxedScale,
   notice,
   noticeSeq,
@@ -107,6 +110,7 @@ export function SettingsPanel({
   onKeyboardShortcuts,
   nested,
 }: SettingsPanelProps) {
+  const sayable = examplesSaid[settings.numberFormat] !== examples[settings.numberFormat]
   return (
     <section aria-labelledby="settings-heading">
       {nested === true ? <h3 id="settings-heading">Preferences</h3> : <h2 id="settings-heading">Settings</h2>}
@@ -115,6 +119,7 @@ export function SettingsPanel({
         Number format
         <select
           id="setting-number-format"
+          aria-describedby={sayable ? 'setting-number-format-said' : undefined}
           value={settings.numberFormat}
           style={{ minHeight: '44px', font: 'inherit' }}
           onChange={(event) => onNumberFormat(event.currentTarget.value)}
@@ -126,6 +131,11 @@ export function SettingsPanel({
           ))}
         </select>
       </label>
+      {sayable ? (
+        <span class="visually-hidden" id="setting-number-format-said">
+          {FORMAT_LABELS[settings.numberFormat]}: {examplesSaid[settings.numberFormat]}
+        </span>
+      ) : null}
       {bulkBuyUnlocked ? (
         <div>
           <label style={row}>

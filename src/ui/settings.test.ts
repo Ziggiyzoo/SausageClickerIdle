@@ -61,6 +61,7 @@ const panelProps = (over: Partial<SettingsPanelProps> = {}): SettingsPanelProps 
   settings,
   bulkBuyUnlocked: false,
   examples: { named: '1.23 million', scientific: '1.23e6', logarithmic: 'e6.09' },
+  examplesSaid: { named: '1.23 million', scientific: '1.23 times ten to the 6', logarithmic: 'ten to the 6.09' },
   relaxedScale: 2,
   notice: null,
   noticeSeq: 0,
@@ -75,6 +76,15 @@ const panelProps = (over: Partial<SettingsPanelProps> = {}): SettingsPanelProps 
 const panel = (over: Partial<SettingsPanelProps> = {}) => expand(h(SettingsPanel, panelProps(over)))
 
 describe('SettingsPanel (AC 1)', () => {
+  it('describes a written example in words, so the option is not read letter by letter, and describes nothing for Named', () => {
+    const scientific = panel({ settings: { ...settings, numberFormat: 'scientific' } })
+    const select = controlNamed(scientific, /number format/i)!
+    const description = all(scientific).find((e) => e.props.id === select.props['aria-describedby'])
+    expect(text(description!.children)).toBe('Scientific: 1.23 times ten to the 6')
+    expect(select.props['aria-describedby']).toBeDefined()
+    expect(controlNamed(panel(), /number format/i)!.props['aria-describedby']).toBeUndefined()
+  })
+
   it('has a heading and a labeled control for each setting', () => {
     const tree = panel({ bulkBuyUnlocked: true })
     expect(byType(tree, 'h2').map((e) => text(e.children))).toContain('Settings')
