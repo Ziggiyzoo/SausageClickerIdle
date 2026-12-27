@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { profileGroups, stageDefs } from '../data/targets/phase1.ts'
 import { withMoveOn } from './pair.ts'
+import { PROFILES } from './profiles.ts'
 import { core, outsideNominal, reportOf, runOf } from './region-1.testing.ts'
 import type { Report } from './report.ts'
 
@@ -14,13 +15,17 @@ const PROFILE_NAMES = ['idle', 'active', 'baseline', 'activeHeld']
 
 const exitReport = (profile: string, seed: number): Report => {
   const result = runOf(core, profile, seed)
-  // The held run carries its pair's move-on stage, as the CLI builds it.
-  const run = profile === 'activeHeld' ? withMoveOn(result, runOf(core, 'active', seed)) : result
+  // A paired run carries its partner's move-on stage, as the CLI builds it (`pairedWith`).
+  const partner = PROFILES[profile]!.pairedWith
+  const run = partner === undefined ? result : withMoveOn(result, runOf(core, partner, seed))
   return reportOf(profile, seed, run, true)
 }
 
+let built: { readonly profile: string; readonly seed: number; readonly report: Report }[] | undefined
 const reports = (): { readonly profile: string; readonly seed: number; readonly report: Report }[] =>
-  PROFILE_NAMES.flatMap((profile) => SEEDS.map((seed) => ({ profile, seed, report: exitReport(profile, seed) })))
+  (built ??= PROFILE_NAMES.flatMap((profile) =>
+    SEEDS.map((seed) => ({ profile, seed, report: exitReport(profile, seed) })),
+  ))
 
 describe('the Phase 1 exit run on the shipped config (seeds 1 to 5, as CI runs them)', () => {
   it('is an exit run that passes for every profile and seed', () => {
@@ -42,8 +47,9 @@ describe('the Phase 1 exit run on the shipped config (seeds 1 to 5, as CI runs t
       expect.arrayContaining(['firstPurchase', 'incomeCurve', 'location', 'region', 'dividend', 'moveOn']),
     )
     for (const { profile, seed, report } of reports()) {
-      const group = profileGroups[profile]!
-      const asked = required.filter((d) => d.groups === undefined || d.groups.includes(group))
+      const group = profileGroups[profile]
+      expect(group, `${profile} has a target group`).toBeDefined()
+      const asked = required.filter((d) => d.groups === undefined || d.groups.includes(group!))
       for (const d of asked)
         expect(
           report.stageStatus.find((s) => s.kind === d.kind)?.status,
@@ -81,7 +87,8 @@ describe('the Phase 1 exit run on the shipped config (seeds 1 to 5, as CI runs t
     for (const seed of SEEDS) {
       const t = exitReport('activeHeld', seed).targets.find((x) => x.id === 'move-on-delay')!
       expect(t.status, `seed ${seed}`).toBe('pass')
-      expect(t.actual, `seed ${seed}`).toBeGreaterThanOrEqual(0.9)
+      expect(t.actual, `seed ${seed}`).not.toBeNull()
+      expect(outsideNominal(t), `seed ${seed}`).toBe(false)
     }
   })
 })

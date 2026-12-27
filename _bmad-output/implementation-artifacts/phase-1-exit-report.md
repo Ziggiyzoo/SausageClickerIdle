@@ -56,7 +56,7 @@ Local timings on this VM (the sandbox, 5 cores, not a CI runner):
 | `make lint unit` | pass: 182 files, 4,239 tests (including `src/sim/phase-1-exit.test.ts`, 5 tests, about 17 s) | 171 s (120 s) |
 | Save round-trip and migration tests | pass: `src/core/save`, `src/core/save/migrations`, `src/sim/save-fixtures.test.ts`, `src/sim/shipped-save.test.ts`: 13 files, 256 tests | in `make unit` |
 | `npm run test:e2e` | pass: 546 tests | 326 s (5.4 min; 90 s) |
-| `make integration` | INTEGRATION_RESULT | INTEGRATION_TIME (120 s) |
+| `make integration` | pass (build, release-bundle scan, smoke, 546 e2e, harness Overall verdict pass); compared with the golden report: same config hash, all 339 metric rows change 0 or n/a | 342 s (5.7 min; 120 s) |
 
 The `make lint unit` figure is over the soft budget by the same margin Story 10.8 recorded (168 s); this story adds one 17 s file that runs in a parallel worker. The existing deferred entry on the `make lint unit` time (owner decision) already covers it.
 
