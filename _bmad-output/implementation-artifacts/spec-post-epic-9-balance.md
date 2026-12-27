@@ -85,7 +85,7 @@ Owner to confirm (all numbers from `npm run sim` over seeds 1 to 20, before on `
 
 ## Spec Change Log
 
-No frozen claim was found false. Deviations from the Code Map and Tasks, which are not frozen, for the owner to confirm:
+Independent review, finding 5: the line "no frozen claim was found false" was wrong. The frozen "Never: weaken a test" sits beside bound changes to the dominance test, the before-you-go test, `big-customers.test.ts`, `scenario.test.ts` and the e2e critic floor. Each is disclosed with before and after in Implementation Notes "Changed existing tests" and in the PR's "Existing tests changed", and the PR lists them for the owner to confirm. The other deviations from the Code Map and Tasks, which are not frozen, for the owner to confirm:
 
 - **2026-12-27, tests split.** Task 2 named one file, `region-1-balance.test.ts`; it ran 100 whole-region runs in one worker (90 s). It became `region-1-idle`, `region-1-active`, `region-1-baseline` and `region-1-events-cost` plus `region-1.testing.ts` so vitest runs them in parallel. The checks are unchanged. KEEP: each check compares the measured value with the nominal bound itself, so it is not vacuous on a build without the label.
 - **2026-12-27, `Target.tolerance`.** The proposal does not say whether the 10% applies to a regression band. It does not: an optional `tolerance` on the target (0 for the two bands) keeps the band as the proposal states it. KEEP: `tolerance: 0` on both regression targets and the test that the effective bounds equal the nominal ones.
@@ -94,7 +94,9 @@ No frozen claim was found false. Deviations from the Code Map and Tasks, which a
 
 ## Review Triage Log
 
-Build's own review: this session read its diff against the spec and the proposal; no reviewer layers ran for it. Independent pass (`bmad-build` step 4): Blind Hunter, Edge Case Hunter and Verification Gap ran as three separate subagents (Sonnet, high effort), launched together on the diff of `baseline_commit` to HEAD without the regenerated golden report. The Acceptance Auditor is a `bmad-code-review` layer and did not run here; the independent `bmad-code-review` pass is the next stage of the lifecycle. Verdicts over 27 rows: `high` none, `medium` 5, `low` 15, `false` 7; five new deferred-work entries.
+### Build's own review (`bmad-build` step 4)
+
+Blind Hunter, Edge Case Hunter and Verification Gap ran as three separate subagents (Sonnet, high effort), launched together on the diff of `baseline_commit` to HEAD without the regenerated golden report. The Acceptance Auditor (a `bmad-code-review` layer) did not run here, so this review was not the four-layer one; the agent's own read of its diff against the spec and the proposal was solo. Verdicts over 27 rows: `high` none, `medium` 5, `low` 15, `false` 7; five new deferred-work entries.
 
 | # | Layer | Finding | Verdict | Disposition |
 |---|---|---|---|---|
@@ -125,3 +127,27 @@ Build's own review: this session read its diff against the spec and the proposal
 | 25 | Edge Case Hunter | Per-seed events-cost test removed | false | D33 retires it |
 | 26 | Edge Case Hunter | `scenario.test.ts` accepts either pass label | false | The prior `pass` covered both; the mini-config is pinned near the bounds by design |
 | 27 | Verification Gap | No verification gaps; run and scenario changes are disclosed | false | No action |
+
+### Independent `bmad-code-review` pass (2026-12-27)
+
+Blind Hunter (14 raw findings), Edge Case Hunter (13 raw), Verification Gap (4 and notes) and Acceptance Auditor all ran as independent subagents; not solo. Acceptance Auditor verdict: PASS WITH FINDINGS. The reviewer also checked that the golden report has zero diff against a fresh run, that no `pass (tolerance)` entry remains, that only the three OD1 knobs moved, and ran 14 mutants (12 killed; the critic 3.5 to 3 mutant survived the events-cost and active-region tests as expected, `big-customers.test.ts` pins the value; one not applied). Thirteen findings:
+
+| # | Severity | Finding | Disposition |
+|---|---|---|---|
+| 1 | medium | The e2e critic floor (`>= 2`) no longer tells the bigger reward from the free x2, and no shipped-config test covered it | Patched: the e2e test asserts the announced band's exact multiplier and that the boost lasts longer than the free 30 s and pays more multiplier-seconds; `big-customers.test.ts` asserts both for every band on the shipped config, and a higher multiplier than the free x2 for `good` and `perfect` |
+| 2 | low | UK spellings in code added by this PR | Patched (`authorized`, `labeled`, `outward` x2); `phase1.ts` line 4 pre-dates the PR and is untouched |
+| 3 | low | Restating and change-log comments | Patched: shortened or deleted in `report.ts`, `region-1.testing.ts`, `targets.ts`, `balance.ts`, `run.test.ts`, `big-rewards.test.ts`, `ci-sim-args.mjs`; the e2e "was 2.28" comment went with finding 1 |
+| 4a | low | `testing.md` lines 75 and 77 say the nightly profiles stay report-only | Patched: dated to the story, with the P5 bands named |
+| 4b | low | GDD D22 says report-only | Patched |
+| 4c | low | `AGENTS.md` project-commands row says report-only | Owner decision (agents do not edit `AGENTS.md`): proposed wording "inside regression bands (P5)" in the PR comment; deferred-work entry |
+| 5 | medium | Triage Log lacks the independent pass; Spec Change Log said no frozen claim was false | Patched: this section, and the Spec Change Log line |
+| 6 | dismiss | Dominance test bound exactly 0 to at most `EVENT_SLICE_SECONDS` | Dismissed: a consequence of the retune, disclosed with before and after |
+| 7 | dismiss | `big-customers` mixed free-reward test and before-you-go test changed | Dismissed: they follow from the constants; per-seed cooldown assertions kept |
+| 8 | dismiss | `scenario.test.ts` accepts either pass label | Dismissed: the mini-config sits on the tolerance by design; the shipped run is what D35 governs |
+| 9 | dismiss | The hard-coded `RANGE` in `nightly-bands.test.ts` equals the measured range | Dismissed: the shipped-runs test catches a stale band |
+| 10 | dismiss | Degenerate `mixed` region band, wide end-income bands, holdout seeds | Dismissed: already in deferred-work with owner lines |
+| 11 | dismiss | `epics.md` still says x5 and 15 minutes in Story 9.5's criteria | Dismissed: frozen Story 9.5 criteria; the As-built note carries the new values |
+| 12 | defer | `make lint unit` about 150 s against 120 s; 20-seed runs in unit; `region-1-baseline.test.ts` re-runs a profile equal to `active`; no runs shared between files | Deferred, `owner: owner decision` (deferred-work entry of this fix; PR follow-up) |
+| 13 | low | `report.test.ts` `toMatch(/pass \(tolerance\)[^|\n]*nominal/)` also matched the static intro sentence, so it could not fail on the row | Patched: removed; the `toContain` row assertion is the check |
+
+Questions the review could not settle, and their answers: (1) a Food critic whose lowest band pays the free x2 is not a stop under D34, since the reward lasts 60 s against 30 s; kept at x3.5, owner to confirm with the x4.5 and threshold x4.2 alternatives. (2) The 20-seed checks stay in `make unit` (the spec's choice; finding 12). (3) Region time reads the game clock, as built; owner to confirm. (4) `AGENTS.md` is not edited by an agent (finding 4c). (5) A version 9 report is now refused by `sim compare`, with a test (`compare.test.ts`).
