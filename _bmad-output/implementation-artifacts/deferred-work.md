@@ -190,8 +190,9 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
   summary: `Autosave` does not re-arm its timer after the runtime has stopped and started again (only a hot reload does that, and it rebuilds both). When Epic 10's shell can pause and resume the runtime, call `autosave.start()` again or arm the timer from `Runtime.start`.
   evidence: Story 7.2 `autosave.ts` (`arm` stops at the first tick that finds the runtime not running).
-  owner: unassigned
+  owner: phase 2
   re-owned: Story 10.1 (2026-12-27): the Phase 1 shell never pauses and resumes the runtime: it starts once at boot and stops only at a hot reload (which rebuilds both) or a failure (which ends autosave on purpose). Nothing in Epic 10 calls `runtime.start()` a second time, so there is no consumer to test against (unchecked until stories 10.3 to 10.5 are built: recheck at the Epic 10 retro). A Capacitor app-lifecycle pause (Phase 4) is where it matters.
+  re-owned: phase 2 (post-epic 10, 2026-12-27, retro item 10): the Epic 10 retro found no Epic 10 consumer; the recheck it asked for found none, so it goes with the Phase 2 first-story context (a pause/resume of the runtime is a Phase 4 Capacitor concern).
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
   summary: Story 7.3 calls `autosave.saveNow('migration')` before a migration commits, and must meet architecture 9.3 ("the pre-migration envelope is backed up first"). `saveNow` does NOT do that today: a forced save writes the NEW state to backup 1 and `current`, so the old on-disk `current` is never kept, and migration runs on load before any runtime exists (`saveNow` then resolves `{ ok: false, failedKeys: [] }`). Story 7.3 needs a forced mode (or a store method) that shifts the existing raw `current` text into backup 1 before writing, so the raw pre-migration text ends in backup 1. Story 7.3's AC "a forced backup was written first" is the home. It must also refresh the store's picture of the keys (a `load()`) if it writes by another route.
   evidence: Story 7.2 review finding 3 (`save-store.ts` `issue`, `meta.force` branch); Story 7.2 acceptance criterion 1 ("Move on, import or a migration is about to run"); only Move on exists today and is sound, because its `beforeAction` checkpoint passes the pre-move state.
@@ -556,7 +557,8 @@
 - Decide whether frame time and `Clock.monotonicNow` share an origin in the fake platform (1.7).
   resolved: frame time is ignored in favour of `Clock.monotonicNow` (Story 1.7, recorded under "From Story 1.7") (agent/fix/epic-4-decisions, 2026-12-21).
 - bfcache restore signal (`pageshow`) and `persist` retry after denial, if the shell needs them. `pageshow` is still open after the Epic 2 retro fixes.
-  owner: unassigned
+  re-owned: phase 2 (post-epic 10, 2026-12-27, retro item 10): the Epic 10 retro rechecked and found no Phase 1 screen that needs a `persist` retry or a `pageshow` signal; both wait for the Phase 2 first-story context.
+  owner: phase 2
   re-owned: Story 10.1 (2026-12-27): the earlier note stands: after a bfcache restore the runtime's next wake-up settles the wall gap, so no `pageshow` signal is needed; the `persist` retry needs a screen that tells the player storage may be cleared, and no Phase 1 UX requirement asks for one (unchecked until stories 10.3 to 10.5 are built: recheck at the Epic 10 retro).
   note: re-owned from epic 7 (Story 7.1, 2026-12-22): `pageshow` and the `persist` retry are storage and lifecycle wiring, which Story 7.2 builds.
   note: re-owned from story 7.2 (Story 7.2, 2026-12-22): not needed yet. After a bfcache restore the runtime's next wake-up reads the wall gap since the `highWater` stamped at `pagehide` and settles it, so no `pageshow` signal is required; a `persist` retry matters only once the shell can tell the player that storage may be cleared, which is a shell screen.
