@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-27-2026 22:16
+last_updated: 12-27-2026 22:41
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -615,8 +615,8 @@ action_items:
     epic: 8
     action: "Apply the 1e5 bases for the highest-income and total-clicks families,
       regenerate v4.json and the golden report, and hold the deploy approval for 9ab8267
-      until it merges (fix list now). Done for total clicks only: at 1e5 for both
-      the owner's event-cost band failed, and the owner chose clicks only on 2026-12-25"
+      until it merges (fix list now). Done for total clicks only: at 1e5 for both the
+      owner's event-cost band failed, and the owner chose clicks only on 2026-12-25"
     owner: "Agent, then owner"
     status: done
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
@@ -646,8 +646,8 @@ action_items:
     epic: 8
     action: "Add an ITEM_COST_GROWTH minimum to the config schema and a round cap
       to settleAchievements (fix list now). The round cap is done (post-Epic-8 fix);
-      the minimum stays deferred as an owner decision until the retune rules are next
-      revisited"
+      the minimum stays deferred as an owner decision until the retune rules are
+      next revisited"
     owner: "Agent"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-8-retro-2026-12-23.md"
@@ -706,8 +706,8 @@ action_items:
   - id: "epic-9-retro-item-79-propose-agent-rules-gh-pr-checks-watch-a"
     epic: 9
     action: "Propose agent rules: gh pr checks --watch and other waits foreground-only,
-      never Monitor or tail -f (process rule for CLAUDE.md; breached twice in Epic
-      9; the harness also auto-backgrounds a watch after 180 s)"
+      never Monitor or tail -f (process rule for CLAUDE.md; breached
+      twice in Epic 9; the harness also auto-backgrounds a watch after 180 s)"
     owner: "Owner"
     status: done
     ref: "_bmad-output/implementation-artifacts/epic-9-retro-2026-12-25.md"
@@ -791,7 +791,8 @@ action_items:
     epic: 10
     action: "Decide the test-time budgets or shrink the e2e and claim tests; every
       Epic 10 story exceeded unit 120 s, e2e 90 s and integration 120 s (unit 171-185
-      s, e2e 298-328 s, integration 321-359 s); supersedes epic-9-retro-item-82"
+      s, e2e 298-328 s, integration 321-359 s); tracked here, and epic-9-retro-item-82
+      stays open as the older record"
     owner: "Owner decides, agent implements"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-10-retro-2026-12-27.md"
@@ -818,7 +819,8 @@ action_items:
     action: "TEA test review of the Epic 8 to Epic 10 tests: cannot-fail assertions
       (14 mentions across ten reviews), the Windows play.spec timing flake, the unexplained
       Story 10.1 CI hang, the transient tab-panels.test.ts failure (follow-up for
-      bmad-testarch-test-review; extends epic-8-retro-item-74 and epic-9-retro-item-83)"
+      bmad-testarch-test-review; tracked here, and epic-8-retro-item-74 and epic-9-retro-item-83
+      stay open as the older records)"
     owner: "TEA"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-10-retro-2026-12-27.md"
@@ -832,9 +834,10 @@ action_items:
     ref: "_bmad-output/implementation-artifacts/epic-10-retro-2026-12-27.md"
   - id: "epic-10-retro-item-95-triage-deferred-work-md-51-owner-decisio"
     epic: 10
-    action: "Triage deferred-work.md (51 owner decision and 87 unassigned open entries
-      of 149; 419 entries, +52 in Epic 10) and retire owner: unassigned for new entries
-      (owner session, then AGENTS.md rule)"
+    action: "Triage deferred-work.md (counts as at 3290f10 by the rule in the retro's
+      Assumptions: 419 entries, +52 in Epic 10, 149 open, of which 51 owner decision and
+      87 unassigned; after this PR 420, 150 open, 52 owner decision and 86 unassigned)
+      and retire owner: unassigned for new entries (owner session, then AGENTS.md rule)"
     owner: "Owner"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-10-retro-2026-12-27.md"
@@ -851,7 +854,8 @@ action_items:
     epic: 10
     action: "Run the maintain skill for the 6 npm audit findings (4 moderate, 2 high),
       all via the devDependency @preact/preset-vite (semver-major fix 2.9.4); open
-      since Epic 8 (fix list now)"
+      since Epic 8 (fix list now; tracked here, and epic-8-retro-item-76 and epic-9-retro-item-87
+      stay open as the older records)"
     owner: "Agent"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-10-retro-2026-12-27.md"
@@ -868,9 +872,12 @@ action_items:
     epic: 10
     action: "Post-epic housekeeping: epic-10 done, AGENTS.md line 174 report-only
       wording, npm run perf in AGENTS.md Project commands, stack story PRs at most
-      two deep and commit WIP before long commands (fix list now plus process rule)"
+      two deep and commit WIP before long commands (fix list now plus process rule).
+      Done in this PR: epic-10 done, the AGENTS.md wording and the perf row. Left: the
+      stack-depth and commit-WIP process rule, which needs the owner's CLAUDE.md or
+      orchestrator-prompt change"
     owner: "Agent"
-    status: open
+    status: in-progress
     ref: "_bmad-output/implementation-artifacts/epic-10-retro-2026-12-27.md"
   - id: "epic-10-retro-item-100-owner-manual-items-gating-the-phase-1-ex"
     epic: 10
