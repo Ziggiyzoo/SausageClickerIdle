@@ -2547,6 +2547,8 @@ So that the UI is verified in a real browser.
 
 **Carries from the pre-Epic-8 triage (owner-approved 2026-12-23; not an acceptance criterion):** the `deferred-work.md` entry with `owner: story 10.7`, cited by summary text: add `@axe-core/playwright` and run axe-core on the debug panel and the app (a new dependency, which the story says in its PR). The manual screen-reader pass left over from the Story 3.3 review (T8) moved to Story 10.6.
 
+**As built (Story 10.7; not an acceptance criterion):** most of the criteria were met by the specs of Stories 10.1 to 10.6 (boot, buy, win, Move on, save and reload, export and import, the welcome-back with a faked clock, axe on the play screen and the tabs, `make integration`'s failure paths). The story added `tests/e2e/axe.spec.ts` (whole-page axe on every tab, the debug panel and Sausage Catch paused), `journey.spec.ts` (the keyboard-only journey, with a pointer-event recorder), `failures.spec.ts` (stopped game, throwing re-render, failed boot, failed load, the `reportError` hand-overs), more reflow screens, a forced-colors computed-style case, and the ESLint rule for `*.testing.ts` imports. `ci.yaml` already installs Chromium, so there is no workflow change; `SCHEMA_VERSION` stays 4. See `spec-10-7-end-to-end-accessibility-and-ci.md` and architecture 12.
+
 ### Story 10.8: Performance and bundle gates
 
 Renumbered from 10.7 by the 2026-12-26 accessibility correct-course.

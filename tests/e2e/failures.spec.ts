@@ -4,8 +4,9 @@ import { axeViolations } from './support/axe.ts'
 
 // Story 10.7 closes the failure paths no browser test reached (deferred-work.md, Story 10.1 and 10.2 reviews): a game that
 // stops because the core throws, a store-driven re-render that throws, a boot that fails and is reloaded, a failed load, and
-// an import whose commit rejects. Each fault is put in after the game is up, by replacing a built-in the failing code uses, so
-// the real handlers run. Every screen says what happened in plain words, offers Reload or Copy diagnostics, and passes axe.
+// an import whose commit rejects. Each fault is put in by replacing a built-in the failing code uses (after the game is up, except for the
+// boot), so the real handlers run. The screens that stop the game or the boot say so in plain words, offer Reload and Copy
+// diagnostics, and pass axe.
 type Probe = { time: number }
 const POLL = { timeout: 15_000 }
 const probe = (page: Page) =>

@@ -9,7 +9,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 
 // Returns "rule: target" lines, so a failing scan names what to fix. `scope` limits the scan to one region of the page.
 export const axeViolations = async (page: Page, scope?: string): Promise<string[]> => {
-  // The click feedback pops over its neighbours for 0.35 s, and axe reads the colour behind an element where it is drawn.
+  // The click feedback pops over its neighbors for 0.35 s, and axe reads the color behind an element where it is drawn.
   await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== 'running'))
   const scan = () => {
     const builder = new AxeBuilder({ page })

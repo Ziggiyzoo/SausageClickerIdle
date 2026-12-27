@@ -75,7 +75,7 @@ test.describe('axe on the whole page (WCAG 4.1.2)', () => {
     expect(await axeViolations(page)).toEqual([expect.stringMatching(/^button-name: /)])
   })
 
-  // Scanned paused: while it plays the sausages move, and axe reads the colour behind one where it is drawn, so a contrast
+  // Scanned paused: while it plays the sausages move, and axe reads the color behind one where it is drawn, so a contrast
   // result would be about the frame, not the page. The pause is a state a player meets, with its own overlay.
   test('reports no violations with Sausage Catch paused', async ({ page }) => {
     await page.goto('/')
