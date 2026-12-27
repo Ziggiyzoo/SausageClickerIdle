@@ -50,15 +50,6 @@ const saveOf = (patch: Partial<GameState>) => {
   return core.save.encode({ ...core.initialState(1), ...patch }, { gameVersion: '0.0.0', savedAt: now, highWater: now })
 }
 const grillMaster = (page: Page) => page.getByRole('button', { name: 'Click Grill Master' })
-const activeName = (page: Page) =>
-  page.evaluate(() => {
-    const el = document.activeElement
-    return el === null || el === document.body
-      ? 'BODY'
-      : `${el.tagName.toLowerCase()}|${el.getAttribute('aria-label') ?? el.textContent?.slice(0, 40) ?? ''}`
-  })
-const notBody = async (page: Page) => expect(await activeName(page)).not.toBe('BODY')
-
 const start = async (page: Page, entries: Record<string, string> = {}) => {
   await seed(page, entries)
   await page.goto('/')
@@ -460,7 +451,7 @@ test.describe('figures read as words (AC 6)', () => {
   })
 })
 
-test.describe('a control\'s name holds its visible text (WCAG 2.5.3, review question 3)', () => {
+test.describe("a control's name holds its visible text (WCAG 2.5.3, review question 3)", () => {
   test('under Scientific a Buy button for several is named by the written figure, and described in words', async ({
     page,
   }) => {

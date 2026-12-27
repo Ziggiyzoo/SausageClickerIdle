@@ -2261,3 +2261,8 @@ Recorded 2026-12-16, from the owner.
   summary: `src/ui/tab-panels.test.ts` "names a hidden achievement once it is unlocked, and only that one" failed once in a parallel run of `src/ui` and `src/minigames` (the failure text was not captured) and passed in the three runs that followed. Flaky until shown otherwise: TEA test review should look at its use of `flush`.
   evidence: Story 10.6 fix pass, one failed run; the case was not rerun until green, only re-run three times to see whether it recurs.
   owner: unassigned
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-10-6-accessibility-pass.md`
+  summary: The end-of-slice dialog's `focusOnShow` guard (`focusIsFree`, "the end-of-slice dialog's `focusOnShow` guard") has no case of its own: the helper is unit-tested and the welcome-back dialog has the e2e case (a text field keeps focus), but nothing opens the end-of-slice dialog while a field is focused.
+  evidence: Story 10.6 build review, row 25 of the Review Triage Log.
+  owner: story 10.7
