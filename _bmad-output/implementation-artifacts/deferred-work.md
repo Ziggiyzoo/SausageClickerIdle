@@ -74,6 +74,7 @@
   summary: The forced import backup goes through `saveNow` (`src/app/transfer.ts`, `backUp: autosave.saveNow('import')`), not `trigger`, so its failure never raises or clears the "not being saved" alert; the import reports its own backup failure through its import error. Epic 10 decides whether `saveNow` should tell `onResult` too.
   evidence: Story 7.6 review finding 4. Owner-to-confirm, low (recommended: the import flow's own error is enough).
   owner: epic 10
+  resolved: Story 10.3, 2026-12-27: kept as it is, as recommended. `saveNow` still does not tell `onResult`; an import whose backup fails reports it through the import's own error, which the Settings tab shows (the import control moved there). No code changed.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-6-settings-and-copy-diagnostics.md`
   summary: The `reduced-motion` class is only on `<main>` (`src/ui/App.tsx`); the debug panel, `html { scroll-behavior }` and any future overlay or portal outside `main` are not covered. Move the class to `document.documentElement`, or require overlays to live inside `main`. Also, a settings notice with identical text on a second failed write is not re-announced by a screen reader (`SettingsPanel`'s polite region).
   evidence: Story 7.6 review findings 9 and 16.
@@ -122,7 +123,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: A player has no control to restore backup 1 to 3 (the replaced game after an import is kept there, as the story asks, but only a manual storage edit gets it back). If a restore control is wanted it belongs with settings or the Epic 10 screens.
   evidence: Story 7.4 AC "a forced backup is written, then it commits" holds; nothing reads a backup on demand.
-  owner: epic 10
+  owner: owner decision
+  re-owned: Story 10.3, 2026-12-27: no Story 10.3 criterion asks for a restore control (the Settings tab holds "the Epic 7 settings, export and import, and Copy diagnostics"), so it is not built. Recommended: not in Phase 1; a player can export, and the backups are kept for the owner's support.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: The import control inside `LoadFailed` sits in a `role="alert"` section and has its own `role="alert"` error, so a screen reader may read the whole screen again when the error changes; the file input's focus after a failed check, and focus after Cancel or after the import stops (the preview unmounts with the focused button), are not moved; the export `role="status"` notice and the "Importing" status are mounted already holding their text, which a screen reader may not announce. Only tree-shape and Playwright role and focus-on-open checks exist. Add to the Epic 10 screen-reader and keyboard pass. Review (2026-12-22): an always-mounted, empty live region that is filled later is the cheap fix for the notice and the "Importing" status; focus is lost after Cancel or Replace.
   evidence: Story 7.4 review; `src/ui/ImportSave.tsx`, `src/ui/LoadFailed.tsx`.
@@ -149,7 +151,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-4-export-and-import.md`
   summary: The export Blob URL is revoked 10 seconds after the click (`download` in `src/app/main.ts`) and no test covers the revoke, nor that the download starts. The preview shows an absolute date and time (`toLocaleString`), not "saved 3 days ago" (architecture 9.4 gives that as an example); recorded in the 9.4 as-built note, owner-to-confirm (low).
   evidence: Story 7.4 review (Verification Gap, mutant S15; Acceptance Auditor).
-  owner: epic 10
+  owner: owner decision
+  resolved: partly, Story 10.3, 2026-12-27: the revoke is now tested in a real browser (`tests/e2e/transfer.spec.ts`, "the export's Blob URL is revoked 10 seconds after the download starts", with the page clock moved on); the download itself was already covered ("export as a file downloads ..."). Not done: the relative date ("saved 3 days ago") in the import preview. No Story 10.3 criterion asks for it and an absolute date and time is the clearer text for a screen reader, so it re-owns to the owner. Recommended: keep the absolute date.
 
 ## Deferred from: Story 7.3 (2026-12-22)
 
@@ -1264,6 +1267,7 @@ Recorded 2026-12-16, from the owner.
   summary: No UI buys a Night Shift level and the debug panel has no control for it; the purchase is reachable through `apply({ type: 'buyNightShift' })` only. `derive(...).nightShift` carries the level, limit and Cash price for the screen.
   evidence: Epic 10 (UI shell) lists Night Shift on the location screen.
   owner: story 10.3
+  resolved: Story 10.3, 2026-12-27: the Upgrades tab shows Night Shift (level, cost in Cash and in seconds of income, effect per level) with a Buy button that dispatches `buyNightShift` (`src/ui/UpgradesTab.tsx`, `src/app/play-controller.ts` `onBuyNightShift`). Tests: `src/ui/tab-panels.test.ts` "the Upgrades tab: Night Shift", `src/app/play-controller.test.ts` "buying a dividend upgrade, Night Shift and Franchise upgrades", `tests/e2e/tabs.spec.ts` "an upgrade spends Cash and says what it did, and a Night Shift level too".
   re-owned: story 10.3, 2026-12-27: the Night Shift purchase is listed in Story 10.3's Upgrades tab criterion ("its upgrades with the cost in seconds of income, Night Shift, and a Before you go panel"), not in 10.2's criteria. Changed the owner line to story 10.3.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: The Night Shift price follows income before events (the reading itself, level `k` as levels already bought, is kept: owner, 2026-12-22, all recommended), so a level is cheapest when income is low (just after a Move on or early in a location), and a player can buy the dearer levels cheaply then. The GDD says "hours of current income"; a price floor, or pricing from peak income, would change it.
@@ -1571,6 +1575,7 @@ Recorded 2026-12-16, from the owner.
   summary: `core.achievements.list(state)` returns the name of a hidden, locked achievement; the screen must show a blank, and name a locked hidden entry for assistive technology as the accessibility standard asks. Decide whether the list withholds the name itself.
   evidence: Story 8.3 build review (Blind Hunter).
   owner: story 10.3
+  resolved: Story 10.3, 2026-12-27: the core list withholds the name (`HIDDEN_NAME`, `src/core/achievements/achievements.ts` `list`), so a locked hidden entry reads "Hidden achievement" and the real name comes with the unlock. The id is still returned (it is a key, and no screen prints it; owner to confirm). Tests: `src/core/achievements/hidden.test.ts` "withholds the name of a locked hidden achievement", `src/sim/hidden-achievements.test.ts`, `src/ui/tab-panels.test.ts` "the Achievements tab", `tests/e2e/tabs.spec.ts` "a locked hidden achievement is ...".
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.3: accessibility item routed to its story.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-3-hidden-joke-achievements.md`
   summary: The harness recorder counts `eventStart` and `eventCountered` but not `eventExpired`, so the report cannot say how many promotions ran out, which is what Mushy Pea Soup's reach depends on.

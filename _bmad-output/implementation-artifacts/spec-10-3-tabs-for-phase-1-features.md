@@ -3,7 +3,7 @@ title: 'Story 10.3: Tabs for Phase 1 features'
 type: 'feature'
 created: '2026-12-27'
 baseline_commit: '94ec1c5dd7e73942b4730bb1807cdf817e98c640'
-status: 'in-progress'
+status: 'in-review'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -64,9 +64,37 @@ context:
 - [ ] `tests/e2e/*.spec.ts` -- open the Settings tab where the settings are read
 - [ ] `_bmad-output/implementation-artifacts/deferred-work.md` -- close or re-own each entry owned by this story
 
-**Acceptance Criteria (test that checks each):** recorded under Implementation Notes once the tests exist.
+**Acceptance Criteria (test that checks each):**
+- Map lists region 1's locations as won, current and locked in text -> `src/ui/tab-panels.test.ts` ("the Map tab") and `tests/e2e/tabs.spec.ts` ("the Map tab lists the locations as Won, Current and Locked in text").
+- Upgrades shows each conquered location's dividend line, its upgrades with the cost in seconds of income, Night Shift and a Before you go panel -> `src/ui/tab-panels.test.ts` ("the Upgrades tab: dividends", "Night Shift", "Before you go and messages"), `src/app/play-controller.test.ts` ("buying a dividend upgrade, Night Shift and Franchise upgrades"), `src/app/offline-offers-controller.test.ts` ("hands the route to the focus function ...") and `tests/e2e/tabs.spec.ts` ("the Upgrades tab").
+- Shares shows the balance, the rate and the four Franchise upgrades with level, cost and effect -> `src/ui/tab-panels.test.ts` ("the Shares tab") and `tests/e2e/tabs.spec.ts` ("the Shares tab").
+- Achievements lists unlocked and locked, hides locked hidden names, shows the bonus total -> `src/ui/tab-panels.test.ts` ("the Achievements tab"), `tests/e2e/tabs.spec.ts` ("the Achievements tab").
+- A locked hidden achievement's name is in no visible text or accessible name, and `core.achievements.list` stops returning it -> `src/core/achievements/hidden.test.ts` ("withholds the name of a locked hidden achievement ..."), `src/sim/hidden-achievements.test.ts` ("does not return the shipped names ...") and the two e2e checks above (page text, `aria` snapshot, labels, titles, markup).
+- Settings holds the Epic 7 settings, export, import and Copy diagnostics -> `src/ui/settings-tab.test.ts`, `tests/e2e/tabs.spec.ts` ("the Settings tab") and the Settings-tab opening added to `tests/e2e/settings.spec.ts`, `transfer.spec.ts`, `saves.spec.ts`.
+- Each tab has a heading and an accessible name, and axe reports no violations -> `src/ui/tab-panels.test.ts` ("every tab"), `tests/e2e/tabs.spec.ts` ("each tab has a heading ...", "accessibility": every tab of a populated game, with messages and a maxed line).
 
 ## Implementation Notes
+
+**SCHEMA_VERSION: no bump.** No payload field is added, removed, renamed or re-typed, and no cap, cost, `maxLevel`, band fraction or location moves. The achievements list is derived from the saved ids, so withholding a name changes nothing saved. OD2 holds: no file under `src/data` changed, and the harness does not read the list's name, so the golden report is unchanged (`make integration` confirms).
+
+**What was built.**
+- `core.achievements.list` returns `name: "Hidden achievement"` (`HIDDEN_NAME`) for a hidden achievement that is locked, and the real name once unlocked (`src/core/achievements/achievements.ts`).
+- Five tab components (`MapTab`, `UpgradesTab`, `SharesTab`, `AchievementsTab`, and the Settings content `App` hands to `Shell`), with `BeforeYouGo` hosted by the Upgrades tab. `upgrades.ts` holds the seconds-of-income and effect wording; a test pins it to the cost the core reports.
+- `PlayProps` gains `onBuyDividend`, `onBuyNightShift`, `onBuyFranchise`, `upgradeNote` and `sharesNote`; `createPlayController` dispatches the core's `buyDividend`, `buyNightShift` and `buyFranchise` and says each result politely, as it does for a buy.
+- The Settings, Export, Import and Diagnostics sections take a `nested` prop: in the tab they are `h3` under the tab's `h2`, and the settings section reads "Preferences". With no running game (a halted game, a failed load) `App` draws them where they were, as `h2`.
+- `OfflineOffers` takes `hosted`: the welcome-back offer and the live region stay in the offers section, the before-you-go offer moves to the Upgrades tab. The offers controller's `focusRegion` takes the route, so the closing mini-game returns focus to the panel of the offer that was played.
+
+**Owner-to-confirm (OD10, simplest reading taken).**
+1. A locked hidden achievement is listed as "Hidden achievement: locked" (so the player can see how many remain), not left out. The epic's two sentences ("hidden ones appear only once unlocked" and the placeholder name) were read as: the name appears only once unlocked.
+2. `core.achievements.list` still returns a hidden entry's `id` (for example `cod-almighty`). No screen prints it, but it is the name in kebab case. Masking it too would change `src/sim/hidden-achievements.test.ts` and any caller matching on ids.
+3. The Upgrades, Shares and Night Shift entries carry Buy buttons although the epic's criteria only say "shows". Without them no player could buy a dividend upgrade, a Franchise upgrade or a Night Shift level (the Night Shift deferred entry says no UI buys one).
+4. The Achievements tab also lists the generated milestone families (next threshold), because the bonus total counts them.
+5. Night Shift's cost is shown in seconds of income (7,200 at level 0) as the dividend's is, though the GDD prices it in hours.
+6. The Map tab shows the region being played (region 1 in Phase 1), not a world map.
+7. A zero price (no income at a new location) reads "Not enough Cash yet", because the core refuses it.
+8. The settings section is renamed "Preferences" inside the tab, so the tab's "Settings" heading is not repeated.
+9. The e2e specs that read the settings, export, import or diagnostics now open the Settings tab first, and the before-you-go specs open the Upgrades tab. The settings are not on the page until their tab is open.
+
 
 ## Spec Change Log
 
