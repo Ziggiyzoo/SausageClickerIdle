@@ -4,7 +4,12 @@ Paste this into a fresh Claude Code session started with `ssh agent SausageClick
 "Checkout and pull main, then do the following". Replace `X` with the epic number, or leave it: the
 orchestrator then takes the next epic still in backlog in `sprint-status.yaml` and asks you to confirm.
 
-Revised after Epic 6 (2026-12-22). The changes from the Epic 6 run are listed at the end.
+Revised after Epic 6 (2026-12-22) and after the token audit of the Epic 10 week (2026-12-28). The
+changes are listed at the end.
+
+Before the first run with this version, set the compaction window once (agents cannot edit
+`.claude/settings.json`): add `"env": { "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000" }` to it. Subagents
+inherit the window, so long build and fix agents compact at 200k tokens instead of growing past 300k.
 
 ```text
 Orchestrate Epic X end to end with fresh-context subagents, one story at a time, then run the
@@ -49,19 +54,39 @@ to spawn subagents.
    Before proposing a placeholder value, search the GDD, seed and architecture for one; if they
    already set it, recommend that value and cite it. Record the answers in both progress files and
    pass the relevant ones to each agent.
+9. Check the compaction window: `echo "${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-unset}"`. If it is not
+   `200000`, say so in the first status and carry on; agents then compact at the model's default.
 
 ## Agent settings (put this in every subagent prompt, or in common.md)
 - Every agent is created on Sonnet: Agent tool `subagent_type: "general-purpose"`,
   `model: "sonnet"`.
-- Effort: `high` for the BUILD agent, the REVIEW agent, the RETRO agent and every agent they or
-  their skills launch (bmad-build's review subagents, the four bmad-code-review reviewers);
-  `medium` for the RESOLVE & FIX agent, the VERIFY agent and any agent they launch.
+- Effort, passed as the Agent tool's `effort` parameter on every launch (an agent launched without
+  it inherits its parent's level):
+  - `high` for the BUILD agent and the RETRO agent;
+  - `medium` for every reviewer: the REVIEW agent, the four bmad-code-review reviewers and
+    bmad-build's review subagents (the BUILD agent launches these at `medium` too);
+  - `medium` for the RESOLVE & FIX agent, the VERIFY agent and any agent they launch.
+  Keep an agent's model and effort for its whole run: changing either mid-run discards its prompt
+  cache.
 - If the Agent tool rejects a setting, carry on with what it accepts and say so in the report.
   Orchestrator: tell me in the first status.
 - Waiting: wait for subagents through their completion notifications, and for CI with
-  `gh pr checks <pr> --watch` in the foreground. Never poll with `until`/`sleep`/`pgrep` loops or
-  watch other agents' output files. Stop every background process you start, and delete scratch
-  copies under /tmp (mutation copies, PR body files) before you finish.
+  `gh pr checks <pr> --watch` in the foreground. Never poll: no `until`/`sleep`/`pgrep` loops, no
+  repeated `gh pr checks` or `gh run list` without `--watch`, no `ps` checks and no reads of other
+  agents' output files while waiting. Each poll re-sends the agent's whole context. Stop every
+  background process you start, and delete scratch copies under /tmp (mutation copies, PR body
+  files) before you finish.
+- Reading: every file an agent reads is re-read on each of its later requests, so read only what
+  you need. Find the place with `grep -n`, then read that range (Read with offset and limit, or
+  `sed -n 'a,bp'`); read a whole file only when you need all of it, and read it again only if it
+  changed. Subagents read common.md, not this prompt.
+- Long check output: for a check that passes, keep only the summary. Run it as
+  `set -o pipefail; <command> 2>&1 | tail -n 100` so the exit status still reports a failure, and on
+  a failure read the failing section in full. Never filter output in a way that hides the first
+  error.
+- Compaction: a long agent may compact its context. Keep state in the files (story spec, progress
+  file, reports, PR), not only in the conversation. After a compaction, re-read common.md and the
+  story spec before the next step.
 - Mutation experiments by reviewers: a budget of about 20 mutants or 10 minutes, in a throwaway
   copy under /tmp that is deleted afterwards.
 - Reports: 40 lines at most, no diffs or logs; cite file:line and the symbol name (line numbers
@@ -265,7 +290,9 @@ When all stories are done, give me a table of story, PR, state and base. Under i
 
 Then: owner-to-confirm questions grouped by PR, so I can answer them in one message (for example
 "all recommended"); the follow-ups recorded in `deferred-work.md`; any story check that could not
-run, and why; and anything that went differently from the plan.
+run, and why; and anything that went differently from the plan. Last, the agent settings in force
+(effort per role, the compaction window, any setting the Agent tool rejected), and the number of
+review findings and CI fix attempts per story, so the effort split can be compared across epics.
 
 Then stop. When I have merged the PRs I will reply `post-epic`.
 
@@ -335,6 +362,9 @@ with the retrospective committed, so the build agent opens the PR rather than cr
 - The retrospective's verdict, or why it was skipped.
 - A triage table: item, source, decision, where it went.
 - The post-epic PR and its state.
+- Token use: if `~/token_audit.py` exists, run
+  `python3 -I ~/token_audit.py --since <the first story's start, ISO> --exclude <this session's id>`
+  and include its TOTAL line and the model-by-thread table. If it does not exist, say so.
 - What I must do:
   - Merge the post-epic PR.
   - Then tag: `git tag epic-X-done && git push origin epic-X-done`.
@@ -377,3 +407,19 @@ Do not start the next epic.
 | Review line numbers had drifted by the time the fix agent applied them | Cite file:line and the symbol |
 | Story check commands were wrong (`npm run sim -- run`, `make e2e`) | Exact commands, matching AGENTS.md "Project commands" |
 | Planning proposals cannot be settled by agents | P6 and the "take the recommended" step route them to a session with the owner |
+
+## What changed after the Epic 10 token audit
+
+The audit covered 2026-12-21 to 2026-12-28: $679 at list price over 19,447 requests, 85% of it in
+Sonnet subagents. The evidence and sources are in
+`_bmad-output/planning-artifacts/research/technical-token-efficiency-of-bmad-coding-agents-2026-12-28/research.md`.
+
+| Finding | Change |
+|---|---|
+| Reviewer subagents ran at `high` effort: 353 runs, 25% of spend. Thinking was 42% of output tokens and is billed whether or not it is shown | The REVIEW agent and every reviewer run at `medium`, passed on each launch. BUILD and RETRO stay at `high`. The final report records review findings and CI fix attempts per story so the change can be judged |
+| 16 build and fix agents with 150 or more requests each were 25% of spend; 36% of spend was at contexts of 200k tokens or more, re-read on every call | The owner sets `CLAUDE_CODE_AUTO_COMPACT_WINDOW=200000`, and step 9 checks it. Agents keep state in files and re-read common.md and the spec after a compaction |
+| Whole files read early in a long agent were re-read hundreds of times (about $0.70 each for a 10k-token file in a 631-request agent). Subagents also read this prompt in full | Reading rule: grep, read ranges, read once unless changed. Subagents read common.md only |
+| Agents polled: 582 CI status checks, 461 reads of other agents' output files, 356 `ps` checks, of which about $25 were repeats | The waiting rule names these |
+| Passing checks returned long output that stayed in context | Keep the tail with `pipefail`, read failures in full |
+| The cost of an epic was unknown until audited | P6 runs `~/token_audit.py` for the epic when it exists |
+| Advertised token-saving add-ons (Caveman, rtk, code-navigation MCP servers) save little or cost more on agentic coding in independent tests | No change: none are installed |

@@ -25,7 +25,12 @@ export const runOf = (c: typeof core, profile: string, seed: number): RunResult 
   return r
 }
 
-export const reportOf = (profile: string, seed: number, result: RunResult = runOf(core, profile, seed)): Report =>
+export const reportOf = (
+  profile: string,
+  seed: number,
+  result: RunResult = runOf(core, profile, seed),
+  phaseExit = false,
+): Report =>
   buildReport({
     core,
     profile: PROFILES[profile]!,
@@ -34,7 +39,7 @@ export const reportOf = (profile: string, seed: number, result: RunResult = runO
     result,
     gameVersion: '0.0.0',
     nodeVersion: 'v26',
-    phaseExit: false,
+    phaseExit,
     maxSimDays: 14,
   })
 
