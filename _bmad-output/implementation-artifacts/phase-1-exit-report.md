@@ -13,7 +13,7 @@ Verdicts: **PASS** means the agent measured it and it meets the criterion. **FAI
 | E3 | Events cost meets D33 (mean 0.5 to 1.5% over seeds 1 to 20, no seed above 4%) | PASS | mean 0.98%, worst 3.37% (seed 13) |
 | E4 | `mixed` and `longAbsence` inside their regression bands | PASS | section 3 |
 | E5 | All unit and end-to-end tests pass, and the save round-trip and migration tests pass | PASS | section 4 |
-| E6 | Full internal playthrough of region 1, with the keyboard-only Sausage Catch run (PRD M4; D37) | OWNER | section 8 |
+| E6 | Full internal playthrough of region 1, with the keyboard-only Sausage Catch run (PRD M4; D37) | OWNER: playthrough reported done and fun (owner, 2026-12-28); keyboard-only run not reported | section 8, "Owner's playthrough report" |
 | E7 | Cited ASVS and WCAG IDs checked against ASVS 5.0.0 and WCAG 2.2 (Open Item 11) | PASS (agent-checked, one-off, owner to confirm) | section 5: 25 ASVS and 41 WCAG IDs, no mismatch; the lookup is not committed |
 | E8 | Deferred open items listed for the owner | PASS | section 6 |
 | E9 | GDD, architecture and epics match the as-built behaviour | PASS (agent-checked, one-off, owner to confirm) | section 7; the 52-constant GDD against `balance.ts` comparison is not committed (deferred entry) |
@@ -150,7 +150,24 @@ Play region 1 from a fresh game to the end-of-slice screen on the release build 
 | C21 | End of region 1: the region-complete achievement, the end-of-slice screen, keep playing the won location, reload shows the screen again | [ ] | |
 | C22 | Keyboard-only play of a whole location (Tab order, Space or Enter on Grill Master, digits and `B`, Move on) | [ ] | |
 | C23 | Reduced motion and the Timing setting (Relaxed, Customers wait) | [ ] | |
-| C24 | **Fun verdict (PRD M4):** is the loop fun? ______ | [ ] | |
+| C24 | **Fun verdict (PRD M4):** is the loop fun? "it seemed quite fun" (owner, 2026-12-28; tick to confirm) | [ ] | |
+
+### Owner's playthrough report (2026-12-28)
+
+Reported by the owner in conversation, recorded here by the agent. The table above stays unticked: the owner reported the playthrough as a whole, not item by item (OD4).
+
+- **Fun verdict (C24):** "it seemed quite fun".
+- **Pacing:** reaching the last 90 to 100% of the share bar felt hard; the owner used the debug panel's 600 s skip a few times, so the felt pace was faster than an unaided run.
+- **Not reported:** the keyboard-only Sausage Catch run (C15) and its top-band question.
+
+The agent measured the tail on the shipped config (seeds 1 to 5, payback bot, share read at each decision). A location is won at `WIN_THRESHOLD` 0.95, and the bar shows raw share with no mark at 95%. Going from 90% to 95% needs income relative to the rival to double (9x to 19x) while the rival still grows, so it takes a third to nearly half of each location:
+
+| Profile | Seconds from arrival to 50% / 90% / win, locations 1 to 4 | 90% to win, seconds (share of the location) |
+|---|---|---|
+| `active` | 218/233/386, 221/394/592, 227/601/1095, 291/1094/1682 | 153 (40%), 198 (33%), 494 (45%), 587 (35%) |
+| `idle` | 833/1379/1750, 973/1738/2148, 1063/2117/2957 | 371 (21%), 409 (19%), 840 (28%) |
+
+`idle` location 4 is left out: it arrives with share already above 90% (Float in the Till). The options and the agent's recommendation are in the `deferred-work.md` entry "the last stretch of share before a win", owned by the owner (D34 makes the rival knobs the owner's).
 
 ### Other owner items still open
 
