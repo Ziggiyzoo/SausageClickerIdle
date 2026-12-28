@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import * as B from './index.ts'
 
@@ -43,8 +43,8 @@ describe('core/big facade', () => {
     expect(B.log10(B.fromString('1e500'))).toBeCloseTo(500, 9)
   })
 
-  it('keeps every comparison consistent with cmp', () => {
-    fc.assert(
+  it('keeps every comparison consistent with cmp', async () => {
+    await fc.assert(
       fc.property(small, small, (x, y) => {
         const a = n(x)
         const b = n(y)
@@ -58,8 +58,8 @@ describe('core/big facade', () => {
     )
   })
 
-  it('subtracts what was added', () => {
-    fc.assert(
+  it('subtracts what was added', async () => {
+    await fc.assert(
       fc.property(small, small, (x, y) => {
         expect(B.toNumber(B.sub(B.add(n(x), n(y)), n(y)))).toBeCloseTo(x, 6)
       }),

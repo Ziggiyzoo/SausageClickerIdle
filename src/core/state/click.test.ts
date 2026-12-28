@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { fromNumber, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
@@ -104,8 +104,8 @@ describe('Story 2.2 acceptance: Grill Master', () => {
     expect(s.outbox.map((e) => e.type)).toEqual(['click'])
   })
 
-  it('property: clickValue never decreases with Grill Master level', () => {
-    fc.assert(
+  it('property: clickValue never decreases with Grill Master level', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 500 }), (level) => {
         const at = (l: number) => toNumber(core.derive(make(0, l), ctx).clickValue)
         expect(at(level + 1)).toBeGreaterThan(at(level))

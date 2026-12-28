@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { fromNumber, log10, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
@@ -119,8 +119,8 @@ describe('Story 2.4 acceptance: milestone tiers', () => {
     )
   })
 
-  it('AC6: tier and multiplier agree with the reference for any level', () => {
-    fc.assert(
+  it('AC6: tier and multiplier agree with the reference for any level', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 5000 }), (level) => {
         expect(m.tier(level)).toBe(tierOf(level))
         const ref = reference(level)
@@ -175,8 +175,8 @@ describe('milestone tiers at non-default spacing', () => {
     expect(cm.bigCount(260)).toBe(5)
   })
 
-  it('multiplier, counts and crossed agree with a spacing-aware reference', () => {
-    fc.assert(
+  it('multiplier, counts and crossed agree with a spacing-aware reference', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 2000 }), fc.integer({ min: 0, max: 2000 }), (a, z) => {
         const [from, to] = a <= z ? [a, z] : [z, a]
         const ref = walk(to)

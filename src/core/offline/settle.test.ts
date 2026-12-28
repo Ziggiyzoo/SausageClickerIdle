@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 import { ZERO, decodeBig, encodeBig, fromNumber, sub, toNumber } from '../big/index.ts'
 import { applyOverrides } from '../config/index.ts'
@@ -162,8 +162,8 @@ describe('settleOffline equivalence with step (Story 6.1)', () => {
     for (const away of [1, 600, 5000, CAP_SECONDS, CAP_SECONDS * 3]) compare(playing(), away)
   })
 
-  it('agrees for any holdings, records and absence (property)', () => {
-    fc.assert(
+  it('agrees for any holdings, records and absence (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 400 }),
         fc.array(fc.double({ min: 0, max: 1, noNaN: true }), { maxLength: 5 }),
@@ -204,8 +204,8 @@ describe('settleOffline rival and share (Story 6.1)', () => {
     expect(summary.shareAfter).toBeLessThanOrEqual(summary.shareBefore)
   })
 
-  it('never raises share, and leaves the place, the win and the records alone (A-1, property)', () => {
-    fc.assert(
+  it('never raises share, and leaves the place, the win and the records alone (A-1, property)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 5000 }),
         fc.double({ min: 0, max: 1e7, noNaN: true }),
@@ -502,8 +502,8 @@ describe('settleOffline equivalence beyond the plain run (Story 6.1 deferral)', 
     near(gain(state, s, 'cash'), gain(run, s, 'cash') * OFFLINE_RATE)
   }
 
-  it('agrees for any event multiplier, end time and absence (property)', () => {
-    fc.assert(
+  it('agrees for any event multiplier, end time and absence (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: 0.05, max: 4, noNaN: true }),
         fc.double({ min: -50, max: 40_000, noNaN: true }),

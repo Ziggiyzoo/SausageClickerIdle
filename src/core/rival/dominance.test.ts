@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
@@ -92,10 +92,10 @@ describe('dominance score (AC 1 to 3)', () => {
     expect(r.dominanceBonus).toBeLessThanOrEqual(SHARES_DOMINANCE_MAX)
   })
 
-  it('stays in [0, 1] and is monotone in peakShare and in the time held (property)', () => {
+  it('stays in [0, 1] and is monotone in peakShare and in the time held (property)', async () => {
     const peak = fc.double({ min: 0, max: 1.2, noNaN: true })
     const held = fc.double({ min: -10, max: DOMINANCE_TIME_CAP * 3, noNaN: true })
-    fc.assert(
+    await fc.assert(
       fc.property(peak, peak, held, held, (p1, p2, h1, h2) => {
         const a = score(Math.min(p1, p2), Math.min(h1, h2))
         const b = score(Math.max(p1, p2), Math.max(h1, h2))
@@ -119,15 +119,15 @@ describe('dominance score (AC 1 to 3)', () => {
     )
   })
 
-  it('is monotone in each input on its own (property)', () => {
+  it('is monotone in each input on its own (property)', async () => {
     const peak = fc.double({ min: 0, max: 1, noNaN: true })
     const held = fc.double({ min: 0, max: DOMINANCE_TIME_CAP * 2, noNaN: true })
-    fc.assert(
+    await fc.assert(
       fc.property(peak, peak, held, (p1, p2, h) => {
         expect(score(Math.max(p1, p2), h).dominance).toBeGreaterThanOrEqual(score(Math.min(p1, p2), h).dominance)
       }),
     )
-    fc.assert(
+    await fc.assert(
       fc.property(held, held, peak, (h1, h2, p) => {
         expect(score(p, Math.max(h1, h2)).dominance).toBeGreaterThanOrEqual(score(p, Math.min(h1, h2)).dominance)
       }),

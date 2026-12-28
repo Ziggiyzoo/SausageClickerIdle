@@ -1,6 +1,6 @@
 // Story 9.2 acceptance tests: the free reward of a customer. Core tests may not import src/data, so the values come from the
 // tiny config, whose customer balance is the GDD's (x2 for 30 s, 60 s of income).
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { fromNumber, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
@@ -221,8 +221,8 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])('serving a %s (Story 
     expect(state.outbox.some((e) => e.type === 'win')).toBe(true)
   })
 
-  it('raises the counter once per serve, over many serves (property)', () => {
-    fc.assert(
+  it('raises the counter once per serve, over many serves (property)', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 12 }), (serves) => {
         let s = visited(core)
         const rng = restoreRng(s.rng)
@@ -238,8 +238,8 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])('serving a %s (Story 
     )
   })
 
-  it('moves Cash and Cash earned by the same amount on a serve and on the click after it (property, deferred 8.1)', () => {
-    fc.assert(
+  it('moves Cash and Cash earned by the same amount on a serve and on the click after it (property, deferred 8.1)', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 1, max: 60 }), fc.integer({ min: 1, max: 7 }), (owned, seed) => {
         const s = visited(core, owned, seed)
         const { state } = core.applyResult(s, { type: 'serveCustomer' })

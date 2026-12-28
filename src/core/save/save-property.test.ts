@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { ONE, add, eq, fromNumber, mul } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
@@ -161,7 +161,7 @@ const expectSameBig = (loaded: GameState, live: GameState) => {
 }
 
 describe('save round trip over random play (property, AC 4)', () => {
-  it('deserialize(serialize(state)) equals the state minus the dropped fields', () => {
+  it('deserialize(serialize(state)) equals the state minus the dropped fields', async () => {
     let withEvent = 0
     let withConquered = 0
     let withBoost = 0
@@ -170,7 +170,7 @@ describe('save round trip over random play (property, AC 4)', () => {
     let withCountered = 0
     let withNightShift = 0
     let withWin = 0
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.double({ min: -2, max: 3, noNaN: true }).map((e) => 10 ** e),
         fc.double({ min: 0, max: 0.02, noNaN: true }),
@@ -273,11 +273,11 @@ describe('save round trip over random play (property, AC 4)', () => {
     expectSameBig(loaded, state)
   })
 
-  it('every truncation of a saved text fails to load (property)', () => {
+  it('every truncation of a saved text fails to load (property)', async () => {
     const core = createCore(build(1, 0.001, 1e6))
     const state = core.apply(core.apply(core.initialState(3), { type: 'buy', item: 'bun-tray' }), { type: 'click' })
     const text = core.save.encode(state, META)
-    fc.assert(
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: text.length - 1 }), (cut) => {
         expect(() => core.save.decode(text.slice(0, cut))).toThrow(SaveError)
       }),
@@ -285,12 +285,12 @@ describe('save round trip over random play (property, AC 4)', () => {
     )
   })
 
-  it('a changed character in the payload is caught by the checksum or the schema (property)', () => {
+  it('a changed character in the payload is caught by the checksum or the schema (property)', async () => {
     const core = createCore(build(1, 0.001, 1e6))
     const state = core.apply(core.apply(core.initialState(3), { type: 'buy', item: 'bun-tray' }), { type: 'click' })
     const text = core.save.encode(state, META)
     const start = text.indexOf('"payload"')
-    fc.assert(
+    await fc.assert(
       fc.property(fc.integer({ min: start, max: text.length - 1 }), fc.constantFrom('0', '9', 'x', ' '), (at, ch) => {
         fc.pre(text[at] !== ch)
         const edited = text.slice(0, at) + ch + text.slice(at + 1)
