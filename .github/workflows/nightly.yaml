@@ -14,8 +14,8 @@ concurrency:
 
 jobs:
   offline-profiles:
-    # Report-only (D22): mixed and longAbsence over seeds 1-5. Fails only on a stall,
-    # a non-finite state or a location won while away (exit 1 or 3 from the harness).
+    # D22, P5: mixed and longAbsence over seeds 1-5. Fails on a stall, a non-finite state,
+    # a location won while away, or a profile outside its regression band (exit 1 or 3).
     name: offline-profiles
     runs-on: ubuntu-24.04
     timeout-minutes: 60
