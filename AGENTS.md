@@ -171,7 +171,8 @@ phase defines them. That failure is expected; do not stub it out.
 | Integration tests (CI and locally) | `make migrate seed integration` |
 | Browser end-to-end tests (no `make e2e` target) | `npm run test:e2e` |
 | Balance harness, per-PR profiles (no harness make target; part of `make integration`) | `npm run sim -- --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5` |
-| Nightly offline profiles `mixed` and `longAbsence` (report-only; scheduled by `.github/workflows/nightly.yaml`) | `npm run sim:nightly` |
+| Nightly offline profiles `mixed` and `longAbsence` (the job fails when a profile leaves its regression band; scheduled by `.github/workflows/nightly.yaml`) | `npm run sim:nightly` |
+| Performance run (10-minute throttled session; not in per-PR CI; scheduled by `.github/workflows/perf.yaml`) | `npm run perf` |
 | Install dependencies | `npm ci` |
 | Build | `npm run build` |
 | Deploy | Merge to `main`; `deploy.yaml` waits for the owner's approval |
