@@ -174,6 +174,14 @@ export default tseslint.config(
           message: TESTING_MESSAGE,
         },
         { selector: 'TSEnumDeclaration', message: 'Enums are not erasable: use a const object (src/AGENTS.md).' },
+        // fast-check 5's runners always return a promise, so an un-awaited one lets a failing property pass its test. Typed
+        // linting (no-floating-promises) is not configured; this catches the bare-statement form, not one stored in a variable.
+        {
+          selector:
+            "ExpressionStatement > CallExpression[callee.object.name='fc'][callee.property.name=/^(assert|sample|statistics)$/]",
+          message:
+            'Await fc.assert, fc.sample and fc.statistics: fast-check 5 returns a promise, so a floating one cannot fail the test.',
+        },
       ],
     },
   },

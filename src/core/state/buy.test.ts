@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { cmp, fromNumber, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
@@ -84,8 +84,8 @@ describe('Story 2.1 acceptance: buy', () => {
     expect(toNumber(next.cash)).toBeCloseTo((0.2 * 4 + 1.5 * 3) * 2.5, 9)
   })
 
-  it('AC6: cost is strictly increasing in level (property)', () => {
-    fc.assert(
+  it('AC6: cost is strictly increasing in level (property)', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 400 }), (level) => {
         const at = (l: number) => core.derive(withCash(s0, 0, { 'bun-tray': l }), ctx).itemCosts['bun-tray']!
         expect(cmp(at(level + 1), at(level))).toBeGreaterThan(0)
@@ -93,8 +93,8 @@ describe('Story 2.1 acceptance: buy', () => {
     )
   })
 
-  it('AC6: an unaffordable buy never changes the state (property)', () => {
-    fc.assert(
+  it('AC6: an unaffordable buy never changes the state (property)', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 60 }), fc.double({ min: 0, max: 1, noNaN: true }), (level, frac) => {
         const base = withCash(s0, 0, { 'bun-tray': level })
         const cost = toNumber(core.derive(base, ctx).itemCosts['bun-tray']!)
@@ -167,8 +167,8 @@ describe('the region gate', () => {
     }
   })
 
-  it('never buys an item outside the current region, whatever the cash and level (property)', () => {
-    fc.assert(
+  it('never buys an item outside the current region, whatever the cash and level (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.constantFrom(0, 1),
         fc.constantFrom(...all),

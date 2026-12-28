@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { tinyConfig } from '../config/fixture.ts'
 import { StateError } from '../state/error.ts'
@@ -108,9 +108,9 @@ describe('clock guard: highWater only falls by a re-anchor (P0-23, R-05)', () =>
 
   // Narrowed by ADR-9 (owner, 2026-12-22): the one way down is a re-anchor to a reading more than
   // CLOCK_JUMP_MAX_DAYS behind, which credits nothing.
-  it('never decreases except by a far backward re-anchor, and the gap is never negative or non-finite', () => {
+  it('never decreases except by a far backward re-anchor, and the gap is never negative or non-finite', async () => {
     const maxJumpMs = CLOCK_JUMP_MAX_DAYS * DAY_MS
-    fc.assert(
+    await fc.assert(
       fc.property(fc.option(fc.integer({ min: 0, max: 2e12 }), { nil: null }), fc.array(reading), (start, readings) => {
         let highWater = start
         for (const wall of readings) {
@@ -128,11 +128,11 @@ describe('clock guard: highWater only falls by a re-anchor (P0-23, R-05)', () =>
     )
   })
 
-  it('stepped seconds only ever shrink the gap, never below 0, and never change highWater', () => {
+  it('stepped seconds only ever shrink the gap, never below 0, and never change highWater', async () => {
     const span = 2 * CLOCK_JUMP_MAX_DAYS * DAY_MS
     // Readings near highWater, so most land inside the bound where the subtraction applies.
     const near = fc.oneof(fc.integer({ min: -span, max: span }), fc.integer({ min: -1e6, max: 1e7 }))
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 2e12 }),
         near,
@@ -151,8 +151,8 @@ describe('clock guard: highWater only falls by a re-anchor (P0-23, R-05)', () =>
     )
   })
 
-  it('never credits more than CLOCK_JUMP_MAX_DAYS in one reading', () => {
-    fc.assert(
+  it('never credits more than CLOCK_JUMP_MAX_DAYS in one reading', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 2e12 }), reading, (start, wall) => {
         expect(clockGuard.read(start, wall).wallGapSeconds).toBeLessThanOrEqual(CLOCK_JUMP_MAX_DAYS * 86_400)
       }),

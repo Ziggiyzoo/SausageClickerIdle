@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { fromNumber, gte, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
@@ -103,9 +103,9 @@ describe('dividend upgrade cost (Story 5.2, AC 1)', () => {
     expect(toNumber(line(hit, 0).upgradeCost)).toBe(toNumber(line(s, 0).upgradeCost))
   })
 
-  it('doubles when income doubles (property test)', () => {
+  it('doubles when income doubles (property test)', async () => {
     const doubled = createCore(build({}, 2))
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 8 }),
         fc.integer({ min: 1, max: 60 }),
@@ -172,8 +172,8 @@ describe('buying a dividend upgrade (Story 5.2, AC 2)', () => {
     expect(again.state).toBe(s)
   })
 
-  it('never exceeds the cap whatever the sequence of purchases (property test)', () => {
-    fc.assert(
+  it('never exceeds the cap whatever the sequence of purchases (property test)', async () => {
+    await fc.assert(
       fc.property(fc.array(fc.integer({ min: 0, max: 1 }), { maxLength: 40 }), (places) => {
         let s = playing(core)
         for (const p of places) s = buy(s, p).state
