@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { tinyConfig } from '../config/fixture.ts'
 import { ConfigError } from '../config/index.ts'
@@ -27,10 +27,10 @@ describe('the reward band table (Story 6.3)', () => {
     expect(bands.resolveBand(id, 1e9)).toBe('perfect')
   })
 
-  it('returns a band for every non-negative score, and never a lower band for a higher score', () => {
+  it('returns a band for every non-negative score, and never a lower band for a higher score', async () => {
     const id = core.config.minigames[0]!.id
     const order = ['bad', 'ok', 'good', 'perfect']
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.double({ min: 0, max: 1e6, noNaN: true }),
         fc.double({ min: 0, max: 1e6, noNaN: true }),

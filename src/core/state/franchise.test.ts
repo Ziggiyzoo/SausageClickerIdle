@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { ZERO, fromNumber, gt, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
@@ -223,8 +223,8 @@ describe('buying a Franchise upgrade (Story 5.4, AC 2)', () => {
     }
   })
 
-  it('can buy up to the limit and no further (property)', () => {
-    fc.assert(
+  it('can buy up to the limit and no further (property)', async () => {
+    await fc.assert(
       fc.property(fc.constantFrom(...ids), fc.integer({ min: 0, max: 40 }), (id, tries) => {
         let s = having(1e30)
         let bought = 0

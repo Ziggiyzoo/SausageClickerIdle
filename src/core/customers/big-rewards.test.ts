@@ -1,7 +1,7 @@
 // Story 9.5 acceptance tests: the bigger reward of a customer, claimed from a finished mini-game session. Core tests may not
 // import src/data, so the values come from the tiny config (x5 for 60 s, 900 s of income, cap 0.8, Sausage Catch bands 0, 25,
 // 50 and 75), not the shipped ones.
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
@@ -127,9 +127,9 @@ describe.each<CustomerType>(['food-critic', 'bulk-order'])(
       expect(state.outbox.some((e) => e.type === 'win')).toBe(true)
     })
 
-    it('is never below the free reward for any score (property)', () => {
+    it('is never below the free reward for any score (property)', async () => {
       const free = make(type)
-      fc.assert(
+      await fc.assert(
         fc.property(fc.double({ min: 0, max: 500, noNaN: true }), (score) => {
           const s = playing(free)
           const rate = income(free, s)

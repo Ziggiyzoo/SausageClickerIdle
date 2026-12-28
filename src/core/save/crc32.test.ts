@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { crc32 as nodeCrc32 } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { crc32Hex } from './crc32.ts'
@@ -26,8 +26,8 @@ describe('crc32Hex', () => {
     }
   })
 
-  it('agrees with the oracle on any string (property)', () => {
-    fc.assert(
+  it('agrees with the oracle on any string (property)', async () => {
+    await fc.assert(
       fc.property(fc.string({ unit: 'binary', maxLength: 300 }), (text) => {
         // Lone surrogates encode as U+FFFD in both, so the comparison holds for them too.
         expect(crc32Hex(text)).toBe(oracle(text))

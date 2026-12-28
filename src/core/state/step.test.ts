@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
@@ -352,10 +352,10 @@ describe('determinism', () => {
 })
 
 describe('step-size invariance', () => {
-  it('matches 1 x 60 s against 600 x 100 ms within 1e-9 (property)', () => {
+  it('matches 1 x 60 s against 600 x 100 ms within 1e-9 (property)', async () => {
     const noop: BoundaryHandler = (s) => s
     const step = createStep(config, derive, { noop })
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 500 }),
         fc.integer({ min: 0, max: 500 }),
@@ -379,10 +379,10 @@ describe('step-size invariance', () => {
 })
 
 describe('step-size invariance with an income-changing boundary', () => {
-  it('matches one big step against many small ones (property)', () => {
+  it('matches one big step against many small ones (property)', async () => {
     const grow: BoundaryHandler = (s) => deepFreeze({ ...s, owned: { 'bun-tray': 50 }, revision: s.revision + 1 })
     const step = createStep(config, derive, { grow })
-    fc.assert(
+    await fc.assert(
       fc.property(fc.double({ min: 0, max: 59, noNaN: true }), fc.integer({ min: 1, max: 300 }), (at, parts) => {
         const base = schedule(withOwned(initialState(config, 1), { 'bun-tray': 5 }), { at, kind: 'grow' })
         const rng = createRng(1)

@@ -3,7 +3,7 @@
 // why the "perfect" check proves a top-band score is reachable, not that it is easy.
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { applyOverrides } from '../../core/config/index.ts'
 import { tinyConfig } from '../../core/config/fixture.ts'
@@ -307,9 +307,9 @@ describe('catching and scoring (Story 9.4, AC 3)', () => {
     expect(s.score()).toBeLessThanOrEqual(caught * params.points)
   })
 
-  it('has a score that is never below 0 and rises by the points on each catch and falls by at most the penalty (property)', () => {
+  it('has a score that is never below 0 and rises by the points on each catch and falls by at most the penalty (property)', async () => {
     let catches = 0
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 2 ** 32 - 1 }),
         fc.array(fc.array(fc.constantFrom(left, right, primary, laneX(0), laneX(2), laneX(4)), { maxLength: 3 }), {
@@ -343,8 +343,8 @@ describe('catching and scoring (Story 9.4, AC 3)', () => {
     expect(catches).toBeGreaterThan(0)
   })
 
-  it('has a step that raises the score for a good catch and never goes below 0 (property)', () => {
-    fc.assert(
+  it('has a step that raises the score for a good catch and never goes below 0 (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: 0, max: 1000, noNaN: true }),
         fc.double({ min: 0.1, max: 5, noNaN: true }),
