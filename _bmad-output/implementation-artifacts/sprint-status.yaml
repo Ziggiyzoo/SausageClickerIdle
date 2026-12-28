@@ -845,7 +845,8 @@ action_items:
     epic: 10
     action: "Planning proposals after the owner playthrough: Float in the Till, keyboard
       top band, mixed pacing, bad Food critic equals the free reward, level-1000 pace,
-      GDD achievement budget (gds-gdd, then gds-game-architecture or bmad-correct-course
+      GDD achievement budget, the share tail before a win (owner playthrough 2026-12-28;
+      deferred-work.md entry) (gds-gdd, then gds-game-architecture or bmad-correct-course
       only if constants or stories change)"
     owner: "Owner session"
     status: open
@@ -882,7 +883,8 @@ action_items:
   - id: "epic-10-retro-item-100-owner-manual-items-gating-the-phase-1-ex"
     epic: 10
     action: "Owner manual items gating the Phase 1 exit (OD4): region-1 playthrough
-      C1-C24 and fun verdict (PRD M4), iPhone SE checklist O1, screen-reader pass
+      C1-C24 and fun verdict (PRD M4; owner reported both done, quite fun, 2026-12-28;
+      C15 keyboard-only run not reported), iPhone SE checklist O1, screen-reader pass
       O2, O3-O5, O7; then start the later phase per bmad-kickoff-prompts.md"
     owner: "Owner"
     status: open
