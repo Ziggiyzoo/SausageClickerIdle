@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { ZERO, fromNumber, gte, isFinite, mul } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
@@ -92,8 +92,8 @@ const record: Conquered = {
 }
 
 describe('winCheck over random play (property, OD4(a))', () => {
-  it('never records a win before the threshold, never un-sets it, and is a no-op after every action', () => {
-    fc.assert(
+  it('never records a win before the threshold, never un-sets it, and is a no-op after every action', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: -2, max: 3, noNaN: true }).map((e) => 10 ** e),
         fc.double({ min: 0, max: 0.02, noNaN: true }),

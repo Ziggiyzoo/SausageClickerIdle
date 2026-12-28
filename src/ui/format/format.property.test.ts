@@ -1,7 +1,7 @@
 // Story 7.5: whatever the value, the text never reads above it (a price never looks affordable early), never
 // reads much below it, and a larger value never reads smaller. The decoder below turns text back into an
 // exponent and a mantissa so the properties are checked on the player's view, not on the implementation's.
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { fromString } from '../../core/big/index.ts'
 import { format, unitName } from './format.ts'
@@ -55,8 +55,8 @@ const formats: readonly NumberFormat[] = ['named', 'scientific']
 
 describe('format properties', () => {
   for (const numberFormat of formats) {
-    it(`${numberFormat}: never reads above the value, and loses under 1%`, () => {
-      fc.assert(
+    it(`${numberFormat}: never reads above the value, and loses under 1%`, async () => {
+      await fc.assert(
         fc.property(largeArb, ([mantissa, exponent]) => {
           const key = decodeLarge(format(big(mantissa, exponent), { numberFormat }))
           expect(key.exponent).toBe(exponent)
@@ -67,8 +67,8 @@ describe('format properties', () => {
       )
     })
 
-    it(`${numberFormat}: the text is the input digits cut to two decimals, exactly`, () => {
-      fc.assert(
+    it(`${numberFormat}: the text is the input digits cut to two decimals, exactly`, async () => {
+      await fc.assert(
         fc.property(digitsArb, largeExponentArb, (digits, exponent) => {
           const text = format(fromString(`${digits}e${exponent}`), { numberFormat })
           const group = Math.floor(exponent / 3)
@@ -83,8 +83,8 @@ describe('format properties', () => {
       )
     })
 
-    it(`${numberFormat}: a larger value never reads smaller`, () => {
-      fc.assert(
+    it(`${numberFormat}: a larger value never reads smaller`, async () => {
+      await fc.assert(
         fc.property(nearArb, ([a, b]) => {
           const [low, high] = [a, b].sort((x, y) => x[1] - y[1] || x[0] - y[0]) as [typeof a, typeof b]
           const lowKey = decodeLarge(format(big(...low), { numberFormat }))
@@ -96,9 +96,9 @@ describe('format properties', () => {
     })
   }
 
-  it('logarithmic: never reads above the log, loses under 0.01, and keeps order', () => {
+  it('logarithmic: never reads above the log, loses under 0.01, and keeps order', async () => {
     const read = (text: string): number => Number(text.slice(1))
-    fc.assert(
+    await fc.assert(
       fc.property(nearArb, ([a, b]) => {
         const log = ([mantissa, exponent]: typeof a): number => exponent + Math.log10(mantissa)
         // Ordered by exponent then mantissa, not by the float log: near a mantissa of 10 two logs tie in a double.
@@ -113,8 +113,8 @@ describe('format properties', () => {
     )
   })
 
-  it('below 1e6: grouped, at most two decimals, never above the value, never a trailing zero', () => {
-    fc.assert(
+  it('below 1e6: grouped, at most two decimals, never above the value, never a trailing zero', async () => {
+    await fc.assert(
       fc.property(
         mantissaArb,
         fc.integer({ min: -4, max: 5 }),
@@ -132,8 +132,8 @@ describe('format properties', () => {
     )
   })
 
-  it('a negative value reads as the minus sign and the positive text, and never as -0', () => {
-    fc.assert(
+  it('a negative value reads as the minus sign and the positive text, and never as -0', async () => {
+    await fc.assert(
       fc.property(
         mantissaArb,
         fc.integer({ min: -6, max: 4500 }),

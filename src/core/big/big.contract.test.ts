@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { eternityAdapter } from './adapters/eternity.ts'
 import { infinityAdapter } from './adapters/infinity.ts'
@@ -14,8 +14,8 @@ function suite<T>(a: BigAdapter<T>): void {
   const relClose = (x: number, y: number, eps: number) => Math.abs(x - y) <= eps * Math.max(Math.abs(x), Math.abs(y), 1)
 
   describe(`contract: ${a.name}`, () => {
-    it('round-trips mantissa and exponent through the string form', () => {
-      fc.assert(
+    it('round-trips mantissa and exponent through the string form', async () => {
+      await fc.assert(
         fc.property(value, (x) => {
           const y = a.parse(a.format(x))
           // Within epsilon, not exact: break_eternity perturbs the mantissa in fromParts.
@@ -26,8 +26,8 @@ function suite<T>(a: BigAdapter<T>): void {
       )
     })
 
-    it('is monotonic: adding a positive value never decreases, within epsilon', () => {
-      fc.assert(
+    it('is monotonic: adding a positive value never decreases, within epsilon', async () => {
+      await fc.assert(
         fc.property(value, value, (x, y) => {
           // Both libraries round the sum by an ulp when the operands are close in magnitude.
           expect(a.log10(a.add(x, y)) - a.log10(x)).toBeGreaterThanOrEqual(-1e-13 * Math.max(1, Math.abs(a.log10(x))))
@@ -37,8 +37,8 @@ function suite<T>(a: BigAdapter<T>): void {
       )
     })
 
-    it('orders values the same way as their log10', () => {
-      fc.assert(
+    it('orders values the same way as their log10', async () => {
+      await fc.assert(
         fc.property(value, value, (x, y) => {
           const d = a.log10(x) - a.log10(y)
           if (d > 1e-12) expect(a.cmp(x, y)).toBe(1)
@@ -48,8 +48,8 @@ function suite<T>(a: BigAdapter<T>): void {
       )
     })
 
-    it('keeps add associative within epsilon', () => {
-      fc.assert(
+    it('keeps add associative within epsilon', async () => {
+      await fc.assert(
         fc.property(value, value, value, (x, y, z) => {
           const left = a.log10(a.add(a.add(x, y), z))
           const right = a.log10(a.add(x, a.add(y, z)))
@@ -59,8 +59,8 @@ function suite<T>(a: BigAdapter<T>): void {
       )
     })
 
-    it('keeps pow and log10 inverse within epsilon', () => {
-      fc.assert(
+    it('keeps pow and log10 inverse within epsilon', async () => {
+      await fc.assert(
         fc.property(value, fc.double({ min: 0.5, max: 8, noNaN: true }), (x, p) => {
           expect(relClose(a.log10(a.pow(x, p)), p * a.log10(x), 1e-9)).toBe(true)
         }),
@@ -68,8 +68,8 @@ function suite<T>(a: BigAdapter<T>): void {
       )
     })
 
-    it('multiplication adds log10', () => {
-      fc.assert(
+    it('multiplication adds log10', async () => {
+      await fc.assert(
         fc.property(value, value, (x, y) => {
           expect(relClose(a.log10(a.mul(x, y)), a.log10(x) + a.log10(y), 1e-9)).toBe(true)
         }),

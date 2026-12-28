@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
@@ -151,7 +151,7 @@ describe('a won location (AC 2)', () => {
     expect([s.region, s.location]).toEqual([0, 0])
   })
 
-  it('never lowers peakShare, keeps it at most 1 and keeps heldSince fixed, whatever the play (property)', () => {
+  it('never lowers peakShare, keeps it at most 1 and keeps heldSince fixed, whatever the play (property)', async () => {
     const actions = fc.array(
       fc.oneof(
         fc.constant<'buy'>('buy'),
@@ -159,7 +159,7 @@ describe('a won location (AC 2)', () => {
       ),
       { maxLength: 40 },
     )
-    fc.assert(
+    await fc.assert(
       fc.property(actions, (list) => {
         let s = won()
         const { heldSince, peakShare } = s.win!

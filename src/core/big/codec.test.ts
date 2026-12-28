@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { BigDecodeError, decodeBig, encodeBig } from './codec.ts'
 import { add, fromNormalizedParts, fromNumber, fromParts, mul, mantissaOf, exponentOf, neg, toNumber } from './big.ts'
@@ -16,8 +16,8 @@ const finiteBig = fc
   })
 
 describe('encodeBig and decodeBig', () => {
-  it('round-trips any finite Big exactly', () => {
-    fc.assert(
+  it('round-trips any finite Big exactly', async () => {
+    await fc.assert(
       fc.property(finiteBig, (x) => {
         const y = decodeBig(encodeBig(x))
         expect(mantissaOf(y)).toBe(mantissaOf(x))
@@ -112,8 +112,8 @@ describe('encodeBig and decodeBig', () => {
     expect(() => decodeBig(null as unknown as string)).toThrow(BigDecodeError)
   })
 
-  it('never returns NaN for arbitrary strings', () => {
-    fc.assert(
+  it('never returns NaN for arbitrary strings', async () => {
+    await fc.assert(
       fc.property(fc.string(), (text) => {
         try {
           const x = decodeBig(text)

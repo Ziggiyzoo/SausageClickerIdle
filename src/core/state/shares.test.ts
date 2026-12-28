@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { ZERO, decodeBig, fromNumber, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
@@ -153,8 +153,8 @@ describe('Shares accrual (Story 5.3, AC 2)', () => {
     expect(toNumber(after.sharesEarned) / want).toBeCloseTo(1, 12)
   })
 
-  it('matches one big step against many small ones, boundary included (property)', () => {
-    fc.assert(
+  it('matches one big step against many small ones, boundary included (property)', async () => {
+    await fc.assert(
       fc.property(fc.double({ min: 0, max: 59, noNaN: true }), fc.integer({ min: 1, max: 300 }), (at, parts) => {
         const base = schedule(playing([record(0, 0, 0.2)]), { at, kind: 'conquerAt' })
         const rng = createRng(1)

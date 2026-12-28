@@ -1,6 +1,6 @@
 // Story 6.2: away detection, hidden tabs and the clock guard, through the runtime on the memory platform.
 // Lives in app/ for the same reason as runtime.test.ts: runtime may not import platform.
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it, vi } from 'vitest'
 import { ZERO, toNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
@@ -411,12 +411,12 @@ describe('the clock guard in the runtime (AC 4, 5, 6)', () => {
   })
 
   // Narrowed by ADR-9 (owner, 2026-12-22): the one way down is a re-anchor more than CLOCK_JUMP_MAX_DAYS back.
-  it('keeps highWater monotone under any sequence of wall readings and wakes, but for far re-anchors (P0-23)', () => {
+  it('keeps highWater monotone under any sequence of wall readings and wakes, but for far re-anchors (P0-23)', async () => {
     const reading = fc.oneof(
       fc.integer({ min: T0 - 1e10, max: T0 + 1e11 }),
       fc.constantFrom(Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 0, -1),
     )
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(fc.tuple(reading, fc.integer({ min: 0, max: 500 })), { maxLength: 20 }), (steps) => {
         const { runtime, wake, platform } = setup()
         let last = runtime.getHighWater()!

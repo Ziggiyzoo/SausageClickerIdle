@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { ZERO, fromNumber, fromString, gt, lte, toNumber } from '../big/index.ts'
 import { applyOverrides } from '../config/index.ts'
@@ -144,8 +144,8 @@ describe('rival income (AC 2)', () => {
     expect(toNumber(rival.incomeAt(0, 0, Number.MAX_VALUE))).toBe(toNumber(rival.limit(0, 0)))
   })
 
-  it('never exceeds RIVAL_LIMIT and never falls below RIVAL_BASE for any t (property)', () => {
-    fc.assert(
+  it('never exceeds RIVAL_LIMIT and never falls below RIVAL_BASE for any t (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 1 }),
         fc.integer({ min: 0, max: 1 }),
@@ -158,8 +158,8 @@ describe('rival income (AC 2)', () => {
     )
   })
 
-  it('does not decrease as t grows (property)', () => {
-    fc.assert(
+  it('does not decrease as t grows (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.double({ min: 0, max: 1e6, noNaN: true }),
         fc.double({ min: 0, max: 1e6, noNaN: true }),
@@ -248,9 +248,9 @@ describe('share (AC 3)', () => {
     expect(Number.isFinite(v) && v >= 0 && v <= 1).toBe(true)
   })
 
-  it('stays in [0, 1] for any pair of incomes (property)', () => {
+  it('stays in [0, 1] for any pair of incomes (property)', async () => {
     const big = fc.tuple(fc.double({ min: 0, max: 10, noNaN: true }), fc.integer({ min: 0, max: 5000 }))
-    fc.assert(
+    await fc.assert(
       fc.property(big, big, ([am, ae], [bm, be]) => {
         const v = shareOf(fromString(`${am}e${ae}`), fromString(`${bm}e${be}`))
         return Number.isFinite(v) && v >= 0 && v <= 1
@@ -270,9 +270,9 @@ describe('share (AC 3)', () => {
     expect(shareOf(fromNumber(5), fromNumber(-2))).toBe(1)
   })
 
-  it('never rises as the rival grows, for any income (A-1, property)', () => {
+  it('never rises as the rival grows, for any income (A-1, property)', async () => {
     const mantissa = fc.double({ min: 1, max: 9.99, noNaN: true })
-    fc.assert(
+    await fc.assert(
       fc.property(
         mantissa,
         fc.integer({ min: 0, max: 40 }),
@@ -287,9 +287,9 @@ describe('share (AC 3)', () => {
     )
   })
 
-  it('never falls as income grows, for any rival (property)', () => {
+  it('never falls as income grows, for any rival (property)', async () => {
     const mantissa = fc.double({ min: 1, max: 9.99, noNaN: true })
-    fc.assert(
+    await fc.assert(
       fc.property(
         mantissa,
         fc.integer({ min: 0, max: 40 }),
@@ -305,8 +305,8 @@ describe('share (AC 3)', () => {
     )
   })
 
-  it('never falls below income / (income + RIVAL_LIMIT) (property)', () => {
-    fc.assert(
+  it('never falls below income / (income + RIVAL_LIMIT) (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 500 }),
         fc.double({ min: 0, max: 1e12, noNaN: true }),
@@ -336,9 +336,9 @@ describe('share moves with purchases and time (AC 4)', () => {
     expect(core.rival.share(bought, ctx)).toBeGreaterThan(before)
   })
 
-  it('a purchase never lowers share (property)', () => {
+  it('a purchase never lowers share (property)', async () => {
     const { apply } = createApply(config, derive)
-    fc.assert(
+    await fc.assert(
       fc.property(
         fc.integer({ min: 0, max: 300 }),
         fc.double({ min: 0, max: 1e6, noNaN: true }),
@@ -352,8 +352,8 @@ describe('share moves with purchases and time (AC 4)', () => {
     )
   })
 
-  it('elapsed time never raises share and lowers it while the rival is below its ceiling (property)', () => {
-    fc.assert(
+  it('elapsed time never raises share and lowers it while the rival is below its ceiling (property)', async () => {
+    await fc.assert(
       fc.property(
         fc.integer({ min: 1, max: 300 }),
         fc.double({ min: 0, max: 1e6, noNaN: true }),

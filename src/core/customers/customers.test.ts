@@ -1,6 +1,6 @@
 // Story 9.1 acceptance tests. Core tests may not import src/data, so the shipped values come from the tiny config, whose
 // customer balance is the GDD's (interval 180 s, stay 15 s, weights 50/50).
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
@@ -173,8 +173,8 @@ describe('the customers stream and determinism (Story 9.1, AC 1)', () => {
     expect(starts(core)).toEqual(without)
   })
 
-  it('gives the same arrivals whatever the step size (property)', () => {
-    fc.assert(
+  it('gives the same arrivals whatever the step size (property)', async () => {
+    await fc.assert(
       fc.property(fc.integer({ min: 0, max: 2 ** 32 - 1 }), fc.integer({ min: 1, max: 97 }), (seed, dt) => {
         const total = Math.ceil(3000 / dt) * dt
         const fine = run(core, attended(core, seed), total, 1)

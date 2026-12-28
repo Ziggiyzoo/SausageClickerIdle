@@ -1,4 +1,4 @@
-import fc from 'fast-check'
+import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { ZERO, fromNumber, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
@@ -104,8 +104,8 @@ describe('dividend lines (Story 5.1, AC 2)', () => {
     expect(toNumber(d.dividendIncome)).toBeCloseTo(0.04 * locationIncome(s), 9)
   })
 
-  it('adds the percentages and never multiplies them (property test)', () => {
-    fc.assert(
+  it('adds the percentages and never multiplies them (property test)', async () => {
+    await fc.assert(
       fc.property(
         fc.array(fc.double({ min: 0.001, max: 0.15, noNaN: true }), { minLength: 1, maxLength: 2 }),
         fc.integer({ min: 1, max: 60 }),
