@@ -112,8 +112,8 @@ Rows marked * were added or changed on 2026-12-30 (Spec Change Log entry 1). The
 **Execution:**
 - [x] `tests/make/support/cloudflare-fake.ts`, `tests/make/deploy-test.test.ts`: the matrix tests, written first. Each must be seen failing.
 - [x] `scripts/deploy-pages.mjs`: extract the shared steps; the existing tests stay green.
-- [ ] `scripts/deploy-test.mjs`: the gate, the guards, the `build` mode, create, upload, the live check, delete, the sweep and the `clean-up` mode.
-- [ ] Docs, architecture, GDD, testing.md and deferred-work as in the Code Map, with the two-job YAML.
+- [x] `scripts/deploy-test.mjs`: the gate, the guards, the `build` mode, create, upload, the live check, delete, the sweep and the `clean-up` mode.
+- [x] Docs, architecture, GDD, testing.md and deferred-work as in the Code Map, with the two-job YAML.
 
 **Acceptance Criteria:**
 - Given the proposed YAML, when the owner adds it, then `deploy-test-build` runs `node scripts/deploy-test.mjs build` with no secret, and `deploy-test` runs `node scripts/deploy-test.mjs` with `DEV_DEPLOY_SECRET` from the `development` environment. The PR and `docs/deploy.md` carry the same YAML (amended 2026-12-30, entry 1).
@@ -165,6 +165,36 @@ Limits:
   - A failed delete or sweep exits 1, like a failed test.
   - The build is `npm ci --no-audit --no-fund`, `npm run build` and `node scripts/check-release-bundle.mjs dist`. These
     are the steps `deploy.yaml` runs, and the build's environment has no secret.
+- Re-derivation, loop 1 (Spec Change Log entry 1). Test first again: `tests/make/deploy-test.test.ts` was rewritten for
+  the two jobs, and 50 of its 71 tests failed against the loop-0 script. The 21 that passed check behaviour the loop-0
+  script already had.
+- Changes to this PR's own tests from loop 0 (none of them is on `main`):
+  - the deploy cases no longer expect the build's three commands before wrangler's install, because the build moved to
+    `buildForTest`, so the failing-run statuses moved from `[0, 0, 0, 0, 1]` (wrangler) and `[0, 0, 0, 1]` (install) to
+    `[0, 1]` and `[1]`, and the production-project and failed-create cases expect no child process instead of the build;
+  - "stops before Cloudflare when the build fails (step %i)" became the build mode's "stops when the build fails (step
+    %i)", with the same statuses;
+  - the account-count case now matches `DEV_DEPLOY_SECRET must see exactly one account and it sees 2` instead of
+    `exactly one account`, and the list cases match `could not list the Pages projects` instead of `could not list`;
+  - the leak check also looks for the production token now, and runs at 25 call sites instead of 6;
+  - the docs test compares the listed paths with `WATCHED` as sets instead of checking that each is mentioned.
+- Mutants, loop 1. 24 mutants of the new code, and the 19 guard mutants of loop 0 re-applied to the moved code, were
+  each caught, as was removing `-z`. One survives, as an equivalent mutant: removing `remove()`'s own `TEST_PROJECT`
+  check. Both callers pass only names that already match (the run's name is built from checked digits, and the sweep
+  filters by the pattern), so the check cannot be reached. It stays as the single place the frozen rule is enforced.
+- Beyond the Code Map, loop 1:
+  - git and the build get the environment without either secret, through one `withoutSecrets`;
+  - the build mode writes `relevant=true` before it builds, because the answer does not depend on the build;
+  - `deployTest` and `cleanUp` share `testAccount`, which holds the list, the guarded delete and the sweep (`tidy`);
+  - `BUILD_RESULT` is printed only when it is a known job result (`success`, `failure`, `cancelled`, `skipped`),
+    otherwise as `not a job result` or `not set`;
+  - the clean-up mode exits 0 when the deploy step cannot have created a project (no secret, or the build job did not
+    succeed), because the job is already failing as cancelled;
+  - each job has `timeout-minutes: 15`, and the sweep's hour still exceeds it with GitHub's 5-minute cancellation
+    timeout;
+  - the deploy job installs no Node packages through `setup-node`'s cache (no `cache: npm`), and its YAML test checks
+    that it names no npm;
+  - the YAML was parsed with PyYAML to confirm it is valid.
 - Messages start `deploy-test:` and go through the production redactor. The secret's name is passed to `findAccount` and
   `upload`, so production's messages still read `DEPLOY_TOKEN` and the test's read `DEV_DEPLOY_SECRET`.
 - Owner steps found while building, and written into `docs/deploy.md` and the PR:
@@ -228,7 +258,7 @@ cancellation page says steps whose `if` still holds keep running after a cancel,
 | 10 | Blind Hunter | The guards are the pull request's own code, so "fails closed" overstates what protects the secret | medium | patched: the Limits in `docs/deploy.md` say a branch pull request can change the script, and that the token's scope, not the script, keeps the secret harmless; setup asks for nothing but this secret in `development` |
 | 11 | Blind Hunter | Watched production-only paths (`deploy.sh`, `deploy.yaml`, the project read, the Git refusal, the custom domain, the prune) are never exercised, and the Limits do not say so | low | patched: the Limits name them |
 | 12 | Blind Hunter | The docs test is weak: seven paths appear elsewhere in the doc, and it checks one direction only | low | patched: it compares the "paths it watches" list with `WATCHED` as sets |
-| 13 | Blind Hunter | No test needs `-z`: a non-ASCII or tab name would be quoted without it | medium | patched: the merge test adds `public/naïve.txt` and a tab name, and expects them raw. Without `-z` git quotes them, so a change to `public/` alone would pass untested |
+| 13 | Blind Hunter | No test needs `-z`: a non-ASCII or tab name would be quoted without it | medium | patched: the merge test adds `public/naïve.txt` and expects it raw; without `-z` git quotes it, so a change to `public/` alone would pass untested. A tab name was left out, because `test-windows` runs these tests and Windows forbids tabs in file names; the non-ASCII name alone fails the test when `-z` is removed |
 | 14 | Blind Hunter | The leak criterion is not met | medium | patched with 4 |
 | 15 | Blind Hunter | The failure table lacks the environment refusal, `could not list the Pages projects`, the 50-page limit and "not a list", and its production-branch advice does not fit a test project | low | patched: rows for each, and for the new build-job and `BUILD_RESULT` messages |
 | 16 | Blind Hunter | The deferred-work entry is marked resolved before the owner steps are done; setup should ask for one green real run before the check is required; real-API assumptions are untested | medium | patched: the entry says the gate holds only once the jobs are added and `deploy-test` is required, and setup step 5 asks for a green run on a pull request that touches `deploy/` first |
