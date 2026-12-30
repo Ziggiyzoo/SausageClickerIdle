@@ -66,6 +66,12 @@ export const WATCHED = [
   'scripts/toolchain-check.sh',
   '.github/workflows/ci.yaml',
   '.github/workflows/deploy.yaml',
+  // wrangler pages deploy runs in the repository root, where it builds functions/ into a Worker and reads its own config.
+  'functions/',
+  'wrangler.toml',
+  'wrangler.json',
+  'wrangler.jsonc',
+  '.wrangler/',
 ]
 
 export const touchesDeploy = (files) =>
@@ -186,7 +192,10 @@ async function testAccount({ fetch, token, secrets, redact, now, say, fail }) {
     let code = 0
     const own = await remove(name)
     if (own.deleted) say(`deleted the test project ${name}.`)
-    else if (own.missing) say(`the test project ${name} was never created, so there is nothing to delete.`)
+    else if (own.missing)
+      say(
+        `the test project ${name} does not exist (it was never created, or is already deleted), so there is nothing to delete.`,
+      )
     else
       code = fail(
         `could not delete the test project ${name} (${own.problem}); a later run that deploys deletes it once it is an hour old.`,
