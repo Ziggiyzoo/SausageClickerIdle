@@ -137,3 +137,9 @@ Change signal: the owner ran `bmad-correct-course` on "tail decisions, relating 
 | D53 | Share tail. `WIN_THRESHOLD` 0.95, `RIVAL_REGION_BASE` 45 and the other rival constants stay as shipped. The share bar marks the win line at `WIN_THRESHOLD`, and its label names the target until the win and rounds down, so the bar never shows the target reached before the win. A post-Phase-1 fix builds it. No save field changes (`SCHEMA_VERSION` stays 4), and no D34 setting moves. D51's precondition is met. | Owner, 2026-12-30: the bar "started to feel very slow around 92%, but I think that is OK"; option (d) "Marker only" chosen over the recommended (c) (`WIN_THRESHOLD` 0.80 with `RIVAL_REGION_BASE` 213.75) | Settled |
 
 The owner also said "I think I was expecting more power from some of the lvl 50 upgrades". Level 50 is a Small milestone (x`MILESTONE_SMALL`). The remark is recorded in `deferred-work.md` for an owner decision before the P2-E1 stories. Nothing changes here.
+
+## Hosting (2026-12-30)
+
+| # | Decision | Source | Status |
+|---|---|---|---|
+| D54 | The game is hosted on Cloudflare Pages, deployed by the existing owner-approved release deploy (`deploy.yaml`, D49). It was set up straight away, pulled forward from P2-E6, so friends can play the Phase 1 build. Setup and rollback: `docs/deploy.md`. | Owner, 2026-12-30, answering PRD open question 13 (added in PR #126): "Cloudflare pages is a good go to as I already use cloudflare!" | Settled |

@@ -13,8 +13,6 @@ const control = {
   boxSizing: 'border-box',
   maxWidth: '100%',
 } as const
-// outline-offset keeps the 3 px ring clear of the control (WCAG 2.4.13), as in the panel.
-const focusRing = '[data-sc-minigame-check] :focus-visible { outline: 3px solid #005fcc; outline-offset: 2px }'
 
 export function MiniGameCheck({ open }: MiniGameCheckDeps) {
   const [message, setMessage] = useState('')
@@ -25,7 +23,6 @@ export function MiniGameCheck({ open }: MiniGameCheckDeps) {
   }
   return (
     <section aria-label="Mini-game host check" data-sc-minigame-check="" style={{ padding: '8px', maxWidth: '100%' }}>
-      <style>{focusRing}</style>
       <h2>Mini-game host check</h2>
       <p>
         Opens the test game or Sausage Catch in the host, with and without a reward hand-over. Nothing is paid either

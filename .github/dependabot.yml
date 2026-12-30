@@ -32,3 +32,16 @@ updates:
         applies-to: "version-updates"
         update-types: ["minor", "patch"]
         patterns: ["*"]
+
+  - package-ecosystem: "npm"
+    directory: "/deploy"
+    schedule:
+      interval: "weekly"
+    commit-message:
+      prefix: "chore"
+      include: "scope"
+    groups:
+      deploy-minor-and-patch:
+        applies-to: "version-updates"
+        update-types: ["minor", "patch"]
+        patterns: ["*"]

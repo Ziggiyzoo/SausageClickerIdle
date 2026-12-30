@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { createCore } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
+import { addStyle } from './support/user-style.ts'
 
 // Story 7.6 in a real browser: settings that persist on the device in their own key, the reduced-motion class and CSS,
 // the buy amount hidden until Fete Worse Than Death unlocks bulk-buy (Story 8.5), Copy diagnostics, the plain message
@@ -73,14 +74,14 @@ test('the reduced-motion setting puts the class on the document root and CSS ani
   // Story 10.6: the class is on <html>, so what sits outside <main> is covered. Before: on <main>.
   const root = page.locator('html')
   await expect(root).not.toHaveClass(/reduced-motion/)
+  await addStyle(
+    page,
+    '@keyframes e2e-probe{from{opacity:0}to{opacity:1}} #animated-probe{animation:e2e-probe 1s infinite}',
+  )
   const animationOf = () =>
     page.evaluate(() => {
       let probeEl = document.getElementById('animated-probe')
       if (probeEl === null) {
-        const style = document.createElement('style')
-        style.textContent =
-          '@keyframes e2e-probe{from{opacity:0}to{opacity:1}} #animated-probe{animation:e2e-probe 1s infinite}'
-        document.head.append(style)
         probeEl = document.createElement('div')
         probeEl.id = 'animated-probe'
         document.querySelector('main')!.append(probeEl)

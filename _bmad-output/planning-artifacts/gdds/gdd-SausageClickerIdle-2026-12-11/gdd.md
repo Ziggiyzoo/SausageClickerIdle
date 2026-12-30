@@ -4,7 +4,7 @@ game_type: idle-incremental
 platforms: [web-desktop, web-mobile, capacitor-android-later, capacitor-ios-later]
 created: 2026-12-11
 updated: 2026-12-30
-status: draft v0.5 (Phase 2 update, finalised 2026-12-30; share-tail decision D53 added by bmad-correct-course 2026-12-30; v0.2 finalised and assumptions approved in principle by owner, 2026-12-11)
+status: draft v0.5 (Phase 2 update, finalised 2026-12-30; share-tail decision D53 added by bmad-correct-course 2026-12-30; hosting decision D54 added 2026-12-30; v0.2 finalised and assumptions approved in principle by owner, 2026-12-11)
 source_of_truth: docs/design/sausage-clicker-seed.md
 phase_map: docs/design/sausage-clicker-phase-map.md
 ---
@@ -722,7 +722,7 @@ None in Phase 1. Event hooks only (click, buy, milestone, win, customer, event s
 - **Saves:** local only. Autosave every 30 s and when the tab is hidden. Versioned schema with automatic migrations. Export and import as text or file. 3 rolling backups.
 - **Adapters:** interfaces for storage, clock, RNG, ad provider and entitlements. The web build has no ad provider and owns no entitlements.
 - **Dev tooling:** a debug panel (time skip, grant currency, set levels) excluded from release builds by a build flag; a "Copy diagnostics" button (game version plus save data).
-- **Hosting:** static build on a host of the owner's choice, no backend, no telemetry. **Mobile readiness:** avoid APIs that break inside a Capacitor WebView.
+- **Hosting:** static build on Cloudflare Pages (owner, D54), no backend, no telemetry. **Mobile readiness:** avoid APIs that break inside a Capacitor WebView.
 - **Hosted test build (Phase 2) [ASSUMPTION D49]:** the existing release deploy, merged to `main` and approved by the owner, serves the Phase 2 config: a release build with no debug panel, and the game version shown in Settings and in Copy diagnostics. A friend's save loads in every later build through migrations, and an older build refuses a newer save rather than downgrading it (architecture 9.3). Feedback is the Copy diagnostics text plus four questions (how far you got and how long it took, the slowest stretch, what was unclear, whether you would keep playing), sent by friends through a channel the owner chooses. The game sends nothing.
 - **Testing:** Vitest for core, Playwright for end-to-end, and the balance harness as a CLI in CI.
 - **Monetisation (Phase 4):** rewarded ads only, behind one interface; real money mobile only, with the app store as the source of truth. Local saves are never the source of truth for paid unlocks. The app store holds the purchase record and handles restore, so no backend is needed. Phase 4 work: ad provider, UK GDPR consent for personalised ads, privacy policy, a check of current store billing rules, and tuning the mini-game cooldown against ad income.
@@ -866,6 +866,7 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D51 | Share-tail correct-course before Phase 2 stories; Phase 2 balance revisits **[ASSUMPTION, as D38]** | Development Epics; Open items |
 | D52 | Review corrections: customer-paid Shares do not count towards Dimension currency; Ascend clears an unclaimed welcome-back record and ends an open Arcade game; the dimensions-completed family thresholds; `DIM2_REGION1_RATIO` measured per twist at Ascend delay 0 **[ASSUMPTION, as D38]** | Shares; Customers; Prestige and Reset Mechanics; Meta-Progression; Balance harness; Economy and Resources |
 | D53 | Share tail: `WIN_THRESHOLD` 0.95 and the rival constants unchanged (the pace from about 92% to the win is accepted); the share bar marks the win line and names the target until the win, in a post-Phase-1 fix (owner, 2026-12-30) | Win/Loss Conditions; Art Style; Development Epics; Open items |
+| D54 | Hosting is Cloudflare Pages, set up straight away for the Phase 1 build (owner, 2026-12-30) | Technical Specifications |
 
 ### Dependencies
 

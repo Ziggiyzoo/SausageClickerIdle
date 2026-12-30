@@ -1,0 +1,290 @@
+// Deploys dist/ to Cloudflare Pages. scripts/deploy.sh runs it from deploy.yaml, inside the production environment after the
+// owner approves, and deploy.yaml passes only DEPLOY_TOKEN: the account is the one the token is scoped to, and the project is
+// created on the first deploy. docs/deploy.md has the owner's one-off setup and the rollback.
+//
+// The repository is public, so its Actions logs are too. Wrangler's API errors print /accounts/<id>/... paths, and a default
+// account name holds the owner's email address, so every line this script or wrangler writes goes through a redactor that
+// removes the token, the account ID, the account name and anything shaped like an email (security.md; ASVS 5.0.0 13.3.1).
+import { spawn } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { previewHeaders } from './pages-headers.mjs'
+
+export const PROJECT = 'sausage-clicker-idle'
+export const BRANCH = 'main'
+export const WRANGLER = 'deploy/node_modules/wrangler/bin/wrangler.js'
+// Pages usually serves a new deployment within seconds; 25 tries 5 s apart (about 2 minutes when the site answers) cover a
+// slow edge without hiding a failed one. Each request has its own 10 s timeout, so a site that never answers ends the check
+// in about 6 minutes, inside deploy.yaml's 20-minute job limit.
+export const LIVE = { tries: 25, gapMs: 5_000, timeoutMs: 10_000 }
+const API = 'https://api.cloudflare.com/client/v4'
+const TIMEOUT_MS = 30_000
+const ACCOUNT_ID = /^[0-9a-f]{32}$/
+const SUBDOMAIN = /^[a-z0-9-]+\.pages\.dev$/
+// Unicode letters and digits too, so an internationalized domain (player@münchen.de) is caught as well as its punycode form.
+// The top-level label must start with a letter, so a version such as wrangler@4.177.0 is left alone.
+const EMAIL = /[^\s@<>"'()]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}[\p{L}\p{N}-]+/gu
+const PROJECT_NOT_FOUND = 8000007
+
+/** Replaces each secret, longest first so one inside another goes whole, then anything shaped like an email address. */
+export function redactor(secrets) {
+  // A one- or two-character secret would blank out ordinary words; no real token, ID or account name is that short.
+  const list = [...new Set(secrets.filter((s) => typeof s === 'string' && s.length >= 3))].sort(
+    (a, b) => b.length - a.length,
+  )
+  return (text) => {
+    let out = String(text)
+    for (const secret of list) out = out.split(secret).join('[redacted]')
+    return out.replace(EMAIL, '[redacted email]')
+  }
+}
+
+/**
+ * Runs a command with its output redacted. Output is held until a line ends, because a secret can straddle two chunks.
+ * Resolves to the exit status, or 1 when the command cannot start or is killed by a signal.
+ */
+export function runRedacted(command, args, { env, cwd, redact, stdout, stderr }) {
+  return new Promise((resolve) => {
+    let settled = false
+    const settle = (code) => {
+      if (settled) return
+      settled = true
+      flushOut()
+      flushErr()
+      resolve(code)
+    }
+    const child = spawn(command, args, { env, cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+    const pipe = (stream, write) => {
+      let pending = ''
+      stream.setEncoding('utf8')
+      stream.on('data', (chunk) => {
+        pending += chunk
+        const end = pending.lastIndexOf('\n')
+        if (end === -1) return
+        write(redact(pending.slice(0, end + 1)))
+        pending = pending.slice(end + 1)
+      })
+      return () => {
+        if (pending !== '') write(redact(pending))
+        pending = ''
+      }
+    }
+    const flushOut = pipe(child.stdout, stdout)
+    const flushErr = pipe(child.stderr, stderr)
+    // A command that cannot start emits 'error' and then 'close' with a negative code.
+    child.on('error', (e) => stderr(redact(`${command} could not start: ${e.message}\n`)))
+    child.on('close', (code) => settle(typeof code === 'number' && code >= 0 ? code : 1))
+  })
+}
+
+/** The run adapter deploy() gets in production: the child's output, redacted, goes to this process's stdout and stderr. */
+export const runChild = (command, args, { env, cwd, redact }) =>
+  runRedacted(command, args, {
+    env,
+    cwd,
+    redact,
+    stdout: (text) => process.stdout.write(text),
+    stderr: (text) => process.stderr.write(text),
+  })
+
+// Redacted before it is cut short, so a secret that straddles the cut cannot leave a fragment behind.
+const describeFailure = (response, redact) => {
+  const errors = Array.isArray(response.body?.errors) ? response.body.errors : []
+  const detail = redact(errors.map((e) => `${e?.code}: ${e?.message}`).join('; '))
+  return `HTTP ${response.status}${detail === '' ? '' : ` (${detail.slice(0, 300)})`}`
+}
+// Node's fetch reports every network failure as "fetch failed" and keeps the reason (ENOTFOUND, ECONNRESET) in its cause.
+const reason = (e) => {
+  if (!(e instanceof Error)) return String(e)
+  const cause = e.cause instanceof Error ? [e.cause.code, e.cause.message].filter(Boolean).join(' ') : ''
+  return cause === '' ? e.message : `${e.message}: ${cause}`
+}
+const succeeded = (response) => response.status < 400 && response.body?.success === true
+
+/**
+ * @param {{ env: Record<string, string | undefined>, root: string, fetch: typeof fetch,
+ *   run: (command: string, args: string[], options: { env: Record<string, string | undefined>, cwd: string,
+ *   redact: (text: string) => string }) => Promise<number>, log: (line: string) => void, error: (line: string) => void,
+ *   wait: (ms: number) => Promise<void> }} io
+ * @returns {Promise<number>} the exit status
+ */
+export async function deploy({ env, root, fetch, run, log, error, wait }) {
+  const token = env.DEPLOY_TOKEN
+  const secrets = [token]
+  const redact = (text) => redactor(secrets)(text)
+  const say = (line) => log(redact(`deploy-pages: ${line}`))
+  const fail = (line) => {
+    error(redact(`deploy-pages: ${line}`))
+    return 1
+  }
+  try {
+    if (token === undefined || token === '')
+      return fail('DEPLOY_TOKEN is not set; it is set only in the production environment.')
+
+    // Everything about dist/ is checked before the first request, so a bad build never reaches the API.
+    const indexPath = join(root, 'dist', 'index.html')
+    if (!existsSync(indexPath)) return fail('dist/index.html is missing; run npm run build first.')
+    const page = readFileSync(indexPath, 'utf8')
+    const shippedPath = join(root, 'public', '_headers')
+    const builtPath = join(root, 'dist', '_headers')
+    if (
+      !existsSync(builtPath) ||
+      !existsSync(shippedPath) ||
+      !readFileSync(builtPath).equals(readFileSync(shippedPath))
+    )
+      return fail('dist/_headers is missing or differs from public/_headers; rebuild before deploying.')
+    const headers = previewHeaders(readFileSync(shippedPath, 'utf8'))
+    if (!Object.keys(headers).some((name) => name.toLowerCase() === 'content-security-policy'))
+      return fail('public/_headers has no Content-Security-Policy.')
+
+    const api = async (path, init = {}) => {
+      const response = await fetch(`${API}${path}`, {
+        ...init,
+        headers: {
+          authorization: `Bearer ${token}`,
+          ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+        },
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      })
+      let body
+      try {
+        body = await response.json()
+      } catch {
+        body = undefined
+      }
+      return { status: response.status, body }
+    }
+    // Labels, not paths: a path would carry the account ID.
+    const call = async (label, path, init) => {
+      try {
+        return { response: await api(path, init) }
+      } catch (e) {
+        return { problem: `could not ${label}: ${reason(e)}` }
+      }
+    }
+
+    const listed = await call('list accounts', '/accounts?per_page=50')
+    if (listed.problem !== undefined) return fail(listed.problem)
+    if (!succeeded(listed.response)) return fail(`could not list accounts: ${describeFailure(listed.response, redact)}`)
+    const accounts = listed.response.body.result
+    const count = Array.isArray(accounts) ? accounts.length : 0
+    const total = listed.response.body.result_info?.total_count ?? count
+    if (count !== 1 || total !== 1)
+      return fail(
+        `DEPLOY_TOKEN must see exactly one account and it sees ${Math.max(count, total)}; scope it as docs/deploy.md says.`,
+      )
+    const { id, name } = accounts[0] ?? {}
+    if (typeof name === 'string') secrets.push(name)
+    if (typeof id !== 'string' || !ACCOUNT_ID.test(id))
+      return fail('the account ID Cloudflare returned is not 32 hex digits.')
+    secrets.push(id)
+
+    const read = await call('read the Pages project', `/accounts/${id}/pages/projects/${PROJECT}`)
+    if (read.problem !== undefined) return fail(read.problem)
+    let project = read.response
+    const errors = project.body?.errors
+    const missing = project.status === 404 && Array.isArray(errors) && errors.some((e) => e?.code === PROJECT_NOT_FOUND)
+    if (missing) {
+      const created = await call('create the Pages project', `/accounts/${id}/pages/projects`, {
+        method: 'POST',
+        body: JSON.stringify({ name: PROJECT, production_branch: BRANCH }),
+      })
+      if (created.problem !== undefined) return fail(created.problem)
+      project = created.response
+      if (!succeeded(project)) return fail(`could not create the Pages project: ${describeFailure(project, redact)}`)
+    } else if (!succeeded(project)) return fail(`could not read the Pages project: ${describeFailure(project, redact)}`)
+    const { subdomain, production_branch: productionBranch, source } = project.body.result ?? {}
+    // A Git-connected project is built by Cloudflare on every push, without the owner's approval or the release-bundle
+    // check, and publishes a preview of every other branch. The API gives such a project a source with a type (github,
+    // gitlab); a Direct Upload project has none.
+    if (typeof source?.type === 'string')
+      return fail(
+        `the Pages project ${PROJECT} is connected to Git, so Cloudflare builds it without the approval; recreate it as a Direct Upload project (docs/deploy.md).`,
+      )
+    // Wrangler deploys --branch main; on a project whose production branch is something else that is only a preview.
+    if (productionBranch !== BRANCH)
+      return fail(
+        `the Pages project ${PROJECT} has a production branch other than ${BRANCH}; change it in the dashboard.`,
+      )
+    if (typeof subdomain !== 'string' || !SUBDOMAIN.test(subdomain))
+      return fail(`the Pages project ${PROJECT} has no pages.dev address this script recognizes.`)
+    if (missing) say(`created the Pages project ${PROJECT} at https://${subdomain}.`)
+
+    // Install scripts are off and the token is out of the environment, so no package's code runs while the secret is
+    // reachable until wrangler itself starts.
+    const base = { ...env }
+    delete base.DEPLOY_TOKEN
+    const installed = await run('npm', ['ci', '--prefix', 'deploy', '--ignore-scripts', '--no-audit', '--no-fund'], {
+      env: base,
+      cwd: root,
+      redact,
+    })
+    if (installed !== 0) return fail('installing wrangler from deploy/package-lock.json failed.')
+    const deployed = await run(
+      process.execPath,
+      [WRANGLER, 'pages', 'deploy', 'dist', '--project-name', PROJECT, '--branch', BRANCH],
+      {
+        env: { ...base, CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: id, WRANGLER_SEND_METRICS: 'false' },
+        cwd: root,
+        redact,
+      },
+    )
+    if (deployed !== 0) {
+      fail(`wrangler pages deploy exited with ${deployed}.`)
+      return deployed
+    }
+
+    // The production address, fetched without the token, must serve this build's index.html, unaltered, with every header.
+    // index.html names the content-hashed entry script and stylesheet, so an older build's page differs from it.
+    const url = `https://${subdomain}/`
+    const check = async () => {
+      let response
+      let body
+      try {
+        response = await fetch(url, {
+          headers: { 'cache-control': 'no-cache' },
+          signal: AbortSignal.timeout(LIVE.timeoutMs),
+        })
+        body = await response.text()
+      } catch (e) {
+        return `the request failed (${reason(e)})`
+      }
+      if (response.status !== 200) return `it answered HTTP ${response.status}`
+      if (body !== page) return "it does not serve this build's index.html"
+      for (const [header, value] of Object.entries(headers)) {
+        const got = response.headers.get(header)
+        if (got === null) return `${header} is missing`
+        // Fetch joins a repeated header with ", ". The host may send its own copy of a header, which passes only when it
+        // matches ours: browsers apply the first Strict-Transport-Security and the last Referrer-Policy.
+        if (got !== value && !got.split(', ').every((copy) => copy === value))
+          return `${header} is not the value in public/_headers`
+      }
+      return undefined
+    }
+    let last
+    for (let attempt = 1; attempt <= LIVE.tries; attempt++) {
+      last = await check()
+      if (last === undefined) {
+        say(`live at https://${subdomain} with this build and the headers in public/_headers.`)
+        return 0
+      }
+      if (attempt < LIVE.tries) await wait(LIVE.gapMs)
+    }
+    return fail(`https://${subdomain} is not live with this build after ${LIVE.tries} tries: ${last}.`)
+  } catch (e) {
+    return fail(`stopped: ${reason(e)}`)
+  }
+}
+
+if (import.meta.main) {
+  process.exitCode = await deploy({
+    env: process.env,
+    root: fileURLToPath(new URL('..', import.meta.url)),
+    fetch: globalThis.fetch,
+    run: runChild,
+    log: (line) => console.log(line),
+    error: (line) => console.error(line),
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  })
+}
