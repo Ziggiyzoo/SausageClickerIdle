@@ -96,7 +96,8 @@ Rows marked * were added or changed on 2026-12-30 (Spec Change Log entry 1). The
   - `package.json`, `package-lock.json`, `toolchain.env`, `index.html`, `vite.config.ts`;
   - the scripts `deploy.sh`, `deploy-pages.mjs`, `deploy-test.mjs`, `pages-headers.mjs`, `check-release-bundle.mjs` and `toolchain-check.sh` (it picks the jobs' Node);
   - `.github/workflows/ci.yaml` and `deploy.yaml`;
-  - `functions/`, `wrangler.toml`, `wrangler.json`, `wrangler.jsonc` and `.wrangler/`, which wrangler reads from the repository root when it deploys (review rows 25 and 36).
+  - `functions/`, `wrangler.toml`, `wrangler.json`, `wrangler.jsonc` and `.wrangler/`, which wrangler reads from the repository root when it deploys (review rows 25 and 36);
+  - `.env`, `.env.local`, `.env.production`, `.env.production.local`, `.npmrc` and `tsconfig.json`: wrangler loads the first two into every command's environment, Vite's production build reads all four, the build's npm install reads `.npmrc` and its TypeScript transform reads `tsconfig.json` (independent review, row 54).
 - `tests/make/support/cloudflare-fake.ts` (new): `fakeFetch`, `json` and `cfError`, moved from `deploy-pages.test.ts`. That file changes only its imports.
 - Proposed YAML: `deploy-test-build` (checkout with `fetch-depth: 2`, Node, `node scripts/deploy-test.mjs build`, then `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2` with `include-hidden-files: true` when `relevant` is `true`) and `deploy-test` (`needs` it, `if: ${{ !cancelled() && github.event_name == 'pull_request' }}`, `environment: development`, checkout with `fetch-depth: 2`, Node, `actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2` when the build job succeeded and found the change relevant, the script with `DEV_DEPLOY_SECRET` and `BUILD_RESULT`, then `if: cancelled()` the `clean-up` mode). Each job has `timeout-minutes: 15`, which with GitHub's 5 minutes after a cancel stays under the sweep's hour. The pins are the ones `ci.yaml` uses, and the release tag's commit for download-artifact, which `ci.yaml` does not use yet.
 - `docs/deploy.md`:
@@ -221,6 +222,26 @@ Limits:
     would be refused until the branch rule `refs/pull/*/merge` is added;
   - a run started by Dependabot reads only Dependabot secrets, so `DEV_DEPLOY_SECRET` is also needed as a Dependabot
     secret.
+- Independent review patches (rows 46 to 69). Tests went first: two failed for the expected reasons before the code
+  changed ("watches the deploy paths and only those" on `.env`, and the new sweep-count test, which got "deleted 2
+  leftover"). The tests that passed at once were each seen failing against a mutant: 10 mutants, all caught
+  (`cleanUp` returning 0 on an account problem, `cleanUp` saying "nothing was created", `cleanUp` passing a list
+  failure, the account-count message printing the accounts, the download under another name, the download path `.`,
+  the download ignoring the build result, `retention-days: 7`, `if-no-files-found: warn`, and the download after the
+  deploy step).
+  - new tests: "counts only the leftovers it deleted, not those another run already deleted" and "hands dist/ from the
+    build job to the deploy job under one name";
+  - "watches the deploy paths and only those" gains the six new watched files and two unwatched ones (`.env.example`,
+    `src/.env`);
+  - changes to this PR's own tests (none is on `main`): "creates nothing when %s" becomes "creates and deletes nothing
+    when %s", gains a fourth column (`listing`: false for the two-accounts case, true for the four list cases) and runs
+    in both modes instead of the deploy mode only, expecting `; nothing was deleted.` in clean-up where the deploy mode
+    expects `; nothing was created.`;
+  - change to an existing test on `main`: none. In `deploy-pages.test.ts` this PR's own "names DEPLOY_TOKEN in the
+    account-count message" gains a `leaks()` check; the 76 tests from `main` are unchanged;
+  - `deploy-test.test.ts` has 78 tests, `deploy-pages.test.ts` 77, and `tests/make` 292.
+- Beyond the Code Map, independent review: the sweep counts a 404 on delete as gone but not as this run's deletion, so
+  its message counts only real deletions; and the build mode's `readDist` check (row 53), listed in the PR.
 
 ## Spec Change Log
 
@@ -257,6 +278,18 @@ Limits:
   test it names does not check that; "checks out the merge and its parent in both jobs, and pins every action" does.
   AGENTS.md asks each frozen claim to name the test that checks it, so the row now names both. No behaviour changes, and
   no code builds on it.
+- 2026-12-30, independent review (frozen wording found loose; the PR lists this for the owner to confirm). Triggering
+  findings: rows 52 and 41.
+  - What was false. The amended decision (line 31) says `deploy-test` "fails unless that job succeeded". That holds only
+    when a watched path changed: the frozen guard order puts the change list before the secret and `BUILD_RESULT`, and
+    the matrix row "Not relevant" passes a pull request with nothing relevant at once, whatever the build job did. The
+    matrix row "Build job, not relevant*" says "no child process", but git runs to list the changes; the row "Not
+    relevant" says the same thing correctly ("no child process but git").
+  - What is meant: when a watched path changed, `deploy-test` fails unless the build job succeeded; when none changed,
+    both jobs pass at once, running only git.
+  - No code changes and no code builds on the loose wording: the code follows the frozen guard order and the "Not
+    relevant" row, and "passes at once when no deploy file changed (%s)" checks all three modes. This replaces row 41's
+    rejection, because AGENTS.md asks for a frozen claim found false to be logged here.
 
 ## Review Triage Log
 
@@ -331,3 +364,76 @@ attempts are scoped; GitHub's workflow-syntax and Workflow cancellation pages do
 | 43 | Verification Gap | No test checks that production's account-count message names `DEPLOY_TOKEN` | low | patched: "names DEPLOY_TOKEN in the account-count message" in `deploy-pages.test.ts`. Pre-verified gap |
 | 44 | Verification Gap | No test sends a DELETE a 404 other than "project not found", so counting any 404 as gone would pass | medium | patched: two cases in "reports a project it could not delete", in both modes. Pre-verified gap |
 | 45 | Verification Gap | No test checks that `DEPLOY_TOKEN` fails a pull request with nothing relevant, in the deploy and clean-up modes | medium | patched: "refuses DEPLOY_TOKEN before it reads the changed files", which also checks that git never ran. Pre-verified gap |
+
+**Independent review (`bmad-code-review`, 2026-12-30, on `d2a70c3` against `82b3b94`, a 155,882-byte diff).** Layers
+that ran, as independent subagents at the session's model, in parallel: Blind Hunter, Edge Case Hunter (with the commit
+messages as its claims file), Verification Gap and Acceptance Auditor. None failed. The Verification Gap layer found no
+gaps. The Acceptance Auditor's verdict: the code matches the spec, both test files pass (153 tests), and the action pins
+are right, but the first criterion fails while the PR description carries the old one-job YAML, and the PR lacks the
+hand-check, the Spec Change Log entries and the new action's name. 24 findings: 17 patched in 16 groups, 7 rejected, and
+one item deferred from row 49's check; none needed an owner decision. Checks that settled findings: the installed wrangler
+4.177.0 loads `.env` and `.env.local` from its working folder into `process.env` for every command
+(`wrangler-dist/cli.js`, lines 73715 and 220017); `npm run build` is `vite build`, whose production mode reads
+`.env.production` and `.env.production.local` too, and the release-bundle check builds with `--mode production`;
+wrangler's own `listProjects` (line 180719) pages the project list 10 at a time and stops at the first short page;
+`deploy-pages.mjs` sets `TIMEOUT_MS = 30_000` for API calls and `LIVE.timeoutMs = 10_000` for the live check; with
+`toolchain.env`'s `NODE` line removed, `toolchain-check.sh --get NODE` prints an empty line and the full check passes. CI
+on `d2a70c3` passed `test`, `test-windows` and `integration`.
+
+| # | Layer | Finding | Verdict | Disposition |
+|---|---|---|---|---|
+| 46 | Acceptance Auditor | The PR description still carries the old one-job YAML (`timeout-minutes: 20`, no build job, no `BUILD_RESULT`, no download or clean-up step), so the PR and `docs/deploy.md` differ (first criterion) | high | patched: the PR description is replaced, with the YAML copied from `docs/deploy.md` |
+| 47 | Acceptance Auditor | The PR has no hand-check of ASVS 13.3.2 and 15.2.5 with file:line evidence (third criterion), and does not name the new action `actions/download-artifact` (security.md) | medium | patched: the PR's security section has both |
+| 48 | Acceptance Auditor | The PR lists neither Spec Change Log entry, nor the notes rows 27, 28 and 30 promise, and says `deploy-pages.test.ts` changed only its imports; the Code Map and the loop-0 note say the same | medium | patched in the PR description. The spec's part is rejected as a route (the fix edits this spec): the loop-1 notes already record the 77th test |
+| 49 | Acceptance Auditor | Architecture V13 says only that the deploy token lives in `production`; it does not mention `DEV_DEPLOY_SECRET`, where it lives or who can read it | medium | patched: the V13 row names the test token, where it is kept, that a branch pull request's code can read it, and that the deploy test redacts it. Checking it showed that AGENTS.md's "Deploy secrets exist only in the `production` environment" is no longer true; AGENTS.md is the owner's, so that is deferred (`deferred-work.md`, owner decision) |
+| 50 | Acceptance Auditor | The unknown-mode message is written with `console.error`, past the redactor ("Every line goes through the redactor") | low | patched: it goes through the reporter. The text is constant, so no output changes; the command-line test "an unknown mode" still covers it |
+| 51 | Acceptance Auditor | "names DEPLOY_TOKEN in the account-count message" does not check for leaks (second criterion) | low | patched: it checks `leaks()`, seen failing against a message that prints the accounts |
+| 52 | Acceptance Auditor | The amended frozen sentence "fails unless that job succeeded" is untrue when nothing relevant changed, where the relevance check comes first; the matrix row "Build job, not relevant*" says "no child process", but git runs | low | patched as Spec Change Log entry 3, which records both for the owner to confirm. No code changes: the code follows the frozen guard order and row "Not relevant". This replaces row 41's rejection, because AGENTS.md asks for a frozen claim found false to be logged |
+| 53 | Acceptance Auditor | Build mode also checks `readDist` (not in the Code Map), and the failure row for `dist/index.html is missing` explains only `deploy-test`'s meaning | low | patched: the row gives the build job's meaning too. The Code Map part is rejected as a route (the fix edits this spec) and is listed in the PR |
+| 54 | Blind Hunter, Edge Case Hunter | `.env`, `.env.local` (read by wrangler and Vite), `.env.production`, `.env.production.local` (read by Vite's production build), `.npmrc` (the build's `npm ci`) and `tsconfig.json` (the build's transforms) change what production deploys but are not watched | medium | patched: added to `WATCHED`, the docs list and the Code Map; the test checks each literal file, and `.env.example` and `src/.env` stay unwatched |
+| 55 | Blind Hunter | `import.meta.main` is undefined before Node 22.18 and on 23 and 24.0 to 24.1, so the script can exit 0 doing nothing if the jobs get an old Node from an empty `NODE` line | low | rejected: it needs `toolchain.env`'s `NODE` line removed, which then gives every CI job the runner's Node, and the `test` job's command-line tests, which run the real entry point and expect exit 1, would fail it. `deploy-pages.mjs` and `ci.yaml` use the same pattern. The fix adds a guard |
+| 56 | Blind Hunter, Edge Case Hunter | The two jobs list the changed files separately, so git failing in one job only makes them disagree | low | rejected: both run git on the same merge commit. If only `deploy-test`'s git fails, it counts the change as relevant and fails closed (with a misleading `dist/index.html is missing`); if only the build job's fails, `deploy-test`'s answer comes from a working git and is the true one. The fix adds a parameter |
+| 57 | Blind Hunter | `deploy-test` gets the secret and a `development` deployment on every pull request, even docs-only ones; a job-level condition on the build job's output would avoid both | low | rejected: the pull request's own code decides relevance in either design, so an author who wants the secret makes the pull request relevant; the gain is fewer deployment entries in the timeline, for a change to the frozen YAML |
+| 58 | Blind Hunter, Edge Case Hunter | Nothing shows the deploy step fits `timeout-minutes: 15`; wrangler has no timeout of its own, and a job that times out may skip the `if: cancelled()` step | maybe-false | rejected (low if true): the slowest run without a hang is about 10 minutes (checkout, Node and download about 1, installing wrangler 1 to 2, upload about 1, the live check 25 × (10 s + 5 s) = 6.25). A hang that reaches the limit leaves a project that a later deploying run's sweep deletes after an hour (row 29). Wrangler's missing timeout is production's too (`upload()` is shared) |
+| 59 | Blind Hunter | The YAML tests do not check the artifact handoff: the name in both steps, the download's `path` and condition, `if-no-files-found`, `retention-days`; nor do they compare the pins with `ci.yaml` | low | patched: the YAML test checks the handoff. Comparing pins with `ci.yaml` is rejected: Dependabot's action updates change `ci.yaml` alone, so the test would fail every update; row 27's follow-up covers `ci.yaml` |
+| 60 | Blind Hunter, Edge Case Hunter | The project list ignores `result_info`, so a short page that is not the last would hide the production project from the guard | false | rejected: wrangler's own `listProjects` pages 10 at a time and stops at the first short page (`cli.js`, line 180719), so Cloudflare's own client relies on the same contract. This settles row 37 |
+| 61 | Blind Hunter | The Limits call the leaked secret "harmless", but a Pages Edit token can publish any page under the test account's `pages.dev`; also: no token expiry, the Dependabot copy, and three actions run in the secret's job | medium | patched: the Limits say what a leaked token can do, and to roll it if a run prints it. The rest is rejected: an expiry would fail the check when it lapses (the owner's choice); Dependabot secrets reach only runs Dependabot starts; the three actions are GitHub's, pinned, and none runs while a step holds the secret |
+| 62 | Blind Hunter, Edge Case Hunter | The Limits say a run cancelled "before Node is set up" can leave its project, which cannot happen, and omit the cases that can | low | patched: the bullet names a failed delete, a run cancelled in its last seconds, and a job stopped at its time limit or by a lost runner |
+| 63 | Blind Hunter | No open `deferred-work.md` entry tracks the owner's remaining setup (the jobs, one green run, the required check, then the `ci.yaml` test of row 27) | medium | patched: an open entry, owner decision |
+| 64 | Blind Hunter | "creates nothing when %s" runs only the deploy mode, so `cleanUp`'s account and list failures (`; nothing was deleted.`) are untested | medium | patched: the cases run in both modes and check each mode's ending; seen failing against `cleanUp` returning 0 on an account problem |
+| 65 | Blind Hunter | "It makes the same checks as steps 4 to 6" hides that clean-up passes where step 5 fails | low | patched: the docs say clean-up passes and does nothing where step 5 fails |
+| 66 | Edge Case Hunter | If the deploy step's git failed (counted relevant, project created) and the clean-up step's git works (not relevant), clean-up leaves the project | low | rejected: it needs git to fail in one step and work in the next on the same checkout, and the sweep deletes the project after an hour. The fix drops clean-up's gate |
+| 67 | Edge Case Hunter | The sweep says it deleted every stale project, counting ones another run already deleted (404) | low | patched: the message counts only deletions; seen failing first |
+| 68 | Edge Case Hunter | Claim: the Code Map says `deploy-pages.test.ts` changes only its imports, but it gained a test | low | patched with 48 |
+| 69 | Edge Case Hunter | Claim: row 38 says the create's request timeout is 10 seconds; it is `TIMEOUT_MS`, 30 seconds (10 s is the live check's) | low | rejected as a route: the fix edits this spec. This row records the correction; row 38's rejection stands, since the window is narrower |
+
+### Review Findings
+
+From the independent `bmad-code-review` pass above; row numbers refer to its table.
+
+- [ ] [Review][Patch] The PR description carries the old one-job YAML (row 46) [PR #132 description]
+- [ ] [Review][Patch] The PR lacks the ASVS hand-check and the new action's name (row 47) [PR #132 description]
+- [ ] [Review][Patch] The PR lists no Spec Change Log entry and miscounts `deploy-pages.test.ts` (rows 48, 68) [PR #132 description]
+- [x] [Review][Patch] Architecture V13 does not mention `DEV_DEPLOY_SECRET` (row 49) [_bmad-output/planning-artifacts/game-architecture.md:795]
+- [x] [Review][Patch] The unknown-mode message bypasses the redactor (row 50) [scripts/deploy-test.mjs:412]
+- [x] [Review][Patch] The account-count test does not check for leaks (row 51) [tests/make/deploy-pages.test.ts:194]
+- [x] [Review][Patch] Record the loose frozen wording as Spec Change Log entry 3 (row 52) [_bmad-output/implementation-artifacts/spec-fix-pages-deploy-test.md:31]
+- [x] [Review][Patch] The `dist/index.html is missing` row omits the build job's meaning (row 53) [docs/deploy.md:267]
+- [x] [Review][Patch] Watch the `.env` files, `.npmrc` and `tsconfig.json` (row 54) [scripts/deploy-test.mjs:53]
+- [x] [Review][Patch] Check the artifact handoff in the YAML test (row 59) [tests/make/deploy-test.test.ts:722]
+- [x] [Review][Patch] Say what a leaked test token can do (row 61) [docs/deploy.md:147]
+- [x] [Review][Patch] Name the real ways a project is left behind (row 62) [docs/deploy.md:153]
+- [x] [Review][Patch] Track the owner's remaining setup in an open deferred entry (row 63) [_bmad-output/implementation-artifacts/deferred-work.md]
+- [x] [Review][Patch] Run "creates nothing when %s" in the clean-up mode too (row 64) [tests/make/deploy-test.test.ts:403]
+- [x] [Review][Patch] Say clean-up passes where step 5 fails (row 65) [docs/deploy.md:126]
+- [x] [Review][Patch] Count only the leftovers the sweep deleted (row 67) [scripts/deploy-test.mjs:227]
+- [x] [Review][Defer] AGENTS.md says deploy secrets exist only in `production`, which `DEV_DEPLOY_SECRET` makes untrue (from row 49) [AGENTS.md] — deferred: the fix edits an agent-context file, which is the owner's
+
+Rejected:
+- Row 55, low: an old Node needs `toolchain.env`'s `NODE` line removed, and the `test` job's command-line tests would then fail; the fix adds a guard.
+- Row 56, low: both jobs read the same merge commit; a one-sided git failure fails closed or gives the true answer; the fix adds a parameter.
+- Row 57, low: the pull request's code decides relevance in either design; the gain is fewer timeline entries, for a change to the frozen YAML.
+- Row 58, maybe-false (low if true): the slowest run without a hang is about 10 of 15 minutes; a hang's leftover is swept after an hour.
+- Row 60, false: wrangler's own `listProjects` stops at the first short page of 10 too.
+- Row 66, low: needs git to fail in one step and work in the next on one checkout; the sweep removes the leftover.
+- Row 69, low: the fix edits this spec; the row records the 30-second correction, and row 38's rejection stands.
