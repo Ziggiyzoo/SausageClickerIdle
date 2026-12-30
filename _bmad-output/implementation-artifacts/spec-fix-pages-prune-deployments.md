@@ -2,7 +2,7 @@
 title: 'Delete old Pages deployments and check the custom domain'
 type: 'feature'
 created: '2026-12-30'
-status: 'in-review'
+status: 'done'
 baseline_commit: '59b8b39420eec7d4076545eae9da7a4872a6c071'
 route: 'dispatch'
 review_loop_iteration: 0
