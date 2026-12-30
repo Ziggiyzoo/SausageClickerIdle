@@ -378,34 +378,42 @@ describe('scripts/deploy-test.mjs, deploy and clean-up modes', () => {
     }
   })
 
-  it.each<[string, Record<string, Reply | Reply[]>, RegExp]>([
+  it.each<[string, Record<string, Reply | Reply[]>, RegExp, boolean]>([
     [
       'the token sees two accounts',
       { [routes.accounts]: json([ACCOUNT, { ...ACCOUNT, id: 'a'.repeat(32) }]) },
       /DEV_DEPLOY_SECRET must see exactly one account and it sees 2/,
+      false,
     ],
     [
       'the project list is refused',
       { [routes.list(1)]: cfError(403, 10000, 'Authentication error') },
       /could not list the Pages projects/,
+      true,
     ],
     [
       'the project list fails on the network',
       { [routes.list(1)]: new TypeError('fetch failed') },
       /could not list the Pages projects/,
+      true,
     ],
-    ['the project list is not a list', { [routes.list(1)]: json({ name: PROJECT }) }, /not a list/],
+    ['the project list is not a list', { [routes.list(1)]: json({ name: PROJECT }) }, /not a list/, true],
     [
       'the list never ends',
       Object.fromEntries(Array.from({ length: MAX_PAGES + 1 }, (_, i) => [routes.list(i + 1), fullPage])),
       new RegExp(`past ${MAX_PAGES} pages`),
+      true,
     ],
-  ])('creates nothing when %s', async (_, replies, message) => {
-    const r = await go({ table: { ...okRoutes(), ...replies } })
-    expect(r.code).toBe(1)
-    expect(requests(r.calls).filter((c) => !c.startsWith('GET '))).toEqual([])
-    expect(r.out).toMatch(message)
-    expect(leaks(r.out)).toEqual([])
+  ])('creates and deletes nothing when %s', async (_, replies, message, listing) => {
+    for (const mode of ['deploy', 'clean-up'] as const) {
+      const r = await go({ mode, table: { ...okRoutes(), ...replies } })
+      expect(r.code, mode).toBe(1)
+      expect(requests(r.calls).filter((c) => !c.startsWith('GET '))).toEqual([])
+      expect(r.runs).toEqual([])
+      expect(r.out).toMatch(message)
+      if (listing) expect(r.out).toContain(mode === 'deploy' ? '; nothing was created.' : '; nothing was deleted.')
+      expect(leaks(r.out)).toEqual([])
+    }
   })
 
   it.each<[string, { table?: Record<string, Reply | Reply[]>; status?: number[] }, RegExp]>([
@@ -533,6 +541,31 @@ describe('scripts/deploy-test.mjs, deploy and clean-up modes', () => {
     ])
     expect(f.out).toMatch(/1 of 2 leftover test projects could not be deleted.*a later run that deploys tries again/)
     expect(leaks(f.out)).toEqual([])
+  })
+
+  it('counts only the leftovers it deleted, not those another run already deleted', async () => {
+    const old = `${PREFIX}11111111111-1`
+    const gone = `${PREFIX}11111111111-2`
+    const stale = (names: string[]) => ({
+      ...okRoutes(),
+      [routes.list(1)]: [listed([]), listed(names.map((name) => ({ name, created_on: ago(2 * 3_600_000) })))],
+      [routes.remove(old)]: json(null),
+      [routes.remove(gone)]: notFound,
+    })
+    const both = await go({ table: stale([old, gone]) })
+    expect(both.code).toBe(0)
+    expect(deletes(both.calls)).toEqual([
+      `DELETE ${PROJECTS}/${NAME}`,
+      `DELETE ${PROJECTS}/${old}`,
+      `DELETE ${PROJECTS}/${gone}`,
+    ])
+    expect(both.out).toMatch(/deleted 1 leftover test project from earlier runs/)
+    expect(leaks(both.out)).toEqual([])
+
+    const none = await go({ table: stale([gone]) })
+    expect(none.code).toBe(0)
+    expect(none.out).not.toMatch(/leftover/)
+    expect(leaks(none.out)).toEqual([])
   })
 
   it('reports a sweep whose list fails, after deleting its own project', async () => {
@@ -675,6 +708,12 @@ describe('touchesDeploy', () => {
     'wrangler.json',
     'wrangler.jsonc',
     '.wrangler/deploy/config.json',
+    '.env',
+    '.env.local',
+    '.env.production',
+    '.env.production.local',
+    '.npmrc',
+    'tsconfig.json',
   ]
 
   it('watches the deploy paths and only those', () => {
@@ -699,6 +738,8 @@ describe('touchesDeploy', () => {
       'src/functions/a.ts',
       'wrangler.toml.md',
       'sub/wrangler.toml',
+      '.env.example',
+      'src/.env',
     ])
       expect(touchesDeploy([file]), file).toBe(false)
     expect(touchesDeploy([])).toBe(false)
@@ -751,6 +792,25 @@ describe('the proposed workflow jobs in docs/deploy.md', () => {
     expect(withSecret[0]).toMatch(/^run: node scripts\/deploy-test\.mjs\n/)
     expect(withSecret[1]).toMatch(/^if: cancelled\(\)\n {8}run: node scripts\/deploy-test\.mjs clean-up\n/)
     expect(steps.at(-1)).toBe(withSecret[1])
+  })
+
+  it('hands dist/ from the build job to the deploy job under one name', () => {
+    const upload = buildJob.split(/^ {6}- /m).find((step) => step.includes('actions/upload-artifact@'))!
+    const download = deployJob.split(/^ {6}- /m).find((step) => step.includes('actions/download-artifact@'))!
+    for (const step of [upload, download]) expect(step).toMatch(/^ {10}name: deploy-test-dist$/m)
+    expect(upload).toMatch(/^ {10}path: dist\/$/m)
+    expect(upload).toMatch(/^ {10}if-no-files-found: error$/m)
+    // The failure table's advice for an expired artifact depends on the day it is kept.
+    expect(upload).toMatch(/^ {10}retention-days: 1$/m)
+    expect(download).toMatch(/^ {10}path: dist$/m)
+    expect(download).toMatch(
+      /^if: needs\.deploy-test-build\.result == 'success' && needs\.deploy-test-build\.outputs\.relevant == 'true'\n/,
+    )
+    // dist/ must be in place before the step that deploys it.
+    const steps = deployJob.split(/^ {6}- /m)
+    expect(steps.indexOf(download)).toBeLessThan(
+      steps.findIndex((step) => step.startsWith('run: node scripts/deploy-test.mjs\n')),
+    )
   })
 
   it("limits each job's time to less than the sweep's hour", () => {

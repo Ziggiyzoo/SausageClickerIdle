@@ -197,6 +197,7 @@ describe('scripts/deploy-pages.mjs', () => {
     const r = await go({ table: { ...okRoutes(), [routes.accounts]: json([ACCOUNT, other]) } })
     expect(r.code).toBe(1)
     expect(r.out).toMatch(/DEPLOY_TOKEN must see exactly one account and it sees 2/)
+    expect(leaks(r.out)).toEqual([])
   })
 
   it('refuses an account list that says there are more accounts than it returned', async () => {
