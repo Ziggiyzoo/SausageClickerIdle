@@ -79,9 +79,10 @@ const deployments = (ids: string[], info: object | null = { total_pages: 1 }) =>
   status: 200,
   body: { success: true, errors: [], result: ids.map((id) => ({ id })), ...(info && { result_info: info }) },
 })
+// The first project read names the deployment that was live before this run; the re-read names this run's.
 const okRoutes = (): Record<string, Reply | Reply[]> => ({
   [routes.accounts]: json([ACCOUNT]),
-  [routes.project]: project(),
+  [routes.project]: [project({ canonical_deployment: { id: OLD[0] } }), project()],
   [routes.live]: { body: PAGE, headers: liveHeaders },
   [routes.custom]: { body: PAGE, headers: liveHeaders },
   [routes.list(1)]: deployments([OLD[0]!, LIVE_ID]),
@@ -409,6 +410,7 @@ describe('scripts/deploy-pages.mjs', () => {
     expect(r.waits).toHaveLength(LIVE.tries - 1)
     expect(r.out).toMatch(/live/)
     // A failed live check keeps every earlier deployment, so the last good build is still there to go back to.
+    expect(r.calls.filter((c) => `${c.method} ${c.url}` === routes.project)).toHaveLength(1)
     expect(r.calls.filter((c) => c.url.includes('/deployments'))).toEqual([])
     expect(deletes(r.calls)).toEqual([])
   })
@@ -421,8 +423,11 @@ describe('scripts/deploy-pages.mjs', () => {
 
   // Bot Fight Mode's JavaScript detections, Rocket Loader and Email Obfuscation load from /cdn-cgi/ on the custom domain's
   // zone, Web Analytics from cloudflareinsights.com. The CSP blocks each one, and pages.dev never shows them.
-  it('names the custom domain when Cloudflare alters its page', async () => {
-    const injected = `${PAGE}<script>var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js'</script>`
+  it.each([
+    ['a /cdn-cgi/ script', "<script>var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js'</script>"],
+    ['the Web Analytics beacon', '<script defer src="https://static.cloudflareinsights.com/beacon.min.js"></script>'],
+  ])('names the custom domain when Cloudflare adds %s to its page', async (_name, script) => {
+    const injected = `${PAGE}${script}`
     const r = await go({ table: { ...okRoutes(), [routes.custom]: { body: injected, headers: liveHeaders } } })
     expect(r.code).toBe(1)
     expect(r.waits).toHaveLength(LIVE.tries - 1)
@@ -445,6 +450,19 @@ describe('scripts/deploy-pages.mjs', () => {
     expect(r.code).toBe(1)
     expect(r.out).toContain(`https://${DOMAIN} is not live`)
     expect(deletes(r.calls)).toEqual([])
+    expect(leaks(r.out)).toEqual([])
+  })
+
+  it('fails the live check at both addresses, naming each', async () => {
+    const stale = { body: PAGE.replace(ENTRY, '/assets/index-Old00000.js'), headers: liveHeaders }
+    const r = await go({ table: { ...okRoutes(), [routes.live]: stale, [routes.custom]: stale } })
+    expect(r.code).toBe(1)
+    expect(r.waits).toHaveLength(LIVE.tries - 1)
+    expect(r.out).toContain(`https://${SUBDOMAIN} is not live with this build after ${LIVE.tries} tries`)
+    expect(r.out).toContain(`https://${DOMAIN} is not live with this build after ${LIVE.tries} tries`)
+    expect(r.calls.filter((c) => `${c.method} ${c.url}` === routes.project)).toHaveLength(1)
+    expect(deletes(r.calls)).toEqual([])
+    expect(leaks(r.out)).toEqual([])
   })
 
   it('waits for both addresses, checking each until it passes', async () => {
@@ -462,6 +480,7 @@ describe('scripts/deploy-pages.mjs', () => {
       `https://${DOMAIN}/`,
       `https://${DOMAIN}/`,
     ])
+    expect(leaks(r.out)).toEqual([])
   })
 })
 
@@ -493,6 +512,7 @@ describe('deleting earlier deployments', () => {
     expect(r.code).toBe(0)
     expect(deletes(r.calls)).toEqual([])
     expect(r.out).toMatch(/no earlier deployments/)
+    expect(leaks(r.out)).toEqual([])
   })
 
   it('reads every page before deleting', async () => {
@@ -506,6 +526,7 @@ describe('deleting earlier deployments', () => {
     expect(r.code).toBe(0)
     expect(at(r, routes.list(2))).toBeLessThan(at(r, routes.remove(OLD[0]!)))
     expect(deletes(r.calls)).toHaveLength(2)
+    expect(leaks(r.out)).toEqual([])
   })
 
   it('without a page count, reads until a page brings nothing new', async () => {
@@ -519,6 +540,7 @@ describe('deleting earlier deployments', () => {
     expect(r.code).toBe(0)
     expect(r.calls.filter((c) => c.url.includes('/deployments?page='))).toHaveLength(2)
     expect(deletes(r.calls)).toEqual([routes.remove(OLD[0]!)])
+    expect(leaks(r.out)).toEqual([])
   })
 
   it(`deletes nothing when the list runs past ${MAX_PAGES} pages`, async () => {
@@ -530,12 +552,16 @@ describe('deleting earlier deployments', () => {
       )
     const r = await go({ table })
     expect(r.code).toBe(1)
-    expect(r.out).toMatch(/no deployment was deleted/)
+    expect(r.out).toContain(`the deployment list runs past ${MAX_PAGES} pages; no deployment was deleted`)
+    expect(r.calls.filter((c) => c.url.includes('/deployments?page='))).toHaveLength(MAX_PAGES)
     expect(deletes(r.calls)).toEqual([])
+    expect(leaks(r.out)).toEqual([])
   })
 
   it.each<[string, Record<string, Reply | Reply[]>]>([
     ['Cloudflare names no live deployment', { [routes.project]: project({ canonical_deployment: null }) }],
+    // Wrangler can exit 0 before its deployment goes live, and an unchanged index.html passes on the old one.
+    ['Cloudflare still names the deployment from before this run', { [routes.project]: project() }],
     ['the live deployment is not in the list', { [routes.list(1)]: deployments([OLD[0]!, OLD[1]!]) }],
     ['a deployment ID is not a UUID', { [routes.list(1)]: deployments([LIVE_ID, '../../projects/other']) }],
     ['the list is not a list', { [routes.list(1)]: json({ id: OLD[0] }) }],
@@ -550,17 +576,25 @@ describe('deleting earlier deployments', () => {
     expect(leaks(r.out)).toEqual([])
   })
 
-  it('reports a delete that fails, after trying the rest', async () => {
+  it.each<[string, Reply, string]>([
+    [
+      'is refused',
+      cfError(500, 8000000, `could not delete for ${ACCOUNT.name}`),
+      'could not delete a deployment: HTTP 500',
+    ],
+    ['fails on the network', new Error('read ECONNRESET'), 'could not delete a deployment: read ECONNRESET'],
+  ])('reports a delete that %s, after trying the rest', async (_name, reply, reason) => {
     const table = {
       ...okRoutes(),
       [routes.list(1)]: deployments([OLD[0]!, LIVE_ID, OLD[1]!]),
-      [routes.remove(OLD[0]!)]: cfError(500, 8000000, `could not delete for ${ACCOUNT.name}`),
+      [routes.remove(OLD[0]!)]: reply,
       [routes.remove(OLD[1]!)]: json(null),
     }
     const r = await go({ table })
     expect(r.code).toBe(1)
     expect(deletes(r.calls)).toHaveLength(2)
     expect(r.out).toMatch(/the site is live, but 1 of 2 earlier deployments could not be deleted/)
+    expect(r.out).toContain(reason)
     expect(r.out).toMatch(/re-run/)
     expect(leaks(r.out)).toEqual([])
   })

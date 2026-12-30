@@ -90,9 +90,9 @@ environment. It then:
      every header in `public/_headers` is served. A run that ends red here means the deploy went up but the site does
      not serve it as built. Nothing is deleted, so the build before it is still there to roll back to;
    - reads the project again to find the live deployment, reads the whole deployment list, and deletes every other
-     deployment, production or preview. It deletes nothing unless the live deployment is named and appears in the
-     list. A run that ends red here leaves the site live with the new build; the message says how many deployments
-     remain.
+     deployment, production or preview. It deletes nothing unless the live deployment is named, is not the one that
+     was live before this run, and appears in the list. A run that ends red here leaves the site live with the new
+     build; the message says how many deployments remain.
 
 The log never shows the token, the account ID, the account name or an e-mail address. The script replaces them with
 `[redacted]` in its own messages and in wrangler's output, because the repository's Actions logs are public. Never add
@@ -132,9 +132,9 @@ Ask them not to start a new game from that screen in the meantime.
 | `has a production branch other than main` | Change the project's production branch to `main` in the dashboard (Settings, Builds and deployments). |
 | `installing wrangler from deploy/package-lock.json failed` | npm's output above it says why: a network error (re-run the job) or a lockfile out of step with `deploy/package.json` (fix it on `main`). |
 | `wrangler pages deploy exited with N` | Wrangler's own output above it says why. |
-| `is not live with this build after 25 tries` | The deploy went up, but that address serves a different page or lacks a header. Nothing was deleted. Check that Web Analytics is off for the project, then re-run the job (see below). |
+| `is not live with this build after 25 tries` | The deploy went up, but that address serves a different page or lacks a header. Nothing was deleted. The reason follows the colon. A different page or a missing header: check that Web Analytics is off for the project. On the custom domain, `HTTP 403` or `503` means a zone security setting (Bot Fight Mode, Security Level, Browser Integrity Check or a WAF rule) challenged the check; `the request failed` means DNS or TLS, so check the domain is still Active under the project's Custom domains. Then re-run the job (see below). |
 | `Cloudflare added a script to the page` | A zone setting alters the custom domain's page, and the CSP blocks what it adds. Turn it off (see [Custom domain](#custom-domain)), then re-run the job. |
-| `the site is live, but ...; no deployment was deleted` | The new build is live at both addresses, but the script could not tell which deployment is live or could not read the whole deployment list, so it deleted nothing. The reason follows "but". Re-run the job if it was the network or Cloudflare; if the list runs past 50 pages, delete old deployments in the dashboard. |
+| `the site is live, but ...; no deployment was deleted` | The new build is live at both addresses, but the script could not tell which deployment is live, Cloudflare still named the one from before this run, or it could not read the whole deployment list, so it deleted nothing. The reason follows "but". Re-run the job if it was the network or Cloudflare; if the list runs past 50 pages, delete old deployments in the dashboard. |
 | `the site is live, but N of M earlier deployments could not be deleted` | The new build is live and the other deletions went through. Re-run the job while it is the latest deploy run, or delete the rest under Deployments in the dashboard. |
 | `stopped: ...` | Something the script did not expect, named after the colon. Re-running may help if it was the network; otherwise the script needs fixing. |
 

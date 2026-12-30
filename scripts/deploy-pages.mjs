@@ -115,10 +115,10 @@ const succeeded = (response) => response.status < 400 && response.body?.success 
 
 /**
  * Deletes every deployment of the project except the live one. It runs only after both addresses serve this build, so
- * a failed deploy keeps the earlier builds. Nothing is deleted until the live deployment is known and the whole list has
- * been read and contains it.
+ * a failed deploy keeps the earlier builds. Nothing is deleted until the live deployment is known, is not the one that was
+ * live before this run, and appears in the whole list.
  */
-async function prune({ call, id, redact, say, fail }) {
+async function prune({ call, id, previous, redact, say, fail }) {
   const keep = (why) => fail(`the site is live, but ${why}; no deployment was deleted.`)
   const base = `/accounts/${id}/pages/projects/${PROJECT}`
 
@@ -126,10 +126,13 @@ async function prune({ call, id, redact, say, fail }) {
   if (read.problem !== undefined) return keep(read.problem)
   if (!succeeded(read.response))
     return keep(`could not read the Pages project: ${describeFailure(read.response, redact)}`)
-  // canonical_deployment is the production deployment the project serves; the live check has just seen it serve this build.
+  // canonical_deployment is the production deployment the project serves.
   const live = read.response.body.result?.canonical_deployment?.id
   if (typeof live !== 'string' || !DEPLOYMENT_ID.test(live))
     return keep('Cloudflare did not say which deployment is live')
+  // Wrangler exits 0 when it cannot confirm its deployment went live, and a build whose index.html matches the last one
+  // (a docs-only merge) passes the live check on the old deployment. Pruning then would delete the one this run made.
+  if (live === previous) return keep('Cloudflare still names the deployment from before this run as live')
 
   const seen = new Set()
   for (let page = 1; ; page++) {
@@ -267,7 +270,8 @@ export async function deploy({ env, root, fetch, run, log, error, wait }) {
       project = created.response
       if (!succeeded(project)) return fail(`could not create the Pages project: ${describeFailure(project, redact)}`)
     } else if (!succeeded(project)) return fail(`could not read the Pages project: ${describeFailure(project, redact)}`)
-    const { subdomain, production_branch: productionBranch, source } = project.body.result ?? {}
+    const { subdomain, production_branch: productionBranch, source, canonical_deployment } = project.body.result ?? {}
+    const previous = canonical_deployment?.id
     // A Git-connected project is built by Cloudflare on every push, without the owner's approval or the release-bundle
     // check, and publishes a preview of every other branch. The API gives such a project a source with a type (github,
     // gitlab); a Direct Upload project has none.
@@ -355,7 +359,7 @@ export async function deploy({ env, root, fetch, run, log, error, wait }) {
       return 1
     }
     say(`live at ${addresses.join(' and ')} with this build and the headers in public/_headers.`)
-    return await prune({ call, id, redact, say, fail })
+    return await prune({ call, id, previous, redact, say, fail })
   } catch (e) {
     return fail(`stopped: ${reason(e)}`)
   }
