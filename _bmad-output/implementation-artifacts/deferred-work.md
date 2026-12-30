@@ -2436,3 +2436,14 @@ Recorded 2026-12-16, from the owner.
   evidence: fix pages-deploy-test independent review, row 63 (Blind Hunter): the wrangler auto-merge entry above is resolved, so nothing open tracked these steps. Agents cannot edit `.github/workflows/`.
   owner: owner decision
   note: once the jobs are in `ci.yaml`, a story or fix adds a test that reads `ci.yaml` itself and checks the jobs against `docs/deploy.md` (review row 27); until then such a test would check nothing.
+
+## Deferred from: fix dividend-price (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
+  summary: Night Shift has the same cheap price after a move that issue #133 found in dividend upgrades. It costs `NIGHT_SHIFT_BASE_HOURS` x 3600 x `NIGHT_SHIFT_GROWTH`^level seconds of the current income before events (`src/core/state/night-shift.ts` `line`), Move on resets the location's items, and the level is kept across a move (`dimensionScope`). So straight after a move every Night Shift level is nearly free, as the dividends were.
+  evidence: fix dividend-price investigation; `derive.ts` passes `totalBeforeEvents` to `nightShift.line`. Issue #133 names only the dividends, so the fix kept to them. The same change would price it on `max(totalBeforeEvents, state.highestIncome)`, say "hours of your best income" on the Upgrades tab, and needs the per-PR and nightly harness re-run.
+  owner: owner decision
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
+  summary: Dividend upgrades are priced on the higher of the current income and `state.highestIncome`, which is lifetime: achievement progress never falls at an Ascend (GDD "Achievement progress is lifetime"), while Ascend resets dividend levels. Without a per-dimension peak, the first upgrades of dimension 2 would be priced on dimension 1's best income, which the new dimension may take a long time to reach.
+  evidence: fix dividend-price (issue #133); GDD Ascend section ("Ascend resets ... dividend levels"). Ascend is not built in Phase 1, so nothing can reach it yet. If Night Shift takes the same fix (entry above), its levels reset at an Ascend too and need the same peak.
+  owner: epic P2-E2

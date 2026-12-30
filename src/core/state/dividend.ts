@@ -55,10 +55,11 @@ export const createDividends = (config: GameConfig) => {
     return { lines, income: total }
   }
 
-  // Priced on the player's total income before events (not the location income, and not after a rival
-  // event, which must not reprice an upgrade), so it stays worth the same seconds of income at any scale.
-  const price = (lines: readonly Omit<DividendLine, 'upgradeCost'>[], totalBeforeEvents: Big): DividendLine[] => {
-    const priced = mul(totalBeforeEvents, fromNumber(DIVIDEND_UPGRADE_SECONDS))
+  // Priced on a total income before events (not the location income, and not after a rival event, which must not
+  // reprice an upgrade), so it stays worth the same seconds of income at any scale. Derive passes the higher of the
+  // current total and the run's best (issue #133), so a move on, which restarts the current income, does not cheapen it.
+  const price = (lines: readonly Omit<DividendLine, 'upgradeCost'>[], pricedOn: Big): DividendLine[] => {
+    const priced = mul(pricedOn, fromNumber(DIVIDEND_UPGRADE_SECONDS))
     return lines.map((l) => ({ ...l, upgradeCost: mul(priced, pow(upgradeGrowth, l.level)) }))
   }
 

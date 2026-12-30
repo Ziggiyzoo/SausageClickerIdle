@@ -45,7 +45,8 @@ function DividendRow({
             {gt(line.upgradeCost, ZERO) ? (
               <>
                 Costs £<Num visual={format(line.upgradeCost)} spoken={say(line.upgradeCost)} />,{' '}
-                <Num visual={format(secondsValue)} spoken={say(secondsValue)} /> seconds of income
+                {/* Issue #133: priced on the best income, not the income now, so a move on does not cheapen it. */}
+                <Num visual={format(secondsValue)} spoken={say(secondsValue)} /> seconds of your best income
               </>
             ) : (
               'No price yet: earn some income first'

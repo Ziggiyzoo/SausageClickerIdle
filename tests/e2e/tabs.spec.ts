@@ -120,14 +120,14 @@ test('the Map tab lists the locations as Won, Current and Locked in text (AC 1)'
 })
 
 test.describe('the Upgrades tab (AC 2)', () => {
-  test('shows a dividend line per conquered location, priced in seconds of income', async ({ page }) => {
+  test('shows a dividend line per conquered location, priced in seconds of the best income', async ({ page }) => {
     await start(page)
     const panel = await openTab(page, 'Upgrades')
     const dividends = panel.getByRole('region', { name: 'Dividends' })
     await expect(dividends).toContainText(new RegExp(`${places[0]}: £[\\d.,]+[^/]*/s`))
     await expect(dividends).toContainText(new RegExp(`${places[1]}: £[\\d.,]+[^/]*/s`))
     await expect(dividends).not.toContainText(`${places[2]}: £`)
-    await expect(dividends).toContainText(`${config.balance.DIVIDEND_UPGRADE_SECONDS} seconds of income`)
+    await expect(dividends).toContainText(`${config.balance.DIVIDEND_UPGRADE_SECONDS} seconds of your best income`)
     await expect(panel.getByRole('region', { name: 'Night Shift' })).toContainText(
       `${config.balance.NIGHT_SHIFT_BASE_HOURS} hours of income`,
     )

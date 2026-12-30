@@ -360,3 +360,61 @@ describe('a dividend upgrade can win the location (Story 5.2, risky area: win ch
     expect(r.state.win).not.toBeNull()
   })
 })
+
+// Issue #133: Move on resets the location's items, so a price on the current income fell to almost nothing straight
+// after a move (£25 for an upgrade that had cost millions). The price reads the best income the run has had.
+describe('the price after Move on (issue #133)', () => {
+  const { DIVIDEND_UPGRADE_SECONDS, DIVIDEND_UPGRADE_GROWTH } = core.config.balance
+  // Location 1 of 3 with location 0 conquered. A purchase runs the achievement pass, which records the best income.
+  const departing = (): GameState => {
+    const s = playing(core, { location: 1, conquered: [record(0, 0.02)], dividendLevels: { '0.0': 2 } }, 400)
+    const played = core.apply(s, { type: 'buy', item: 'bun-tray' })
+    return deepFreeze({ ...played, win: { heldSince: 0, peakShare: 0.96 } })
+  }
+  // The move, then one Bun Tray at the new location: a small income, as in the issue.
+  const arrived = (): { best: number; moved: GameState; started: GameState } => {
+    const before = departing()
+    const best = toNumber(before.highestIncome)
+    const moved = core.apply(before, { type: 'moveOn' })
+    const started = core.apply(deepFreeze({ ...moved, cash: fromNumber(1e15) }), { type: 'buy', item: 'bun-tray' })
+    return { best, moved, started }
+  }
+  const priceAt = (income: number, level: number): number =>
+    DIVIDEND_UPGRADE_SECONDS * income * DIVIDEND_UPGRADE_GROWTH ** level
+
+  it('keeps an upgrade priced on the best income, not on the income that starts again at the new location', () => {
+    const { best, moved, started } = arrived()
+    expect(best).toBeGreaterThan(0)
+    expect(moved.location).toBe(2)
+    const now = toNumber(core.derive(started, ctx).incomeBeforeEvents)
+    expect(now).toBeGreaterThan(0)
+    expect(now).toBeLessThan(best / 100)
+    expect(toNumber(line(started, 0).upgradeCost) / priceAt(best, 2)).toBeCloseTo(1, 9)
+    expect(toNumber(line(started, 1).upgradeCost) / priceAt(best, 0)).toBeCloseTo(1, 9)
+  })
+
+  it('has a price at once after the move, while the new location earns nothing yet', () => {
+    const { best, moved } = arrived()
+    expect(toNumber(core.derive(moved, ctx).incomeBeforeEvents)).toBe(0)
+    expect(toNumber(line(moved, 0).upgradeCost) / priceAt(best, 2)).toBeCloseTo(1, 9)
+  })
+
+  it('refuses the purchase for the Cash the current income would have priced it at', () => {
+    const { best, started } = arrived()
+    const now = toNumber(core.derive(started, ctx).incomeBeforeEvents)
+    const short = deepFreeze({ ...started, cash: fromNumber(priceAt(now, 2) * 10) })
+    const r = buy(short)
+    expect(r.result).toBe('insufficient')
+    expect(r.state).toBe(short)
+    const paid = buy(deepFreeze({ ...started, cash: fromNumber(priceAt(best, 2)) }))
+    expect(paid.result).toBe('ok')
+    expect(toNumber(paid.state.cash)).toBeLessThan(priceAt(best, 2) * 1e-9)
+  })
+
+  it('follows the current income again once it passes the best', () => {
+    const s = playing(core, { highestIncome: fromNumber(1) })
+    const now = toNumber(core.derive(s, ctx).incomeBeforeEvents)
+    expect(now).toBeGreaterThan(1)
+    expect(toNumber(line(s, 0).upgradeCost) / priceAt(now, 0)).toBeCloseTo(1, 9)
+  })
+})

@@ -57,7 +57,7 @@ Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Sourc
 
 **Prestige, dividends, Shares**
 - FR17: Each conquered location pays `dividendPct * currentLocationIncome` as Cash on its own line; percentages add and never multiply. [Dividends] (G1)
-- FR18: Dividend upgrades are priced in seconds of current income (`DIVIDEND_UPGRADE_SECONDS`, `DIVIDEND_UPGRADE_GROWTH`) and capped at `DIVIDEND_CAP`. [Dividends] (G1, G2)
+- FR18: Dividend upgrades are priced in seconds of the player's best income (`DIVIDEND_UPGRADE_SECONDS`, `DIVIDEND_UPGRADE_GROWTH`): the higher of the current income and the run's highest, so Move on does not make them nearly free (issue #133). They are capped at `DIVIDEND_CAP`. [Dividends] (G1, G2)
 - FR19: Each conquered location yields Shares per second by region tier and dominance bonus. [Shares] (G1)
 - FR20: A basic Franchise tree, bought with Shares: Sharper Tongs, Open Late, Float in the Till, Franchise Handbook. [Upgrade Trees] (G1)
 - FR21: Location move resets Cash, items and Grill Master, and keeps dividends, Shares, tree, achievements. [Prestige and Reset] (G1)
@@ -1235,7 +1235,7 @@ So that dividends stay worth buying at any scale.
 
 **Given** a conquered location with `k` upgrades bought
 **When** I derive the cost
-**Then** it equals `DIVIDEND_UPGRADE_SECONDS * currentIncomePerSecond * DIVIDEND_UPGRADE_GROWTH^k`
+**Then** it equals `DIVIDEND_UPGRADE_SECONDS * currentIncomePerSecond * DIVIDEND_UPGRADE_GROWTH^k` (since issue #133, the higher of `currentIncomePerSecond` and the run's highest income)
 
 **Given** an upgrade is bought
 **When** it applies

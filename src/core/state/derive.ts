@@ -1,4 +1,4 @@
-import { ZERO, add, fromNumber, mul, pow } from '../big/index.ts'
+import { ZERO, add, fromNumber, max, mul, pow } from '../big/index.ts'
 import type { Big } from '../big/index.ts'
 import { GRILL_MASTER_ID } from '../config/index.ts'
 import type { GameConfig } from '../config/index.ts'
@@ -51,6 +51,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       familyCounts: GameState['familyCounts']
       dimensionScope: GameState['dimensionScope']
       beforeYouGo: GameState['beforeYouGo']
+      // The achievement pass raises it without bumping the revision, and the dividend price reads it.
+      highestIncome: GameState['highestIncome']
       region: number
       location: number
       result: Derived
@@ -78,6 +80,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       hit.familyCounts === state.familyCounts &&
       hit.dimensionScope === state.dimensionScope &&
       hit.beforeYouGo === state.beforeYouGo &&
+      hit.highestIncome === state.highestIncome &&
       hit.region === state.region &&
       hit.location === state.location
     )
@@ -122,7 +125,9 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     const dividendIncome = paying.income
     const locationIncome = income
     const totalBeforeEvents = add(locationIncome, dividendIncome)
-    const lines = dividends.price(paying.lines, totalBeforeEvents)
+    // Issue #133: Move on resets the location's items, so the current income starts again near zero. Priced on it alone,
+    // every dividend upgrade was nearly free straight after a move; the run's best income does not reset.
+    const lines = dividends.price(paying.lines, max(totalBeforeEvents, state.highestIncome))
     const earning = shares(state)
     // A rival event on your income scales the total: the click's flat part and its income share
     // above are fixed from the income before the event, and the rival's own events act in core.rival.
@@ -178,6 +183,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       familyCounts: state.familyCounts,
       dimensionScope: state.dimensionScope,
       beforeYouGo: state.beforeYouGo,
+      highestIncome: state.highestIncome,
       region: state.region,
       location: state.location,
       result,
