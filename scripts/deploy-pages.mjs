@@ -1,6 +1,7 @@
 // Deploys dist/ to Cloudflare Pages. scripts/deploy.sh runs it from deploy.yaml, inside the production environment after the
 // owner approves, and deploy.yaml passes only DEPLOY_TOKEN: the account is the one the token is scoped to, and the project is
-// created on the first deploy. docs/deploy.md has the owner's one-off setup and the rollback.
+// created on the first deploy. Once both live addresses serve the build, every other deployment is deleted, because each
+// keeps a public <hash>.pages.dev address that the log printed. docs/deploy.md has the owner's setup and the rollback.
 //
 // The repository is public, so its Actions logs are too. Wrangler's API errors print /accounts/<id>/... paths, and a default
 // account name holds the owner's email address, so every line this script or wrangler writes goes through a redactor that
@@ -14,14 +15,24 @@ import { previewHeaders } from './pages-headers.mjs'
 export const PROJECT = 'sausage-clicker-idle'
 export const BRANCH = 'main'
 export const WRANGLER = 'deploy/node_modules/wrangler/bin/wrangler.js'
+// The address friends are given. It is a constant, not read from the project's domain list, so a change of address is
+// reviewed. Its zone's settings apply to the game; docs/deploy.md lists the ones that must stay off.
+export const DOMAIN = 'sausage-clicker.ziggiyzoo.uk'
 // Pages usually serves a new deployment within seconds; 25 tries 5 s apart (about 2 minutes when the site answers) cover a
-// slow edge without hiding a failed one. Each request has its own 10 s timeout, so a site that never answers ends the check
-// in about 6 minutes, inside deploy.yaml's 20-minute job limit.
+// slow edge without hiding a failed one. Each request has its own 10 s timeout, so when neither address answers the check
+// ends in about 10.5 minutes (two requests and a gap per try), inside deploy.yaml's 20-minute job limit.
 export const LIVE = { tries: 25, gapMs: 5_000, timeoutMs: 10_000 }
+// The deployment list's page size and order are undocumented, so every page is read before anything is deleted. A list
+// longer than this is not what this project should hold, and deleting from a part of it is not worth the risk.
+export const MAX_PAGES = 50
 const API = 'https://api.cloudflare.com/client/v4'
 const TIMEOUT_MS = 30_000
 const ACCOUNT_ID = /^[0-9a-f]{32}$/
+const DEPLOYMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const SUBDOMAIN = /^[a-z0-9-]+\.pages\.dev$/
+// What Cloudflare adds to a page: a zone's /cdn-cgi/ scripts (Bot Fight Mode's JavaScript detections, Rocket Loader, Email
+// Obfuscation) and the Web Analytics beacon, which the project's own setting adds on pages.dev too.
+const ZONE_SCRIPT = /\/cdn-cgi\/|cloudflareinsights\.com/
 // Unicode letters and digits too, so an internationalized domain (player@münchen.de) is caught as well as its punycode form.
 // The top-level label must start with a letter, so a version such as wrangler@4.177.0 is left alone.
 const EMAIL = /[^\s@<>"'()]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}[\p{L}\p{N}-]+/gu
@@ -101,6 +112,71 @@ const reason = (e) => {
   return cause === '' ? e.message : `${e.message}: ${cause}`
 }
 const succeeded = (response) => response.status < 400 && response.body?.success === true
+
+/**
+ * Deletes every deployment of the project except the live one. It runs only after both addresses serve this build, so
+ * a failed deploy keeps the earlier builds. Nothing is deleted until the live deployment is known, is not the one that was
+ * live before this run, and appears in the whole list.
+ */
+async function prune({ call, id, previous, redact, say, fail }) {
+  const keep = (why) => fail(`the site is live, but ${why}; no deployment was deleted.`)
+  const base = `/accounts/${id}/pages/projects/${PROJECT}`
+
+  const read = await call('read the Pages project', base)
+  if (read.problem !== undefined) return keep(read.problem)
+  if (!succeeded(read.response))
+    return keep(`could not read the Pages project: ${describeFailure(read.response, redact)}`)
+  // canonical_deployment is the production deployment the project serves.
+  const live = read.response.body.result?.canonical_deployment?.id
+  if (typeof live !== 'string' || !DEPLOYMENT_ID.test(live))
+    return keep('Cloudflare did not say which deployment is live')
+  // Wrangler exits 0 when it cannot confirm its deployment went live, and a build whose index.html matches the last one
+  // (a docs-only merge) passes the live check on the old deployment. Pruning then would delete the one this run made.
+  if (live === previous) return keep('Cloudflare still names the deployment from before this run as live')
+
+  const seen = new Set()
+  for (let page = 1; ; page++) {
+    if (page > MAX_PAGES) return keep(`the deployment list runs past ${MAX_PAGES} pages`)
+    const listed = await call('list the deployments', `${base}/deployments?page=${page}`)
+    if (listed.problem !== undefined) return keep(listed.problem)
+    if (!succeeded(listed.response))
+      return keep(`could not list the deployments: ${describeFailure(listed.response, redact)}`)
+    const result = listed.response.body.result
+    if (!Array.isArray(result)) return keep('the deployment list Cloudflare returned is not a list')
+    let fresh = 0
+    for (const deployment of result) {
+      // Each ID goes into a DELETE path, so anything but a UUID is refused before any request.
+      if (typeof deployment?.id !== 'string' || !DEPLOYMENT_ID.test(deployment.id))
+        return keep('a deployment ID Cloudflare returned is not a UUID')
+      if (!seen.has(deployment.id)) fresh++
+      seen.add(deployment.id)
+    }
+    // Without a page count, a page that adds nothing is the end, which also stops a list that ignores the page number.
+    const pages = listed.response.body.result_info?.total_pages
+    if (Number.isInteger(pages) && pages > 0 ? page >= pages : fresh === 0) break
+  }
+  if (!seen.has(live)) return keep('the deployment list does not include the live deployment')
+
+  const doomed = [...seen].filter((deployment) => deployment !== live)
+  const failures = []
+  // force: a preview deployment that still holds a branch alias is deleted too; its alias is one of the old addresses.
+  for (const deployment of doomed) {
+    const gone = await call('delete a deployment', `${base}/deployments/${deployment}?force=true`, { method: 'DELETE' })
+    if (gone.problem !== undefined) failures.push(gone.problem)
+    else if (!succeeded(gone.response))
+      failures.push(`could not delete a deployment: ${describeFailure(gone.response, redact)}`)
+  }
+  if (failures.length > 0)
+    return fail(
+      `the site is live, but ${failures.length} of ${doomed.length} earlier deployments could not be deleted (${failures[0]}); re-run the job while it is the latest deploy run.`,
+    )
+  say(
+    doomed.length === 0
+      ? 'no earlier deployments to delete.'
+      : `deleted ${doomed.length} earlier deployment${doomed.length === 1 ? '' : 's'}, so only the live one keeps an address.`,
+  )
+  return 0
+}
 
 /**
  * @param {{ env: Record<string, string | undefined>, root: string, fetch: typeof fetch,
@@ -194,7 +270,8 @@ export async function deploy({ env, root, fetch, run, log, error, wait }) {
       project = created.response
       if (!succeeded(project)) return fail(`could not create the Pages project: ${describeFailure(project, redact)}`)
     } else if (!succeeded(project)) return fail(`could not read the Pages project: ${describeFailure(project, redact)}`)
-    const { subdomain, production_branch: productionBranch, source } = project.body.result ?? {}
+    const { subdomain, production_branch: productionBranch, source, canonical_deployment } = project.body.result ?? {}
+    const previous = canonical_deployment?.id
     // A Git-connected project is built by Cloudflare on every push, without the owner's approval or the release-bundle
     // check, and publishes a preview of every other branch. The API gives such a project a source with a type (github,
     // gitlab); a Direct Upload project has none.
@@ -235,10 +312,10 @@ export async function deploy({ env, root, fetch, run, log, error, wait }) {
       return deployed
     }
 
-    // The production address, fetched without the token, must serve this build's index.html, unaltered, with every header.
-    // index.html names the content-hashed entry script and stylesheet, so an older build's page differs from it.
-    const url = `https://${subdomain}/`
-    const check = async () => {
+    // Both addresses, fetched without the token, must serve this build's index.html, unaltered, with every header.
+    // index.html names the content-hashed entry script and stylesheet, so an older build's page differs from it. The custom
+    // domain is checked too because its zone can add script that pages.dev never shows.
+    const check = async (url) => {
       let response
       let body
       try {
@@ -251,7 +328,10 @@ export async function deploy({ env, root, fetch, run, log, error, wait }) {
         return `the request failed (${reason(e)})`
       }
       if (response.status !== 200) return `it answered HTTP ${response.status}`
-      if (body !== page) return "it does not serve this build's index.html"
+      if (body !== page)
+        return ZONE_SCRIPT.test(body)
+          ? 'Cloudflare added a script to the page, which the CSP blocks; turn off the setting that adds it, Web Analytics on the project or a zone setting on the custom domain (docs/deploy.md)'
+          : "it does not serve this build's index.html"
       for (const [header, value] of Object.entries(headers)) {
         const got = response.headers.get(header)
         if (got === null) return `${header} is missing`
@@ -262,16 +342,24 @@ export async function deploy({ env, root, fetch, run, log, error, wait }) {
       }
       return undefined
     }
-    let last
-    for (let attempt = 1; attempt <= LIVE.tries; attempt++) {
-      last = await check()
-      if (last === undefined) {
-        say(`live at https://${subdomain} with this build and the headers in public/_headers.`)
-        return 0
+    const addresses = [`https://${subdomain}`, `https://${DOMAIN}`]
+    // An address that has passed stays passed: the deployment it serves does not go back.
+    const pending = new Map(addresses.map((address) => [address, '']))
+    for (let attempt = 1; attempt <= LIVE.tries && pending.size > 0; attempt++) {
+      for (const address of pending.keys()) {
+        const problem = await check(`${address}/`)
+        if (problem === undefined) pending.delete(address)
+        else pending.set(address, problem)
       }
-      if (attempt < LIVE.tries) await wait(LIVE.gapMs)
+      if (pending.size > 0 && attempt < LIVE.tries) await wait(LIVE.gapMs)
     }
-    return fail(`https://${subdomain} is not live with this build after ${LIVE.tries} tries: ${last}.`)
+    if (pending.size > 0) {
+      for (const [address, problem] of pending)
+        fail(`${address} is not live with this build after ${LIVE.tries} tries: ${problem}.`)
+      return 1
+    }
+    say(`live at ${addresses.join(' and ')} with this build and the headers in public/_headers.`)
+    return await prune({ call, id, previous, redact, say, fail })
   } catch (e) {
     return fail(`stopped: ${reason(e)}`)
   }

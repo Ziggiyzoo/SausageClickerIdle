@@ -2401,3 +2401,11 @@ Recorded 2026-12-16, from the owner.
   evidence: fix cloudflare-pages-deploy build review (Blind Hunter); `playwright.config.ts` defines `portrait-phone` and `desktop`, both Chromium. Pre-existing: the projects predate this fix.
   owner: owner decision
   note: recommended: add a WebKit project for `csp.spec.ts` and the reflow and axe specs, which fits the owner's wish to automate the iPhone SE checks with emulators (2026-12-30); it needs `npx playwright install webkit` in CI, a workflow change for the owner.
+
+## Deferred from: fix pages-prune-deployments (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-pages-prune-deployments.md`
+  summary: Nothing re-checks that `http://sausage-clicker.ziggiyzoo.uk/` answers with a 301 to HTTPS; it was checked by hand on 2026-12-30, `ziggiyzoo.uk` is not HSTS-preloaded, and a zone setting can turn the redirect off.
+  evidence: fix pages-prune-deployments build review (Blind Hunter, Edge Case Hunter); architecture V12 now says the 301 was checked by hand. The deploy's live check fetches only `https://` addresses.
+  owner: owner decision
+  note: recommended: one more request in the live check, `http://${DOMAIN}/` with `redirect: 'manual'`, expecting a 301 to `https://${DOMAIN}/`, which fits the owner's preference for automated checks over manual ones. Accepting the gap keeps the manual check.
