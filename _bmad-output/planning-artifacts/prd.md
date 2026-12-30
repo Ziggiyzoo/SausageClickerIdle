@@ -1,21 +1,22 @@
 ---
 title: 'Sausage Clicker: Product Requirements (Phases 1 and 2)'
 product_type: website
-status: draft
+status: final
 created: 2026-12-12
 updated: 2026-12-30
 requirements_source: _bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/gdd.md
+run_log: _bmad-output/planning-artifacts/prds/prd-SausageClickerIdle-2026-12-30/
 ---
 
 # Sausage Clicker: Product Requirements
 
-This PRD is deliberately thin (owner decision D24, 2026-12-12). It exists because `docs/standards/planning.md` requires one. The GDD holds the requirements and design, `epics.md` numbers them as FRs, and the seed and phase map fix scope. Where this file and the GDD differ, the GDD wins and this file is corrected.
+This PRD is deliberately thin (owner decision D24, 2026-12-12). It exists because `docs/standards/planning.md` requires one. The GDD holds the requirements and design, `epics.md` numbers them as FRs, and the design seed (`docs/design/sausage-clicker-seed.md`) and the phase map fix the scope. Where this file and the GDD differ, the GDD wins and this file is corrected. Tone, voice and feel are left to the GDD.
 
-The Phase 2 update (2026-12-30) adds Phase 2 scope, its headline metrics and its non-functional additions, taken from GDD v0.5 and decisions D38 to D53. Its run log is in `prds/prd-SausageClickerIdle-2026-12-30/`.
+**Status (2026-12-30):** Phase 2 is in scope: eight features across epics P2-E1 to P2-E6, from GDD v0.5 and decisions D38 to D53. The Phase 2 exit needs M5 and M6 to pass, the hosted build to be live and the friends' playtest to have run. Ten open questions remain, and none blocks the Phase 2 epics. The owner should check D52(1), D52(2), D42 and D39 first (open question 10).
 
 ## Product type
 
-`website`: a browser game for desktop and mobile web. The Phase 2 hosted test build is the same static website. Accessibility follows `docs/standards/accessibility-web.md`.
+`website`: a browser game for desktop and mobile web. The Phase 2 hosted test build is the same static website as Phase 1's build. Accessibility follows `docs/standards/accessibility-web.md`.
 
 ## Goals
 
@@ -27,95 +28,110 @@ These are the GDD's project goals, unchanged. Epics cite them as G1 to G3.
 
 ## Scope
 
-**Phase 1, the core-loop slice (region 1 only): done.** It exited on 2026-12-27 (`phase-1-exit-report.md`). One post-Phase-1 fix remains: the share bar's win marker (D53, `post-phase-1-share-bar-win-marker`).
+Phase 1, region 1 only, is built. Its open checks are under "Phase 1 status".
 
-**Phase 2, "through the first dimension": in scope now.** It covers the phase map's Phase 2 list, specified in the GDD v0.5 sections named below. Each feature serves a goal, and Phase 2 FRs trace to a feature here.
+**Phase 2, "through the first dimension": in scope now.** It covers the phase map's Phase 2 list, specified in the GDD v0.5 sections named below. Each feature serves a goal, and Phase 2 FRs trace to a feature here. The Epic column is a proposal (D13); the phase map does not name epics.
 
 | Feature | What it adds | GDD section | Decisions | Epic | Goal |
 |---|---|---|---|---|---|
-| Regions 2 and 3 | High Street (Stand) and Seaside Promenade (Van) with their locations and rivals, items 5 to 8 and their level-1000 signature effects, the region tier-up, and the Phase 2 hand-made achievements | Locations and rival names; Items by region; Region tier-up; Meta-Progression | D38, D39 | P2-E1 | G1 |
-| Dimension prestige | Ascend from the final location of region 3 (`dimensionUnlockRegion` = 3), the dimension-complete dialog and its confirmation, Dimension currency from Shares earned in the dimension, the Dimension tab and the dimensions-completed achievements | Ascend; Meta-Progression | D4, D40, D41, D52 | P2-E2 | G1 |
-| Permanent tree and Auto-buy | Brand Recognition, Sleeping Partner, Long Weekend and Auto-buy, the `OFFLINE_RATE_MAX` clamp, and the dimension-2 and dimension-3 milestones shown as placeholders | Upgrade Trees; Automation Systems | D5, D42, D43 | P2-E3 | G1 |
+| Regions 2 and 3 | High Street (Stand) and Seaside Promenade (Van) with their locations and rivals, items 5 to 8 and their level-1000 signature effects, the region tier-up, Move on for a save left at Phase 1's end-of-slice screen, and the region achievements | Locations and rival names; Items by region; Region tier-up; Meta-Progression | D38, D39 | P2-E1 | G1 |
+| Dimension prestige | Ascend from the final location of region 3 (`dimensionUnlockRegion` = 3), the dimension-complete dialog and its confirmation, Dimension currency from the Shares earned in the dimension (not counting Shares from customer rewards, D52), the Dimension tab, the first-Ascend achievement (Sell Up and Ship Out) and the dimensions-completed achievements | Ascend; Meta-Progression | D4, D40, D41, D52 | P2-E2 | G1 |
+| Permanent tree and Auto-buy | Brand Recognition, Sleeping Partner, Long Weekend and Auto-buy, the `OFFLINE_RATE_MAX` clamp, and the dimension-2 and dimension-3 milestones shown as placeholders | Upgrade Trees; Automation Systems | D5, D42, D43, D46 | P2-E3 | G1 |
 | Twists | Vegan and Cut-throat, one picked at each Ascend, each lasting one dimension | Twist choice | D44 | P2-E4 | G1 |
-| Condiment Timing and the Arcade | A second mini-game, the player's choice of mini-game on every reward route, and an Arcade tab for free play that pays nothing | Mini-games | D45, D46 | P2-E5 | G1 |
-| Investor and rival spy | Two new customer types, in every region including region 1 | Customers | D47, D48, D52 | P2-E5 | G1 |
+| Condiment Timing and the Arcade | A second mini-game, the player's choice of mini-game on every reward route, an Arcade tab for free play that pays nothing, and the Perfect Condiment achievement | Mini-games | D45, D46 | P2-E5 | G1 |
+| Investor and rival spy | Two new customer types, in every region including region 1, and the Spy Who Loved Me achievement | Customers | D47, D48, D52 | P2-E5 | G1 |
 | Phase 2 harness | Each epic extends the harness for what it adds: the Phase 2 bot policy (Ascend, tree, twist, mini-game choice) and the Phase 2 targets | Balance harness | D50 | Every epic | G2 |
 | Hosted test build and friends' playtest | The release deploy serving the Phase 2 config, the game version in Settings and Copy diagnostics, saves that load in every later build, and feedback through Copy diagnostics plus four questions | Platform-Specific Details | D49 | P2-E6 | G1, G3 |
 
+Achievements ship with the feature they count.
+
+## Out of scope
+
+- **Never (every phase):** backend, accounts, cloud saves, multiplayer, leaderboards, telemetry. Ads and real money never appear in the web build.
+- **Deferred:** mobile, with its ads and real money (Phase 4); art and audio (Phase 5); challenge runs (Phase 6).
+- **Not in Phase 2:** regions 4 and later, generated regions, Order Memory and the street performer (placeholders only), Phase 3 twists and generated twist combinations, rival scaling by dimension (D41), a "no twist" option, Auto-buy while offline, Auto-buy for Night Shift, Franchise or permanent-tree levels, and permanent-tree quality-of-life (QoL) unlocks other than Auto-buy (D43).
+
+The GDD's Out of Scope section is the full list.
+
 ## Success metrics
 
-### Phase 2 (headline)
+Besides the gate metrics below, the Phase 2 exit, run by P2-E6, needs the hosted build to be live and the friends' playtest to have run (GDD Success Metrics, "Phase 2 exit"). M7 and M8 feed the owner's value review (`docs/standards/planning.md`), and the owner decides what a miss changes. No calendar date is set; the owner sets any date. Every result goes in the Phase 2 exit report, `_bmad-output/implementation-artifacts/phase-2-exit-report.md`, which the P2-E6 build writes.
 
-Each is due at the Phase 2 exit, which P2-E6 runs. No calendar date is set; the owner sets any date.
+### Phase 2 headline metrics
 
-| # | Metric | Target | How measured, and who collects it |
-|---|---|---|---|
-| M5 | Wall-clock time from a new game to the Ascend unlock for a player who plays in sessions with long breaks | 86,400 to 172,800 s (1 to 2 days) on the `mixed` profile, seeds 1 to 5 **[ASSUMPTION A1]** | The balance harness `mixed` profile in the nightly run, collected by CI, and the Phase 2 exit run, recorded in the Phase 2 exit report by the P2-E6 build. The friends' playtest notes (M7) confirm it |
-| M6 | The Phase 2 harness targets pass: the stall rule in regions 2 and 3, every region 2 and 3 location won by `idle` within `LOCATION_MAX_SECONDS`, the dividend band in each region's middle locations, dimension 2's region 1 within `DIM2_REGION1_RATIO` of dimension 1's for each twist, and each twist passing the stall rule through dimension 2's region 1 | Pass for `idle`, `active` and `baseline` on seeds 1 to 5, on nominal bounds; a `pass (tolerance)` needs an owner decision (D35) **[ASSUMPTION A1]** | The harness CLI as the `integration` check, collected by CI, and the Phase 2 exit run, recorded in the Phase 2 exit report |
-| M7 | Friends who reach the Ascend unlock in the hosted Phase 2 build | At least 3 of the friends the owner invites (D10) | The owner, from the friends' Copy diagnostics (the save shows the dimension and region reached) and their answers to the four questions; the count goes in the Phase 2 exit report |
-| M8 | The owner's verdict on G1 from the friends' playtest: is the loop fun, and does it last to the first dimension? | A verdict on each question, with the friends' answers summarised, recorded in the P2-E6 exit PR **[ASSUMPTION A2]** | The owner, from the four questions (D49); the P2-E6 build records it as the owner gives it |
+| # | Metric | Target | Due and role | How measured, and who collects it |
+|---|---|---|---|---|
+| M5 | Wall-clock time from a new game to the Ascend unlock, for a player who plays in sessions with long breaks | 86,400 to 172,800 s (1 to 2 days) on the `mixed` profile, seeds 1 to 5 (D50) **[ASSUMPTION A1]** | Phase 2 exit; gate | The harness `mixed` profile in the nightly run (`npm run sim:nightly`), collected by CI, and in the Phase 2 exit run. Friends' answers on how long it took are a self-reported check only: the save does not record when the game started |
+| M6 | The Phase 2 harness targets (D50) | Every Phase 2 target in the GDD's Balance harness section passes, seeds 1 to 5 on nominal bounds **[ASSUMPTION A1]**. A `pass (tolerance)` needs an owner decision (D35) | Phase 2 exit; gate | The harness CLI in the `integration` check, collected by CI, and the Phase 2 exit run |
+| M7 | Friends who reach the Ascend unlock in the hosted build | At least 3 of the friends the owner invites (D10) | Phase 2 exit; value review | The owner, from each friend's Copy diagnostics (dimension and region reached) and answers. The exit report records the count |
+| M8 | The owner's verdict on G1: is the loop fun, and does it last to the first dimension? | Yes on both, in the owner's judgement **[ASSUMPTION A2]** | Phase 2 exit; value review | The owner, from the friends' answers to the four questions (D49): how far they got and how long it took, the slowest stretch, what was unclear, and whether they would keep playing. The exit report records yes or no for each G1 question, with a summary of the answers |
 
-**Counter-metrics (do not optimise):**
+Content after the Ascend is checked only by the harness (M6) in Phase 2.
 
-- **C1 Region 1 keeps its pace.** Phase 1's region-1 targets (M1 to M3) still pass on a new game in the Phase 2 config, with the investor and rival spy in play (D34, D50). This stops M5 being met by speeding up region 1 or by letting customers pay more.
-- **C2 Offline never out-earns playing.** The effective offline rate stays at or below `OFFLINE_RATE_MAX` (1.0, D42). `mixed` includes 8-hour absences, so raising offline income is the cheapest way to move M5, and the seed rules it out.
+### Counter-metrics (do not optimise)
 
-### Phase 1 (met)
-
-Kept as the record of the Phase 1 exit (2026-12-27). Results are in `phase-1-exit-report.md`.
-
-| # | Metric | Target | Result |
-|---|---|---|---|
-| M1 | Time for an active player to win the first location | 5 to 15 min (10% tolerance) | Met: pass on nominal bounds, seeds 1 to 5 (exit verdict E1) |
-| M2 | Time for an active player to complete region 1 | 1 to 3 h (10% tolerance) | Met: pass on nominal bounds (E1) |
-| M3 | Harness targets pass: stall ratio, dividend band, `move-on-delay`, `location-attainable` | Pass for `idle`, `active` and `baseline` on seeds 1 to 5 | Met (E1, E2) |
-| M4 | The owner completes a full playthrough of region 1 and rates the loop | One complete run with a checklist and a fun verdict | The owner reported the run done and "it seemed quite fun" (2026-12-28). The checklist was reported as a whole, not ticked, and the keyboard-only Sausage Catch run was not reported (E6) |
+- **C1 Region 1 keeps its pace.** Phase 1's region-1 targets (M1 to M3) still pass on a new game in the Phase 2 config, with the investor and rival spy in play (D34, D50). Measured by the harness region-1 targets in the `integration` check on the Phase 2 config, collected by CI. This stops M5 being met by speeding up region 1 or by letting customers pay more.
+- **C2 Offline share on `mixed`.** C2 is offline Cash (Cash earned while away, from the before-you-go boost or from the welcome-back x2) as a share of all Cash earned up to the Ascend unlock on `mixed`, seeds 1 to 5. Measured from the harness report's `offline` section in the nightly run, collected by CI, and recorded in the exit report. No threshold is set **[ASSUMPTION A4]**. `mixed` includes 8-hour absences, so raising offline income is the cheapest way to move M5 into its band. A change that moves M5 that way goes to the owner with before-and-after figures, together with the C17 judgement (open question 2).
 
 The GDD's Success Metrics section lists further supporting measures.
 
 ## Functional requirements
 
 - **Phase 1:** FR1 to FR48 and FR37a, in the `epics.md` Requirements Inventory, each citing a GDD section and a goal above.
-- **Phase 2:** numbered from FR49 by `bmad-create-epics-and-stories` from the GDD's Phase 2 sections. Each cites its GDD section, a feature in the Scope table and a goal. UX requirements come from the GDD and architecture section 16, as in Phase 1, since no UX document exists.
+- **Phase 2:** numbered from FR49 by `bmad-create-epics-and-stories`, which derives them from the GDD's Phase 2 sections. Each cites its GDD section, a feature in the Scope table and a goal. UX requirements come from the GDD and from section 16 of the architecture, as in Phase 1, since no UX document exists.
+- The epics workflow refreshes G1's wording in the `epics.md` Overview, and re-owns each `deferred-work.md` entry owned by `phase 2` or `P2-E2` to the story that must read it.
 
 ## Non-functional requirements
 
-- **Accessibility:** WCAG 2.2 A and AA plus the adopted-by-default criteria, per `docs/standards/accessibility-web.md`. See NFR4 and NFR5 in `epics.md`. Phase 2 adds:
-  - Condiment Timing plays with one key or one tap, announces each attempt's points and the final band, and slows under the Relaxed timing setting. Non-visual play is a recorded 1.1.1 exception, as for Sausage Catch (D37, D45).
-  - Ascend asks for confirmation, listing what resets, what is kept and the payout, and can be cancelled (3.3.4, D40).
-  - The twist choice is a modal dialog that moves focus in and returns it on cancel, and states each twist's effect in text (1.4.1, D40).
-  - The tier-up and dimension-complete dialogs are announced and reachable by keyboard.
+- **Accessibility:** WCAG 2.2 A and AA plus the adopted-by-default criteria, per `docs/standards/accessibility-web.md` (NFR4 and NFR5 in `epics.md`). Phase 2 adds:
+  - Condiment Timing plays with one key or one tap, announces each attempt's points and the final band, slows under the Relaxed timing setting, and honours Reduced motion. Non-visual play is a recorded 1.1.1 exception, as for Sausage Catch (D37, D45). The P2-E5 story sets aside 2.1.3 Keyboard (No Exception), one of the adopted-by-default criteria, for D37's reason: the mini-game is optional and the free reward is always offered.
+  - Under the Customers wait setting, the rival spy waits until it is served or dismissed (2.2.1; D36, D48).
+  - Ascend asks for confirmation. The confirmation lists what resets, what is kept and the payout, warns that an unclaimed welcome-back will be lost (D52), and can be cancelled (3.3.4, D40).
+  - The twist choice is a modal dialog that moves focus into it and returns focus on cancel (2.4.3), and states each twist's effect in text with its numbers (1.4.1, D40).
+  - The tier-up and dimension-complete dialogs are announced (4.1.3) and reachable by keyboard (2.1.1). Hearing them in a screen reader is part of the open owner pass O2.
   - The Dimension and Arcade tabs get the same axe checks as every other tab.
-- **Security:** OWASP ASVS 5.0.0 Level 2, per `docs/standards/security.md`. The architecture records which chapters apply (section 15). Phase 2 adds:
+- **Security:** OWASP ASVS 5.0.0 Level 2, per `docs/standards/security.md`, with the chapters NFR6 lists (architecture section 15). Phase 2 adds:
   - Save import validates every new field (dimension number, twist id, permanent-tree levels, Dimension currency, the Auto-buy switch) and rejects the whole import if any field fails.
   - The hosted build ships no debug panel and no secrets.
-  - A friend's save loads in every later build through migrations, and an older build refuses a newer save (architecture 9.3). Every story that changes what a save holds bumps `SCHEMA_VERSION` as `AGENTS.md` sets out.
-- **Privacy:** the game sends nothing (NFR8). The friends' feedback arrives by hand through a channel the owner chooses (D49). The repository is public, so friends' names, contact details and raw messages never go into the repository, PRs or CI output. Exit reports refer to friends as Friend A, Friend B and so on, and a diagnostics text is committed only after checking that it holds nothing personal. This follows the repository's data rules.
-- **Performance:** NFR1 to NFR3 hold for the Phase 2 build. Long Weekend raises the offline cap from 8 h to as much as 24 h, so the NFR3 catch-up bound (under 1 s) applies at the largest cap the tree allows **[ASSUMPTION A3]**.
-- Determinism, balance, testing, portability and language: NFR7 and NFR9 to NFR13 in `epics.md`, unchanged.
+  - A friend's save loads in every later build through migrations, and an older build refuses a newer save (architecture 9.3). Save changes follow the `AGENTS.md` save-change rule.
+- **Privacy:** the game sends nothing (NFR8). Friends send feedback by hand through a channel the owner chooses (D49). The repository is public, so friends' names, contact details and raw messages never go into the repository, PRs or CI output. A friend's Copy diagnostics text is never committed, since it holds the browser's user agent, timestamps and the full save. Exit reports refer to friends as Friend A, Friend B and so on, and record only derived facts: game version, dimension and region reached, and whether errors appeared. A test fixture based on a friend's save is rebuilt from synthetic data.
+- **Performance:** NFR1 to NFR3 hold for the Phase 2 build. The NFR3 catch-up bound (under 1 s) applies at the largest offline cap the config allows with every offline source at its maximum **[ASSUMPTION A3]**. At today's values that is about 32.2 h: 8 h base, up to 3.2 h from the before-you-go boost, 5 h from Night Shift and 16 h from Long Weekend.
+- **Balance:** NFR9 holds. NFR10 gains the Phase 2 targets in M6. The effective offline rate never exceeds `OFFLINE_RATE_MAX` (1.0), whatever the permanent tree adds (D42). A unit test checks it.
+- Determinism, testing, portability and language: NFR7 and NFR11 to NFR13 in `epics.md`, unchanged.
 
-## Out of scope
+## Phase 1 status
 
-- **Never (every phase):** backend, accounts, cloud saves, multiplayer, leaderboards, telemetry.
-- **Deferred:** mobile, ads and real money (Phase 4); art and audio (Phase 5); challenge runs (Phase 6).
-- **Not in Phase 2:** regions 4 and later, generated regions, Order Memory and the street performer (placeholders only), Phase 3 twists and generated twist combinations, rival scaling by dimension (D41), a "no twist" option, Auto-buy while offline or for Night Shift, Franchise and permanent-tree levels, and permanent-tree QoL unlocks other than Auto-buy (D43).
+Phase 1, the core-loop slice (region 1 only), is built. Every agent-measured exit criterion passed on 2026-12-27 (`_bmad-output/implementation-artifacts/phase-1-exit-report.md`, E1 to E9). Still open, under `sprint-status.yaml` action `epic-10-retro-item-100`: the keyboard-only Sausage Catch run (C15), the `mixed` offline pacing judgement (C17), and owner items O1 to O5 and O7 (open questions 1 and 2).
 
-The GDD Out of Scope section is the full list.
+One post-Phase-1 fix remains: the share bar's win marker (D53, `post-phase-1-share-bar-win-marker`). It ships before the hosted build, since friends will see the bar. Regions 2 and 3 are tuned against the rival constants as shipped (D53).
+
+The Phase 1 metrics, kept for the record:
+
+| # | Metric | Target | Result |
+|---|---|---|---|
+| M1 | Time for an active player to win the first location | 5 to 15 min (10% tolerance) | Pass on nominal bounds, seeds 1 to 5 (exit verdict E1, 2026-12-27) |
+| M2 | Time for an active player to complete region 1 | 1 to 3 h (10% tolerance) | Pass on nominal bounds (E1) |
+| M3 | Harness targets pass: stall ratio, dividend band, `move-on-delay`, `location-attainable` | Pass for `idle`, `active` and `baseline` on seeds 1 to 5 | Pass (E1, E2) |
+| M4 | The owner completes a full playthrough of region 1 and rates the loop | One complete run with a checklist and a fun verdict | The owner reported the run done and said "it seemed quite fun" (2026-12-28). The checklist was reported as a whole, not ticked, and the keyboard-only Sausage Catch run (C15) was not reported (E6) |
 
 ## Open questions
 
-None blocks the Phase 2 epics. Each names who answers it and when.
+None blocks the Phase 2 epics. They are ordered by when they must be decided.
 
-1. **Level-50 milestones felt weak** (owner, 2026-12-30). An owner decision before the P2-E1 stories, which add items 5 to 8 to the same list (`deferred-work.md`, owner: owner decision).
-2. **D38 to D52 were accepted under the owner's standing instruction**, not reviewed one by one. Any can be overridden by a change request. The ones most worth checking are listed in PR #124.
-3. **Playtest set-up:** how many friends to invite, how long the playtest runs, and the feedback channel. The owner sets these before P2-E6. M5 expects 1 to 2 days of play to reach the Ascend unlock, so the playtest window needs to be longer than that for M7 to be measurable.
-4. **Phase 2 test design** finalises the D50 target values, seeds and tolerances behind M5 and M6, and whether the first-dimension target joins the per-PR profiles. Owner and test design, before the first Phase 2 story that adds a harness target.
-5. **Trademark check on rival names** "before any release" (GDD open item 2). The owner decides before P2-E6 whether the hosted friends' build counts as a release.
-6. **Phase 2 balance revisits** (GDD open item 6): Fish Friday's missing effect, Night Shift reachability, the nightly band design, whether Cut-throat is felt, and the tree prices against `DIM2_REGION1_RATIO`. Owned by the Phase 2 epics named there.
+1. **Phase 1 owner checks and the start of Phase 2.** Action `epic-10-retro-item-100` says the later phase starts after the owner's Phase 1 checks (C15, O1 to O5, O7). O1 (the iPhone SE checklist) and O2 (the screen-reader pass) test what friends will use, so they should at least be done before the hosted build. *Decides:* the owner, whether stories may start while the checks are open. *By:* the first Phase 2 story build.
+2. **`mixed` offline pacing (C17).** `mixed` finishes region 1 about 35 to 37% sooner in game time than `active`, because each absence credits far more Cash than the play before it earned. M5 is measured on `mixed`, and C2 watches the same lever. *Decides:* the owner, whether that is too generous. *By:* Phase 2 test design, before M5's band is set.
+3. **Phase 2 test design.** It finalises the D50 target values, seeds and tolerances behind M5 and M6, and decides whether the first-dimension target joins the per-PR profiles. *Decides:* the owner, with test design. *By:* the first Phase 2 story that adds a harness target.
+4. **Level-50 milestones felt weak** (owner, 2026-12-30). Recommended in `deferred-work.md`: show the next milestone in the interface, with no balance change, and let the friends' playtest confirm the fix. *Decides:* the owner (`deferred-work.md`, owner decision). *By:* the P2-E1 stories, which add items 5 to 8 to the milestone list.
+5. **Phase 2 balance revisits** (GDD open items 6 and 7). The `DIM2_REGION1_RATIO` target is expected to fail at the D42 prices, since a first Ascend buys only about x1.5 income. P2-E3 tunes the tree's own constants (`PT_PRICE_*`, `PT_BRAND_MULTIPLIER`) to meet it, showing numbers over seeds 1 to 20, and the rival and event knobs stay the owner's (D34). *Decides:* P2-E3 for the tree prices; the owner for the rest of GDD open items 6 and 7. *By:* the Phase 2 epics that GDD open item 6 names.
+6. **Level-1000 reachability.** The GDD expects level-1000 milestones to be reachable on the cheapest items late in a long run, but Story 8.3 measured them out of reach at today's cost growth (`epics.md` Open Item 8: retune "before it goes live"). *Decides:* the owner and P2-E1, whether this is a Phase 2 target and whether Thousand Island counts items 5 to 8 (`deferred-work.md`, owner decision). *By:* the hosted build (P2-E6).
+7. **Playtest set-up.** It covers how many friends to invite, how long the playtest runs, and the feedback channel. M5 expects 1 to 2 days of wall-clock time to reach the Ascend unlock, so the window needs to be longer than that for M7 to be measurable. Friends will also meet three open owner decisions in `deferred-work.md`: `AUTO_COUNTER_RATE` strength, the Sausage Catch keyboard-only top band (which Condiment Timing's keyboard design shares), and where the before-you-go offer appears. *Decides:* the owner. *By:* P2-E6.
+8. **Feedback after the Ascend.** M7 and the four questions stop at the Ascend unlock (D49), so content after it is checked only by the harness. Asking friends about dimension 2 would change D49. Recording wall-clock times in the save, so M5 could be measured from friends' saves, would change what a save holds; it is noted, not proposed. *Decides:* the owner. *By:* P2-E6.
+9. **Trademark check on rival names.** The GDD asks for one "before any release" (open item 2). *Decides:* the owner, whether the hosted friends' build counts as a release. *By:* P2-E6.
+10. **D38 to D52 were accepted under the owner's standing instruction**, not reviewed one by one, and any can be overridden by a change request. Check these first: D52(1), customer-reward Shares not counting towards the Dimension currency payout; D52(2), Ascend clearing an unclaimed welcome-back, with a warning; D42, the tree prices; and D39, the signature effects of items 5 to 8. PR #124 lists the rest. *Decides:* the owner. *By:* any time; it is cheapest before the epic that builds the decision.
 
 ## Assumptions index
 
 - **A1** (M5, M6): seeds 1 to 5 on nominal bounds, with D35's tolerance rule, as in Phase 1, until Phase 2 test design sets the values.
-- **A2** (M8): the owner's verdict on G1's two questions is the headline qualitative measure. The four questions (D49) are its source, and no numeric threshold is set.
-- **A3** (Performance): NFR3's catch-up bound applies at the largest offline cap the permanent tree allows.
-- **GDD D38 to D52:** Phase 2 design decisions taken as the agent's recommendations under the owner's standing instruction (open question 2).
+- **A2** (M8): the owner's yes on both G1 questions is the headline qualitative measure. The four questions (D49) are its source, and no numeric threshold is set.
+- **A3** (Performance): NFR3's catch-up bound applies at the largest offline cap the config allows with every offline source at its maximum.
+- **A4** (C2): the offline share is watched, not bounded. Any threshold comes from the owner's C17 judgement.
