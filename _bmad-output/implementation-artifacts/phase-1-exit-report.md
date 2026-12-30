@@ -169,6 +169,8 @@ The agent measured the tail on the shipped config (seeds 1 to 5, payback bot, sh
 
 `idle` location 4 is left out: it arrives with share already above 90% (Float in the Till). The options and the agent's recommendation are in the `deferred-work.md` entry "the last stretch of share before a win", owned by the owner (D34 makes the rival knobs the owner's).
 
+**Owner's answer (2026-12-30):** "It started to feel very slow around 92%, but I think that is OK. I think I was expecting more power from some of the lvl 50 upgrades." The slow part was before the win, and its pace is accepted. The owner chose option (d), marker only: the share bar marks the win line at `WIN_THRESHOLD` and its label names the target, with no constant changed (GDD D53, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-30-share-tail.md`). The fix is `post-phase-1-share-bar-win-marker`. The level-50 remark is a new `deferred-work.md` entry for an owner decision.
+
 ### Other owner items still open
 
 | # | Item | Where | Tick |
