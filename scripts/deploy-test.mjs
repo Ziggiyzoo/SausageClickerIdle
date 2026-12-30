@@ -72,6 +72,14 @@ export const WATCHED = [
   'wrangler.json',
   'wrangler.jsonc',
   '.wrangler/',
+  // Wrangler loads .env and .env.local from its working folder into every command's environment, Vite's production build
+  // reads those and the .production ones, npm ci reads .npmrc, and the build's TypeScript transform reads tsconfig.json.
+  '.env',
+  '.env.local',
+  '.env.production',
+  '.env.production.local',
+  '.npmrc',
+  'tsconfig.json',
 ]
 
 export const touchesDeploy = (files) =>
@@ -215,16 +223,18 @@ async function testAccount({ fetch, token, secrets, redact, now, say, fail }) {
       )
       .map((project) => project.name)
     const failures = []
+    // A concurrent run's sweep may delete the same leftover first, so a 404 is not counted as this run's deletion.
+    let deleted = 0
     for (const project of stale) {
       const left = await remove(project)
       if (left.problem !== undefined) failures.push(left.problem)
+      else if (left.deleted) deleted++
     }
     if (failures.length > 0)
       code = fail(
         `${failures.length} of ${stale.length} leftover test projects could not be deleted (${failures[0]}); a later run that deploys tries again.`,
       )
-    else if (stale.length > 0)
-      say(`deleted ${stale.length} leftover test project${stale.length === 1 ? '' : 's'} from earlier runs.`)
+    else if (deleted > 0) say(`deleted ${deleted} leftover test project${deleted === 1 ? '' : 's'} from earlier runs.`)
     return code
   }
 
@@ -408,8 +418,8 @@ if (import.meta.main) {
   if (mode === undefined) process.exitCode = await deployTest(io)
   else if (mode === 'build') process.exitCode = await buildForTest(io)
   else if (mode === 'clean-up') process.exitCode = await cleanUp(io)
-  else {
-    console.error('deploy-test: unknown mode; run it with build, clean-up or no argument (docs/deploy.md).')
-    process.exitCode = 1
-  }
+  else
+    process.exitCode = reporter([io.env[SECRET], io.env.DEPLOY_TOKEN], io.log, io.error).fail(
+      'unknown mode; run it with build, clean-up or no argument (docs/deploy.md).',
+    )
 }
