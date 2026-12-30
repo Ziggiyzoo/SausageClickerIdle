@@ -235,6 +235,9 @@ input[type='radio'] {
   font-size: 1.25rem;
   font-weight: 700;
   border-width: 3px;
+  /* Quick taps are never a double-tap zoom, and two thumbs moving apart are never a pinch, which would cancel both touches
+     (issue #131). A pinch that starts anywhere else still zooms (WCAG 1.4.4). */
+  touch-action: pan-x pan-y;
 }
 .click-feedback {
   display: inline-block;

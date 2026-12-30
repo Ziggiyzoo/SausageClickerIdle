@@ -111,8 +111,9 @@ describe('useGame', () => {
 })
 
 describe('no component holds game state', () => {
-  // The selected tab is the one piece of UI state, and the hook itself is how every component reads the game.
-  const ALLOWED = new Set(['ui/TabBar.tsx', 'ui/useGame.ts'])
+  // The selected tab and the type of Click Grill Master's latest press (input handling, issue #131) are the UI-only state, and
+  // the hook itself is how every component reads the game.
+  const ALLOWED = new Set(['ui/TabBar.tsx', 'ui/ClickArea.tsx', 'ui/useGame.ts'])
   // A heuristic: it catches the ways a component usually keeps state, not every way (a closure or a class would pass).
   const KEEPS_STATE = /\b(useState|useReducer|useRef|useMemo|useSignal)\b|^(let|var)\s/m
   const sources = (dir: URL): URL[] =>

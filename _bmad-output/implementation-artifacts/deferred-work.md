@@ -2409,3 +2409,16 @@ Recorded 2026-12-16, from the owner.
   evidence: fix pages-prune-deployments build review (Blind Hunter, Edge Case Hunter); architecture V12 now says the 301 was checked by hand. The deploy's live check fetches only `https://` addresses.
   owner: owner decision
   note: recommended: one more request in the live check, `http://${DOMAIN}/` with `redirect: 'manual'`, expecting a 301 to `https://${DOMAIN}/`, which fits the owner's preference for automated checks over manual ones. Accepting the gap keeps the manual check.
+
+## Deferred from: fix two-thumb-taps (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-two-thumb-taps.md`
+  summary: Every button other than Click Grill Master counts only `click`, which a browser does not send for a tap that overlaps another finger. A player holding Grill Master with one thumb and tapping Buy, a tab or Move on with the other loses that tap silently.
+  evidence: fix two-thumb-taps build review (Blind Hunter, row 8). In Chromium's phone emulation, a tap on Buy Grill Master that overlapped a touch on Click Grill Master got no `click` event, and a lone tap on it got one. This is the browser rule measured for issue #131. Pre-existing: those buttons predate the fix.
+  owner: owner decision
+  note: recommended: leave it unless players report it. Unlike Grill Master, those buttons are not tapped in fast runs, and a lifted-over `pointerup` on every control would need the click filter `ClickArea` uses on each of them.
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-two-thumb-taps.md`
+  summary: The touch tests in `tests/e2e/touch.spec.ts` run only in Chromium. A lone tap counting once and moving focus, and a key counting after it, were checked once by hand in Playwright's WebKit at iPhone SE size, and nothing repeats that check.
+  evidence: fix two-thumb-taps build review (Blind Hunter, row 6). The overlap, pinch and slide tests need the DevTools protocol, which only Chromium has. Pre-existing: every Playwright project runs Chromium.
+  owner: owner decision
+  note: recommended: when the WebKit project from the `spec-fix-cloudflare-pages-deploy.md` entry is added, give it a lone-tap case (Playwright's `tap()`, then a key) beside the CSP, reflow and axe specs.
