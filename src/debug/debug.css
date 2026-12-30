@@ -1,7 +1,7 @@
 /* Debug builds only: src/debug/index.ts imports this, and a release build drops src/debug, so Vite emits it only there.
    A file, not a <style> element, because the CSP in public/_headers has no 'unsafe-inline' and the browser tests run
-   under it. outline-offset keeps the 3 px ring clear of the control; the browser default is 1 px, under the 2 px that
-   WCAG 2.4.13 asks for. */
+   under it. The :focus-visible rule in src/ui/app.css already sets the 3 px width and 2 px offset (WCAG 2.4.13); this
+   rule, carried over from the debug panel's old <style> element, keeps the debug tools' blue ring. */
 [data-sc-debug-panel] :focus-visible,
 [data-sc-minigame-check] :focus-visible {
   outline: 3px solid #005fcc;

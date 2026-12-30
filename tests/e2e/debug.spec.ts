@@ -141,7 +141,7 @@ test('the panel works by keyboard alone', async ({ page }) => {
   expect(after.debugUsed).toBe(true)
   expect(after.grillMaster).toBe(5)
   // Tab order follows the page, and each stop shows a focus indicator of at least 2 CSS px, set 2 px clear of the
-  // control (WCAG 2.4.3, 2.4.7, 2.4.13; src/debug/debug.css).
+  // control (WCAG 2.4.3, 2.4.7, 2.4.13; src/ui/app.css), in the debug tools' own blue (src/debug/debug.css).
   await page.getByLabel('Seconds').focus()
   const focused = () =>
     page.evaluate(() => {
@@ -150,6 +150,7 @@ test('the panel works by keyboard alone', async ({ page }) => {
       return {
         label: el.labels?.[0]?.textContent?.trim() ?? el.textContent?.trim(),
         outlineStyle: style.outlineStyle,
+        outlineColor: style.outlineColor,
         outlineWidth: parseFloat(style.outlineWidth),
         outlineOffset: parseFloat(style.outlineOffset),
       }
@@ -159,6 +160,7 @@ test('the panel works by keyboard alone', async ({ page }) => {
     const now = await focused()
     expect(now.label, expected).toContain(expected)
     expect(now.outlineStyle, expected).not.toBe('none')
+    expect(now.outlineColor, expected).toBe('rgb(0, 95, 204)')
     expect(now.outlineWidth, expected).toBeGreaterThanOrEqual(2)
     expect(now.outlineOffset, expected).toBeGreaterThanOrEqual(2)
   }

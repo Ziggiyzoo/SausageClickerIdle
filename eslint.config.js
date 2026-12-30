@@ -135,15 +135,23 @@ export default tseslint.config(
           selector: "Property[key.name='dangerouslySetInnerHTML']",
           message: 'dangerouslySetInnerHTML is banned (ASVS V1).',
         },
-        // The CSP in public/_headers has no 'unsafe-inline', so the browser blocks a <style> element in the hosted game.
-        // tests/e2e/csp.spec.ts sees a violation only in the flows it drives; this catches the rest at lint time.
+        // The CSP in public/_headers has no 'unsafe-inline', so the browser blocks a <style> element and a style attribute
+        // written as text in the hosted game. tests/e2e/csp.spec.ts sees a violation only in the flows it drives; these
+        // catch the literal forms elsewhere at lint time. A tag name computed at run time still gets through.
         {
           selector: "JSXOpeningElement[name.name='style']",
           message: '<style> elements are blocked by the CSP (ASVS 3.4.3): use a .css file or a style object.',
         },
         {
-          selector: "CallExpression[callee.property.name='createElement'][arguments.0.value='style']",
+          selector:
+            ':matches(CallExpression[callee.property.name=/^(createElement|createElementNS)$/], CallExpression[callee.name=/^(h|createElement)$/]):matches([arguments.0.value=/^style$/i], [arguments.0.quasis.0.value.raw=/^style$/i], [arguments.1.value=/^style$/i])',
           message: '<style> elements are blocked by the CSP (ASVS 3.4.3): use a .css file or a style object.',
+        },
+        {
+          selector:
+            'CallExpression[callee.property.name=/^(setAttribute|setAttributeNS)$/]:matches([arguments.0.value=/^style$/i], [arguments.1.value=/^style$/i])',
+          message:
+            'A style attribute set as text is blocked by the CSP (ASVS 3.4.3): set el.style properties or use a style object.',
         },
         // Imported data is untrusted (ASVS 1.5.2, 2.2.1, 5.2.1): it is never merged into a live object, never given a
         // prototype, and never written into the page as markup. Build a new object field by field from checked values.

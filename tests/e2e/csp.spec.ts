@@ -6,7 +6,8 @@ import { previewHeaders } from '../../scripts/pages-headers.mjs'
 
 // The site is served with public/_headers (Cloudflare Pages reads it from dist/), and vite preview serves the same `/*`
 // headers, so every e2e flow runs under the production CSP (ASVS 5.0.0 3.4.3). This spec drives the flows that set styles
-// from script (the debug panel, the mini-game host, export and the failed-load screen) and fails on any violation report.
+// from script (the debug panel, Sausage Catch's falling items, the mini-game host paused and finished, export and the
+// failed-load screen) and fails on any violation report.
 const SHIPPED = readFileSync('public/_headers', 'utf8')
 const HEADERS = previewHeaders(SHIPPED) as Record<string, string>
 const POLL = { timeout: 15_000 }
@@ -48,7 +49,7 @@ test('ships the headers file in the build, unchanged', () => {
   expect(readFileSync('dist-e2e/_headers', 'utf8')).toBe(SHIPPED)
 })
 
-test('raises no CSP violation across play, the tabs, a purchase, export, settings and a mini-game', async ({
+test('raises no CSP violation across play, the tabs, a purchase, export, settings and the mini-games', async ({
   page,
 }) => {
   await watch(page)
@@ -77,7 +78,17 @@ test('raises no CSP violation across play, the tabs, a purchase, export, setting
   await page.getByRole('checkbox', { name: /Reduced motion/ }).click()
   await page.getByRole('button', { name: 'Open Sausage Catch (rewards off)', exact: true }).click()
   const host = page.getByRole('region', { name: 'Mini-game', exact: true })
-  await expect(host).toBeVisible()
+  const area = host.getByRole('group', { name: 'Play area: Sausage Catch' })
+  await expect(area).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(area.locator('[data-kind="sausage"], [data-kind="burnt"]').first()).toBeVisible()
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')))
+  await expect(host.getByRole('group', { name: 'Paused' })).toBeVisible()
+  await host.getByRole('button', { name: 'Resume' }).click()
+  await host.getByRole('button', { name: 'Close mini-game' }).click()
+  await expect(host).toHaveCount(0)
+  await page.getByRole('button', { name: 'Open test mini-game (rewards off)', exact: true }).click()
+  await expect(host.getByRole('group', { name: 'Result' })).toBeVisible(POLL)
   await host.getByRole('button', { name: 'Close mini-game' }).click()
   await expect(host).toHaveCount(0)
   expect(await violations(page)).toEqual([])

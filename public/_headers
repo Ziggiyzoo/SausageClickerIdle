@@ -5,7 +5,7 @@
 # 3.4.6 (frame-ancestors) and 12.2.1 (TLS only).
 # The CSP has no 'unsafe-inline' or 'unsafe-eval': the production build has no inline script or style, and Preact sets
 # style objects through the CSSOM, which this policy still allows. tests/e2e/csp.spec.ts fails on a violation in the
-# flows it drives, and ESLint bans <style> elements in src/.
+# flows it drives, and ESLint bans <style> elements and style attributes written as text in src/.
 # Loosen it only for a named third-party source, in a story that adds one.
 # Only one /* rule is mirrored into the preview; scripts/pages-headers.mjs refuses others until it is extended.
 /*

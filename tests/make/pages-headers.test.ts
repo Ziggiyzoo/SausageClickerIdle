@@ -24,9 +24,19 @@ describe('scripts/pages-headers.mjs', () => {
     expect(previewHeaders(text)).toEqual({ 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' })
   })
 
+  // Cloudflare measures a line after it trims it and skips comments, and reads a header at the start of a line too.
+  it('reads lines as Cloudflare does: a long comment, an indented rule, a header not indented', () => {
+    expect(previewHeaders(`# ${'x'.repeat(2100)}\n/*\n  A: 1\n${' '.repeat(10)}  B: ${'y'.repeat(1990)}\n`)).toEqual({
+      A: '1',
+      B: 'y'.repeat(1990),
+    })
+    expect(previewHeaders('  /*\nA: 1\n')).toEqual({ A: '1' })
+  })
+
   it.each([
     ['a rule for another path', '/*\n  A: 1\n/assets/*\n  B: 2\n', /\/assets\/\*/],
     ['an absolute URL rule', 'https://example.com/*\n  A: 1\n', /example\.com/],
+    ['an indented absolute URL rule', '/*\n  A: 1\n  https://example.com/*\n  B: 2\n', /example\.com/],
     ['a header before any path', '  A: 1\n/*\n  B: 2\n', /line 1/],
     ['a line that is not Name: value', '/*\n  A 1\n', /line 2/],
     ['a detached header', '/*\n  ! X-Robots-Tag\n', /line 2/],

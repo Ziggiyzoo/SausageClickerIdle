@@ -4,19 +4,23 @@
 // so it is refused here rather than silently left out of the tests.
 
 const MAX_LINE = 2000
-const HEADER = /^\s+([A-Za-z0-9-]+):\s*(\S.*?)\s*$/
+const HEADER = /^([A-Za-z0-9-]+):\s*(\S.*?)$/
+// Cloudflare's own test (workers-shared parseHeaders): a rule starts at a line beginning with `/` or `scheme://`, however
+// it is indented, and every other line belongs to the rule above it.
+const PATH = /^([^\s]+:\/\/|\/)/
 
 /** @returns {{ path: string, headers: [string, string][] }[]} */
 export function parseHeaders(text) {
   const rules = []
-  text.split(/\r?\n/).forEach((line, index) => {
+  text.split(/\r?\n/).forEach((raw, index) => {
     const where = `_headers line ${index + 1}`
+    // Cloudflare trims each line and skips comments and blank lines before it measures one.
+    const line = raw.trim()
+    if (line === '' || line.startsWith('#')) return
     // Cloudflare ignores a longer line, so the host would drop a header the preview still sent.
     if (line.length > MAX_LINE) throw new Error(`${where} is over the 2,000 characters Cloudflare Pages reads`)
-    const trimmed = line.trim()
-    if (trimmed === '' || trimmed.startsWith('#')) return
-    if (!/^\s/.test(line)) {
-      rules.push({ path: trimmed, headers: [] })
+    if (PATH.test(line)) {
+      rules.push({ path: line, headers: [] })
       return
     }
     const match = HEADER.exec(line)

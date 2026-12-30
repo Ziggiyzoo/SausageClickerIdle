@@ -2,9 +2,11 @@ import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, describe, expect, it } from 'vitest'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 // @ts-expect-error plain .mjs script with no type declarations
-import { BRANCH, deploy, LIVE, PROJECT, redactor, runRedacted, WRANGLER } from '../../scripts/deploy-pages.mjs'
+import { BRANCH, deploy, LIVE, PROJECT, WRANGLER } from '../../scripts/deploy-pages.mjs'
+// @ts-expect-error plain .mjs script with no type declarations
+import { redactor, runChild, runRedacted } from '../../scripts/deploy-pages.mjs'
 
 // scripts/deploy.sh hands over to scripts/deploy-pages.mjs, which deploy.yaml runs with DEPLOY_TOKEN and nothing else. Every
 // account detail below is synthetic. The logs of this public repository are public, so each case also checks that no line
@@ -226,9 +228,11 @@ describe('scripts/deploy-pages.mjs', () => {
   it.each([
     ['a refusal', cfError(403, 10000, 'Authentication error')],
     ['a 404 that is not "project not found"', cfError(404, 7003, 'Could not route to /client/v4/accounts')],
+    ['a 404 whose errors are not a list', { status: 404, body: { success: false, errors: { code: 8000007 } } }],
   ])('fails when the project read gets %s, and does not create one', async (_name, reply) => {
     const r = await go({ table: { ...okRoutes(), [routes.project]: reply } })
     expect(r.code).toBe(1)
+    expect(r.out).toContain('could not read the Pages project: HTTP')
     expect(r.calls.map((c) => c.method)).not.toContain('POST')
     expect(r.runs).toEqual([])
   })
@@ -390,6 +394,10 @@ describe('redaction', () => {
     expect(out).toContain('/accounts/[redacted]/x')
   })
 
+  it('redacts an email address with an internationalized domain, and leaves a package version alone', () => {
+    expect(redactor([])('by spieler@münchen.de and wrangler@4.177.0')).toBe('by [redacted email] and wrangler@4.177.0')
+  })
+
   it('ignores empty and very short secrets, which would shred the log', () => {
     expect(redactor(['', 'ab'])('a tab')).toBe('a tab')
   })
@@ -411,6 +419,32 @@ describe('redaction', () => {
     expect(code).toBe(3)
     expect(stdout).toBe('/accounts/[redacted]/pages\nlast line without end')
     expect(stderr).toBe('mail [redacted email]\n')
+  })
+
+  it('the production adapter writes only redacted output to this process', async () => {
+    const written: string[] = []
+    const capture = (chunk: unknown) => {
+      written.push(String(chunk))
+      return true
+    }
+    const out = vi.spyOn(process.stdout, 'write').mockImplementation(capture)
+    const err = vi.spyOn(process.stderr, 'write').mockImplementation(capture)
+    const script = `console.log('/accounts/${ACCOUNT.id} ${TOKEN}'); console.error('mail player@example.com')`
+    let code: number
+    try {
+      code = await runChild(process.execPath, ['-e', script], {
+        env: process.env,
+        cwd: process.cwd(),
+        redact: redactor([TOKEN, ACCOUNT.id, ACCOUNT.name]),
+      })
+    } finally {
+      out.mockRestore()
+      err.mockRestore()
+    }
+    expect(code).toBe(0)
+    expect(written).toContain('/accounts/[redacted] [redacted]\n')
+    expect(written).toContain('mail [redacted email]\n')
+    expect(leaks(written.join(''))).toEqual([])
   })
 
   it('reports a command that cannot start as a failure', async () => {

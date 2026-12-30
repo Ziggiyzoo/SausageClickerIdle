@@ -22,7 +22,9 @@ const API = 'https://api.cloudflare.com/client/v4'
 const TIMEOUT_MS = 30_000
 const ACCOUNT_ID = /^[0-9a-f]{32}$/
 const SUBDOMAIN = /^[a-z0-9-]+\.pages\.dev$/
-const EMAIL = /[^\s@<>"'()]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g
+// Unicode letters and digits too, so an internationalized domain (player@münchen.de) is caught as well as its punycode form.
+// The top-level label must start with a letter, so a version such as wrangler@4.177.0 is left alone.
+const EMAIL = /[^\s@<>"'()]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}[\p{L}\p{N}-]+/gu
 const PROJECT_NOT_FOUND = 8000007
 
 /** Replaces each secret, longest first so one inside another goes whole, then anything shaped like an email address. */
@@ -75,6 +77,16 @@ export function runRedacted(command, args, { env, cwd, redact, stdout, stderr })
     child.on('close', (code) => settle(typeof code === 'number' && code >= 0 ? code : 1))
   })
 }
+
+/** The run adapter deploy() gets in production: the child's output, redacted, goes to this process's stdout and stderr. */
+export const runChild = (command, args, { env, cwd, redact }) =>
+  runRedacted(command, args, {
+    env,
+    cwd,
+    redact,
+    stdout: (text) => process.stdout.write(text),
+    stderr: (text) => process.stderr.write(text),
+  })
 
 // Redacted before it is cut short, so a secret that straddles the cut cannot leave a fragment behind.
 const describeFailure = (response, redact) => {
@@ -171,7 +183,8 @@ export async function deploy({ env, root, fetch, run, log, error, wait }) {
     const read = await call('read the Pages project', `/accounts/${id}/pages/projects/${PROJECT}`)
     if (read.problem !== undefined) return fail(read.problem)
     let project = read.response
-    const missing = project.status === 404 && (project.body?.errors ?? []).some((e) => e?.code === PROJECT_NOT_FOUND)
+    const errors = project.body?.errors
+    const missing = project.status === 404 && Array.isArray(errors) && errors.some((e) => e?.code === PROJECT_NOT_FOUND)
     if (missing) {
       const created = await call('create the Pages project', `/accounts/${id}/pages/projects`, {
         method: 'POST',
@@ -195,7 +208,7 @@ export async function deploy({ env, root, fetch, run, log, error, wait }) {
         `the Pages project ${PROJECT} has a production branch other than ${BRANCH}; change it in the dashboard.`,
       )
     if (typeof subdomain !== 'string' || !SUBDOMAIN.test(subdomain))
-      return fail(`the Pages project ${PROJECT} has no pages.dev address this script recognises.`)
+      return fail(`the Pages project ${PROJECT} has no pages.dev address this script recognizes.`)
     if (missing) say(`created the Pages project ${PROJECT} at https://${subdomain}.`)
 
     // Install scripts are off and the token is out of the environment, so no package's code runs while the secret is
@@ -269,14 +282,7 @@ if (import.meta.main) {
     env: process.env,
     root: fileURLToPath(new URL('..', import.meta.url)),
     fetch: globalThis.fetch,
-    run: (command, args, { env, cwd, redact }) =>
-      runRedacted(command, args, {
-        env,
-        cwd,
-        redact,
-        stdout: (text) => process.stdout.write(text),
-        stderr: (text) => process.stderr.write(text),
-      }),
+    run: runChild,
     log: (line) => console.log(line),
     error: (line) => console.error(line),
     wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),

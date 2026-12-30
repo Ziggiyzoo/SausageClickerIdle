@@ -16,8 +16,9 @@ Cloudflare adds a suffix to the address. The first deploy log prints the address
 2. **Secret.** In GitHub, go to Settings, Environments, `production`, then add an environment secret named
    `DEPLOY_TOKEN` holding the token. Keep yourself as the environment's required reviewer: that approval is the only
    gate between a merge and the live site.
-3. **Dependabot.** Add the `deploy/` package to `.github/dependabot.yml` (agents cannot edit that file). This entry
-   matches the root one:
+3. **Dependabot.** Decide first whether wrangler's updates should merge themselves (see the end of this step), then
+   add the `deploy/` package to `.github/dependabot.yml` (agents cannot edit that file). This entry matches the root
+   one:
 
    ```yaml
      - package-ecosystem: "npm"
@@ -36,7 +37,9 @@ Cloudflare adds a suffix to the address. The first deploy log prints the address
 
    As with every npm update, `dependabot-automerge.yaml` merges wrangler's patch and minor updates on green CI.
    Wrangler is the one package that holds the deploy token, so you may prefer to review its updates yourself.
-   That needs a change to `scripts/classify-pr.sh`, which is a separate decision.
+   That needs a change to `scripts/classify-pr.sh`, which is a separate decision. If Dependabot security updates are
+   on for the repository, they already cover `deploy/` without this entry, and the same workflow merges a security
+   update that is a patch or minor one.
 4. **Leave Web Analytics off** for the Pages project. Cloudflare would inject its beacon script into the page.
    The CSP blocks that script, the deploy's live check fails because the page no longer matches the build, and the
    GDD promises no telemetry.
@@ -86,6 +89,10 @@ The log never shows the token, the account ID, the account name or an e-mail add
 In the dashboard, go to Workers & Pages, `sausage-clicker-idle`, Deployments. Open an earlier production deployment and
 choose Rollback to this deployment. Then revert the bad change on `main`, or the next approved deploy brings it back.
 
+Every deployment also keeps its own public address, `<hash>.sausage-clicker-idle.pages.dev`, after a rollback or a
+newer deploy. To take a bad build out of reach, delete that deployment under Deployments once it is no longer the live
+one.
+
 A rollback past a build that raised `SCHEMA_VERSION` meets saves that the newer build wrote. The older build refuses
 them rather than downgrading them (architecture 9.3), so friends see the could-not-load screen until you roll forward.
 Ask them not to start a new game from that screen in the meantime.
@@ -94,12 +101,18 @@ Ask them not to start a new game from that screen in the meantime.
 
 | Message | Meaning |
 |---|---|
+| `DEPLOY_TOKEN is not set` | The job ran without the `production` environment's secret. Add it (step 2 of the setup). |
+| `dist/index.html is missing`, `dist/_headers is missing or differs from public/_headers`, `public/_headers has no Content-Security-Policy` | The build did not produce what the deploy checks before it uploads anything. `deploy.yaml` builds first, so look for a change on `main` that broke the build or `public/_headers`. |
 | `DEPLOY_TOKEN must see exactly one account and it sees N` | Set the token's Account Resources to one account. If it says 0 with one account set, add Account, Account Settings, Read to the token. |
 | `could not list accounts: ...`, `could not read the Pages project: ...` | Cloudflare refused the token or did not answer. The message gives the HTTP status and Cloudflare's errors, or the network error. Check the token has not expired, then re-run the job (see below). |
+| `could not create the Pages project: ...` | The first deploy could not create the project. Check that the token has Cloudflare Pages, Edit; Cloudflare's errors follow the status. |
+| `the account ID Cloudflare returned is not 32 hex digits`, `has no pages.dev address this script recognizes` | Cloudflare's API answered in a shape `scripts/deploy-pages.mjs` does not know. Re-running will not help: the script needs fixing. |
 | `is connected to Git` | The project was created with Connect to Git. Delete it in the dashboard (Settings, Delete project) and re-run the job, which creates it as Direct Upload. Friends keep the address only if no other account has taken the name since. |
 | `has a production branch other than main` | Change the project's production branch to `main` in the dashboard (Settings, Builds and deployments). |
+| `installing wrangler from deploy/package-lock.json failed` | npm's output above it says why: a network error (re-run the job) or a lockfile out of step with `deploy/package.json` (fix it on `main`). |
 | `wrangler pages deploy exited with N` | Wrangler's own output above it says why. |
 | `is not live with this build after 25 tries` | The deploy went up, but the site serves a different page or lacks a header. Check that Web Analytics is off for the project, then re-run the job (see below). |
+| `stopped: ...` | Something the script did not expect, named after the colon. Re-running may help if it was the network; otherwise the script needs fixing. |
 
 Re-run a failed job only while it is the latest deploy run. A re-run deploys its own commit, so re-running an older
 run after a newer merge has deployed puts the older build back live, and its live check passes. If a newer run exists,
@@ -108,6 +121,7 @@ approve that one instead.
 ## Changing the headers
 
 Edit `public/_headers`. Vite copies it into the build, Cloudflare Pages applies it, and `vite preview` serves the
-same headers, so every Playwright test runs under the production CSP. `tests/e2e/csp.spec.ts` fails on a CSP
-violation in the flows it drives, and ESLint bans `<style>` elements in `src/`. The mirror in `scripts/pages-headers.mjs` reads one `/*` rule only and refuses anything else. Cloudflare
+same headers, so every `npm run test:e2e` flow runs under the production CSP (the `npm run perf` session does not yet).
+`tests/e2e/csp.spec.ts` fails on a CSP violation in the flows it drives, and ESLint bans `<style>` elements and style
+attributes written as text in `src/`. The mirror in `scripts/pages-headers.mjs` reads one `/*` rule only and refuses anything else. Cloudflare
 Pages reads at most 100 rules, with lines of up to 2,000 characters.
