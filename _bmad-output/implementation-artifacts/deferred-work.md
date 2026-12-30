@@ -1037,9 +1037,11 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md` (action items 2 and 4)
   summary: Fish Friday rush costs the `active` player nothing measurable. Its rival boost only matters when a purchase that would cross `WIN_THRESHOLD` falls inside the 30 s event, so region 1 time is identical to three decimals for a multiplier of 1.5, 2.5, 5, 20 and 100 on seeds 1 to 5, in `active` and in `idle`.
   evidence: Measured in the Epic 4 decisions fix. Not redesigned there (owner, 2026-12-21). It also skews the cost of events by seed: a seed that draws more Fish Friday events costs less. Rethink the event (for example a direct share or income effect) before later balance work.
-  owner: phase 2
+  owner: phase 3
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T9: accept for Phase 1: the owner kept the event unredesigned on 2026-12-21 and the D29 band is met by the two income events (GDD Events). Revisit at Phase 2 balance. Keeps the code.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T9: from owner decision to phase 2, revisited at Phase 2 balance.
+  decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 5; the agent's recommendation, taken at the owner's request): unchanged in Phase 2. D53 keeps the rival constants as shipped, and the events band is met by the two income events. Redesign the event in Phase 3's rival balance pass, with `RIVAL_DIMENSION_STEP` (D41).
+  re-owned: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 5; the agent's recommendation, taken at the owner's request), from phase 2 to phase 3.
 - source_spec: `_bmad-output/implementation-artifacts/epic-4-retro-2026-12-18.md` (action item 2)
   summary: Record of the owner decision of 2026-12-21: events cost the `active` player 0.5 to 1.5% of region 1 time. `EVENT_INTERVAL` 120 with the multipliers unchanged meets the band (cost 0.90, 1.45, 0.82, 0.98, 0.87% for seeds 1 to 5, against 0.20 to 0.68% at 240) and every harness target, but it fails the earlier seconds-to-counter criterion test in `src/sim/run.test.ts`: mean seconds to counter fall to 13.19 (fish, needed 15.5), 17.28 (peas, needed 20.5) and 8.99 (rain, needed 10.5) over seeds 1 to 5. The criterion, the counterFactors, the interval and the band could not all hold, so the owner chose which gives.
   evidence: Raising or lowering `counterFactor` did not recover the criterion (nine settings tried at interval 120, no mean reached half the duration plus 0.5 s; seed 2's cost left the band for several), and intervals 140, 160, 180 and 200 gave seed costs outside the band. The mean is read over countered events only, so it is not monotonic in the factor. The owner retired the criterion and kept the interval 120 change.
@@ -1320,6 +1322,7 @@ Recorded 2026-12-16, from the owner.
   owner: phase 2
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T15: no. A Night Shift level need not be reachable in region 1: the GDD calls it "expensive" and sets no region-1 reachability target. Revisit at Phase 2 balance. Keeps the code.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T15: from owner decision to phase 2, revisited at Phase 2 balance.
+  decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 5; the agent's recommendation, taken at the owner's request): no Night Shift reachability target in Phase 2 either. Phase 2 test design adds a report-only reading of when `baseline` and `mixed` first buy a level. Stays `phase 2`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
   summary: `mixed` finishes region 1 in about 2,100 s of play (against about 3,860 s for `active`) because one 8 hour absence credits far more than the play before it (the first, after 20 minutes of play, pays about 84 million Cash and the x2 about 54 million). No target judges it (D22); if the owner reads this as too generous (`longAbsence` shows it too: on return location 1.2 is won at the return instant with zero duration from the credited Cash and x2 alone, which is this generosity, not the departure rule), OFFLINE_RATE, OFFLINE_CAP_HOURS, BEFORE_YOU_GO_* and MINIGAME_REWARD_CAP are the levers.
   evidence: `npm run sim:nightly` seeds 1 to 5.
@@ -1328,6 +1331,7 @@ Recorded 2026-12-16, from the owner.
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T16: accept for Phase 1 (report-only, D22). The owner judges it in the Story 10.8 playthrough; the levers are `OFFLINE_RATE`, `OFFLINE_CAP_HOURS`, `BEFORE_YOU_GO_*` and `MINIGAME_REWARD_CAP`. Keeps the code.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T16: from owner decision to story 10.8, judged in the playthrough.
   re-owned by the Story 10.9 build to `owner decision`, for the owner (not an owner decision): folded into the owner's playthrough as checklist item C17 in `_bmad-output/implementation-artifacts/phase-1-exit-report.md` (the agent cannot judge pacing, OD4), with the measured figures: `mixed` finishes region 1 in 2,400 s of game time on every seed against `active` 3,697 to 3,802 s (about 35 to 37% sooner), and `sim:nightly` passes its band. The judgement and the levers (`OFFLINE_RATE`, `OFFLINE_CAP_HOURS`, `BEFORE_YOU_GO_*`, `MINIGAME_REWARD_CAP`) stay the owner's; no constant moves in this story (OD2).
+  decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126), C17: "I think it is fine for now". Not too generous; no offline lever moves. Revisit if PRD M5 or the friends' playtest (P2-E6) says otherwise; the PRD's counter-metric C2 watches the offline share on `mixed`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
   summary: `sim compare` knows nothing of the `offline` section, so it shows no change in share lost or time to region complete between two nightly reports.
   evidence: Story 6.6 scope: the report and the Markdown only.
@@ -1554,6 +1558,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Story 8.2 independent review finding 4.
   owner: owner decision
   re-owned: Story 8.3, 2026-12-23, from story 8.3 to owner decision. The first-region-complete margin was re-checked: `active` and `baseline` finish region 1 at 3,672 to 3,685 s on seeds 1 to 5 (3,688.6 to 3,697.9 s before), 2.0% to 2.4% over the 3,600 s nominal minimum (2.5% to 2.7% before), and every target passes; Story 8.4 adds bonuses and will move it again. Level-1000 reachability stays open: the harness cannot check it (`milestone-1000-reachable` is not yet available). Measured on `active` seed 1: after 86,400 s the Bun Tray is at level 250, Condiment Station 240, Second Griddle 230 and Tea Urn 220, so level 1000 (and Thousand Island, the Huge tier) is out of reach at 1.0735 and was at 1.07 (about 2.3e29 times the base cost). Whether level 1000 should be reachable in Phase 1 is a design call.
+  decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 6; the agent's recommendation, taken at the owner's request): level 1000 is not a Phase 2 target. `epics.md` Open Item 8's retune (`ITEM_COST_GROWTH` or the milestone values) comes before the first public release. Stays `owner decision` for when that is.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: `src/sim/night-shift-policy.test.ts` (lateGame) and `src/sim/offline-profiles.test.ts` ("stops the run as a fault when a settle wins a location") hard-code the achievement ids their setups hold, so they break silently when a story adds achievements. Hold `config.achievements.map((a) => a.id)` instead.
   evidence: Story 8.2 independent review finding 11.
@@ -1581,7 +1586,9 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: Thousand Island covers the four items of region 1 only; the items of regions 2 and 3 (Onion Fryer to Pier Pavilion Hatch) have no level-1000 achievement. Decide whether later regions add them when they ship.
   evidence: The GDD says "each item's first level-1000 milestone" without a scope; epics.md 8.2 says four items; Phase 1 plays region 1.
-  owner: owner decision
+  owner: epic P2-E1
+  decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 6; the agent's recommendation, taken at the owner's request): Thousand Island counts every item, items 5 to 8 included, as the GDD's "each item's first level-1000 milestone" reads. It costs nothing while level 1000 is out of reach.
+  re-owned: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 6; the agent's recommendation, taken at the owner's request), from owner decision to epic P2-E1, which adds items 5 to 8.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: The per-PR harness reaches only three or four of the eleven achievements; Regular Custom, Not Today, Chippy, Back in Business (per-PR profiles have no absence) and Thousand Island are met by unit tests only. Epic 9 (customers) and a longer run profile would exercise more of them.
   evidence: Story 8.2 harness run: `idle` unlocks three, `active`, `baseline` and `activeHeld` four.
@@ -1688,6 +1695,7 @@ Recorded 2026-12-16, from the owner.
   summary: `AUTO_COUNTER_RATE` is the placeholder 2 (equivalent clicks per second) and no target failed with the auto-counter on, so it was not retuned (owner decision OD3). At 2 against a clicking bot's 8 it counters 0 to 4 more events per `active` run and none for `idle`, so the unlock is weak against the shipped `counterFactor` values (58 to 220 times income). Whether it should be stronger, and whether a player who never clicks should be able to counter events, is an owner decision for playtest.
   evidence: Story 8.5 harness runs with `--auto-counter` (testing.md, "Story 8.5").
   owner: owner decision
+  note: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 8; the agent's recommendation, taken at the owner's request): stays as shipped for the Phase 2 friends' playtest (P2-E6), whose feedback informs this decision. Stays `owner decision`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-5-bulk-buy-and-auto-counter-unlocks.md`
   summary: With the sim option on, `active` and `baseline` complete region 1 in 3,253 to 3,266 s, 13 s above the 3,240 s lower bound, because the unlock also carries its achievement's 1% bonus (seeds 1 to 5). No target fails, but a later retune of anything that speeds region 1 can push a run with the option on below the bound; the nightly and per-PR runs do not use the option, so only `src/sim/auto-counter.test.ts` would notice.
   evidence: Story 8.5 harness runs with `--auto-counter`.
@@ -1914,6 +1922,7 @@ Recorded 2026-12-16, from the owner.
   owner: owner decision
   note: Story 9.4 independent review, question 1 (dynamic programming over seeds 1-300 with perfect foresight): one lane per 800 ms reaches the top band (22) on 20% of seeds, 2 lanes 90%, 3 lanes 98%, 4 lanes 99.7%, so a keyboard-only player needs about 2.5-4 presses a second with no misses, or a held arrow slide; a mouse or touch player reaches it easily. Recommended: keep the GDD bands and controls and take it to the Phase 1 playtest.
   note: Story 10.9 (2026-12-27): folded into the owner's playthrough as checklist item C15 in `_bmad-output/implementation-artifacts/phase-1-exit-report.md` (a keyboard-only run, arrow keys only, with a note on whether the top band is reachable; D37). The judgement is the owner's (OD4); the controls stay unchanged. Stays `owner decision`.
+  note: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 8; the agent's recommendation, taken at the owner's request): stays as shipped for the Phase 2 friends' playtest (P2-E6), whose feedback informs this decision. Stays `owner decision`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-4-sausage-catch.md`
   summary: The "Burnt" word and the cross sit in a 32 px high, one-fifth-wide box with `overflow: hidden`; at 200% text size or with text-spacing overrides (WCAG 1.4.4, 1.4.12) the word or the cross can clip. No test uses a narrow viewport or enlarged text.
   evidence: Story 9.4 build review, Blind Hunter. Normal and 320 px widths fit.
@@ -2020,6 +2029,7 @@ Recorded 2026-12-16, from the owner.
   re-owned: owner decision 2026-12-26 (accessibility correct-course, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-26-accessibility.md` P3/P4), from epic 10 to story 10.5: accessibility item routed to its story.
   re-owned: Story 10.5, 2026-12-27: the offer sits in the Upgrades tab (10.3) and in the welcome-back dialog on every return (10.5). A player who never opens Upgrades and never leaves still sees no cue that something waits there, and the cue is a change to the tab bar's names, which many tests assert and Story 10.6's accessible-name pass is to settle. Recommended: a visible text cue in 10.6.
   re-owned: Story 10.6 (2026-12-27): the cooldown half is resolved (`src/app/offline-offers-controller.test.ts` "shows the wait as text on every offer"). The tab-bar cue is not an acceptance criterion and changes the tab names that the e2e suite and Story 10.7's axe pass assert. Recommended: keep as built (the offer is in the Upgrades tab and in the welcome-back dialog on every return); add a cue only if the playtest shows players miss it.
+  note: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 8; the agent's recommendation, taken at the owner's request): stays as shipped for the Phase 2 friends' playtest (P2-E6), whose feedback informs this decision. Stays `owner decision`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-6-offline-claims-through-sausage-catch.md`
   summary: The score the host hands the core is the client's and the core cannot replay inputs (as for the customer route, an existing owner-decision entry), so a release-build console call can start an offline session and claim the top band with any score. "No action takes a band" removes the band parameter; it does not make the score trustworthy.
   evidence: Story 9.6 independent build review (Blind Hunter); `offline-games.test.ts` pays the top band for 1e9.
@@ -2091,8 +2101,10 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
   summary: Nightly regression band design (P5, owner placeholders). (1) The region-time band is on the game clock, since the wall clock is the absences; the proposal says "region-1 completion time" without naming the clock. (2) `mixed` completes region 1 at the second return, 2,400 s game time on all five seeds, so its band (1,800 to 3,000 s) moves by whole sessions of 1,200 s, not smoothly. (3) End income is the last sample, which is after rival events and boosts, so it carries event timing: `longAbsence` seed 1 reads 452,257 per second against 173,992 to 195,026 on seeds 2 to 5, and the bands span 3.3x and 4.3x. A steadier end reading (income before events) would allow tighter bands. (4) A run on any other seed or with `--set` can leave a band by design.
   evidence: `src/sim/nightly-bands.test.ts` ranges; `npm run sim:nightly` on the fix; review findings (Blind Hunter 5 and 6, Edge Case Hunter 7 and 8).
-  owner: owner decision
+  owner: phase 2
   re-owned by the Story 10.9 build to `owner decision`, for the owner (not an owner decision): read at the Phase 1 exit. `npm run sim:nightly` passes inside every band (`mixed` 2,400 s on all five seeds against 1,800 to 3,000; `longAbsence` 3,035 to 3,109 s against 2,270 to 3,890; end income `mixed` 698,625 to 1,388,860 against 523,000 to 1,740,000, `longAbsence` 173,992 to 452,257 against 130,000 to 566,000), and readings (1) to (4) still hold as built. Recommended: keep the bands as placeholders for Phase 1 and revisit their design (a steadier end reading) at Phase 2 balance. Accepting keeps the code. Detail in `_bmad-output/implementation-artifacts/phase-1-exit-report.md`.
+  decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 5; the agent's recommendation, taken at the owner's request): Phase 2 test design re-sets the bands on the Phase 2 config, reading end income before events.
+  re-owned: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 5; the agent's recommendation, taken at the owner's request), from owner decision to phase 2 (test design).
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
   summary: At `CUSTOMER_CRITIC_BIG_MULTIPLIER` 3.5 the Food critic's lowest band (`bad`, fraction 0.4) scales to x1.8, under the free x2, so the bigger-reward floor makes it pay exactly the free reward; `ok` pays x2.2, `good` x2.6, `perfect` x3. The offer line reads "up to x3". If a bad score should still beat the free reward, the multiplier must be at least about 4.2 (x4.5 passes the harness with an `active` margin of 11 s over 3,600 s) or the free multiplier falls; that is owner-only (D34) for the free value.
   evidence: `tests/e2e/customers.spec.ts` "a finished Sausage Catch claims the bigger reward" (floor 2 instead of 2.28); fix probes on seeds 1 to 20.
@@ -2357,9 +2369,19 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-30-share-tail.md`
   summary: Level-50 milestones felt weaker than the owner expected. Asked about the share tail, the owner said "I think I was expecting more power from some of the lvl 50 upgrades". Level 50 is a Small milestone: x`MILESTONE_SMALL` (1.25) to that item only, like every multiple of 10 below 100; 100 is the first Big (x3, plus x1.02 all income). The item list (`src/ui/ItemList.tsx`) shows no milestone at all, so a player cannot see what a level gives before buying it, and the expectation may come from genre convention rather than from the game.
   evidence: Owner, 2026-12-30, in the share-tail `bmad-correct-course` session (proposal P6); GDD Milestones table; `MILESTONE_SMALL` 1.25 and `MILESTONE_BIG` 3 in `src/data/balance.ts`.
-  owner: owner decision
+  owner: epic P2-E1
   note: options: (1) show each item's next milestone and its multiplier in the item list, which is interface only with pacing unchanged; (2) stronger milestones, such as a larger `MILESTONE_SMALL` or a tier at multiples of 50, which shortens every region, so the rival needs a retune, and milestone multipliers are the owner's setting (D34), needing numbers over seeds 1 to 20; (3) no change.
   note: recommended: (1), and revisit (2) only if the friends' playtest (P2-E6) says the same, because the owner accepted the felt pace (D53). Decide before the P2-E1 stories, which add items 5 to 8 to the same list. Nothing is built until the owner decides.
+  decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 4; the agent's recommendation, taken at the owner's request): option (1). The item list shows each item's next milestone and its multiplier, with no balance change. Revisit (2) only if the friends' playtest (P2-E6) says the same.
+  re-owned: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 4; the agent's recommendation, taken at the owner's request), from owner decision to epic P2-E1.
+
+## Deferred from: PRD Phase 2 update (2026-12-30)
+
+- source_spec: `_bmad-output/planning-artifacts/prd.md` (PR #126)
+  summary: `tests/e2e/keyboard.spec.ts` "a held Enter counts no more clicks than the cap allows, and says the rest were too fast" failed once on the `integration` job of PR #126 (commit 11d2b80, desktop): `getByText('Too fast: that click did not count.')` was not visible within 5 s. The commit changed Markdown only. The case looks like the `play.spec.ts` flake that Story 10.6 fixed at its root (entry above): it presses Enter 80 times and then reads the visual line, so if the loop runs slowly the bucket refills, the last keydown counts, and that click's value replaces the "Too fast" line. The live-region assertion after it never ran.
+  evidence: PR #126 CI run 52743532932, `integration` job; the same job passed at 9b24601 and earlier commits of this PR. Not reproduced locally, and no rerun count is measured.
+  owner: unassigned
+  note: recommended: fix it the way Story 10.6 fixed `play.spec.ts`, so the visual check cannot read a line that a later counted click replaced, with the same assertions (the cap bound, keydowns above counted, the Too fast line and the polite message). It is a test change, so its PR lists it under the AGENTS.md rule on changed tests.
 
 ## Deferred from: fix cloudflare-pages-deploy (2026-12-30)
 

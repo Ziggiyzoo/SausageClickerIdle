@@ -887,7 +887,10 @@ action_items:
     action: "Owner manual items gating the Phase 1 exit (OD4): region-1 playthrough
       C1-C24 and fun verdict (PRD M4; owner reported both done, quite fun, 2026-12-28;
       C15 keyboard-only run not reported), iPhone SE checklist O1, screen-reader pass
-      O2, O3-O5, O7; then start the later phase per bmad-kickoff-prompts.md"
+      O2, O3-O5, O7; then start the later phase per bmad-kickoff-prompts.md.
+      Owner, 2026-12-30: Phase 2 may start before these run (PRD open question 1);
+      the owner will find an iPhone SE for O1, O3 and O4's phone half before the
+      hosted build (PRD open question 7)"
     owner: "Owner"
     status: open
     ref: "_bmad-output/implementation-artifacts/epic-10-retro-2026-12-27.md"
