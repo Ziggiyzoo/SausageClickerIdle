@@ -2423,3 +2423,16 @@ Recorded 2026-12-16, from the owner.
   evidence: fix pages-deploy-test build review, row 21 (Edge Case Hunter), maybe-false. Against it: the production deploy's first run created `sausage-clicker-idle` and passed the same check. The first real `deploy-test` runs settle it; setup step 5 in `docs/deploy.md` asks for one green run before the check is made required.
   owner: owner decision
   note: if runs fail with `is not live with this build after 25 tries` on a pull request whose build is good, give the deploy test more tries of its own rather than changing production's `LIVE`.
+
+## Deferred from: code review of spec-fix-pages-deploy-test.md (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-pages-deploy-test.md`
+  summary: AGENTS.md says "Deploy secrets exist only in the `production` environment." The deploy test adds a second Cloudflare token, `DEV_DEPLOY_SECRET`, kept in the `development` environment and as a Dependabot secret, where a pull request's own code can read it. Architecture V13 now says so; AGENTS.md does not.
+  evidence: fix pages-deploy-test independent review, row 49 (Acceptance Auditor). The owner created the secret in `development` on 2026-12-30. The token has Cloudflare Pages, Edit on a separate test account only (`docs/deploy.md`, Deploy test).
+  owner: owner decision
+  note: recommended: "Deploy secrets for the game's own account exist only in the `production` environment; the deploy test's token, for a separate test account, is in `development` (docs/deploy.md)." AGENTS.md is the owner's file, so the owner makes the edit.
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-pages-deploy-test.md`
+  summary: The deploy test gates wrangler's auto-merge only once the owner has added the `deploy-test-build` and `deploy-test` jobs to `ci.yaml`, seen one green run, and made `deploy-test` a required check (`docs/deploy.md`, Deploy test, setup steps 3 to 5, with the `refs/pull/*/merge` branch rule and the Dependabot secret). Until then wrangler updates merge on CI alone.
+  evidence: fix pages-deploy-test independent review, row 63 (Blind Hunter): the wrangler auto-merge entry above is resolved, so nothing open tracked these steps. Agents cannot edit `.github/workflows/`.
+  owner: owner decision
+  note: once the jobs are in `ci.yaml`, a story or fix adds a test that reads `ci.yaml` itself and checks the jobs against `docs/deploy.md` (review row 27); until then such a test would check nothing.

@@ -123,8 +123,9 @@ job that holds the secret runs no third-party code but wrangler, and npm install
    other name.
 
 If the run is cancelled, for example by a new push to the pull request, GitHub stops the deploy step and runs the job's
-last step, `node scripts/deploy-test.mjs clean-up`. It makes the same checks as steps 4 to 6, then deletes this run's
-project, if there is one, and sweeps as in step 8. When the deploy step cannot have created a project, it does nothing.
+last step, `node scripts/deploy-test.mjs clean-up`. It makes the checks of steps 4 to 6, then deletes this run's
+project, if there is one, and sweeps as in step 8. Where step 5 would fail (no secret, or a build job that did not
+succeed), the deploy step cannot have created a project, so clean-up passes and does nothing.
 
 The paths it watches:
 
@@ -137,21 +138,26 @@ The paths it watches:
 - `.github/workflows/ci.yaml` and `.github/workflows/deploy.yaml`;
 - `functions/`, `wrangler.toml`, `wrangler.json`, `wrangler.jsonc` and `.wrangler/`, which wrangler reads from the
   repository root when it deploys: it builds a `functions/` folder into a Worker, and takes settings from its config.
+- `.env`, `.env.local`, `.env.production`, `.env.production.local`, `.npmrc` and `tsconfig.json`: wrangler loads the
+  first two into its environment for every command, Vite's production build reads all four, the build's npm install
+  reads `.npmrc`, and its TypeScript transform reads `tsconfig.json`.
 
 It has limits:
 
 - It catches a broken wrangler, not a malicious one: a hostile release would still meet `DEPLOY_TOKEN` once it is
   merged and you approve a deploy.
 - Its guards are the pull request's own code. `deploy-test` runs the pull request's copy of the script with the secret,
-  so a pull request from a branch of this repository could change the script and print the secret. What keeps the
-  secret harmless is the token's scope: Cloudflare Pages, Edit, on an account that holds nothing else.
+  so a pull request from a branch of this repository could change the script and print the secret. What limits the
+  damage is the token's scope: Cloudflare Pages, Edit, on an account that holds nothing else. A leaked token could
+  still publish any page at a `pages.dev` address in the test account, so if a run ever prints it, roll the token in
+  Cloudflare and update both copies of the secret.
 - It runs only the steps the production deploy shares with it. `deploy.sh`, `deploy.yaml`, the check that the project
   is not connected to Git, the custom-domain check and the prune of old deployments run only in production. They are
   watched so that changing them still tests the shared steps.
 - It does not check the custom domain, so a zone setting that alters the page (see [Custom domain](#custom-domain))
   still shows only in the production deploy.
-- A run cancelled in its last few seconds, or before Node is set up, can leave its project behind. A later run that
-  deploys deletes it once it is an hour old.
+- A run can leave its project behind when its delete fails, when it is cancelled in its last few seconds, or when the
+  job is stopped at its 15-minute limit or loses its runner. A later run that deploys deletes it once it is an hour old.
 - It only works if the token belongs to a separate account: a token with Cloudflare Pages, Edit can change or delete
   every Pages project in its account, so a test token for the game's own account would put the live site in reach of
   every pull request.
@@ -264,7 +270,7 @@ that the account is the test account and there is no custom domain.
 | `GITHUB_RUN_ID is not a run number`, `GITHUB_RUN_ATTEMPT is not an attempt number` | The script was run outside GitHub Actions. |
 | `unknown mode` | The job runs the script with an argument other than `build` or `clean-up`. Copy the steps from setup step 4. |
 | `deploy-test` fails at its download step: no artifact named `deploy-test-dist` | The job was re-run alone more than a day after the build job, and the build's artifact, kept for a day, has gone. Push a commit, or re-run all jobs. |
-| `dist/index.html is missing`, `dist/_headers is missing or differs from public/_headers` | `deploy-test` has no build: the download step is missing or did not run. Check it against setup step 4. |
+| `dist/index.html is missing`, `dist/_headers is missing or differs from public/_headers` | In `deploy-test`: the job has no build, because the download step is missing or did not run. Check it against setup step 4. In `deploy-test-build`: the build finished without making them, so the pull request breaks the build or `public/_headers`. |
 | `the account holds the production project sausage-clicker-idle` | `DEV_DEPLOY_SECRET` holds a token for the game's own account. Nothing was created or deleted. Revoke that token, and replace the secret with one for the test account. |
 | `DEV_DEPLOY_SECRET must see exactly one account` | Set the token's Account Resources to the test account only. If it sees 0, add Account Settings, Read (setup step 2). |
 | `could not list the Pages projects: ...` | Check that the token has Cloudflare Pages, Edit on the test account; Cloudflare's errors follow the status. Nothing was created. |
