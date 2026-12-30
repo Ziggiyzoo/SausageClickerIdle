@@ -84,6 +84,8 @@ const BANNED_EVERYWHERE: [name: string, file: string, code: string][] = [
   ['outerHTML', 'src/ui/a.ts', 'export const f = (e: { outerHTML: string }) => e.outerHTML'],
   ['insertAdjacentHTML', 'src/ui/a.ts', 'export const f = (e: Element) => e.insertAdjacentHTML("beforeend", "x")'],
   ['dangerouslySetInnerHTML', 'src/ui/a.ts', 'export const o = { dangerouslySetInnerHTML: { __html: "x" } }'],
+  ['<style>', 'src/debug/a.tsx', 'export const A = () => <style>{"p { color: red }"}</style>'],
+  ['<style>', 'src/app/a.ts', 'export const f = () => document.createElement("style")'],
   ['Object.assign', 'src/app/a.ts', 'export const f = (a: object, b: object) => Object.assign(a, b)'],
   ['Object.assign', 'src/core/a.ts', 'export const f = (b: object) => Object.assign({}, b)'],
   ['Object.assign', 'src/ui/a.ts', 'export const f = (a: object, b: object) => { Object["assign"](a, b) }'],

@@ -135,6 +135,16 @@ export default tseslint.config(
           selector: "Property[key.name='dangerouslySetInnerHTML']",
           message: 'dangerouslySetInnerHTML is banned (ASVS V1).',
         },
+        // The CSP in public/_headers has no 'unsafe-inline', so the browser blocks a <style> element in the hosted game.
+        // tests/e2e/csp.spec.ts sees a violation only in the flows it drives; this catches the rest at lint time.
+        {
+          selector: "JSXOpeningElement[name.name='style']",
+          message: '<style> elements are blocked by the CSP (ASVS 3.4.3): use a .css file or a style object.',
+        },
+        {
+          selector: "CallExpression[callee.property.name='createElement'][arguments.0.value='style']",
+          message: '<style> elements are blocked by the CSP (ASVS 3.4.3): use a .css file or a style object.',
+        },
         // Imported data is untrusted (ASVS 1.5.2, 2.2.1, 5.2.1): it is never merged into a live object, never given a
         // prototype, and never written into the page as markup. Build a new object field by field from checked values.
         {

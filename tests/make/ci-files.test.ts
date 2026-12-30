@@ -13,7 +13,7 @@ import { runOne } from '../../src/sim/run.ts'
 
 const GOLDEN = 'tests/fixtures/reports/phase1.json'
 const TESTING_DOC = 'docs/standards/testing.md'
-const HEADERS = 'docs/proposed-ci/public/_headers'
+const HEADERS = 'public/_headers'
 
 describe('golden report', () => {
   it('exists and parses as a harness report', () => {
@@ -140,10 +140,10 @@ describe('golden report', () => {
   })
 })
 
-describe('proposed public/_headers', () => {
+describe('public/_headers', () => {
   const read = () => (existsSync(HEADERS) ? readFileSync(HEADERS, 'utf8') : '')
 
-  it('mirrors its target path under docs/proposed-ci/', () => {
+  it('is in public/, which Vite copies into the build', () => {
     expect(existsSync(HEADERS)).toBe(true)
   })
 
@@ -156,6 +156,7 @@ describe('proposed public/_headers', () => {
     ['nosniff', /X-Content-Type-Options: nosniff/],
     ['Referrer-Policy', /Referrer-Policy: (no-referrer|strict-origin-when-cross-origin|same-origin)/],
     ['HSTS', /Strict-Transport-Security: max-age=\d{7,}/],
+    ['HSTS for subdomains', /Strict-Transport-Security:.*; includeSubDomains/],
   ])('has %s', (_name, re) => {
     expect(read()).toMatch(re)
   })

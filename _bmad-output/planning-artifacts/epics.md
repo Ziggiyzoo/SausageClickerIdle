@@ -135,7 +135,7 @@ From `game-architecture.md`.
 - AR13: Harness CI step: `node src/sim/cli.ts run --phase 1 --profile idle,active,baseline,activeHeld --seeds 1-5`; non-zero exit fails `integration`. [13.6]
 - AR14: Playwright with axe: a keyboard-only test plays a location to Move on. [12, 16]
 - AR15: `migrate` and `seed` are documented no-ops. `integration` is build, smoke test and Playwright from Story 1.1 (the Story 1.1 spec folds in PR #6) and gains the harness in Story 3.4. The exception is already in `docs/standards/testing.md`. [18]
-- AR16: `public/_headers` is drafted as a complete file under `docs/proposed-ci/` (owner decision), mirroring its target path, for the owner to copy into place. `dependabot.yml` already lists `npm`, and `ci.yaml` and `toolchain.env` already match the architecture. Agents cannot edit `.github/workflows/`. [18; `AGENTS.md`]
+- AR16: `public/_headers` is drafted as a complete file under `docs/proposed-ci/` (owner decision), mirroring its target path, for the owner to copy into place. `dependabot.yml` already lists `npm`, and `ci.yaml` and `toolchain.env` already match the architecture. Agents cannot edit `.github/workflows/`. [18; `AGENTS.md`] *(As built 2026-12-30: the file moved to `public/_headers` with the Cloudflare Pages deploy, D54; `docs/deploy.md`.)*
 - AR17: `innerHTML`, `dangerouslySetInnerHTML`, `eval` and `new Function` are banned by lint. [15]
 
 ### UX Design Requirements
@@ -257,7 +257,7 @@ A player can play all of region 1 in a portrait-first, keyboard-accessible inter
   - P2-E3 Permanent tree: multipliers, offline upgrades, Auto-buy, dimension milestones (the dimension-2 unlock shows a placeholder until Order Memory ships in Phase 3).
   - P2-E4 Twists: Vegan and Cut-throat, choice screen.
   - P2-E5 Condiment Timing, Arcade tab, investor and rival spy customers.
-  - P2-E6 Hosted build and playtest: static hosting, diagnostics, friends' playtest.
+  - P2-E6 Hosted build and playtest: static hosting, diagnostics, friends' playtest. *(Hosting pulled forward: the Cloudflare Pages deploy was built on 2026-12-30 for the Phase 1 build, D54, so P2-E6 keeps the playtest and the Phase 2 config.)*
   - Exit: harness passes Phase 2 targets including the first dimension; hosted build live; friends' playtest run.
 - **Phase 3:** regions 4 to 8, generated regions and twists, Order Memory, full achievements, full balance pass.
 - **Phase 4:** Capacitor mobile, rewarded ads, real-money offline boost, UK GDPR consent.

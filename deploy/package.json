@@ -1,0 +1,12 @@
+{
+  "name": "sausage-clicker-idle-deploy",
+  "private": true,
+  "description": "Wrangler for scripts/deploy-pages.mjs, kept out of the root install every CI job runs.",
+  "type": "module",
+  "engines": {
+    "node": ">=26 <27"
+  },
+  "dependencies": {
+    "wrangler": "4.177.0"
+  }
+}

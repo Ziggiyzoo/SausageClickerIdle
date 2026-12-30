@@ -1,4 +1,5 @@
 import { h, render } from 'preact'
+import './debug.css'
 import type { DebugHooks, Store } from '../runtime/index.ts'
 import { DebugPanel, DebugStrip } from './DebugPanel.tsx'
 import type { DebugItem } from './DebugPanel.tsx'

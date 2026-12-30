@@ -755,11 +755,13 @@ Recorded 2026-12-16, from the owner.
   owner: unassigned
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T6: deferred until a host is chosen (seed section 5 leaves hosting to the user; architecture V3, AR16). Re-owned from owner decision to unassigned until then. Keeps the code.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T6: from owner decision to unassigned until a host is chosen.
+  resolved: fix cloudflare-pages-deploy (2026-12-30): the host is Cloudflare Pages (D54). `public/_headers` ships in the build and `vite preview` serves its `/*` headers (`vite.config.ts`, `scripts/pages-headers.mjs`), so every Playwright flow runs under the production CSP. `tests/e2e/csp.spec.ts` fails on a `securitypolicyviolation` in the flows it drives: play, the tabs, a purchase, export, settings, Sausage Catch, the debug panel and the failed-load screen, and an injected inline script is its control. Smoke (`scripts/smoke.mjs`) is unchanged: it checks that the build boots, and its fixtures have no `_headers`, while the Playwright run already covers the CSP.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: `_headers` extras: Permissions-Policy, upgrade-insecure-requests, HSTS preload, CSP reporting, tighter Referrer-Policy regex.
   evidence: Owner decision: all stay deferred until the host is chosen (review item 5).
   owner: owner decision
   decided: owner (Story 3.4 review item 5): all stay deferred until the host is chosen; seed section 5 leaves hosting to the user's choice. Recorded in the pre-Epic-8 triage, 2026-12-23 (A2).
+  note: fix cloudflare-pages-deploy (2026-12-30): the host is now chosen (Cloudflare Pages, D54), so this decision is due. That PR adds none of the extras and lists them for the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-4-harness-in-ci-and-proposed-ci-changes.md`
   summary: Write the compare output to `GITHUB_STEP_SUMMARY`.
   evidence: Review item 8; information only.
@@ -778,6 +780,7 @@ Recorded 2026-12-16, from the owner.
   owner: unassigned
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T7: deferred until a host is chosen, as the entry above (and A2). Re-owned from owner decision to unassigned until then. Keeps the code.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T7: from owner decision to unassigned until a host is chosen.
+  resolved: fix cloudflare-pages-deploy (2026-12-30): the runtime check is `tests/e2e/csp.spec.ts`, which runs the game under the served headers. `tests/make/ci-files.test.ts` asserts `includeSubDomains`. `scripts/pages-headers.mjs` parses the file as Cloudflare Pages does and refuses a header before any path, a line that is not indented `Name: value`, or a rule other than `/*` (`tests/make/pages-headers.test.ts`).
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-3-3-dev-only-debug-panel.md`
   summary: Review of PR 35, deferred. (a) `check-release-bundle.mjs` registers signal handlers that cannot run during `spawnSync`; use async spawn so an interrupted run cleans its temp folder. (b) On Windows a temp path with spaces is unquoted in `--outDir` under `shell: true`. (c) `mountDebugPanel` returns early on hot reload and keeps the old runtime. (d) Manual accessibility pass: status re-announcement, 44 px radio targets vertical only, radio `checked` without `onChange`, contrast. (e) Tests: parser edge cases (`1e999`, `1e-3`, `5.`, `+5`), the grantCash "too large" path, the no-argument script path. (f) `debugUsed` is lost on reload until Story 7.1 (owner accepted).
@@ -2052,6 +2055,7 @@ Recorded 2026-12-16, from the owner.
   summary: The third clause of `epic-3-retro-item-22` ("add an inline script and style check before the proposed `_headers` goes live") has no evidence: there is no `public/` directory, `_headers` exists only under `docs/proposed-ci/`, and `scripts/check-release-bundle.mjs` has no inline-script or inline-style check. The item was moved to `done` on the release-bundle half alone (`scripts/integration.mjs` and `deploy.yaml` run `check-release-bundle.mjs dist`). Add the inline check before `_headers` goes live, or drop the clause.
   evidence: Post-epic 9 independent review, finding 1 (PR #103); `_bmad-output/implementation-artifacts/spec-post-epic-9-fixes.md` Implementation Notes F3.
   owner: unassigned
+  resolved: fix cloudflare-pages-deploy (2026-12-30): the check exists. `scripts/check-release-bundle.mjs` fails any HTML file with a `<style>` block or a `<script>` without `src` (added in 45460c3, Story 10.8 review; tested in `tests/make/release-bundle.test.ts`), and `deploy.yaml` runs it on `dist` before `deploy.sh`. At runtime, `tests/e2e/csp.spec.ts` fails on a violation under the production CSP in the flows it drives, including inline styles a page sets after load, and ESLint bans `<style>` elements in `src/` for the rest.
 - source_spec: `_bmad-output/implementation-artifacts/spec-9-1-customers-visit-and-are-announced.md`
   summary: The Story 9.1 As built note in `epics.md` omits two decisions the spec records: the customer-gap jitter (uniform 0.5 to 1.5 times `CUSTOMER_INTERVAL`, owner to confirm) and the WCAG 2.2.1 decision (Relaxed timing adjusts the stay and Dismiss turns it off). Optional enrichment of the note.
   evidence: Post-epic 9 independent review, finding 20 (PR #103).
@@ -2355,3 +2359,21 @@ Recorded 2026-12-16, from the owner.
   owner: owner decision
   note: options: (1) show each item's next milestone and its multiplier in the item list, which is interface only with pacing unchanged; (2) stronger milestones, such as a larger `MILESTONE_SMALL` or a tier at multiples of 50, which shortens every region, so the rival needs a retune, and milestone multipliers are the owner's setting (D34), needing numbers over seeds 1 to 20; (3) no change.
   note: recommended: (1), and revisit (2) only if the friends' playtest (P2-E6) says the same, because the owner accepted the felt pace (D53). Decide before the P2-E1 stories, which add items 5 to 8 to the same list. Nothing is built until the owner decides.
+
+## Deferred from: fix cloudflare-pages-deploy (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-cloudflare-pages-deploy.md`
+  summary: The performance run serves `dist-perf` with its own static server (`tests/perf/serve.ts`), not `vite preview`, so it runs without the hosted headers and its CSP. The fix mirrors `public/_headers` into `vite preview` only, which covers `npm run test:e2e` (every e2e flow) and `npm run preview`. A CSP violation that only the 10 minute session reaches would not show in `npm run perf`.
+  evidence: fix cloudflare-pages-deploy build, diff read (step 3); `playwright.perf.config.ts` `webServer` runs `tests/perf/serve.ts dist-perf 4174`.
+  owner: unassigned
+  note: recommended: have `tests/perf/serve.ts` send `previewHeaders()` from `scripts/pages-headers.mjs` when the perf harness is next touched. Accepting keeps the code.
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-cloudflare-pages-deploy.md`
+  summary: Once the owner adds the `/deploy` entry to `.github/dependabot.yml`, wrangler's minor and patch updates are auto-merged on green CI by `dependabot-automerge.yaml`, because `scripts/classify-pr.sh` reads only the version pair, not the directory. Wrangler holds the deploy token, so an update to it is a change to what runs with a secret. CI does not run wrangler (only the pin and lockfile tests), so green CI says nothing about the new version's behaviour.
+  evidence: fix cloudflare-pages-deploy build; `scripts/classify-pr.sh`; `docs/deploy.md`, One-off setup.
+  owner: owner decision
+  note: recommended: route `/deploy` updates to review (a directory check in `scripts/classify-pr.sh`, a separate change), so each wrangler update is read before it can deploy. Accepting keeps auto-merge for patch and minor updates.
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-cloudflare-pages-deploy.md`
+  summary: Every Playwright project runs Chromium, so the production CSP, `tests/e2e/csp.spec.ts` and the constructed-stylesheet helper (`tests/e2e/support/user-style.ts`) never run in WebKit, the engine of the reference iPhone SE. A WebKit-only CSP or `adoptedStyleSheets` difference would reach friends on iPhones unseen.
+  evidence: fix cloudflare-pages-deploy build review (Blind Hunter); `playwright.config.ts` defines `portrait-phone` and `desktop`, both Chromium. Pre-existing: the projects predate this fix.
+  owner: owner decision
+  note: recommended: add a WebKit project for `csp.spec.ts` and the reflow and axe specs, which fits the owner's wish to automate the iPhone SE checks with emulators (2026-12-30); it needs `npx playwright install webkit` in CI, a workflow change for the owner.

@@ -17,9 +17,6 @@ const control = {
   boxSizing: 'border-box',
   maxWidth: '100%',
 } as const
-// outline-offset keeps the 3 px ring clear of the control; the browser default is 1 px, under the 2 px
-// that WCAG 2.4.13 asks for.
-const focusRing = '[data-sc-debug-panel] :focus-visible { outline: 3px solid #005fcc; outline-offset: 2px }'
 const radioLabel = {
   display: 'inline-flex',
   alignItems: 'center',
@@ -78,7 +75,6 @@ export function DebugPanel({ hooks, store, items }: Props) {
 
   return (
     <section aria-labelledby={`${id}-h`} data-sc-debug-panel={SENTINEL} style={{ padding: '8px', maxWidth: '100%' }}>
-      <style>{focusRing}</style>
       <h2 id={`${id}-h`}>Debug panel</h2>
       <p>
         Using a control marks this run as debug-used, unless it rejects its arguments before changing anything

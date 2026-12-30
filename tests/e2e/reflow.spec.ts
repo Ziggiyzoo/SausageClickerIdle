@@ -4,6 +4,7 @@ import { fromNumber } from '../../src/core/big/index.ts'
 import { createCore } from '../../src/core/index.ts'
 import type { GameState } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
+import { addStyle } from './support/user-style.ts'
 
 // Story 10.6, AC 7 (WCAG 1.4.4, 1.4.10, 1.4.12): every Phase 1 screen at 320 CSS px, with the 1.4.12 text-spacing overrides and
 // with text at 200%. Nothing scrolls sideways, no text is clipped by a box that cannot grow, and no two controls overlap. The
@@ -64,8 +65,8 @@ const SPACING =
 const ZOOM = 'html { font-size: 200% !important }'
 const apply = async (page: Page, mode: Mode) => {
   await page.setViewportSize({ width: 320, height: 640 })
-  if (mode === 'spacing') await page.addStyleTag({ content: SPACING })
-  if (mode === 'zoom') await page.addStyleTag({ content: ZOOM })
+  if (mode === 'spacing') await addStyle(page, SPACING)
+  if (mode === 'zoom') await addStyle(page, ZOOM)
 }
 
 type Problem = { kind: 'scroll' | 'clip' | 'overlap'; what: string }

@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
+import { addStyle } from './support/user-style.ts'
 
 // The e2e build is a debug build (vite --mode e2e, __DEBUG__ true), so the panel is present.
 // The production build's absence is checked by scripts/check-release-bundle.mjs in `make lint`.
@@ -139,8 +140,8 @@ test('the panel works by keyboard alone', async ({ page }) => {
   const after = await probe(page)
   expect(after.debugUsed).toBe(true)
   expect(after.grillMaster).toBe(5)
-  // Tab order follows the page, and each stop shows a focus indicator of at least 2 CSS px
-  // (WCAG 2.4.3, 2.4.7, 2.4.13).
+  // Tab order follows the page, and each stop shows a focus indicator of at least 2 CSS px, set 2 px clear of the
+  // control (WCAG 2.4.3, 2.4.7, 2.4.13; src/debug/debug.css).
   await page.getByLabel('Seconds').focus()
   const focused = () =>
     page.evaluate(() => {
@@ -150,6 +151,7 @@ test('the panel works by keyboard alone', async ({ page }) => {
         label: el.labels?.[0]?.textContent?.trim() ?? el.textContent?.trim(),
         outlineStyle: style.outlineStyle,
         outlineWidth: parseFloat(style.outlineWidth),
+        outlineOffset: parseFloat(style.outlineOffset),
       }
     })
   for (const expected of ['Full rate', 'Skip', 'Amount', 'Grant', 'Item', 'Level', 'Set level', 'Reset highWater']) {
@@ -158,6 +160,7 @@ test('the panel works by keyboard alone', async ({ page }) => {
     expect(now.label, expected).toContain(expected)
     expect(now.outlineStyle, expected).not.toBe('none')
     expect(now.outlineWidth, expected).toBeGreaterThanOrEqual(2)
+    expect(now.outlineOffset, expected).toBeGreaterThanOrEqual(2)
   }
   // Reset highWater is the last stop; the next Tab leaves the panel.
   await page.keyboard.press('Tab')
@@ -221,11 +224,11 @@ test('text spacing set by the user (WCAG 1.4.12) neither clips text nor scrolls 
   await page.setViewportSize({ width: 320, height: 640 })
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
-  await page.addStyleTag({
-    content:
-      '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }' +
+  await addStyle(
+    page,
+    '* { line-height: 1.5 !important; letter-spacing: 0.12em !important; word-spacing: 0.16em !important }' +
       ' p { margin-bottom: 2em !important }',
-  })
+  )
   const result = await page.evaluate(() => {
     const clipped = [...document.querySelectorAll('[data-sc-debug-panel] *')]
       .filter((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)
