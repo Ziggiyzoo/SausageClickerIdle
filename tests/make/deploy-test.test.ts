@@ -338,6 +338,22 @@ describe('scripts/deploy-test.mjs, deploy and clean-up modes', () => {
     }
   })
 
+  it.each([
+    ['set', { DEPLOY_TOKEN: PROD_TOKEN }],
+    ['set but empty', { DEPLOY_TOKEN: '' }],
+  ])('refuses DEPLOY_TOKEN before it reads the changed files (%s)', async (_, env) => {
+    // Checked first, so the mistake fails every pull request, not only those that touch a watched path.
+    for (const mode of ['deploy', 'clean-up'] as const) {
+      const r = await go({ mode, env: { ...ENV, ...env }, changes: DOCS_FILES })
+      expect(r.code, mode).toBe(1)
+      expect(r.gitEnvs, mode).toEqual([])
+      expect(r.runs).toEqual([])
+      expect(r.calls).toEqual([])
+      expect(r.out).toMatch(/DEPLOY_TOKEN is set/)
+      expect(leaks(r.out)).toEqual([])
+    }
+  })
+
   it('stops before Cloudflare when dist/ has no index.html', async () => {
     const r = await go({ root: repo({ 'dist/index.html': undefined }) })
     expect(r.code).toBe(1)
@@ -445,7 +461,9 @@ describe('scripts/deploy-test.mjs, deploy and clean-up modes', () => {
     expect(deletes(r.calls)).toEqual([`DELETE ${PROJECTS}/${NAME}`])
     expect(r.runs).toEqual([])
     expect(r.out).toMatch(/could not create/)
-    expect(r.out).toMatch(/was never created, so there is nothing to delete/)
+    expect(r.out).toMatch(
+      /does not exist \(it was never created, or is already deleted\), so there is nothing to delete/,
+    )
     expect(r.out).not.toMatch(/could not delete/)
     expect(leaks(r.out)).toEqual([])
   })
@@ -453,6 +471,11 @@ describe('scripts/deploy-test.mjs, deploy and clean-up modes', () => {
   it.each<[string, Reply]>([
     ['refused', cfError(500, 8000000, `boom for ${ACCOUNT.name}`)],
     ['lost on the network', new TypeError('fetch failed')],
+    ['answered with a 404 for another reason', cfError(404, 7003, 'Could not route to /accounts')],
+    [
+      'answered with a 404 whose errors are not a list',
+      { status: 404, body: { success: false, errors: { code: 8000007 } } },
+    ],
   ])('reports a project it could not delete (%s)', async (_, reply) => {
     for (const mode of ['deploy', 'clean-up'] as const) {
       const r = await go({ mode, table: { ...okRoutes(), [routes.remove(NAME)]: reply } })
@@ -523,7 +546,11 @@ describe('scripts/deploy-test.mjs, deploy and clean-up modes', () => {
 
   it.each<[string, Reply, RegExp]>([
     ['it was created', json(null), /deleted the test project/],
-    ['it was never created', notFound, /was never created, so there is nothing to delete/],
+    [
+      'it does not exist',
+      notFound,
+      /does not exist \(it was never created, or is already deleted\), so there is nothing to delete/,
+    ],
   ])("clean-up deletes this run's project and sweeps (%s)", async (_, reply, message) => {
     const old = `${PREFIX}11111111111-1`
     const table = {
@@ -643,6 +670,11 @@ describe('touchesDeploy', () => {
     'scripts/toolchain-check.sh',
     '.github/workflows/ci.yaml',
     '.github/workflows/deploy.yaml',
+    'functions/api/hello.ts',
+    'wrangler.toml',
+    'wrangler.json',
+    'wrangler.jsonc',
+    '.wrangler/deploy/config.json',
   ]
 
   it('watches the deploy paths and only those', () => {
@@ -664,6 +696,9 @@ describe('touchesDeploy', () => {
       'scripts/deploy-pages.mjs.bak',
       'sub/package.json',
       '.github/workflows/nightly.yaml',
+      'src/functions/a.ts',
+      'wrangler.toml.md',
+      'sub/wrangler.toml',
     ])
       expect(touchesDeploy([file]), file).toBe(false)
     expect(touchesDeploy([])).toBe(false)
@@ -700,6 +735,7 @@ describe('the proposed workflow jobs in docs/deploy.md', () => {
     expect(buildJob).toMatch(/^ {6}- id: build\n {8}run: node scripts\/deploy-test\.mjs build$/m)
     expect(buildJob).toContain("if: steps.build.outputs.relevant == 'true'")
     expect(buildJob).toContain('relevant: ${{ steps.build.outputs.relevant }}')
+    expect(buildJob).toContain('include-hidden-files: true')
     expect(deployJob).toContain('needs: deploy-test-build')
     // A skipped job counts as a passed check, so the deploy job runs when the build fails, and fails on BUILD_RESULT.
     expect(deployJob).toContain("if: ${{ !cancelled() && github.event_name == 'pull_request' }}")
@@ -715,6 +751,14 @@ describe('the proposed workflow jobs in docs/deploy.md', () => {
     expect(withSecret[0]).toMatch(/^run: node scripts\/deploy-test\.mjs\n/)
     expect(withSecret[1]).toMatch(/^if: cancelled\(\)\n {8}run: node scripts\/deploy-test\.mjs clean-up\n/)
     expect(steps.at(-1)).toBe(withSecret[1])
+  })
+
+  it("limits each job's time to less than the sweep's hour", () => {
+    for (const job of [buildJob, deployJob]) {
+      const minutes = Number(job.match(/^ {4}timeout-minutes: (\d+)$/m)?.[1])
+      expect(minutes).toBeGreaterThan(0)
+      expect((minutes + 5) * 60_000).toBeLessThan(SWEEP_AGE_MS)
+    }
   })
 
   it('checks out the merge and its parent in both jobs, and pins every action', () => {
@@ -789,8 +833,9 @@ describe('the command line', () => {
     const result = cli(root, ['build'], { GITHUB_OUTPUT: output })
     expect(result.status).toBe(0)
     expect(readFileSync(output, 'utf8')).toBe('relevant=false\n')
-    const refused = cli(root, ['build'], { GITHUB_OUTPUT: join(root, 'refused.txt'), DEPLOY_TOKEN: '' })
+    const refused = cli(root, ['build'], { GITHUB_OUTPUT: join(root, 'refused.txt'), DEPLOY_TOKEN: PROD_TOKEN })
     expect(refused.status).toBe(1)
     expect(existsSync(join(root, 'refused.txt'))).toBe(false)
+    expect(leaks(result.stdout + result.stderr + refused.stdout + refused.stderr)).toEqual([])
   })
 })

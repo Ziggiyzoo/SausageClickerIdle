@@ -191,6 +191,14 @@ describe('scripts/deploy-pages.mjs', () => {
     expect(r.out).not.toContain('fedcba9876543210fedcba9876543210')
   })
 
+  it('names DEPLOY_TOKEN in the account-count message', async () => {
+    // The message comes from findAccount, which the deploy test shares; production must still name its own secret.
+    const other = { id: '0123456789abcdef0123456789abcdef', name: 'other@example.com’s Account' }
+    const r = await go({ table: { ...okRoutes(), [routes.accounts]: json([ACCOUNT, other]) } })
+    expect(r.code).toBe(1)
+    expect(r.out).toMatch(/DEPLOY_TOKEN must see exactly one account and it sees 2/)
+  })
+
   it('refuses an account list that says there are more accounts than it returned', async () => {
     const table = {
       ...okRoutes(),
