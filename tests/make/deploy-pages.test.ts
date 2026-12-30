@@ -7,6 +7,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest'
 import { BRANCH, deploy, DOMAIN, LIVE, MAX_PAGES, PROJECT, WRANGLER } from '../../scripts/deploy-pages.mjs'
 // @ts-expect-error plain .mjs script with no type declarations
 import { redactor, runChild, runRedacted } from '../../scripts/deploy-pages.mjs'
+import { cfError, fakeFetch, json, type Call, type Reply } from './support/cloudflare-fake.ts'
 
 // scripts/deploy.sh hands over to scripts/deploy-pages.mjs, which deploy.yaml runs with DEPLOY_TOKEN and nothing else. Every
 // account detail below is synthetic. The logs of this public repository are public, so each case also checks that no line
@@ -40,13 +41,6 @@ const repo = (files: Files = {}) => {
   return root
 }
 
-type Reply = { status?: number; body?: unknown; headers?: Record<string, string> } | Error
-type Call = { method: string; url: string; auth: string | null; body: unknown; signal: boolean }
-const json = (result: unknown, status = 200) => ({ status, body: { success: status < 400, errors: [], result } })
-const cfError = (status: number, code: number, message: string) => ({
-  status,
-  body: { success: false, errors: [{ code, message }], result: null },
-})
 const liveHeaders = {
   'content-security-policy': "default-src 'self'; object-src 'none'",
   'x-content-type-options': 'nosniff',
@@ -89,38 +83,6 @@ const okRoutes = (): Record<string, Reply | Reply[]> => ({
   [routes.remove(OLD[0]!)]: json(null),
 })
 const deletes = (calls: Call[]) => calls.filter((c) => c.method === 'DELETE').map((c) => `${c.method} ${c.url}`)
-
-// One reply per route, or a list used in turn (the last one repeats).
-const fakeFetch = (table: Record<string, Reply | Reply[]>) => {
-  const calls: Call[] = []
-  const seen: Record<string, number> = {}
-  const fetch = async (url: string, init: RequestInit = {}) => {
-    const method = init.method ?? 'GET'
-    const key = `${method} ${url}`
-    const auth = new Headers(init.headers).get('authorization')
-    calls.push({
-      method,
-      url,
-      auth,
-      body: init.body === undefined ? undefined : JSON.parse(String(init.body)),
-      signal: init.signal instanceof AbortSignal,
-    })
-    const entry = table[key]
-    if (entry === undefined) throw new Error(`unexpected request ${key}`)
-    const list = Array.isArray(entry) ? entry : [entry]
-    const reply = list[Math.min(seen[key] ?? 0, list.length - 1)]!
-    seen[key] = (seen[key] ?? 0) + 1
-    if (reply instanceof Error) throw reply
-    if (reply.body instanceof Error) {
-      const failure = reply.body
-      const stream = new ReadableStream({ pull: (controller) => controller.error(failure) })
-      return new Response(stream, { status: reply.status ?? 200, headers: reply.headers })
-    }
-    const body = typeof reply.body === 'string' ? reply.body : JSON.stringify(reply.body ?? {})
-    return new Response(body, { status: reply.status ?? 200, headers: reply.headers })
-  }
-  return { fetch, calls }
-}
 
 type Run = { command: string; args: string[]; env: Record<string, string | undefined>; cwd: string }
 const ENV = { DEPLOY_TOKEN: TOKEN, PATH: '/usr/bin', HOME: '/home/runner' }
