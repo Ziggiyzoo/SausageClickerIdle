@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 // @ts-expect-error plain .mjs script with no type declarations
-import { BRANCH, deploy, LIVE, PROJECT, WRANGLER } from '../../scripts/deploy-pages.mjs'
+import { BRANCH, deploy, DOMAIN, LIVE, MAX_PAGES, PROJECT, WRANGLER } from '../../scripts/deploy-pages.mjs'
 // @ts-expect-error plain .mjs script with no type declarations
 import { redactor, runChild, runRedacted } from '../../scripts/deploy-pages.mjs'
 
@@ -52,17 +52,42 @@ const liveHeaders = {
   'x-content-type-options': 'nosniff',
 }
 const API = 'https://api.cloudflare.com/client/v4'
+const PAGES = `${API}/accounts/${ACCOUNT.id}/pages/projects/${PROJECT}`
 const routes = {
   accounts: `GET ${API}/accounts?per_page=50`,
-  project: `GET ${API}/accounts/${ACCOUNT.id}/pages/projects/${PROJECT}`,
+  project: `GET ${PAGES}`,
   create: `POST ${API}/accounts/${ACCOUNT.id}/pages/projects`,
   live: `GET https://${SUBDOMAIN}/`,
+  custom: `GET https://${DOMAIN}/`,
+  list: (page: number) => `GET ${PAGES}/deployments?page=${page}`,
+  remove: (deployment: string) => `DELETE ${PAGES}/deployments/${deployment}?force=true`,
 }
+// Synthetic deployment IDs. The live one is the project's canonical_deployment, which the script re-reads after the live
+// check and never deletes.
+const LIVE_ID = '0b1e5a7c-1d2e-4f30-8a41-5b6c7d8e9f00'
+const OLD = ['1a2b3c4d-0000-4000-8000-000000000001', '1a2b3c4d-0000-4000-8000-000000000002']
+const project = (fields: object = {}) =>
+  json({
+    name: PROJECT,
+    subdomain: SUBDOMAIN,
+    production_branch: BRANCH,
+    canonical_deployment: { id: LIVE_ID },
+    ...fields,
+  })
+// info null: Cloudflare gives no page count.
+const deployments = (ids: string[], info: object | null = { total_pages: 1 }) => ({
+  status: 200,
+  body: { success: true, errors: [], result: ids.map((id) => ({ id })), ...(info && { result_info: info }) },
+})
 const okRoutes = (): Record<string, Reply | Reply[]> => ({
   [routes.accounts]: json([ACCOUNT]),
-  [routes.project]: json({ name: PROJECT, subdomain: SUBDOMAIN, production_branch: BRANCH }),
+  [routes.project]: project(),
   [routes.live]: { body: PAGE, headers: liveHeaders },
+  [routes.custom]: { body: PAGE, headers: liveHeaders },
+  [routes.list(1)]: deployments([OLD[0]!, LIVE_ID]),
+  [routes.remove(OLD[0]!)]: json(null),
 })
+const deletes = (calls: Call[]) => calls.filter((c) => c.method === 'DELETE').map((c) => `${c.method} ${c.url}`)
 
 // One reply per route, or a list used in turn (the last one repeats).
 const fakeFetch = (table: Record<string, Reply | Reply[]>) => {
@@ -135,7 +160,7 @@ describe('scripts/deploy-pages.mjs', () => {
   it('creates the project on the first deploy, then deploys dist/ and checks the live site', async () => {
     const table = {
       ...okRoutes(),
-      [routes.project]: cfError(404, 8000007, 'Project not found.'),
+      [routes.project]: [cfError(404, 8000007, 'Project not found.'), project()],
       [routes.create]: json({ name: PROJECT, subdomain: SUBDOMAIN, production_branch: BRANCH }),
     }
     const r = await go({ table })
@@ -145,10 +170,15 @@ describe('scripts/deploy-pages.mjs', () => {
       routes.project,
       routes.create,
       routes.live,
+      routes.custom,
+      routes.project,
+      routes.list(1),
+      routes.remove(OLD[0]!),
     ])
-    expect(r.calls.slice(0, 3).every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true)
-    // The live site is fetched without the token.
+    // Both live addresses are fetched without the token; every API call carries it.
+    expect(r.calls.filter((c) => c.url.startsWith(API)).every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true)
     expect(r.calls[3]!.auth).toBeNull()
+    expect(r.calls[4]!.auth).toBeNull()
     expect(r.calls[2]!.body).toEqual({ name: PROJECT, production_branch: 'main' })
     expect(r.runs.map((x) => [x.command, ...x.args])).toEqual([
       ['npm', 'ci', '--prefix', 'deploy', '--ignore-scripts', '--no-audit', '--no-fund'],
@@ -156,6 +186,7 @@ describe('scripts/deploy-pages.mjs', () => {
     ])
     expect(r.calls.every((c) => c.signal)).toBe(true)
     expect(r.out).toContain(`https://${SUBDOMAIN}`)
+    expect(r.out).toContain(`https://${DOMAIN}`)
     expect(r.out).toContain('GET /accounts/[redacted]/pages for [redacted]')
     expect(leaks(r.out)).toEqual([])
   })
@@ -345,6 +376,7 @@ describe('scripts/deploy-pages.mjs', () => {
     const r = await go({ status: [0, 7] })
     expect(r.code).toBe(7)
     expect(r.calls.map((c) => c.url)).not.toContain(`https://${SUBDOMAIN}/`)
+    expect(deletes(r.calls)).toEqual([])
   })
 
   it('waits for the new build to go live', async () => {
@@ -376,12 +408,161 @@ describe('scripts/deploy-pages.mjs', () => {
     expect(r.code).toBe(1)
     expect(r.waits).toHaveLength(LIVE.tries - 1)
     expect(r.out).toMatch(/live/)
+    // A failed live check keeps every earlier deployment, so the last good build is still there to go back to.
+    expect(r.calls.filter((c) => c.url.includes('/deployments'))).toEqual([])
+    expect(deletes(r.calls)).toEqual([])
   })
 
   it('accepts a header the host sends twice when both copies are ours', async () => {
     const headers = { ...liveHeaders, 'x-content-type-options': 'nosniff, nosniff' }
     const r = await go({ table: { ...okRoutes(), [routes.live]: { body: PAGE, headers } } })
     expect(r.code).toBe(0)
+  })
+
+  // Bot Fight Mode's JavaScript detections, Rocket Loader and Email Obfuscation load from /cdn-cgi/ on the custom domain's
+  // zone, Web Analytics from cloudflareinsights.com. The CSP blocks each one, and pages.dev never shows them.
+  it('names the custom domain when Cloudflare alters its page', async () => {
+    const injected = `${PAGE}<script>var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js'</script>`
+    const r = await go({ table: { ...okRoutes(), [routes.custom]: { body: injected, headers: liveHeaders } } })
+    expect(r.code).toBe(1)
+    expect(r.waits).toHaveLength(LIVE.tries - 1)
+    expect(r.out).toContain(`https://${DOMAIN} is not live with this build after ${LIVE.tries} tries`)
+    expect(r.out).toMatch(/Cloudflare added a script/)
+    expect(r.out).not.toContain(`https://${SUBDOMAIN} is not live`)
+    // pages.dev passed on the first try and is not fetched again.
+    expect(r.calls.filter((c) => c.url === `https://${SUBDOMAIN}/`)).toHaveLength(1)
+    expect(r.calls.filter((c) => `${c.method} ${c.url}` === routes.project)).toHaveLength(1)
+    expect(deletes(r.calls)).toEqual([])
+    expect(leaks(r.out)).toEqual([])
+  })
+
+  it.each<[string, Reply]>([
+    ['the old build', { body: PAGE.replace(ENTRY, '/assets/index-Old00000.js'), headers: liveHeaders }],
+    ['nothing (a network error)', new Error('getaddrinfo ENOTFOUND')],
+    ['no CSP', { body: PAGE, headers: { 'x-content-type-options': 'nosniff' } }],
+  ])('fails the live check when the custom domain keeps serving %s', async (_name, reply) => {
+    const r = await go({ table: { ...okRoutes(), [routes.custom]: reply } })
+    expect(r.code).toBe(1)
+    expect(r.out).toContain(`https://${DOMAIN} is not live`)
+    expect(deletes(r.calls)).toEqual([])
+  })
+
+  it('waits for both addresses, checking each until it passes', async () => {
+    const stale = { body: PAGE.replace(ENTRY, '/assets/index-Old00000.js'), headers: liveHeaders }
+    const fresh = { body: PAGE, headers: liveHeaders }
+    const r = await go({
+      table: { ...okRoutes(), [routes.live]: [stale, fresh], [routes.custom]: [stale, stale, fresh] },
+    })
+    expect(r.code).toBe(0)
+    expect(r.waits).toEqual([LIVE.gapMs, LIVE.gapMs])
+    expect(r.calls.map((c) => c.url).filter((u) => !u.startsWith(API))).toEqual([
+      `https://${SUBDOMAIN}/`,
+      `https://${DOMAIN}/`,
+      `https://${SUBDOMAIN}/`,
+      `https://${DOMAIN}/`,
+      `https://${DOMAIN}/`,
+    ])
+  })
+})
+
+describe('deleting earlier deployments', () => {
+  const at = (r: { calls: Call[] }, key: string) => r.calls.findIndex((c) => `${c.method} ${c.url}` === key)
+
+  it('deletes every deployment but the live one, after both addresses pass', async () => {
+    const table = {
+      ...okRoutes(),
+      [routes.list(1)]: deployments([OLD[0]!, LIVE_ID, OLD[1]!]),
+      [routes.remove(OLD[1]!)]: json(null),
+    }
+    const r = await go({ table })
+    expect(r.code).toBe(0)
+    expect(deletes(r.calls)).toEqual([routes.remove(OLD[0]!), routes.remove(OLD[1]!)])
+    expect(deletes(r.calls).join()).not.toContain(LIVE_ID)
+    expect(r.calls.filter((c) => c.method === 'DELETE').every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true)
+    // The project is read again only once both live addresses serve this build.
+    const reread = r.calls.findLastIndex((c) => `${c.method} ${c.url}` === routes.project)
+    expect(reread).toBeGreaterThan(at(r, routes.custom))
+    expect(reread).toBeGreaterThan(at(r, routes.live))
+    expect(r.out).toMatch(/deleted 2 earlier deployments/)
+    expect(r.out).not.toContain(OLD[0])
+    expect(leaks(r.out)).toEqual([])
+  })
+
+  it('deletes nothing when only the live deployment exists', async () => {
+    const r = await go({ table: { ...okRoutes(), [routes.list(1)]: deployments([LIVE_ID]) } })
+    expect(r.code).toBe(0)
+    expect(deletes(r.calls)).toEqual([])
+    expect(r.out).toMatch(/no earlier deployments/)
+  })
+
+  it('reads every page before deleting', async () => {
+    const table = {
+      ...okRoutes(),
+      [routes.list(1)]: deployments([OLD[0]!, LIVE_ID], { total_pages: 2 }),
+      [routes.list(2)]: deployments([OLD[1]!], { total_pages: 2 }),
+      [routes.remove(OLD[1]!)]: json(null),
+    }
+    const r = await go({ table })
+    expect(r.code).toBe(0)
+    expect(at(r, routes.list(2))).toBeLessThan(at(r, routes.remove(OLD[0]!)))
+    expect(deletes(r.calls)).toHaveLength(2)
+  })
+
+  it('without a page count, reads until a page brings nothing new', async () => {
+    const table = {
+      ...okRoutes(),
+      [routes.list(1)]: deployments([OLD[0]!, LIVE_ID], null),
+      // A list that ignored the page number would repeat page 1.
+      [routes.list(2)]: deployments([OLD[0]!, LIVE_ID], null),
+    }
+    const r = await go({ table })
+    expect(r.code).toBe(0)
+    expect(r.calls.filter((c) => c.url.includes('/deployments?page='))).toHaveLength(2)
+    expect(deletes(r.calls)).toEqual([routes.remove(OLD[0]!)])
+  })
+
+  it(`deletes nothing when the list runs past ${MAX_PAGES} pages`, async () => {
+    const table: Record<string, Reply | Reply[]> = { ...okRoutes() }
+    for (let page = 1; page <= MAX_PAGES; page++)
+      table[routes.list(page)] = deployments(
+        [page === 1 ? LIVE_ID : `1a2b3c4d-0000-4000-8000-${String(page).padStart(12, '0')}`],
+        null,
+      )
+    const r = await go({ table })
+    expect(r.code).toBe(1)
+    expect(r.out).toMatch(/no deployment was deleted/)
+    expect(deletes(r.calls)).toEqual([])
+  })
+
+  it.each<[string, Record<string, Reply | Reply[]>]>([
+    ['Cloudflare names no live deployment', { [routes.project]: project({ canonical_deployment: null }) }],
+    ['the live deployment is not in the list', { [routes.list(1)]: deployments([OLD[0]!, OLD[1]!]) }],
+    ['a deployment ID is not a UUID', { [routes.list(1)]: deployments([LIVE_ID, '../../projects/other']) }],
+    ['the list is not a list', { [routes.list(1)]: json({ id: OLD[0] }) }],
+    ['the list is refused', { [routes.list(1)]: cfError(500, 8000000, `internal error for ${ACCOUNT.id}`) }],
+    ['the list request fails', { [routes.list(1)]: new Error('read ECONNRESET') }],
+    ['the second project read fails', { [routes.project]: [project(), cfError(503, 10013, 'Service unavailable')] }],
+  ])('deletes nothing when %s', async (_name, replies) => {
+    const r = await go({ table: { ...okRoutes(), ...replies } })
+    expect(r.code).toBe(1)
+    expect(r.out).toMatch(/the site is live, but .*; no deployment was deleted\./)
+    expect(deletes(r.calls)).toEqual([])
+    expect(leaks(r.out)).toEqual([])
+  })
+
+  it('reports a delete that fails, after trying the rest', async () => {
+    const table = {
+      ...okRoutes(),
+      [routes.list(1)]: deployments([OLD[0]!, LIVE_ID, OLD[1]!]),
+      [routes.remove(OLD[0]!)]: cfError(500, 8000000, `could not delete for ${ACCOUNT.name}`),
+      [routes.remove(OLD[1]!)]: json(null),
+    }
+    const r = await go({ table })
+    expect(r.code).toBe(1)
+    expect(deletes(r.calls)).toHaveLength(2)
+    expect(r.out).toMatch(/the site is live, but 1 of 2 earlier deployments could not be deleted/)
+    expect(r.out).toMatch(/re-run/)
+    expect(leaks(r.out)).toEqual([])
   })
 })
 

@@ -1,8 +1,9 @@
 # Deploying to Cloudflare Pages
 
 The game is a static site on Cloudflare Pages, in the project `sausage-clicker-idle`, whose production branch is `main`.
-Friends play it at `https://sausage-clicker-idle.pages.dev`. If another Cloudflare account already has that name,
-Cloudflare adds a suffix to the address. The first deploy log prints the address, and so does the dashboard.
+Friends play it at `https://sausage-clicker.ziggiyzoo.uk`, the project's custom domain. The project's own address,
+`https://sausage-clicker-idle.pages.dev`, serves the same build. Each deploy checks both, then deletes every earlier
+deployment, so no older build stays reachable at its own address.
 
 ## One-off setup (owner)
 
@@ -49,18 +50,26 @@ If you do create it there, choose Direct Upload, not Connect to Git, name it `sa
 production branch `main`. A Git-connected project would have Cloudflare build every push to `main` without your
 approval or the release-bundle check, and publish a preview of every other branch, so the deploy refuses one.
 
-### Custom domain (optional)
+### Custom domain
 
-Decide on the address before you share it. Saves live in each player's browser, under the address they play at, so a
-friend who moves from the `pages.dev` address to a custom domain starts again unless they export their save in
-Settings first and import it at the new address.
+The custom domain is `sausage-clicker.ziggiyzoo.uk`, added under the project's Custom domains tab. Saves live in each
+player's browser, under the address they play at, so a friend who moves from the `pages.dev` address to the custom
+domain starts again unless they export their save in Settings first and import it at the new address.
 
-Add one under the project's Custom domains tab. Use a subdomain such as `play.example.com`, not the apex of a domain
-you use for anything else. `public/_headers` sends HSTS with `includeSubDomains`, which tells browsers to use only
-HTTPS for every subdomain of the game's host for a year. The domain's zone settings then apply to the game too: keep
-Rocket Loader, Email Address Obfuscation, Zaraz and Web Analytics (Browser Insights) off for it, and add no Transform
-Rule that changes headers. Each of these injects or rewrites script that the CSP blocks. The live check tests only the
-`pages.dev` address, so it would not notice.
+`public/_headers` sends HSTS with `includeSubDomains`, which tells browsers to use only HTTPS for every subdomain of the
+game's host for a year. The `ziggiyzoo.uk` zone's settings apply to the game too. Each of the following injects or
+rewrites script that the CSP blocks, so the live check fails while it is on:
+
+- **Bot Fight Mode** (Security, Settings, Bot traffic). On the Free plan its JavaScript detections cannot be turned
+  off on their own, so turn Bot Fight Mode off for the zone. That applies to every site in the zone. It was on when the
+  custom domain was added on 2026-12-30: the page carried a `/cdn-cgi/challenge-platform/` script, and the browser
+  reported the CSP blocking it.
+- Rocket Loader, Email Address Obfuscation, Zaraz and Web Analytics (Browser Insights).
+- Any Transform Rule that changes headers.
+
+To change the address, add the new domain in the dashboard first, then change `DOMAIN` in `scripts/deploy-pages.mjs`
+in a pull request. The live check fetches only the address in the script, not the project's domain list, so a new
+address is reviewed before deploys rely on it.
 
 ## How a deploy runs
 
@@ -75,10 +84,15 @@ environment. It then:
    - reads the Pages project, or creates it with the production branch `main`;
    - installs wrangler from `deploy/package-lock.json`, with install scripts off and the token out of the environment;
    - runs `wrangler pages deploy dist --branch main`, with wrangler's metrics off;
-   - fetches the live page up to 25 times, 5 seconds apart: about 2 minutes, or about 6 if the site does not answer,
-     because each request waits up to 10 seconds. It passes when the page is this build's `index.html`
-     (its asset names change with every build) and every header in `public/_headers` is served.
-     A run that ends red here means the deploy went up but the site does not serve it as built.
+   - fetches the page at both addresses, the `pages.dev` one and the custom domain, up to 25 times, 5 seconds apart:
+     about 2 minutes, or about 10.5 if neither answers, because each request waits up to 10 seconds. Each address
+     passes when its page is this build's `index.html` (its asset names change with every build), unaltered, and
+     every header in `public/_headers` is served. A run that ends red here means the deploy went up but the site does
+     not serve it as built. Nothing is deleted, so the build before it is still there to roll back to;
+   - reads the project again to find the live deployment, reads the whole deployment list, and deletes every other
+     deployment, production or preview. It deletes nothing unless the live deployment is named and appears in the
+     list. A run that ends red here leaves the site live with the new build; the message says how many deployments
+     remain.
 
 The log never shows the token, the account ID, the account name or an e-mail address. The script replaces them with
 `[redacted]` in its own messages and in wrangler's output, because the repository's Actions logs are public. Never add
@@ -86,12 +100,19 @@ The log never shows the token, the account ID, the account name or an e-mail add
 
 ## Rollback
 
-In the dashboard, go to Workers & Pages, `sausage-clicker-idle`, Deployments. Open an earlier production deployment and
-choose Rollback to this deployment. Then revert the bad change on `main`, or the next approved deploy brings it back.
+A deploy that passes its live check deletes every earlier deployment, so the dashboard has no earlier build to roll
+back to. Deploy the good build again instead:
 
-Every deployment also keeps its own public address, `<hash>.sausage-clicker-idle.pages.dev`, after a rollback or a
-newer deploy. To take a bad build out of reach, delete that deployment under Deployments once it is no longer the live
-one.
+- **Re-run the last good deploy.** In GitHub, go to Actions, `deploy`, open the last run that deployed a good build,
+  choose Re-run all jobs, and approve it. A re-run deploys its own commit, so the older build goes live, and its
+  prune deletes the bad build's deployment. A run from before deploys pruned (2026-12-30) leaves that deployment in
+  place until the next deploy. GitHub lets you re-run a run for 30 days after it ran.
+- **Revert on `main`.** Merge a revert of the bad change; the deploy it starts puts the build without it live. Do this
+  after a re-run too, or the next approved deploy brings the bad change back.
+
+A deploy that goes up but fails its live check deletes nothing. In that case the dashboard (Workers & Pages,
+`sausage-clicker-idle`, Deployments) still has the build before it: open it and choose Rollback to this deployment,
+then revert on `main`.
 
 A rollback past a build that raised `SCHEMA_VERSION` meets saves that the newer build wrote. The older build refuses
 them rather than downgrading them (architecture 9.3), so friends see the could-not-load screen until you roll forward.
@@ -111,12 +132,15 @@ Ask them not to start a new game from that screen in the meantime.
 | `has a production branch other than main` | Change the project's production branch to `main` in the dashboard (Settings, Builds and deployments). |
 | `installing wrangler from deploy/package-lock.json failed` | npm's output above it says why: a network error (re-run the job) or a lockfile out of step with `deploy/package.json` (fix it on `main`). |
 | `wrangler pages deploy exited with N` | Wrangler's own output above it says why. |
-| `is not live with this build after 25 tries` | The deploy went up, but the site serves a different page or lacks a header. Check that Web Analytics is off for the project, then re-run the job (see below). |
+| `is not live with this build after 25 tries` | The deploy went up, but that address serves a different page or lacks a header. Nothing was deleted. Check that Web Analytics is off for the project, then re-run the job (see below). |
+| `Cloudflare added a script to the page` | A zone setting alters the custom domain's page, and the CSP blocks what it adds. Turn it off (see [Custom domain](#custom-domain)), then re-run the job. |
+| `the site is live, but ...; no deployment was deleted` | The new build is live at both addresses, but the script could not tell which deployment is live or could not read the whole deployment list, so it deleted nothing. The reason follows "but". Re-run the job if it was the network or Cloudflare; if the list runs past 50 pages, delete old deployments in the dashboard. |
+| `the site is live, but N of M earlier deployments could not be deleted` | The new build is live and the other deletions went through. Re-run the job while it is the latest deploy run, or delete the rest under Deployments in the dashboard. |
 | `stopped: ...` | Something the script did not expect, named after the colon. Re-running may help if it was the network; otherwise the script needs fixing. |
 
 Re-run a failed job only while it is the latest deploy run. A re-run deploys its own commit, so re-running an older
-run after a newer merge has deployed puts the older build back live, and its live check passes. If a newer run exists,
-approve that one instead.
+run after a newer merge has deployed puts the older build back live, its live check passes, and it deletes the newer
+build's deployment. If a newer run exists, approve that one instead.
 
 ## Changing the headers
 
