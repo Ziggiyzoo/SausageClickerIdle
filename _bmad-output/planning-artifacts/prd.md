@@ -12,7 +12,7 @@ run_log: _bmad-output/planning-artifacts/prds/prd-SausageClickerIdle-2026-12-30/
 
 This PRD is deliberately thin (owner decision D24, 2026-12-12). It exists because `docs/standards/planning.md` requires one. The GDD holds the requirements and design, `epics.md` numbers them as FRs, and the design seed (`docs/design/sausage-clicker-seed.md`) and the phase map fix the scope. Where this file and the GDD differ, the GDD wins and this file is corrected. Tone, voice and feel are left to the GDD.
 
-**Status (2026-12-30):** Phase 2 is in scope: eight features across epics P2-E1 to P2-E6, from GDD v0.5 and decisions D38 to D53. The Phase 2 exit needs M5 and M6 to pass, the hosted build to be live and the friends' playtest to have run. Ten open questions remain, and none blocks the Phase 2 epics. The owner should check D52(1), D52(2), D42 and D39 first (open question 10).
+**Status (2026-12-30):** Phase 2 is in scope: eight features across epics P2-E1 to P2-E6, from GDD v0.5 and decisions D38 to D53. The Phase 2 exit needs M5 and M6 to pass, the hosted build to be live and the friends' playtest to have run. Nine open questions remain (open question 2 is answered), and none blocks the Phase 2 epics. The owner should check D52(1), D52(2), D42 and D39 first (open question 10).
 
 ## Product type
 
@@ -71,7 +71,7 @@ Content after the Ascend is checked only by the harness (M6) in Phase 2.
 ### Counter-metrics (do not optimise)
 
 - **C1 Region 1 keeps its pace.** Phase 1's region-1 targets (M1 to M3) still pass on a new game in the Phase 2 config, with the investor and rival spy in play (D34, D50). Measured by the harness region-1 targets in the `integration` check on the Phase 2 config, collected by CI. This stops M5 being met by speeding up region 1 or by letting customers pay more.
-- **C2 Offline share on `mixed`.** C2 is offline Cash (Cash earned while away, from the before-you-go boost or from the welcome-back x2) as a share of all Cash earned up to the Ascend unlock on `mixed`, seeds 1 to 5. Measured from the harness report's `offline` section in the nightly run, collected by CI, and recorded in the exit report. No threshold is set **[ASSUMPTION A4]**. `mixed` includes 8-hour absences, so raising offline income is the cheapest way to move M5 into its band. A change that moves M5 that way goes to the owner with before-and-after figures, together with the C17 judgement (open question 2).
+- **C2 Offline share on `mixed`.** C2 is offline Cash (Cash earned while away, from the before-you-go boost or from the welcome-back x2) as a share of all Cash earned up to the Ascend unlock on `mixed`, seeds 1 to 5. Measured from the harness report's `offline` section in the nightly run, collected by CI, and recorded in the exit report. No threshold is set **[ASSUMPTION A4]**. `mixed` includes 8-hour absences, so raising offline income is the cheapest way to move M5 into its band. A change that moves M5 that way goes to the owner with before-and-after figures. The owner judged the current offline pacing fine for now (C17, open question 2).
 
 The GDD's Success Metrics section lists further supporting measures.
 
@@ -101,7 +101,7 @@ The GDD's Success Metrics section lists further supporting measures.
 
 ## Phase 1 status
 
-Phase 1, the core-loop slice (region 1 only), is built. Every agent-measured exit criterion passed on 2026-12-27 (`_bmad-output/implementation-artifacts/phase-1-exit-report.md`, E1 to E9). Still open, under `sprint-status.yaml` action `epic-10-retro-item-100`: the keyboard-only Sausage Catch run (C15), the `mixed` offline pacing judgement (C17), and owner items O1 to O5 and O7 (open questions 1 and 2).
+Phase 1, the core-loop slice (region 1 only), is built. Every agent-measured exit criterion passed on 2026-12-27 (`_bmad-output/implementation-artifacts/phase-1-exit-report.md`, E1 to E9). Still open, under `sprint-status.yaml` action `epic-10-retro-item-100`: the keyboard-only Sausage Catch run (C15) and owner items O1 to O5 and O7 (open question 1). The `mixed` offline pacing judgement (C17) was answered on 2026-12-30: fine for now (open question 2).
 
 One post-Phase-1 fix remains: the share bar's win marker (D53, `post-phase-1-share-bar-win-marker`). It ships before the hosted build, since friends will see the bar. Regions 2 and 3 are tuned against the rival constants as shipped (D53).
 
@@ -119,7 +119,7 @@ The Phase 1 metrics, kept for the record:
 None blocks the Phase 2 epics. They are ordered by when they must be decided.
 
 1. **Phase 1 owner checks and the start of Phase 2.** Action `epic-10-retro-item-100` says the later phase starts after the owner's Phase 1 checks (C15, O1 to O5, O7). O1 (the iPhone SE checklist) and O2 (the screen-reader pass) test what friends will use, so they should at least be done before the hosted build. *Decides:* the owner, whether stories may start while the checks are open. *By:* the first Phase 2 story build.
-2. **`mixed` offline pacing (C17).** `mixed` finishes region 1 about 35 to 37% sooner in game time than `active`, because each absence credits far more Cash than the play before it earned. M5 is measured on `mixed`, and C2 watches the same lever. *Decides:* the owner, whether that is too generous. *By:* Phase 2 test design, before M5's band is set.
+2. **Answered: `mixed` offline pacing (C17).** `mixed` finishes region 1 about 35 to 37% sooner in game time than `active`, because each absence credits far more Cash than the play before it earned. M5 is measured on `mixed`, and C2 watches the same lever. *Answer (owner, 2026-12-30):* "I think it is fine for now." No offline lever moves. Revisit if M5 or the friends' playtest says otherwise.
 3. **Phase 2 test design.** It finalises the D50 target values, seeds and tolerances behind M5 and M6, and decides whether the first-dimension target joins the per-PR profiles. *Decides:* the owner, with test design. *By:* the first Phase 2 story that adds a harness target.
 4. **Level-50 milestones felt weak** (owner, 2026-12-30). Recommended in `deferred-work.md`: show the next milestone in the interface, with no balance change, and let the friends' playtest confirm the fix. *Decides:* the owner (`deferred-work.md`, owner decision). *By:* the P2-E1 stories, which add items 5 to 8 to the milestone list.
 5. **Phase 2 balance revisits** (GDD open items 6 and 7). The `DIM2_REGION1_RATIO` target is expected to fail at the D42 prices, since a first Ascend buys only about x1.5 income. P2-E3 tunes the tree's own constants (`PT_PRICE_*`, `PT_BRAND_MULTIPLIER`) to meet it, showing numbers over seeds 1 to 20, and the rival and event knobs stay the owner's (D34). *Decides:* P2-E3 for the tree prices; the owner for the rest of GDD open items 6 and 7. *By:* the Phase 2 epics that GDD open item 6 names.
@@ -134,4 +134,4 @@ None blocks the Phase 2 epics. They are ordered by when they must be decided.
 - **A1** (M5, M6): seeds 1 to 5 on nominal bounds, with D35's tolerance rule, as in Phase 1, until Phase 2 test design sets the values.
 - **A2** (M8): the owner's yes on both G1 questions is the headline qualitative measure. The four questions (D49) are its source, and no numeric threshold is set.
 - **A3** (Performance): NFR3's catch-up bound applies at the largest offline cap the config allows with every offline source at its maximum.
-- **A4** (C2): the offline share is watched, not bounded. Any threshold comes from the owner's C17 judgement.
+- **A4** (C2): the offline share is watched, not bounded. The owner judged `mixed` offline pacing fine for now (C17, 2026-12-30), so no threshold is set.

@@ -171,6 +171,8 @@ The agent measured the tail on the shipped config (seeds 1 to 5, payback bot, sh
 
 **Owner's answer (2026-12-30):** "It started to feel very slow around 92%, but I think that is OK. I think I was expecting more power from some of the lvl 50 upgrades." The slow part was before the win, and its pace is accepted. The owner chose option (d), marker only: the share bar marks the win line at `WIN_THRESHOLD` and its label names the target, with no constant changed (GDD D53, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-30-share-tail.md`). The fix is `post-phase-1-share-bar-win-marker`. The level-50 remark is a new `deferred-work.md` entry for an owner decision.
 
+**Owner's answer on C17 (2026-12-30):** asked whether `mixed` offline pacing is too generous, the owner said "I think it is fine for now". No offline lever moves. The answer is recorded in the `deferred-work.md` entry and in the PRD (open question 2); the table above stays unticked (OD4).
+
 ### Other owner items still open
 
 | # | Item | Where | Tick |
