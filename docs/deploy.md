@@ -134,7 +134,9 @@ The paths it watches:
 - `scripts/deploy.sh`, `scripts/deploy-pages.mjs`, `scripts/deploy-test.mjs`, `scripts/pages-headers.mjs` and
   `scripts/check-release-bundle.mjs`;
 - `scripts/toolchain-check.sh`, which picks the jobs' Node;
-- `.github/workflows/ci.yaml` and `.github/workflows/deploy.yaml`.
+- `.github/workflows/ci.yaml` and `.github/workflows/deploy.yaml`;
+- `functions/`, `wrangler.toml`, `wrangler.json`, `wrangler.jsonc` and `.wrangler/`, which wrangler reads from the
+  repository root when it deploys: it builds a `functions/` folder into a Worker, and takes settings from its config.
 
 It has limits:
 
@@ -164,7 +166,8 @@ It has limits:
    - Settings, Environments, `development`, as an environment secret (done 2026-12-30). The environment needs no
      required reviewer. Under Deployment branches and tags, add a branch rule with the name pattern
      `refs/pull/*/merge` beside `main`: a pull request's job runs on that ref, and the environment refuses any job whose
-     ref no rule matches.
+     ref no rule matches. Keep nothing else in `development`: once that rule is added, a job in any pull request from a
+     branch of this repository can read every secret and variable in it.
    - Settings, Secrets and variables, Dependabot, as a repository secret. A job that Dependabot starts reads only
      Dependabot secrets, so without this every wrangler update would fail the check.
 4. **Jobs.** Add these two jobs to `.github/workflows/ci.yaml`, under `jobs:` (agents cannot edit workflows):
@@ -197,6 +200,8 @@ It has limits:
              name: deploy-test-dist
              path: dist/
              if-no-files-found: error
+             # The action leaves out dotfiles by default, and wrangler deploys them (a .well-known/ in public/, say).
+             include-hidden-files: true
              retention-days: 1
      deploy-test:
        name: deploy-test
@@ -258,6 +263,7 @@ that the account is the test account and there is no custom domain.
 | `the deploy-test-build job did not succeed (BUILD_RESULT is ...)` | The build job failed or was skipped; its log says why. `not set` means the job is missing its `BUILD_RESULT` line, as in setup step 4. Nothing was deployed. |
 | `GITHUB_RUN_ID is not a run number`, `GITHUB_RUN_ATTEMPT is not an attempt number` | The script was run outside GitHub Actions. |
 | `unknown mode` | The job runs the script with an argument other than `build` or `clean-up`. Copy the steps from setup step 4. |
+| `deploy-test` fails at its download step: no artifact named `deploy-test-dist` | The job was re-run alone more than a day after the build job, and the build's artifact, kept for a day, has gone. Push a commit, or re-run all jobs. |
 | `dist/index.html is missing`, `dist/_headers is missing or differs from public/_headers` | `deploy-test` has no build: the download step is missing or did not run. Check it against setup step 4. |
 | `the account holds the production project sausage-clicker-idle` | `DEV_DEPLOY_SECRET` holds a token for the game's own account. Nothing was created or deleted. Revoke that token, and replace the secret with one for the test account. |
 | `DEV_DEPLOY_SECRET must see exactly one account` | Set the token's Account Resources to the test account only. If it sees 0, add Account Settings, Read (setup step 2). |
