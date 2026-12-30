@@ -2,7 +2,7 @@
 title: 'Deploy test: deploy each deploy-relevant PR to a throwaway Pages project, check it, delete it'
 type: 'feature'
 created: '2026-12-30'
-status: 'in-review'
+status: 'done'
 baseline_commit: '82b3b94e5af40fb7f2d5cfe26bb9446409f531c7'
 route: 'dispatch'
 review_loop_iteration: 1
@@ -411,9 +411,9 @@ on `d2a70c3` passed `test`, `test-windows` and `integration`.
 
 From the independent `bmad-code-review` pass above; row numbers refer to its table.
 
-- [ ] [Review][Patch] The PR description carries the old one-job YAML (row 46) [PR #132 description]
-- [ ] [Review][Patch] The PR lacks the ASVS hand-check and the new action's name (row 47) [PR #132 description]
-- [ ] [Review][Patch] The PR lists no Spec Change Log entry and miscounts `deploy-pages.test.ts` (rows 48, 68) [PR #132 description]
+- [x] [Review][Patch] The PR description carries the old one-job YAML (row 46) [PR #132 description]
+- [x] [Review][Patch] The PR lacks the ASVS hand-check and the new action's name (row 47) [PR #132 description]
+- [x] [Review][Patch] The PR lists no Spec Change Log entry and miscounts `deploy-pages.test.ts` (rows 48, 68) [PR #132 description]
 - [x] [Review][Patch] Architecture V13 does not mention `DEV_DEPLOY_SECRET` (row 49) [_bmad-output/planning-artifacts/game-architecture.md:795]
 - [x] [Review][Patch] The unknown-mode message bypasses the redactor (row 50) [scripts/deploy-test.mjs:412]
 - [x] [Review][Patch] The account-count test does not check for leaks (row 51) [tests/make/deploy-pages.test.ts:194]
