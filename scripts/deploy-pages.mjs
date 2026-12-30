@@ -29,14 +29,14 @@ const API = 'https://api.cloudflare.com/client/v4'
 const TIMEOUT_MS = 30_000
 const ACCOUNT_ID = /^[0-9a-f]{32}$/
 const DEPLOYMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
-const SUBDOMAIN = /^[a-z0-9-]+\.pages\.dev$/
+export const SUBDOMAIN = /^[a-z0-9-]+\.pages\.dev$/
 // What Cloudflare adds to a page: a zone's /cdn-cgi/ scripts (Bot Fight Mode's JavaScript detections, Rocket Loader, Email
 // Obfuscation) and the Web Analytics beacon, which the project's own setting adds on pages.dev too.
 const ZONE_SCRIPT = /\/cdn-cgi\/|cloudflareinsights\.com/
 // Unicode letters and digits too, so an internationalized domain (player@münchen.de) is caught as well as its punycode form.
 // The top-level label must start with a letter, so a version such as wrangler@4.177.0 is left alone.
 const EMAIL = /[^\s@<>"'()]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.\p{L}[\p{L}\p{N}-]+/gu
-const PROJECT_NOT_FOUND = 8000007
+export const PROJECT_NOT_FOUND = 8000007
 
 /** Replaces each secret, longest first so one inside another goes whole, then anything shaped like an email address. */
 export function redactor(secrets) {
@@ -100,18 +100,164 @@ export const runChild = (command, args, { env, cwd, redact }) =>
   })
 
 // Redacted before it is cut short, so a secret that straddles the cut cannot leave a fragment behind.
-const describeFailure = (response, redact) => {
+export const describeFailure = (response, redact) => {
   const errors = Array.isArray(response.body?.errors) ? response.body.errors : []
   const detail = redact(errors.map((e) => `${e?.code}: ${e?.message}`).join('; '))
   return `HTTP ${response.status}${detail === '' ? '' : ` (${detail.slice(0, 300)})`}`
 }
 // Node's fetch reports every network failure as "fetch failed" and keeps the reason (ENOTFOUND, ECONNRESET) in its cause.
-const reason = (e) => {
+export const reason = (e) => {
   if (!(e instanceof Error)) return String(e)
   const cause = e.cause instanceof Error ? [e.cause.code, e.cause.message].filter(Boolean).join(' ') : ''
   return cause === '' ? e.message : `${e.message}: ${cause}`
 }
-const succeeded = (response) => response.status < 400 && response.body?.success === true
+export const succeeded = (response) => response.status < 400 && response.body?.success === true
+
+// The steps below are shared with scripts/deploy-test.mjs. Each returns a problem for its caller to print, so both scripts
+// print through their own redactor and prefix.
+
+/** Everything about dist/ is checked before the first request, so a bad build never reaches the API. */
+export function readDist(root) {
+  const indexPath = join(root, 'dist', 'index.html')
+  if (!existsSync(indexPath)) return { problem: 'dist/index.html is missing; run npm run build first.' }
+  const page = readFileSync(indexPath, 'utf8')
+  const shippedPath = join(root, 'public', '_headers')
+  const builtPath = join(root, 'dist', '_headers')
+  if (!existsSync(builtPath) || !existsSync(shippedPath) || !readFileSync(builtPath).equals(readFileSync(shippedPath)))
+    return { problem: 'dist/_headers is missing or differs from public/_headers; rebuild before deploying.' }
+  const headers = previewHeaders(readFileSync(shippedPath, 'utf8'))
+  if (!Object.keys(headers).some((name) => name.toLowerCase() === 'content-security-policy'))
+    return { problem: 'public/_headers has no Content-Security-Policy.' }
+  return { page, headers }
+}
+
+/** Returns call(label, path, init), which resolves to { response } or { problem } and never throws. */
+export function cloudflare({ fetch, token }) {
+  const api = async (path, init = {}) => {
+    const response = await fetch(`${API}${path}`, {
+      ...init,
+      headers: {
+        authorization: `Bearer ${token}`,
+        ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    let body
+    try {
+      body = await response.json()
+    } catch {
+      body = undefined
+    }
+    return { status: response.status, body }
+  }
+  // Labels, not paths: a path would carry the account ID.
+  return async (label, path, init) => {
+    try {
+      return { response: await api(path, init) }
+    } catch (e) {
+      return { problem: `could not ${label}: ${reason(e)}` }
+    }
+  }
+}
+
+/**
+ * The one account the token is scoped to. Its name and ID are added to secrets before anything else can print them.
+ * secret names the variable that holds the token, for the messages.
+ */
+export async function findAccount({ call, secret, secrets, redact }) {
+  const listed = await call('list accounts', '/accounts?per_page=50')
+  if (listed.problem !== undefined) return { problem: listed.problem }
+  if (!succeeded(listed.response))
+    return { problem: `could not list accounts: ${describeFailure(listed.response, redact)}` }
+  const accounts = listed.response.body.result
+  const count = Array.isArray(accounts) ? accounts.length : 0
+  const total = listed.response.body.result_info?.total_count ?? count
+  if (count !== 1 || total !== 1)
+    return {
+      problem: `${secret} must see exactly one account and it sees ${Math.max(count, total)}; scope it as docs/deploy.md says.`,
+    }
+  const { id, name } = accounts[0] ?? {}
+  if (typeof name === 'string') secrets.push(name)
+  if (typeof id !== 'string' || !ACCOUNT_ID.test(id))
+    return { problem: 'the account ID Cloudflare returned is not 32 hex digits.' }
+  secrets.push(id)
+  return { id }
+}
+
+/**
+ * Installs the pinned wrangler and deploys dist/ to the project's production branch. Resolves to { code } and, when the
+ * code is not 0, a problem.
+ */
+export async function upload({ run, env, root, redact, secret, id, project }) {
+  // Install scripts are off and the token is out of the environment, so no package's code runs while the secret is
+  // reachable until wrangler itself starts.
+  const token = env[secret]
+  const base = { ...env }
+  delete base[secret]
+  const installed = await run('npm', ['ci', '--prefix', 'deploy', '--ignore-scripts', '--no-audit', '--no-fund'], {
+    env: base,
+    cwd: root,
+    redact,
+  })
+  if (installed !== 0) return { code: 1, problem: 'installing wrangler from deploy/package-lock.json failed.' }
+  const deployed = await run(
+    process.execPath,
+    [WRANGLER, 'pages', 'deploy', 'dist', '--project-name', project, '--branch', BRANCH],
+    {
+      env: { ...base, CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: id, WRANGLER_SEND_METRICS: 'false' },
+      cwd: root,
+      redact,
+    },
+  )
+  if (deployed !== 0) return { code: deployed, problem: `wrangler pages deploy exited with ${deployed}.` }
+  return { code: 0 }
+}
+
+/**
+ * Each address, fetched without the token, must serve this build's index.html, unaltered, with every header. index.html
+ * names the content-hashed entry script and stylesheet, so an older build's page differs from it. Resolves to the
+ * addresses still failing, each with its last problem.
+ */
+export async function liveCheck({ fetch, addresses, page, headers, wait }) {
+  const check = async (url) => {
+    let response
+    let body
+    try {
+      response = await fetch(url, {
+        headers: { 'cache-control': 'no-cache' },
+        signal: AbortSignal.timeout(LIVE.timeoutMs),
+      })
+      body = await response.text()
+    } catch (e) {
+      return `the request failed (${reason(e)})`
+    }
+    if (response.status !== 200) return `it answered HTTP ${response.status}`
+    if (body !== page)
+      return ZONE_SCRIPT.test(body)
+        ? 'Cloudflare added a script to the page, which the CSP blocks; turn off the setting that adds it, Web Analytics on the project or a zone setting on the custom domain (docs/deploy.md)'
+        : "it does not serve this build's index.html"
+    for (const [header, value] of Object.entries(headers)) {
+      const got = response.headers.get(header)
+      if (got === null) return `${header} is missing`
+      // Fetch joins a repeated header with ", ". The host may send its own copy of a header, which passes only when it
+      // matches ours: browsers apply the first Strict-Transport-Security and the last Referrer-Policy.
+      if (got !== value && !got.split(', ').every((copy) => copy === value))
+        return `${header} is not the value in public/_headers`
+    }
+    return undefined
+  }
+  // An address that has passed stays passed: the deployment it serves does not go back.
+  const pending = new Map(addresses.map((address) => [address, '']))
+  for (let attempt = 1; attempt <= LIVE.tries && pending.size > 0; attempt++) {
+    for (const address of pending.keys()) {
+      const problem = await check(`${address}/`)
+      if (problem === undefined) pending.delete(address)
+      else pending.set(address, problem)
+    }
+    if (pending.size > 0 && attempt < LIVE.tries) await wait(LIVE.gapMs)
+  }
+  return pending
+}
 
 /**
  * Deletes every deployment of the project except the live one. It runs only after both addresses serve this build, so
@@ -198,63 +344,14 @@ export async function deploy({ env, root, fetch, run, log, error, wait }) {
     if (token === undefined || token === '')
       return fail('DEPLOY_TOKEN is not set; it is set only in the production environment.')
 
-    // Everything about dist/ is checked before the first request, so a bad build never reaches the API.
-    const indexPath = join(root, 'dist', 'index.html')
-    if (!existsSync(indexPath)) return fail('dist/index.html is missing; run npm run build first.')
-    const page = readFileSync(indexPath, 'utf8')
-    const shippedPath = join(root, 'public', '_headers')
-    const builtPath = join(root, 'dist', '_headers')
-    if (
-      !existsSync(builtPath) ||
-      !existsSync(shippedPath) ||
-      !readFileSync(builtPath).equals(readFileSync(shippedPath))
-    )
-      return fail('dist/_headers is missing or differs from public/_headers; rebuild before deploying.')
-    const headers = previewHeaders(readFileSync(shippedPath, 'utf8'))
-    if (!Object.keys(headers).some((name) => name.toLowerCase() === 'content-security-policy'))
-      return fail('public/_headers has no Content-Security-Policy.')
+    const dist = readDist(root)
+    if (dist.problem !== undefined) return fail(dist.problem)
+    const { page, headers } = dist
 
-    const api = async (path, init = {}) => {
-      const response = await fetch(`${API}${path}`, {
-        ...init,
-        headers: {
-          authorization: `Bearer ${token}`,
-          ...(init.body === undefined ? {} : { 'content-type': 'application/json' }),
-        },
-        signal: AbortSignal.timeout(TIMEOUT_MS),
-      })
-      let body
-      try {
-        body = await response.json()
-      } catch {
-        body = undefined
-      }
-      return { status: response.status, body }
-    }
-    // Labels, not paths: a path would carry the account ID.
-    const call = async (label, path, init) => {
-      try {
-        return { response: await api(path, init) }
-      } catch (e) {
-        return { problem: `could not ${label}: ${reason(e)}` }
-      }
-    }
-
-    const listed = await call('list accounts', '/accounts?per_page=50')
-    if (listed.problem !== undefined) return fail(listed.problem)
-    if (!succeeded(listed.response)) return fail(`could not list accounts: ${describeFailure(listed.response, redact)}`)
-    const accounts = listed.response.body.result
-    const count = Array.isArray(accounts) ? accounts.length : 0
-    const total = listed.response.body.result_info?.total_count ?? count
-    if (count !== 1 || total !== 1)
-      return fail(
-        `DEPLOY_TOKEN must see exactly one account and it sees ${Math.max(count, total)}; scope it as docs/deploy.md says.`,
-      )
-    const { id, name } = accounts[0] ?? {}
-    if (typeof name === 'string') secrets.push(name)
-    if (typeof id !== 'string' || !ACCOUNT_ID.test(id))
-      return fail('the account ID Cloudflare returned is not 32 hex digits.')
-    secrets.push(id)
+    const call = cloudflare({ fetch, token })
+    const account = await findAccount({ call, secret: 'DEPLOY_TOKEN', secrets, redact })
+    if (account.problem !== undefined) return fail(account.problem)
+    const { id } = account
 
     const read = await call('read the Pages project', `/accounts/${id}/pages/projects/${PROJECT}`)
     if (read.problem !== undefined) return fail(read.problem)
@@ -288,71 +385,15 @@ export async function deploy({ env, root, fetch, run, log, error, wait }) {
       return fail(`the Pages project ${PROJECT} has no pages.dev address this script recognizes.`)
     if (missing) say(`created the Pages project ${PROJECT} at https://${subdomain}.`)
 
-    // Install scripts are off and the token is out of the environment, so no package's code runs while the secret is
-    // reachable until wrangler itself starts.
-    const base = { ...env }
-    delete base.DEPLOY_TOKEN
-    const installed = await run('npm', ['ci', '--prefix', 'deploy', '--ignore-scripts', '--no-audit', '--no-fund'], {
-      env: base,
-      cwd: root,
-      redact,
-    })
-    if (installed !== 0) return fail('installing wrangler from deploy/package-lock.json failed.')
-    const deployed = await run(
-      process.execPath,
-      [WRANGLER, 'pages', 'deploy', 'dist', '--project-name', PROJECT, '--branch', BRANCH],
-      {
-        env: { ...base, CLOUDFLARE_API_TOKEN: token, CLOUDFLARE_ACCOUNT_ID: id, WRANGLER_SEND_METRICS: 'false' },
-        cwd: root,
-        redact,
-      },
-    )
-    if (deployed !== 0) {
-      fail(`wrangler pages deploy exited with ${deployed}.`)
-      return deployed
+    const uploaded = await upload({ run, env, root, redact, secret: 'DEPLOY_TOKEN', id, project: PROJECT })
+    if (uploaded.problem !== undefined) {
+      fail(uploaded.problem)
+      return uploaded.code
     }
 
-    // Both addresses, fetched without the token, must serve this build's index.html, unaltered, with every header.
-    // index.html names the content-hashed entry script and stylesheet, so an older build's page differs from it. The custom
-    // domain is checked too because its zone can add script that pages.dev never shows.
-    const check = async (url) => {
-      let response
-      let body
-      try {
-        response = await fetch(url, {
-          headers: { 'cache-control': 'no-cache' },
-          signal: AbortSignal.timeout(LIVE.timeoutMs),
-        })
-        body = await response.text()
-      } catch (e) {
-        return `the request failed (${reason(e)})`
-      }
-      if (response.status !== 200) return `it answered HTTP ${response.status}`
-      if (body !== page)
-        return ZONE_SCRIPT.test(body)
-          ? 'Cloudflare added a script to the page, which the CSP blocks; turn off the setting that adds it, Web Analytics on the project or a zone setting on the custom domain (docs/deploy.md)'
-          : "it does not serve this build's index.html"
-      for (const [header, value] of Object.entries(headers)) {
-        const got = response.headers.get(header)
-        if (got === null) return `${header} is missing`
-        // Fetch joins a repeated header with ", ". The host may send its own copy of a header, which passes only when it
-        // matches ours: browsers apply the first Strict-Transport-Security and the last Referrer-Policy.
-        if (got !== value && !got.split(', ').every((copy) => copy === value))
-          return `${header} is not the value in public/_headers`
-      }
-      return undefined
-    }
+    // The custom domain is checked too because its zone can add script that pages.dev never shows.
     const addresses = [`https://${subdomain}`, `https://${DOMAIN}`]
-    // An address that has passed stays passed: the deployment it serves does not go back.
-    const pending = new Map(addresses.map((address) => [address, '']))
-    for (let attempt = 1; attempt <= LIVE.tries && pending.size > 0; attempt++) {
-      for (const address of pending.keys()) {
-        const problem = await check(`${address}/`)
-        if (problem === undefined) pending.delete(address)
-        else pending.set(address, problem)
-      }
-      if (pending.size > 0 && attempt < LIVE.tries) await wait(LIVE.gapMs)
-    }
+    const pending = await liveCheck({ fetch, addresses, page, headers, wait })
     if (pending.size > 0) {
       for (const [address, problem] of pending)
         fail(`${address} is not live with this build after ${LIVE.tries} tries: ${problem}.`)
