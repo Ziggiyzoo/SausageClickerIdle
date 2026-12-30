@@ -3,8 +3,8 @@ title: Sausage Clicker - Game Design Document
 game_type: idle-incremental
 platforms: [web-desktop, web-mobile, capacitor-android-later, capacitor-ios-later]
 created: 2026-12-11
-updated: 2026-12-12
-status: draft v0.2 (finalised; assumptions approved in principle by owner, 2026-12-11)
+updated: 2026-12-30
+status: draft v0.5 (Phase 2 update, finalised 2026-12-30; v0.2 finalised and assumptions approved in principle by owner, 2026-12-11)
 source_of_truth: docs/design/sausage-clicker-seed.md
 phase_map: docs/design/sausage-clicker-phase-map.md
 ---
@@ -23,6 +23,7 @@ phase_map: docs/design/sausage-clicker-phase-map.md
 - The seed (`docs/design/sausage-clicker-seed.md`) and phase map are the design record for settled decisions. This GDD restates what a reader needs and cites the rest.
 - **Currency rule (seed §3.1):** every reward states the currency it pays: **Cash**, **Shares** or **Dimension currency**. A reward that pays none (a temporary multiplier) says "none (temporary rate boost)". No fourth currency exists.
 - Prose is in UK English. Identifiers, config keys and strings are in American English.
+- **Phase 2 update (v0.5, 2026-12-30):** the phase map's Phase 2 content is detailed where it was thin, by decisions D38 to D52 in `decision-log.md`. Each is the agent's recommendation, accepted under the owner's instruction to take recommended options, and a later change request overrides any of them.
 
 ---
 
@@ -93,7 +94,7 @@ A mechanic is in scope only if it serves a pillar. Examples: market share serves
 
 **Region (hours):** beat the region's final location, then the business tier upgrades (cart to stand, and so on) and 1 to 2 new item types unlock.
 
-**Dimension (days):** finish the `dimensionUnlockRegion`, press **Ascend**, spend Dimension currency in the permanent tree, pick the next twist, repeat with a bigger multiplier.
+**Dimension (days):** finish the `dimensionUnlockRegion`, sell up: press **Ascend** and pick the next twist, then spend the Dimension currency it pays in the permanent tree, and repeat with a bigger multiplier.
 
 The game loop is entirely player-paced. Nothing advances a location, region or dimension automatically.
 
@@ -105,7 +106,7 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 - **Loss:** none. There is no fail state, and no soft-lock: the rival's ceiling is finite, so growing your income always wins the location (D23). Rival events only reduce share or income temporarily, and an absent player is never punished.
 - **End of content:**
   - Phase 1: beating Village Fête's final location grants the region-complete achievement, then shows an end-of-slice screen. The location is recorded as conquered at that moment (dominance from the share and time held so far; at the win itself that is no time, so the record carries the share score alone, **[owner-confirmed 2026-12-18 for Phase 1: the record is not updated as the player keeps playing; Epic 5 decided on 2026-12-21 (OD2) that it is not refreshed: the current location never pays a dividend to itself, so this has no Phase 1 effect]**), so it pays dividends and Shares. The player stays in it with every system running, and Move on is unavailable **[ASSUMPTION D17]**. Bulk-buy unlocks at this point, so Phase 1 players only use it after the slice ends.
-  - Phase 2: the same at `dimensionUnlockRegion = 3`, then the first Ascend.
+  - Phase 2: regions 1 and 2 end in a tier-up, not an end-of-slice screen (see Region tier-up). The final location of `dimensionUnlockRegion` (3.4) takes D17's place: it is conquered at the win, Move on is unavailable, the player may keep playing with every system running, and **Ascend** unlocks (see Ascend) **[ASSUMPTION D38, D40]**.
   - Full game: Nationwide's final boss is the chain's owner. After it, generated regions continue without end.
 
 *Traceability: seed §2.1, §2.2; phase map Phases 1 to 3.*
@@ -172,15 +173,16 @@ The factors are large because a click is worth mostly its flat part (`CLICK_FLAT
 - An event scales your income (`incomePerSecond`; the click value is unchanged, owner-confirmed 2026-12-18) or the rival's income for its duration. Fish Friday can lift the rival above its ceiling while it runs; the ceiling bounds the curve, not the event, and the end of an event can win the location.
 - The Tea Urn at level 1000 halves duration and impact. Impact is read as moving the multiplier towards 1 by `SIG_URN_EVENT`: `1 + (m - 1) x SIG_URN_EVENT`, so x0.5 becomes x0.75, x0.7 becomes x0.85 and x1.5 becomes x1.25. Both are fixed when the event starts **[D26, owner-confirmed 2026-12-18]**.
 - Countering pays nothing and ends the event early; a counted click still pays its normal Cash. Counted clicks use the capped rate (see Grill Master), and a click the cap blocks adds nothing.
+- **Phase 2:** the same three events run in every hand-made region; the goal already scales with income, so no per-region values are needed. A rival spy's bigger reward can end an event, which is not a counter (see Customers) **[ASSUMPTION D38, D48]**.
 
-*Traceability: seed §2.2 rival events, §3.3.*
+*Traceability: seed §2.2 rival events, §3.3; phase map Phase 2.*
 
 #### Items (generators)
 
-- `cost(item, level) = BASE_COST[item] * ITEM_COST_GROWTH^level`, with `ITEM_COST_GROWTH = 1.0735` (placeholder; retuned from 1.07 in Story 8.2, owner OD3b). The growth must stay low enough for level-1000 milestones to be reachable late in a long location run. The harness checks this.
+- `cost(item, level) = BASE_COST[item] * ITEM_COST_GROWTH^level * twistCost`, where `twistCost` is `TWIST_VEGAN_ITEM_COST` in a Vegan dimension (Grill Master included) and 1 otherwise **[ASSUMPTION D44]**, with `ITEM_COST_GROWTH = 1.0735` (placeholder; retuned from 1.07 in Story 8.2, owner OD3b). The growth must stay low enough for level-1000 milestones to be reachable late in a long location run. The harness checks this.
 - `output(item, level) = BASE_OUTPUT[item] * level * milestoneMultiplier(item, level) * globalMultipliers`, in Cash per second.
 - 4 items at the Cart, 1 to 2 added per hand-made region, 15 by Franchise, plus Grill Master (the full list is under Items by region). Generated regions add multipliers to existing items, not new items.
-- All items and levels reset on location move. Items unlocked by a region's tier-up persist for the later locations of the game.
+- All items and levels reset on location move. Items unlocked by a region's tier-up persist for the later locations of the dimension, and an Ascend returns the list to region 1's items **[ASSUMPTION D38]**.
 
 #### Grill Master (click item)
 
@@ -211,6 +213,7 @@ Signature effects are multipliers or rate changes on existing numbers, so the ha
 
 - Each conquered location pays `dividendPct(location) * currentLocationIncome` as Cash. It appears as its own line (for example "Seaside: £X/s").
 - Percentages across locations **add together and never multiply**.
+- **Phase 2:** while the Loyalty Card Scheme is at level 1000, the summed dividend line is multiplied by `SIG_LOYALTY_DIVIDEND`; the percentages still add **[ASSUMPTION D39]**.
 - Upgrade cost: `dividendUpgradeCost(location, k) = DIVIDEND_UPGRADE_SECONDS * currentIncomePerSecond * DIVIDEND_UPGRADE_GROWTH^k`, where `k` is the upgrades already bought there. Each upgrade adds `DIVIDEND_STEP` to that location's %, up to `DIVIDEND_CAP`. Costs are priced in seconds of current income, so they stay relevant at any scale.
 - Constants (placeholder): `DIVIDEND_UPGRADE_SECONDS = 3`, `DIVIDEND_UPGRADE_GROWTH = 2`, `DIVIDEND_STEP = 0.02`, `DIVIDEND_CAP = 0.15`. Story 5.2 retuned the first three from 120, 1.6 and 0.01 so that the dividend band holds (owner decision OD1; owner-confirmed 2026-12-21). `currentIncomePerSecond` is the player's total income before events, so a rival event does not reprice an upgrade.
 - Dividends survive location moves and are wiped by dimension prestige.
@@ -219,10 +222,12 @@ Signature effects are multipliers or rate changes on existing numbers, so the ha
 
 #### Shares
 
-- Each conquered location yields a fixed Shares amount per second: `sharesPerSec(location) = SHARES_BASE * SHARES_TIER_GROWTH^(regionTier - 1) * (1 + dominanceBonus)`, with `SHARES_BASE = 0.01` and `SHARES_TIER_GROWTH = 3` (placeholder) **[ASSUMPTION D6]**.
+- Each conquered location yields a fixed Shares amount per second: `sharesPerSec(location) = SHARES_BASE * SHARES_TIER_GROWTH^(regionTier - 1) * (1 + dominanceBonus) * sharesMultipliers`, with `SHARES_BASE = 0.01` and `SHARES_TIER_GROWTH = 3` (placeholder) **[ASSUMPTION D6]**.
+- `sharesMultipliers` (Phase 2) is `SIG_PIER_SHARES` while the Pier Pavilion Hatch is at level 1000 at the current location, times `TWIST_CUTTHROAT_SHARES` in a Cut-throat dimension, and 1 otherwise **[ASSUMPTION D39, D44]**.
+- An investor's bigger reward also pays Shares (Customers). Those Shares are spent like any others but do not count towards `sharesEarnedThisDimension`, so no customer reward raises the Dimension currency payout (seed §4) **[ASSUMPTION D47, D52]**.
 - Spent in the Franchise tree. Wiped by dimension prestige.
 
-*Traceability: seed §3.1, §3.6.*
+*Traceability: seed §3.1, §3.6, §4; phase map Phase 2.*
 
 #### Customers
 
@@ -232,20 +237,24 @@ Appear every `CUSTOMER_INTERVAL` (about 180 s, placeholder) and stay about 15 s.
 |---|---|---|---|---|---|
 | Food critic | 1 | Income x2 for 30 s | none (temporary rate boost) | Income x3.5 for 60 s (x5 until the post-Epic-9 balance fix, D31) | none (temporary rate boost) |
 | Bulk order | 1 | Cash lump of 60 s of income | Cash | Cash lump of 5 min of income (15 min until the post-Epic-9 balance fix, D31) | Cash |
-| Investor | 2 | Cash lump of 2 min of income | Cash | 10 min of the current Shares rate | Shares |
-| Rival spy | 2 | 30 s of income | Cash | Ends the active rival event at once, plus 2 min of income | Cash |
+| Investor | 2 | Cash lump of 2 min of income (`CUSTOMER_INVESTOR_FREE_SECONDS`) | Cash | 10 min of the current Shares rate (`CUSTOMER_INVESTOR_BIG_SECONDS`) | Shares |
+| Rival spy | 2 | 30 s of income (`CUSTOMER_SPY_FREE_SECONDS`) | Cash | Ends the active rival event at once, plus 2 min of income (`CUSTOMER_SPY_BIG_SECONDS`) | Cash |
 | Street performer (dimension 3 unlock) | 3 | Click cap x2 for 10 s | none (temporary rate boost) | Click cap lifted for 20 s ("click frenzy") | none (temporary rate boost) |
 
 - The rival spy appears only while a rival event is active **[ASSUMPTION D9]**, so it appears on the event's schedule, not the customer interval.
+- **Investor (Phase 2) [ASSUMPTION D47]:** joins the interval draw at `CUSTOMER_WEIGHT_INVESTOR` (25, against 50 and 50) only while the Shares rate is above 0, so it never offers a worthless bigger reward at a dimension's first location. The free reward is `CUSTOMER_INVESTOR_FREE_SECONDS` of current `incomePerSecond` (a running event or boost included, as the Bulk order's). The bigger reward pays `CUSTOMER_INVESTOR_BIG_SECONDS * MINIGAME_REWARD_CAP * bandFraction` seconds of the current Shares rate (192 to 480 s), twist and dominance included. D18's floor compares like with like, so it does not apply here: the free reward pays Cash and the bigger one Shares, and the choice between them is the point. The investor's Shares never count towards the Dimension currency payout (Shares, D52).
+- **Rival spy (Phase 2) [ASSUMPTION D48]:** when a rival event starts and no customer is present, a spy appears with chance `RIVAL_SPY_CHANCE` (0.3, placeholder), drawn from the seeded customer randomness. It stays `CUSTOMER_STAY_SECONDS` or until its event ends, whichever is sooner; under the Customers wait timing level it stays until served or dismissed (D36). A regular customer due during its stay waits until it leaves, so one customer is present at a time. Free: `CUSTOMER_SPY_FREE_SECONDS` of current `incomePerSecond` (event included, as the Bulk order's) in Cash. Bigger: ends the event if it is still running at the claim, plus `CUSTOMER_SPY_BIG_SECONDS * MINIGAME_REWARD_CAP * bandFraction` seconds of income in Cash (38.4 to 96 s), never below the free reward; ending the event is not band-scaled. An event a spy ends is not countered: it does not count towards Not Today, Chippy, Fry Day Feeling or the countered family. Customer frequency changes (Open Late, the Condiment Station signature, the Vegan twist) do not change `RIVAL_SPY_CHANCE`.
+- **Phase 2 customers appear in every region**, including region 1, because the seed gates customers only by dimension milestones. Region 1's Phase 1 targets are re-checked with them, and the investor and spy pay for their income from their own constants (D34).
+- Serving any customer type counts one customer served (Regular Custom, the customers family).
 - Mini-game route: has a cooldown (`MINIGAME_COOLDOWN`, 180 s, placeholder) and pays at most `MINIGAME_REWARD_CAP` (0.8) of the ad reward (placeholder). Ads have no cooldown.
 - Customers never pay Dimension currency or anything permanent. None appear offline.
 - **Free rewards as built (Story 9.2, D30):** taking a reward counts one customer served. The Food critic's boost multiplies `incomePerSecond` for its duration, is not saved, is cleared by Move on and by an offline settle, and a second critic during a boost refreshes it instead of stacking, unless the running boost is stronger: a new boost never replaces a stronger running one (OD17, D30). It does not count towards market share: a win is permanent and a customer pays nothing permanent. The Bulk order's Cash is `CUSTOMER_BULK_FREE_SECONDS` of the current `incomePerSecond` (a running event or boost included).
 
 - **Bigger rewards as built (Story 9.5, D31):** the offer has a second choice, "Play Sausage Catch for a bigger reward". Choosing it opens the game and stops the customer's stay (the customer waits as long as the game is open; closing it unfinished, or finished and unclaimed, pays nothing, starts no cooldown and gives the customer back the rest of its stay). A finished game claims `adEquivalent * MINIGAME_REWARD_CAP * bandFraction`: the Food critic's boost becomes `1 + (3.5 - 1) * 0.8 * f` for 60 s (x5 and x2.28 to x4.2 at Story 9.5; x3.5 and up to x3 since the post-Epic-9 balance fix, with the free x2 as the floor), the Bulk order's Cash `300 * 0.8 * f` seconds of current income (900 and 288 to 720 s at Story 9.5; 96 to 240 s since the fix), never below the free reward. The claim starts `MINIGAME_COOLDOWN`; within it the choice is refused and says how long to wait. It pays no Shares or anything permanent, and a boost never counts towards market share (D30).
 - **Offline claims as built (Story 9.6, D32):** the welcome-back summary and the before-you-go offer each have a "Play Sausage Catch" button. A finished game claims by its score's band (the welcome-back pays up to 80% of what the absence earned, the boost sets the next absence's rate and cap by D18); closing it unfinished pays nothing and starts no cooldown. The customer route and both offers share the one cooldown and one open game at a time, and a welcome-back that earned no Cash offers nothing to claim.
-- **Welcome-back and end-of-slice screens as built (Story 10.5):** a returning player gets a dialog with the time away, the time credited, whether the cap was hit, the Cash and Shares earned (and what a spent before-you-go boost added), and the share before and after, with the points the rival gained; it holds the x2 and the before-you-go offers and a Close that forfeits an unclaimed x2. After the region's last location is won, the region-complete achievement is followed by a dialog that says Phase 1 ends here, that bulk-buy is unlocked, and offers to keep playing the won location with every system running (D17); it shows again on a reload and the achievement is not raised again. Both are non-modal: Tab and Escape never trap focus. Owner to confirm: Close forfeiting the x2.
+- **Welcome-back and end-of-slice screens as built (Story 10.5):** a returning player gets a dialog with the time away, the time credited, whether the cap was hit, the Cash and Shares earned (and what a spent before-you-go boost added), and the share before and after, with the points the rival gained; it holds the x2 and the before-you-go offers and a Close that forfeits an unclaimed x2. After the region's last location is won, the region-complete achievement is followed by a dialog that says Phase 1 ends here, that bulk-buy is unlocked, and offers to keep playing the won location with every system running (D17); it shows again on a reload and the achievement is not raised again. Both are non-modal: Tab and Escape never trap focus. Owner to confirm: Close forfeiting the x2. In Phase 2 the region-complete dialog is replaced by the tier-up dialog, and the stay-put dialog moves to the final location of `dimensionUnlockRegion` as the dimension-complete dialog (D38, D40).
 
-*Traceability: seed §4, §12.4; phase map Phases 1 to 3.*
+*Traceability: seed §4, §12.4; phase map Phases 1 to 3 (Phase 2: investor, rival spy).*
 
 ### Mini-games
 
@@ -258,20 +267,25 @@ Shared format for every mini-game: 30 seconds or less; score maps to a reward ba
 | Order Memory: repeat a customer's order | Memory | Unlocked at dimension 2 | Phase 3 |
 
 - **Reward bands** (placeholder, for the customer bigger reward and the welcome-back and before-you-go boosts): bad = 40% of the reward cap, ok = 60%, good = 80%, perfect = 100% of `MINIGAME_REWARD_CAP` times the ad-equivalent reward. The minimum band is always paid. **[ASSUMPTION D9]**
-- **Scaling** **[ASSUMPTION D18]**: the band fraction scales the size of the reward, not its duration. A Cash lump scales linearly. A timed multiplier `m` becomes `1 + (m - 1) * MINIGAME_REWARD_CAP * bandFraction` for the same duration. The before-you-go boost scales its cap and rate increases the same way. A mini-game reward never falls below the customer's free reward.
-- Sausage Catch: 30 s; bands by score (sausages caught minus a penalty per burnt sausage, never below 0). Placeholder parameters: a sausage every `SC_SPAWN_INTERVAL` = 0.8 s, `SC_BURNT_SHARE` = 0.2 of them burnt, +1 per catch (`SC_POINTS`), −2 per burnt catch (`SC_BURNT_PENALTY`), band minimum scores 0 / 10 / 16 / 22 for bad / ok / good / perfect. Tuned by playtest, not by the harness. **[ASSUMPTION D19]** Condiment Timing: 5 attempts in 30 s; bands by accuracy of the stop position (the "perfect" band is the top band the Perfect Condiment achievement refers to).
+- **Scaling** **[ASSUMPTION D18]**: the band fraction scales the size of the reward, not its duration. A Cash lump scales linearly. A timed multiplier `m` becomes `1 + (m - 1) * MINIGAME_REWARD_CAP * bandFraction` for the same duration. The before-you-go boost scales its cap and rate increases the same way. A mini-game reward never falls below the customer's free reward, except the investor's, whose two rewards are in different currencies (D47).
+- Sausage Catch: 30 s; bands by score (sausages caught minus a penalty per burnt sausage, never below 0). Placeholder parameters: a sausage every `SC_SPAWN_INTERVAL` = 0.8 s, `SC_BURNT_SHARE` = 0.2 of them burnt, +1 per catch (`SC_POINTS`), −2 per burnt catch (`SC_BURNT_PENALTY`), band minimum scores 0 / 10 / 16 / 22 for bad / ok / good / perfect. Tuned by playtest, not by the harness. **[ASSUMPTION D19]**
+- **Condiment Timing (Phase 2) [ASSUMPTION D45]:** a marker sweeps back and forth along a bar, one end to the other in `CT_SWEEP_SECONDS` (1.2 s); the player stops it with a click, a tap, Space or Enter. A session is `CT_ATTEMPTS` (5) attempts of up to `CT_ATTEMPT_SECONDS` (5 s) with `CT_GAP_SECONDS` (0.5 s) between them, at most 27 s in all. Each attempt's sweet spot is `CT_ZONE_WIDTH` (0.12) of the bar wide, its centre drawn uniformly from `CT_ZONE_CENTRE_RANGE` ([0.2, 0.8]) by the session seed. With `d` the distance from the stop to the centre, an attempt scores `CT_POINTS` (3, 2, 1) if `d <= CT_ZONE_WIDTH / 4`, `CT_ZONE_WIDTH / 2` or `CT_ZONE_WIDTH` respectively, and 0 otherwise or if not stopped in time. Score is the sum (0 to 15); `CT_BAND_MIN_SCORES` are 0 / 5 / 9 / 13 for bad / ok / good / perfect, and "perfect" is the band Perfect Condiment refers to. A key repeat never stops the marker: each stop needs a new press. Relaxed timing divides the sweep speed and multiplies the attempt time by `RELAXED_TIME_SCALE`, which keeps a session inside the mini-game time limit as Relaxed scales it (at most 52 s against 60 s at x2). Tuned by playtest, not by the harness (placeholders).
+- **Choosing the game (Phase 2) [ASSUMPTION D46]:** each reward route (customer bigger reward, welcome-back x2, before-you-go boost) lists every unlocked mini-game and the player picks one. Rewards, bands, the shared `MINIGAME_COOLDOWN` and the one-open-session rule are the same whichever game is played.
 - **Arcade tab:** any unlocked mini-game, any time, for fun. **No rewards.** Rewards come only through customers, the welcome-back x2 and the before-you-go boost.
+  - **Phase 2 [ASSUMPTION D46]:** the tab is shown from the start. A session pays no currency, starts no cooldown, and counts towards no achievement or counter: an achievement's +1% is a permanent reward, so Perfect Condiment counts only from a reward-route session. The cooldown does not block the Arcade, and starting a reward session ends an open Arcade game. The game keeps running behind it, and a customer's stay is not stopped by it.
+  - Order Memory is listed as locked ("Unlocks at dimension 2") and, from dimension 2 in the Phase 2 build, as "Coming in a later update" (D5).
 
-*Traceability: seed §4, §6, §7; phase map Phases 1 to 3.*
+*Traceability: seed §4, §6, §7; phase map Phases 1 to 3 (Phase 2: Condiment Timing, Arcade tab).*
 
 ### Controls and Input
 
 - **Pointer and touch:** tap or click Grill Master to click, tap items to buy, tap a customer to open their offer.
-- **Keyboard (full play without a pointer):** Grill Master is focused by default on the Map tab, and Space or Enter activates whichever control has focus, so clicking Grill Master is Space or Enter on it. Tab order follows the visual order. Number keys buy items 1 to 9 and `B` cycles the buy amount once unlocked. Those single-key shortcuts are active only while the play area has focus and can be turned off in Settings, which meets WCAG 2.1.4 **[ASSUMPTION D12, D20]**.
+- **Keyboard (full play without a pointer):** Grill Master is focused by default on the Map tab, and Space or Enter activates whichever control has focus, so clicking Grill Master is Space or Enter on it. Tab order follows the visual order. Number keys buy the first nine rows of the equipment list, in list order, and `B` cycles the buy amount once unlocked. Those single-key shortcuts are active only while the play area has focus and can be turned off in Settings, which meets WCAG 2.1.4 **[ASSUMPTION D12, D20]**.
 - **Mini-games** are playable with mouse, touch or keyboard.
+- **Phase 2:** region 3 has nine rows (Grill Master and items 1 to 8), so the digit keys 1 to 9 still reach every row. Ascend, the twist choice and the permanent tree are ordinary buttons in Tab order; the twist choice is a dialog with one button per twist.
 - Holding a key or button counts only up to `CLICK_CAP` clicks per second.
 
-*Traceability: seed §7, §9 accessibility.*
+*Traceability: seed §7, §9 accessibility; phase map Phase 2.*
 
 ---
 
@@ -298,14 +312,20 @@ Two trees with no overlap.
 
 **Permanent tree** (bought with Dimension currency; never reset). Phase 2:
 
-| Upgrade | Effect | Type |
-|---|---|---|
-| Brand Recognition | Global income x1.5 per level | Multiplier |
-| Sleeping Partner | Offline rate +5 percentage points per level (to 100%) | Offline |
-| Long Weekend | Offline cap +1 h per level | Offline |
-| Auto-buy | Buys the best-payback purchase when affordable | QoL |
+| Upgrade | Effect | Type | Levels (`PT_MAX_LEVEL`) | Cost of the next level, `PT_PRICE_BASE * PT_PRICE_GROWTH^level` (placeholder) **[ASSUMPTION D42]** |
+|---|---|---|---|---|
+| Brand Recognition | Global income x`PT_BRAND_MULTIPLIER` (1.5) per level, multiplied | Multiplier | 25 | 10 x 2^level Dimension currency |
+| Sleeping Partner | Offline rate +`PT_SLEEPING_RATE_STEP` (0.05) per level | Offline | 10 | 5 x 1.8^level Dimension currency |
+| Long Weekend | Offline cap +`PT_LONG_WEEKEND_HOURS` (1 h) per level | Offline | 16 | 5 x 1.8^level Dimension currency |
+| Auto-buy | Buys the best-payback purchase when affordable | QoL | 1 | 25 Dimension currency |
 
-**Dimension milestones** unlock content on reaching the dimension, without a purchase: dimension 2 unlocks the Order Memory mini-game (Phase 2 shows a placeholder until Phase 3), and dimension 3 unlocks a new customer type (the street performer, Phase 3). Further unlocks are decided in the Phase 3 update.
+`PT_MAX_LEVEL`, `PT_PRICE_BASE` and `PT_PRICE_GROWTH` are per-upgrade config values, as `BASE_COST[item]` is for items. `level` is the number of levels already bought. The prices are sized so a first Ascend of about 50 Dimension currency (the formula's output at about 25,000 Shares earned) buys Auto-buy and a few levels; the harness sets the real figure. Tree purchases pay none (permanent multiplier or rate change) and are never reset.
+
+- **Offline rate ceiling [ASSUMPTION D42]:** the effective offline rate (base, Sleeping Partner, Night Shift, the before-you-go boost, the Deckchair Delivery signature and any twist) is clamped at `OFFLINE_RATE_MAX` (1.0), so offline never out-earns playing (seed §6). The clamp replaces Story 6.5's config rule that kept the sum at 1 or less, which cannot hold once the tree raises the rate. The Dimension tab shows the effective rate and says when a level would add nothing.
+- **Auto-buy [ASSUMPTION D43]:** buys items, Grill Master levels and dividend upgrades, one at a time, choosing by the harness bot's payback rule, so the harness models it exactly. It never buys Night Shift, Franchise or permanent-tree levels. It is on when bought, with an on/off switch beside the buy amount (saved), and runs only while the game is running, never in an offline settle (architecture A-1).
+- **QoL:** Auto-buy is the only Phase 2 QoL unlock; the phase map's "QoL unlocks" is met by it, and further unlocks come with the Phase 3 update (Out of Scope) **[ASSUMPTION D43]**.
+
+**Dimension milestones** unlock content on reaching the dimension, without a purchase: dimension 2 unlocks the Order Memory mini-game (Phase 2 shows a placeholder until Phase 3), and dimension 3 unlocks a new customer type (the street performer, Phase 3). Further unlocks are decided in the Phase 3 update. In the Phase 2 build the Dimension tab lists both milestones, and each shows "Coming in a later update" once reached **[ASSUMPTION D46]**. A milestone is an unlock and pays no currency.
 
 *Traceability: seed §3.6, §3.7; phase map Phase 2.*
 
@@ -314,6 +334,7 @@ Two trees with no overlap.
 - Items generate Cash without input. Rival events and customers need the player online and reward but never demand attention.
 - **Offline:** 50% of normal income for up to 8 hours (`OFFLINE_RATE = 0.5`, `OFFLINE_CAP_HOURS = 8`, placeholder). The rival keeps growing on its curve while you are away, at 10% of normal speed for the whole absence (`RIVAL_OFFLINE_RATE = 0.1`), so your share can only fall and no location is won offline. The 8 hour ceiling and the "never out-earn playing" rule cover passive absence income only; the welcome-back x2 claim is a separate, active reward outside them (owner decision 2026-12-23). An open tab, focused or not, is not away and earns at full rate; customers and rival events pause while it is hidden. No customers or rival events offline. If the device clock has gone backwards, offline time counts as zero.
 - On return, a "welcome back" summary offers a one-time x2 on the offline earnings (pays Cash) through an ad or a mini-game (mini-game cooldown applies).
+- **Auto-buy (Phase 2)** is the only purchase automation, bought in the permanent tree; it never runs offline, and the effective offline rate is clamped at `OFFLINE_RATE_MAX` (see Upgrade Trees) **[ASSUMPTION D42, D43]**.
 
 | Offline route | Effect (pays none: rate and cap changes) | Lasts until | Cost currency |
 |---|---|---|---|
@@ -322,32 +343,58 @@ Two trees with no overlap.
 | Before-you-go boost | Next absence only: cap +4 h, rate +25% (placeholder; additive on the rate, scaled by D18; a brief absence below the welcome-back minimum does not use it, and Move on keeps it: both Story 6.4 readings, owner-accepted 2026-12-22; a tab hidden for 120 s or less (`BACKGROUND_MAX_GAP_SECONDS`) is played live, so it neither uses nor clears the boost: owner-accepted 2026-12-23) | Next return | Ad or mini-game (cooldown applies) |
 | Real-money boost | Permanent offline boost; survives dimension resets | Forever | £, mobile only (Phase 4) |
 
-*Traceability: seed §3.3, §6.*
+*Traceability: seed §3.3, §6; phase map Phase 2.*
 
 ### Prestige and Reset Mechanics
 
 | Layer | Trigger | Resets | Keeps | Grants |
 |---|---|---|---|---|
 | Location | Win, then **Move on** (player's choice) | Cash, items, item levels, Grill Master, active milestone effects | Dividends, Shares, Franchise tree, achievements, permanent tree, purchases | The location joins dividend and share income; dominance sets starting dividend % and share-rate bonus |
-| Region (tier-up) | Beat the region's final location | Nothing beyond the location move | Everything | Business tier upgrade; 1 to 2 new item types |
+| Region (tier-up) | Beat the region's final location; the tier-up happens at the Move on that follows (D38) | Nothing beyond the location move | Everything | Business tier upgrade; 1 to 2 new item types (unlocks; no currency) |
 | Dimension | Complete `dimensionUnlockRegion`, then **Ascend** (player's choice) **[ASSUMPTION D4]** | World map, dividends, Shares, Franchise tree, Cash, items | Dimension currency, permanent tree, achievements, real-money purchases | Dimension currency; choice of next twist |
 
 - `dimensionUnlockRegion` is config: 8 in the full game, 3 in the Phase 2 build.
 - **Move on and in-flight state** **[ASSUMPTION D16, owner-accepted]**: Move on clears the active rival event, the active customer, timed boosts and click tokens (the click-rate bucket is emptied, so Move on never grants a free burst; Story 4.2). It keeps counters, achievements, the mini-game cooldown, a waiting before-you-go boost (it lasts to the next return; Story 6.4 reading, owner-accepted 2026-12-22) and an unclaimed welcome-back record (the record is dropped on reload, as saved).
-- **Dimension currency:** `dimCurrency = floor(DIM_SCALE * (sharesEarnedThisDimension / DIM_REFERENCE)^DIM_EXPONENT)` with `DIM_SCALE = 10`, `DIM_REFERENCE = 1000`, `DIM_EXPONENT = 0.5` (placeholder). It is based on progress within the dimension: total Shares earned over the run. **[ASSUMPTION D9]**
+- **Dimension currency:** `dimCurrency = floor(DIM_SCALE * (sharesEarnedThisDimension / DIM_REFERENCE)^DIM_EXPONENT)`, where `sharesEarnedThisDimension` counts Shares from conquered locations only, never from a customer reward (D52), and `DIM_SCALE = 10`, `DIM_REFERENCE = 1000`, `DIM_EXPONENT = 0.5` (placeholder). It is based on progress within the dimension: total Shares earned over the run. **[ASSUMPTION D9]**
 - **Twists:** at each Ascend the player picks the next dimension from 2 to 3 offered twists. Each is a set of multipliers on existing numbers and adds no mechanic, so the harness can model it.
 
 | Twist | Phase | Effect (placeholder) |
 |---|---|---|
-| Vegan Dimension | 2 | Item costs x2, customer frequency x3 |
-| Cut-throat Dimension | 2 | Rival growth rate x1.3, shares per second x1.5 |
+| Vegan Dimension | 2 | Item costs (Grill Master included) x`TWIST_VEGAN_ITEM_COST` (2), customer frequency x`TWIST_VEGAN_CUSTOMER_FREQUENCY` (3, dividing `CUSTOMER_INTERVAL`) |
+| Cut-throat Dimension | 2 | `RIVAL_GROWTH` x`TWIST_CUTTHROAT_RIVAL_GROWTH` (1.3), Shares per second x`TWIST_CUTTHROAT_SHARES` (1.5) |
 | Night Market | 3 | Offline rate x1.5 |
 | Bank Holiday Weekend | 3 | Customer rewards x2 (in each reward's own currency), rival event frequency x2 |
 | Lunar Close (outline) | 3 | Dividends x1.5, Grill Master base cost x3 |
 
 Beyond the hand-made list, combinations of two twists are generated. Challenge runs are deferred to Phase 6.
 
-*Traceability: seed §2, §3.7, §3.8, §12.5, §12.7.*
+#### Region tier-up (Phase 2) **[ASSUMPTION D38]**
+
+- Winning a region's final location works as any win: Move on appears and waits. The exception is the final location of `dimensionUnlockRegion`, which offers Ascend instead (below).
+- Move on from a region's final location is the **tier-up**: the departure is recorded as for any location, the player arrives at the next region's first location, the business tier rises (Cart to Stand at region 2, Stand to Van at region 3) and the new region's items unlock. A tier-up dialog names the new tier and items and the Batterside branch the player now faces (Level Design Framework), carrying the rival chain's story a step on (seed §2.2); it replaces Phase 1's end-of-slice screen, and at region 1 it also says that bulk-buy is unlocked.
+- The tier grants nothing beyond the seed's tier and items: there is no tier income multiplier. The region's power comes from the new items, and Shares from its locations grow by `SHARES_TIER_GROWTH`. The rival steps already make 2.1 about as hard as 1.4 (`RIVAL_REGION_STEP` 14 against `RIVAL_LOCATION_STEP`^3, about 14.7).
+- Unlocked items follow the furthest region reached in the current dimension: after an Ascend only the Cart's items are available until region 2 is reached again.
+- **Phase 1 saves:** a save that ended the slice at 1.4 loads with Move on available. That departure re-scores 1.4's record (peak share and time held since the win, as any departure) instead of adding a second record, so a player who kept playing keeps the time held. The story that builds this states the `SCHEMA_VERSION` decision.
+
+#### Ascend (Phase 2) **[ASSUMPTION D4, D40]**
+
+- Winning the final location of `dimensionUnlockRegion` records it as conquered at the win (it pays Shares; as the current location it pays itself no dividend, OD2), opens a dimension-complete dialog, and unlocks **Ascend** on the dialog and the Dimension tab. Move on is unavailable there. The player may keep playing with every system running.
+- The dimension-complete dialog frames Ascend as the seed's premise: the business sells up and moves to a new dimension with a large bonus. The button stays **Ascend** (D4).
+- The payout is live: Ascend shows the Dimension currency it would pay now, and Shares earned while staying raise it.
+- Pressing Ascend opens a confirmation listing what resets, what is kept and the payout, and warning that an unclaimed welcome-back x2 will be lost (WCAG 3.3.4). Confirming opens the twist choice, and **picking a twist performs the Ascend**. Cancelling at either step changes nothing.
+- Ascend is unavailable while a reward-route mini-game session is open; it ends an open Arcade game, which pays nothing (D52). The game saves before it (architecture 9.3).
+- **Ascend resets** what the table lists, and also Night Shift levels, the conquered list, dividend levels, Shares earned this dimension and the twist. It clears what Move on clears (the active event, customer, timed boosts, click tokens) and keeps the mini-game cooldown and a waiting before-you-go boost (D16). Unlike Move on, it clears an unclaimed welcome-back record, whose x2 would pay the old dimension's Cash into the new one (D52). Settings and the Auto-buy switch are kept.
+- **Achievement progress is lifetime:** counters and family counts (locations conquered, customers served, events countered and the rest) never fall at an Ascend, although the lists they were read from are cleared.
+- The dimension number starts at 1 and rises by one at each Ascend. The Dimension tab appears at the first Ascend unlock and stays.
+- **No dimension scaling of the rival in Phase 2 [ASSUMPTION D41]:** dimension 2 has the same rival curves, so the permanent tree is the "large bonus" the seed promises. Phase 3's balance pass over at least three dimensions decides whether a `RIVAL_DIMENSION_STEP` is needed.
+
+#### Twist choice (Phase 2) **[ASSUMPTION D44]**
+
+- Dimension 1 has no twist. At each Ascend the player must pick one of the offered twists; the Phase 2 build offers both hand-made twists, and the seed has no "no twist" option. A twist lasts one dimension, is shown on the Dimension tab, and is saved.
+- Each twist card opens with a one-line premise and then states its multipliers in plain words with the numbers (for example "The whole country has gone vegan. Items cost x2; customers come 3x as often"). Twists are where the tone's absurdity starts to climb (seed §1).
+- Vegan's cost multiplier covers items and Grill Master, not dividend upgrades or Night Shift, which are priced in seconds of income. Its customer frequency divides `CUSTOMER_INTERVAL` and does not change rival spies.
+
+*Traceability: seed §2, §2.1, §3.7, §3.8, §12.5, §12.7; phase map Phase 2 (tier-up, dimension prestige, twists).*
 
 ### Number Balancing
 
@@ -359,28 +406,38 @@ Beyond the hand-made list, combinations of two twists are generated. Challenge r
 - **Balance targets (placeholder; finalised at test-design with the owner):**
   - first location win 5 to 15 min (active profile);
   - first region complete 1 to 3 h;
-  - first dimension (Phase 2 config) 1 to 2 days of mixed play;
+  - first dimension (Phase 2 config) 1 to 2 days of mixed play, measured as wall-clock time on the `mixed` profile from a new game to the Ascend unlock (86,400 to 172,800 s) **[ASSUMPTION D50]**;
   - no stage takes more than about 3x the previous comparable stage;
   - dividends 10 to 40% of total income in mid-game;
   - level-1000 milestones reachable on at least the cheapest items late in a long run;
   - the non-paying, ad-free profile meets every target.
 - **Time gates:** the win threshold, the manual **Move on**, and the offline cap. **Wall breaking:** the shares-funded Franchise tree and the permanent tree.
 
-*Traceability: seed §3.2, §9, §11.*
+*Traceability: seed §3.2, §9, §11; phase map Phase 2.*
 
 ### Balance harness
 
 A headless CLI runs the real game core with a bot player and reports pacing. It runs after every balance change and for playtest comparison.
 
 - **Bot policy:** buy the purchase with the best payback time; move on at the win threshold, with a configurable delay to test the dominance reward; configurable click rate.
-- **Profiles:** idle (0 clicks/s), active (5 to 10 clicks/s), non-paying baseline, payer (Phase 4).
+- **Profiles:** idle (0 clicks/s), active (5 to 10 clicks/s), non-paying baseline, payer (Phase 4). The offline and held profiles are defined in `test-design-qa.md`: `activeHeld` (`active` with a delayed Move on), `mixed` (8 clicks/s, 20 min sessions with 8 h away, repeated) and `longAbsence` (one 72 h absence at the first win).
+- **Clocks:** wall clock is simulated time including absences; game clock is time played. In the Phase 2 config a run lasts to the Ascend unlock, or through dimension 2's region 1 for the dimension-2 targets **[ASSUMPTION D50]**.
 - **Report:** time to first purchase, each location win, each region and the first dimension; income share from dividends; currency totals over time.
 - **Stall detection:** a stage fails if it takes more than 3x the previous comparable stage (comparable: location to location, region to region).
 - **Dividend band:** dividends are 10 to 40% of total income at mid-game, where mid-game is every location of a region except its first and last (locations 2 and 3 of region 1's four) **[ASSUMPTION D21]**. With `DIVIDEND_CAP` 0.15, one conquered location can give at most a 13% share, so the band depends on dividend upgrades. If the harness shows it failing, the owner retunes `DIVIDEND_CAP` or `DIVIDEND_STEP`.
 - Pass and fail targets are the Balance targets above, finalised at test-design with the owner. A pass that needs the 10% tolerance is flagged and needs an owner decision (D35, `test-design-qa.md`): the report shows it as `pass (tolerance)` (built by the post-Epic-9 balance fix), and `src/sim/region-1-idle.test.ts`, `region-1-active.test.ts` and `region-1-baseline.test.ts` hold `idle`, `active` and `baseline` to their nominal bounds on seeds 1 to 20. `mixed` and `longAbsence` have regression bands on region-1 game-clock time and end income per second (the seeds 1 to 5 range widened by 25%, owner placeholders; they catch movement and are not design targets), and `npm run sim:nightly` exits 1 outside them. **Phase 1 exit (Story 10.9, 2026-12-27):** on seeds 1 to 5 `idle`, `active` and `baseline` pass every target on nominal bounds, the dividend share measures 0.117 to 0.121, inside the band, `move-on-delay` passes and `src/sim/phase-1-exit.test.ts` holds the exit rules; the numbers are in `_bmad-output/implementation-artifacts/phase-1-exit-report.md`.
+- **Phase 2 targets [ASSUMPTION D50] (placeholders; finalised at test-design with the owner, with `dimensionUnlockRegion` = 3):**
+  - first dimension on `mixed`: 86,400 to 172,800 s of wall clock to the Ascend unlock, checked in the nightly run and at the Phase 2 exit (test design decides whether it joins the per-PR profiles). This is a design target, unlike `mixed`'s region-1 regression bands;
+  - regions 2 and 3: no location or region breaks the stall rule (`STALL_RATIO` against the previous comparable stage), for `idle`, `active` and `baseline`;
+  - every location of regions 2 and 3 is won by `idle` within `LOCATION_MAX_SECONDS`;
+  - the dividend band (10 to 40%) holds in the middle locations of regions 2 and 3;
+  - dimension 2's region 1 takes at most `DIM2_REGION1_RATIO` (0.5) of dimension 1's region-1 time for `active`, with an Ascend delay of 0 and measured for each twist, so the permanent tree is felt. [NOTE FOR DESIGNER] At the D42 prices a first Ascend of about 50 Dimension currency buys about x1.5 income, which is unlikely to halve region 1; P2-E3 tunes the tree's own constants (`PT_PRICE_*`, `PT_BRAND_MULTIPLIER`) to this target with numbers over seeds 1 to 20, and the rival knobs stay the owner's (D34);
+  - each twist passes the stall rule through dimension 2's region 1;
+  - Phase 1's region-1 targets still pass with the investor and rival spy in play (D34).
+- **Phase 2 bot policy [ASSUMPTION D50]:** the bot Ascends at the unlock plus a configurable delay, buys permanent-tree levels by a configurable priority list (default: Auto-buy, then the cheapest Brand Recognition level, then Sleeping Partner and Long Weekend), takes a configurable twist, and plays reward-route mini-games at its configured band whichever game is offered, since a reward depends only on the band. With Auto-buy bought, the bot's own purchases continue unchanged, since Auto-buy follows the same rule.
 - **Balance ownership [D34, owner decision 2026-12-26]:** a story that adds or enlarges income pays for it from its own constants first: the feature's reward sizes, durations, rates or cooldown. The rival and event knobs (`RIVAL_REGION_BASE`, `RIVAL_REGION_STEP`, `RIVAL_LOCATION_STEP`, `RIVAL_LIMIT_RATIO`, `RIVAL_GROWTH`, `EVENT_INTERVAL`, the event multipliers, durations and `counterFactor`s) and the economy-wide curve (`ITEM_COST_GROWTH`, milestone multipliers) change only by owner decision, proposed with before and after numbers over seeds 1 to 20. If the feature cannot fit at a size its GDD section still recognises, the story stops and asks the owner.
 
-*Traceability: seed §11.*
+*Traceability: seed §11; phase map Phase 2 (harness targets including the first dimension).*
 
 ### Balance constants
 
@@ -422,12 +479,33 @@ All values are placeholders and live in the balance config. Constants defined in
 | `RELAXED_TIME_SCALE` | 2 | Multiplier on customer stay and mini-game time under Relaxed timing (D19) |
 | `BEFORE_YOU_GO_CAP_HOURS` / `BEFORE_YOU_GO_RATE` | 4 / 0.25 | The before-you-go boost: cap and rate increase, before band scaling |
 | `NIGHT_SHIFT_MAX_LEVEL` / `NIGHT_SHIFT_BASE_HOURS` / `NIGHT_SHIFT_GROWTH` | 5 / 2 / 2.5 | Night Shift level `k` costs `NIGHT_SHIFT_BASE_HOURS * 3600 * NIGHT_SHIFT_GROWTH^k * incomePerSecond` Cash (D19). As built (Story 6.5, owner-accepted 2026-12-22): `k` is the number of levels already bought, so the first costs `NIGHT_SHIFT_BASE_HOURS` hours, and `incomePerSecond` is income before rival events |
-| `NIGHT_SHIFT_RATE_STEP` / `NIGHT_SHIFT_CAP_STEP_HOURS` | 0.05 / 1 | Offline rate and cap gained per Night Shift level (D19). The config must keep `OFFLINE_RATE` plus the best before-you-go rate raise plus `NIGHT_SHIFT_MAX_LEVEL * NIGHT_SHIFT_RATE_STEP` at 1 or less (shipped 0.95; Story 6.5, owner-accepted 2026-12-22 as a schema rule) |
+| `NIGHT_SHIFT_RATE_STEP` / `NIGHT_SHIFT_CAP_STEP_HOURS` | 0.05 / 1 | Offline rate and cap gained per Night Shift level (D19). The config must keep `OFFLINE_RATE` plus the best before-you-go rate raise plus `NIGHT_SHIFT_MAX_LEVEL * NIGHT_SHIFT_RATE_STEP` at 1 or less (shipped 0.95; Story 6.5, owner-accepted 2026-12-22 as a schema rule; replaced in Phase 2 by the `OFFLINE_RATE_MAX` clamp, D42) |
 | `SC_SPAWN_INTERVAL` / `SC_BURNT_SHARE` / `SC_POINTS` / `SC_BURNT_PENALTY` | 0.8 s / 0.2 / 1 / 2 | Sausage Catch parameters (D19) |
-| `INCOME_CURVE_HORIZON_S` / `INCOME_CURVE_FIRST_PURCHASE_S` | 3600 / 60 | Harness income-curve check (D22). A harness run lasts until the slice ends (region 1 complete) and at least this long, within `--max-sim-days` |
+| `INCOME_CURVE_HORIZON_S` / `INCOME_CURVE_FIRST_PURCHASE_S` | 3600 / 60 | Harness income-curve check (D22). A harness run lasts until the slice ends (region 1 complete) and at least this long, within `--max-sim-days`; Phase 2 runs end as Clocks says (D50) |
 | `HARNESS_MAX_JUMP` | 5 s | Longest bot jump while customers or rival events are possible (Story 3.1) |
 | `STALL_RATIO` | 3 | A stage may take at most this many times the previous comparable stage (Story 3.2) |
 | `MILESTONE_LOOKAHEAD` | 10 levels | How near the next milestone must be for the bot to count it in a purchase's payback (Story 3.1, placeholder) |
+| `SIG_ONION_SMALL` | 1.30 | Onion Fryer signature: replaces `MILESTONE_SMALL` for every item (Phase 2, D39) |
+| `SIG_LOYALTY_DIVIDEND` | 1.25 | Loyalty Card Scheme signature: multiplier on the total dividend line (Phase 2, D39) |
+| `SIG_DECKCHAIR_OFFLINE` | 0.10 | Deckchair Delivery signature: offline rate added for an absence that starts with the item at 1000 (Phase 2, D39) |
+| `SIG_PIER_SHARES` | 1.5 | Pier Pavilion Hatch signature: multiplier on all Shares income while the item is at 1000 at the current location (Phase 2, D39) |
+| `dimensionUnlockRegion` | 3 | Region whose final location unlocks Ascend (seed §12.7; Phase 2 config) |
+| `PT_BRAND_MULTIPLIER` / `PT_SLEEPING_RATE_STEP` / `PT_LONG_WEEKEND_HOURS` | 1.5 / 0.05 / 1 h | Permanent tree effects per level: global income multiplier (multiplied), offline rate, offline cap (Phase 2, D42) |
+| `PT_MAX_LEVEL` | Brand Recognition 25, Sleeping Partner 10, Long Weekend 16, Auto-buy 1 | Permanent tree levels (Phase 2, D42) |
+| `PT_PRICE_BASE` / `PT_PRICE_GROWTH` | Brand Recognition 10 / 2, Sleeping Partner 5 / 1.8, Long Weekend 5 / 1.8, Auto-buy 25 / 1 | Permanent tree price `PT_PRICE_BASE * PT_PRICE_GROWTH^level` in Dimension currency (Phase 2, D42) |
+| `OFFLINE_RATE_MAX` | 1.0 | Ceiling on the effective offline rate; replaces Story 6.5's sum rule (Phase 2, D42) |
+| `TWIST_VEGAN_ITEM_COST` / `TWIST_VEGAN_CUSTOMER_FREQUENCY` | 2 / 3 | Vegan Dimension twist (Phase 2, D44) |
+| `TWIST_CUTTHROAT_RIVAL_GROWTH` / `TWIST_CUTTHROAT_SHARES` | 1.3 / 1.5 | Cut-throat Dimension twist (Phase 2, D44) |
+| `CT_SWEEP_SECONDS` / `CT_ATTEMPTS` / `CT_ATTEMPT_SECONDS` / `CT_GAP_SECONDS` / `CT_ZONE_WIDTH` | 1.2 s / 5 / 5 s / 0.5 s / 0.12 | Condiment Timing parameters (Phase 2, D45) |
+| `CT_ZONE_CENTRE_RANGE` / `CT_POINTS` / `CT_BAND_MIN_SCORES` | [0.2, 0.8] / 3, 2, 1 / 0, 5, 9, 13 | Condiment Timing sweet-spot centre range, points by distance, band minimum scores (Phase 2, D45) |
+| `CUSTOMER_WEIGHT_INVESTOR` | 25 | Investor's relative chance against the Phase 1 weights, only while the Shares rate is above 0 (Phase 2, D47) |
+| `CUSTOMER_INVESTOR_FREE_SECONDS` / `CUSTOMER_INVESTOR_BIG_SECONDS` | 120 s / 600 s | Investor: free Cash of current income; bigger Shares of the current Shares rate (Phase 2, D47) |
+| `RIVAL_SPY_CHANCE` | 0.3 | Chance a rival spy appears when a rival event starts with no customer present (Phase 2, D48) |
+| `CUSTOMER_SPY_FREE_SECONDS` / `CUSTOMER_SPY_BIG_SECONDS` | 30 s / 120 s | Rival spy: free Cash; bigger ends the event plus Cash (Phase 2, D48) |
+| `DIM2_REGION1_RATIO` | 0.5 | Harness target: dimension 2's region 1 time over dimension 1's for `active`, Ascend delay 0, each twist (Phase 2, D50) |
+| `FAMILY_DIM_BASE` / `FAMILY_DIM_STEP` | 2 / 2 | Dimensions-completed family thresholds: 2, 4, 8 and so on (the first Ascend has its own achievement; Phase 2, D52) |
+
+*Traceability: seed §3, §6, §11, §12.5; phase map Phase 2.*
 
 ### Meta-Progression
 
@@ -455,15 +533,17 @@ All values are placeholders and live in the balance config. Constants defined in
 | Sell Up and Ship Out | First Ascend | | +1% income |
 | Spy Who Loved Me | Serve 10 rival spies | | +1% income |
 | Fry Day Feeling | Counter a Fish Friday rush within 5 s | | +1% income |
-| Perfect Condiment | Score the top band in Condiment Timing | | +1% income |
+| Perfect Condiment | Score the top band in Condiment Timing in a reward session (Arcade sessions do not count) **[ASSUMPTION D46]** | | +1% income |
 
-*Generated families (run forever):* threshold `n` is `FAMILY_BASE * FAMILY_STEP^n`, with each family choosing its own constants and +1% per achievement. Families: total Cash earned, highest income per second, total clicks, locations conquered, rival events countered, customers served, total Shares earned, and (from Phase 2) dimensions completed. `FAMILY_BASE = 1e6`, `FAMILY_STEP = 1000` for the Cash family; other families set their own values in config (placeholder).
+*Generated families (run forever):* threshold `n` is `FAMILY_BASE * FAMILY_STEP^n`, with each family choosing its own constants and +1% per achievement. Families: total Cash earned, highest income per second, total clicks, locations conquered, rival events countered, customers served, total Shares earned, and (from Phase 2) dimensions completed, whose thresholds are `FAMILY_DIM_BASE * FAMILY_DIM_STEP^n` (2, 4, 8 and so on, D52). `FAMILY_BASE = 1e6`, `FAMILY_STEP = 1000` for the Cash family; other families set their own values in config (placeholder).
 
 *Hidden jokes (Phase 1):* Cod Almighty (win a location without ever clicking), Mushy Pea Soup (let a mushy peas promotion run its full length), Wrong Sauce (reach level 100 on Grill Master before buying a Condiment Station). Pays +1% income each.
 
+Achievement progress is lifetime: counters and family counts never fall at an Ascend, although the lists they were read from (conquered locations, dividends) are cleared **[ASSUMPTION D40]**. Arcade sessions count towards no achievement or counter **[ASSUMPTION D46]**. A rival event ended by a rival spy's bigger reward is not a counter **[ASSUMPTION D48]**.
+
 Dimension 3 and later: unlock-based achievements are added in the Phase 3 update.
 
-*Traceability: seed §5, §12.6; phase map Phase 1.*
+*Traceability: seed §5, §12.6; phase map Phases 1 and 2.*
 
 ---
 
@@ -486,12 +566,12 @@ There is no failure. Difficulty appears as pacing: time to win each location, re
 | Currency | Source | Spent on | Horizon | Reset by |
 |---|---|---|---|---|
 | **Cash** (including dividends) | Items, clicks, conquered-location dividends, customer lumps | Items, Grill Master, dividend upgrades, Night Shift | Short | Location move (dividend % survives until dimension) |
-| **Shares** | Each conquered location, fixed per second by region tier plus dominance | Franchise tree | Medium (one dimension) | Dimension |
+| **Shares** | Each conquered location, fixed per second by region tier plus dominance; an investor's bigger reward (Phase 2; not counted towards Dimension currency, D52) | Franchise tree | Medium (one dimension) | Dimension |
 | **Dimension currency** | Dimension prestige | Permanent tree | Long | Never |
 
 No fourth currency exists without a design decision. Temporary multipliers and cap lifts pay none of the three.
 
-*Traceability: seed §3.1.*
+*Traceability: seed §3.1, §4; phase map Phase 2.*
 
 ---
 
@@ -572,13 +652,15 @@ Base cost in Cash, base output in Cash per second per level (placeholder). Each 
 | 2 | Condiment Station | 1 | 120 | 1.5 | Customer interval x0.5 (customers appear twice as often) | Cash |
 | 3 | Second Griddle | 1 | 1,400 | 12 | `CLICK_INCOME_SHARE` x2 | Cash |
 | 4 | Tea Urn | 1 | 16,000 | 95 | Rival event duration and impact x0.5 | Cash |
-| 5 | Onion Fryer | 2 | 190,000 | 750 | `MILESTONE_SMALL` x1.25 becomes x1.30 for all items | Cash |
-| 6 | Loyalty Card Scheme | 2 | 2.3 million | 6,000 | Total dividend income x1.25 | Cash |
-| 7 | Deckchair Delivery | 3 | 28 million | 48,000 | `OFFLINE_RATE` +0.10 while this item is at 1000 | Cash |
-| 8 | Pier Pavilion Hatch | 3 | 340 million | 380,000 | Shares per second x1.5 at this location | Cash |
+| 5 | Onion Fryer | 2 | 190,000 | 750 | `MILESTONE_SMALL` x1.25 becomes `SIG_ONION_SMALL` (x1.30) for every item's Small milestones while this item is at 1000 **[ASSUMPTION D39]** | Cash |
+| 6 | Loyalty Card Scheme | 2 | 2.3 million | 6,000 | Total dividend income x`SIG_LOYALTY_DIVIDEND` (1.25), applied to the summed dividend line so percentages stay additive **[ASSUMPTION D39]** | Cash |
+| 7 | Deckchair Delivery | 3 | 28 million | 48,000 | Offline rate +`SIG_DECKCHAIR_OFFLINE` (0.10) for an absence that starts while this item is at 1000, inside `OFFLINE_RATE_MAX` **[ASSUMPTION D39]** | Cash |
+| 8 | Pier Pavilion Hatch | 3 | 340 million | 380,000 | All Shares income x`SIG_PIER_SHARES` (1.5) while this item is at 1000 at the current location; like every milestone effect it ends at Move on (seed §2) **[ASSUMPTION D39]** | Cash (the effect raises Shares) |
 | - | Grill Master (click) | 1 | 15 | click value | Counter strength x`SIG_GM_COUNTER` (owner decision 2026-12-12; was "every click counters active rival events") | Cash |
 
 Item cost steps (about x12) and output steps (about x8) are the starting shape for the harness. They are not commitments.
+
+Region 2 and 3 items unlock at that region's tier-up and stay unlocked for the rest of the dimension; after an Ascend only region 1's items are available until region 2 is reached again **[ASSUMPTION D38]**. Region 3 has 9 rows (8 items and Grill Master), so the digit keys 1 to 9 reach every row (Controls and Input).
 
 *Outline, regions 4 to 8:*
 
@@ -592,7 +674,7 @@ Item cost steps (about x12) and output steps (about x8) are the starting shape f
 
 That gives 15 items plus Grill Master by Franchise tier, inside the seed's "about 12 to 16" range. Costs, outputs and signature effects are set in the Phase 3 update.
 
-*Traceability: seed §3.2, §3.4, §12.2, §12.3; phase map.*
+*Traceability: seed §3.2, §3.4, §12.2, §12.3; phase map Phase 2 (regions 2 and 3).*
 
 ---
 
@@ -607,11 +689,13 @@ Interface first, with placeholder art (cards, icons, CSS animation). Art directi
 - one customer sprite per type (5 defined)
 - map tiles
 
-**Layout:** portrait-phone first, scaling up to desktop. The main screen has your stand facing the rival chippy, the market-share bar across the top, and the item list below. **Tabs:** Map, Upgrades, Shares, Dimension, Achievements, Arcade, Settings. Phase 1 shows only the tabs it needs. **Settings:** number format; buy amount x1/x10/x100/max (once unlocked); reduced motion; sound on/off; Timing (Standard, Relaxed, Customers wait, D36); keyboard shortcuts on or off (D20).
+**Layout:** portrait-phone first, scaling up to desktop. The main screen has your stand facing the rival chippy, the market-share bar across the top, and the item list below. **Tabs:** Map, Upgrades, Shares, Dimension, Achievements, Arcade, Settings. Phase 1 shows only the tabs it needs. Phase 2 adds the Arcade tab from the start and the Dimension tab from the first Ascend unlock **[ASSUMPTION D40, D46]**. The Dimension tab holds Ascend and its live payout, the dimension number and current twist, the permanent tree with the effective offline rate, and the dimension milestones. **Settings:** number format; buy amount x1/x10/x100/max (once unlocked); reduced motion; sound on/off; Timing (Standard, Relaxed, Customers wait, D36); keyboard shortcuts on or off (D20). The Auto-buy on/off switch sits beside the buy amount once Auto-buy is bought **[ASSUMPTION D43]**.
+
+**Fixed art slots used in Phase 2:** the Stand and Van tier sprites, the rival shop sprites for regions 2 and 3, and the investor and rival spy customer sprites.
 
 **Tone:** British and grounded with light puns. Absurdity is reserved for generated regions and twists, so it escalates rather than starting at maximum.
 
-*Traceability: seed §1 tone, §9.*
+*Traceability: seed §1 tone, §9; phase map Phase 2.*
 
 ### Audio and Music
 
@@ -639,12 +723,13 @@ None in Phase 1. Event hooks only (click, buy, milestone, win, customer, event s
 - **Adapters:** interfaces for storage, clock, RNG, ad provider and entitlements. The web build has no ad provider and owns no entitlements.
 - **Dev tooling:** a debug panel (time skip, grant currency, set levels) excluded from release builds by a build flag; a "Copy diagnostics" button (game version plus save data).
 - **Hosting:** static build on a host of the owner's choice, no backend, no telemetry. **Mobile readiness:** avoid APIs that break inside a Capacitor WebView.
+- **Hosted test build (Phase 2) [ASSUMPTION D49]:** the existing release deploy, merged to `main` and approved by the owner, serves the Phase 2 config: a release build with no debug panel, and the game version shown in Settings and in Copy diagnostics. A friend's save loads in every later build through migrations, and an older build refuses a newer save rather than downgrading it (architecture 9.3). Feedback is the Copy diagnostics text plus four questions (how far you got and how long it took, the slowest stretch, what was unclear, whether you would keep playing), sent by friends through a channel the owner chooses. The game sends nothing.
 - **Testing:** Vitest for core, Playwright for end-to-end, and the balance harness as a CLI in CI.
 - **Monetisation (Phase 4):** rewarded ads only, behind one interface; real money mobile only, with the app store as the source of truth. Local saves are never the source of truth for paid unlocks. The app store holds the purchase record and handles restore, so no backend is needed. Phase 4 work: ad provider, UK GDPR consent for personalised ads, privacy policy, a check of current store billing rules, and tuning the mini-game cooldown against ad income.
 - **Engine-specific sections:** N/A (no engine).
 - The stack, core, saves and adapter bullets above are fixed constraints carried from seed §10 for the architecture. This GDD does not design them further. Code comments follow `AGENTS.md`.
 
-*Traceability: seed §8, §10.*
+*Traceability: seed §8, §10; phase map Phase 2 (hosted build).*
 
 ### Asset Requirements
 
@@ -657,10 +742,14 @@ Placeholder art and no audio in Phases 1 to 4; the fixed slots are listed under 
 - **Accessibility:** the browser build follows `docs/standards/accessibility-web.md` (WCAG 2.2 A and AA, plus the adopted-by-default criteria). The seed commits to keyboard play and "colour is never the only signal" (the share bar needs a numeric label or pattern). Reduced motion is a setting.
   - **Timing gap:** customers stay about 15 s and mini-games run 30 s or less, which brings WCAG 2.2.1 Timing Adjustable and the adopted 2.2.6 into play. The **Timing** setting has three levels: Standard, Relaxed (customer stay and mini-game time x `RELAXED_TIME_SCALE`) and Customers wait (a customer stays until served or dismissed; mini-games as Relaxed). Customers wait turns the customer's limit off, which meets 2.2.1; a mini-game's own clock is essential to the game (2.2.1 essential exception), and the free reward never needs it. **[ASSUMPTION D12; D36]**
   - **Non-visual play:** Sausage Catch is a visual game. It announces catches, burnt catches and misses, but a player who cannot see the screen cannot aim; this is recorded as a 1.1.1 exception, because the mini-game is optional and the free reward is always offered. Whether a keyboard-only player can reach the top band is judged in the Phase 1 playtest. **[D37]**
+  - **Condiment Timing (Phase 2) [ASSUMPTION D45]:** played with one key or one tap, so keyboard play is complete. Each attempt's points and the final band are announced; the marker's position is visual only, so non-visual play is a recorded 1.1.1 exception on the same grounds as Sausage Catch. Relaxed timing slows the sweep. Reduced motion keeps the marker moving (it is the game) but drops decorative animation.
+  - **Ascend (Phase 2) [ASSUMPTION D40]:** Ascend erases a dimension's progress, so it needs a confirmation that lists what resets, what is kept and the payout, and can be cancelled (WCAG 3.3.4). The twist choice is a modal dialog with focus moved into it and returned on cancel; each twist's effect is stated in text with its numbers, not by colour or icon alone.
+  - **Tier-up and dimension-complete dialogs (Phase 2):** announced through the live region and reachable by keyboard, like Phase 1's end-of-slice screen.
 - **Security:** OWASP ASVS 5.0.0 Level 2 per `docs/standards/security.md`. With no backend or accounts, most chapters are `n/a`, and the architecture records each with a reason. The chapters that apply: input validation (save import is untrusted input), secrets handling, and in Phase 4 ads, consent and purchases.
+  - **Phase 2:** save import validates every new field against its rules (the dimension number, a known twist id, permanent-tree levels within their maximums, Dimension currency finite and not negative, the Auto-buy switch); a field that fails rejects the import as a whole. The hosted build ships no debug panel and no secrets.
 - The seed's Phase 4 rule is that paid unlocks come only from the store entitlement.
 
-*Traceability: seed §8, §9, §10; `docs/standards/`.*
+*Traceability: seed §8, §9, §10; `docs/standards/`; phase map Phase 2.*
 
 ---
 
@@ -671,13 +760,15 @@ One BMAD epic set per phase. Phase 1 detail is in `_bmad-output/planning-artifac
 | Phase | Epic set | Playtest |
 |---|---|---|
 | 1 | Core-loop slice: 10 epics (engine, items, harness, rival, prestige, offline, saves, achievements, customers and mini-game, UI) | Internal and harness |
-| 2 | Through the first dimension (proposed 6 epics, D13) | Friends, hosted build |
+| 2 | Through the first dimension: P2-E1 Regions 2 and 3; P2-E2 Dimension prestige (Ascend, `dimensionUnlockRegion` = 3); P2-E3 Permanent tree and Auto-buy; P2-E4 Twists and the choice screen; P2-E5 Condiment Timing, Arcade tab, investor and rival spy; P2-E6 Hosted build and playtest (proposed, D13). Each epic extends the harness for what it adds, and P2-E6 runs the Phase 2 exit **[ASSUMPTION D50]** | Friends, hosted build |
 | 3 | Full hand-made game and endless content | Friends |
 | 4 | Mobile, ads, real money | Closed mobile test |
 | 5 | Art and audio direction | None |
 | 6 | Challenge runs | None |
 
-*Traceability: phase map.*
+**Before Phase 2 stories [ASSUMPTION D51]:** the owner's share-tail decision (the last stretch of market share before a win felt slow in the owner's Phase 1 playthrough; deferred work proposes a lower `WIN_THRESHOLD` with a matching `RIVAL_REGION_BASE`, and a win marker on the bar) goes through `bmad-correct-course` first, because regions 2 and 3 are tuned on the rival constants it would change. Phase 2 balance work also revisits Fish Friday's missing effect (its rival boost moves region 1 time by nothing measurable, Rival events), Night Shift reachability, the nightly band design (deferred work owned by `phase 2`) and whether Cut-throat's rival growth is felt at all, since it speeds the rival towards the same ceiling (owner's knob, D34).
+
+*Traceability: seed header; phase map (Phase 2 in detail).*
 
 ---
 
@@ -700,9 +791,10 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 |---|---|---|
 | First location won (active profile) | 5 to 15 min | Harness; confirmed in the Phase 1 internal playthrough |
 | First region complete | 1 to 3 h | Harness; Phase 1 playthrough |
-| First dimension (Phase 2 config) | 1 to 2 days of mixed play | Harness; friends' playtest notes |
-| Friends reaching the end of the Phase 2 build | At least 3 of the friends the owner invites (the owner sets the invite count) **[ASSUMPTION D10]** | Owner's playtest notes and diagnostics copies |
+| First dimension (Phase 2 config) | 1 to 2 days of mixed play: 86,400 to 172,800 s of wall clock from a new game to the Ascend unlock **[ASSUMPTION D50]** | Harness `mixed` profile (nightly run and Phase 2 exit); friends' playtest notes |
+| Friends reaching the Ascend unlock (the end of the first dimension) in the Phase 2 build | At least 3 of the friends the owner invites (the owner sets the invite count) **[ASSUMPTION D10]** | Owner's playtest notes and diagnostics copies |
 | Phase 1 exit | All unit and end-to-end tests pass, and the owner completes a full internal playthrough of region 1 | CI; the owner's playthrough |
+| Phase 2 exit | The harness passes the Phase 2 targets including the first dimension; the hosted build is live; the friends' playtest has run, with feedback returned as Copy diagnostics plus the four questions **[ASSUMPTION D49, D50]** | CI; the deploy run; the owner's playtest notes |
 
 *Traceability: seed §11. The PRD (`prd.md`) takes four of these as its headline metrics to satisfy `docs/standards/planning.md`; the rest stay here as supporting measures.*
 
@@ -713,9 +805,10 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 - **Never (all phases):** backend, accounts, cloud saves, multiplayer, leaderboards, telemetry.
 - **Deferred:** mobile, ads and real money (Phase 4); art and audio (Phase 5); challenge runs (Phase 6).
 - **Not in Phase 1:** regions 2 and later, dimension prestige, permanent tree, twists, Condiment Timing, the Arcade tab, investor and rival spy customers.
+- **Not in Phase 2:** regions 4 and later, generated regions, Order Memory and the street performer (placeholders only), Phase 3 twists and generated twist combinations, rival scaling by dimension (D41), a "no twist" option, Auto-buy offline or for Night Shift, Franchise and permanent-tree levels, permanent-tree QoL unlocks other than Auto-buy (D43).
 - **Not in the web build:** ads and real-money purchases.
 
-*Traceability: seed §13; phase map.*
+*Traceability: seed §13; phase map Phases 1 and 2.*
 
 ---
 
@@ -757,6 +850,21 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D35 | A harness pass that needs the 10% tolerance is reported as `pass (tolerance)` and needs an owner decision; a balance change is not done while a per-PR profile relies on it (owner, 2026-12-26) | Balance harness; `test-design-qa.md` |
 | D36 | WCAG 2.2.1: the Timing setting gains a Customers wait level (a customer stays until served or dismissed); mini-games keep x2 under the essential exception; `sc:settings` version bumps, `SCHEMA_VERSION` stays 4 (owner, 2026-12-26) | Accessibility; Settings; Story 10.6 |
 | D37 | Sausage Catch non-visual play: announced catches and misses plus a recorded 1.1.1 exception; the keyboard-only top band is judged in the Phase 1 playtest, controls unchanged (owner, 2026-12-26) | Accessibility; Mini-games; Stories 10.6, 10.9 |
+| D38 | Region tier-up flow; Phase 1 end-of-slice saves get Move on and re-score 1.4's record; no tier income multiplier; item unlocks follow the furthest region reached in the dimension **[ASSUMPTION, accepted by standing instruction 2026-12-30]** | Prestige and Reset Mechanics; Win/Loss Conditions; Rival events; Items (generators); Items by region |
+| D39 | Signature constants and readings for items 5 to 8 **[ASSUMPTION, as D38]** | Items by region; Balance constants |
+| D40 | Ascend flow: confirmation, twist pick commits, live payout, refused during a mini-game, Move on's clear and keep rules, lifetime counters, Dimension tab at first unlock **[ASSUMPTION, as D38]** | Prestige and Reset Mechanics; Win/Loss Conditions; Meta-Progression; Art Style; Accessibility |
+| D41 | No rival scaling by dimension in Phase 2 **[ASSUMPTION, as D38]** | Prestige and Reset Mechanics |
+| D42 | Permanent-tree levels and prices; `OFFLINE_RATE_MAX` 1.0 replaces Story 6.5's sum rule **[ASSUMPTION, as D38]** | Upgrade Trees; Balance constants |
+| D43 | Auto-buy scope, switch and online-only rule; Auto-buy is Phase 2's only QoL unlock **[ASSUMPTION, as D38]** | Upgrade Trees; Automation Systems; Art Style; Out of Scope |
+| D44 | Twist rules and constants **[ASSUMPTION, as D38]** | Prestige and Reset Mechanics; Balance constants |
+| D45 | Condiment Timing parameters and its 1.1.1 exception **[ASSUMPTION, as D38]** | Mini-games; Accessibility |
+| D46 | Game choice on reward routes; Arcade pays and counts nothing; Order Memory and dimension-3 placeholders **[ASSUMPTION, as D38]** | Mini-games; Meta-Progression; Upgrade Trees; Art Style |
+| D47 | Investor appearance rule, weight and rewards **[ASSUMPTION, as D38]** | Customers; Balance constants |
+| D48 | Rival spy trigger, stay and rewards; ending an event this way is not a counter **[ASSUMPTION, as D38]** | Customers; Rival events; Meta-Progression |
+| D49 | Hosted test build and feedback route **[ASSUMPTION, as D38]** | Technical Specifications; Success Metrics |
+| D50 | Phase 2 harness targets and bot policy **[ASSUMPTION, as D38]** | Number Balancing; Balance harness; Balance constants; Success Metrics |
+| D51 | Share-tail correct-course before Phase 2 stories; Phase 2 balance revisits **[ASSUMPTION, as D38]** | Development Epics; Open items |
+| D52 | Review corrections: customer-paid Shares do not count towards Dimension currency; Ascend clears an unclaimed welcome-back record and ends an open Arcade game; the dimensions-completed family thresholds; `DIM2_REGION1_RATIO` measured per twist at Ascend delay 0 **[ASSUMPTION, as D38]** | Shares; Customers; Prestige and Reset Mechanics; Meta-Progression; Balance harness; Economy and Resources |
 
 ### Dependencies
 
@@ -766,6 +874,10 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 
 ### Open items
 
-1. Every `[ASSUMPTION]` above was confirmed by the owner on 2026-12-12 (decision log v0.4). A later change request still overrides any of them.
+1. The `[ASSUMPTION]`s D4 to D21 were confirmed by the owner on 2026-12-12 (decision log v0.4); D22 to D37 carry their own owner decisions; D38 to D52 are item 4. A later change request still overrides any of them.
 2. Trademark check on rival names before any release.
-3. Phase 2 epics are proposed and not in the phase map.
+3. Phase 2 epics are proposed (D13) and not named by the phase map; their content now follows the Phase 2 sections of this GDD. Stories come from `bmad-create-epics-and-stories` after the PRD's Phase 2 update.
+4. D38 to D52 (Phase 2 update, 2026-12-30) were taken as the agent's recommendations under the owner's standing instruction, not reviewed one by one; any can be overridden by a change request.
+5. Before Phase 2 stories: the share-tail decision through `bmad-correct-course` (D51).
+6. At Phase 2 balance: Fish Friday's missing effect, Night Shift reachability and the nightly band design (D51); `RIVAL_DIMENSION_STEP` is decided in Phase 3 (D41); whether Cut-throat is felt (D51); the permanent-tree prices against `DIM2_REGION1_RATIO` in P2-E3 (D50).
+7. Owner confirmations still open from before this update: the 2026-12-18 `counterFactor` retune (Rival events), Close forfeiting the welcome-back x2 (Story 10.5, Customers) and the post-Epic-9 balance fix numbers (D31).
