@@ -173,6 +173,8 @@ The agent measured the tail on the shipped config (seeds 1 to 5, payback bot, sh
 
 **Owner's answer on C17 (2026-12-30):** asked whether `mixed` offline pacing is too generous, the owner said "I think it is fine for now". No offline lever moves. The answer is recorded in the `deferred-work.md` entry and in the PRD (open question 2); the table above stays unticked (OD4).
 
+**Owner's answers on the open items (2026-12-30):** Phase 2 may start before C15 and O1 to O7 run (PRD open question 1). The owner has no iPhone SE, so O1, O3 and the phone half of O4 cannot run as written, and the owner would like the checks automated with browser tests and emulators; what emulation can and cannot cover, and the recommendation, are in PRD open question 7. The rows below stay unticked.
+
 ### Other owner items still open
 
 | # | Item | Where | Tick |
