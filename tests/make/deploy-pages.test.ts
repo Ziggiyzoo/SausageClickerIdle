@@ -374,7 +374,7 @@ describe('scripts/deploy-pages.mjs', () => {
     expect(r.out).toMatch(/live/)
   })
 
-  it('accepts a header the host sends twice when one copy is ours', async () => {
+  it('accepts a header the host sends twice when both copies are ours', async () => {
     const headers = { ...liveHeaders, 'x-content-type-options': 'nosniff, nosniff' }
     const r = await go({ table: { ...okRoutes(), [routes.live]: { body: PAGE, headers } } })
     expect(r.code).toBe(0)
