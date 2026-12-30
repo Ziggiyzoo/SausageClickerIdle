@@ -18,30 +18,12 @@ the next one that passes deletes them.
 2. **Secret.** In GitHub, go to Settings, Environments, `production`, then add an environment secret named
    `DEPLOY_TOKEN` holding the token. Keep yourself as the environment's required reviewer: that approval is the only
    gate between a merge and the live site.
-3. **Dependabot.** Decide first whether wrangler's updates should merge themselves (see the end of this step), then
-   add the `deploy/` package to `.github/dependabot.yml` (agents cannot edit that file). This entry matches the root
-   one:
-
-   ```yaml
-     - package-ecosystem: "npm"
-       directory: "/deploy"
-       schedule:
-         interval: "weekly"
-       commit-message:
-         prefix: "chore"
-         include: "scope"
-       groups:
-         deploy-minor-and-patch:
-           applies-to: "version-updates"
-           update-types: ["minor", "patch"]
-           patterns: ["*"]
-   ```
-
-   As with every npm update, `dependabot-automerge.yaml` merges wrangler's patch and minor updates on green CI.
-   Wrangler is the one package that holds the deploy token, so you may prefer to review its updates yourself.
-   That needs a change to `scripts/classify-pr.sh`, which is a separate decision. If Dependabot security updates are
-   on for the repository, they already cover `deploy/` without this entry, and the same workflow merges a security
-   update that is a patch or minor one.
+3. **Dependabot.** `.github/dependabot.yml` updates the `deploy/` package weekly, grouping patch and minor
+   updates as the root entry does (added 2026-12-30). As with every npm update, `dependabot-automerge.yaml` merges
+   wrangler's patch and minor updates on green CI, which you accepted on 2026-12-30. The
+   [deploy test](#deploy-test) deploys each of them to a throwaway project before it can merge, once you make
+   `deploy-test` a required check. If Dependabot security updates are on for the repository, they cover `deploy/`
+   too, and the same workflow merges a security update that is a patch or minor one.
 4. **Leave Web Analytics off** for the Pages project. Cloudflare would inject its beacon script into the page.
    The CSP blocks that script, the deploy's live check fails because the page no longer matches the build, and the
    GDD promises no telemetry.
@@ -103,6 +85,106 @@ environment. It then:
 The log never shows the token, the account ID, the account name or an e-mail address. The script replaces them with
 `[redacted]` in its own messages and in wrangler's output, because the repository's Actions logs are public. Never add
 `set -x` to `deploy.sh`.
+
+## Deploy test
+
+CI never runs wrangler or Cloudflare, so without this test a pull request that breaks the deploy (a wrangler, Node or
+Vite update, a change to `public/_headers`) would pass and fail only at your next production deploy.
+`scripts/deploy-test.mjs`, run by the `deploy-test` job on every pull request, deploys the pull request's build to a
+throwaway Pages project in a separate test account, checks it, and deletes it:
+
+1. It refuses to run if `DEPLOY_TOKEN` is set, even empty, because a pull request job must never hold the production
+   token.
+2. It lists the files the pull request changes. If none is one of the paths below, the check passes at once. If git
+   cannot say, it counts as a change.
+3. It stops if `DEV_DEPLOY_SECRET` is missing, so a pull request from a fork, which gets no secrets, cannot pass.
+4. It runs `npm ci`, `npm run build` and the release-bundle check without the secret, and makes no request to
+   Cloudflare until they pass.
+5. It asks Cloudflare which account the token sees, stops unless it sees exactly one, and lists the account's Pages
+   projects. If `sausage-clicker-idle` is among them, the token belongs to the production account, so it stops
+   without creating or deleting anything.
+6. It creates `sausage-clicker-ci-<run id>-<attempt>` and deploys `dist/` to it with the pinned wrangler, exactly as
+   the production deploy does.
+7. It runs the production deploy's live check on the project's `pages.dev` address.
+8. Whatever happened from step 6 on, it deletes the project. It then deletes any other `sausage-clicker-ci-*` project
+   created more than an hour earlier, which a cancelled run leaves behind. It deletes no project with any other name.
+
+The paths it watches:
+
+- `deploy/`, the wrangler package and its lockfile;
+- `public/`, which Vite copies into the build, `_headers` included;
+- `package.json`, `package-lock.json`, `toolchain.env`, `index.html` and `vite.config.ts`, which decide the build;
+- `scripts/deploy.sh`, `scripts/deploy-pages.mjs`, `scripts/deploy-test.mjs`, `scripts/pages-headers.mjs` and
+  `scripts/check-release-bundle.mjs`;
+- `.github/workflows/ci.yaml` and `.github/workflows/deploy.yaml`.
+
+It has limits. It catches a broken wrangler, not a malicious one: a hostile release would still meet `DEPLOY_TOKEN`
+once it is merged and you approve a deploy. It does not check the custom domain, so a zone setting that alters the
+page (see [Custom domain](#custom-domain)) still shows only in the production deploy. And it only works if the token
+belongs to a separate account: a token with Cloudflare Pages, Edit can change or delete every Pages project in its
+account, so a test token for the game's own account would put the live site in reach of every pull request.
+
+### Setup (owner)
+
+1. **Test account.** Create a second Cloudflare account, used for nothing else. The free plan is enough.
+2. **Token.** In that account, create a custom token as in step 1 of the main setup. Permissions: Account, Cloudflare
+   Pages, Edit. Account Resources: Include, then the test account only. Add Account, Account Settings, Read only if a
+   run reports that the token sees 0 accounts.
+3. **Secret.** Add the token in two places, both named `DEV_DEPLOY_SECRET`:
+   - Settings, Environments, `development`, as an environment secret (done 2026-12-30). The environment needs no
+     required reviewer. Under Deployment branches and tags, add a branch rule with the name pattern
+     `refs/pull/*/merge` beside `main`: a pull request's job runs on that ref, and the environment refuses any job whose
+     ref no rule matches.
+   - Settings, Secrets and variables, Dependabot, as a repository secret. A job that Dependabot starts reads only
+     Dependabot secrets, so without this every wrangler update would fail the check.
+4. **Job.** Add this job to `.github/workflows/ci.yaml`, under `jobs:` (agents cannot edit workflows):
+
+   ```yaml
+     deploy-test:
+       name: deploy-test
+       if: github.event_name == 'pull_request'
+       runs-on: ubuntu-24.04
+       timeout-minutes: 20
+       environment: development
+       steps:
+         - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+           with:
+             persist-credentials: false
+             # The merge commit and its first parent, which the script compares to list the pull request's files.
+             fetch-depth: 2
+         - id: node
+           run: echo "version=$(scripts/toolchain-check.sh --get NODE)" >> "$GITHUB_OUTPUT"
+         - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+           with:
+             node-version: ${{ steps.node.outputs.version }}
+             cache: npm
+         - run: node scripts/deploy-test.mjs
+           env:
+             DEV_DEPLOY_SECRET: ${{ secrets.DEV_DEPLOY_SECRET }}
+   ```
+
+5. **Required check.** Add `deploy-test` to the `main` ruleset's required checks, so that auto-merge waits for it.
+   A pull request that touches none of the watched paths passes it without building anything.
+
+Each run that uses the environment shows in the pull request as a deployment to `development`.
+
+### When the deploy test fails
+
+Its messages start `deploy-test:`. The ones it shares with the production deploy, such as `wrangler pages deploy exited
+with N` or `Cloudflare added a script to the page`, mean what [When a deploy fails](#when-a-deploy-fails) says, except
+that the account is the test account and there is no custom domain.
+
+| Message | Meaning |
+|---|---|
+| `DEPLOY_TOKEN is set` | The job was given the production token. Remove it from the job; only `deploy.yaml` may use it. |
+| `DEV_DEPLOY_SECRET is not set` | The pull request changes a watched path, and the job has no secret: a pull request from a fork, a job without `environment: development`, or a Dependabot run without the Dependabot secret (setup step 3). |
+| `GITHUB_RUN_ID is not a run number`, `GITHUB_RUN_ATTEMPT is not an attempt number` | The script was run outside GitHub Actions. |
+| `npm ci exited with N`, `npm run build exited with N`, `the release-bundle check exited with N` | The pull request breaks the build. Nothing was deployed. |
+| `the account holds the production project sausage-clicker-idle` | `DEV_DEPLOY_SECRET` holds a token for the game's own account. Nothing was created or deleted. Revoke that token, and replace the secret with one for the test account. |
+| `DEV_DEPLOY_SECRET must see exactly one account` | Set the token's Account Resources to the test account only. |
+| `could not create the test project: ...` | Check that the token has Cloudflare Pages, Edit; Cloudflare's errors follow the status. If sweeps have been failing, the test account may have reached Cloudflare's limit on Pages projects. |
+| `could not delete the test project ...` | The test ran, but its project is still there. The next run's sweep deletes it once it is an hour old, or delete it in the test account's dashboard. |
+| `N of M leftover test projects could not be deleted`, `the sweep for leftover test projects stopped` | Older test projects remain. Re-run the job, or delete them in the test account's dashboard. |
 
 ## Rollback
 
