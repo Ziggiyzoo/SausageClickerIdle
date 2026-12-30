@@ -11,6 +11,8 @@ const focusFirst = (button: HTMLButtonElement | null) => {
     button.focus()
 }
 
+// A touch's pointer is captured by the element it pressed, so its `pointerup` comes here wherever the finger lifts: without
+// this check, a finger that slid off would still count.
 const liftedOver = (event: PointerEvent): boolean => {
   const box = (event.currentTarget as HTMLElement).getBoundingClientRect()
   return (
@@ -22,10 +24,12 @@ const liftedOver = (event: PointerEvent): boolean => {
 // still bounds it.
 // A browser sends no `click` for a tap that overlaps another finger (issue #131), so a touch counts on its own lift, and only
 // over the button (WCAG 2.5.2: sliding off cancels, as does a pan's `pointercancel`). The `click` a touch press still earns,
-// after a lone tap or a slide off within the touch slop, is ignored rather than cancelled: cancelling it at `touchend` would
+// after a lone tap or a slide off within the touch slop, is ignored rather than canceled: canceling it at `touchend` would
 // also cancel a stylus's `click` where a stylus sends touch events (iPad, Android), and a tap's focus. Mouse, pen, keys and
-// assistive technology count through `click`. A key's or assistive technology's `click` has `detail` 0, so it counts even
-// after a touch press that earned no `click` (an overlap, a pan), whose type stays here until the next press.
+// assistive technology count through `click`. A key's `click` and a simulated one (`element.click()`, the kind assistive
+// technology is expected to send) have `detail` 0, so they count even after a touch press that earned no `click` (an overlap,
+// a pan), whose type stays here until the next press. One slot holds the latest press of any type, so a mouse or pen held down
+// while a finger taps can lose its `click`: rare enough not to track presses per pointer.
 export function ClickArea({ play }: { readonly play: PlayProps }) {
   const { feedback } = play
   const pressedBy = useRef('')

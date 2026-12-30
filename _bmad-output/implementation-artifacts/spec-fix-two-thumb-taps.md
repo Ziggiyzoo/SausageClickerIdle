@@ -95,6 +95,36 @@ Decisions (owner default: take the recommended option, memory of 2026-12-26):
 
 - **An existing test's setup changed.** The row 1 patch keeps the latest press type in a `useRef`, and `src/ui/useGame.test.ts` ("no source under src/ui keeps state of its own except the allowed UI-only ones") failed with `ClickArea.tsx` listed. The press type is input handling, never game state: nothing reads it but the button's own `click` handler, and it never reaches the store or a save. Its `ALLOWED` set goes from `['ui/TabBar.tsx', 'ui/useGame.ts']` to `['ui/TabBar.tsx', 'ui/ClickArea.tsx', 'ui/useGame.ts']`, and the architecture's rule on component state (7.3 Rendering) names it beside the selected tab. Keeping it on the element (a `data-` attribute) would pass the heuristic while hiding the same state from it, so it was not done. The PR lists the change with its before and after values.
 
+**After the independent review** (Review Triage Log, rows 13 to 42). Where these notes differ from the ones above, these hold.
+
+- **Superseded above** (rows 13 and 40). The notes before "After the build's own review" describe the first version, which cancelled the `click` at every `touchend` under `touch-action: manipulation`. The Files bullet, the end of Surprise 1, the first mutation list and the first claims list all describe that version. The two test names in that claims list were since renamed: "a touch the system cancels counts nothing" and "the button is never read as a double-tap zoom or a pinch". Its counts (562 e2e, 4341 unit) predate both reviews; the final counts are below.
+- **The state check allows two lines, not a file** (rows 15, 29, 36). `ALLOWED` is back to `['ui/TabBar.tsx', 'ui/useGame.ts']`, as before this fix. A new `ALLOWED_LINES` removes only `import { useRef } from 'preact/hooks'` and `const pressedBy = useRef('')` from `ClickArea.tsx` before the check runs. A `useMemo` or a module-level `let` added to `ClickArea.tsx` fails the test (both tried); under the file-wide exemption, both passed.
+- **Mixed input, narrowed** (rows 25, 32, 37). The 2.5.6 note above says every input works "at any time and in any mix". It holds for any sequence: a key, a simulated click, a mouse click and a pen tap each count after touches (tested). It does not hold for a mouse or pen held down on the button while a finger taps it. One slot holds the latest press of any type, so that mouse or pen loses its `click`; the reverse order counts the finger twice. Tracking presses per pointer would be needed, because WebKit's `click` after a touch names no pointer. That mix is rare, so it is recorded in the comment and the architecture rather than built. WCAG 2.5.6 asks that no input be restricted, which still holds.
+- **Pinch, measured** (rows 33, 39; Spec Change Log entry 2). The browser allows only what every finger's element allows. A pinch with one finger above the button and one on it did not zoom (`visualViewport.scale` stayed 1). A pinch with both fingers below the button did zoom (scale 2.96). A finger that lifts over the button during a pinch counts as a tap.
+- **Assistive technology** (rows 19, 26, 38). The claim that its activation counts after touches rests on its `click` having `detail` 0, or a press of its own. "a simulated click after overlapping taps still counts" covers `element.click()`, which has `detail` 0 and no press. What VoiceOver, TalkBack and Voice Access send is not measured here. The PR asks the owner to check one double-tap with VoiceOver on the iPhone SE.
+- **Protocol trap** (row 16). `alternate()` lifts one finger with a `touchEnd` that lists the finger staying down. The protocol says a `touchEnd` lists none, but Chromium lifts the fingers it leaves out. A `touchMove` that leaves a finger out does not lift it: a probe counted 2 of 10 that way. The helper's comment says so.
+- **Cap test timing, measured** (rows 16, 31). A probe saw all five `pointerup` handlers run before a `setTimeout(0)` that the first one queued, within 4 ms. The core reads the wall clock at each click (`src/runtime/runtime.ts:111`). For a third lift to count, 67 ms would have to pass across three handlers. The finger count is now `CLICK_BURST + 3`, at the same positions as before while `CLICK_BURST` is 2.
+- **Long press, measured** (row 21). After a 1.5 s press, Chromium still sent its `click`, so a native button counts it too. The fix counts it once, on the lift.
+- **New and changed tests** (rows 18, 19, 22, 23):
+  - "a simulated click after overlapping taps still counts" is new.
+  - "a mouse click and a pen tap after a touch tap each count once" is new.
+  - `settlesAt` reaches a count, then holds it for 500 ms. The two overlap tests used to stop as soon as the count was reached. They use it now, as do the lone-tap and pen tests, which already waited the same 500 ms inline.
+  - The cap test lifts `CLICK_BURST + 3` fingers, five while `CLICK_BURST` is 2. It used to lift a fixed five.
+- **Mutation checks, after the independent review** (each made by hand and reverted):
+
+  | Mutation | Tests that fail |
+  |---|---|
+  | The press type is recorded only for touch | mouse click and pen tap after a touch tap |
+  | No `detail` check | key after overlapping taps, simulated click after overlapping taps |
+  | A touch lift counts again 200 ms later | both overlap tests, lone tap, simulated click, mouse and pen after a touch tap |
+  | `ClickArea.tsx` adds a `useMemo`, or a module-level `let` | the `useGame.test.ts` state check |
+
+- **Final counts:**
+  - `tests/e2e/touch.spec.ts` on `portrait-phone`: 15 passed.
+  - `make lint unit` on the tree merged with `main`: 185 files, 4,420 tests passed.
+  - CI passed on `3a81623` (`test`, `integration`, `test-windows`, `deploy-test`).
+  - The full e2e suite after these patches is in the PR.
+
 ## Spec Change Log
 
 1. **2026-12-30, build review row 3.**
@@ -102,6 +132,14 @@ Decisions (owner default: take the recommended option, memory of 2026-12-26):
    - **Amended:** the button gets `touch-action: pan-x pan-y`. It still never double-tap-zooms, and a pinch that starts on the button does not zoom. A pinch elsewhere on the page, browser zoom and text size are unaffected, so WCAG 1.4.4 still holds.
    - **Avoids:** fast two-thumb tapping with any spread losing most of its taps.
    - **KEEP:** counting on the lift over the button, and the core cap unchanged.
+   - The frozen text is unchanged; the PR asks the owner to confirm.
+2. **2026-12-30, independent review rows 33 and 39.**
+   - **Entry 1 understated the cost.** Under `pan-x pan-y`, the browser allows only what every finger's element allows.
+     - A pinch with either finger on the button does not zoom. Measured: one finger above the button and one on it left `visualViewport.scale` at 1.
+     - A finger that lifts over the button during such a pinch counts as a tap.
+     - The frozen Decision says a touch the browser cancels "for a scroll or pinch, counts nothing". A pinch on the button is no longer cancelled, so its lifts can count.
+   - **Unchanged:** a pinch with both fingers elsewhere still zooms (scale 2.96 measured), and so do browser zoom and text size, so WCAG 1.4.4 still holds. The button is as wide as its column and 4rem (64 px) tall, so a pinch that zooms starts above or below it.
+   - **KEEP:** `pan-x pan-y`. Under `manipulation`, overlapping taps whose thumbs spread 20 px or more count 2 of 10, which is the issue itself.
    - The frozen text is unchanged; the PR asks the owner to confirm.
 
 ## Review Triage Log
@@ -125,12 +163,67 @@ Decisions (owner default: take the recommended option, memory of 2026-12-26):
 | 11 | Blind Hunter | The `cancelable` guard and the `pen` exclusion are untested. | low | Patched. The `cancelable` guard went with the `touchend` handler. The pen tap and stylus tests cover `pen`, and the key-after-overlap test covers the `detail` check. Every branch fails a test when mutated (Implementation Notes). |
 | 12 | Blind Hunter | The spec names no FR, has no `baseline_commit`, has no accessibility standard in `context`, has no WCAG 2.5.6 assessment, and has no Spec Change Log, Verification or review logs. | low | Patched in this file. |
 
+**Independent review** (`bmad-code-review`, 2026-12-30): `82b3b94..d39ed5f`, a diff of about 42 kB, reviewed in full mode against this spec.
+- **Layers:** Blind Hunter (12 findings), Edge Case Hunter (9), Verification Gap (1) and Acceptance Auditor (8). Each ran as an independent subagent at the session's model.
+- **Acceptance Auditor's verdict:** no frozen claim is broken outright. Two claims are understated or untested (rows 38 and 39) and the records are unfinished (rows 35, 40, 41).
+- **Findings:** 30 rows in 19 groups.
+  - 18 rows patched (11 groups).
+  - 3 rows deferred (1 group, a new `deferred-work.md` entry).
+  - 9 rows rejected, as false or too rare to build for.
+- Probes P1 to P4b and the mutations are in the Implementation Notes, "After the independent review".
+
+| # | Layer | Finding | Verdict | Disposition |
+|---|---|---|---|---|
+| 13 | Blind Hunter | Implementation notes from the first version contradict the final code and are not marked superseded. | low | Patched with row 40: the notes name what they supersede and give the final counts. |
+| 14 | Blind Hunter | The spec is still `in-review` and the independent review is missing. | false | This entry is that review, and the status commit follows it before the PR is marked ready. Rejected. |
+| 15 | Blind Hunter | The state check in `useGame.test.ts` now exempts all of `ClickArea.tsx`, so game state added there later would pass. | medium | Patched (group with rows 29 and 36): `ALLOWED_LINES` exempts two lines, not the file. A `useMemo` or a module-level `let` added to `ClickArea.tsx` now fails the test. |
+| 16 | Blind Hunter | `alternate()` sends a `touchEnd` that lists the finger staying down, against the protocol's docs. The cap test assumes the lifts run in one task. | low | Patched: a comment on the trap. A `touchMove` that leaves a finger out does not lift it (P1: 2 of 10), so the documented route cannot replace it. The one-task half is false: P2 saw five lifts within 4 ms, before a queued `setTimeout(0)`. |
+| 17 | Blind Hunter | A lone tap on a real iPhone could count twice if WebKit's `click` order differs; nothing checks it. | medium | Deferred (group with rows 20 and 34). The manual check now asks for exactly one count per slow tap. |
+| 18 | Blind Hunter | No test presses with a mouse or pen after a touch press, though the one slot holds the latest press type. | low | Patched: "a mouse click and a pen tap after a touch tap each count once". Recording the press type only for touch fails it. |
+| 19 | Blind Hunter | If assistive technology sends `detail` 0 after its own `pointerdown`, it counts twice; the claim that it sends `detail` 0 is unmeasured. | maybe-false, low if true | Patched (group with rows 26 and 38): "a simulated click after overlapping taps still counts" covers `element.click()`. Real VoiceOver and TalkBack are a manual check in the PR. |
+| 20 | Blind Hunter | The Chromium-only skip covers the CSS test too, which WebKit could run. | low | Deferred with row 17: split the skip when a WebKit project is added. |
+| 21 | Blind Hunter | A long press, or a tap that stops a momentum scroll, counts where a native button would not. | maybe-false | Rejected. P3: after a 1.5 s press, Chromium still sends its `click`, so a native button counts it too. The momentum case is unmeasured and would be low. |
+| 22 | Blind Hunter | The cap test hard-codes five fingers, which stops proving the cap if `CLICK_BURST` rises. | low | Patched (group with row 30): `CLICK_BURST + 3` fingers, the same five at the same positions while `CLICK_BURST` is 2. |
+| 23 | Blind Hunter | The overlap tests stop as soon as the count is reached, so a late extra count would pass. | low | Patched: `settlesAt` holds the count for 500 ms. A touch lift that counts again 200 ms later fails five tests. |
+| 24 | Blind Hunter | `liftedOver` uses a bounding box, not a hit test, and the capture trap behind it has no comment. | low | Comment patched. The hit-test half is rejected: `.click-feedback` sits beside the button, not over it, so nothing covers the box. |
+| 25 | Edge Case Hunter | One slot for the press type: a mouse or pen held down while a finger taps loses its `click`. | low | Rejected as rare. A fix needs presses tracked per pointer, and WebKit's `click` after a touch names no pointer. The limit is written into the comment and the architecture (row 32). |
+| 26 | Edge Case Hunter | Assistive technology that sends `detail` 1 or more with no `pointerdown` after a touch is ignored. | maybe-false, medium if true | Patched with row 19. What a real VoiceOver, TalkBack or Voice Access activation sends would settle it; the PR asks for that check. |
+| 27 | Edge Case Hunter | A pen tap that overlaps a finger on the button is lost. | low | Rejected as rare (row 25). |
+| 28 | Edge Case Hunter | A slide that the browser does not cancel counts on lift wherever it ends over the button. | maybe-false | Rejected. In Chromium a horizontal pan still cancels the touch ("a touch that pans along the button counts nothing"). In WebKit it is unmeasured, and the result would be an up-event over the target, which WCAG 2.5.2 allows. |
+| 29 | Edge Case Hunter | The state check's file exemption (row 15). | medium | Patched with row 15. |
+| 30 | Edge Case Hunter | The cap test's finger count (row 22). | low | Patched with row 22. |
+| 31 | Edge Case Hunter | A game tick between the lifts could let a third count through and make the cap test flaky. | false | The core reads the wall clock at each click (`src/runtime/runtime.ts:111`), not the tick. P2 saw all five lifts within 4 ms; a third count needs 67 ms. Rejected. |
+| 32 | Edge Case Hunter | The 2.5.6 claim "at any time and in any mix" is too broad (row 25). | low | Patched: narrowed to any sequence in the comment, the architecture, the notes and the PR. |
+| 33 | Edge Case Hunter | `pan-x pan-y` blocks a pinch that starts on the button, which the spec says is left alone. | low | Patched (group with row 39): measured (P4, P4b), Spec Change Log entry 2, the CSS comment and the architecture. |
+| 34 | Verification Gap | The overlap, lone-tap, pinch and slide claims are proved in Chromium only; on iOS, WebKit is the only engine. | medium | Deferred with row 17 to a new `deferred-work.md` entry (`owner: owner decision`). Playwright's WebKit cannot hold two touches, so the overlap claims stay a manual check on the iPhone SE. |
+| 35 | Acceptance Auditor | The PR description has no template sections. | false | The PR is a draft; the sections are written before it is marked ready. Rejected. |
+| 36 | Acceptance Auditor | The state check's file exemption (row 15). | medium | Patched with row 15. |
+| 37 | Acceptance Auditor | The one slot for mixed pointers (row 25). | low | Rejected with row 25. |
+| 38 | Acceptance Auditor | "Assistive-technology activation keeps counting" has no test. | low | Patched with row 19. |
+| 39 | Acceptance Auditor | Spec Change Log entry 1 does not say that a pinch on the button can count taps. | low | Patched with row 33: entry 2. |
+| 40 | Acceptance Auditor | Superseded notes (row 13). | low | Patched with row 13. |
+| 41 | Acceptance Auditor | The status and the review log are unfinished (row 14). | false | Rejected with row 14. |
+| 42 | Acceptance Auditor | British spellings in code ("cancelled", `clickCancelled`), against the code convention. | low | Patched: "canceled", `clickCanceled`. |
+
+**Frozen claims after the patches** (the Auditor's list, rechecked by the build):
+- Every touch counts on its own lift: held, by both overlap tests.
+- A finger that slides off counts nothing: held, by the slide-off test.
+- A touch the browser cancels counts nothing: held for a scroll and a system cancel. It does not hold for a pinch on the button, which the browser no longer cancels (Spec Change Log entry 2).
+- Mouse, pen, keyboard and assistive technology keep counting through `click`: held for mouse, pen, keys and a simulated click. Real assistive technology is a manual check.
+- No double-tap zoom: held. Pinch zoom left alone: narrowed (Spec Change Log entries 1 and 2).
+- The core cap is unchanged: held, by the cap test.
+- No save change: held. `SCHEMA_VERSION` does not bump.
+
 ## Verification
 
 **Commands:**
-- `npx playwright test tests/e2e/touch.spec.ts --project=portrait-phone`: expected 13 passed.
-- `npm run test:e2e`: expected all passed, with the 13 touch tests skipped on `desktop`.
+- `npx playwright test tests/e2e/touch.spec.ts --project=portrait-phone`: expected 15 passed.
+- `npm run test:e2e`: expected all passed, with the 15 touch tests skipped on `desktop`.
+- `npx vitest run src/ui/useGame.test.ts`: expected 6 passed.
 - `scripts/toolchain-check.sh` and `make lint unit`: expected both pass.
 
 **Manual checks:**
 - On a phone (the owner's iPhone SE when it is available), tap Click Grill Master fast with two thumbs. Every tap under 15 a second should count. Above that, "Too fast" shows and the button keeps counting.
+- On the same phone, tap the button slowly, one finger at a time, ten times. The count rises by exactly 10 (row 17: WebKit's `click` after a lone tap must not count again).
+- With VoiceOver on (TalkBack on Android), select the button and double-tap. Each activation counts exactly once (rows 19 and 26).
+- Pinch with both fingers above or below the button: the page zooms. A pinch with a finger on the button does not (Spec Change Log entry 2).

@@ -15,6 +15,13 @@ const GAP_MS = 1000 / config.balance.CLICK_CAP + 40
 const clicks = async (page: Page) =>
   (await page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())).clicks
 
+// Reaches the count, then holds it: a count that arrived late, such as a `click` counting a tap a second time, would fail.
+const settlesAt = async (page: Page, count: number) => {
+  await expect.poll(() => clicks(page), POLL).toBe(count)
+  await page.waitForTimeout(500)
+  expect(await clicks(page)).toBe(count)
+}
+
 const setUp = async (page: Page) => {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Debug panel' })).toBeVisible(POLL)
@@ -53,6 +60,8 @@ const alternate = async (
     const away = Math.sign(other.x - down.x) * (spread / 2)
     const landed = { ...other, x: other.x + away }
     if (spread > 0) await touch(cdp, 'touchMove', [{ ...down, x: down.x - away }, landed])
+    // Lifts `down` and keeps `landed`: Chromium lifts the fingers a `touchEnd` leaves out, though the protocol says a
+    // `touchEnd` lists none. A `touchMove` that leaves a finger out does not lift it (measured), so there is no other way.
     await touch(cdp, 'touchEnd', [landed])
     if (gapMs > 0) await page.waitForTimeout(gapMs)
     ;[down, other] = [landed, down.id === left.id ? left : right]
@@ -60,9 +69,15 @@ const alternate = async (
   await touch(cdp, 'touchEnd', [])
 }
 
+const penTap = async (cdp: CDPSession, at: Point) => {
+  const pen = { x: at.x, y: at.y, button: 'left', clickCount: 1, pointerType: 'pen' } as const
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...pen })
+  await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...pen })
+}
+
 // Replays, with synthetic events, sequences the protocol cannot send: a stylus, or touches from a browser with touch events
 // off. Each event goes to the button in the order a browser sends them, and the `click` is left out when the `touchend` before
-// it was cancelled, as a browser does.
+// it was canceled, as a browser does.
 type Step = 'pointerdown' | 'pointerup' | 'touchstart' | 'touchend' | 'click'
 const replay = (page: Page, pointerType: 'touch' | 'pen', steps: Step[]) =>
   page.getByRole('button', { name: NAME }).evaluate(
@@ -74,15 +89,15 @@ const replay = (page: Page, pointerType: 'touch' | 'pen', steps: Step[]) =>
         bubbles: true,
         cancelable: true,
       }
-      let clickCancelled = false
+      let clickCanceled = false
       for (const step of steps) {
         if (step === 'pointerdown' || step === 'pointerup')
           button.dispatchEvent(new PointerEvent(step, { ...at, pointerType, pointerId: 7, isPrimary: true }))
         else if (step === 'touchstart' || step === 'touchend') {
           const event = new TouchEvent(step, { bubbles: true, cancelable: true })
           button.dispatchEvent(event)
-          if (step === 'touchend') clickCancelled = event.defaultPrevented
-        } else if (!clickCancelled) button.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }))
+          if (step === 'touchend') clickCanceled = event.defaultPrevented
+        } else if (!clickCanceled) button.dispatchEvent(new MouseEvent('click', { ...at, detail: 1 }))
       }
     },
     { pointerType, steps },
@@ -98,7 +113,7 @@ test.describe('touch taps on Click Grill Master (issue #131)', () => {
     const { cdp, left, right } = await setUp(page)
     const before = await clicks(page)
     await alternate(page, cdp, left, right, 10, GAP_MS)
-    await expect.poll(() => clicks(page), POLL).toBe(before + 10)
+    await settlesAt(page, before + 10)
   })
 
   // Two thumbs that move apart while both are down are a pinch, which cancels both touches if the button allows it.
@@ -106,16 +121,17 @@ test.describe('touch taps on Click Grill Master (issue #131)', () => {
     const { cdp, left, right } = await setUp(page)
     const before = await clicks(page)
     await alternate(page, cdp, left, right, 10, GAP_MS, 30)
-    await expect.poll(() => clicks(page), POLL).toBe(before + 10)
+    await settlesAt(page, before + 10)
   })
 
-  // Five fingers lift in one protocol message, so the five lifts are handled in one task, with no time for the bucket to
-  // refill: only its CLICK_BURST tokens can pay, and the last lift is refused. Alternating taps are paced by the protocol's
-  // round trips instead, so a slow runner could keep them under the cap.
+  // Three fingers more than the burst lift in one protocol message, so the lifts are handled in one task, with no time for the
+  // bucket to refill (measured: five lifts within 4 ms): only its CLICK_BURST tokens can pay, and the last lift is refused.
+  // Alternating taps are paced by the protocol's round trips instead, so a slow runner could keep them under the cap.
   test('taps over the cap still meet the core cap and say so', async ({ page }) => {
     const { cdp, left, right } = await setUp(page)
-    const fingers = [0.1, 0.3, 0.5, 0.7, 0.9].map((f, i): Point => ({
-      x: left.x + (right.x - left.x) * f,
+    const count = config.balance.CLICK_BURST + 3
+    const fingers = Array.from({ length: count }, (_, i): Point => ({
+      x: left.x + ((right.x - left.x) * (i + 0.5)) / count,
       y: left.y,
       id: i + 1,
     }))
@@ -131,9 +147,7 @@ test.describe('touch taps on Click Grill Master (issue #131)', () => {
     const before = await clicks(page)
     await touch(cdp, 'touchStart', [left])
     await touch(cdp, 'touchEnd', [])
-    await expect.poll(() => clicks(page), POLL).toBe(before + 1)
-    await page.waitForTimeout(500)
-    expect(await clicks(page)).toBe(before + 1)
+    await settlesAt(page, before + 1)
   })
 
   test('a lone tap moves focus to the button, as any tap on a button does', async ({ page }) => {
@@ -193,15 +207,37 @@ test.describe('touch taps on Click Grill Master (issue #131)', () => {
     await expect.poll(() => clicks(page), POLL).toBe(before + 1)
   })
 
+  // A simulated click (`element.click()`) has `detail` 0, as a key's does, and has no press of its own: the kind assistive
+  // technology is expected to send.
+  test('a simulated click after overlapping taps still counts', async ({ page }) => {
+    const { cdp, button, left, right } = await setUp(page)
+    await alternate(page, cdp, left, right, 2, GAP_MS)
+    await page.waitForTimeout(GAP_MS)
+    const before = await clicks(page)
+    await button.evaluate((element) => (element as HTMLButtonElement).click())
+    await settlesAt(page, before + 1)
+  })
+
   test('a pen tap counts once, through its click', async ({ page }) => {
     const { cdp, left } = await setUp(page)
     const before = await clicks(page)
-    const pen = { x: left.x, y: left.y, button: 'left', clickCount: 1, pointerType: 'pen' } as const
-    await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...pen })
-    await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...pen })
-    await expect.poll(() => clicks(page), POLL).toBe(before + 1)
-    await page.waitForTimeout(500)
-    expect(await clicks(page)).toBe(before + 1)
+    await penTap(cdp, left)
+    await settlesAt(page, before + 1)
+  })
+
+  // A touchscreen laptop, or an iPad with a trackpad or a pen: each new press decides how its own `click` is read.
+  test('a mouse click and a pen tap after a touch tap each count once', async ({ page }) => {
+    const { cdp, left } = await setUp(page)
+    const before = await clicks(page)
+    await touch(cdp, 'touchStart', [left])
+    await touch(cdp, 'touchEnd', [])
+    await settlesAt(page, before + 1)
+    await page.waitForTimeout(GAP_MS)
+    await page.mouse.click(left.x, left.y)
+    await settlesAt(page, before + 2)
+    await page.waitForTimeout(GAP_MS)
+    await penTap(cdp, left)
+    await settlesAt(page, before + 3)
   })
 
   test('a stylus that also sends touch events (iPad, Android) counts once', async ({ page }) => {

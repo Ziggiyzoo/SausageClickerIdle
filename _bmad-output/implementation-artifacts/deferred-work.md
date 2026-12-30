@@ -2449,3 +2449,11 @@ Recorded 2026-12-16, from the owner.
   evidence: fix two-thumb-taps build review (Blind Hunter, row 6). The overlap, pinch and slide tests need the DevTools protocol, which only Chromium has. Pre-existing: every Playwright project runs Chromium.
   owner: owner decision
   note: recommended: when the WebKit project from the `spec-fix-cloudflare-pages-deploy.md` entry is added, give it a lone-tap case (Playwright's `tap()`, then a key) beside the CSP, reflow and axe specs.
+
+## Deferred from: code review of spec-fix-two-thumb-taps.md (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-two-thumb-taps.md`
+  summary: On iOS every browser runs WebKit, and there the fix's overlap, pinch and slide claims, and a slow lone tap counting exactly once, are checked only by hand on a phone. The Chromium-only skip in `tests/e2e/touch.spec.ts` also covers the CSS test, which WebKit could run.
+  evidence: fix two-thumb-taps independent review, rows 17 and 20 (Blind Hunter) and 34 (Verification Gap). Playwright's WebKit has no DevTools protocol, and its `tap()` is a single finger pressed and lifted at once, so it cannot hold two touches. The spec's Verification lists the manual checks for the owner's iPhone SE.
+  owner: owner decision
+  note: recommended: when the WebKit project from the `spec-fix-cloudflare-pages-deploy.md` entry is added, split the skip so "the button is never read as a double-tap zoom or a pinch" and a `tap()`-based lone-tap test run there, and keep the overlap tests Chromium-only. Until then the manual checks stand.
