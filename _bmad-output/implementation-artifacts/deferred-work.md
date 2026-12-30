@@ -2369,3 +2369,11 @@ Recorded 2026-12-16, from the owner.
   note: recommended: (1), and revisit (2) only if the friends' playtest (P2-E6) says the same, because the owner accepted the felt pace (D53). Decide before the P2-E1 stories, which add items 5 to 8 to the same list. Nothing is built until the owner decides.
   decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 4; the agent's recommendation, taken at the owner's request): option (1). The item list shows each item's next milestone and its multiplier, with no balance change. Revisit (2) only if the friends' playtest (P2-E6) says the same.
   re-owned: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 4; the agent's recommendation, taken at the owner's request), from owner decision to epic P2-E1.
+
+## Deferred from: PRD Phase 2 update (2026-12-30)
+
+- source_spec: `_bmad-output/planning-artifacts/prd.md` (PR #126)
+  summary: `tests/e2e/keyboard.spec.ts` "a held Enter counts no more clicks than the cap allows, and says the rest were too fast" failed once on the `integration` job of PR #126 (commit 11d2b80, desktop): `getByText('Too fast: that click did not count.')` was not visible within 5 s. The commit changed Markdown only. The case looks like the `play.spec.ts` flake that Story 10.6 fixed at its root (entry above): it presses Enter 80 times and then reads the visual line, so if the loop runs slowly the bucket refills, the last keydown counts, and that click's value replaces the "Too fast" line. The live-region assertion after it never ran.
+  evidence: PR #126 CI run 52743532932, `integration` job; the same job passed at 9b24601 and earlier commits of this PR. Not reproduced locally, and no rerun count is measured.
+  owner: unassigned
+  note: recommended: fix it the way Story 10.6 fixed `play.spec.ts`, so the visual check cannot read a line that a later counted click replaced, with the same assertions (the cap bound, keydowns above counted, the Too fast line and the polite message). It is a test change, so its PR lists it under the AGENTS.md rule on changed tests.
