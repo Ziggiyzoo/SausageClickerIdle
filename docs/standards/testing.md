@@ -119,7 +119,7 @@ A PR that goes over a budget names its ten slowest test files (`npx vitest run -
 
 ## Deploy test
 
-The `deploy-test` job, once the owner adds it to `ci.yaml` (`docs/deploy.md`, Deploy test), deploys a pull request's build to a throwaway Cloudflare Pages project in a separate test account, checks it is live with the production headers, and deletes it. It runs on every pull request and passes at once when no deploy path changed, so it can be a required check. Its logic is unit-tested with a fake Cloudflare in `tests/make/deploy-test.test.ts`, which `make unit` runs; only the job itself talks to Cloudflare.
+The `deploy-test-build` and `deploy-test` jobs, once the owner adds them to `ci.yaml` (`docs/deploy.md`, Deploy test), deploy a pull request's build to a throwaway Cloudflare Pages project in a separate test account, check it is live with the production headers, and delete it. The build runs in `deploy-test-build`, which has no secret; `deploy-test` holds the secret, deploys the build that job uploaded, and fails unless that job succeeded. Both run on every pull request and pass at once when no deploy path changed, so `deploy-test` can be a required check. Their logic is unit-tested with a fake Cloudflare in `tests/make/deploy-test.test.ts`, which `make unit` runs, and the same file checks the proposed YAML in `docs/deploy.md`; only the jobs themselves talk to Cloudflare.
 
 ## Databases in CI
 
