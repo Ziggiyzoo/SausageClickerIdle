@@ -2396,7 +2396,7 @@ Recorded 2026-12-16, from the owner.
   owner: owner decision
   note: recommended: route `/deploy` updates to review (a directory check in `scripts/classify-pr.sh`, a separate change), so each wrangler update is read before it can deploy. Accepting keeps auto-merge for patch and minor updates.
   note: the decision is due before the `/deploy` Dependabot entry is added, and sooner if Dependabot security updates are on: they cover `deploy/` without the entry, and the workflow merges a patch or minor security update the same way (independent review, Blind Hunter).
-  resolved: fix pages-deploy-test (2026-12-30): the owner kept auto-merge ("Auto merge is OK", 2026-12-30) and added the `/deploy` entry (a5692ba). Instead of a review, `scripts/deploy-test.mjs`, run by the proposed `deploy-test` job, deploys every pull request that changes `deploy/` to a throwaway Pages project in a separate test account and runs the production live check on it, so a broken wrangler fails its pull request once the owner makes the job a required check (`docs/deploy.md`, Deploy test; GDD D57). It does not catch a malicious release. Tests: `tests/make/deploy-test.test.ts`.
+  resolved: decided in fix pages-deploy-test (2026-12-30): the owner kept auto-merge ("Auto merge is OK", 2026-12-30) and added the `/deploy` entry (a5692ba). Instead of a review, `scripts/deploy-test.mjs`, run by the proposed `deploy-test-build` and `deploy-test` jobs, deploys every pull request that changes `deploy/` to a throwaway Pages project in a separate test account and runs the production live check on it (`docs/deploy.md`, Deploy test; GDD D57). It does not catch a malicious release. Tests: `tests/make/deploy-test.test.ts`. The gate holds only once the owner has added the two jobs, seen one green run, and made `deploy-test` a required check (setup steps 4 and 5); until then wrangler updates still merge on CI alone.
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-cloudflare-pages-deploy.md`
   summary: Every Playwright project runs Chromium, so the production CSP, `tests/e2e/csp.spec.ts` and the constructed-stylesheet helper (`tests/e2e/support/user-style.ts`) never run in WebKit, the engine of the reference iPhone SE. A WebKit-only CSP or `adoptedStyleSheets` difference would reach friends on iPhones unseen.
   evidence: fix cloudflare-pages-deploy build review (Blind Hunter); `playwright.config.ts` defines `portrait-phone` and `desktop`, both Chromium. Pre-existing: the projects predate this fix.
@@ -2410,3 +2410,16 @@ Recorded 2026-12-16, from the owner.
   evidence: fix pages-prune-deployments build review (Blind Hunter, Edge Case Hunter); architecture V12 now says the 301 was checked by hand. The deploy's live check fetches only `https://` addresses.
   owner: owner decision
   note: recommended: one more request in the live check, `http://${DOMAIN}/` with `redirect: 'manual'`, expecting a 301 to `https://${DOMAIN}/`, which fits the owner's preference for automated checks over manual ones. Accepting the gap keeps the manual check.
+
+## Deferred from: fix pages-deploy-test (2026-12-30)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-pages-deploy-test.md`
+  summary: In `deploy.yaml`, `npm ci` (every dependency's install script) and `npm run build` (Vite's plugins) run in the same job as the step that gets `DEPLOY_TOKEN`, so a dependency could leave a process behind that reads the token from `/proc/<pid>/environ` of the deploy step, or alter `deploy/` or the scripts before that step runs.
+  evidence: fix pages-deploy-test build review, rows 6 and 18 (Blind Hunter, Edge Case Hunter): the same exposure moved the deploy test's build into a job without the secret. Pre-existing: `deploy.yaml` has run this way since fix cloudflare-pages-deploy. GitHub kills a job's leftover processes only when the job ends, not between steps.
+  owner: owner decision
+  note: recommended: split `deploy.yaml` as the deploy test is split, a build job without secrets that uploads `dist/`, and a `production` job that downloads it and runs only `scripts/deploy.sh`. It is a workflow change, so the owner makes it.
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-pages-deploy-test.md`
+  summary: A brand-new Pages project's `pages.dev` address may take longer to serve its first deployment than the live check's 25 tries 5 seconds apart, which would make `deploy-test` fail on a good pull request now and then. Unverified; medium if true.
+  evidence: fix pages-deploy-test build review, row 21 (Edge Case Hunter), maybe-false. Against it: the production deploy's first run created `sausage-clicker-idle` and passed the same check. The first real `deploy-test` runs settle it; setup step 5 in `docs/deploy.md` asks for one green run before the check is made required.
+  owner: owner decision
+  note: if runs fail with `is not live with this build after 25 tries` on a pull request whose build is good, give the deploy test more tries of its own rather than changing production's `LIVE`.

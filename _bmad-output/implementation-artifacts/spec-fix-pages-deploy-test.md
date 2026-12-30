@@ -5,7 +5,7 @@ created: '2026-12-30'
 status: 'in-progress'
 baseline_commit: '82b3b94e5af40fb7f2d5cfe26bb9446409f531c7'
 route: 'dispatch'
-review_loop_iteration: 0
+review_loop_iteration: 1
 context:
   - '{project-root}/docs/standards/security.md'
 ---
@@ -16,11 +16,11 @@ context:
 
 **Problem:** Wrangler's patch and minor updates merge themselves on green CI, and the owner accepted that on 2026-12-30. But CI never runs wrangler or Cloudflare. A wrangler, Node, Vite or `public/_headers` change that breaks the deploy is found only when the owner approves a production deploy. The owner's words: "perhaps a deploy test added to the CI for wrangler and other version changes. Test that it deploys correctly to "test page", and then delete "test page"".
 
-**Approach:** Add a new `scripts/deploy-test.mjs`, which a proposed `deploy-test` job in `ci.yaml` runs on every PR. When the PR changes a deploy-relevant path, the script:
-1. builds the game;
-2. deploys `dist/` with the pinned wrangler to a new Pages project, `sausage-clicker-ci-<run id>-<attempt>`, in a separate Cloudflare test account;
-3. runs the production live check on its `pages.dev` address;
-4. always deletes that project.
+**Approach:** Add a new `scripts/deploy-test.mjs`, which two proposed jobs in `ci.yaml` run on every PR (amended 2026-12-30, Spec Change Log entry 1). When the PR changes a deploy-relevant path:
+1. the `deploy-test-build` job, which has no secret, builds the game with `node scripts/deploy-test.mjs build` and passes `dist/` on as an artifact;
+2. the `deploy-test` job deploys that `dist/` with the pinned wrangler to a new Pages project, `sausage-clicker-ci-<run id>-<attempt>`, in a separate Cloudflare test account;
+3. it runs the production live check on the project's `pages.dev` address;
+4. it always deletes that project; when the run is cancelled, a clean-up step (`node scripts/deploy-test.mjs clean-up`) does.
 
 The steps it shares with `scripts/deploy-pages.mjs` (dist checks, account lookup, upload, live check) become exported functions there. The production deploy's behaviour and messages stay the same.
 
@@ -28,14 +28,14 @@ Decisions. Owner: the separate test account; a token with Cloudflare Pages Edit,
 - When nothing relevant changed, the job passes at once, so it can be a required check. It fails closed: a change it cannot read counts as relevant, and a relevant change with no secret fails.
 - The script refuses to run when `DEPLOY_TOKEN` is also set, or when the account holds the production project `sausage-clicker-idle`.
 - After the test, the script deletes leftover `sausage-clicker-ci-*` projects created more than an hour earlier, for example by cancelled runs.
-- The script builds the game itself. That keeps the job's YAML to checkout, Node and one command.
+- Amended 2026-12-30 (Spec Change Log entry 1; it replaces "The script builds the game itself"): the build runs in its own job, which has no secret. `npm ci` runs every dependency's install script and the build runs Vite's plugins, and on Linux any same-user process can read another's starting environment from `/proc/<pid>/environ`, so taking the secret out of a child's environment does not keep it from that child. The `deploy-test` job runs `deploy-test` even when the build job fails, and fails unless that job succeeded, because a skipped job counts as a passed check.
 - No `SCHEMA_VERSION` bump, because no save changes.
 
 ## Boundaries & Constraints
 
 **Always:**
 - `deploy-pages.mjs` keeps its behaviour. The proof is that its 76 tests pass unchanged.
-- Children never see the secret, except wrangler.
+- Children never see the secret, except wrangler. The job that holds the secret runs no third-party code but wrangler and npm installing it with scripts off (amended 2026-12-30, entry 1).
 - Every line goes through the redactor.
 - A project name must match `^sausage-clicker-ci-\d+-\d+$` before it goes into a DELETE path.
 - The script deletes only projects this run created, plus prefix-matching ones older than an hour.
@@ -49,21 +49,32 @@ Decisions. Owner: the separate test account; a token with Cloudflare Pages Edit,
 
 ## I/O & Edge-Case Matrix
 
+Rows marked * were added or changed on 2026-12-30 (Spec Change Log entry 1). The modes are `build`, the default (deploy) and `clean-up`.
+
 | Scenario | Input / State | Expected | Test (`tests/make/deploy-test.test.ts`) |
 |---|---|---|---|
-| Normal | relevant change, secret, one account, no production project | npm ci, build and bundle check run without the secret; the project is created; wrangler deploys it with `--branch main`; the live check passes; the project is deleted; exit 0; nothing leaks | "deploys to a throwaway project, checks it and deletes it" |
-| Not relevant | only `src/` or docs changed | exit 0; no child process, no request | "passes at once when no deploy file changed" |
-| Unreadable change | no merge parent, or git fails | treated as relevant | "treats a change it cannot read as deploy-relevant" |
-| No secret | relevant change, secret unset | exit 1; no child process, no request | "fails closed without DEV_DEPLOY_SECRET" |
+| Build job* | `build`, relevant change, no secret | writes `relevant=true`, then npm ci, build and bundle check run; exit 0 | "builds a deploy-relevant pull request for the deploy-test job" |
+| Build job, not relevant* | `build`, only `src/` or docs changed | writes `relevant=false`; no child process; exit 0 | "passes at once when no deploy file changed" |
+| Build job with a secret* | `build`, `DEV_DEPLOY_SECRET` or `DEPLOY_TOKEN` set, even empty | exit 1; no child process; nothing written | "refuses to build while %s is set" |
+| Build fails* | `build`; npm ci, build or bundle check exits non-zero | exit 1 | "stops when the build fails (step %i)" |
+| Normal* | deploy, relevant change, secret, `BUILD_RESULT=success`, `dist/` from the build job, one account, no production project | no build step runs; wrangler is installed with scripts off and deploys with `--branch main`; the live check passes; the project is deleted; exit 0; nothing leaks; no child but wrangler gets the secret, git included | "deploys to a throwaway project, checks it and deletes it" |
+| Not relevant | deploy or `clean-up`, only `src/` or docs changed | exit 0; no child process but git, no request | "passes at once when no deploy file changed" |
+| Unreadable change | git cannot say, or listing throws | treated as relevant | "treats a change it cannot read as deploy-relevant (%s)" |
+| No secret | deploy, relevant change, secret unset or empty | exit 1; no child process, no request | "fails closed without DEV_DEPLOY_SECRET when it is %s" |
+| Build job did not succeed* | deploy, `BUILD_RESULT` failure, cancelled, skipped or unset | exit 1; no request | "stops before Cloudflare when the build job did not succeed (%s)" |
 | Production token present | `DEPLOY_TOKEN` set | exit 1; no request | `it.each` "refuses to start when …" |
 | Bad run id | `GITHUB_RUN_ID` or `GITHUB_RUN_ATTEMPT` not digits | exit 1; no request | same `it.each` |
-| Production account | the project list holds `sausage-clicker-idle` | exit 1; no create, deploy or DELETE | "refuses a token whose account holds the production project" |
-| Build fails | npm ci, build or bundle check exits non-zero | exit 1; no request | "stops before Cloudflare when the build fails" |
+| No build output | deploy, no `dist/index.html` | exit 1; no request | "stops before Cloudflare when dist/ has no index.html" |
+| Production account | the project list holds `sausage-clicker-idle` | exit 1; no create, deploy or DELETE | "refuses a token whose account holds the production project (%s)" |
 | Test fails after create | wrangler fails, or the live check fails | the project is still deleted; exit 1 | `it.each` "deletes the project when …" |
-| Delete fails | DELETE answers 500 or the network fails | exit 1; the message says the next run's sweep removes it after an hour | "reports a project it could not delete" |
+| Delete fails | DELETE answers 500 or the network fails | exit 1; the message says a later run's sweep removes it after an hour | "reports a project it could not delete (%s)" |
 | Sweep | prefix projects 2 h and 10 min old; another name; a bad name; a bad date | only the 2 h one is deleted | "sweeps leftover test projects older than an hour, and nothing else" |
-| Changed files | real git repo with a merge commit, including a rename | both rename paths listed; no merge parent means unknown | "lists a PR's files from its merge commit" |
-| Watched paths | the table in the Code Map | matches `touchesDeploy` | "watches the deploy paths and only those"; "docs/deploy.md lists every watched path" |
+| Cancelled* | `clean-up`, relevant change, secret, `BUILD_RESULT=success` | the production-project guard, then this run's project is deleted by name (a 404 is fine), then the sweep; no create, no child process but git | "clean-up deletes this run's project and sweeps" |
+| Cancelled before anything was made* | `clean-up` with no secret, or `BUILD_RESULT` not success | exit 0; no request | "clean-up has nothing to delete when %s" |
+| Changed files | real git repo with a merge commit, a rename and a non-ASCII name | every path listed raw; no merge parent means unknown | "lists a PR's files from its merge commit, with both sides of a rename"; "cannot say when HEAD is not a merge, or there is no repository" |
+| Watched paths* | the list in the Code Map | `touchesDeploy` matches each, and `docs/deploy.md` lists exactly them | "watches the deploy paths and only those"; "docs/deploy.md lists exactly the watched paths" |
+| Proposed YAML* | the block in `docs/deploy.md` | the secret and `environment` appear only in `deploy-test`; `deploy-test-build` runs the `build` mode; `deploy-test` needs it and runs on `!cancelled()`; a clean-up step runs on `cancelled()`; both check out with `fetch-depth: 2` | "docs/deploy.md proposes a build job without the secret and a deploy job with it" |
+| Command line* | `node scripts/deploy-test.mjs [build\|clean-up\|other]` in a copy with no git | fails closed with the same messages; an unknown mode exits 1 | "runs from the command line and fails closed (%s)" |
 
 </frozen-after-approval>
 
@@ -72,45 +83,51 @@ Decisions. Owner: the separate test account; a token with Cloudflare Pages Edit,
 - `scripts/deploy-pages.mjs`:
   - export `readDist(root)`, `cloudflare({ fetch, token })`, `findAccount(...)` (takes the secret's name for its messages), `upload(...)` (strips a named variable from children's env) and `liveCheck(...)` (`addresses`, returns the problems still pending);
   - `deploy()` composes them, and its messages stay identical;
-  - export `SUBDOMAIN`, `succeeded`, `describeFailure` and `reason`.
+  - export `SUBDOMAIN`, `PROJECT_NOT_FOUND`, `succeeded`, `describeFailure` and `reason`.
 - `scripts/deploy-test.mjs` (new):
   - `PREFIX`, `WATCHED`, `touchesDeploy(files)`;
-  - `changedFiles(cwd)`: `git rev-parse --verify HEAD^2`, then `git diff --name-only --no-renames HEAD^1 HEAD`;
-  - `deployTest(io)`, where `io` adds `changes` and `now` to deploy()'s io;
-  - project list: `GET /accounts/{id}/pages/projects?per_page=10&page=N`, as wrangler pages it, capped at `MAX_PAGES`;
-  - delete: `DELETE /accounts/{id}/pages/projects/{name}`.
+  - `changedFiles(cwd, env)`: `git rev-parse --verify HEAD^2`, then `git diff -z --name-only --no-renames --no-ext-diff HEAD^1 HEAD`, with `env` (the process's, minus both secrets);
+  - `buildForTest(io)`, the `build` mode: refuses either secret, writes `relevant=true|false` through `io.output` (appended to `GITHUB_OUTPUT` when set), then runs `npm ci --no-audit --no-fund`, `npm run build` and `node scripts/check-release-bundle.mjs dist`;
+  - `deployTest(io)`, the default mode, and `cleanUp(io)`, the `clean-up` mode: `io` adds `changes` and `now` to deploy()'s io. Both read `BUILD_RESULT`. They share the account lookup, the project list (`GET /accounts/{id}/pages/projects?per_page=10&page=N`, as wrangler pages it, capped at `MAX_PAGES`), delete (`DELETE /accounts/{id}/pages/projects/{name}`) and the sweep;
+  - the command line reads the mode from `process.argv[2]`.
 - `WATCHED`:
   - the `deploy/` folder;
   - `public/`;
   - `package.json`, `package-lock.json`, `toolchain.env`, `index.html`, `vite.config.ts`;
-  - the scripts `deploy.sh`, `deploy-pages.mjs`, `deploy-test.mjs`, `pages-headers.mjs` and `check-release-bundle.mjs`;
+  - the scripts `deploy.sh`, `deploy-pages.mjs`, `deploy-test.mjs`, `pages-headers.mjs`, `check-release-bundle.mjs` and `toolchain-check.sh` (it picks the jobs' Node);
   - `.github/workflows/ci.yaml` and `deploy.yaml`.
 - `tests/make/support/cloudflare-fake.ts` (new): `fakeFetch`, `json` and `cfError`, moved from `deploy-pages.test.ts`. That file changes only its imports.
+- Proposed YAML: `deploy-test-build` (checkout with `fetch-depth: 2`, Node, `node scripts/deploy-test.mjs build`, then `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2` when `relevant` is `true`) and `deploy-test` (`needs` it, `if: ${{ !cancelled() && github.event_name == 'pull_request' }}`, `environment: development`, checkout with `fetch-depth: 2`, Node, `actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2` when the build job succeeded and found the change relevant, the script with `DEV_DEPLOY_SECRET` and `BUILD_RESULT`, then `if: cancelled()` the `clean-up` mode). The pins are the ones `ci.yaml` uses, and the release tag's commit for download-artifact, which `ci.yaml` does not use yet.
 - `docs/deploy.md`:
   - step 3 now says the `/deploy` entry exists and that auto-merge is accepted;
-  - a new "Deploy test" section covers the test account, the token, the secret (environment rule `refs/pull/*/merge`, and a Dependabot secret of the same name), the job YAML, making `deploy-test` required, the limits, and the failure rows.
+  - a new "Deploy test" section covers the two jobs, the test account, the token, the secret (environment rule `refs/pull/*/merge`, and a Dependabot secret of the same name), the job YAML, one green run before making `deploy-test` required, the limits, and the failure rows.
 - `game-architecture.md` §18:
   - the `dependabot.yml` bullet becomes done;
   - a new deploy-test bullet.
 - GDD `decision-log.md`: D57. `docs/standards/testing.md`: a deploy-test line.
-- `deferred-work.md`: `resolved:` on the wrangler auto-merge entry.
+- `deferred-work.md`: the wrangler auto-merge entry records the decision, and that the gate holds only once the owner has added the jobs and made `deploy-test` required.
 
 ## Tasks & Acceptance
 
 **Execution:**
 - [x] `tests/make/support/cloudflare-fake.ts`, `tests/make/deploy-test.test.ts`: the matrix tests, written first. Each must be seen failing.
 - [x] `scripts/deploy-pages.mjs`: extract the shared steps; the existing tests stay green.
-- [x] `scripts/deploy-test.mjs`: the gate, the guards, build, create, upload, the live check, delete and the sweep.
-- [x] Docs, architecture, GDD, testing.md and deferred-work as in the Code Map.
+- [ ] `scripts/deploy-test.mjs`: the gate, the guards, the `build` mode, create, upload, the live check, delete, the sweep and the `clean-up` mode.
+- [ ] Docs, architecture, GDD, testing.md and deferred-work as in the Code Map, with the two-job YAML.
 
 **Acceptance Criteria:**
-- Given the proposed YAML, when the owner adds it, then `deploy-test` runs `node scripts/deploy-test.mjs` with `DEV_DEPLOY_SECRET` from the `development` environment. The PR and `docs/deploy.md` carry the same YAML.
+- Given the proposed YAML, when the owner adds it, then `deploy-test-build` runs `node scripts/deploy-test.mjs build` with no secret, and `deploy-test` runs `node scripts/deploy-test.mjs` with `DEV_DEPLOY_SECRET` from the `development` environment. The PR and `docs/deploy.md` carry the same YAML (amended 2026-12-30, entry 1).
 - Given any run, then no log line holds the secret, the account ID, the account name or an email address. Every test asserts this (ASVS 13.3.1, 16.2.5).
 - The test account isolates wrangler's token use (ASVS 13.3.2, 15.2.5). Hand-checked in the PR.
 
 ## Design Notes
 
-Limits: the test catches a broken wrangler, not a malicious one. A hostile release still meets `DEPLOY_TOKEN` once it is merged and the owner approves a deploy. The custom domain's zone settings are not covered, because only the production deploy checks them. A cancelled run leaves its project until a later run's sweep.
+Limits:
+- The test catches a broken wrangler, not a malicious one. A hostile release still meets `DEPLOY_TOKEN` once it is merged and the owner approves a deploy.
+- Its guards are the pull request's own code. A pull request from a branch of this repository can change the script and print the secret, so what keeps the secret harmless is the token's scope (Pages on a throwaway account), not the script.
+- It runs the steps `deploy-pages.mjs` shares with it, not the production-only ones: `deploy.sh`, `deploy.yaml`, the project read and its Connect-to-Git refusal, the custom-domain check and the prune. They are watched so that changing them tests the shared steps.
+- The custom domain's zone settings are not covered, because only the production deploy checks them.
+- A run cancelled within its last few seconds, or before Node is set up, can leave its project to the sweep, which runs only in a later run that deploys.
 
 ## Verification
 
@@ -158,4 +175,68 @@ Limits: the test catches a broken wrangler, not a malicious one. A hostile relea
 
 ## Spec Change Log
 
+- 2026-12-30, build review, loop 1 (frozen decision replaced; the PR lists this for the owner to confirm). Triggering
+  findings: review rows 6 and 18 (high), and rows 7 and 24 (medium).
+  - What was false. The frozen decision "The script builds the game itself. That keeps the job's YAML to checkout,
+    Node and one command." cannot hold beside the frozen rule "Children never see the secret, except wrangler". The
+    script removed `DEV_DEPLOY_SECRET` from each child's environment, but on Linux a process can read the starting
+    environment of any same-user process from `/proc/<pid>/environ`. `npm ci` runs every dependency's install script,
+    and the build runs Vite's plugins, so third-party code could read the secret from the script's own process, or
+    leave a process behind that reads wrangler's. git, the change reader, also inherited the secret.
+  - What was amended (the recommended option, taken under the owner's standing instruction of 2026-12-26):
+    - the build moves to its own job, `deploy-test-build`, which has no secret, runs `node scripts/deploy-test.mjs
+      build`, and uploads `dist/` as an artifact;
+    - the `deploy-test` job holds the secret and downloads `dist/`. It runs no third-party code but npm installing
+      wrangler with scripts off, and wrangler; git gets an environment without the secret;
+    - `deploy-test` runs even when the build job fails (`!cancelled()`) and fails unless `BUILD_RESULT` is `success`,
+      because GitHub counts a skipped job as a passed required check;
+    - a last step with `if: cancelled()` runs `node scripts/deploy-test.mjs clean-up`, which deletes this run's project
+      and sweeps. `ci.yaml` cancels a pull request's run on every new push, so without it most leftovers would wait for
+      a later run's sweep (rows 7 and 24). GitHub runs steps whose condition holds after a cancellation, within its
+      5-minute cancellation timeout (docs: Workflow cancellation);
+    - the matrix rows marked *, the first acceptance criterion and the Design Notes' limits follow from these.
+  - Known-bad state avoided: the secret within reach of every npm dependency's install script and every Vite plugin.
+  - The re-derivation edits the pushed commits' code in new commits rather than reverting them, because the commits are
+    already on the pull request; the KEEP list says what carries over.
+  - KEEP: the guard order (`DEPLOY_TOKEN` first, then the change list, the secret, then any request); the
+    production-project guard before any create or DELETE; the `TEST_PROJECT` check on every DELETE path; a DELETE by
+    name after any create attempt, with a 404 of code 8000007 counted as gone; the sweep's ISO-date and hour rules; the
+    shared `deploy-pages.mjs` functions with production's messages unchanged; `-z`, `--no-renames` and `--no-ext-diff`;
+    the redactor on every line; the synthetic test data and the fake Cloudflare API.
+
 ## Review Triage Log
+
+**Build's own review, loop 0 (bmad-build step 4, 2026-12-30, on `4f7dcf3` against `82b3b94`, a 90,938-byte diff).**
+Layers that ran, as independent subagents at the session's model: Blind Hunter, Edge Case Hunter and Verification Gap.
+The build workflow has no Acceptance Auditor; that layer runs in the independent `bmad-code-review` pass. 24 findings:
+one intent_gap group (rows 6, 18) and one bad_spec group (rows 7, 24), which looped back (Spec Change Log entry 1);
+15 patched in 11 groups as part of the re-derivation; 4 rejected; 1 deferred. Two checks settled findings: git without
+`-z` prints `"public/na\303\257ve.txt"` and `"public/tab\tname.txt"`, quotes included; and GitHub's Workflow
+cancellation page says steps whose `if` still holds keep running after a cancel, within a 5-minute timeout.
+
+| # | Layer | Finding | Verdict | Disposition |
+|---|---|---|---|---|
+| 1 | Verification Gap | Removing any `WATCHED` entry but `deploy/` passes every test, because the tests loop over `WATCHED` itself | medium | patched (with 5): the test checks one literal file for each Code Map entry, independent of `WATCHED`. Pre-verified gap |
+| 2 | Verification Gap | The command-line entry point is never run | medium | patched: a process-level test runs each mode from a copy of `scripts/` with no git and checks that it fails closed; the modes make the entry point a branch of its own. Pre-verified gap |
+| 3 | Verification Gap | No test checks that the account-count message names `DEV_DEPLOY_SECRET` | low | patched: the case matches `DEV_DEPLOY_SECRET must see exactly one account`. Pre-verified gap |
+| 4 | Verification Gap | The criterion says every test asserts no leaks; nine do not | medium | patched (with 14, 23): every `deployTest`, `cleanUp` and `buildForTest` case checks `leaks()`, so the criterion holds |
+| 5 | Verification Gap | The matrix's watched-paths row is not really verified | medium | patched with 1 |
+| 6 | Blind Hunter | The build's third-party code (install scripts, Vite plugins) can read `DEV_DEPLOY_SECRET` from `/proc/$PPID/environ`, so "children never see the secret" holds in form only | high | intent_gap (with 18): the script process holding the secret is the build's parent, and a same-user read of `/proc/<pid>/environ` needs only ptrace read access, which Yama does not restrict. The frozen decision to build in the script is the cause. Spec Change Log entry 1. The same exposure in `deploy.yaml`, whose `npm ci` and build run in the job before `DEPLOY_TOKEN`'s step, predates this fix and is deferred, `owner: owner decision` |
+| 7 | Blind Hunter | `ci.yaml`'s cancel-in-progress cancels runs routinely, and nothing deletes a cancelled run's project | medium | bad_spec (with 24): the Design Notes accepted a gap the intent's "always deletes" does not; the fix is a new mode, so not a patch. Spec Change Log entry 1 |
+| 8 | Blind Hunter | "The next run's sweep" may be far off: only a run that deploys sweeps | low | patched (with 19): the messages and `docs/deploy.md` say a later run that deploys sweeps it, and the clean-up step covers cancelled runs. Sweeping on every run would break the frozen "no request when nothing relevant changed" |
+| 9 | Blind Hunter | Leaving out `fetch-depth: 2` silently makes every pull request relevant, and nothing checks the proposed YAML | low | rejected: it fails closed (every pull request is deployed, and the log says the files could not be listed), and the fix would add a check of its own. The re-derived design checks the YAML anyway (matrix row "Proposed YAML") |
+| 10 | Blind Hunter | The guards are the pull request's own code, so "fails closed" overstates what protects the secret | medium | patched: the Limits in `docs/deploy.md` say a branch pull request can change the script, and that the token's scope, not the script, keeps the secret harmless; setup asks for nothing but this secret in `development` |
+| 11 | Blind Hunter | Watched production-only paths (`deploy.sh`, `deploy.yaml`, the project read, the Git refusal, the custom domain, the prune) are never exercised, and the Limits do not say so | low | patched: the Limits name them |
+| 12 | Blind Hunter | The docs test is weak: seven paths appear elsewhere in the doc, and it checks one direction only | low | patched: it compares the "paths it watches" list with `WATCHED` as sets |
+| 13 | Blind Hunter | No test needs `-z`: a non-ASCII or tab name would be quoted without it | medium | patched: the merge test adds `public/naïve.txt` and a tab name, and expects them raw. Without `-z` git quotes them, so a change to `public/` alone would pass untested |
+| 14 | Blind Hunter | The leak criterion is not met | medium | patched with 4 |
+| 15 | Blind Hunter | The failure table lacks the environment refusal, `could not list the Pages projects`, the 50-page limit and "not a list", and its production-branch advice does not fit a test project | low | patched: rows for each, and for the new build-job and `BUILD_RESULT` messages |
+| 16 | Blind Hunter | The deferred-work entry is marked resolved before the owner steps are done; setup should ask for one green real run before the check is required; real-API assumptions are untested | medium | patched: the entry says the gate holds only once the jobs are added and `deploy-test` is required, and setup step 5 asks for a green run on a pull request that touches `deploy/` first |
+| 17 | Blind Hunter | Spec bookkeeping: matrix test names, "table" against a list in the Code Map, an empty Review Triage Log | low | rejected: the fix edits this build's spec. The matrix was rewritten in Spec Change Log entry 1, and this step writes the log |
+| 18 | Edge Case Hunter | Same as row 6 | high | intent_gap with 6 |
+| 19 | Edge Case Hunter | A run with nothing relevant returns before the sweep, so leftovers stay | low | patched with 8 |
+| 20 | Edge Case Hunter | HEAD may be a merge other than GitHub's test merge, so the first parent is wrong and the check fails open | low | rejected: the jobs run only on `pull_request`, where checkout checks out `refs/pull/N/merge`, a merge of the head into the base. Another merge needs a YAML change, and the fix would add a guard |
+| 21 | Edge Case Hunter | A brand-new project's `pages.dev` address may take longer than the live check's 25 tries (about 2 minutes) | maybe-false | deferred (medium if true, unverified): the production deploy's first run created a new project and passed the same check. The first real runs settle it; setup step 5 asks for one green run before the check is required |
+| 22 | Edge Case Hunter | `scripts/toolchain-check.sh`, which picks the jobs' Node, is not watched | low | patched: added to `WATCHED` and the docs |
+| 23 | Edge Case Hunter | The leak criterion is not met | medium | patched with 4 |
+| 24 | Edge Case Hunter | "Always deletes" is false when the run is cancelled | medium | bad_spec with 7 |
