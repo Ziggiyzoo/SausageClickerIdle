@@ -85,3 +85,68 @@ jobs:
           name: harness-report
           path: reports/
           if-no-files-found: ignore
+    
+  deploy-test-build:
+    name: deploy-test-build
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      relevant: ${{ steps.build.outputs.relevant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its first parent, which the script compares to list the pull request's files.
+          fetch-depth: 2
+      - id: node
+        run: echo "version=$(scripts/toolchain-check.sh --get NODE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+          cache: npm
+      - id: build
+        run: node scripts/deploy-test.mjs build
+      - if: steps.build.outputs.relevant == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deploy-test-dist
+          path: dist/
+          if-no-files-found: error
+          # The action leaves out dotfiles by default, and wrangler deploys them (a .well-known/ in public/, say).
+          include-hidden-files: true
+          retention-days: 1
+
+  deploy-test:
+    name: deploy-test
+    needs: deploy-test-build
+    # Runs after a failed build too, because a skipped job would pass the required check; the script then fails it.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: development
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - id: node
+        run: echo "version=$(scripts/toolchain-check.sh --get NODE)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node.outputs.version }}
+      - if: needs.deploy-test-build.result == 'success' && needs.deploy-test-build.outputs.relevant == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: deploy-test-dist
+          path: dist
+      - run: node scripts/deploy-test.mjs
+        env:
+          DEV_DEPLOY_SECRET: ${{ secrets.DEV_DEPLOY_SECRET }}
+          BUILD_RESULT: ${{ needs.deploy-test-build.result }}
+      # When the run is cancelled, GitHub stops the step above; this deletes the project it may have created.
+      - if: cancelled()
+        run: node scripts/deploy-test.mjs clean-up
+        env:
+          DEV_DEPLOY_SECRET: ${{ secrets.DEV_DEPLOY_SECRET }}
+          BUILD_RESULT: ${{ needs.deploy-test-build.result }}
