@@ -127,3 +127,13 @@ Not changed: the investor's 120 s free reward stays, although it exceeds the Bul
 - **Open items:** none blocks the GDD. Phase 2 stories wait on the share-tail `bmad-correct-course` (D51) and the PRD's Phase 2 update. D38 to D52 stand as recommendations taken under the owner's instruction, and each can be overridden.
 - **Polish, narrative and external handoffs:** `doc_standards` and `external_handoffs` are empty, and the idle-incremental guide sets no narrative flag, so these steps did nothing.
 - Status: draft v0.5, finalised 2026-12-30.
+
+## Share-tail correct-course (2026-12-30)
+
+Change signal: the owner ran `bmad-correct-course` on "tail decisions, relating to the end of each area", the precondition D51 set for Phase 2 stories. Proposal: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-30-share-tail.md`.
+
+| # | Decision | Source | Status |
+|---|---|---|---|
+| D53 | Share tail. `WIN_THRESHOLD` 0.95, `RIVAL_REGION_BASE` 45 and the other rival constants stay as shipped. The share bar marks the win line at `WIN_THRESHOLD`, and its label names the target until the win and rounds down, so the bar never shows the target reached before the win. A post-Phase-1 fix builds it. No save field changes (`SCHEMA_VERSION` stays 4), and no D34 setting moves. D51's precondition is met. | Owner, 2026-12-30: the bar "started to feel very slow around 92%, but I think that is OK"; option (d) "Marker only" chosen over the recommended (c) (`WIN_THRESHOLD` 0.80 with `RIVAL_REGION_BASE` 213.75) | Settled |
+
+The owner also said "I think I was expecting more power from some of the lvl 50 upgrades". Level 50 is a Small milestone (x`MILESTONE_SMALL`). The remark is recorded in `deferred-work.md` for an owner decision before the P2-E1 stories. Nothing changes here.

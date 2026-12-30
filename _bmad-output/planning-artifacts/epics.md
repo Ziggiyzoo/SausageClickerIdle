@@ -145,7 +145,7 @@ No UX document exists. UX requirements are taken from the GDD (Art Style, Contro
 - UX-DR1: Main screen: your stand facing the rival, a share bar across the top, the item list below. Portrait first, scaling to desktop.
 - UX-DR2: Tabs for Phase 1 features only. Phase 1 has Map, Upgrades, Shares, Achievements and Settings. The Dimension and Arcade tabs are hidden.
 - UX-DR3: Keyboard map in one table (`ui/input/keymap.ts`): Space or Enter clicks, digits 1–9 buy items, a key cycles buy amount. Bindings are proposed (assumption D12) and need owner confirmation.
-- UX-DR4: Share bar is `role="progressbar"` with `aria-valuenow` and a numeric label.
+- UX-DR4: Share bar is `role="progressbar"` with `aria-valuenow` and a numeric label, and marks the win line at `WIN_THRESHOLD` with the target named in the label (D53, owner 2026-12-30; post-Phase-1 fix `share-bar-win-marker`).
 - UX-DR5: Customers are announced through a polite `aria-live` region and can be opened by keyboard.
 - UX-DR6: Mini-game views have instructions text, a Paused overlay with a resume button, and an on-screen button set for touch.
 - UX-DR7: Welcome-back summary shows how far the rival pulled ahead.
@@ -288,6 +288,7 @@ Collected here so a fresh session can see them. Update the status column as item
 | 14 | Dividend band feasibility: with `DIVIDEND_CAP` 0.15, one conquered location gives at most a 13% dividend share of income | Harness result decides; retune `DIVIDEND_CAP` or `DIVIDEND_STEP` if the band fails. Result: Met at the Phase 1 exit (Story 10.9, 2026-12-27): 0.117 to 0.121 on seeds 1 to 5 for `idle`, `active` and `baseline`, band 0.1 to 0.4, no tolerance. Owner to close | Open, result recorded |
 | 15 | Epic 4 readings: one shared `RIVAL_LIMIT_RATIO`, the retuned rival placeholders, the append-only `conquered` list, no refresh of the final location's record in Phase 1, events not cutting click income, hidden-tab event handling, the Tea Urn reading, the counting rules (D26, D27, D28), CI running `activeHeld`, and the exit-run stall rule | Stories 4.1 to 4.6 | Owner confirmed each recommended answer on 2026-12-18 | Decided |
 | 16 | Placeholder `counterFactor` values (0.25, 0.30, 0.15): an `active` run counters every event it meets, so events may not bite a clicker. Epic 4 agents may not retune them (OD1) | Stories 4.5, 4.6 | Owner decided 2026-12-18: larger factors, with a seconds-to-counter figure in the harness report. Done in the post-epic fixes; values are agent-proposed and the owner confirms them (D28) | Decided |
+| 17 | The share tail before a win: the last stretch of each location's share bar felt slow in the owner's Phase 1 playthrough; options were a lower `WIN_THRESHOLD` with a matching `RIVAL_REGION_BASE`, or a win marker only | Story 10.9 exit; GDD D51 | Owner decided 2026-12-30 (D53): the pace from about 92% is acceptable, so the constants stay; a post-Phase-1 fix marks the win line on the share bar (`sprint-change-proposal-2026-12-30-share-tail.md`) | Decided |
 
 **Process notes**
 - The PRD is a thin wrapper (Option B). The GDD is the requirements document, and FRs cite the shared goals G1 to G3.
@@ -2354,6 +2355,8 @@ So that the core loop is playable.
 **Then** it reports no violations
 
 **As built (Story 10.2; not an acceptance criterion):** see architecture 7.3 "As built (Story 10.2)" and `spec-10-2-play-screen-share-bar-and-rival-events.md`. `SCHEMA_VERSION` stays 4.
+
+**Changed after Phase 1 (post-Phase-1 fix `share-bar-win-marker`, GDD D53, owner 2026-12-30; not an acceptance criterion of this story):** the share bar draws a line at `WIN_THRESHOLD` from config. Its label names the target until the win ("(win at 95%)", then "(won)") and rounds the figure down to 0.1, so the bar never shows the target reached before the win. The line keeps 3:1 contrast and survives forced colours. No core, save or balance change. See `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-30-share-tail.md` P1.
 
 ### Story 10.3: Tabs for Phase 1 features
 

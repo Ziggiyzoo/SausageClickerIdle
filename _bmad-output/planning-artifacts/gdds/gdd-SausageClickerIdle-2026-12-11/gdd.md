@@ -4,7 +4,7 @@ game_type: idle-incremental
 platforms: [web-desktop, web-mobile, capacitor-android-later, capacitor-ios-later]
 created: 2026-12-11
 updated: 2026-12-30
-status: draft v0.5 (Phase 2 update, finalised 2026-12-30; v0.2 finalised and assumptions approved in principle by owner, 2026-12-11)
+status: draft v0.5 (Phase 2 update, finalised 2026-12-30; share-tail decision D53 added by bmad-correct-course 2026-12-30; v0.2 finalised and assumptions approved in principle by owner, 2026-12-11)
 source_of_truth: docs/design/sausage-clicker-seed.md
 phase_map: docs/design/sausage-clicker-phase-map.md
 ---
@@ -102,7 +102,7 @@ The game loop is entirely player-paced. Nothing advances a location, region or d
 
 ### Win/Loss Conditions
 
-- **Win a location:** `share >= WIN_THRESHOLD` (95%, placeholder). The rival leaves and can never win the location back. A win happens only while the game is running (owner decision 2026-12-11), never during an offline settle. **Move on** then waits for the player.
+- **Win a location:** `share >= WIN_THRESHOLD` (95%, placeholder). The rival leaves and can never win the location back. A win happens only while the game is running (owner decision 2026-12-11), never during an offline settle. **Move on** then waits for the player. The share bar marks `WIN_THRESHOLD` with a line, and its label names the target until the win **[D53, owner decision 2026-12-30]**.
 - **Loss:** none. There is no fail state, and no soft-lock: the rival's ceiling is finite, so growing your income always wins the location (D23). Rival events only reduce share or income temporarily, and an absent player is never punished.
 - **End of content:**
   - Phase 1: beating Village Fête's final location grants the region-complete achievement, then shows an end-of-slice screen. The location is recorded as conquered at that moment (dominance from the share and time held so far; at the win itself that is no time, so the record carries the share score alone, **[owner-confirmed 2026-12-18 for Phase 1: the record is not updated as the player keeps playing; Epic 5 decided on 2026-12-21 (OD2) that it is not refreshed: the current location never pays a dividend to itself, so this has no Phase 1 effect]**), so it pays dividends and Shares. The player stays in it with every system running, and Move on is unavailable **[ASSUMPTION D17]**. Bulk-buy unlocks at this point, so Phase 1 players only use it after the slice ends.
@@ -689,7 +689,7 @@ Interface first, with placeholder art (cards, icons, CSS animation). Art directi
 - one customer sprite per type (5 defined)
 - map tiles
 
-**Layout:** portrait-phone first, scaling up to desktop. The main screen has your stand facing the rival chippy, the market-share bar across the top, and the item list below. **Tabs:** Map, Upgrades, Shares, Dimension, Achievements, Arcade, Settings. Phase 1 shows only the tabs it needs. Phase 2 adds the Arcade tab from the start and the Dimension tab from the first Ascend unlock **[ASSUMPTION D40, D46]**. The Dimension tab holds Ascend and its live payout, the dimension number and current twist, the permanent tree with the effective offline rate, and the dimension milestones. **Settings:** number format; buy amount x1/x10/x100/max (once unlocked); reduced motion; sound on/off; Timing (Standard, Relaxed, Customers wait, D36); keyboard shortcuts on or off (D20). The Auto-buy on/off switch sits beside the buy amount once Auto-buy is bought **[ASSUMPTION D43]**.
+**Layout:** portrait-phone first, scaling up to desktop. The main screen has your stand facing the rival chippy, the market-share bar across the top with a line at `WIN_THRESHOLD` (D53), and the item list below. **Tabs:** Map, Upgrades, Shares, Dimension, Achievements, Arcade, Settings. Phase 1 shows only the tabs it needs. Phase 2 adds the Arcade tab from the start and the Dimension tab from the first Ascend unlock **[ASSUMPTION D40, D46]**. The Dimension tab holds Ascend and its live payout, the dimension number and current twist, the permanent tree with the effective offline rate, and the dimension milestones. **Settings:** number format; buy amount x1/x10/x100/max (once unlocked); reduced motion; sound on/off; Timing (Standard, Relaxed, Customers wait, D36); keyboard shortcuts on or off (D20). The Auto-buy on/off switch sits beside the buy amount once Auto-buy is bought **[ASSUMPTION D43]**.
 
 **Fixed art slots used in Phase 2:** the Stand and Van tier sprites, the rival shop sprites for regions 2 and 3, and the investor and rival spy customer sprites.
 
@@ -766,7 +766,7 @@ One BMAD epic set per phase. Phase 1 detail is in `_bmad-output/planning-artifac
 | 5 | Art and audio direction | None |
 | 6 | Challenge runs | None |
 
-**Before Phase 2 stories [ASSUMPTION D51]:** the owner's share-tail decision (the last stretch of market share before a win felt slow in the owner's Phase 1 playthrough; deferred work proposes a lower `WIN_THRESHOLD` with a matching `RIVAL_REGION_BASE`, and a win marker on the bar) goes through `bmad-correct-course` first, because regions 2 and 3 are tuned on the rival constants it would change. Phase 2 balance work also revisits Fish Friday's missing effect (its rival boost moves region 1 time by nothing measurable, Rival events), Night Shift reachability, the nightly band design (deferred work owned by `phase 2`) and whether Cut-throat's rival growth is felt at all, since it speeds the rival towards the same ceiling (owner's knob, D34).
+**Before Phase 2 stories [ASSUMPTION D51; met by D53]:** the owner's share-tail decision went through `bmad-correct-course` on 2026-12-30 (D53, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-30-share-tail.md`). The last stretch before a win felt slow from about 92%, and the owner judged that pace acceptable. `WIN_THRESHOLD` and the rival constants stay as shipped, so regions 2 and 3 are tuned on them, and a post-Phase-1 fix marks the win line on the share bar. Phase 2 stories no longer wait on it. Phase 2 balance work also revisits Fish Friday's missing effect (its rival boost moves region 1 time by nothing measurable, Rival events), Night Shift reachability, the nightly band design (deferred work owned by `phase 2`) and whether Cut-throat's rival growth is felt at all, since it speeds the rival towards the same ceiling (owner's knob, D34).
 
 *Traceability: seed header; phase map (Phase 2 in detail).*
 
@@ -865,6 +865,7 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D50 | Phase 2 harness targets and bot policy **[ASSUMPTION, as D38]** | Number Balancing; Balance harness; Balance constants; Success Metrics |
 | D51 | Share-tail correct-course before Phase 2 stories; Phase 2 balance revisits **[ASSUMPTION, as D38]** | Development Epics; Open items |
 | D52 | Review corrections: customer-paid Shares do not count towards Dimension currency; Ascend clears an unclaimed welcome-back record and ends an open Arcade game; the dimensions-completed family thresholds; `DIM2_REGION1_RATIO` measured per twist at Ascend delay 0 **[ASSUMPTION, as D38]** | Shares; Customers; Prestige and Reset Mechanics; Meta-Progression; Balance harness; Economy and Resources |
+| D53 | Share tail: `WIN_THRESHOLD` 0.95 and the rival constants unchanged (the pace from about 92% to the win is accepted); the share bar marks the win line and names the target until the win, in a post-Phase-1 fix (owner, 2026-12-30) | Win/Loss Conditions; Art Style; Development Epics; Open items |
 
 ### Dependencies
 
@@ -878,6 +879,6 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 2. Trademark check on rival names before any release.
 3. Phase 2 epics are proposed (D13) and not named by the phase map; their content now follows the Phase 2 sections of this GDD. Stories come from `bmad-create-epics-and-stories` after the PRD's Phase 2 update.
 4. D38 to D52 (Phase 2 update, 2026-12-30) were taken as the agent's recommendations under the owner's standing instruction, not reviewed one by one; any can be overridden by a change request.
-5. Before Phase 2 stories: the share-tail decision through `bmad-correct-course` (D51).
-6. At Phase 2 balance: Fish Friday's missing effect, Night Shift reachability and the nightly band design (D51); `RIVAL_DIMENSION_STEP` is decided in Phase 3 (D41); whether Cut-throat is felt (D51); the permanent-tree prices against `DIM2_REGION1_RATIO` in P2-E3 (D50).
+5. Done: the share-tail decision went through `bmad-correct-course` on 2026-12-30 (D51, D53). No constant changes, and the share bar marks the win line (post-Phase-1 fix).
+6. At Phase 2 balance: Fish Friday's missing effect, Night Shift reachability and the nightly band design (D51); `RIVAL_DIMENSION_STEP` is decided in Phase 3 (D41); whether Cut-throat is felt (D51); the permanent-tree prices against `DIM2_REGION1_RATIO` in P2-E3 (D50); the owner's remark that level-50 milestones felt weaker than expected (2026-12-30; `deferred-work.md` entry, owner decision, before the P2-E1 stories).
 7. Owner confirmations still open from before this update: the 2026-12-18 `counterFactor` retune (Rival events), Close forfeiting the welcome-back x2 (Story 10.5, Customers) and the post-Epic-9 balance fix numbers (D31).
