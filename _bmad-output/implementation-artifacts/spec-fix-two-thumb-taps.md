@@ -2,7 +2,7 @@
 title: 'Count every tap on Click Grill Master, including overlapping two-thumb taps'
 type: 'bugfix'
 created: '2026-12-30'
-status: 'in-review'
+status: 'done'
 route: 'oneshot'
 review_loop_iteration: 0
 baseline_commit: '82b3b94e5af40fb7f2d5cfe26bb9446409f531c7'
