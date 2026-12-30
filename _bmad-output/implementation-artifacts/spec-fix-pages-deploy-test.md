@@ -2,7 +2,7 @@
 title: 'Deploy test: deploy each deploy-relevant PR to a throwaway Pages project, check it, delete it'
 type: 'feature'
 created: '2026-12-30'
-status: 'in-progress'
+status: 'in-review'
 baseline_commit: '82b3b94e5af40fb7f2d5cfe26bb9446409f531c7'
 route: 'dispatch'
 review_loop_iteration: 1
@@ -73,7 +73,7 @@ Rows marked * were added or changed on 2026-12-30 (Spec Change Log entry 1). The
 | Cancelled before anything was made* | `clean-up` with no secret, or `BUILD_RESULT` not success | exit 0; no request | "clean-up has nothing to delete when %s" |
 | Changed files | real git repo with a merge commit, a rename and a non-ASCII name | every path listed raw; no merge parent means unknown | "lists a PR's files from its merge commit, with both sides of a rename"; "cannot say when HEAD is not a merge, or there is no repository" |
 | Watched paths* | the list in the Code Map | `touchesDeploy` matches each, and `docs/deploy.md` lists exactly them | "watches the deploy paths and only those"; "docs/deploy.md lists exactly the watched paths" |
-| Proposed YAML* | the block in `docs/deploy.md` | the secret and `environment` appear only in `deploy-test`; `deploy-test-build` runs the `build` mode; `deploy-test` needs it and runs on `!cancelled()`; a clean-up step runs on `cancelled()`; both check out with `fetch-depth: 2` | "docs/deploy.md proposes a build job without the secret and a deploy job with it" |
+| Proposed YAML* | the block in `docs/deploy.md` | the secret and `environment` appear only in `deploy-test`; `deploy-test-build` runs the `build` mode; `deploy-test` needs it and runs on `!cancelled()`; a clean-up step runs on `cancelled()`; both check out with `fetch-depth: 2` | "docs/deploy.md proposes a build job without the secret and a deploy job with it"; `fetch-depth: 2`: "checks out the merge and its parent in both jobs, and pins every action" (Spec Change Log entry 2) |
 | Command line* | `node scripts/deploy-test.mjs [build\|clean-up\|other]` in a copy with no git | fails closed with the same messages; an unknown mode exits 1 | "runs from the command line and fails closed (%s)" |
 
 </frozen-after-approval>
@@ -95,9 +95,10 @@ Rows marked * were added or changed on 2026-12-30 (Spec Change Log entry 1). The
   - `public/`;
   - `package.json`, `package-lock.json`, `toolchain.env`, `index.html`, `vite.config.ts`;
   - the scripts `deploy.sh`, `deploy-pages.mjs`, `deploy-test.mjs`, `pages-headers.mjs`, `check-release-bundle.mjs` and `toolchain-check.sh` (it picks the jobs' Node);
-  - `.github/workflows/ci.yaml` and `deploy.yaml`.
+  - `.github/workflows/ci.yaml` and `deploy.yaml`;
+  - `functions/`, `wrangler.toml`, `wrangler.json`, `wrangler.jsonc` and `.wrangler/`, which wrangler reads from the repository root when it deploys (review rows 25 and 36).
 - `tests/make/support/cloudflare-fake.ts` (new): `fakeFetch`, `json` and `cfError`, moved from `deploy-pages.test.ts`. That file changes only its imports.
-- Proposed YAML: `deploy-test-build` (checkout with `fetch-depth: 2`, Node, `node scripts/deploy-test.mjs build`, then `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2` when `relevant` is `true`) and `deploy-test` (`needs` it, `if: ${{ !cancelled() && github.event_name == 'pull_request' }}`, `environment: development`, checkout with `fetch-depth: 2`, Node, `actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2` when the build job succeeded and found the change relevant, the script with `DEV_DEPLOY_SECRET` and `BUILD_RESULT`, then `if: cancelled()` the `clean-up` mode). The pins are the ones `ci.yaml` uses, and the release tag's commit for download-artifact, which `ci.yaml` does not use yet.
+- Proposed YAML: `deploy-test-build` (checkout with `fetch-depth: 2`, Node, `node scripts/deploy-test.mjs build`, then `actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2` with `include-hidden-files: true` when `relevant` is `true`) and `deploy-test` (`needs` it, `if: ${{ !cancelled() && github.event_name == 'pull_request' }}`, `environment: development`, checkout with `fetch-depth: 2`, Node, `actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2` when the build job succeeded and found the change relevant, the script with `DEV_DEPLOY_SECRET` and `BUILD_RESULT`, then `if: cancelled()` the `clean-up` mode). Each job has `timeout-minutes: 15`, which with GitHub's 5 minutes after a cancel stays under the sweep's hour. The pins are the ones `ci.yaml` uses, and the release tag's commit for download-artifact, which `ci.yaml` does not use yet.
 - `docs/deploy.md`:
   - step 3 now says the `/deploy` entry exists and that auto-merge is accepted;
   - a new "Deploy test" section covers the two jobs, the test account, the token, the secret (environment rule `refs/pull/*/merge`, and a Dependabot secret of the same name), the job YAML, one green run before making `deploy-test` required, the limits, and the failure rows.
@@ -137,8 +138,8 @@ Limits:
 
 ## Implementation Notes
 
-- The spec is about 2,200 tokens, over the usual size. It was kept whole rather than split, under the owner's standing
-  instruction to take the recommended option (2026-12-26).
+- The spec up to these notes is about 2,100 words (roughly 2,800 tokens), over the usual size. It was kept whole rather
+  than split, under the owner's standing instruction to take the recommended option (2026-12-26).
 - Test first. `tests/make/deploy-test.test.ts` was run before `scripts/deploy-test.mjs` existed and failed on the
   import. After the build, 19 mutants of the script's guards were each caught by at least one test:
   - the production guard;
@@ -195,6 +196,24 @@ Limits:
   - the deploy job installs no Node packages through `setup-node`'s cache (no `cache: npm`), and its YAML test checks
     that it names no npm;
   - the YAML was parsed with PyYAML to confirm it is valid.
+- Review loop 1 patches (rows 25 to 45), each test seen failing first, either against the old code or against a mutant
+  of correct code:
+  - new tests: "refuses DEPLOY_TOKEN before it reads the changed files" (both modes, set and empty), "limits each job's
+    time to less than the sweep's hour", and in `deploy-pages.test.ts` "names DEPLOY_TOKEN in the account-count
+    message"; the 76 `deploy-pages` tests already there are unchanged;
+  - "reports a project it could not delete" gains two cases, a 404 with code 7003 and a 404 whose `errors` is not a list;
+  - "watches the deploy paths and only those" gains five watched files and three unwatched ones;
+  - the YAML test also checks `include-hidden-files: true`;
+  - changes to this PR's own tests (none is on `main`): the expected message for a 404 on this run's project goes from
+    `/was never created, so there is nothing to delete/` to `/does not exist \(it was never created, or is already
+    deleted\), so there is nothing to delete/`, and that clean-up case's title from "it was never created" to "it does not
+    exist"; the `GITHUB_OUTPUT` test's refused call sets `DEPLOY_TOKEN` to the synthetic production token instead of
+    `''`, so its new leak check can fail;
+  - 14 mutants, each caught by the test aimed at it: production naming another secret; any 404, or a 404 without an
+    errors list, counted as gone; `DEPLOY_TOKEN` checked after the change list, in each mode; a 60-minute job; each of
+    the five new watched paths dropped; `include-hidden-files` removed; the old wording; and the build refusal printing
+    the token unredacted;
+  - `deploy-test.test.ts` has 76 tests, `deploy-pages.test.ts` 77.
 - Messages start `deploy-test:` and go through the production redactor. The secret's name is passed to `findAccount` and
   `upload`, so production's messages still read `DEPLOY_TOKEN` and the test's read `DEV_DEPLOY_SECRET`.
 - Owner steps found while building, and written into `docs/deploy.md` and the PR:
@@ -233,6 +252,11 @@ Limits:
     name after any create attempt, with a 404 of code 8000007 counted as gone; the sweep's ISO-date and hour rules; the
     shared `deploy-pages.mjs` functions with production's messages unchanged; `-z`, `--no-renames` and `--no-ext-diff`;
     the redactor on every line; the synthetic test data and the fake Cloudflare API.
+- 2026-12-30, build review, loop 1 (frozen matrix, test column only; the PR lists this for the owner to confirm).
+  Triggering finding: review row 35. The "Proposed YAML" row claims both jobs check out with `fetch-depth: 2`, but the
+  test it names does not check that; "checks out the merge and its parent in both jobs, and pins every action" does.
+  AGENTS.md asks each frozen claim to name the test that checks it, so the row now names both. No behaviour changes, and
+  no code builds on it.
 
 ## Review Triage Log
 
@@ -270,3 +294,40 @@ cancellation page says steps whose `if` still holds keep running after a cancel,
 | 22 | Edge Case Hunter | `scripts/toolchain-check.sh`, which picks the jobs' Node, is not watched | low | patched: added to `WATCHED` and the docs |
 | 23 | Edge Case Hunter | The leak criterion is not met | medium | patched with 4 |
 | 24 | Edge Case Hunter | "Always deletes" is false when the run is cancelled | medium | bad_spec with 7 |
+
+**Build's own review, loop 1 (bmad-build step 4, 2026-12-30, on `193b04e` against `82b3b94`, a 141,200-byte diff).**
+Layers that ran, as independent subagents at the session's model: Blind Hunter, Edge Case Hunter and Verification Gap.
+The Acceptance Auditor runs in the independent `bmad-code-review` pass. 21 findings: none routed to intent_gap or
+bad_spec, so no loopback; 13 patched in 11 groups; 7 rejected; 1 carried (row 16); none deferred. Checks that settled
+findings: the installed wrangler 4.177.0 builds `join(cwd(), "functions")` (`wrangler-dist/cli.js`, line 179962), reads
+`wrangler.json`, `wrangler.jsonc` or `wrangler.toml` from its working folder (line 3520) and follows
+`.wrangler/deploy/config.json` (line 3496), and `deploy-pages.mjs` runs it with `cwd: root`; wrangler's upload skips only
+`.DS_Store`, `node_modules`, `.git` and `.wrangler` among dotfiles (line 179622); `actions/upload-artifact`'s README says
+`include-hidden-files` defaults to `false`, and that a name that exists fails without `overwrite: true`, but not how re-run
+attempts are scoped; GitHub's workflow-syntax and Workflow cancellation pages do not say whether a job that reaches
+`timeout-minutes` runs `if: cancelled()` steps; the `development` environment's rules are the branch `main` and the tag
+`test-deploy`. CI on `193b04e` passed `test`, `test-windows` and `integration`.
+
+| # | Layer | Finding | Verdict | Disposition |
+|---|---|---|---|---|
+| 25 | Blind Hunter | `functions/` and wrangler's config files (`wrangler.toml`, `.json`, `.jsonc`, `.wrangler/deploy/config.json`) change what production deploys but are not watched | medium | patched (with 36): added to `WATCHED`, the docs list and the Code Map; the test checks a literal file for each, and `src/functions/a.ts`, `sub/wrangler.toml` and `wrangler.toml.md` stay unwatched |
+| 26 | Blind Hunter | The wrangler auto-merge entry in `deferred-work.md` is marked resolved while the owner steps are still open | medium | carried: row 16, patched in loop 0. The entry still says the gate holds only once the owner has added the jobs, seen one green run and made `deploy-test` required, and that until then wrangler updates merge on CI alone |
+| 27 | Blind Hunter | Nothing checks the jobs once they are in `ci.yaml`, and nothing pins `timeout-minutes` even in the docs copy, though the sweep's hour depends on it | low | patched in part: "limits each job's time to less than the sweep's hour" checks each job's `timeout-minutes` plus GitHub's 5 cancellation minutes against `SWEEP_AGE_MS`. A test of `ci.yaml` itself is a follow-up in the PR: the jobs are not there yet, so it would pass without checking anything until the owner adds them |
+| 28 | Blind Hunter | Re-running `deploy-test` alone after the 1-day artifact expires fails at the download with no failure row; re-running the build job may hit a same-name artifact conflict | low | patched (with 40): a failure row for the expired artifact (push a commit, or re-run all jobs). The name conflict is unverified, because the README does not say how re-run attempts are scoped, so `overwrite: true` was not added; the PR tells the owner it is the fix if a re-run reports the conflict |
+| 29 | Blind Hunter | `if: cancelled()` may not run when the job reaches `timeout-minutes`, leaving the project | maybe-false | rejected (low if true): GitHub's pages do not say. If it does not run, the deploy step's own delete still runs unless that step is the one that hung, and a later deploying run's sweep removes the project once it is an hour old. A run that times out settles it |
+| 30 | Blind Hunter | The docs never tell the owner to keep `development` free of other secrets, though `refs/pull/*/merge` opens it to every branch pull request; the environment also has a tag rule `test-deploy` | medium | patched: setup step 3 says to keep nothing else in `development`, and why. The tag rule is the owner's, noted in the PR; agents cannot create tags |
+| 31 | Blind Hunter | A 404 for this run's project always prints "was never created", which is false when the deploy step deleted it before the clean-up step ran | low | patched: the message says the project does not exist (it was never created, or is already deleted) |
+| 32 | Blind Hunter | `remove()`'s own `TEST_PROJECT` check, the one place the frozen rule is enforced, has no test | low | rejected: an equivalent mutant. Both callers pass only matching names: this run's name is built from checked digits, and the sweep filters with `TEST_PROJECT` (`deploy-test.mjs`, the `stale` filter), while the sweep test checks that nothing else is deleted. The fix would export a new function. Recorded in the Implementation Notes |
+| 33 | Blind Hunter | The Implementation Notes' "about 2,200 tokens" is stale | low | rejected as a route: the fix edits this spec. The figure is corrected in the Implementation Notes, which this build writes |
+| 34 | Blind Hunter | Architecture §18 says the project is deleted "in every case", which the Limits contradict | low | patched: it says the project is deleted whatever happened after the create, and that a failed delete or a run cancelled in its last seconds leaves one for a later sweep |
+| 35 | Blind Hunter | The "Proposed YAML" matrix row names a test that does not check its `fetch-depth: 2` claim | low | rejected as a route: the fix edits this spec. Because AGENTS.md asks each frozen claim to name its test, Spec Change Log entry 2 adds the second test to the row |
+| 36 | Edge Case Hunter | Same as row 25 | medium | patched with 25 |
+| 37 | Edge Case Hunter | A page shorter than `per_page` ends the project list, so a server cap below 10 would make the production guard and the sweep miss later pages | maybe-false | rejected (low if true): whether Cloudflare caps this endpoint below 10 is not known here. If it did, the guard could miss the production project in a production account, and the run would create and delete only its own `sausage-clicker-ci-` project there; the sweep deletes only that pattern. Cloudflare's documented page limit for the endpoint settles it |
+| 38 | Edge Case Hunter | A create that times out on the client but completes later gets a 404 on the immediate delete, leaving the project | low | rejected: it needs a create slower than the 10-second request timeout that then succeeds; the sweep removes the project once it is an hour old; the fix (wait and retry) adds branches. The log's wording is fixed by row 31 |
+| 39 | Edge Case Hunter | `upload-artifact` leaves out dotfiles by default, so a dotfile in `public/` would be deployed by production but not by the test | low | patched: `include-hidden-files: true` on the upload step, checked by the YAML test |
+| 40 | Edge Case Hunter | Same as row 28's expired artifact | low | patched with 28 |
+| 41 | Edge Case Hunter | "Fails unless that job succeeded" is untrue on a pull request with nothing relevant, where the relevance check comes first | low | rejected: the wording is the spec's; `docs/deploy.md` steps 4 and 5 give the real order, which is the frozen guard order. The fix edits this spec |
+| 42 | Edge Case Hunter | The criterion says every test checks for leaks, but the `GITHUB_OUTPUT` command-line test does not | low | patched: it checks both runs' output, and its refused run now carries the synthetic production token so the check can fail. The `changedFiles`, `touchesDeploy` and YAML tests print nothing |
+| 43 | Verification Gap | No test checks that production's account-count message names `DEPLOY_TOKEN` | low | patched: "names DEPLOY_TOKEN in the account-count message" in `deploy-pages.test.ts`. Pre-verified gap |
+| 44 | Verification Gap | No test sends a DELETE a 404 other than "project not found", so counting any 404 as gone would pass | medium | patched: two cases in "reports a project it could not delete", in both modes. Pre-verified gap |
+| 45 | Verification Gap | No test checks that `DEPLOY_TOKEN` fails a pull request with nothing relevant, in the deploy and clean-up modes | medium | patched: "refuses DEPLOY_TOKEN before it reads the changed files", which also checks that git never ran. Pre-verified gap |
