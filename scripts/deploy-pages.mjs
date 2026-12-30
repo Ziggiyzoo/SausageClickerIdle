@@ -30,8 +30,8 @@ const TIMEOUT_MS = 30_000
 const ACCOUNT_ID = /^[0-9a-f]{32}$/
 const DEPLOYMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const SUBDOMAIN = /^[a-z0-9-]+\.pages\.dev$/
-// What a Cloudflare zone adds to a page: /cdn-cgi/ scripts (Bot Fight Mode's JavaScript detections, Rocket Loader, Email
-// Obfuscation) and the Web Analytics beacon.
+// What Cloudflare adds to a page: a zone's /cdn-cgi/ scripts (Bot Fight Mode's JavaScript detections, Rocket Loader, Email
+// Obfuscation) and the Web Analytics beacon, which the project's own setting adds on pages.dev too.
 const ZONE_SCRIPT = /\/cdn-cgi\/|cloudflareinsights\.com/
 // Unicode letters and digits too, so an internationalized domain (player@münchen.de) is caught as well as its punycode form.
 // The top-level label must start with a letter, so a version such as wrangler@4.177.0 is left alone.
@@ -330,7 +330,7 @@ export async function deploy({ env, root, fetch, run, log, error, wait }) {
       if (response.status !== 200) return `it answered HTTP ${response.status}`
       if (body !== page)
         return ZONE_SCRIPT.test(body)
-          ? 'Cloudflare added a script to the page, which the CSP blocks; turn off the zone setting that adds it (docs/deploy.md)'
+          ? 'Cloudflare added a script to the page, which the CSP blocks; turn off the setting that adds it, Web Analytics on the project or a zone setting on the custom domain (docs/deploy.md)'
           : "it does not serve this build's index.html"
       for (const [header, value] of Object.entries(headers)) {
         const got = response.headers.get(header)

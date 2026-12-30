@@ -156,6 +156,8 @@ const go = async (
 }
 const leaks = (out: string) =>
   [TOKEN, ACCOUNT.id, ACCOUNT.name, 'player@example.com'].filter((secret) => out.includes(secret))
+// Log lines give counts, never deployment IDs.
+const ids = (out: string) => [...OLD, LIVE_ID].filter((id) => out.includes(id))
 
 describe('scripts/deploy-pages.mjs', () => {
   it('creates the project on the first deploy, then deploys dist/ and checks the live site', async () => {
@@ -377,6 +379,9 @@ describe('scripts/deploy-pages.mjs', () => {
     const r = await go({ status: [0, 7] })
     expect(r.code).toBe(7)
     expect(r.calls.map((c) => c.url)).not.toContain(`https://${SUBDOMAIN}/`)
+    expect(r.calls.map((c) => c.url)).not.toContain(`https://${DOMAIN}/`)
+    expect(r.calls.filter((c) => `${c.method} ${c.url}` === routes.project)).toHaveLength(1)
+    expect(r.calls.filter((c) => c.url.includes('/deployments'))).toEqual([])
     expect(deletes(r.calls)).toEqual([])
   })
 
@@ -437,6 +442,19 @@ describe('scripts/deploy-pages.mjs', () => {
     // pages.dev passed on the first try and is not fetched again.
     expect(r.calls.filter((c) => c.url === `https://${SUBDOMAIN}/`)).toHaveLength(1)
     expect(r.calls.filter((c) => `${c.method} ${c.url}` === routes.project)).toHaveLength(1)
+    expect(deletes(r.calls)).toEqual([])
+    expect(leaks(r.out)).toEqual([])
+  })
+
+  // pages.dev has no zone: there the beacon comes from the project's own Web Analytics setting.
+  it('points to the project setting when the pages.dev page carries the Web Analytics beacon', async () => {
+    const beacon = '<script defer src="https://static.cloudflareinsights.com/beacon.min.js"></script>'
+    const r = await go({ table: { ...okRoutes(), [routes.live]: { body: `${PAGE}${beacon}`, headers: liveHeaders } } })
+    expect(r.code).toBe(1)
+    expect(r.out).toContain(`https://${SUBDOMAIN} is not live with this build after ${LIVE.tries} tries`)
+    expect(r.out).toMatch(/Cloudflare added a script/)
+    expect(r.out).toMatch(/Web Analytics on the project/)
+    expect(r.out).not.toContain(`https://${DOMAIN} is not live`)
     expect(deletes(r.calls)).toEqual([])
     expect(leaks(r.out)).toEqual([])
   })
@@ -502,8 +520,9 @@ describe('deleting earlier deployments', () => {
     const reread = r.calls.findLastIndex((c) => `${c.method} ${c.url}` === routes.project)
     expect(reread).toBeGreaterThan(at(r, routes.custom))
     expect(reread).toBeGreaterThan(at(r, routes.live))
+    expect(r.out).toContain(`live at https://${SUBDOMAIN} and https://${DOMAIN} with this build`)
     expect(r.out).toMatch(/deleted 2 earlier deployments/)
-    expect(r.out).not.toContain(OLD[0])
+    expect(ids(r.out)).toEqual([])
     expect(leaks(r.out)).toEqual([])
   })
 
@@ -568,6 +587,25 @@ describe('deleting earlier deployments', () => {
     ['the list is refused', { [routes.list(1)]: cfError(500, 8000000, `internal error for ${ACCOUNT.id}`) }],
     ['the list request fails', { [routes.list(1)]: new Error('read ECONNRESET') }],
     ['the second project read fails', { [routes.project]: [project(), cfError(503, 10013, 'Service unavailable')] }],
+    [
+      'the second project read fails on the network',
+      { [routes.project]: [project({ canonical_deployment: { id: OLD[0] } }), new Error('read ECONNRESET')] },
+    ],
+    // A failure after page 1 must not be taken for the end of the list.
+    [
+      'a later page of the list is refused',
+      {
+        [routes.list(1)]: deployments([OLD[0]!, LIVE_ID], { total_pages: 2 }),
+        [routes.list(2)]: cfError(500, 8000000, 'internal error'),
+      },
+    ],
+    [
+      'a later page of the list fails on the network',
+      {
+        [routes.list(1)]: deployments([OLD[0]!, LIVE_ID], { total_pages: 2 }),
+        [routes.list(2)]: new Error('read ECONNRESET'),
+      },
+    ],
   ])('deletes nothing when %s', async (_name, replies) => {
     const r = await go({ table: { ...okRoutes(), ...replies } })
     expect(r.code).toBe(1)
@@ -596,6 +634,7 @@ describe('deleting earlier deployments', () => {
     expect(r.out).toMatch(/the site is live, but 1 of 2 earlier deployments could not be deleted/)
     expect(r.out).toContain(reason)
     expect(r.out).toMatch(/re-run/)
+    expect(ids(r.out)).toEqual([])
     expect(leaks(r.out)).toEqual([])
   })
 })

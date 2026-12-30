@@ -2,8 +2,9 @@
 
 The game is a static site on Cloudflare Pages, in the project `sausage-clicker-idle`, whose production branch is `main`.
 Friends play it at `https://sausage-clicker.ziggiyzoo.uk`, the project's custom domain. The project's own address,
-`https://sausage-clicker-idle.pages.dev`, serves the same build. Each deploy checks both, then deletes every earlier
-deployment, so no older build stays reachable at its own address.
+`https://sausage-clicker-idle.pages.dev`, serves the same build. Each deploy checks both, and once both pass it deletes
+every earlier deployment, so no older build stays reachable at its own address. A deploy that fails deletes nothing;
+the next one that passes deletes them.
 
 ## One-off setup (owner)
 
@@ -57,8 +58,9 @@ player's browser, under the address they play at, so a friend who moves from the
 domain starts again unless they export their save in Settings first and import it at the new address.
 
 `public/_headers` sends HSTS with `includeSubDomains`, which tells browsers to use only HTTPS for every subdomain of the
-game's host for a year. The `ziggiyzoo.uk` zone's settings apply to the game too. Each of the following injects or
-rewrites script that the CSP blocks, so the live check fails while it is on:
+game's host for a year. The `ziggiyzoo.uk` zone's settings apply to the game too. Each of the following changes the
+page or its headers at the custom domain, so the live check fails while it is on. The first two add script that the
+CSP blocks:
 
 - **Bot Fight Mode** (Security, Settings, Bot traffic). On the Free plan its JavaScript detections cannot be turned
   off on their own, so turn Bot Fight Mode off for the zone. That applies to every site in the zone. It was on when the
@@ -66,10 +68,14 @@ rewrites script that the CSP blocks, so the live check fails while it is on:
   reported the CSP blocking it.
 - Rocket Loader, Email Address Obfuscation, Zaraz and Web Analytics (Browser Insights).
 - Any Transform Rule that changes headers.
+- The zone's own HSTS (SSL/TLS, Edge Certificates), unless its values match the `Strict-Transport-Security` line in
+  `public/_headers`.
+- Any Cache Rule or Page Rule that caches HTML at the edge, which would keep serving an older `index.html`.
 
 To change the address, add the new domain in the dashboard first, then change `DOMAIN` in `scripts/deploy-pages.mjs`
-in a pull request. The live check fetches only the address in the script, not the project's domain list, so a new
-address is reviewed before deploys rely on it.
+in a pull request. Keep it a subdomain, not the apex of a domain you use for anything else, because the HSTS header's
+`includeSubDomains` would force HTTPS on every other subdomain of it. The live check fetches only the address in the
+script, not the project's domain list, so a new address is reviewed before deploys rely on it.
 
 ## How a deploy runs
 
@@ -128,13 +134,13 @@ Ask them not to start a new game from that screen in the meantime.
 | `could not list accounts: ...`, `could not read the Pages project: ...` | Cloudflare refused the token or did not answer. The message gives the HTTP status and Cloudflare's errors, or the network error. Check the token has not expired, then re-run the job (see below). |
 | `could not create the Pages project: ...` | The first deploy could not create the project. Check that the token has Cloudflare Pages, Edit; Cloudflare's errors follow the status. |
 | `the account ID Cloudflare returned is not 32 hex digits`, `has no pages.dev address this script recognizes` | Cloudflare's API answered in a shape `scripts/deploy-pages.mjs` does not know. Re-running will not help: the script needs fixing. |
-| `is connected to Git` | The project was created with Connect to Git. Delete it in the dashboard (Settings, Delete project) and re-run the job, which creates it as Direct Upload. Friends keep the address only if no other account has taken the name since. |
+| `is connected to Git` | The project was created with Connect to Git. Delete it in the dashboard (Settings, Delete project) and re-run the job, which creates it as Direct Upload. Friends keep the address only if no other account has taken the name since. A new project has no custom domain, so that run fails its live check on `sausage-clicker.ziggiyzoo.uk`: add it under the project's Custom domains, then re-run the job. |
 | `has a production branch other than main` | Change the project's production branch to `main` in the dashboard (Settings, Builds and deployments). |
 | `installing wrangler from deploy/package-lock.json failed` | npm's output above it says why: a network error (re-run the job) or a lockfile out of step with `deploy/package.json` (fix it on `main`). |
 | `wrangler pages deploy exited with N` | Wrangler's own output above it says why. |
-| `is not live with this build after 25 tries` | The deploy went up, but that address serves a different page or lacks a header. Nothing was deleted. The reason follows the colon. A different page or a missing header: check that Web Analytics is off for the project. On the custom domain, `HTTP 403` or `503` means a zone security setting (Bot Fight Mode, Security Level, Browser Integrity Check or a WAF rule) challenged the check; `the request failed` means DNS or TLS, so check the domain is still Active under the project's Custom domains. Then re-run the job (see below). |
-| `Cloudflare added a script to the page` | A zone setting alters the custom domain's page, and the CSP blocks what it adds. Turn it off (see [Custom domain](#custom-domain)), then re-run the job. |
-| `the site is live, but ...; no deployment was deleted` | The new build is live at both addresses, but the script could not tell which deployment is live, Cloudflare still named the one from before this run, or it could not read the whole deployment list, so it deleted nothing. The reason follows "but". Re-run the job if it was the network or Cloudflare; if the list runs past 50 pages, delete old deployments in the dashboard. |
+| `is not live with this build after 25 tries` | The deploy went up, but that address serves a different page or lacks a header. Nothing was deleted. The reason follows the colon. A different page or a wrong or missing header: on the `pages.dev` address, check that Web Analytics is off for the project; on the custom domain, check the zone settings listed under [Custom domain](#custom-domain). On the custom domain, `HTTP 403` or `503` means a zone security setting (Bot Fight Mode, Security Level, Browser Integrity Check or a WAF rule) challenged the check; `the request failed` means DNS or TLS, so check the domain is still Active under the project's Custom domains. Then re-run the job (see below). |
+| `Cloudflare added a script to the page` | Cloudflare alters the page at that address, and the CSP blocks what it adds. On the `pages.dev` address it is the project's Web Analytics (setup step 4); on the custom domain, a zone setting (see [Custom domain](#custom-domain)). Turn it off, then re-run the job. |
+| `the site is live, but ...; no deployment was deleted` | The new build is live at both addresses, but the script could not tell which deployment is live, Cloudflare still named the one from before this run, or it could not read the whole deployment list, so it deleted nothing. The reason follows "but". Re-run the job if it was the network or Cloudflare; if the list runs past 50 pages, delete old deployments in the dashboard. If Cloudflare still named the one from before this run, check the newest deployment's status under Deployments before re-running: the page passed because it matches the last build's, so a deployment that failed at Cloudflare shows only there. |
 | `the site is live, but N of M earlier deployments could not be deleted` | The new build is live and the other deletions went through. Re-run the job while it is the latest deploy run, or delete the rest under Deployments in the dashboard. |
 | `stopped: ...` | Something the script did not expect, named after the colon. Re-running may help if it was the network; otherwise the script needs fixing. |
 
