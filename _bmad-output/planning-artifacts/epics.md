@@ -3514,3 +3514,218 @@ So that the permanent tree is felt in the next dimension.
 **Given** `make integration` and the nightly run
 **When** they run after this story
 **Then** every earlier Phase 2 target still passes, the M5 band on `mixed` included
+
+## Epic 15: Condiment Timing, the Arcade and new customers (P2-E5)
+
+A player chooses Condiment Timing or Sausage Catch on every reward route, plays either for fun in the Arcade, and meets the investor and the rival spy in every region. Serves G1 and G2. Carries AR23, NFR14, NFR15, NFR19 (the Arcade tab), UX-DR16 and UX-DR20.
+
+**Definition of done (every story in this epic):** the Phase 2 definition of done. The investor and the spy pay from their own constants, so a target that fails with them in play is reported to the owner with numbers over seeds 1 to 20, and no rival, event or economy-wide knob moves (D34). Condiment Timing's `CT_*` values are tuned by playtest, not by the harness.
+
+### Story 15.1: Condiment Timing
+
+As a player,
+I want a second mini-game that tests timing instead of reactions,
+So that the bigger rewards do not always mean the same game.
+
+**Serves:** FR70, NFR14, UX-DR20, G1. **ASVS:** 1.5.2, 2.2.1. **WCAG:** 1.1.1 (recorded exception), 2.1.1, 2.1.3 (recorded exception), 2.2.1, 2.5.5, 4.1.3.
+
+**Acceptance Criteria:**
+
+**Given** the balance config
+**When** it loads
+**Then** it validates `CT_SWEEP_SECONDS`, `CT_ATTEMPT_SECONDS` and `CT_GAP_SECONDS` as positive and finite, `CT_ATTEMPTS` as a positive integer, `CT_ZONE_WIDTH` inside (0, 1), `CT_ZONE_CENTRE_RANGE` as an ordered pair inside [0, 1], `CT_POINTS` as three non-increasing non-negative integers and `CT_BAND_MIN_SCORES` as four increasing integers starting at 0, and a bad value fails the load with the key named
+**And** a schema rule refuses a config whose longest session at Relaxed timing (`CT_ATTEMPTS` attempts of `CT_ATTEMPT_SECONDS * RELAXED_TIME_SCALE` with `CT_GAP_SECONDS` between them) exceeds the game's `maxDurationMs * RELAXED_TIME_SCALE`, with one test at the limit and one just over it
+
+**Given** the mini-game registry
+**When** the shell builds it
+**Then** Condiment Timing is a second `MiniGame` from `createGames`, its config entry has `unlock: { kind: 'start' }` (AR23), and it passes the registry's duration and hint checks
+
+**Given** a session seed
+**When** two sessions are played with the same seed and the same stop times
+**Then** each attempt's sweet-spot centre, each attempt's points and the final score are identical, and every centre lies inside `CT_ZONE_CENTRE_RANGE`
+
+**Given** the marker at Standard timing
+**When** time advances
+**Then** it moves from one end of the bar to the other in `CT_SWEEP_SECONDS` and back, with unit tests at half a sweep, one sweep and one and a half sweeps
+**And** at Relaxed timing the sweep takes `CT_SWEEP_SECONDS * RELAXED_TIME_SCALE` and each attempt lasts `CT_ATTEMPT_SECONDS * RELAXED_TIME_SCALE`, while the gap stays `CT_GAP_SECONDS`
+
+**Given** a stop at distance `d` from the sweet-spot centre
+**When** the attempt is scored
+**Then** it scores the first, second or third value of `CT_POINTS` when `d` is at most `CT_ZONE_WIDTH / 4`, `CT_ZONE_WIDTH / 2` or `CT_ZONE_WIDTH`, and 0 beyond, with a unit test exactly at and just past each boundary
+**And** an attempt not stopped within its time scores 0, and the session's score is the sum of its attempts
+
+**Given** a session score
+**When** the band is read
+**Then** it is the highest band whose `CT_BAND_MIN_SCORES` entry the score reaches, with a unit test at each band's minimum and one below it, and a score of 0 earns the bad band
+
+**Given** the stop input
+**When** the player clicks, taps the on-screen stop button, or presses Space or Enter
+**Then** the marker stops and the attempt ends
+**And** a keydown with `repeat` set never stops the marker, and a second press in the same attempt or during a gap does nothing
+
+**Given** the Condiment Timing view (UX-DR20)
+**When** it renders
+**Then** it shows the instructions text, an on-screen stop button at least 44 by 44 CSS pixels, and the Paused overlay with a resume button when the tab loses focus, as Sausage Catch does (UX-DR6)
+**And** each attempt's points and the final band are announced through the host's cues, and Reduced motion keeps the marker moving and stops decorative animation
+
+**Given** the story's spec
+**When** it is frozen
+**Then** it records non-visual play as a 1.1.1 exception and timed keystrokes as a 2.1.3 exception, each for D37's reason: the game is optional and the free reward is always offered, and the architecture's accessibility section records both
+
+### Story 15.2: Choose the mini-game on every reward route
+
+As a player,
+I want to choose which mini-game to play for a bigger reward,
+So that I can play the one I am better at or enjoy more.
+
+**Serves:** FR71, FR78 (mini-game choice), UX-DR16, G1, G2. **WCAG:** 2.1.1, 2.4.3, 4.1.2.
+
+**Acceptance Criteria:**
+
+**Given** a customer's bigger reward, the welcome-back x2 or the before-you-go boost
+**When** the player takes the mini-game route
+**Then** it lists every game `registry.unlocked` returns for the current dimension, each by name, and the player picks one before the session opens
+
+**Given** the same route, seed and band
+**When** it is played with Sausage Catch and then with Condiment Timing
+**Then** the reward paid, the band fraction applied, the `MINIGAME_COOLDOWN` started and the one-open-session rule are the same, with one test for each route
+
+**Given** the choice list
+**When** the player cancels it
+**Then** no session opens, no cooldown starts, the route's offer stays as it was, and focus returns to the control that opened it
+
+**Given** the harness bot
+**When** it takes a reward route
+**Then** it plays at its profile's configured band whichever game it is offered, and the game it picks is a policy option that defaults to Sausage Catch
+**And** the `--phase 1` and `--phase 2` reports are unchanged by this story, checked against their comparison fixtures
+
+**Given** a Playwright run by keyboard only
+**When** a customer's bigger reward is taken with Condiment Timing and every attempt is stopped
+**Then** the session closes, the reward is paid at the band shown, and axe reports no violations on the choice list
+
+### Story 15.3: Arcade tab and Perfect Condiment ⚖
+
+As a player,
+I want to play any unlocked mini-game for fun, and to earn an achievement for a perfect Condiment Timing round,
+So that I can practise without a customer and have a goal to aim for.
+
+**Serves:** FR72, FR73, AR23, NFR19, G1, G2. **ASVS:** 2.2.3. **WCAG:** 2.1.1, 2.4.3, 4.1.2.
+
+**Acceptance Criteria:**
+
+**Given** the Phase 2 build
+**When** the tab bar renders
+**Then** it shows the Arcade tab from the start, listing every unlocked mini-game with a Play control
+**And** it lists Order Memory from config text only, not playable, as "Unlocks at dimension 2" in dimension 1 and "Coming in a later update" from dimension 2 (AR23)
+
+**Given** an Arcade session
+**When** it opens
+**Then** the host runs it with `rewards: 'none'`, so it offers no claim, pays no currency, starts no cooldown and counts towards no achievement, counter or family count, with a unit test for each
+**And** a running `MINIGAME_COOLDOWN` does not stop the player starting an Arcade session
+
+**Given** an open Arcade game
+**When** the player starts a reward-route session
+**Then** the Arcade game ends and pays nothing, and the reward session opens
+**And** a customer's stay keeps counting down while an Arcade game is open
+
+**Given** an open Arcade game
+**When** the player Ascends
+**Then** the game ends and pays nothing before the Ascend applies (FR57)
+
+**Given** a reward-route Condiment Timing session
+**When** it ends in the top band of `CT_BAND_MIN_SCORES`
+**Then** Perfect Condiment is earned with its +1% income bonus
+**And** a top-band Arcade session does not earn it, and a lower band in a reward session does not earn it, with one test for each
+
+**Given** the harness
+**When** a policy picks Condiment Timing at band perfect
+**Then** the run earns Perfect Condiment at its first reward-route session, and the default policy's reports are unchanged
+
+**Given** a Playwright run
+**When** it opens the Arcade tab and plays both games by keyboard
+**Then** axe reports no violations on the tab or either game, and no currency, cooldown or achievement changes
+
+### Story 15.4: The investor ⚖
+
+As a player,
+I want an investor customer who pays in Shares,
+So that I choose between Cash now and Shares for the Franchise tree.
+
+**Serves:** FR74, FR76 (the investor counts one customer served), FR79 (C1), G1, G2. **ASVS:** 2.2.1.
+
+**Acceptance Criteria:**
+
+**Given** the customer draw
+**When** the Shares rate is 0
+**Then** the investor cannot be drawn, and the draw and its seeded sequence are those of Phase 1
+**And** when the Shares rate is above 0 the investor joins the draw at `CUSTOMER_WEIGHT_INVESTOR` against `CUSTOMER_WEIGHT_CRITIC` and `CUSTOMER_WEIGHT_BULK`, with a seeded test of the observed share over many draws
+
+**Given** an investor
+**When** the player takes the free reward
+**Then** it pays `CUSTOMER_INVESTOR_FREE_SECONDS` of current `incomePerSecond`, a running event or boost included, in Cash
+
+**Given** an investor
+**When** the player takes the bigger reward at band fraction `b`
+**Then** it pays `CUSTOMER_INVESTOR_BIG_SECONDS * MINIGAME_REWARD_CAP * b` seconds of the current Shares rate, twist and dominance included, in Shares
+**And** those Shares are not added to `sharesEarnedThisDimension`, so the Ascend payout does not change, and D18's floor is not applied
+
+**Given** any investor reward
+**When** it is taken
+**Then** it counts one customer served towards Regular Custom and the customers-served family, as the other customers do
+
+**Given** the investor art slot
+**When** the customer renders
+**Then** it uses the investor sprite slot, with its name in text and its two rewards stated in words
+
+**Given** the harness
+**When** a profile meets an investor
+**Then** it serves it by the profile's existing customer rule
+**And** `--phase 1` still passes every region-1 target with the investor in play (C1), and the moved goldens and fixtures are listed in the PR with their before and after values
+
+### Story 15.5: The rival spy ⚖
+
+As a player,
+I want a rival spy who can end a rival event early,
+So that a well-timed bigger reward gets the rival off my back.
+
+**Serves:** FR75, FR76 (Spy Who Loved Me; the spy counts one customer served), FR79 (C1), NFR15, G1, G2. **ASVS:** 2.2.1. **WCAG:** 2.2.1.
+
+**Acceptance Criteria:**
+
+**Given** a rival event starting
+**When** no customer is present
+**Then** a spy appears with chance `RIVAL_SPY_CHANCE`, drawn from the seeded customer stream, with a seeded test of the observed rate
+**And** when a customer is present no spy appears and no draw is made, and no spy appears offline, as no customer does
+
+**Given** a spy present
+**When** time passes
+**Then** it leaves after `CUSTOMER_STAY_SECONDS` or when its event ends, whichever is sooner
+**And** under the Customers wait setting it stays until served or dismissed (NFR15)
+**And** a regular customer due during its stay waits until it leaves, so one customer is present at a time
+
+**Given** a spy
+**When** the player takes the free reward
+**Then** it pays `CUSTOMER_SPY_FREE_SECONDS` of current `incomePerSecond`, the event included, in Cash
+
+**Given** a spy
+**When** the player takes the bigger reward at band fraction `b`
+**Then** it ends the event if it is still running at the claim, and pays `CUSTOMER_SPY_BIG_SECONDS * MINIGAME_REWARD_CAP * b` seconds of income in Cash, never below the free reward
+**And** an event ended this way does not count towards Not Today, Chippy, Fry Day Feeling or the countered family
+
+**Given** a frequency change (Open Late, the Condiment Station signature or the Vegan twist)
+**When** the spy chance is read
+**Then** it is still `RIVAL_SPY_CHANCE`
+
+**Given** the tenth spy served
+**When** the reward is taken
+**Then** Spy Who Loved Me is earned at `HAND_MADE_THRESHOLDS.spyWhoLovedMeSpies` with its +1% income bonus, and the spy count is lifetime and never falls at an Ascend
+**And** each spy served counts one customer served
+
+**Given** the rival spy art slot
+**When** the spy renders
+**Then** it uses the spy sprite slot, with its name in text and its two rewards stated in words
+
+**Given** the harness
+**When** a profile meets a spy
+**Then** it serves it by the profile's existing customer rule
+**And** `--phase 1` still passes every region-1 target with the spy in play (C1), and the moved goldens and fixtures are listed in the PR with their before and after values
