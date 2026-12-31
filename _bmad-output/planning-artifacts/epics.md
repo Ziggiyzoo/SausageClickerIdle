@@ -3359,3 +3359,158 @@ So that I know neither twist stalls and can see how much each is felt.
 **Given** `make integration`
 **When** it runs
 **Then** it covers each twist as test design chose, and passes
+
+## Epic 14: Permanent tree and Auto-buy (P2-E3)
+
+A player spends Dimension currency on Brand Recognition, Sleeping Partner, Long Weekend and Auto-buy, which carry from one dimension to the next, and sees the dimension milestones. The tree's prices are tuned so dimension 2's region 1 is faster than dimension 1's. Serves G1 and G2. Carries AR19, AR20 (tree levels, the Auto-buy switch), NFR20, NFR24, NFR25 and UX-DR10 (tree and milestones) and UX-DR15.
+
+**Definition of done (every story in this epic):** the Phase 2 definition of done. The tree's own constants (`PT_MAX_LEVEL`, `PT_PRICE_BASE`, `PT_PRICE_GROWTH`, `PT_BRAND_MULTIPLIER`, `PT_SLEEPING_RATE_STEP`, `PT_LONG_WEEKEND_HOURS`) are this epic's to tune. The owner approves their values in Story 14.4's PR (PRD open question 5).
+
+### Story 14.1: Permanent tree: Brand Recognition, Sleeping Partner and Long Weekend ⚖
+
+As a player,
+I want to spend Dimension currency on upgrades that never reset,
+So that each Ascend makes the next dimension faster.
+
+**Serves:** FR64, FR65 (tree sources), AR20, NFR20, NFR24, NFR25, G1, G2. **ASVS:** 1.5.2, 2.2.1, 2.3.2.
+
+**Acceptance Criteria:**
+
+**Given** the permanent tree in config
+**When** it loads
+**Then** Brand Recognition, Sleeping Partner, Long Weekend and Auto-buy each have their own `PT_MAX_LEVEL`, `PT_PRICE_BASE` and `PT_PRICE_GROWTH`, validated
+
+**Given** a tree level
+**When** the player buys it with enough Dimension currency and below `PT_MAX_LEVEL`
+**Then** it costs `PT_PRICE_BASE * PT_PRICE_GROWTH^level` Dimension currency, where `level` is the levels already bought
+**And** a buy above the maximum or without enough currency is refused with the state unchanged
+
+**Given** Brand Recognition levels
+**When** income is derived
+**Then** global income is multiplied by `PT_BRAND_MULTIPLIER` once per level, multiplied
+
+**Given** Sleeping Partner and Long Weekend levels
+**When** an absence is settled
+**Then** the offline rate rises by `PT_SLEEPING_RATE_STEP` per level, inside the `OFFLINE_RATE_MAX` clamp, and the offline cap by `PT_LONG_WEEKEND_HOURS` per level
+
+**Given** an Ascend or Move on
+**When** it applies
+**Then** tree levels are kept, and the AR25 reset test lists them as kept
+
+**Given** the save payload
+**When** this story ships
+**Then** it holds the tree levels. `SCHEMA_VERSION` bumps with a migration step that sets every level to 0 and a new fixture, and an import with a level that is negative, not a whole number or above its `PT_MAX_LEVEL` is rejected whole
+
+**Given** the largest offline cap the config allows, with every offline source at its maximum (about 32.2 h at today's values)
+**When** the offline benchmark runs
+**Then** the settle completes in under 1 s (NFR3, NFR24)
+
+**Given** a unit test with every offline source at its maximum
+**When** the effective offline rate is derived
+**Then** it never exceeds `OFFLINE_RATE_MAX`
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by Story 12.1, for the tree levels left to this story: the payload groups not yet saved.
+
+### Story 14.2: Dimension tab: the tree, the effective offline rate and dimension milestones
+
+As a player,
+I want to see and buy the tree on the Dimension tab, with my offline rate and the dimension milestones,
+So that I know what each level gives and what the next dimension unlocks.
+
+**Serves:** FR64 (UI), FR65 (display), FR67, UX-DR10, G1. **WCAG:** 1.3.1, 2.1.1, 2.5.5, 4.1.2.
+
+**Acceptance Criteria:**
+
+**Given** the Dimension tab
+**When** it renders
+**Then** it lists each tree upgrade with its level, maximum, effect and next price, and a buy button that is disabled with its reason when the level is maxed or unaffordable
+
+**Given** the effective offline rate
+**When** the tab renders
+**Then** it shows the rate after the `OFFLINE_RATE_MAX` clamp, and says when a Sleeping Partner level would add nothing
+
+**Given** the dimension milestones
+**When** the tab renders
+**Then** it lists dimension 2 (Order Memory) and dimension 3 (the street performer), each locked until its dimension is reached and then shown as "Coming in a later update"
+**And** a milestone pays no currency and needs no purchase
+
+**Given** keyboard play
+**When** the player Tabs through the Dimension tab
+**Then** every buy button is an ordinary button in Tab order, at least 44 by 44 CSS pixels (2.5.5)
+
+**Given** axe
+**When** it runs on the Dimension tab with the tree shown
+**Then** it reports no violations
+
+### Story 14.3: Auto-buy ⚖
+
+As a player,
+I want Auto-buy to keep buying the best-payback purchase while I play,
+So that I do not have to buy every level by hand.
+
+**Serves:** FR66, AR19, AR20 (the switch), NFR20, UX-DR15, G1, G2. **ASVS:** 1.5.2, 2.2.1, 2.3.2.
+
+**Acceptance Criteria:**
+
+**Given** Auto-buy owned and switched on
+**When** the game is running
+**Then** it buys items, Grill Master levels and dividend upgrades one at a time, choosing by the harness bot's payback rule, and never buys Night Shift, Franchise or permanent-tree levels
+
+**Given** Auto-buy in `step`
+**When** the best purchase becomes affordable
+**Then** it fires at the instant computed in closed form, `(cost - cash) / income`, as a step boundary
+**And** at most `MAX_BOUNDARIES_PER_STEP` boundaries fire per `step` call, the remainder of `dt` carrying to the next call
+
+**Given** step invariance
+**When** the same state is stepped once over 600 s and in 100 ms steps
+**Then** both buy the same purchases at the same times and end with Cash within a relative error of 1e-9
+
+**Given** an offline settle
+**When** it runs with Auto-buy owned
+**Then** Auto-buy buys nothing (A-1)
+
+**Given** the Auto-buy switch
+**When** the player turns it off or on beside the buy amount
+**Then** Auto-buy stops or starts, the switch is saved, an Ascend keeps it, and it is on when first bought
+
+**Given** the save reader
+**When** a save holds an Auto-buy boundary or switch
+**Then** it checks the boundary as it checks the event boundaries (a known kind at a finite time not before the save's clock), and a bad value rejects the whole import
+**And** the story states its `SCHEMA_VERSION` decision for the switch and the boundary
+
+**Given** a Vegan dimension
+**When** Auto-buy chooses
+**Then** it reads the twisted costs
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: the save reader's checks for non-event boundaries.
+
+### Story 14.4: Tree policy in the harness and the dimension-2 target ⚖
+
+As the owner,
+I want the bot to buy tree levels and the harness to check that dimension 2's region 1 is fast enough,
+So that the permanent tree is felt in the next dimension.
+
+**Serves:** FR78 (tree priority), FR79 (`DIM2_REGION1_RATIO`), NFR10, G2.
+
+**Acceptance Criteria:**
+
+**Given** a Phase 2 profile after an Ascend
+**When** it has Dimension currency
+**Then** the bot buys tree levels by the profile's configurable priority list, by default Auto-buy, then the cheapest Brand Recognition level, then Sleeping Partner and Long Weekend
+
+**Given** Auto-buy bought in a harness run
+**When** the bot keeps buying
+**Then** its purchases are the same as with Auto-buy off, since both follow the same payback rule (a test compares the two runs)
+
+**Given** `active` with an Ascend delay of 0
+**When** it runs through dimension 2's region 1 for each twist
+**Then** dimension 2's region-1 time is at most `DIM2_REGION1_RATIO` of dimension 1's on the Phase 2 seeds
+
+**Given** the target
+**When** it fails at the GDD's placeholder prices
+**Then** the story tunes only the tree's own constants (`PT_PRICE_*`, `PT_BRAND_MULTIPLIER`, and the step sizes if needed), shows the numbers over seeds 1 to 20 in the PR, and the owner approves them there
+**And** if no tree values meet it, the story stops and asks the owner (D34)
+
+**Given** `make integration` and the nightly run
+**When** they run after this story
+**Then** every earlier Phase 2 target still passes, the M5 band on `mixed` included
