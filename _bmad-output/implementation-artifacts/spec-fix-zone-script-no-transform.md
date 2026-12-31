@@ -40,9 +40,9 @@ context:
 ## Code Map
 
 - `public/_headers:11` has the sole wildcard rule. `scripts/pages-headers.mjs:13` (`parseHeaders`) captures the full value and `:35` (`previewHeaders`) preserves it. `vite.config.ts:15` loads it and `:20` uses it for preview. Reuse all three paths.
-- `scripts/deploy-pages.mjs:120` (`readDist`) checks the build copy against the source and supplies `previewHeaders` to both deploy paths. At `:221`, `liveCheck` compares page bytes before headers. Its `:244` fallback splits a joined field on `, `, which cuts the directives of a single Cache-Control value. `ZONE_SCRIPT` at `:35` identifies injection when HTML differs. Both production addresses are checked at `:395` before prune.
-- `scripts/deploy-test.mjs:54` (`WATCHED`) includes `public/`. At `:315` and `:343`, `deployTest` shares `readDist` and `liveCheck` for the throwaway `pages.dev` deployment. `.github/workflows/ci.yaml:120` runs the job for relevant changes.
-- `tests/make/deploy-pages.test.ts:368–443` and `tests/make/deploy-test.test.ts:222,420–450` have fake Cloudflare fixtures and failure controls. `tests/make/pages-headers.test.ts:52–70` and `tests/e2e/csp.spec.ts:37–50,113` cover the preview configuration, built copy and strict policy.
+- `scripts/deploy-pages.mjs:120` (`readDist`) checks the build copy against the source and supplies `previewHeaders` to both deploy paths. At `:221`, `liveCheck` compares page bytes before headers and checks whole joined values. `ZONE_SCRIPT` at `:35` identifies injection when HTML differs. Both production addresses are checked at `:398` before pruning.
+- `scripts/deploy-test.mjs:53` (`WATCHED`) includes `public/`. At `:315` and `:343`, `deployTest` shares `readDist` and `liveCheck` for the throwaway `pages.dev` deployment. `.github/workflows/ci.yaml:120` runs the job for relevant changes.
+- `tests/make/deploy-pages.test.ts:409,428,465` exercises the matrix and custom-domain injection. `tests/make/deploy-test.test.ts:259,269` exercises the temporary project checks and cleanup. `tests/make/pages-headers.test.ts:58` and `tests/e2e/csp.spec.ts:37,48,113` cover the preview configuration, built copy and strict policy.
 
 ## Tasks & Acceptance
 
@@ -67,9 +67,17 @@ context:
 
 ## Implementation Notes
 
+- `776e294` introduces the preview-header regression before `97b3939` ships the header. `9c4ffb1` introduces the joined-header regression before `c2dfc9f` updates `liveCheck`.
+- The six production fixture cases exercise every matrix entry. The throwaway fixtures also exercise the complete policy, identical copies and a mixed default, including project cleanup.
+- Owner to confirm (AC3): approval and deployment of this fix must exercise the real custom-domain success case. Confirm unaltered HTML and the full Cache-Control value on the HTML and entry asset after the live check passes on both production hosts.
+
 ## Spec Change Log
 
+No changes to the frozen intent, constraints or matrix.
+
 ## Review Triage Log
+
+Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
 
 ## Design Notes
 
@@ -81,4 +89,5 @@ context:
 
 - `scripts/toolchain-check.sh`, `make lint unit` and `npm test -- tests/make/{pages-headers,deploy-pages,deploy-test}.test.ts` must pass, with the golden comparison green.
 - `npm run build` must ship the source `_headers` verbatim. `make integration` runs the existing Playwright CSP checks and balance harness.
-- FINISH records the real `deploy-test` result. After owner-approved production deployment, use `liveCheck` and inspect HTML plus a referenced asset response for the exact policy. On the custom domain the HTML must match the deployed build and contain no injected loader (AC3).
+- The real `deploy-test` job for `c2dfc9fac0ff6b2672063e021de840597e6db83a` passed. It verified the build and headers on the temporary `pages.dev` address and deleted the project. This rules out a differing merged default on that deployment. The log does not count complete identical copies. [Deploy-test job](https://github.com/Ziggiyzoo/SausageClickerIdle/actions/runs/53029453336/job/164202301314)
+- After owner-approved production deployment, use `liveCheck` and inspect HTML plus a referenced asset response for the exact policy. On the custom domain the HTML must match the deployed build and contain no injected loader (AC3).
