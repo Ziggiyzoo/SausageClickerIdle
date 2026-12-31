@@ -9,6 +9,7 @@
 # Loosen it only for a named third-party source, in a story that adds one.
 # Only one /* rule is mirrored into the preview; scripts/pages-headers.mjs refuses others until it is extended.
 /*
+  Cache-Control: public, max-age=0, must-revalidate, no-transform
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

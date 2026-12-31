@@ -40,14 +40,25 @@ player's browser, under the address they play at, so a friend who moves from the
 domain starts again unless they export their save in Settings first and import it at the new address.
 
 `public/_headers` sends HSTS with `includeSubDomains`, which tells browsers to use only HTTPS for every subdomain of the
-game's host for a year. The `ziggiyzoo.uk` zone's settings apply to the game too. Each of the following changes the
-page or its headers at the custom domain, so the live check fails while it is on. The first two add script that the
-CSP blocks:
+game's host for a year. The `ziggiyzoo.uk` zone's settings apply to the game too.
 
-- **Bot Fight Mode** (Security, Settings, Bot traffic). On the Free plan its JavaScript detections cannot be turned
-  off on their own, so turn Bot Fight Mode off for the zone. That applies to every site in the zone. It was on when the
-  custom domain was added on 2026-12-30: the page carried a `/cdn-cgi/challenge-platform/` script, and the browser
-  reported the CSP blocking it.
+Keep **Bot Fight Mode** off for the zone (Security, Settings, Bot traffic) because it can block the deploy runner.
+On this Free-plan zone, Cloudflare still injected the JavaScript Detections loader for
+`/cdn-cgi/challenge-platform/scripts/jsd/main.js` after Bot Fight Mode was turned off. The CSP blocked the inline
+loader. The Free-plan dashboard has no separate JavaScript Detections switch.
+
+`public/_headers` sets `Cache-Control: public, max-age=0, must-revalidate, no-transform` on `/*` for HTML and assets.
+Cloudflare honours `no-transform` by serving the origin HTML without injecting JavaScript Detections. The live check
+requires the deployed HTML and headers to match the build. See Cloudflare's
+[JavaScript Detections limitations](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/#if-your-origin-sends-a-no-transform-header)
+and [Origin Cache Control](https://developers.cloudflare.com/cache/concepts/cache-control/#javascript-detections).
+
+Disabling JavaScript Detections for the whole zone via `PUT /zones/<zone>/bot_management` with `enable_js: false`
+is an alternative that only the zone owner can decide to apply. See the
+[Cloudflare Bot Management API](https://developers.cloudflare.com/api/bot-management/methods/update/).
+
+The following settings can also change the page or its headers at the custom domain and fail the live check.
+
 - Rocket Loader, Email Address Obfuscation, Zaraz and Web Analytics (Browser Insights).
 - Any Transform Rule that changes headers.
 - The zone's own HSTS (SSL/TLS, Edge Certificates), unless its values match the `Strict-Transport-Security` line in

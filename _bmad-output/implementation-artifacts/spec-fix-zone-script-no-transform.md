@@ -48,13 +48,13 @@ context:
 
 **Execution:** Write the regression tests first. See the header and complete duplicate cases fail before making them pass. The rejection cases are controls. Group 1–2 and 3–5 so each packet ends green. Existing coverage remains in place.
 
-1. [ ] `tests/make/pages-headers.test.ts` — add `declares the full Cache-Control policy for the preview` with the literal expected value. Reuse the mode checks. **AC1**.
-2. [ ] `public/_headers` — add the exact `/*` value. Verify `declares the full Cache-Control policy for the preview` and the existing `serves the production headers on the page and on its assets` and `ships the headers file in the build, unchanged` browser cases. **AC1, AC4**.
+1. [x] `tests/make/pages-headers.test.ts` — add `declares the full Cache-Control policy for the preview` with the literal expected value. Reuse the mode checks. **AC1**.
+2. [x] `public/_headers` — add the exact `/*` value. Verify `declares the full Cache-Control policy for the preview` and the existing `serves the production headers on the page and on its assets` and `ships the headers file in the build, unchanged` browser cases. **AC1, AC4**.
 3. [ ] `tests/make/deploy-pages.test.ts` — exercise the AC2 `cache-control` matrix through a production deploy fixture with matching source and built `_headers` files. Keep the existing single-value duplicate/mismatch controls. Add a case using the existing inline loader fixture and the expected Cache-Control to verify the injection diagnostic and no-prune result. **AC2, AC3**.
 4. [ ] `tests/make/deploy-test.test.ts` — add a throwaway-project case for a complete duplicate Cache-Control value and a combined-default case. Assert successful cleanup for the complete copies and the mismatch plus cleanup for the combined default. **AC5**.
 5. [ ] `scripts/deploy-pages.mjs` — compare whole joined values in `liveCheck`, retaining the existing exact-value and identical-copy checks for all headers. Use the AC2 matrix, existing zone-script tests, and AC5 throwaway-project fake tests. Keep other live checks and preflight wired as they are. **AC2, AC3, AC5**.
-6. [ ] `docs/deploy.md` — update Custom domain to explain that injection persists with Bot Fight Mode off on Free, why the header suppresses it and that `PUT /zones/<zone>/bot_management` with `enable_js: false` is an owner action. Verify against the supplied sources and the deployed-domain acceptance check. **AC6**.
-7. [ ] `_bmad-output/planning-artifacts/game-architecture.md` — update §18 Hosting headers/Hosting for OD2 and link to the runbook. Verify against the AC1 header check and the AC6 runbook check. **AC1, AC6**.
+6. [x] `docs/deploy.md` — update Custom domain to explain that injection persists with Bot Fight Mode off on Free, why the header suppresses it and that `PUT /zones/<zone>/bot_management` with `enable_js: false` is an owner action. Verify against the supplied sources and the deployed-domain acceptance check. **AC6**.
+7. [x] `_bmad-output/planning-artifacts/game-architecture.md` — update §18 Hosting headers/Hosting for OD2 and link to the runbook. Verify against the AC1 header check and the AC6 runbook check. **AC1, AC6**.
 
 **Acceptance Criteria**
 
