@@ -56,7 +56,11 @@ describe('scripts/pages-headers.mjs', () => {
     ['a header with no value', '/*\n  A:\n', /line 2/],
     ['the same wildcard header twice, in any case', '/*\n  A: 1\n  a: 2\n', /twice/],
     ['the same root header twice, in any case', '/*\n  B: 1\n/\n  A: 1\n  a: 2\n', /twice/],
-    ['the same header in both rules, in any case', '/*\n  A: 1\n/\n  a: 2\n', /both rules.*Cloudflare.*join/i],
+    [
+      'the same header in both rules, in any case',
+      '/*\n  Cache-Control: no-cache\n/\n  CACHE-CONTROL: no-transform\n',
+      /both rules.*Cloudflare.*join/i,
+    ],
     ['two wildcard rules', '/*\n  A: 1\n/*\n  B: 2\n', /exactly one \/\* rule/],
     ['two root rules', '/*\n  A: 1\n/\n  B: 2\n/\n  C: 3\n', /at most one \/ rule/],
     ['an empty root rule', '/*\n  A: 1\n/\n', /\/ rule.*at least one header/],
