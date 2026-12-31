@@ -150,7 +150,8 @@ export type GameState = {
   // Achievement counters (Story 8.1, saved). Customers served is raised by Epic 9; until then only a test sets it.
   // `cashEarned` is every Cash credited by play: income, counted clicks, an offline settle and the welcome-back x2, never
   // the starting Cash, the Float in the Till gift or a debug grant. `highestIncome` is the best income before rival
-  // events seen after any action or boundary; an offline settle does not advance it. Locations conquered is
+  // events seen after any action or boundary, lifetime; an offline settle does not advance it, and dividend upgrades are
+  // priced on it while it is above the income now (issue #133). Locations conquered is
   // `conquered.length`, and Shares earned is `sharesEarned`. All only grow, to Big's one-ulp rounding (OD6).
   readonly customersServed: number
   readonly cashEarned: Big
@@ -229,7 +230,8 @@ export type DividendLine = {
   readonly income: Big
   readonly level: number
   readonly maxed: boolean
-  // What the next upgrade costs: DIVIDEND_UPGRADE_SECONDS x total income before events x GROWTH^level.
+  // What the next upgrade costs: DIVIDEND_UPGRADE_SECONDS x the higher of the total income before events and
+  // `highestIncome` (issue #133) x GROWTH^level.
   readonly upgradeCost: Big
 }
 

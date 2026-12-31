@@ -183,6 +183,10 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
   // Regression bands (sprint change proposal 2026-12-26 P5, B3; owner placeholders, set by the post-Epic-9 balance fix). Each
   // is the range over seeds 1 to 5 widened by 25% on each side and rounded outward to three figures. They catch movement and
   // are not design targets; moving one follows D35. Region time is the game clock, since the wall clock is mostly time away.
+  // Re-derived by that rule for issue #133 (dividends priced on the best income), owner to confirm. The mixed end-income
+  // max rose because seed 2's last sample fell inside a Food critic's x2 boost (end income is read after boosts), while
+  // its income before events fell 24%; the owner's 2026-12-30 decision re-sets the bands in Phase 2 on income before
+  // events.
   {
     id: 'regression-region-complete',
     description: 'Game-clock time to complete region 1, held to a regression band (owner placeholder)',
@@ -191,7 +195,7 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
     measure: 'regionPlaySeconds',
     stage: null,
     tolerance: 0,
-    profiles: { mixed: { min: 1800, max: 3000 }, longAbsence: { min: 2270, max: 3890 } },
+    profiles: { mixed: { min: 1800, max: 3000 }, longAbsence: { min: 2280, max: 3900 } },
   },
   {
     id: 'regression-end-income',
@@ -201,6 +205,6 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
     measure: 'endIncome',
     stage: null,
     tolerance: 0,
-    profiles: { mixed: { min: 523000, max: 1740000 }, longAbsence: { min: 130000, max: 566000 } },
+    profiles: { mixed: { min: 523000, max: 2630000 }, longAbsence: { min: 129000, max: 562000 } },
   },
 ]

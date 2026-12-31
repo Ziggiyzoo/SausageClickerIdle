@@ -256,6 +256,26 @@ test.describe('a won location (AC 3)', () => {
     await expect(status).toBeFocused()
     await expect(moveOn).toHaveCount(0)
   })
+
+  // The win check runs the achievement pass, so by the time the win shows, the best income is the won location's.
+  test('after Move on, prices the dividend upgrade of the location left on the best income (issue #133)', async ({
+    page,
+  }) => {
+    await open(page)
+    await winLocation(page)
+    const won = await probe(page)
+    expect(won.activeEvent).toBeNull()
+    expect(won.boost).toBeNull()
+    await page.getByRole('button', { name: /^Move on/ }).click()
+    expect((await probe(page)).incomePerSecond).toBeLessThan(won.incomePerSecond)
+    await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
+    const dividends = page
+      .getByRole('tabpanel', { name: 'Upgrades', exact: true })
+      .getByRole('region', { name: 'Dividends' })
+    const seconds = config.balance.DIVIDEND_UPGRADE_SECONDS
+    const price = format(mul(fromNumber(won.incomePerSecond), fromNumber(seconds)), { numberFormat: 'named' })
+    await expect(dividends).toContainText(`Costs £${price}, ${seconds} seconds of your best income`)
+  })
 })
 
 // A customer's type is the game's draw: visit until the type arrives, dismissing the other.
