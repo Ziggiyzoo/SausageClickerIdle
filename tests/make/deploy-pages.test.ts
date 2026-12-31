@@ -59,6 +59,8 @@ const routes = {
   create: `POST ${API}/accounts/${ACCOUNT.id}/pages/projects`,
   live: `GET https://${SUBDOMAIN}/`,
   custom: `GET https://${DOMAIN}/`,
+  liveEntry: `GET https://${SUBDOMAIN}${ENTRY}`,
+  customEntry: `GET https://${DOMAIN}${ENTRY}`,
   list: (page: number) => `GET ${PAGES}/deployments?page=${page}`,
   remove: (deployment: string) => `DELETE ${PAGES}/deployments/${deployment}?force=true`,
 }
@@ -85,6 +87,8 @@ const okRoutes = (): Record<string, Reply | Reply[]> => ({
   [routes.project]: [project({ canonical_deployment: { id: OLD[0] } }), project()],
   [routes.live]: { body: PAGE, headers: liveHeaders },
   [routes.custom]: { body: PAGE, headers: liveHeaders },
+  [routes.liveEntry]: { headers: { 'content-encoding': 'br' } },
+  [routes.customEntry]: { headers: { 'content-encoding': 'br' } },
   [routes.list(1)]: deployments([OLD[0]!, LIVE_ID]),
   [routes.remove(OLD[0]!)]: json(null),
 })
@@ -141,15 +145,16 @@ describe('scripts/deploy-pages.mjs', () => {
       routes.project,
       routes.create,
       routes.live,
+      routes.liveEntry,
       routes.custom,
+      routes.customEntry,
       routes.project,
       routes.list(1),
       routes.remove(OLD[0]!),
     ])
     // Both live addresses are fetched without the token; every API call carries it.
     expect(r.calls.filter((c) => c.url.startsWith(API)).every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true)
-    expect(r.calls[3]!.auth).toBeNull()
-    expect(r.calls[4]!.auth).toBeNull()
+    expect(r.calls.filter((c) => !c.url.startsWith(API)).map((c) => c.auth)).toEqual([null, null, null, null])
     expect(r.calls[2]!.body).toEqual({ name: PROJECT, production_branch: 'main' })
     expect(r.runs.map((x) => [x.command, ...x.args])).toEqual([
       ['npm', 'ci', '--prefix', 'deploy', '--ignore-scripts', '--no-audit', '--no-fund'],
@@ -403,9 +408,25 @@ describe('scripts/deploy-pages.mjs', () => {
     expect(r.code).toBe(0)
   })
 
+  it('accepts repeated copies of the declared referrer-policy', async () => {
+    const policy = 'strict-origin-when-cross-origin'
+    const source = `${HEADERS}  Referrer-Policy: ${policy}\n`
+    const r = await go({
+      root: repo({ 'public/_headers': source, 'dist/_headers': source }),
+      table: {
+        ...okRoutes(),
+        [routes.live]: { body: PAGE, headers: { ...liveHeaders, 'referrer-policy': `${policy}, ${policy}` } },
+        [routes.custom]: { body: PAGE, headers: { ...liveHeaders, 'referrer-policy': policy } },
+      },
+    })
+    expect(r.code).toBe(0)
+    expect(deletes(r.calls)).toEqual([routes.remove(OLD[0]!)])
+  })
+
   it.each([
     ['one complete value', CACHE_POLICY],
     ['two complete identical values', `${CACHE_POLICY}, ${CACHE_POLICY}`],
+    ['three complete identical values', `${CACHE_POLICY}, ${CACHE_POLICY}, ${CACHE_POLICY}`],
   ])('accepts cache-control with %s', async (_name, value) => {
     const r = await go({
       root: repo(cacheFiles),
@@ -425,6 +446,11 @@ describe('scripts/deploy-pages.mjs', () => {
     ['the Pages default', CACHE_DEFAULT, /cache-control is not the value in public\/_headers/i],
     ['the default before the policy', `${CACHE_DEFAULT}, ${CACHE_POLICY}`, /cache-control is not the value/i],
     ['the default after the policy', `${CACHE_POLICY}, ${CACHE_DEFAULT}`, /cache-control is not the value/i],
+    ['the default after two copies', `${CACHE_POLICY}, ${CACHE_POLICY}, ${CACHE_DEFAULT}`, /cache-control is not the value/i],
+    ['a trailing separator', `${CACHE_POLICY}, `, /cache-control is not the value/i],
+    ['two copies without a separator', `${CACHE_POLICY}${CACHE_POLICY}`, /cache-control is not the value/i],
+    ['a case-changed copy', `${CACHE_POLICY}, ${CACHE_POLICY.toUpperCase()}`, /cache-control is not the value/i],
+    ['empty', '', /cache-control is not the value/i],
   ])('rejects cache-control when it is %s', async (_name, value, message) => {
     const headers = value === undefined ? liveHeaders : { ...liveHeaders, 'cache-control': value }
     const r = await go({
@@ -442,7 +468,7 @@ describe('scripts/deploy-pages.mjs', () => {
     expect(leaks(r.out)).toEqual([])
   })
 
-  // Bot Fight Mode's JavaScript detections, Rocket Loader and Email Obfuscation load from /cdn-cgi/ on the custom domain's
+  // JavaScript Detections, Rocket Loader and Email Obfuscation load from /cdn-cgi/ on the custom domain's
   // zone, Web Analytics from cloudflareinsights.com. The CSP blocks each one, and pages.dev never shows them.
   it.each([
     ['a /cdn-cgi/ script', INLINE_LOADER],
@@ -462,23 +488,43 @@ describe('scripts/deploy-pages.mjs', () => {
     expect(leaks(r.out)).toEqual([])
   })
 
-  it('blocks pruning when the custom domain injects the inline loader despite the cache-control policy', async () => {
+  it.each(['br', 'gzip'])('accepts an entry script compressed with %s on both hosts', async (encoding) => {
+    const entry = { headers: { 'content-encoding': encoding } }
     const r = await go({
-      root: repo(cacheFiles),
       table: {
         ...okRoutes(),
-        [routes.live]: { body: PAGE, headers: cacheHeaders },
-        [routes.custom]: { body: `${PAGE}${INLINE_LOADER}`, headers: cacheHeaders },
+        [routes.liveEntry]: entry,
+        [routes.customEntry]: { headers: { ...entry.headers, 'cache-control': 'public, max-age=14400, must-revalidate' } },
       },
     })
+    expect(r.code).toBe(0)
+    expect(r.calls.filter((c) => c.url.endsWith(ENTRY)).map((c) => c.acceptEncoding)).toEqual(['br, gzip', 'br, gzip'])
+    expect(deletes(r.calls)).toEqual([routes.remove(OLD[0]!)])
+  })
+
+  it.each<[string, Reply, string]>([
+    ['uncompressed', {}, 'the entry script is not compressed'],
+    ['a non-200 response', { status: 206, headers: { 'content-encoding': 'br' } }, 'the entry script answered HTTP 206'],
+  ])('blocks pruning when the custom-domain entry script serves %s', async (_name, entry, problem) => {
+    const r = await go({ table: { ...okRoutes(), [routes.customEntry]: entry } })
     expect(r.code).toBe(1)
-    expect(r.out).toContain(
-      `https://${DOMAIN} is not live with this build after ${LIVE.tries} tries: Cloudflare added a script`,
-    )
+    expect(r.out).toContain(`https://${DOMAIN} is not live with this build after ${LIVE.tries} tries: ${problem}`)
+    expect(r.out).toContain('docs/deploy.md')
     expect(r.out).not.toContain(`https://${SUBDOMAIN} is not live`)
+    expect(r.calls.filter((c) => `${c.method} ${c.url}` === routes.liveEntry)).toHaveLength(1)
+    expect(r.calls.filter((c) => `${c.method} ${c.url}` === routes.customEntry)).toHaveLength(LIVE.tries)
     expect(r.calls.filter((c) => `${c.method} ${c.url}` === routes.project)).toHaveLength(1)
     expect(deletes(r.calls)).toEqual([])
     expect(leaks(r.out)).toEqual([])
+  })
+
+  it('fails before fetching the site when the build has no local module entry script', async () => {
+    const page = '<!doctype html><script type="module" src="//example.com/index-Ab12Cd34.js"></script>'
+    const r = await go({ root: repo({ 'dist/index.html': page }) })
+    expect(r.code).toBe(1)
+    expect(r.out).toContain('dist/index.html has no local module entry script')
+    expect(r.calls.filter((c) => !c.url.startsWith(API))).toEqual([])
+    expect(deletes(r.calls)).toEqual([])
   })
 
   // pages.dev has no zone: there the beacon comes from the project's own Web Analytics setting.
@@ -530,8 +576,10 @@ describe('scripts/deploy-pages.mjs', () => {
       `https://${SUBDOMAIN}/`,
       `https://${DOMAIN}/`,
       `https://${SUBDOMAIN}/`,
+      `https://${SUBDOMAIN}${ENTRY}`,
       `https://${DOMAIN}/`,
       `https://${DOMAIN}/`,
+      `https://${DOMAIN}${ENTRY}`,
     ])
     expect(leaks(r.out)).toEqual([])
   })
@@ -553,8 +601,8 @@ describe('deleting earlier deployments', () => {
     expect(r.calls.filter((c) => c.method === 'DELETE').every((c) => c.auth === `Bearer ${TOKEN}`)).toBe(true)
     // The project is read again only once both live addresses serve this build.
     const reread = r.calls.findLastIndex((c) => `${c.method} ${c.url}` === routes.project)
-    expect(reread).toBeGreaterThan(at(r, routes.custom))
-    expect(reread).toBeGreaterThan(at(r, routes.live))
+    for (const route of [routes.custom, routes.live, routes.customEntry, routes.liveEntry])
+      expect(reread).toBeGreaterThan(at(r, route))
     expect(r.out).toContain(`live at https://${SUBDOMAIN} and https://${DOMAIN} with this build`)
     expect(r.out).toMatch(/deleted 2 earlier deployments/)
     expect(ids(r.out)).toEqual([])
