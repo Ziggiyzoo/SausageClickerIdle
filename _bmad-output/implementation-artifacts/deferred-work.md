@@ -2544,3 +2544,11 @@ Recorded 2026-12-16, from the owner.
   evidence: It failed once in CI on PR #137 (`integration`, `portrait-phone`). Locally it failed twice in 130 runs on that branch, both in the first, cold batch of 30, and passed 130 of 130 on `main` (`47ab0e7`). Nothing in its path changed in that PR, and the bucket dates from the architecture. `main`'s own CI failed `integration` the same day on another timing-dependent e2e test (`welcome-back.spec.ts:210`).
   owner: owner decision
   note: recommended: a fix branch that asserts what the cap guarantees: that some held press was refused and said so (the test already collects what the polite region said), not that the last one was. That PR lists the change to the test with its before and after.
+
+## Deferred from: code review of spec-fix-zone-script-no-transform.md (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-zone-script-no-transform.md`
+  summary: The live deployment check verifies HTML headers and the entry script's compression. Deploy-time comparison of other asset headers remains open.
+  evidence: Finding 10 and G10 of the independent review. The shared `liveCheck` checks the hashed entry script's HTTP status and encoding. E4 found the custom domain applied `max-age=14400` on the script while retaining `max-age=0` for the page.
+  owner: unassigned
+  note: Define which asset response headers should be tested at deploy time. The custom domain's Cache-Control on the content-hashed entry script differs by design, so any future check should account for the zone's asset TTL.

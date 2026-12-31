@@ -94,11 +94,10 @@ environment. It then:
    - reads the Pages project, or creates it with the production branch `main`;
    - installs wrangler from `deploy/package-lock.json`, with install scripts off and the token out of the environment;
    - runs `wrangler pages deploy dist --branch main`, with wrangler's metrics off;
-   - fetches the page at both addresses, the `pages.dev` one and the custom domain, up to 25 times, 5 seconds apart:
-     about 2 minutes, or about 10.5 if neither answers, because each request waits up to 10 seconds. Each address
-     passes when its page is this build's `index.html` (its asset names change with every build), unaltered, and
-     every header in `public/_headers` is served. A run that ends red here means the deploy went up but the site does
-     not serve it as built. Nothing is deleted, so the build before it is still there to roll back to;
+   - checks both addresses, the `pages.dev` one and the custom domain, up to 25 times, 5 seconds apart. Each attempt
+     allows 10 seconds per address for both requests. An address passes when its HTML matches this build's
+     `index.html`, serves every header in `public/_headers`, and its content-hashed entry script returns HTTP 200
+     with Brotli or gzip. A failed live check preserves the earlier builds for rollback;
    - reads the project again to find the live deployment, reads the whole deployment list, and deletes every other
      deployment, production or preview. It deletes nothing unless the live deployment is named, is not the one that
      was live before this run, and appears in the list. A run that ends red here leaves the site live with the new
