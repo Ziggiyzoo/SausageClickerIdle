@@ -749,7 +749,10 @@ describe('a claim is saved at once (fix claim-checkpoint)', () => {
   const play = (h: Harness, route: 'welcomeBack' | 'beforeYouGo') =>
     h.runtime.dispatch({ type: 'startOfflineGame', route, gameId: 'sausage-catch' })
   const claim = (h: Harness) => h.runtime.dispatch({ type: 'claimOfflineGame', gameId: 'sausage-catch', score: 100 })
-  const written = (h: Harness) => vi.waitFor(() => expect(h.saved(SAVE_KEYS.current)).toBeDefined())
+  const written = async (h: Harness) => {
+    await Promise.resolve()
+    expect(h.saved(SAVE_KEYS.current)).toBeDefined()
+  }
   // The save holds what the claim left: Cash, the cooldown it started, and the boost.
   const expectSavedAs = (h: Harness) => {
     const saved = h.saved(SAVE_KEYS.current)!.state
@@ -996,6 +999,9 @@ describe('a claim is saved at once (fix claim-checkpoint)', () => {
       expect(
         core.applyResult(loaded, { type: 'startOfflineGame', route: 'beforeYouGo', gameId: 'sausage-catch' }).result,
       ).toBe('cooldown')
+      const second = core.applyResult(loaded, { type: 'claimOfflineGame', gameId: 'sausage-catch', score: 100 })
+      expect(second.result).toBe('noSession')
+      expect(second.state).toBe(loaded)
     })
   })
 })
