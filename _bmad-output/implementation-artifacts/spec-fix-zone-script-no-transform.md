@@ -73,7 +73,7 @@ context:
 
 ## Spec Change Log
 
-No changes to the frozen intent, constraints or matrix.
+- 2026-12-31, owner guidance G1/G8 (E1–E4): The production AC3 follow-up above expected the full policy on the custom-domain entry asset. The zone already sets `max-age=14400` on the content-hashed asset while preserving the page's Cache-Control (E4). Production now checks exact headers on HTML at both addresses and requires the entry script to return HTTP 200 with Brotli or gzip at both. This supersedes the manual full-policy assertion on the asset. The wildcard rule, strict CSP and frozen AC2 matrix still apply.
 
 ## Review Triage Log
 
