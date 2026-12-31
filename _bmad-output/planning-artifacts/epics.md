@@ -2801,3 +2801,243 @@ So that I know whether the loop is fun before Phase 2 starts.
 **Then** they are listed for the owner
 
 **As built (Story 10.9; not an acceptance criterion):** the exit report is `_bmad-output/implementation-artifacts/phase-1-exit-report.md` (verdicts with numbers, the ASVS and WCAG check, the owner list, and the playthrough checklist, unticked, OD4). On the shipped config `idle`, `active` and `baseline` pass every target on nominal bounds on seeds 1 to 5 with no `pass (tolerance)`, `move-on-delay` passes and no required stage is `not-yet-available` (`src/sim/phase-1-exit.test.ts`, which reads the CI profile set as a `--phase-exit` run); the events cost is 0.98% on average and 3.37% at worst over seeds 1 to 20 (D33); `mixed` and `longAbsence` are inside their bands. No constant moved and `SCHEMA_VERSION` stays 4. The playthrough, the keyboard-only Sausage Catch run, the Float in the Till revisit and the `mixed` pacing judgement are the owner's.
+
+---
+
+# Phase 2: Through the first dimension
+
+Stories for Epics 11 to 16, written on 2026-12-31 under the same rules as Phase 1: the GDD (v0.5) is the requirements document, the phase map fixes scope and the exit, every acceptance criterion is testable, core-logic stories include unit tests, every story marked ⚖ includes a passing harness run in its definition of done, and criteria name tunables by config key.
+
+**Definition of done (every Phase 2 story), on top of the Epic 1 gates:**
+- Story 11.2 adds the `--phase 2` run to `make integration`. From then on, a story marked ⚖ needs a passing run of both the `--phase 1` and the `--phase 2` profiles.
+- A golden report or comparison fixture that moves is listed in the PR, with what moved and why. A test bound that moves is listed with its before and after values (`AGENTS.md`).
+- Balance ownership (D34): a story tunes only the constants it adds, such as a feature's reward sizes, durations, rates or prices. The rival and event knobs and the economy-wide curve (`ITEM_COST_GROWTH` and the milestone multipliers) change only by owner decision, proposed with before and after numbers over seeds 1 to 20. If a feature cannot fit at a size its GDD section still recognises, the story stops and asks the owner.
+- A story that changes what a save holds, or what a saved value may be, states its `SCHEMA_VERSION` decision with the reason (AR20, `AGENTS.md`).
+- The spec, when frozen, names the test that checks each acceptance criterion. The story also reads the `deferred-work.md` entries it owns before it starts, and the AR26 watch if it grows `apply.ts` or `main.ts`.
+- A story that cites an ASVS or WCAG ID not cited before checks it against the ASVS 5.0.0 or WCAG 2.2 text as it is written (Open Item 11).
+
+## Epic 11: Regions 2 and 3 (P2-E1)
+
+A player who wins region 1 tiers up to the Stand on the High Street and then to the Van on the Seaside Promenade. Items 5 to 8 and their signature effects come with them, along with the region achievements and the next milestone in the item list. The harness runs the Phase 2 config through region 3. Serves G1 and G2. Carries AR24, NFR18 (tier-up dialog), NFR25 (the clamp) and UX-DR11, UX-DR17 and UX-DR18.
+
+**Definition of done (every story in this epic):** the Phase 2 definition of done above. Phase 2 test design (`bmad-testarch-test-design`) has set the target bounds, profiles and seeds before Story 11.2 adds a target (PRD open question 3). Until Epic 12, the final location of `dimensionUnlockRegion` ends the slice as region 1's did in Phase 1.
+
+### Story 11.1: Tier-up into regions 2 and 3 ⚖
+
+As a player,
+I want winning a region's last location to move my business up a tier into the next region,
+So that the game carries on past the Village Fête.
+
+**Serves:** FR49, FR50, FR52 (the core move), FR53, NFR22, G1. **ASVS:** 1.5.2, 2.2.3.
+
+**Acceptance Criteria:**
+
+**Given** the config
+**When** it loads
+**Then** it has `dimensionUnlockRegion`, set to 3 in the shipped config (region numbers counted from 1, as in the GDD), validated to lie between 1 and the number of regions
+**And** regions 2 and 3 carry the GDD's names and ids, High Street (Stand) and Seaside Promenade (Van), with the location and Batterside branch names of the GDD tables, replacing the "Market Town" and "Seaside" names in `src/data/regions.ts`
+**And** their rival bases follow `RIVAL_REGION_STEP` and `RIVAL_LOCATION_STEP`, and the three rival events run in every region with no per-region values
+
+**Given** a win at the final location of a region before `dimensionUnlockRegion`
+**When** it happens
+**Then** it works as any win: Move on appears and waits for the player, and the region-complete achievement event is raised for that region
+
+**Given** Move on from that final location
+**When** the player confirms it
+**Then** the departure is recorded as for any location (dominance from peak share and time held), the player arrives at the next region's first location, and the business tier rises (Cart to Stand, Stand to Van)
+**And** no tier income multiplier is applied, and the next region's locations pay Shares grown by `SHARES_TIER_GROWTH`
+
+**Given** the items of regions 2 and 3
+**When** the player has reached a region in the current dimension
+**Then** that region's items (Onion Fryer and Loyalty Card Scheme at region 2, Deckchair Delivery and Pier Pavilion Hatch at region 3) are buyable, with their base cost and output from config, and stay buyable at every later location of the dimension
+**And** before that region is reached they are not shown as buyable and cannot be bought (a buy action for one is refused by the core)
+
+**Given** a win at the final location of `dimensionUnlockRegion`
+**When** it happens
+**Then** the slice ends there as region 1's did in Phase 1: the location is conquered at the win, Move on is unavailable and the end-of-slice dialog opens
+
+**Given** Fête Worse Than Death
+**When** region 1's final location is won
+**Then** it is earned and bulk-buy unlocks, now keyed to that win and not to the end-of-slice flag
+**And** a save that earned it at Phase 1's end of slice keeps it
+
+**Given** a Phase 1 save that ended the slice at 1.4
+**When** it loads in this build
+**Then** Move on is available, and that departure re-scores 1.4's conquered record (peak share and time held since the win) instead of adding a second record
+**And** the story states its `SCHEMA_VERSION` decision for the changed meaning of the saved end-of-slice flag, and a migration test loads each released save fixture (v1 to v4) that holds it
+
+**Given** `make integration`
+**When** the `--phase 1` profiles run on this config
+**Then** each run ends at region 1's final win, as before, and every Phase 1 target still passes on its nominal bounds
+
+### Story 11.2: Phase 2 harness run and the regions 2 and 3 targets ⚖
+
+As the owner,
+I want the harness to play the Phase 2 config through region 3 and check its pacing,
+So that I know regions 2 and 3 neither stall nor drag before the dimension is built on them.
+
+**Serves:** FR77, FR79 (regions 2 and 3 targets and the Night Shift reading), AR24, NFR10, G2.
+
+**Acceptance Criteria:**
+
+**Given** `npm run sim -- --phase 2`
+**When** it runs
+**Then** it selects `src/data/targets/phase2.ts` and the shipped config, and runs each profile until the final location of `dimensionUnlockRegion` is won (the Ascend unlock from Epic 12)
+**And** an unknown phase is refused with a message and exit code 2, as Phase 1's bad arguments are
+
+**Given** the Phase 2 report
+**When** a run finishes
+**Then** it gives the time to each location win, each region and the end of the dimension on both the wall clock and the game clock
+**And** a report field added or renamed bumps the report version and refreshes the comparison fixture (`tests/fixtures/reports/`), listed in the PR
+
+**Given** `idle`, `active` and `baseline` on the Phase 2 seeds
+**When** the targets are checked
+**Then** no location or region of regions 2 and 3 breaks the stall rule (`STALL_RATIO` against the previous comparable stage)
+**And** `idle` wins every location of regions 2 and 3 within `LOCATION_MAX_SECONDS`
+**And** the dividend share holds inside the dividend band in the middle locations of regions 2 and 3
+
+**Given** the report-only readings
+**When** a `--phase 2` run of `baseline` or `mixed` finishes
+**Then** the report shows the time of its first Night Shift purchase, or that it never bought one, with no pass or fail
+
+**Given** `make integration`
+**When** it runs
+**Then** it runs the `--phase 2` profiles that test design chose, through `scripts/ci-sim-args.mjs`, beside the unchanged `--phase 1` run, and fails on a Phase 2 target failure
+**And** a target that fails on the shipped values is reported to the owner with the numbers over seeds 1 to 20 and options. The story does not move a rival, event or economy-wide knob itself (D34), and may tune only items 5 to 8's base cost and output
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: Night Shift reachability, decided as a report-only reading.
+
+### Story 11.3: Item 5 to 8 signature effects and the offline-rate clamp ⚖
+
+As a player,
+I want items 5 to 8 to have their own level-1000 signature effects,
+So that pushing each new item to 1000 is worth it.
+
+**Serves:** FR51, FR65 (the clamp), NFR25, G1, G2.
+
+**Acceptance Criteria:**
+
+**Given** the Onion Fryer at level 1000 at the current location
+**When** milestone multipliers are derived
+**Then** every item's Small milestones use `SIG_ONION_SMALL` in place of `MILESTONE_SMALL`, and only the highest tier still applies at a level
+
+**Given** the Loyalty Card Scheme at level 1000
+**When** dividend income is derived
+**Then** the summed dividend line is multiplied by `SIG_LOYALTY_DIVIDEND`, and the dividend percentages still add and never multiply
+
+**Given** an absence that starts with the Deckchair Delivery at level 1000
+**When** it is settled
+**Then** `SIG_DECKCHAIR_OFFLINE` is added to that absence's offline rate
+
+**Given** the Pier Pavilion Hatch at level 1000 at the current location
+**When** the Shares rate is derived
+**Then** it is multiplied by `SIG_PIER_SHARES`, and the effect ends at Move on with the item's levels
+
+**Given** the effective offline rate (the base rate, Night Shift, the before-you-go boost and the Deckchair Delivery signature)
+**When** `derive` computes it
+**Then** it is clamped at `OFFLINE_RATE_MAX`, and a unit test with every source at its maximum shows the rate never exceeds it
+**And** the clamp replaces Story 6.5's config rule that kept the sum at 1 or less, and the GDD and architecture 8.1 say so
+
+**Given** each signature
+**When** its unit test runs
+**Then** it reaches level 1000 by test setup and checks the effect, and a second test shows the effect is absent at level 999
+
+**Given** the harness
+**When** these effects ship
+**Then** the bot's payback rule values them as it values Phase 1's signatures, and the `--phase 1` and `--phase 2` runs pass
+
+### Story 11.4: Tier-up dialog and the nine-row item list
+
+As a player,
+I want a tier-up to tell me what changed and to reach every item from the keyboard,
+So that I know what the new region offers and can play it without a pointer.
+
+**Serves:** FR52 (dialog), FR48, NFR18, UX-DR11, UX-DR18, G1. **WCAG:** 2.1.1, 2.4.3, 3.2.5, 4.1.3.
+
+**Acceptance Criteria:**
+
+**Given** Move on from a region's final location before `dimensionUnlockRegion`
+**When** the player arrives in the next region
+**Then** a tier-up dialog names the new tier, the new items and the Batterside branch the player now faces
+**And** at region 1's tier-up it also says that bulk-buy is unlocked
+
+**Given** the tier-up dialog
+**When** it opens
+**Then** its text is announced through the live region, it is reachable by keyboard and it is non-modal: Tab and Escape never trap focus, like Phase 1's end-of-slice dialog
+
+**Given** region 3
+**When** the item list shows Grill Master and items 1 to 8
+**Then** the digit keys 1 to 9 buy each of the nine rows in list order, under the existing shortcut rules (play area focused, shortcuts on)
+
+**Given** the 320 px portrait layout
+**When** region 3's nine rows are shown
+**Then** nothing is clipped and no horizontal scroll appears (Playwright at 320 px)
+
+**Given** the fixed art slots
+**When** the shell renders regions 2 and 3
+**Then** the Stand and Van, and the region 2 and 3 rival shops and map tiles, are drawn as labelled slots (GDD Art Style), and no layout moves when one is filled
+
+**Given** axe
+**When** it runs on the Map tab with the tier-up dialog open
+**Then** it reports no violations
+
+### Story 11.5: Next milestone in the item list
+
+As a player,
+I want each item to show its next milestone and what it will multiply by,
+So that I can see what a few more levels will give me.
+
+**Serves:** FR55, UX-DR17, G1. **WCAG:** 1.3.1, 4.1.2.
+
+**Acceptance Criteria:**
+
+**Given** an item or Grill Master row
+**When** it renders
+**Then** it shows the next milestone level above the current level and that milestone's multiplier, read from the milestone config (`MILESTONE_SMALL`, `MILESTONE_BIG`, the huge tier, and `SIG_ONION_SMALL` when the Onion Fryer signature is active)
+
+**Given** a level that crosses a milestone
+**When** the row updates
+**Then** it shows the following milestone
+
+**Given** the row's accessible name
+**When** a screen reader reads it
+**Then** the next milestone and its multiplier are part of the text, not shown by colour or icon alone
+
+**Given** the economy
+**When** this story ships
+**Then** no balance value changes, and the harness report is unchanged
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: show the next milestone in the item list (option 1).
+
+### Story 11.6: Region achievements ⚖
+
+As a player,
+I want achievements for reaching the new tiers and for a fast Fish Friday counter,
+So that regions 2 and 3 have their own goals.
+
+**Serves:** FR54, FR36, G1.
+
+**Acceptance Criteria:**
+
+**Given** the tier-up into region 2
+**When** the player arrives
+**Then** Stand Up Comic is earned, and By the Seaside at the tier-up into region 3
+
+**Given** a Fish Friday rush
+**When** the player counters it within `HAND_MADE_THRESHOLDS.fryDayFeelingSeconds` of its start, measured on the game clock
+**Then** Fry Day Feeling is earned, and an auto-countered or uncountered rush does not earn it
+
+**Given** Thousand Island
+**When** any of items 5 to 8 first reaches level 1000
+**Then** that item's Thousand Island achievement is earned, as for items 1 to 4
+
+**Given** each new achievement
+**When** it is earned
+**Then** it pays `ACHIEVEMENT_BONUS` and survives Move on, and its id is appended so no earlier id moves
+**And** the story states its `SCHEMA_VERSION` decision for the new ids
+
+**Given** the Achievements tab
+**When** it renders
+**Then** the new achievements appear with their conditions
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: Thousand Island covers items 5 to 8.
