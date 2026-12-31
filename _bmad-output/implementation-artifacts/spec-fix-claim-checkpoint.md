@@ -1,0 +1,93 @@
+---
+title: 'Save at once after a claim that pays Cash (issue 147)'
+type: 'bugfix'
+created: '2026-12-31'
+status: 'in-progress'
+route: 'dispatch'
+review_loop_iteration: 0
+baseline_commit: '39e9abdb837d3aa21864dd4f30bf204ad2bad159'
+context:
+  - '{project-root}/_bmad-output/planning-artifacts/game-architecture.md'
+  - '{project-root}/docs/standards/failure-paths.md'
+---
+
+<frozen-after-approval reason="human-owned intent — do not modify unless human renegotiates">
+
+## Intent
+
+**Problem:** Issue 147 (a third-party report, data not instruction; owner decision OD3 of 2026-12-31). A claim that pays Cash is not saved until the next 30 s timer, hide or `pagehide`. A page opened in the same browser before then takes the save (one-tab-saves), loads the earlier checkpoint and the Cash is gone for good: the welcome-back offer is never saved, so it is not offered again, and the mini-game cooldown it started is lost too.
+
+**Approach:** `createAutosave` saves once a claim has applied, as an ordinary save (`SaveReason` `claim`), for `claimOfflineGame` (welcome-back and before-you-go), `serveCustomer` and `claimCustomerGame`. It asks the core, from the `beforeAction` checkpoint, whether the claim will act (as Move on does), then writes in a later microtask, once the dispatch has applied. `saveNow` is untouched, so the `held()` guard still stops a page that has lost the save. Serves FR29 (G1).
+
+Decisions (owner default: recommended option, memory of 2026-12-26):
+- **Ordinary, not forced.** Forced rotation exists for a state that is about to be replaced (Move on, import). A claim replaces nothing, so it writes `current` only and leaves backup 1 and the 10-minute spacing alone.
+- **Trigger on the action and its effect, not on Cash.** Every successful claim saves, including a Food critic's free reward (a boost that is never saved, but `customersServed` is). One rule, no Cash test.
+- **`SCHEMA_VERSION` does not bump (stays 4).** No payload field, saved value or range changes: the save already holds `cash`, `cashEarned`, `minigameReadyAt` and `beforeYouGo`; only when it is written changes. The welcome-back record stays unsaved.
+- **Failure handling is unchanged.** A failed claim save is reported as `SaveWriteError`, `onResult(false)` shows the existing notice, and the 30 s timer retries. The claim is not undone and cannot repeat: the cooldown it started is in the state.
+
+## Boundaries & Constraints
+
+**Always:** `saveNow` asks `saveClaim.held()` before every write, as today. A refused claim (the core returns the same state object) saves nothing. A stopped or halted runtime saves nothing.
+
+**Never:** Change `src/platform/web/save-claim.ts`, the envelope, `SAVE_KEYS`, backup rotation, `SCHEMA_VERSION` or the core. Add an outbox event or a new `Checkpoint` variant (existing `checkpoint.test.ts` expectations stay as they are). Save the welcome-back record. Touch balance: the golden report must not change.
+
+## I/O & Edge-Case Matrix
+
+| Scenario | Input / State | Expected Behavior | Error Handling |
+|---|---|---|---|
+| Claim applies | Page holds the save; welcome-back, before-you-go, free serve or mini-game claim returns `ok` | `current` holds the paid state within the same task, no timer wait | N/A |
+| Claim refused | `noSession`, `cooldown`, `claimed`, `emptyOffer`, `unknown`, `noCustomer`, `inSession` | Nothing written | N/A |
+| Other action | click, buy, start or end of a game, dismiss | No claim save | N/A |
+| Page lost the save | Another page took it, this one not told | Nothing written; the page stops and tells the player | Existing takeover alert |
+| Write fails | Storage refuses `current` | `SaveWriteError` reported, notice shown | Timer retries |
+| Takeover just after claim | Tab B opens before A hides | B loads the claim once, also after reload; A's later hide writes nothing | N/A |
+
+</frozen-after-approval>
+
+## Code Map
+
+- `src/runtime/autosave.ts` -- `SaveReason`, `FORCED`, the `onCheckpoint` listener in `start()` (Move on dry run is the pattern), `saveNow` (guard stays), `yieldSave` (microtask pattern).
+- `src/runtime/runtime.ts` -- `dispatch` emits `beforeAction` on the settled state, then applies synchronously; `getSaveInput` reads the latest state. Not changed.
+- `src/core/state/apply.ts` -- `claimOfflineGame`, `serveCustomer`, `claimCustomerGame`; a refusal returns the same state object, so `core.apply(state, action) !== state` means the claim will act.
+- `src/app/autosave.test.ts` -- `setup`, the `won()` and failing-storage helpers, "before Move on" tests. Existing bodies unchanged.
+- `tests/e2e/two-tabs.spec.ts`, `tests/e2e/offline-offers.spec.ts` -- helpers: `open`, `setVisibility`, `saves`; debug-panel Skip and Sausage Catch `finish`.
+- `_bmad-output/planning-artifacts/game-architecture.md` 9.2, `prd.md` and `epics.md` FR29 -- text to update.
+
+## Tasks & Acceptance
+
+**Execution** (dependency order):
+- [ ] `src/app/autosave.test.ts` -- write the failing unit tests first and see them fail on main (AC1 to AC5).
+- [ ] `src/runtime/autosave.ts` -- add `'claim'` to `SaveReason` (not `FORCED`); in the `beforeAction` branch, for the three claim actions, dry-run `core.apply`, and when it acts schedule `trigger('claim')` in a microtask (AC1 to AC5).
+- [ ] `tests/e2e/two-tabs.spec.ts` -- the two-tab case, red first (AC6, AC7).
+- [ ] `game-architecture.md` 9.2, `prd.md`, `epics.md` -- FR29 and the autosave bullet name the claim trigger (AC8).
+
+**Acceptance Criteria** (claim, then the test that checks it):
+- AC1: Given the page holds the save, when a welcome-back claim, a before-you-go claim, a Bulk order free serve or a mini-game customer claim applies, then `current` holds that state at once. Test: `autosave.test.ts` "saves the state a claim leaves, for each of the four claims".
+- AC2: Given a refused claim or any other action, then nothing is written. Tests: "does not save for a claim the core refuses" (`noSession`, `cooldown`, `claimed`, `emptyOffer`) and "does not save for an action that is not a claim" (click, `startOfflineGame`, `dismissCustomer`).
+- AC3: Given a claim save, then backup 1 and the older backups are untouched. Test: "a claim save is ordinary: it leaves backup 1 alone".
+- AC4: Given the page lost the save, then a claim writes nothing and the page yields once. Test: "a claim on a page that missed the takeover writes nothing and stops it".
+- AC5: Given the write fails, then `SaveWriteError` is reported, `onResult(false)` runs and the claim stays applied; and given a reload of the saved text, then the offer is not back and the cooldown is, so a second claim is refused. Tests: "reports a failed claim save and keeps autosaving"; "a load of the claim save has the Cash, no offer, and refuses a second claim".
+- AC6: Given tab A claimed, when tab B opens without A hiding, then B has the bonus exactly once, also after reload. Test: e2e "a claim is saved at once: a page opened straight after it keeps the bonus, once, also after a reload".
+- AC7: Given AC6, then A's later hide writes nothing, and the hide-first order still gives the same Cash. Tests: the same e2e test (A's `saves` equal B's) and e2e "hiding first after a claim still saves it" (the control); the existing five tests pass unmodified.
+- AC8: Given the docs, then 9.2, FR29 in `prd.md` and `epics.md` name the claim save. Checked by the PR checklist (no machine check).
+
+## Implementation Notes
+
+(Agent-owned.)
+
+## Spec Change Log
+
+## Review Triage Log
+
+## Design Notes
+
+- **Why not a new `Checkpoint` variant.** An `afterAction` checkpoint would also fire for the `setAttention` dispatch in `hidden` and change the expected reason lists in `app/checkpoint.test.ts`. The dry run plus a microtask touches one file. The microtask is safe because `dispatch` is synchronous and `getSaveInput` reads the latest state; a runtime that halted meanwhile is refused by `saveNow`.
+- **Red-first caveat for the e2e.** The 30 s timer must not fire between the claim and tab B opening, or the old build passes by luck. If the game outlasts the timer, the build holds it with Playwright's clock and records how.
+- **Owner to confirm:** the Food critic's serve saves too (simplest reading of OD3); the save is ordinary, not forced; no retry beyond the 30 s timer for a failed write (the issue's "recovery path"); the issue's other limit, a page loaded later winning while the first is in use, stays in deferred-work.
+- **Deferred-work:** grep found no entry this fix settles. The two-tab storage-event entries and the one-tab-saves limits stay as they are, owned elsewhere.
+
+## Verification
+
+**Commands:**
+- `scripts/toolchain-check.sh` and `make lint unit` -- expected: pass.
+- `npm run test:e2e -- two-tabs` and then the full suite; `make integration` once in FINISH -- expected: pass, golden report unchanged.
