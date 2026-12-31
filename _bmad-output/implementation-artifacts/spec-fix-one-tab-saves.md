@@ -84,7 +84,7 @@ Decisions (owner default: take the recommended option, memory of 2026-12-26):
 
 **Serves** FR29 (autosave every 30 s, on hidden, on `pagehide`, and before Move on and import), goal G1 (`epics.md`). A save that another page overwrites is an autosave that did not keep the game.
 
-**Red first.** On `47ab0e7` all four tests in `tests/e2e/two-tabs.spec.ts` failed on desktop. "writes nothing when it hides" failed on the saves themselves: page A's hidden save wrote its 1 click over page B's 11. The other three failed because no alert showed. After the fix all four pass on `portrait-phone` and `desktop`.
+**Red first.** On `47ab0e7` all five tests in `tests/e2e/two-tabs.spec.ts` fail, on `portrait-phone` and `desktop` (10 of 10). The first four were seen red before the fix was written. The fifth, "a single page stores the save keys it always has, and its owner key besides", was added in the build's own review and seen red on `47ab0e7` in the independent review's rerun: no `sc:save:owner`. "writes nothing when it hides" fails on the saves themselves: page A's hidden save wrote its 1 click over page B's 11. The other three fail because no alert shows. After the fix all five pass on both projects.
 
 **Claims and the tests that check them** (unit files under `src/`):
 - Takeover heard: e2e "a page opened later takes over saving..."; `app/autosave.test.ts` "a page told of the takeover stops at once, then says so once, after the callback that told it"; `app/boot.test.ts` "stops the runtime and the autosave when a later page takes the save".
@@ -107,6 +107,14 @@ Decisions (owner default: take the recommended option, memory of 2026-12-26):
 - `problems.superseded()` logs nothing: nothing went wrong.
 - The web adapter's id is 128 random bits from `crypto.getRandomValues`, with `Math.random` only where there is no `crypto`. It needs to be unique, not secret: any script of the origin can write the save keys anyway.
 
+**After the independent review** (Review Triage Log, rows 22 to 46). Where these notes differ from the ones above, these hold.
+- Boot's stop-then-tell reports a throw from `runtime.stop()` (a bad clock) itself, then tells the shell, so a throw from the shell's listener can no longer replace it. `boot.test.ts` "reports both throws when stopping the runtime and the shell listener both fail" failed first: only the shell's error was reported.
+- The `microtasks` helpers of `autosave.test.ts` and `boot.test.ts` waited a whole task (`setTimeout`), so no test pinned the "later microtask" that `AutosaveDeps.onSuperseded` documents. They now flush microtasks only. Mutation: telling the takeover from a `setTimeout` instead fails 19 tests.
+- **Changes to existing tests**, with before and after:
+  - `core/ports/ports.test.ts`: the compile-time tuple `PortNames` named eight ports and now names nine (`SaveClaim` added), and its comment says "all nine ports".
+  - `app/autosave.test.ts`: the shared `setup` gained an optional `onSuperseded`, which no existing call passes.
+  - No other existing test's body, bound, tolerance, time, count, seed or setup changed.
+
 ## Spec Change Log
 
 1. **2026-12-31, build review rows 6 and 18.**
@@ -118,6 +126,10 @@ Decisions (owner default: take the recommended option, memory of 2026-12-26):
 2. **2026-12-31, build review row 20.**
    - **Frozen citation wrong:** the Boundaries cite WCAG 2.5.8 for the 44 px Reload. 2.5.8 Target Size (Minimum) sets 24 px; 44 px is 2.5.5 Target Size (Enhanced), which `docs/standards/accessibility-web.md` adopts.
    - **Amended:** nothing. No code or test cites 2.5.8, and the e2e test measures 44 px.
+   - The frozen text is unchanged; the PR asks the owner to confirm.
+3. **2026-12-31, independent review row 30.**
+   - **Frozen claim untrue:** the Boundaries say "A single open page writes exactly the save keys it writes today". Every page now also writes `sc:save:owner` as it loads, which the frozen Approach itself requires. AC5's test names the key, but this entry should have been made before the build relied on it, as AGENTS.md asks. It is made late, here.
+   - **Amended:** nothing in the code. The save keys (`sc:save:current` and its three backups) are written as before. The owner key sits beside them, holds only a random page id, and is not part of an export.
    - The frozen text is unchanged; the PR asks the owner to confirm.
 
 ## Review Triage Log
@@ -149,6 +161,53 @@ Decisions (owner default: take the recommended option, memory of 2026-12-26):
 | 19 | Blind Hunter | A takeover removes the focused control and nothing moves focus, so it falls to `<body>`. The alert, inserted while the page is hidden, is unlikely to be announced on return. | medium | Deferred. The stopped view (`App.tsx`, unchanged here) has no focus row in `src/ui/focus.ts` for a core error either; a takeover reaches it more often. The `deferred-work.md` entry recommends a `gameStopped` focus row and an accessibility.spec.ts case for each cause of a stop. |
 | 20 | Blind Hunter | The Boundaries cite WCAG 2.5.8 for 44 px; that is 2.5.5. | low | Recorded in Spec Change Log entry 2; the fix would edit this spec's frozen text. No code or test cites 2.5.8. |
 | 21 | Blind Hunter | AC5's "existing suites, unmodified" cannot see a single page's stored keys change (the memory fake writes no claim), and `autosave.test.ts`'s `setup` was changed. `settings.spec.ts:178` now refuses the claim silently too. | low | Patched: e2e "a single page stores the save keys it always has, and its owner key besides" asserts exactly `sc:save:current` and `sc:save:owner`, and fails when boot takes no claim. AC5 and the notes now say the test bodies are unmodified and that `setup` gained an option. The `settings.spec.ts` point does not hold: that test makes `sc:save*` writes throw only after the page has loaded and taken its claim, so the claim is untouched and the test still checks a page whose save keys throw. |
+
+**Independent review** (`bmad-code-review`, 2026-12-31): `47ab0e7..1f1a039`, reviewed in full mode against this spec.
+- **Layers:** Blind Hunter (13 findings), Edge Case Hunter (6), Verification Gap (no gaps, one other finding) and Acceptance Auditor (5). Each ran as an independent subagent at the session's model.
+- **Acceptance Auditor's verdict:** no acceptance criterion is violated. AC1 to AC5, the I/O matrix, the Always and Never lists and the Decisions are met. The records were unfinished: the "Red first" count (row 42), the undeclared change to `ports.test.ts` (row 43), this section and the status commit.
+- **Findings:** 25 rows.
+  - 8 rows patched, in 5 groups (24 with 35 and 44; 41 with 42).
+  - 1 row deferred, with a new `deferred-work.md` entry.
+  - 16 rows rejected: 9 false, 7 low and too rare to build for, or fixed only by changing frozen text.
+
+| # | Layer | Finding | Verdict | Disposition |
+|---|---|---|---|---|
+| 22 | Blind Hunter | A page still running the build from before this fix never checks the claim, so until it is reloaded it can write its older game over newer progress. The phone in the report may hold such a tab. | medium | Deferred. No code in the new build can reach a page running the old one. The `deferred-work.md` entry and the PR ask the owner to close or reload every open tab of the game on each device after the deploy. |
+| 23 | Blind Hunter | `start()` never checks `held()`, so a takeover in the gap between boot's `take()` and `start()` is found only at the first save. | low | Rejected, as build row 2. On the ordinary path the gap is microtasks of one task (build row 3), so a `storage` event cannot fall into it. Only "Start a new game" on the failed-load screen opens a longer gap, and there nothing is overwritten: the new game's first save stops it. The fix would add a check to `start`. |
+| 24 | Blind Hunter | When `runtime.stop()` and the shell's listener both throw, the `finally` loses the stop's error (`boot.ts`). | low | Patched, with rows 35 and 44. `runtime.stop()` throws on a bad clock. Boot now reports that throw itself and then tells the shell, and "reports both throws when stopping the runtime and the shell listener both fail" checks both reach the report. |
+| 25 | Blind Hunter | `superseded()` after `halted()` replaces the error message and its Copy diagnostics hint. | false | A core failure runs `routeFailures`, which calls `autosave.stop()` before `problems.halted()`. That removes the `onLost` and `onVisible` listeners, and `saveNow` returns before the claim check once the runtime is not running, so nothing calls `superseded()` after `halted()`. The other order cannot happen either: a takeover stops the runtime, so no core failure follows. Rejected. |
+| 26 | Blind Hunter | If `onLost` or `onVisible` throws inside `start`, the runtime's two subscriptions leak, and a second `start()` subscribes twice. | false | Both throw only without a `window` or `document`, which a browser page always has. A throw there leaves `launch`, so that runtime never starts, and nothing calls `start()` on that autosave again; the failed-load screen's retry builds a new runtime and autosave. Rejected. |
+| 27 | Blind Hunter | No test proves the takeover is told in a microtask: the `microtasks` helper is a `setTimeout`. | low | Patched. The helpers in `autosave.test.ts` and `boot.test.ts` flush microtasks only. Telling the takeover from a `setTimeout` now fails 19 tests. |
+| 28 | Blind Hunter | The Reload e2e test never checks that the reloaded page saves, or that the other page's later hide leaves that save alone. | false | Both are pinned already. e2e test 2 checks that a stopped page's `hidden` save leaves the newer save alone, the same path with the roles swapped. The single-page e2e test checks that a page that has booted stores its save, and fails when boot takes no claim; a reload is the same boot. Rejected. |
+| 29 | Blind Hunter | The owner key sits in the `sc:save` namespace; rename it to `sc:claim` while that is cheap. | false | No harm follows. No code reads keys by the `sc:save:` prefix: `save-store.ts` names `current` and its three backups, and the claim names its own key. Rejected. |
+| 30 | Blind Hunter | The Boundaries' "A single open page writes exactly the save keys it writes today" is untrue (`sc:save:owner`), and the Spec Change Log does not say so. | medium | Patched: Spec Change Log entry 3, made late, and the PR lists it for the owner. |
+| 31 | Blind Hunter | `sc:settings` has the same two-page overwrite, and a stopped page still draws Settings. | low | Rejected. The settings store writes its whole object from memory on a change, so a change made in an older page can undo one made in a newer page. That predates this fix, needs settings changed in two pages, and touches preferences, not progress. The fix would need a claim or a merge for settings. |
+| 32 | Blind Hunter | The takeover message does not say that play since the last save is lost, or point to Export. | low | Rejected. The message says the page "will not save again" and that Reload carries on "from the latest save". Its words are frozen in this spec, and Export stays on the stopped page (build row 13). |
+| 33 | Blind Hunter | The Review Triage Log lacks the independent review. | false | This section is that review, written by the review itself. Rejected. |
+| 34 | Blind Hunter | The spec presents this as the fix for the phone, but the phone's own cause is unconfirmed. | low | Rejected as a change to the frozen Problem. The reproduction proves the mechanism, not that it is what the phone met. The PR says so plainly and lists the other phone causes recorded in `deferred-work.md`. |
+| 35 | Edge Case Hunter | When both `runtime.stop()` and the shell's listener throw, the stop error is lost (`boot.ts:81-87`). | low | Patched with row 24. |
+| 36 | Edge Case Hunter | A throw from `onLost` or `onVisible` inside the array literal in `start` leaks the runtime subscriptions, and a retry subscribes twice. | false | Rejected with row 26. |
+| 37 | Edge Case Hunter | `superseded()` after `halted(error)` replaces the error text, the Copy diagnostics hint and the save-failing notice. | false | Rejected with row 25. |
+| 38 | Edge Case Hunter | `createWebSaveClaim({ window: undefined })` falls back to the default `globalThis.window`, though the type offers `undefined` as "no window". | low | Rejected with row 39. `createWebPlatform` never passes `window`, so only a test meets it. Honouring an explicit `undefined` needs an `in` check. |
+| 39 | Edge Case Hunter | The no-window test in `save-claim.test.ts` passes only because the tests run under Node. | low | Rejected. `vitest.config.ts` runs every file under `environment: 'node'`. Under a DOM environment that test would fail, not pass wrongly, since `onLost` would find a `window`. |
+| 40 | Edge Case Hunter | An import from the failed-load screen, while a later page holds the claim, can be overwritten by that page's save before the reload takes the claim back. | low | Rejected. It needs a failed load, a later page running a game, and that page's save landing in the moment between the import's write and the reload's `take()`. Before this fix that page overwrote the import at every save; now only in that moment. The spec's Decisions leave `commitToFailed` unchecked, and the fix would pass the claim into `transfer.ts`. |
+| 41 | Verification Gap | No verification gaps. Other finding: the "Red first" note counts four tests where there are five, and does not say the fifth was red on `47ab0e7`. | low | Patched, with row 42. The five tests were rerun on `47ab0e7`: 10 of 10 fail, the fifth on the missing `sc:save:owner`. The note says so. |
+| 42 | Acceptance Auditor | The "Red first" count is four; it should be five. | low | Patched with row 41. |
+| 43 | Acceptance Auditor | The change to `ports.test.ts` (eight ports to nine) is not declared as a change to an existing test. | low | Patched. The Implementation Notes ("After the independent review") and the PR list it with its before and after, beside the `setup` option. |
+| 44 | Acceptance Auditor | If both `runtime.stop()` and `onSuperseded` throw, the `finally` error replaces the stop error. | low | Patched with row 24. |
+| 45 | Acceptance Auditor | If `stop()` throws inside `yieldSave`, the microtask is never queued, so no alert shows. | false | `stop()` only deletes entries from the runtime's listener sets, removes DOM listeners and clears a timer, and none of these throws. Rejected. |
+| 46 | Acceptance Auditor | AC3's e2e test covers `pagehide` only; `hidden` is checked by unit tests only. | false | No path goes unchecked. A visible Chromium page receives the `storage` event, so a page that missed the takeover is hidden or frozen. Its next events are `pagehide` (e2e test 3) or being shown, which stops it (e2e test 4) before it can hide again. The `hidden` refusal itself is unit-tested and caught by mutation (row 16). Rejected. |
+
+**Frozen claims after the patches** (the Auditor's list, rechecked by the build):
+- A page that loads later takes the save over, and the earlier page writes no save key again: held within one browser process. Narrowed across processes (Spec Change Log entry 1).
+- A page that missed the takeover writes nothing, and stops when it next saves or is shown: held, by AC3's tests.
+- The stopped page says so in an alert with Reload, and its game controls are gone: held, by AC2's tests.
+- Reload carries on from the latest save, and the other page stops: held, by AC4's test.
+- A `hidden` or `pagehide` write is still issued in the same task: held. The claim check is synchronous and comes before the write.
+- A single open page writes exactly the save keys it writes today: does not hold. It also writes `sc:save:owner` (Spec Change Log entry 3). Its saves themselves are unchanged (AC5).
+- An undismissable alert, a Reload of at least 44 px, no error text: held. The citation should be WCAG 2.5.5 (Spec Change Log entry 2).
+- `core/` stays pure, and `runtime/` imports only the port: held, by dependency-cruiser in `make lint`.
+- No save schema change: held. `SCHEMA_VERSION` does not bump.
 
 ## Verification
 

@@ -2488,3 +2488,19 @@ Recorded 2026-12-16, from the owner.
   evidence: `playwright.config.ts` defines Chromium projects only. Whatever events a phone fires, the fix checks the claim before every write, and that check runs in e2e. An event that never arrives only delays the stop to the next save.
   owner: owner decision
   note: recommended: when the WebKit project from the `spec-fix-cloudflare-pages-deploy.md` entry is added, include `tests/e2e/two-tabs.spec.ts`.
+
+## Deferred from: code review of spec-fix-one-tab-saves.md (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-one-tab-saves.md`
+  summary: A tab or window of the game loaded before this fix is deployed keeps running the old autosave, with no claim check, until it is reloaded or closed. Until then it can still write its older game over newer progress, as before the fix.
+  evidence: Review Triage Log row 22. A page on the new build cannot reach code running on an old one. The phone in the owner's report may hold such a tab.
+  owner: owner decision
+  note: recommended: after the deploy, close or reload every open tab or window of the game on each device, including the phone in the report. Nothing needs building once that is done.
+
+## Deferred from: CI of PR #137 (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-one-tab-saves.md`
+  summary: `tests/e2e/keyboard.spec.ts` "a held Enter counts no more clicks than the cap allows, and says the rest were too fast" fails at random. It asserts that the visible line for the last of 80 held presses says "Too fast". The click bucket (a `CLICK_BURST` of 2, then `CLICK_CAP` 15 a second) refills while the key repeats, so on a slow runner the last press can count and the line shows "+£…" instead.
+  evidence: It failed once in CI on PR #137 (`integration`, `portrait-phone`). Locally it failed twice in 130 runs on that branch, both in the first, cold batch of 30, and passed 130 of 130 on `main` (`47ab0e7`). Nothing in its path changed in that PR, and the bucket dates from the architecture. `main`'s own CI failed `integration` the same day on another timing-dependent e2e test (`welcome-back.spec.ts:210`).
+  owner: owner decision
+  note: recommended: a fix branch that asserts what the cap guarantees: that some held press was refused and said so (the test already collects what the polite region said), not that the last one was. That PR lists the change to the test with its before and after.
