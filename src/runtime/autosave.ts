@@ -8,12 +8,11 @@ import type { SaveStore, WriteOutcome } from './save-store.ts'
 export const AUTOSAVE_INTERVAL_MS = 30_000
 
 // Why a save is written. `moveOn` and `import` are the forced rotations of architecture 9.2. A migration is not one: it runs
-// on load before any runtime exists, so `store.load()` writes its backup (Story 7.3). `claim` is ordinary: a claim replaces
-// no state, so it writes `current` only.
+// on load before any runtime exists, so `store.load()` writes its backup (Story 7.3). `claim` uses the ordinary rotation rules.
 export type SaveReason = 'timer' | 'hidden' | 'pagehide' | 'moveOn' | 'afterMoveOn' | 'claim' | 'import'
 const FORCED: readonly SaveReason[] = ['moveOn', 'import']
 
-// The actions that pay Cash or a boost and start the mini-game cooldown (fix claim-checkpoint, owner decision OD3).
+// OD3 covers successful reward claims, including a free serve that grants a boost.
 const CLAIMS: readonly string[] = ['claimOfflineGame', 'serveCustomer', 'claimCustomerGame']
 
 // A save that was attempted and not stored: storage refused a key. Distinguished from other errors so the shell can say

@@ -2544,3 +2544,11 @@ Recorded 2026-12-16, from the owner.
   evidence: It failed once in CI on PR #137 (`integration`, `portrait-phone`). Locally it failed twice in 130 runs on that branch, both in the first, cold batch of 30, and passed 130 of 130 on `main` (`47ab0e7`). Nothing in its path changed in that PR, and the bucket dates from the architecture. `main`'s own CI failed `integration` the same day on another timing-dependent e2e test (`welcome-back.spec.ts:210`).
   owner: owner decision
   note: recommended: a fix branch that asserts what the cap guarantees: that some held press was refused and said so (the test already collects what the polite region said), not that the last one was. That PR lists the change to the test with its before and after.
+
+## Deferred from: fix claim-checkpoint FINISH (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-claim-checkpoint.md`
+  summary: The portrait-phone keyboard case for closing the unfinished before-you-go game can read the welcome-back announcement in the status region where it expects the close message.
+  evidence: The standalone `npm run test:e2e` for PR #161 failed at `tests/e2e/welcome-back.spec.ts:224` in portrait-phone. The same project passed the case during the required `make integration` run. The preceding entry also records a failure of this case on `main`. The test ends the mini-game without claiming a reward.
+  owner: unassigned
+  note: TEA test review. Check whether the offer controller's startup announcement, scheduled after the initial render in `src/app/main.ts`, can overwrite a close message when the game is opened and closed quickly.

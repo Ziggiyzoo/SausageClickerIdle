@@ -63,8 +63,8 @@ Decisions (owner default: recommended option, memory of 2026-12-26):
 
 **Acceptance Criteria** (claim, then the test that checks it):
 - AC1: Given the page holds the save, when a welcome-back claim, a before-you-go claim, a Bulk order free serve or a mini-game customer claim applies, then `current` holds that state at once. Test: `autosave.test.ts` "saves the state a claim leaves, for each of the four claims".
-- AC2: Given a refused claim or any other action, then nothing is written. Tests: "does not save for a claim the core refuses" (`noSession`, `cooldown`, `claimed`, `emptyOffer`) and "does not save for an action that is not a claim" (click, `startOfflineGame`, `dismissCustomer`).
-- AC3: Given a claim save, then backup 1 and the older backups are untouched. Test: "a claim save is ordinary: it leaves backup 1 alone".
+- AC2: Given a refused claim or another action, then no claim save is written. The `autosave.test.ts` AC2 group checks every refusal in the matrix and covers a purchase, click, game start and end, and dismissal. Existing autosave triggers still run.
+- AC3: Given a claim save, then backup 1 and the older backups are untouched. The `autosave.test.ts` AC3 tests check all three populated backups when rotation is not due, and check what is rotated when it is due. See the Spec Change Log for the original criterion's exception.
 - AC4: Given the page lost the save, then a claim writes nothing and the page yields once. Test: "a claim on a page that missed the takeover writes nothing and stops it".
 - AC5: Given the write fails, then `SaveWriteError` is reported, `onResult(false)` runs and the claim stays applied; and given a reload of the saved text, then the offer is not back and the cooldown is, so a second claim is refused. Tests: "reports a failed claim save and keeps autosaving"; "a load of the claim save has the Cash, no offer, and refuses a second claim".
 - AC6: Given tab A claimed, when tab B opens without A hiding, then B has the bonus exactly once, also after reload. Test: e2e "a claim is saved at once: a page opened straight after it keeps the bonus, once, also after a reload".
@@ -75,10 +75,15 @@ Decisions (owner default: recommended option, memory of 2026-12-26):
 
 - The two-tab tests pause Playwright's clock for the browser context and advance it through Sausage Catch before claiming. It stays paused through the second tab's load and reload, so neither the autosave timer nor passive income can affect the Cash comparison.
 - Removing the claim trigger made the takeover case fail and the hide-first control pass. Removing the hidden trigger as well made the control fail at the same Cash comparison. Both mutations were restored before committing.
+- The FINISH audit added exact refusal results, a successful purchase control, and backup cases with populated slots and with ordinary rotation due. The backup tests failed against the pre-fix autosave. The refusal and purchase tests failed when the trigger accepted unapplied claims and purchases. All four successful-claim tests failed when the microtask was replaced by a timer task. These checks used detached worktrees and passed on the branch implementation.
 
 ## Spec Change Log
 
+- 2026-12-31, FINISH, owner to confirm (AC3). The frozen text says a claim writes only `current`, and the original AC3 test passed with rotation ineligible and the older backup slots empty. The store's existing ordinary write protocol can rotate the previous `current` into backup 1 when it is due, including when backup 1 is absent. A claim uses that protocol with no forced rotation, as specified in architecture 9.2. The original expectation holds when rotation is not due. Both conditions are now exercised. The frozen text is retained pending owner confirmation.
+
 ## Review Triage Log
+
+Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
 
 ## Design Notes
 
@@ -89,6 +94,6 @@ Decisions (owner default: recommended option, memory of 2026-12-26):
 
 ## Verification
 
-**Commands:**
-- `scripts/toolchain-check.sh` and `make lint unit` -- expected: pass.
-- `npm run test:e2e -- two-tabs` and then the full suite; `make integration` once in FINISH -- expected: pass, golden report unchanged.
+- `scripts/toolchain-check.sh` and `make lint unit` passed. All 4,497 unit tests ran, including 75 in `autosave.test.ts`.
+- Standalone `npm run test:e2e` reported 588 passes, 15 skips and one failure in the existing portrait-phone keyboard close test at `tests/e2e/welcome-back.spec.ts:224`. The same project passed the case in the required integration run. The intermittent failure is recorded in `deferred-work.md` for TEA test review.
+- `make integration` passed the build, smoke test, browser suite (589 passed and 15 skipped), and balance harness. Both viewports ran all seven two-tab cases. The golden report was unchanged.
