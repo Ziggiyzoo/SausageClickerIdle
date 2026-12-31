@@ -547,7 +547,9 @@ describe('stop', () => {
 // Fix one-tab-saves: a page of the game opened later takes the save, and this one must not write over it.
 describe('another page takes the save', () => {
   const REASONS = ['timer', 'hidden', 'pagehide', 'moveOn', 'afterMoveOn', 'import'] as const
-  const microtasks = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+  // Microtasks only, never a task: the takeover is told "in a later microtask" (`AutosaveDeps.onSuperseded`), and a timer
+  // there would fail these tests.
+  const microtasks = () => Promise.resolve()
 
   it.each(REASONS)(
     'saveNow(%s) writes nothing once the claim reads as taken, though nobody said so',

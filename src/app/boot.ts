@@ -78,12 +78,14 @@ export const bootGame = async ({
       platform,
       reportError,
       ...(onSaveResult === undefined ? {} : { onResult: onSaveResult }),
+      // A stop that throws (a bad clock) is reported here, not thrown: a throw from the shell's listener would replace it.
       onSuperseded: () => {
         try {
           runtime.stop()
-        } finally {
-          onSuperseded?.()
+        } catch (error) {
+          reportError(error)
         }
+        onSuperseded?.()
       },
     })
     autosave.start()
