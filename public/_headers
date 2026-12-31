@@ -1,18 +1,19 @@
-# Security headers for the hosted build. Vite copies public/ into dist/, and Cloudflare Pages applies this file to every
-# response (it is not served itself). vite.config.ts sends the same /* headers from `vite preview`, so the browser tests
-# run under this policy; scripts/pages-headers.mjs reads it for both, and scripts/deploy-pages.mjs checks the live site.
+# Vite copies public/ into dist/. Cloudflare Pages reads this file, and scripts/pages-headers.mjs mirrors its two rules
+# for Vite preview and the deploy check. The browser tests run under the same security policy as the hosted build.
 # Covers ASVS 5.0.0 3.4.1 (HSTS), 3.4.3 (CSP), 3.4.4 (nosniff), 3.4.5 (Referrer-Policy),
 # 3.4.6 (frame-ancestors) and 12.2.1 (TLS only).
 # The CSP has no 'unsafe-inline' or 'unsafe-eval': the production build has no inline script or style, and Preact sets
 # style objects through the CSSOM, which this policy still allows. tests/e2e/csp.spec.ts fails on a violation in the
 # flows it drives, and ESLint bans <style> elements and style attributes written as text in src/.
 # Loosen it only for a named third-party source, in a story that adds one.
-# Only one /* rule is mirrored into the preview; scripts/pages-headers.mjs refuses others until it is extended.
-# Repeat the Pages cache defaults in one policy. no-transform stops the zone from injecting JavaScript Detections.
-# See Custom domain in docs/deploy.md.
 /*
-  Cache-Control: public, max-age=0, must-revalidate, no-transform
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
+
+# no-transform stops the zone from injecting JavaScript Detections on the page. On /* it stopped Pages from compressing
+# the entry script (deploy-test runs 53036191645 and 53037603885). The other directives repeat Pages' default so the page
+# receives one complete policy. See Custom domain in docs/deploy.md.
+/
+  Cache-Control: public, max-age=0, must-revalidate, no-transform

@@ -125,10 +125,10 @@ export function readDist(root) {
   const builtPath = join(root, 'dist', '_headers')
   if (!existsSync(builtPath) || !existsSync(shippedPath) || !readFileSync(builtPath).equals(readFileSync(shippedPath)))
     return { problem: 'dist/_headers is missing or differs from public/_headers; rebuild before deploying.' }
-  const headers = previewHeaders(readFileSync(shippedPath, 'utf8'))
-  if (!Object.keys(headers).some((name) => name.toLowerCase() === 'content-security-policy'))
+  const { all, page: pageHeaders } = previewHeaders(readFileSync(shippedPath, 'utf8'))
+  if (!Object.keys(all).some((name) => name.toLowerCase() === 'content-security-policy'))
     return { problem: 'public/_headers has no Content-Security-Policy.' }
-  return { page, headers }
+  return { page, headers: pageHeaders }
 }
 
 /** Returns call(label, path, init), which resolves to { response } or { problem } and never throws. */
@@ -214,7 +214,7 @@ export async function upload({ run, env, root, redact, secret, id, project }) {
 }
 
 /**
- * Each address must serve this build's index.html with every declared header and a compressed entry script.
+ * Each address must serve this build's index.html at / with the merged /* and / headers, and a compressed entry script.
  * Resolves to the addresses still failing, each with its last problem.
  */
 export async function liveCheck({ fetch, addresses, page, headers, wait }) {

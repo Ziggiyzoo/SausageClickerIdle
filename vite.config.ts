@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import preact from '@preact/preset-vite'
 import { defineConfig } from 'vite'
+import type { Plugin } from 'vite'
 // @ts-expect-error plain .mjs script with no type declarations
 import { previewHeaders } from './scripts/pages-headers.mjs'
 
@@ -14,8 +15,26 @@ const DEBUG_MODES = ['development', 'e2e', 'test']
 // left without them: Vite's injected client would break under it, and players never see the dev server.
 const HEADERS = readFileSync(fileURLToPath(new URL('public/_headers', import.meta.url)), 'utf8')
 
+const pagesPreviewHeaders = (): Plugin => ({
+  name: 'pages-preview-headers',
+  configurePreviewServer({ middlewares }) {
+    const { all, root } = previewHeaders(HEADERS) as { all: Record<string, string>; root: Record<string, string> }
+    const sharedHeaders = Object.entries(all)
+    const rootHeaders = new Map(Object.entries(root).map(([name, value]) => [name.toLowerCase(), value]))
+    middlewares.use((req, res, next) => {
+      if (req.url?.split('?', 1)[0] === '/') {
+        // Vite's HTML sender sets its own Cache-Control after preview middleware runs.
+        const setHeader = res.setHeader.bind(res)
+        res.setHeader = (name, value) => setHeader(name, rootHeaders.get(name.toLowerCase()) ?? value)
+        for (const [name, value] of rootHeaders) setHeader(name, value)
+      }
+      for (const [name, value] of sharedHeaders) res.setHeader(name, value)
+      next()
+    })
+  },
+})
+
 export default defineConfig(({ mode }) => ({
-  plugins: [preact()],
+  plugins: [preact(), pagesPreviewHeaders()],
   define: { __DEBUG__: JSON.stringify(DEBUG_MODES.includes(mode)) },
-  preview: { headers: previewHeaders(HEADERS) as Record<string, string> },
 }))
