@@ -3,6 +3,7 @@ import { createFakeClock } from './clock.ts'
 import { createMemoryEntitlements } from './entitlements.ts'
 import { createManualFrameScheduler } from './frames.ts'
 import { createFakeLifecycle } from './lifecycle.ts'
+import { createFakeSaveClaim } from './save-claim.ts'
 import { createMemoryPlatform } from './index.ts'
 import { createMemoryStorage } from './storage.ts'
 
@@ -137,6 +138,53 @@ describe('fake lifecycle', () => {
 
   it('can start hidden, as a tab opened in the background does', () => {
     expect(createFakeLifecycle({ hidden: true }).isHidden()).toBe(true)
+  })
+})
+
+describe('fake save claim', () => {
+  it('starts held, counts takes, and a take holds it again', () => {
+    const claim = createFakeSaveClaim()
+    expect(claim.held()).toBe(true)
+    claim.takeElsewhereQuietly()
+    expect(claim.held()).toBe(false)
+    claim.take()
+    expect(claim.held()).toBe(true)
+    expect(claim.takes()).toBe(1)
+  })
+
+  it('tells subscribers of a takeover, already not held, and tells nobody of a quiet one', () => {
+    const claim = createFakeSaveClaim()
+    const heldWhenTold: boolean[] = []
+    claim.onLost(() => heldWhenTold.push(claim.held()))
+    claim.takeElsewhereQuietly()
+    expect(heldWhenTold).toEqual([])
+    claim.takeElsewhere()
+    expect(heldWhenTold).toEqual([false])
+  })
+
+  it('skips a subscriber removed earlier in the same pass, and gives one function subscribed twice two subscriptions', () => {
+    const claim = createFakeSaveClaim()
+    const cb = vi.fn()
+    let off = () => {}
+    claim.onLost(() => off())
+    off = claim.onLost(cb)
+    claim.onLost(cb)
+    claim.takeElsewhere()
+    expect(cb).toHaveBeenCalledTimes(1)
+  })
+
+  it('runs every subscriber and rethrows the first error', () => {
+    const claim = createFakeSaveClaim()
+    const after = vi.fn()
+    claim.onLost(() => {
+      throw new Error('first')
+    })
+    claim.onLost(() => {
+      throw new Error('second')
+    })
+    claim.onLost(after)
+    expect(() => claim.takeElsewhere()).toThrow('first')
+    expect(after).toHaveBeenCalledTimes(1)
   })
 })
 

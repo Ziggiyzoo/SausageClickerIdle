@@ -501,6 +501,7 @@ readSettings(platform.storage)
       seed: Date.now() >>> 0,
       reportError,
       onSaveResult: (stored) => problems.saveResult(stored),
+      onSuperseded: () => problems.superseded(),
     })
   })
   .then((result) => {

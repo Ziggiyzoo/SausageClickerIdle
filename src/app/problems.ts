@@ -51,6 +51,7 @@ export const createProblems = ({
   let unexpected = false
   let saveFailing = false
   let stopped = false
+  let superseded = false
   const remember = (line: string) => {
     log.push(line)
     if (log.length > MAX_LOGGED_ERRORS) log.shift()
@@ -74,6 +75,14 @@ export const createProblems = ({
       if (log.at(-1) !== line) remember(line)
       redraw()
     },
+    // A page of the game opened later has taken the save, and this one has stopped (fix one-tab-saves). Nothing went wrong,
+    // so nothing is logged, and the message stays until the page is reloaded.
+    superseded: (): void => {
+      if (superseded) return
+      stopped = true
+      superseded = true
+      redraw()
+    },
     saveResult: (stored: boolean): void => {
       if (saveFailing === !stored) return
       saveFailing = !stored
@@ -84,6 +93,7 @@ export const createProblems = ({
       unexpected,
       saveFailing,
       stopped,
+      superseded,
       onDismiss: () => {
         unexpected = false
         redraw()

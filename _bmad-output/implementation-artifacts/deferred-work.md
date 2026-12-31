@@ -2482,3 +2482,50 @@ Recorded 2026-12-16, from the owner.
   evidence: fix dividend-price independent review (Blind Hunter, finding 5).
   owner: owner decision
   note: recommended: add "a lowered income (saved `highestIncome` prices dividend upgrades)" to the AGENTS.md list of save-affecting changes. AGENTS.md is the owner's file, so the owner makes the edit.
+
+## Deferred from: fix one-tab-saves (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-one-tab-saves.md`
+  summary: Two windows of the game open side by side, both in use, now stop the older one: only the page that loaded last saves, and the other shows "opened in another tab or window" with Reload. Before the fix both saved, each over the other's progress.
+  evidence: fix one-tab-saves, Intent (decision: the newest page saves). A phone shows one tab at a time, so this is a desktop case; the owner's report was of progress lost on a phone.
+  owner: owner decision
+  note: recommended: leave it. Merging two games' progress is not defined, and handing the save to whichever window is in front would let each write its own older progress over the other's when it takes the save back, which is the bug this fix closes.
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-one-tab-saves.md`
+  summary: Other ways a phone can seem not to save, none fixed by one-tab-saves: (1) the two addresses, `sausage-clicker.ziggiyzoo.uk` and `sausage-clicker-idle.pages.dev`, keep separate saves (docs/deploy.md), so a link to the other address opens a different game; (2) on iOS a game added to the home screen has storage separate from Safari's; (3) iOS Safari deletes script-written storage, the save included, for a site not visited in 7 days; (4) a private-browsing tab's save is deleted when the tab closes.
+  evidence: fix one-tab-saves investigation (owner's report, 2026-12-30: "the game not saving sometimes, possibly a mobile issue"). The two-tab overwrite was reproduced in Chromium and fixed; these four were not reproduced, since each needs a real device or a second address.
+  owner: owner decision
+  note: recommended: ask the friend who saw it which applies (the address in the bar, home-screen icon or Safari, how long since the last visit). (1) can be closed by redirecting `pages.dev` to the custom domain in Cloudflare, which is the owner's setting. (2) to (4) are the browser's: the game could say so on the Export screen, and `navigator.storage.persist()`, which the web storage adapter already asks for, is the only lever.
+
+## Deferred from: review of spec-fix-one-tab-saves.md (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-one-tab-saves.md`
+  summary: A page the player cannot see takes the save at load, so it stops the page in use, which loses what it played since its last save (up to 30 s). That page can be one opened with Ctrl-click or middle-click into a background tab, one restored behind the active tab, or one Chrome prerenders from the address bar. If a prerender is thrown away, nothing saves until the player presses Reload on the stopped page.
+  evidence: `src/app/boot.ts` calls `saveClaim.take()` on every boot, before the load, whether or not the page has been shown. The fix's Intent records this loss for any later page loading while an earlier one is showing. The build's review (Edge Case Hunter, Verification Gap, Blind Hunter) found that its example, two windows side by side, undersells it.
+  owner: owner decision
+  note: recommended: make "the newest page" mean the one the player saw last. `bootGame` would wait for the page's first `visible` (a prerendered page is `hidden` until it is shown) before taking the claim and loading. A small change in boot and the `Lifecycle` port, with an e2e case per opening path.
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-one-tab-saves.md`
+  summary: When the game stops, whether a core error halts it or another page takes the save, the stopped view removes Click Grill Master without moving focus, so focus falls to `<body>`. The focus table in `src/ui/focus.ts` rules that out, and it has no row for a stopped game. A takeover usually happens while the page is hidden, so its `role="alert"` is inserted unseen, and a screen reader is unlikely to announce it when the player comes back.
+  evidence: `src/ui/App.tsx` hides the game for any `problems.stopped` and is unchanged by this fix. `tests/e2e/accessibility.spec.ts` has no stopped case. A takeover reaches this view more often than a core error.
+  owner: owner decision
+  note: recommended: add a `gameStopped` row that moves focus to the stopped message, which carries a heading or `tabindex="-1"`, once the page is visible, and an accessibility.spec.ts case for each cause of a stop.
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-one-tab-saves.md`
+  summary: The two-tab e2e tests run only in Chromium, and they imitate a frozen page (one that hears no `storage` event) and a hidden one (a redefined `visibilityState`). Safari's handling of storage events between tabs, and a page restored from the back/forward cache, are not checked anywhere.
+  evidence: `playwright.config.ts` defines Chromium projects only. Whatever events a phone fires, the fix checks the claim before every write, and that check runs in e2e. An event that never arrives only delays the stop to the next save.
+  owner: owner decision
+  note: recommended: when the WebKit project from the `spec-fix-cloudflare-pages-deploy.md` entry is added, include `tests/e2e/two-tabs.spec.ts`.
+
+## Deferred from: code review of spec-fix-one-tab-saves.md (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-one-tab-saves.md`
+  summary: A tab or window of the game loaded before this fix is deployed keeps running the old autosave, with no claim check, until it is reloaded or closed. Until then it can still write its older game over newer progress, as before the fix.
+  evidence: Review Triage Log row 22. A page on the new build cannot reach code running on an old one. The phone in the owner's report may hold such a tab.
+  owner: owner decision
+  note: recommended: after the deploy, close or reload every open tab or window of the game on each device, including the phone in the report. Nothing needs building once that is done.
+
+## Deferred from: CI of PR #137 (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-one-tab-saves.md`
+  summary: `tests/e2e/keyboard.spec.ts` "a held Enter counts no more clicks than the cap allows, and says the rest were too fast" fails at random. It asserts that the visible line for the last of 80 held presses says "Too fast". The click bucket (a `CLICK_BURST` of 2, then `CLICK_CAP` 15 a second) refills while the key repeats, so on a slow runner the last press can count and the line shows "+£…" instead.
+  evidence: It failed once in CI on PR #137 (`integration`, `portrait-phone`). Locally it failed twice in 130 runs on that branch, both in the first, cold batch of 30, and passed 130 of 130 on `main` (`47ab0e7`). Nothing in its path changed in that PR, and the bucket dates from the architecture. `main`'s own CI failed `integration` the same day on another timing-dependent e2e test (`welcome-back.spec.ts:210`).
+  owner: owner decision
+  note: recommended: a fix branch that asserts what the cap guarantees: that some held press was refused and said so (the test already collects what the polite region said), not that the last one was. That PR lists the change to the test with its before and after.

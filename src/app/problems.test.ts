@@ -176,3 +176,19 @@ describe('a stopped game', () => {
     expect(problems.props().stopped).toBe(true)
   })
 })
+
+// Fix one-tab-saves: a page of the game opened later took the save. Nothing went wrong, so nothing is logged.
+describe('a game taken over by another page', () => {
+  it('turns on the stopped message as a takeover, redraws once, logs nothing, and cannot be dismissed', () => {
+    const { problems, redraw } = setup()
+    expect(problems.props().superseded).toBe(false)
+    problems.superseded()
+    expect(problems.props()).toMatchObject({ stopped: true, superseded: true })
+    expect(redraw).toHaveBeenCalledTimes(1)
+    problems.superseded()
+    expect(redraw).toHaveBeenCalledTimes(1)
+    expect(problems.errors()).toEqual([])
+    problems.props().onDismiss()
+    expect(problems.props()).toMatchObject({ stopped: true, superseded: true })
+  })
+})

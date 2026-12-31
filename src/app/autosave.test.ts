@@ -54,7 +54,9 @@ const won = (): GameState => {
   return s
 }
 
-const setup = async (options: { state?: GameState; startAutosave?: boolean; startRuntime?: boolean } = {}) => {
+const setup = async (
+  options: { state?: GameState; startAutosave?: boolean; startRuntime?: boolean; onSuperseded?: () => void } = {},
+) => {
   const platform = createMemoryPlatform()
   platform.clock.setWall(T0)
   const reportError = vi.fn()
@@ -67,7 +69,14 @@ const setup = async (options: { state?: GameState; startAutosave?: boolean; star
   })
   const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion: '0.1.0' })
   await store.load()
-  const autosave = createAutosave({ runtime, core, store, platform, reportError })
+  const autosave = createAutosave({
+    runtime,
+    core,
+    store,
+    platform,
+    reportError,
+    ...(options.onSuperseded === undefined ? {} : { onSuperseded: options.onSuperseded }),
+  })
   if (options.startAutosave !== false) autosave.start()
   if (options.startRuntime !== false) runtime.start()
   const saved = (key: string) => {
@@ -532,6 +541,154 @@ describe('stop', () => {
     const { autosave, platform } = await setup()
     autosave.start()
     expect(platform.timers.pending()).toBe(1)
+  })
+})
+
+// Fix one-tab-saves: a page of the game opened later takes the save, and this one must not write over it.
+describe('another page takes the save', () => {
+  const REASONS = ['timer', 'hidden', 'pagehide', 'moveOn', 'afterMoveOn', 'import'] as const
+  // Microtasks only, never a task: the takeover is told "in a later microtask" (`AutosaveDeps.onSuperseded`), and a timer
+  // there would fail these tests.
+  const microtasks = () => Promise.resolve()
+
+  it.each(REASONS)(
+    'saveNow(%s) writes nothing once the claim reads as taken, though nobody said so',
+    async (reason) => {
+      const onSuperseded = vi.fn()
+      const { platform, autosave } = await setup({ onSuperseded })
+      platform.saveClaim.takeElsewhereQuietly()
+      const outcome = await autosave.saveNow(reason)
+      expect(outcome).toEqual(reason === 'moveOn' || reason === 'import' ? { ok: false, failedKeys: [] } : undefined)
+      expect(platform.storage.dump()).toEqual({})
+      expect(onSuperseded).toHaveBeenCalledTimes(1)
+      expect(platform.timers.pending()).toBe(0)
+    },
+  )
+
+  // The check sits before the write, which "writes on pagehide, synchronously" above shows is issued in the same task.
+  // One page event per case: the first refusal stops the autosave, so a second event would never reach the check.
+  it.each(['hide', 'pageHide'] as const)(
+    'refuses the save that %s raises, through the runtime checkpoints',
+    async (event) => {
+      const onSuperseded = vi.fn()
+      const { platform } = await setup({ onSuperseded })
+      platform.saveClaim.takeElsewhereQuietly()
+      platform.clock.advance(2 * SECOND)
+      platform.lifecycle[event]()
+      expect(platform.storage.dump()).toEqual({})
+      await microtasks()
+      expect(onSuperseded).toHaveBeenCalledTimes(1)
+    },
+  )
+
+  it('a page told of the takeover stops at once, then says so once, after the callback that told it', async () => {
+    const onSuperseded = vi.fn()
+    const { platform, reportError } = await setup({ onSuperseded })
+    expect(platform.timers.pending()).toBe(1)
+    platform.saveClaim.takeElsewhere()
+    expect(platform.timers.pending()).toBe(0)
+    expect(onSuperseded).not.toHaveBeenCalled()
+    await microtasks()
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
+    platform.lifecycle.hide()
+    platform.lifecycle.pageHide()
+    platform.saveClaim.takeElsewhere()
+    await microtasks()
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
+    expect(platform.storage.dump()).toEqual({})
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('stays stopped when the claim later reads as held again, and says so only once: only a reload saves there again', async () => {
+    const onSuperseded = vi.fn()
+    const { platform, autosave } = await setup({ onSuperseded })
+    platform.saveClaim.takeElsewhere()
+    platform.saveClaim.take()
+    await expect(autosave.saveNow('timer')).resolves.toBeUndefined()
+    await expect(autosave.saveNow('import')).resolves.toEqual({ ok: false, failedKeys: [] })
+    autosave.start()
+    expect(platform.timers.pending()).toBe(0)
+    expect(platform.storage.dump()).toEqual({})
+    await microtasks()
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
+  })
+
+  it('a page that missed the takeover finds out when it is shown again', async () => {
+    const onSuperseded = vi.fn()
+    const { platform } = await setup({ onSuperseded })
+    platform.lifecycle.show()
+    await microtasks()
+    expect(onSuperseded).not.toHaveBeenCalled()
+    platform.saveClaim.takeElsewhereQuietly()
+    platform.lifecycle.show()
+    expect(platform.timers.pending()).toBe(0)
+    await microtasks()
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
+  })
+
+  it('a timer save on a page that missed it writes nothing, reports nothing, and arms no more', async () => {
+    const onSuperseded = vi.fn()
+    const onResult = vi.fn()
+    const { platform, tick, reportError, runtime, store } = await setup({ startAutosave: false })
+    createAutosave({ runtime, core, store, platform, reportError, onResult, onSuperseded }).start()
+    platform.saveClaim.takeElsewhereQuietly()
+    tick(AUTOSAVE_INTERVAL_MS)
+    platform.timers.fire()
+    await microtasks()
+    expect(platform.storage.dump()).toEqual({})
+    expect(platform.timers.pending()).toBe(0)
+    expect(onResult).not.toHaveBeenCalled()
+    expect(reportError).not.toHaveBeenCalled()
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
+  })
+
+  it('a stopped autosave hears no takeover', async () => {
+    const onSuperseded = vi.fn()
+    const { platform, autosave } = await setup({ onSuperseded })
+    autosave.stop()
+    platform.saveClaim.takeElsewhere()
+    platform.lifecycle.show()
+    await microtasks()
+    expect(onSuperseded).not.toHaveBeenCalled()
+  })
+
+  it('checks again after stop and start: the first save of the restarted autosave writes nothing', async () => {
+    const onSuperseded = vi.fn()
+    const { platform, autosave } = await setup({ onSuperseded })
+    autosave.stop()
+    platform.saveClaim.takeElsewhereQuietly()
+    autosave.start()
+    platform.lifecycle.hide()
+    expect(platform.storage.dump()).toEqual({})
+    await microtasks()
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
+  })
+
+  it('checks before start too: saveNow on an autosave never started writes nothing', async () => {
+    const { platform, autosave } = await setup({ startAutosave: false })
+    platform.saveClaim.takeElsewhereQuietly()
+    await expect(autosave.saveNow('import')).resolves.toEqual({ ok: false, failedKeys: [] })
+    expect(platform.storage.dump()).toEqual({})
+  })
+
+  it('reports a takeover listener that throws', async () => {
+    const failure = new Error('listener failed')
+    const { platform, reportError } = await setup({
+      onSuperseded: () => {
+        throw failure
+      },
+    })
+    platform.saveClaim.takeElsewhere()
+    await microtasks()
+    expect(reportError).toHaveBeenCalledWith(failure)
+  })
+
+  it('a page that keeps the claim saves as before', async () => {
+    const { platform, saved } = await setup()
+    platform.saveClaim.take()
+    platform.clock.advance(2 * SECOND)
+    platform.lifecycle.hide()
+    expect(saved(SAVE_KEYS.current)?.state.time).toBeCloseTo(2, 3)
   })
 })
 

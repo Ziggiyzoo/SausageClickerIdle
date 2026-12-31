@@ -44,21 +44,63 @@ export type AutosaveDeps = {
   // `apply` tells a Move on that will act (a different state) from one the core refuses (the same object).
   readonly core: Pick<Core, 'apply'>
   readonly store: SaveStore
-  readonly platform: Pick<Platform, 'clock' | 'timers'>
+  readonly platform: Pick<Platform, 'clock' | 'timers' | 'lifecycle' | 'saveClaim'>
   readonly reportError: (error: unknown) => void
   // Told after each autosave trigger that tried to write: true when the current save stored (a failed backup alone still
   // says true), false when it did not. Lets the shell show, and then clear, a notice.
   readonly onResult?: (stored: boolean) => void
+  // Told once, in a later microtask, when a page that loaded later has taken the save (fix one-tab-saves). The autosave has
+  // stopped for good by then; the caller stops the runtime and tells the player. Deferred so that a check made inside the
+  // runtime's own checkpoint or lifecycle callback does not stop the runtime while it is still in that callback.
+  readonly onSuperseded?: () => void
 }
 
-export const createAutosave = ({ runtime, core, store, platform, reportError, onResult }: AutosaveDeps): Autosave => {
+const NOT_STORED: WriteOutcome = { ok: false, failedKeys: [] }
+
+export const createAutosave = ({
+  runtime,
+  core,
+  store,
+  platform,
+  reportError,
+  onResult,
+  onSuperseded,
+}: AutosaveDeps): Autosave => {
   let off: Unsubscribe[] = []
   let timer: TimerHandle | undefined
+  // Once another page has the save this page never writes it again, even if the claim later reads as held (its key
+  // removed): only a reload, which takes the claim afresh, saves here again.
+  let superseded = false
+
+  const stop = () => {
+    for (const unsubscribe of off) unsubscribe()
+    off = []
+    if (timer !== undefined) platform.timers.cancel(timer)
+    timer = undefined
+  }
+
+  const yieldSave = () => {
+    if (superseded) return
+    superseded = true
+    stop()
+    void Promise.resolve().then(() => {
+      try {
+        onSuperseded?.()
+      } catch (error) {
+        reportError(error)
+      }
+    })
+  }
 
   // `async` so that a throw before the write (a bad clock) rejects instead of escaping the timer callback.
   const saveNow = async (reason: SaveReason): Promise<WriteOutcome | undefined> => {
     const forced = FORCED.includes(reason)
-    if (!runtime.isRunning()) return forced ? { ok: false, failedKeys: [] } : undefined
+    if (!runtime.isRunning()) return forced ? NOT_STORED : undefined
+    // Asked before every write, `hidden` and `pagehide` included: a page that was not told of the takeover finds out here.
+    if (superseded || !platform.saveClaim.held()) {
+      yieldSave()
+      return forced ? NOT_STORED : undefined
+    }
     const input = runtime.getSaveInput()
     const savedAt = platform.clock.wallNow()
     return store.write(input.state, {
@@ -111,7 +153,7 @@ export const createAutosave = ({ runtime, core, store, platform, reportError, on
 
   return {
     start: () => {
-      if (off.length > 0) return
+      if (superseded || off.length > 0) return
       off = [
         runtime.onCheckpoint((checkpoint) => {
           if (checkpoint.reason === 'hidden' || checkpoint.reason === 'pagehide') trigger(checkpoint.reason)
@@ -125,15 +167,15 @@ export const createAutosave = ({ runtime, core, store, platform, reportError, on
         runtime.onEvents((events: readonly GameEvent[]) => {
           if (events.some((event) => event.type === 'beforeMoveOn')) trigger('afterMoveOn')
         }),
+        platform.saveClaim.onLost(yieldSave),
+        // A frozen or cached page was not told: it finds out when the player comes back to it, before playing on there.
+        platform.lifecycle.onVisible(() => {
+          if (!platform.saveClaim.held()) yieldSave()
+        }),
       ]
       arm()
     },
-    stop: () => {
-      for (const unsubscribe of off) unsubscribe()
-      off = []
-      if (timer !== undefined) platform.timers.cancel(timer)
-      timer = undefined
-    },
+    stop,
     saveNow,
   }
 }

@@ -58,6 +58,41 @@ describe('the stopped message', () => {
   })
 })
 
+// Fix one-tab-saves: what a page reads when a page of the game opened later has taken the save.
+describe('the taken-over message', () => {
+  const props = { ...base, stopped: true, superseded: true }
+  it('is one alert that names the other tab or window, says this page will not save, and how to carry on here', () => {
+    const tree = expand(h(Problems, props))
+    expect(alerts(tree)).toHaveLength(1)
+    expect(text(alerts(tree))).toBe(
+      'This game was opened in another tab or window, which now saves it. This one has stopped and will not save again. ' +
+        'Reload the page to carry on here from the latest save.',
+    )
+  })
+
+  it('speaks of no error and points at no diagnostics, since nothing went wrong', () => {
+    const said = text(expand(h(Problems, props)))
+    expect(said).not.toMatch(/error|Copy diagnostics/i)
+  })
+
+  it('offers Reload, at least 44 px, outside the alert, and nothing to dismiss', () => {
+    const onReload = vi.fn()
+    const tree = expand(h(Problems, { ...props, unexpected: true, onReload }))
+    const buttons = all(tree).filter((t) => t.type === 'button')
+    expect(buttons.map((b) => text(b.children))).toEqual(['Reload'])
+    expect(buttons[0]!.props.style).toMatchObject({ minHeight: '44px', minWidth: '44px' })
+    expect(all(alerts(tree)).filter((t) => t.type === 'button')).toHaveLength(0)
+    ;(buttons[0]!.props.onClick as () => void)()
+    expect(onReload).toHaveBeenCalledTimes(1)
+  })
+
+  it("drops this page's own not-saved notice, which no longer matters, and keeps it for a game stopped by an error", () => {
+    expect(text(expand(h(Problems, { ...props, saveFailing: true })))).not.toMatch(/could not be saved/)
+    expect(alerts(expand(h(Problems, { ...props, saveFailing: true })))).toHaveLength(1)
+    expect(text(expand(h(Problems, { ...base, stopped: true, saveFailing: true })))).toMatch(/could not be saved/)
+  })
+})
+
 describe('diagnostics wording', () => {
   const props = { shown: null, notice: null, noticeSeq: 0, onCopy: () => {} }
   it('says the text holds no save on a screen with no game', () => {
@@ -161,6 +196,21 @@ describe('a halted game', () => {
       miniGame: never,
       transfer: never,
       problems: { ...base, stopped: true },
+    })
+    expect(names).toContain('Problems')
+    for (const part of ['Shell', 'Customer', 'OfflineOffers', 'MiniGameHost', 'ImportSave', 'Provider'])
+      expect(names, part).not.toContain(part)
+  })
+
+  it('hides the game the same way when another page has taken the save', () => {
+    const never = {} as never
+    const names = namesIn({
+      game: never,
+      customer: never,
+      offlineOffers: never,
+      miniGame: never,
+      transfer: never,
+      problems: { ...base, stopped: true, superseded: true },
     })
     expect(names).toContain('Problems')
     for (const part of ['Shell', 'Customer', 'OfflineOffers', 'MiniGameHost', 'ImportSave', 'Provider'])

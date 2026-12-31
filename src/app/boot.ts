@@ -35,6 +35,9 @@ export type BootDeps = {
   // Runs before the runtime starts, for what must subscribe first: a loaded game's absence is settled inside `start()`,
   // so a welcome-back listener registered after it would miss the offer.
   readonly beforeStart?: (runtime: Runtime) => void
+  // Told once when a page of the game opened later has taken the save (fix one-tab-saves). The runtime has stopped by
+  // then, even if its stop threw, and this page writes nothing again until it reloads.
+  readonly onSuperseded?: () => void
 }
 
 // Loads the game from storage and starts it. The autosave is armed before the runtime starts so that nothing the
@@ -47,7 +50,13 @@ export const bootGame = async ({
   reportError,
   onSaveResult,
   beforeStart,
+  onSuperseded,
 }: BootDeps): Promise<BootResult> => {
+  // Before the load, so a page opened earlier finds the claim gone before its next write and this page reads the newest save
+  // that page made. Not quite all: a browser may run two pages in separate processes, each holding its own copy of
+  // `localStorage` that the other's writes reach a few milliseconds late. A save the earlier page issues in that window can
+  // land after this page's read, and this page's next save replaces it (architecture 9.2).
+  platform.saveClaim.take()
   const store = createSaveStore({ storage: platform.storage, save: core.save, gameVersion })
   const result = await store.load()
 
@@ -69,6 +78,15 @@ export const bootGame = async ({
       platform,
       reportError,
       ...(onSaveResult === undefined ? {} : { onResult: onSaveResult }),
+      // A stop that throws (a bad clock) is reported here, not thrown: a throw from the shell's listener would replace it.
+      onSuperseded: () => {
+        try {
+          runtime.stop()
+        } catch (error) {
+          reportError(error)
+        }
+        onSuperseded?.()
+      },
     })
     autosave.start()
     try {
