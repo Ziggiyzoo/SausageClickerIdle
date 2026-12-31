@@ -58,8 +58,8 @@ Decisions (owner default: recommended option, memory of 2026-12-26):
 **Execution** (dependency order):
 - [x] `src/app/autosave.test.ts` -- write the failing unit tests first and see them fail on main (AC1 to AC5).
 - [x] `src/runtime/autosave.ts` -- add `'claim'` to `SaveReason` (not `FORCED`); in the `beforeAction` branch, for the three claim actions, dry-run `core.apply`, and when it acts schedule `trigger('claim')` in a microtask (AC1 to AC5).
-- [ ] `tests/e2e/two-tabs.spec.ts` -- the two-tab case, red first (AC6, AC7).
-- [ ] `game-architecture.md` 9.2, `prd.md`, `epics.md` -- FR29 and the autosave bullet name the claim trigger (AC8).
+- [x] `tests/e2e/two-tabs.spec.ts` -- the two-tab case, red first (AC6, AC7).
+- [x] `game-architecture.md` 9.2, `prd.md`, `epics.md` -- FR29 and the autosave bullet name the claim trigger (AC8).
 
 **Acceptance Criteria** (claim, then the test that checks it):
 - AC1: Given the page holds the save, when a welcome-back claim, a before-you-go claim, a Bulk order free serve or a mini-game customer claim applies, then `current` holds that state at once. Test: `autosave.test.ts` "saves the state a claim leaves, for each of the four claims".
@@ -73,7 +73,8 @@ Decisions (owner default: recommended option, memory of 2026-12-26):
 
 ## Implementation Notes
 
-(Agent-owned.)
+- The two-tab tests pause Playwright's clock for the browser context and advance it through Sausage Catch before claiming. It stays paused through the second tab's load and reload, so neither the autosave timer nor passive income can affect the Cash comparison.
+- Removing the claim trigger made the takeover case fail and the hide-first control pass. Removing the hidden trigger as well made the control fail at the same Cash comparison. Both mutations were restored before committing.
 
 ## Spec Change Log
 

@@ -78,6 +78,7 @@ The GDD's Success Metrics section lists further supporting measures.
 ## Functional requirements
 
 - **Phase 1:** FR1 to FR48 and FR37a, in the `epics.md` Requirements Inventory, each citing a GDD section and a goal above.
+- **FR29 (G1):** Autosave immediately after a successful welcome-back, before-you-go or customer reward claim (free serve or mini-game), in addition to the scheduled and lifecycle saves in the Requirements Inventory.
 - **Phase 2:** numbered from FR49 by `bmad-create-epics-and-stories`, which derives them from the GDD's Phase 2 sections. Each cites its GDD section, a feature in the Scope table and a goal. UX requirements come from the GDD and from section 16 of the architecture, as in Phase 1, since no UX document exists.
 - The epics workflow refreshes G1's wording in the `epics.md` Overview, and re-owns each `deferred-work.md` entry owned by `phase 2` or `P2-E2` to the story that must read it.
 
