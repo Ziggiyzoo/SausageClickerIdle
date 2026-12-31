@@ -34,6 +34,7 @@ inputDocuments:
 
 - Phase 2 onwards: dimension prestige, permanent tree, twists, Condiment Timing, Arcade, investor and rival spy customers.
 - "First dimension 1 to 2 days of mixed play" (a Phase 2 target).
+- Phase 2 is planned in `test-design-architecture-phase-2.md`, `test-design-qa-phase-2.md` and `test-design/SausageClickerIdle-phase-2-handoff.md` (2026-12-31).
 - Ads, entitlements, payer profile (Phase 4).
 - Real-device performance beyond the owner's one-off iPhone SE check at exit.
 - Load or API testing: there is no server.
