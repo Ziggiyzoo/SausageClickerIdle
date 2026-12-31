@@ -3474,9 +3474,9 @@ So that I do not have to buy every level by hand.
 **Then** Auto-buy stops or starts, the switch is saved, an Ascend keeps it, and it is on when first bought
 
 **Given** the save reader
-**When** a save holds an Auto-buy boundary or switch
-**Then** it checks the boundary as it checks the event boundaries (a known kind at a finite time not before the save's clock), and a bad value rejects the whole import
-**And** the story states its `SCHEMA_VERSION` decision for the switch and the boundary
+**When** a save holds an Auto-buy boundary
+**Then** it refuses the save if the boundary's `at` is earlier than the saved `time`, if more than `MAX_BOUNDARIES_PER_STEP` boundaries are due at the loaded time, or if a kind scheduled once appears twice, with one test for each check
+**And** a bad Auto-buy switch rejects the whole import, and the story states its `SCHEMA_VERSION` decision for the switch and whether the boundary is saved or rebuilt on load
 
 **Given** a Vegan dimension
 **When** Auto-buy chooses
