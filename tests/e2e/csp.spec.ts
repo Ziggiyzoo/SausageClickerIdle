@@ -50,7 +50,7 @@ test('serves the production headers on the page and on its assets', async ({ pag
   expect(asset.status()).toBe(200)
   expect(asset.headers()).toMatchObject(WILDCARD_HEADERS)
   expect(asset.headers()['cache-control'] ?? '').not.toMatch(/no-transform/i)
-  // Pages answers /index.html with a 308 to /, so it is not the page; preview must not hand it the root rule's policy either.
+  // Pages answers /index.html with a 308 to /; preview serves the file, and the root rule's policy must stay off it.
   const indexHtml = await page.request.get('/index.html')
   expect(indexHtml.headers()).toMatchObject(WILDCARD_HEADERS)
   expect(indexHtml.headers()['cache-control'] ?? '').not.toMatch(/no-transform/i)

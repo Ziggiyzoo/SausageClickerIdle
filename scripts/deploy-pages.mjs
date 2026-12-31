@@ -125,8 +125,8 @@ export function readDist(root) {
   const builtPath = join(root, 'dist', '_headers')
   if (!existsSync(builtPath) || !existsSync(shippedPath) || !readFileSync(builtPath).equals(readFileSync(shippedPath)))
     return { problem: 'dist/_headers is missing or differs from public/_headers; rebuild before deploying.' }
-  const { all, page: pageHeaders } = previewHeaders(readFileSync(shippedPath, 'utf8'))
-  if (!Object.keys(all).some((name) => name.toLowerCase() === 'content-security-policy'))
+  const { wildcard, page: pageHeaders } = previewHeaders(readFileSync(shippedPath, 'utf8'))
+  if (!Object.keys(wildcard).some((name) => name.toLowerCase() === 'content-security-policy'))
     return { problem: 'public/_headers has no Content-Security-Policy.' }
   return { page, headers: pageHeaders }
 }

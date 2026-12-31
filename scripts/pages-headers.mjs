@@ -29,7 +29,10 @@ export function parseHeaders(text) {
   return rules
 }
 
-/** Header sets for all paths, the root rule itself and the merged response at `/`. */
+/**
+ * A name set in both rules is refused because Cloudflare joins the two values, so merge order cannot matter and the preview
+ * could not mirror the host.
+ */
 export function previewHeaders(text) {
   const rules = parseHeaders(text)
   const other = rules.find((rule) => rule.path !== '/*' && rule.path !== '/')
@@ -46,14 +49,14 @@ export function previewHeaders(text) {
 
   const wildcard = wildcardRules[0]
   const rootRule = rootRules[0]
-  const all = ruleHeaders(wildcard)
+  const wildcardHeaders = ruleHeaders(wildcard)
   const root = rootRule === undefined ? {} : ruleHeaders(rootRule)
-  const wildcardNames = new Set(Object.keys(all).map((name) => name.toLowerCase()))
+  const wildcardNames = new Set(Object.keys(wildcardHeaders).map((name) => name.toLowerCase()))
   for (const name of Object.keys(root)) {
     if (wildcardNames.has(name.toLowerCase()))
       throw new Error(`_headers sets ${name} in both rules; Cloudflare would join their values`)
   }
-  return { all, root, page: { ...all, ...root } }
+  return { wildcard: wildcardHeaders, root, page: { ...wildcardHeaders, ...root } }
 }
 
 /** @param {{ path: string, headers: [string, string][] }} rule */

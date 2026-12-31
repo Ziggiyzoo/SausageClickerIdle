@@ -12,18 +12,21 @@ import { previewHeaders } from './scripts/pages-headers.mjs'
 // proves it.
 const DEBUG_MODES = ['development', 'e2e', 'test']
 // The hosted build's headers, so the Playwright runs (which use `vite preview`) meet the production CSP. The dev server is
-// left without them: Vite's injected client would break under it, and players never see the dev server.
-const HEADERS = readFileSync(fileURLToPath(new URL('public/_headers', import.meta.url)), 'utf8')
+// left without them: Vite's injected client would break under it, and players never see the dev server. Validated when the
+// config loads, so a malformed file fails `vite build` as well as the preview.
+const { wildcard, root } = previewHeaders(
+  readFileSync(fileURLToPath(new URL('public/_headers', import.meta.url)), 'utf8'),
+) as { wildcard: Record<string, string>; root: Record<string, string> }
 
 const pagesPreviewHeaders = (): Plugin => ({
   name: 'pages-preview-headers',
   configurePreviewServer({ middlewares }) {
-    const { all, root } = previewHeaders(HEADERS) as { all: Record<string, string>; root: Record<string, string> }
-    const sharedHeaders = Object.entries(all)
+    const sharedHeaders = Object.entries(wildcard)
     const rootHeaders = new Map(Object.entries(root).map(([name, value]) => [name.toLowerCase(), value]))
     middlewares.use((req, res, next) => {
       if (req.url?.split('?', 1)[0] === '/') {
-        // Vite's HTML sender sets its own Cache-Control after preview middleware runs.
+        // `preview.headers` is not used because Vite's HTML sender sets its own Cache-Control after middleware runs, so
+        // the wrapper must override that later write for the root rule's headers.
         const setHeader = res.setHeader.bind(res)
         res.setHeader = (name, value) => setHeader(name, rootHeaders.get(name.toLowerCase()) ?? value)
         for (const [name, value] of rootHeaders) setHeader(name, value)
