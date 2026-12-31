@@ -4,7 +4,7 @@
 import { h } from 'preact'
 import type { ComponentChildren } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { div, fromNumber, toNumber } from '../core/big/index.ts'
+import { div, fromNumber, max, toNumber } from '../core/big/index.ts'
 import { createCore, dividendKey } from '../core/index.ts'
 import type { Conquered, GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
@@ -249,18 +249,24 @@ describe('the Upgrades tab: dividends (AC 2)', () => {
     expect(toNumber(lines[0]!.income)).toBeGreaterThan(0)
   })
 
-  it('prices each upgrade in seconds of income, as the core prices it', async () => {
+  // Issue #133: the core prices on the higher of the current income and the best so far, so a move on does not make an
+  // upgrade nearly free. The second case is the state straight after a move, with the best far above the income now.
+  it.each([
+    ['the current income', fromNumber(0)],
+    ['the best income, after a move on', fromNumber(1e12)],
+  ])('prices each upgrade in seconds of the best income, as the core prices it: %s', async (_, best) => {
     const levels = { [dividendKey(0, 0)]: 0, [dividendKey(0, 1)]: 2 }
-    const { root, derived } = mount({ ...third, dividendLevels: levels })
+    const { root, derived, state } = mount({ ...third, dividendLevels: levels, highestIncome: best })
     const panel = await open(root, 'Upgrades')
     const rows = items(byTag(section(panel, 'Dividends'), 'ul')[0]!)
     expect(rows).toHaveLength(2)
     expect(derived().dividends).toHaveLength(2)
+    const pricedOn = max(derived().incomeBeforeEvents, state().highestIncome)
     derived().dividends.forEach((line, i) => {
       // The core's cost over the income it prices on: the seconds the player reads.
-      const seconds = Math.round(toNumber(div(line.upgradeCost, derived().incomeBeforeEvents)))
+      const seconds = Math.round(toNumber(div(line.upgradeCost, pricedOn)))
       expect(seconds).toBe(balance.DIVIDEND_UPGRADE_SECONDS * balance.DIVIDEND_UPGRADE_GROWTH ** line.level)
-      expect(rows[i]!.textContent).toContain(`${named(seconds)} seconds of income`)
+      expect(rows[i]!.textContent).toContain(`${named(seconds)} seconds of your best income`)
       expect(rows[i]!.textContent).toContain(`£${format(line.upgradeCost, { numberFormat: 'named' })}`)
     })
   })
@@ -324,7 +330,7 @@ describe('the shortfall words (AC 2, AC 3)', () => {
   })
 
   it('show for a zero price, which the core refuses, and the row says there is no price yet', async () => {
-    // A new location with no income: every price is 0.
+    // A new location with no income and no best income recorded: every price is 0.
     const { root } = mount({ ...third, owned: {}, cash: fromNumber(1e12), revision: 2 })
     const upgrades = await open(root, 'Upgrades')
     expect(upgrades.textContent).toContain('Not enough Cash yet')
@@ -356,7 +362,7 @@ describe('the Upgrades tab: Night Shift (AC 2)', () => {
     const hours = balance.NIGHT_SHIFT_BASE_HOURS * balance.NIGHT_SHIFT_GROWTH ** line.level
     expect(Math.round(toNumber(div(line.cost, derived().incomeBeforeEvents)))).toBe(hours * 3600)
     expect(night.textContent).toContain(`${shownNumber(hours)} hours of income`)
-    expect(night.textContent).not.toContain('seconds of income')
+    expect(night.textContent).not.toContain('seconds of')
     expect(night.textContent).toContain(`${shownNumber(balance.NIGHT_SHIFT_RATE_STEP * 100)}%`)
     expect(night.textContent).toContain(`${balance.NIGHT_SHIFT_CAP_STEP_HOURS} hour`)
   })

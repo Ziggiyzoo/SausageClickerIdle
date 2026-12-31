@@ -57,7 +57,7 @@ Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Sourc
 
 **Prestige, dividends, Shares**
 - FR17: Each conquered location pays `dividendPct * currentLocationIncome` as Cash on its own line; percentages add and never multiply. [Dividends] (G1)
-- FR18: Dividend upgrades are priced in seconds of current income (`DIVIDEND_UPGRADE_SECONDS`, `DIVIDEND_UPGRADE_GROWTH`) and capped at `DIVIDEND_CAP`. [Dividends] (G1, G2)
+- FR18: Dividend upgrades are priced in seconds of the player's best income (`DIVIDEND_UPGRADE_SECONDS`, `DIVIDEND_UPGRADE_GROWTH`): the higher of the current income and the highest income reached so far (lifetime), so Move on does not make them nearly free (issue #133). They are capped at `DIVIDEND_CAP`. [Dividends] (G1, G2)
 - FR19: Each conquered location yields Shares per second by region tier and dominance bonus. [Shares] (G1)
 - FR20: A basic Franchise tree, bought with Shares: Sharper Tongs, Open Late, Float in the Till, Franchise Handbook. [Upgrade Trees] (G1)
 - FR21: Location move resets Cash, items and Grill Master, and keeps dividends, Shares, tree, achievements. [Prestige and Reset] (G1)
@@ -1226,7 +1226,7 @@ So that moving on feels like growing a business rather than starting over.
 ### Story 5.2: Dividend upgrades ⚖
 
 As a player,
-I want to upgrade a location's dividend, priced in seconds of my current income,
+I want to upgrade a location's dividend, priced in seconds of my best income (my income now, or the highest I have reached if that is higher; issue #133),
 So that dividends stay worth buying at any scale.
 
 **Serves:** FR18, G1, G2.
@@ -1235,7 +1235,7 @@ So that dividends stay worth buying at any scale.
 
 **Given** a conquered location with `k` upgrades bought
 **When** I derive the cost
-**Then** it equals `DIVIDEND_UPGRADE_SECONDS * currentIncomePerSecond * DIVIDEND_UPGRADE_GROWTH^k`
+**Then** it equals `DIVIDEND_UPGRADE_SECONDS * max(currentIncomePerSecond, highestIncomePerSecond) * DIVIDEND_UPGRADE_GROWTH^k`, `highestIncomePerSecond` being the highest income reached so far (issue #133; until then `currentIncomePerSecond` alone)
 
 **Given** an upgrade is bought
 **When** it applies
@@ -1243,8 +1243,12 @@ So that dividends stay worth buying at any scale.
 **And** a purchase at the cap is rejected with the state unchanged
 
 **Given** the cost
-**When** my income doubles
+**When** my income and my best income both double
 **Then** the cost doubles (property test)
+
+**Given** I have just moved on, so the new location's income starts again near zero
+**When** I derive the cost
+**Then** it is priced on my best income, not on the new location's income (issue #133)
 
 **Given** the harness policy
 **When** it chooses
@@ -2374,7 +2378,7 @@ So that I can manage dividends, Shares and achievements.
 
 **Given** the Upgrades tab
 **When** it opens
-**Then** it shows each conquered location's dividend line (for example "Parish Green: £X/s"), its upgrades with the cost in seconds of income, Night Shift, and a Before you go panel to claim the boost before leaving
+**Then** it shows each conquered location's dividend line (for example "Parish Green: £X/s"), its upgrades with the cost in seconds of the best income (issue #133), Night Shift, and a Before you go panel to claim the boost before leaving
 
 **Given** the Shares tab
 **When** it opens

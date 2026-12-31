@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ZERO, toNumber } from '../big/index.ts'
+import { ZERO, fromNumber, mul, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import { createDerive } from './derive.ts'
 import { StateError } from './error.ts'
@@ -125,6 +125,8 @@ describe('derive memo key covers every state field derive reads', () => {
     'familyCounts',
     'dimensionScope',
     'beforeYouGo',
+    // Issue #133: a dividend upgrade is priced on the best income, so a move on does not make it nearly free.
+    'highestIncome',
     'region',
     'location',
   ]
@@ -151,7 +153,6 @@ describe('derive memo key covers every state field derive reads', () => {
     // Story 8.1: the other achievement counters; they unlock achievements (which are in the key) and feed no income.
     'customersServed',
     'cashEarned',
-    'highestIncome',
     'clickTokens',
     'clickTokenAt',
     'boundaries',
@@ -212,6 +213,27 @@ describe('derive memo key covers every state field derive reads', () => {
     expect(toNumber(boosted.incomePerSecond)).toBeCloseTo(toNumber(plain.incomePerSecond) * 2, 9)
     expect(toNumber(boosted.incomeBeforeBoost)).toBeCloseTo(toNumber(plain.incomePerSecond), 9)
     expect(derive(base, ctx).incomePerSecond).toEqual(plain.incomePerSecond)
+  })
+
+  // The achievement pass raises the best income without bumping the revision.
+  it('serves a fresh result when only the highest income differs on an unchanged revision (issue #133)', () => {
+    const derive = createDerive(config)
+    const won = {
+      region: 0,
+      location: 0,
+      peakShare: 0.96,
+      secondsHeld: 0,
+      dominance: 0,
+      startDividendPct: 0.05,
+      dominanceBonus: 0,
+    }
+    const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 }, location: 1, conquered: [won] })
+    const now = derive(base, ctx)
+    const best = mul(now.incomeBeforeEvents, fromNumber(10))
+    const raised = derive(deepFreeze({ ...base, highestIncome: best }), ctx)
+    expect(toNumber(raised.dividends[0]!.upgradeCost)).toBeCloseTo(toNumber(now.dividends[0]!.upgradeCost) * 10, 6)
+    expect(raised.incomeBeforeEvents).toEqual(now.incomeBeforeEvents)
+    expect(derive(base, ctx).dividends[0]!.upgradeCost).toEqual(now.dividends[0]!.upgradeCost)
   })
 
   it('serves a fresh result when only the pending boost differs on an unchanged revision', () => {

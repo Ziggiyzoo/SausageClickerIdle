@@ -17,12 +17,12 @@ const core = createCore(config)
 const targets = targetsFor(balance)
 const band = (id: string, profile: string) => targets.find((t) => t.id === id)!.profiles[profile]!
 
-// The range over seeds 1 to 5 after the post-Epic-9 balance fix (the shipped constants), measured with
+// The range over seeds 1 to 5 on the shipped constants, last measured for issue #133 (dividends priced on the best income), with
 // `npm run sim -- --phase 1 --profile mixed,longAbsence --seeds 1-5`. Region time is the game clock: play seconds, the
 // "Region complete, game" column, because the wall clock is mostly the time away.
 const RANGE = {
-  mixed: { region: [2400, 2400], income: [698_624.98, 1_388_857.8] },
-  longAbsence: { region: [3035.47, 3109.07], income: [173_992.03, 452_257.4] },
+  mixed: { region: [2400, 2400], income: [698_618.33, 2_100_928.87] },
+  longAbsence: { region: [3042.04, 3113.46], income: [172_890.42, 449_392.84] },
 } as const
 
 describe('the nightly regression bands', () => {

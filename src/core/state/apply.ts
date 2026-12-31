@@ -46,8 +46,8 @@ export type Action =
 // the current region's `itemIds`. `notUnlocked` is a buy amount above 1 before bulk-buy is unlocked. `notWon` and
 // `noNext` are Move on's: the location is not won yet, or it is the region's last (D17). A dividend upgrade is
 // `unknown` for a place outside the config or a payload that is not two integers, `notConquered` for a place that pays
-// no dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while income is 0
-// (an unpriced upgrade). The two offline rewards (Story 9.6) are claimed from a finished session, as a customer's bigger reward
+// no dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while the price is 0
+// (no income now and none recorded: an unpriced upgrade). The two offline rewards (Story 9.6) are claimed from a finished session, as a customer's bigger reward
 // is: `startOfflineGame` opens it for a route (`welcomeBack` or `beforeYouGo`) and a game, and is `noOffer` with no pending
 // welcome-back record, `claimed` when that offer was taken or a boost already waits for the next absence, `emptyOffer` for a
 // welcome-back that earned no Cash (owner decision OD10), `cooldown` while the shared mini-game cooldown runs and `inSession`
@@ -185,7 +185,7 @@ export const createApply = (
     const line = derive(state, context()).dividends.find((l) => l.region === region && l.location === location)
     if (line === undefined) return { state, result: 'notConquered' }
     if (line.maxed) return { state, result: 'maxed' }
-    // With no income to price from (arrival at a new location) the cost is 0: refuse rather than give it away.
+    // With no income now and none recorded (a new game) the cost is 0: refuse rather than give it away.
     if (!gt(line.upgradeCost, ZERO) || !gte(state.cash, line.upgradeCost)) return { state, result: 'insufficient' }
     const key = dividendKey(region, location)
     const bought = deepFreeze({
