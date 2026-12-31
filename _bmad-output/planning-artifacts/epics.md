@@ -3729,3 +3729,184 @@ So that a well-timed bigger reward gets the rival off my back.
 **When** a profile meets a spy
 **Then** it serves it by the profile's existing customer rule
 **And** `--phase 1` still passes every region-1 target with the spy in play (C1), and the moved goldens and fixtures are listed in the PR with their before and after values
+
+## Epic 16: Hosted build and friends' playtest (P2-E6)
+
+Friends play the Phase 2 release build from a link and send feedback by hand, and the owner reads the Phase 2 exit report. Serves G1, G2 and G3. Carries NFR21, NFR23 and NFR26, and checks NFR18 to NFR20 and NFR22 again across the Phase 2 build.
+
+**Definition of done (every story in this epic):** the Phase 2 definition of done. Nothing a friend sends (names, contact details, messages, diagnostics text) goes into the repository, a PR or CI output (NFR23). Deploying stays the owner's approval in `deploy.yaml`.
+
+### Story 16.1: Game version in Settings and fuller diagnostics
+
+As a friend playing the hosted build,
+I want to see which version I am playing and copy where I got to,
+So that my feedback tells the owner which build I played and how far I got.
+
+**Serves:** FR80 (version and diagnostics), UX-DR19, PRD M7 (measurement), G1, G3. **ASVS:** 14.2.3. **WCAG:** 1.3.1, 4.1.2.
+
+**Acceptance Criteria:**
+
+**Given** the Settings tab
+**When** it renders
+**Then** it shows the game version as text, read from `GAME_VERSION`, with a test that the text matches it
+
+**Given** Copy diagnostics
+**When** the player copies it
+**Then** the text gives the game version, the dimension number, the current twist, the region and location reached, and whether the Ascend unlock has been reached, with a unit test for a dimension-1 save at region 3 and for a dimension-2 save
+**And** the existing removal of web addresses, file paths and e-mail addresses still applies, and the text holds nothing the player typed
+
+**Given** the Phase 2 release
+**When** its version is set
+**Then** `GAME_VERSION` and `version` in `package.json` move together to the Phase 2 release version, and the existing test that pins them equal passes
+
+**Given** the game
+**When** it runs
+**Then** it sends nothing over the network (no analytics or error reporting), checked by a Playwright run that fails on any request outside the build's own files
+
+### Story 16.2: Saves across builds
+
+As a friend,
+I want my save to keep working as the owner ships new builds,
+So that I never lose progress to an update.
+
+**Serves:** FR81, NFR22, G1, G3. **ASVS:** 1.5.2, 2.2.1.
+
+**Acceptance Criteria:**
+
+**Given** every released save fixture in `tests/fixtures/saves/`
+**When** the current build loads each one
+**Then** it migrates to the current `SCHEMA_VERSION` with each step's documented defaults, and the fixture list is read from the directory, so a new version's fixture is checked without a code change
+
+**Given** the Phase 1 release's last fixture
+**When** a Playwright run seeds storage with it and boots the Phase 2 build
+**Then** the player keeps their region-1 progress, achievements and lifetime counts, and a save at the end of the Phase 1 slice can Move on into region 2 (Story 11.1)
+
+**Given** a stored save with a `SCHEMA_VERSION` above the build's
+**When** the build boots
+**Then** it refuses the save with the newer-version message, does not migrate it down, and never writes over it, so autosave leaves the stored save byte for byte as it was, checked by a test
+
+**Given** an imported save with a newer version
+**When** the import is validated
+**Then** it is refused with the same message and the current save is unchanged
+
+**Given** the Phase 2 release
+**When** this story closes
+**Then** each Phase 2 version's fixture is present, and none of the released fixtures v1 to v4 has changed, checked against their committed hashes
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: the bfcache restore signal (`pageshow`) and the `persist` retry after denial. The story decides whether the hosted build needs either (the Story 7.2 and 10.1 notes say neither has a consumer yet) and closes the entry or builds the part it needs.
+
+### Story 16.3: WebKit phone emulation (proposed)
+
+As the owner,
+I want the end-to-end tests to run in WebKit at the iPhone SE screen size with touch,
+So that the phone failures Safari users would hit are caught before friends find them.
+
+**Serves:** NFR26, PRD open question 7, G3. **WCAG:** 1.4.10, 2.5.5.
+
+The owner can drop this story. It needs the owner's workflow change to run in CI.
+
+**Acceptance Criteria:**
+
+**Given** the Playwright config
+**When** the `webkit-phone` project is selected
+**Then** it runs WebKit with the iPhone SE (3rd generation) viewport, touch and device scale factor, and `npm run test:e2e` without it still runs Chromium only, so CI is unchanged until the owner adds the project
+
+**Given** the `webkit-phone` project
+**When** it runs
+**Then** it covers the layout at 320 CSS pixels wide with no horizontal scrolling, a save surviving a reload, the return after the page was hidden (offline time settled and the welcome-back offer shown), and Move on from a save made late in a location, each with axe on the screen it opens
+
+**Given** the PR
+**When** it is opened
+**Then** it lists the CI change under "Workflow changes needed": installing WebKit and running the `webkit-phone` project, with the run time measured locally
+**And** it lists what emulation cannot cover (real-phone speed, device sleep, Safari's storage clearing and VoiceOver speech) as owner checks O1, O3 and O4
+
+### Story 16.4: Name clash search
+
+As the owner,
+I want every rival and branch name the build ships checked against real businesses,
+So that the hosted build does not appear to mock a real shop.
+
+**Serves:** FR83, PRD open question 11, G1.
+
+**Acceptance Criteria:**
+
+**Given** the shipped data
+**When** a unit test lists every rival, branch and location name in `src/data/`
+**Then** each name has a row in `docs/design/name-clash-search.md` giving where it was searched, the date and the result, and a name with no row fails the test
+
+**Given** a search that finds a real business with the same or a confusingly close name in the same trade
+**When** the result is recorded
+**Then** the name is renamed in `src/data/` and in the GDD in the same PR, and the record keeps the old name, the clash and the new name
+
+**Given** a renamed name
+**When** a save holds it
+**Then** the story states whether saves hold names or ids, and if they hold names, it states the `SCHEMA_VERSION` decision and ships a migration test
+
+**Given** the PR
+**When** it is opened
+**Then** it lists every rename for the owner to confirm
+
+### Story 16.5: Hosted Phase 2 build and the playtest kit
+
+As the owner,
+I want the Phase 2 release build live and a kit to send to friends,
+So that friends can play from a link and tell me what they thought in a form I can compare.
+
+**Serves:** FR80 (release build), FR82 (feedback), NFR21, NFR23, PRD open questions 8 and 9, G1, G3. **ASVS:** 13.4.2, 14.2.3, 15.2.3.
+
+**Acceptance Criteria:**
+
+**Given** `npm run build` in release mode
+**When** `scripts/smoke.mjs` checks `dist/`
+**Then** it finds no debug panel, no debug hooks for the Phase 2 additions (dimension, twist, tree, Auto-buy), no test mini-game and no secrets, and fails naming the file if it finds one
+
+**Given** the playtest kit, `docs/playtest/phase-2-playtest.md`
+**When** it is read
+**Then** it gives the steps to open the link, play to the Ascend unlock and use Copy diagnostics, and lists D49's four questions and M8's fifth, "Was it fun? If not, why not?", word for word
+**And** it says the art is placeholder, says the game sends nothing, and recommends exporting a save every few days, because Safari can clear a site's storage after 7 days without a visit
+**And** it names no channel, friend or contact detail: the owner chooses the channel outside the repository
+
+**Given** the hosted build gate
+**When** the story's PR is marked ready
+**Then** the PR shows that the share-bar win-marker fix has merged, that Story 16.4's record is complete, and which of owner checks O1, O3 and the phone half of O4 have run, and the deploy waits on the owner for any that have not
+
+**Given** the owner's approval of the `deploy.yaml` run
+**When** the deploy finishes
+**Then** a Playwright run against the hosted URL boots the build, finds the Phase 2 release version in Settings and the Arcade tab present, and reports no console errors
+
+### Story 16.6: Phase 2 exit run and report ⚖
+
+As the owner,
+I want the Phase 2 exit run and the friends' results in one report,
+So that I can decide whether Phase 2 is done and what Phase 3 must change.
+
+**Serves:** FR79 (exit run), FR82 (exit report), NFR23, PRD M5, M6, M7, M8, C1, C2, G1, G2, G3.
+
+**Acceptance Criteria:**
+
+**Given** the shipped Phase 2 config
+**When** the exit run plays every Phase 2 profile over seeds 1 to 20
+**Then** every Phase 2 target passes (M6), `mixed` reaches the first dimension in 86,400 to 172,800 s of wall clock (M5), and every `--phase 1` region-1 target passes with the investor and the spy in play (C1)
+**And** the report gives C2's offline Cash share on `mixed` and each report-only reading without a pass or fail
+
+**Given** a target that fails at the exit
+**When** it is reported
+**Then** the report gives the numbers over seeds 1 to 20 and the options, and no rival, event or economy-wide knob moves without the owner's decision (D34)
+
+**Given** `_bmad-output/implementation-artifacts/phase-2-exit-report.md`
+**When** it is written
+**Then** it records M5 to M8, C1 and C2, each with its measurement and result, M7 as the count of friends who reached the Ascend unlock, and M8 as the count of yes answers out of the friends who answered, each no with its reason, and the owner's "lasts" judgement
+**And** it lists reasons about the look apart from the rest (PRD open question 9)
+
+**Given** the friends' answers and diagnostics
+**When** they are recorded
+**Then** friends appear only as Friend A, Friend B and so on, and only derived facts are written (how far each got, how long it took, the slowest stretch, what was unclear, whether they would keep playing, whether it was fun and why)
+**And** no name, contact detail, message text or diagnostics text appears in the report, a commit, the PR or CI output (NFR23)
+
+**Given** the Phase 2 accessibility and security requirements
+**When** the exit is checked
+**Then** the report lists each ASVS and WCAG ID the Phase 2 stories cite with the test or checklist entry that covers it, and any ID still unchecked is an owner item
+
+**Given** the exit report
+**When** the PR is opened
+**Then** the owner, not the agent, records whether Phase 2 is done
