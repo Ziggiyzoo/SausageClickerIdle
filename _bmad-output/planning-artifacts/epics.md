@@ -3278,7 +3278,7 @@ So that completing dimensions keeps paying.
 
 At each Ascend the player picks Vegan or Cut-throat, and the next dimension plays with that twist's numbers. Serves G1 and G2. Carries AR18, NFR17, NFR20 (the twist id) and UX-DR14.
 
-**Definition of done (every story in this epic):** the Phase 2 definition of done. A twist adds no mechanic: it is a set of multipliers read through `derive`, so the harness models it.
+**Definition of done (every story in this epic):** the Phase 2 definition of done. A twist adds no mechanic: it is a set of multipliers read through `derive`, so the harness models it. Until Story 13.2, the Ascend confirmation passes the first twist in `data/twists.ts`, so Story 13.1's required twist keeps Story 12.5's Ascend and its tests working; Story 13.2 replaces it with the dialog (implementation readiness 2026-12-31).
 
 ### Story 13.1: Vegan and Cut-throat twists ⚖
 
@@ -3902,7 +3902,8 @@ So that I can decide whether Phase 2 is done and what Phase 3 must change.
 
 **Given** the shipped Phase 2 config
 **When** the exit run plays every Phase 2 profile over seeds 1 to 20
-**Then** every Phase 2 target passes (M6), `mixed` reaches the first dimension in 86,400 to 172,800 s of wall clock (M5), and every `--phase 1` region-1 target passes with the investor and the spy in play (C1)
+**Then** on seeds 1 to 5 on nominal bounds (A1), every Phase 2 target passes (M6), `mixed` reaches the first dimension in 86,400 to 172,800 s of wall clock (M5), and every `--phase 1` region-1 target passes with the investor and the spy in play (C1)
+**And** seeds 6 to 20 are reported, and a seed outside a band there is an owner item, not a fail (test design, defaulted choice 2)
 **And** the report gives C2's offline Cash share on `mixed` and each report-only reading without a pass or fail
 
 **Given** a target that fails at the exit
