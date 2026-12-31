@@ -2,7 +2,7 @@
 title: 'Keep the zone from injecting script into the hosted page'
 type: 'bugfix'
 created: '2026-12-31'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '39e9abdb837d3aa21864dd4f30bf204ad2bad159'
 route: 'dispatch'
 review_loop_iteration: 0
