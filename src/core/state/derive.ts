@@ -126,7 +126,7 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     const locationIncome = income
     const totalBeforeEvents = add(locationIncome, dividendIncome)
     // Issue #133: Move on resets the location's items, so the current income starts again near zero. Priced on it alone,
-    // every dividend upgrade was nearly free straight after a move; the run's best income does not reset.
+    // every dividend upgrade was nearly free straight after a move; the best income so far does not reset.
     const lines = dividends.price(paying.lines, max(totalBeforeEvents, state.highestIncome))
     const earning = shares(state)
     // A rival event on your income scales the total: the click's flat part and its income share

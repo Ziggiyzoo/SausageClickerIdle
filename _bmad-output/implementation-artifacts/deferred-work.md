@@ -2440,10 +2440,16 @@ Recorded 2026-12-16, from the owner.
 ## Deferred from: fix dividend-price (2026-12-30)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
-  summary: Night Shift has the same cheap price after a move that issue #133 found in dividend upgrades. It costs `NIGHT_SHIFT_BASE_HOURS` x 3600 x `NIGHT_SHIFT_GROWTH`^level seconds of the current income before events (`src/core/state/night-shift.ts` `line`), Move on resets the location's items, and the level is kept across a move (`dimensionScope`). So straight after a move every Night Shift level is nearly free, as the dividends were.
-  evidence: fix dividend-price investigation; `derive.ts` passes `totalBeforeEvents` to `nightShift.line`. Issue #133 names only the dividends, so the fix kept to them. The same change would price it on `max(totalBeforeEvents, state.highestIncome)`, say "hours of your best income" on the Upgrades tab, and needs the per-PR and nightly harness re-run.
+  summary: Reopen T14? Night Shift has the same cheap price after a move that issue #133 found in dividend upgrades. It costs `NIGHT_SHIFT_BASE_HOURS` x 3600 x `NIGHT_SHIFT_GROWTH`^level seconds of the current income before events (`src/core/state/night-shift.ts` `line`), Move on resets the location's items, and the level is kept across a move (`dimensionScope`), so straight after a move every level is nearly free. The owner already decided this for Night Shift: T14 (2026-12-23, the Story 6.5 entry in "Deferred from: Story 6.5 (2026-12-22)") kept "hours of current income" with no floor. Issue #133 shows a player reads the same shape in dividends as a bug, and this fix moves the dividends to the best income, so the Upgrades tab now prices its two upgrades on different incomes.
+  evidence: fix dividend-price investigation and build review (Blind Hunter); `derive.ts` passes `totalBeforeEvents` to `nightShift.line`, and `dividend-upgrade.test.ts` "leaves Night Shift priced on the current income after the move" pins T14 as it stands. Issue #133 names only the dividends, so the fix kept to them.
   owner: owner decision
+  note: recommended: reopen T14 and price Night Shift on `max(totalBeforeEvents, state.highestIncome)`, saying "hours of your best income" on the Upgrades tab, with the per-PR and nightly harness re-run. Keeping T14 needs no change.
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
   summary: Dividend upgrades are priced on the higher of the current income and `state.highestIncome`, which is lifetime: achievement progress never falls at an Ascend (GDD "Achievement progress is lifetime"), while Ascend resets dividend levels. Without a per-dimension peak, the first upgrades of dimension 2 would be priced on dimension 1's best income, which the new dimension may take a long time to reach.
   evidence: fix dividend-price (issue #133); GDD Ascend section ("Ascend resets ... dividend levels"). Ascend is not built in Phase 1, so nothing can reach it yet. If Night Shift takes the same fix (entry above), its levels reset at an Ascend too and need the same peak.
-  owner: epic P2-E2
+  owner: P2-E2 (dimension prestige)
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
+  summary: The Upgrades tab prices a dividend upgrade in "N seconds of your best income", but no screen shows the best income. The HUD shows the income now, after events and boosts, so just after a move the player cannot check the seconds figure against anything; the Cash price is shown and is what the purchase asks.
+  evidence: fix dividend-price build review (Blind Hunter, finding 6). `highestIncome` is read by the achievement families, and `AchievementsTab.tsx` shows no counter value.
+  owner: owner decision
+  note: recommended: a "Best income: £X/s" line at the top of the Dividends section, read from `state.highestIncome`, with a `tab-panels.test.ts` check. UX change, so not folded into the fix.

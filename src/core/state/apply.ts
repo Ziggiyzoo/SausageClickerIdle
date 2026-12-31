@@ -46,8 +46,8 @@ export type Action =
 // the current region's `itemIds`. `notUnlocked` is a buy amount above 1 before bulk-buy is unlocked. `notWon` and
 // `noNext` are Move on's: the location is not won yet, or it is the region's last (D17). A dividend upgrade is
 // `unknown` for a place outside the config or a payload that is not two integers, `notConquered` for a place that pays
-// no dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while income is 0
-// (an unpriced upgrade). The two offline rewards (Story 9.6) are claimed from a finished session, as a customer's bigger reward
+// no dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while the price is 0
+// (no income now and none recorded: an unpriced upgrade). The two offline rewards (Story 9.6) are claimed from a finished session, as a customer's bigger reward
 // is: `startOfflineGame` opens it for a route (`welcomeBack` or `beforeYouGo`) and a game, and is `noOffer` with no pending
 // welcome-back record, `claimed` when that offer was taken or a boost already waits for the next absence, `emptyOffer` for a
 // welcome-back that earned no Cash (owner decision OD10), `cooldown` while the shared mini-game cooldown runs and `inSession`
