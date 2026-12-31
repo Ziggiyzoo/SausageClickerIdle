@@ -461,7 +461,7 @@ Collected here so a fresh session can see them. Update the status column as item
 | 25 | Retro watches `epic-10-retro-item-98`: `apply.ts` at 501 of 600 lines, `main.ts` wiring at about 515 lines and covered only end to end, the duplicated claim state machine, and unattributed perf stalls | Every Phase 2 story (AR26) | Each story that grows these files says so in its PR; Epic 12's Ascend is the likeliest to push `apply.ts` past 600 lines and splits it if so | Carried |
 | 26 | The share-bar win-marker fix (`post-phase-1-share-bar-win-marker`) is still `backlog` | Story 16.5 | It merges before the hosted Phase 2 build; Story 16.5's gate checks it | Open |
 | 27 | Owner checks O1, O3 and the phone half of O4 (`phase-1-exit-report.md`) have not run | Story 16.5 | They run before the hosted Phase 2 build, on the iPhone SE (3rd generation). Story 16.3 covers what emulation can | Open |
-| 28 | Items 5 to 8 at level 1000 are likely out of reach at the shipped cost growth, as Open Item 8 found for region 1, so their signature effects (Story 11.3) and Thousand Island for those items (Story 11.6) may never be earned in play | Stories 11.3, 11.6 | The harness reports the level each profile reaches. `ITEM_COST_GROWTH` and the milestone multipliers change only by owner decision (D34) | Open |
+| 28 | Items 5 to 8 at level 1000 are likely out of reach at the shipped cost growth, as Open Item 8 found for region 1, so their signature effects (Story 11.3) and Thousand Island for those items (Story 11.6) may not be earned in Phase 2 play | Stories 11.3, 11.6 | Decided at PRD open question 6 (2026-12-30): level 1000 is not a Phase 2 target, and Open Item 8's retune comes before the first public release. The stories build and test the effects by test setup; `ITEM_COST_GROWTH` and the milestone multipliers change only by owner decision (D34) | Decided (PRD) |
 | 29 | ASVS 2.3.1 is cited for the first time (Story 12.2, Ascend step order) and has not been checked against the ASVS 5.0.0 text (Open Item 11's rule) | Story 12.2 | Checked when Story 12.2's spec is frozen; Story 16.6 lists every Phase 2 ID with its check | Open |
 | 30 | Owner planning proposals from the Phase 1 playthrough (`epic-10-retro-item-96`: Float in the Till, the keyboard top band, `mixed` pacing, the bad Food critic reward, level-1000 pace, the achievement budget) are not in these epics | Owner session | If the session changes constants or stories, `bmad-correct-course` updates these epics; `mixed` pacing bears on M5 | Open |
 
@@ -3880,7 +3880,7 @@ So that friends can play from a link and tell me what they thought in a form I c
 **When** it is read
 **Then** it gives the steps to open the link, play to the Ascend unlock and use Copy diagnostics, and lists D49's four questions and M8's fifth, "Was it fun? If not, why not?", word for word
 **And** it says the art is placeholder, says the game sends nothing, and recommends exporting a save every few days, because Safari can clear a site's storage after 7 days without a visit
-**And** it names no channel, friend or contact detail: the owner chooses the channel outside the repository
+**And** it says feedback goes to the owner by private message, never through GitHub, because the repository is public, and it names no friend or contact detail
 
 **Given** the hosted build gate
 **When** the story's PR is marked ready
