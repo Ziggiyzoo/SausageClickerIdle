@@ -111,8 +111,13 @@ describe('useGame', () => {
 })
 
 describe('no component holds game state', () => {
-  // The selected tab is the one piece of UI state, and the hook itself is how every component reads the game.
+  // The selected tab is UI-only state, and the hook itself is how every component reads the game.
   const ALLOWED = new Set(['ui/TabBar.tsx', 'ui/useGame.ts'])
+  // Click Grill Master keeps the type of its latest press (issue #131), input handling and never game state. Only those two
+  // lines are allowed, so any other state in that file still fails.
+  const ALLOWED_LINES: Readonly<Record<string, readonly RegExp[]>> = {
+    'ui/ClickArea.tsx': [/^import \{ useRef \} from 'preact\/hooks'$/m, /^ {2}const pressedBy = useRef\(''\)$/m],
+  }
   // A heuristic: it catches the ways a component usually keeps state, not every way (a closure or a class would pass).
   const KEEPS_STATE = /\b(useState|useReducer|useRef|useMemo|useSignal)\b|^(let|var)\s/m
   const sources = (dir: URL): URL[] =>
@@ -124,9 +129,14 @@ describe('no component holds game state', () => {
           : [],
     )
   it('no source under src/ui keeps state of its own except the allowed UI-only ones', () => {
+    const name = (file: URL) => file.pathname.split('/').slice(-2).join('/')
     const offenders = sources(new URL('.', import.meta.url))
-      .filter((file) => !ALLOWED.has(file.pathname.split('/').slice(-2).join('/')))
-      .filter((file) => KEEPS_STATE.test(readFileSync(file, 'utf8')))
+      .filter((file) => !ALLOWED.has(name(file)))
+      .filter((file) =>
+        KEEPS_STATE.test(
+          (ALLOWED_LINES[name(file)] ?? []).reduce((text, line) => text.replace(line, ''), readFileSync(file, 'utf8')),
+        ),
+      )
       .map((file) => file.pathname)
     expect(offenders).toEqual([])
   })
