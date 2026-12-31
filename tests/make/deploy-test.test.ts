@@ -26,6 +26,10 @@ const HEADERS = ['/*', "  Content-Security-Policy: default-src 'self'", '  X-Con
 )
 const PAGE = '<!doctype html><script type="module" crossorigin src="/assets/index-Zz98Yy76.js"></script>'
 const liveHeaders = { 'content-security-policy': "default-src 'self'", 'x-content-type-options': 'nosniff' }
+const CACHE_DEFAULT = 'public, max-age=0, must-revalidate'
+const CACHE_POLICY = `${CACHE_DEFAULT}, no-transform`
+const CACHE_HEADERS = `${HEADERS}  Cache-Control: ${CACHE_POLICY}\n`
+const cacheFiles = { 'public/_headers': CACHE_HEADERS, 'dist/_headers': CACHE_HEADERS }
 const NOW = Date.parse('2026-12-30T12:00:00Z')
 const ago = (ms: number) => new Date(NOW - ms).toISOString()
 
@@ -245,6 +249,29 @@ describe('scripts/deploy-test.mjs, deploy and clean-up modes', () => {
     expect(r.calls.find((c) => c.method === 'POST')!.body).toEqual({ name: NAME, production_branch: BRANCH })
     for (const call of r.calls) expect(call.auth).toBe(call.url.startsWith(API) ? `Bearer ${TOKEN}` : null)
     expect(r.out).toContain(`live at https://${SUBDOMAIN} with this build`)
+    expect(r.out).toMatch(/deleted the test project/)
+    expect(leaks(r.out)).toEqual([])
+  })
+
+  it.each([
+    ['one complete value', CACHE_POLICY],
+    ['two complete identical values', `${CACHE_POLICY}, ${CACHE_POLICY}`],
+  ])('accepts cache-control with %s and deletes the throwaway project', async (_name, value) => {
+    const headers = { ...liveHeaders, 'cache-control': value }
+    const r = await go({ root: repo(cacheFiles), table: { ...okRoutes(), [routes.live]: { body: PAGE, headers } } })
+    expect(r.code).toBe(0)
+    expect(r.out).toContain(`live at https://${SUBDOMAIN} with this build`)
+    expect(deletes(r.calls)).toEqual([routes.remove(NAME)])
+    expect(r.out).toMatch(/deleted the test project/)
+    expect(leaks(r.out)).toEqual([])
+  })
+
+  it('rejects cache-control combined with the Pages default and deletes the throwaway project', async () => {
+    const headers = { ...liveHeaders, 'cache-control': `${CACHE_DEFAULT}, ${CACHE_POLICY}` }
+    const r = await go({ root: repo(cacheFiles), table: { ...okRoutes(), [routes.live]: { body: PAGE, headers } } })
+    expect(r.code).toBe(1)
+    expect(r.out).toMatch(/cache-control is not the value in public\/_headers/i)
+    expect(deletes(r.calls)).toEqual([routes.remove(NAME)])
     expect(r.out).toMatch(/deleted the test project/)
     expect(leaks(r.out)).toEqual([])
   })

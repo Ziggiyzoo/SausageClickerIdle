@@ -45,6 +45,12 @@ const liveHeaders = {
   'content-security-policy': "default-src 'self'; object-src 'none'",
   'x-content-type-options': 'nosniff',
 }
+const CACHE_DEFAULT = 'public, max-age=0, must-revalidate'
+const CACHE_POLICY = `${CACHE_DEFAULT}, no-transform`
+const CACHE_HEADERS = `${HEADERS}  Cache-Control: ${CACHE_POLICY}\n`
+const cacheFiles = { 'public/_headers': CACHE_HEADERS, 'dist/_headers': CACHE_HEADERS }
+const cacheHeaders = { ...liveHeaders, 'cache-control': CACHE_POLICY }
+const INLINE_LOADER = "<script>var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js'</script>"
 const API = 'https://api.cloudflare.com/client/v4'
 const PAGES = `${API}/accounts/${ACCOUNT.id}/pages/projects/${PROJECT}`
 const routes = {
@@ -397,10 +403,49 @@ describe('scripts/deploy-pages.mjs', () => {
     expect(r.code).toBe(0)
   })
 
+  it.each([
+    ['one complete value', CACHE_POLICY],
+    ['two complete identical values', `${CACHE_POLICY}, ${CACHE_POLICY}`],
+  ])('accepts cache-control with %s', async (_name, value) => {
+    const r = await go({
+      root: repo(cacheFiles),
+      table: {
+        ...okRoutes(),
+        [routes.live]: { body: PAGE, headers: { ...cacheHeaders, 'cache-control': value } },
+        [routes.custom]: { body: PAGE, headers: cacheHeaders },
+      },
+    })
+    expect(r.code).toBe(0)
+    expect(deletes(r.calls)).toEqual([routes.remove(OLD[0]!)])
+    expect(leaks(r.out)).toEqual([])
+  })
+
+  it.each([
+    ['missing', undefined, /cache-control is missing/i],
+    ['the Pages default', CACHE_DEFAULT, /cache-control is not the value in public\/_headers/i],
+    ['the default before the policy', `${CACHE_DEFAULT}, ${CACHE_POLICY}`, /cache-control is not the value/i],
+    ['the default after the policy', `${CACHE_POLICY}, ${CACHE_DEFAULT}`, /cache-control is not the value/i],
+  ])('rejects cache-control when it is %s', async (_name, value, message) => {
+    const headers = value === undefined ? liveHeaders : { ...liveHeaders, 'cache-control': value }
+    const r = await go({
+      root: repo(cacheFiles),
+      table: {
+        ...okRoutes(),
+        [routes.live]: { body: PAGE, headers },
+        [routes.custom]: { body: PAGE, headers: cacheHeaders },
+      },
+    })
+    expect(r.code).toBe(1)
+    expect(r.out).toMatch(message)
+    expect(r.out).not.toContain(`https://${DOMAIN} is not live`)
+    expect(deletes(r.calls)).toEqual([])
+    expect(leaks(r.out)).toEqual([])
+  })
+
   // Bot Fight Mode's JavaScript detections, Rocket Loader and Email Obfuscation load from /cdn-cgi/ on the custom domain's
   // zone, Web Analytics from cloudflareinsights.com. The CSP blocks each one, and pages.dev never shows them.
   it.each([
-    ['a /cdn-cgi/ script', "<script>var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js'</script>"],
+    ['a /cdn-cgi/ script', INLINE_LOADER],
     ['the Web Analytics beacon', '<script defer src="https://static.cloudflareinsights.com/beacon.min.js"></script>'],
   ])('names the custom domain when Cloudflare adds %s to its page', async (_name, script) => {
     const injected = `${PAGE}${script}`
@@ -412,6 +457,25 @@ describe('scripts/deploy-pages.mjs', () => {
     expect(r.out).not.toContain(`https://${SUBDOMAIN} is not live`)
     // pages.dev passed on the first try and is not fetched again.
     expect(r.calls.filter((c) => c.url === `https://${SUBDOMAIN}/`)).toHaveLength(1)
+    expect(r.calls.filter((c) => `${c.method} ${c.url}` === routes.project)).toHaveLength(1)
+    expect(deletes(r.calls)).toEqual([])
+    expect(leaks(r.out)).toEqual([])
+  })
+
+  it('blocks pruning when the custom domain injects the inline loader despite the cache-control policy', async () => {
+    const r = await go({
+      root: repo(cacheFiles),
+      table: {
+        ...okRoutes(),
+        [routes.live]: { body: PAGE, headers: cacheHeaders },
+        [routes.custom]: { body: `${PAGE}${INLINE_LOADER}`, headers: cacheHeaders },
+      },
+    })
+    expect(r.code).toBe(1)
+    expect(r.out).toContain(
+      `https://${DOMAIN} is not live with this build after ${LIVE.tries} tries: Cloudflare added a script`,
+    )
+    expect(r.out).not.toContain(`https://${SUBDOMAIN} is not live`)
     expect(r.calls.filter((c) => `${c.method} ${c.url}` === routes.project)).toHaveLength(1)
     expect(deletes(r.calls)).toEqual([])
     expect(leaks(r.out)).toEqual([])
