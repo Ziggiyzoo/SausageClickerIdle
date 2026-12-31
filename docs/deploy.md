@@ -47,17 +47,25 @@ On this Free-plan zone, Cloudflare still injected the JavaScript Detections load
 `/cdn-cgi/challenge-platform/scripts/jsd/main.js` after Bot Fight Mode was turned off. The CSP blocked the inline
 loader. The Free-plan dashboard has no separate JavaScript Detections switch.
 
-`public/_headers` sets `Cache-Control: public, max-age=0, must-revalidate, no-transform` on `/*` for HTML and assets.
-Cloudflare documents that `no-transform` stops JavaScript Detections injection. Confirm that on the custom domain
-with the first approved deploy. The live check requires the HTML and its headers to match the build. See Cloudflare's
+`public/_headers` sets the security headers on `/*` and adds
+`Cache-Control: public, max-age=0, must-revalidate, no-transform` only on the game page at `/`. Cloudflare documents
+that `no-transform` stops JavaScript Detections injection. Confirm that on the custom domain with the first approved
+deploy. The live check requires the HTML and its merged headers at `/` to match the build.
 [JavaScript Detections limitations](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/#if-your-origin-sends-a-no-transform-header)
 and [Origin Cache Control](https://developers.cloudflare.com/cache/concepts/cache-control/#javascript-detections).
 
-The directive also disables Polish and Cloudflare's edge compression. Pages itself serves Brotli and gzip when
-possible, and Cloudflare passes already compressed responses through. The live check requests both encodings and
-requires the content-hashed entry script at each address to return HTTP 200 with Brotli or gzip.
-[Origin Cache Control](https://developers.cloudflare.com/cache/concepts/cache-control/#gzip-and-other-compression)
-and [Serving Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/#behavior).
+The directive also disables Polish and Cloudflare's edge compression. With `no-transform` on `/*`, Pages served
+the entry script without Content-Encoding on all 25 attempts in each deploy-test run. Assets therefore use Pages'
+normal compression policy. The live check requests both encodings and requires the content-hashed entry script
+at each address to return HTTP 200 with Brotli or gzip.
+[Origin Cache Control](https://developers.cloudflare.com/cache/concepts/cache-control/#gzip-and-other-compression),
+[Serving Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/#behavior),
+[run 53036191645](https://github.com/Ziggiyzoo/SausageClickerIdle/actions/runs/53036191645) and
+[run 53037603885](https://github.com/Ziggiyzoo/SausageClickerIdle/actions/runs/53037603885).
+
+For an unknown path, Pages falls back to `index.html` with only the `/*` headers, so the zone may inject
+JavaScript Detections there. Players enter at `/`, which is the page the live check covers.
+[Single-page application rendering](https://developers.cloudflare.com/pages/configuration/serving-pages/#single-page-application-spa-rendering).
 
 If injection persists, the zone owner can consider updating the Bot Management configuration. GET the current
 `/zones/<zone>/bot_management` configuration first, then PUT the full configuration object with only `enable_js`
@@ -338,7 +346,7 @@ Ask them not to start a new game from that screen in the meantime.
 | `is not live with this build after 25 tries` | The deploy went up and that address failed the live check. Nothing was deleted. Check the reported reason. For a different page or a wrong or missing header, check project Web Analytics on `pages.dev` and the [zone settings](#custom-domain) on the custom domain. An `HTTP 403` or `503` on the custom domain points to a zone security setting such as Bot Fight Mode, Security Level, Browser Integrity Check or a WAF rule. For `the request failed`, check DNS, TLS and whether the domain is Active under the project's Custom domains. Then re-run the job (see below). |
 | `Cloudflare added a script to the page` | The CSP blocks the added script. On `pages.dev`, turn off project Web Analytics (setup step 4). For the custom domain, check the [zone settings](#custom-domain), including the JavaScript Detections fallback, then re-run the job. |
 | `cache-control is not the value in public/_headers` | Check Browser Cache TTL and Cache Rules for rewrites at `/`. Exempt HTML or set the zone to respect existing headers. A differing Pages default combined with the declared policy also fails this check. See [Custom domain](#custom-domain). |
-| `the entry script is not compressed`, `the entry script answered HTTP N` | The entry script must return HTTP 200 with Brotli or gzip. Check the content-hashed path in the build, Pages' asset response and any custom-domain compression or cache rules. See [Custom domain](#custom-domain). |
+| `the entry script is not compressed`, `the entry script answered HTTP N` | The entry script must return HTTP 200 with Brotli or gzip. Keep `no-transform` off `/*`. Check the content-hashed path in the build, Pages' asset response and any custom-domain compression or cache rules. See [Custom domain](#custom-domain). |
 | `the site is live, but ...; no deployment was deleted` | The new build is live at both addresses, but the script could not tell which deployment is live, Cloudflare still named the one from before this run, or it could not read the whole deployment list, so it deleted nothing. The reason follows "but". Re-run the job if it was the network or Cloudflare; if the list runs past 50 pages, delete old deployments in the dashboard. If Cloudflare still named the one from before this run, check the newest deployment's status under Deployments before re-running: the page passed because it matches the last build's, so a deployment that failed at Cloudflare shows only there. |
 | `the site is live, but N of M earlier deployments could not be deleted` | The new build is live and the other deletions went through. Re-run the job while it is the latest deploy run, or delete the rest under Deployments in the dashboard. |
 | `stopped: ...` | Something the script did not expect, named after the colon. Re-running may help if it was the network; otherwise the script needs fixing. |
