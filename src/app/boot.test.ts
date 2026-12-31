@@ -302,3 +302,92 @@ describe('onSaveResult (Story 7.6)', () => {
     await vi.waitFor(() => expect(onSaveResult).toHaveBeenCalledWith(false))
   })
 })
+
+// Fix one-tab-saves: the page that loads last saves the game.
+describe('one page saves the game', () => {
+  const microtasks = () => new Promise<void>((resolve) => setTimeout(resolve, 0))
+  const bootWatched = async (platform: ReturnType<typeof platformAt>) => {
+    const onSuperseded = vi.fn()
+    const reportError = vi.fn()
+    const result = await bootGame({ core, platform, gameVersion: '0.1.0', seed: 7, reportError, onSuperseded })
+    if (result.status !== 'ready') throw new Error('expected a ready game')
+    return { game: result, onSuperseded, reportError }
+  }
+
+  it('takes the save before it reads one, so an earlier page cannot write after the read', async () => {
+    const platform = platformAt()
+    await seed(platform, earning())
+    const take = vi.spyOn(platform.saveClaim, 'take')
+    const read = vi.spyOn(platform.storage, 'read')
+    await ready(platform)
+    expect(take).toHaveBeenCalledTimes(1)
+    expect(read).toHaveBeenCalled()
+    expect(take.mock.invocationCallOrder[0]).toBeLessThan(read.mock.invocationCallOrder[0]!)
+  })
+
+  it('takes the save on a boot whose keys all failed, too', async () => {
+    const platform = platformAt()
+    await platform.storage.write(SAVE_KEYS.current, 'whatever')
+    expect((await boot(platform)).status).toBe('failed')
+    expect(platform.saveClaim.takes()).toBe(1)
+  })
+
+  it('stops the runtime and the autosave when a later page takes the save, then says so once', async () => {
+    const platform = platformAt()
+    const { game, onSuperseded, reportError } = await bootWatched(platform)
+    platform.saveClaim.takeElsewhere()
+    await microtasks()
+    expect(game.runtime.isRunning()).toBe(false)
+    expect(platform.timers.pending()).toBe(0)
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
+    expect(reportError).not.toHaveBeenCalled()
+    platform.lifecycle.hide()
+    platform.lifecycle.pageHide()
+    expect(platform.storage.dump()).toEqual({})
+  })
+
+  it('still says so when stopping the runtime throws, and reports the throw', async () => {
+    const platform = platformAt()
+    const { game, onSuperseded, reportError } = await bootWatched(platform)
+    vi.spyOn(platform.clock, 'monotonicNow').mockReturnValue(Number.NaN)
+    platform.saveClaim.takeElsewhere()
+    await microtasks()
+    expect(game.runtime.isRunning()).toBe(false)
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: expect.stringContaining('finite') }))
+  })
+
+  it('reports a shell listener that throws, with the runtime and the autosave stopped all the same', async () => {
+    const platform = platformAt()
+    const failure = new Error('shell failed')
+    const reportError = vi.fn()
+    const result = await bootGame({
+      core,
+      platform,
+      gameVersion: '0.1.0',
+      seed: 7,
+      reportError,
+      onSuperseded: () => {
+        throw failure
+      },
+    })
+    if (result.status !== 'ready') throw new Error('expected a ready game')
+    platform.saveClaim.takeElsewhere()
+    await microtasks()
+    expect(reportError).toHaveBeenCalledWith(failure)
+    expect(result.runtime.isRunning()).toBe(false)
+    expect(platform.timers.pending()).toBe(0)
+  })
+
+  it('a page that missed the takeover stops at its next save, writing nothing', async () => {
+    const platform = platformAt()
+    const { game, onSuperseded } = await bootWatched(platform)
+    platform.saveClaim.takeElsewhereQuietly()
+    platform.clock.advance(2 * SECOND)
+    platform.lifecycle.hide()
+    expect(platform.storage.dump()).toEqual({})
+    await microtasks()
+    expect(game.runtime.isRunning()).toBe(false)
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
+  })
+})
