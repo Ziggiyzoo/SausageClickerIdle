@@ -8,9 +8,13 @@ import type { SaveStore, WriteOutcome } from './save-store.ts'
 export const AUTOSAVE_INTERVAL_MS = 30_000
 
 // Why a save is written. `moveOn` and `import` are the forced rotations of architecture 9.2. A migration is not one: it runs
-// on load before any runtime exists, so `store.load()` writes its backup (Story 7.3).
-export type SaveReason = 'timer' | 'hidden' | 'pagehide' | 'moveOn' | 'afterMoveOn' | 'import'
+// on load before any runtime exists, so `store.load()` writes its backup (Story 7.3). `claim` is ordinary: a claim replaces
+// no state, so it writes `current` only.
+export type SaveReason = 'timer' | 'hidden' | 'pagehide' | 'moveOn' | 'afterMoveOn' | 'claim' | 'import'
 const FORCED: readonly SaveReason[] = ['moveOn', 'import']
+
+// The actions that pay Cash or a boost and start the mini-game cooldown (fix claim-checkpoint, owner decision OD3).
+const CLAIMS: readonly string[] = ['claimOfflineGame', 'serveCustomer', 'claimCustomerGame']
 
 // A save that was attempted and not stored: storage refused a key. Distinguished from other errors so the shell can say
 // the game is not being saved.
@@ -160,6 +164,12 @@ export const createAutosave = ({
           else if (checkpoint.action.type === 'moveOn') {
             const { state } = runtime.getSaveInput()
             if (core.apply(state, checkpoint.action) !== state) trigger('moveOn')
+          } else if (CLAIMS.includes(checkpoint.action.type)) {
+            // The checkpoint comes before the action applies, so the dry run says whether the claim will act (a refusal
+            // returns the same object) and the save waits one microtask: `dispatch` is synchronous, and `getSaveInput` then
+            // reads the state the claim left. A page that lost the save is still refused by `saveNow`.
+            const { state } = runtime.getSaveInput()
+            if (core.apply(state, checkpoint.action) !== state) void Promise.resolve().then(() => trigger('claim'))
           }
         }),
         // The `beforeMoveOn` event arrives after the move, so it saves the new location at once; the state Move on left is

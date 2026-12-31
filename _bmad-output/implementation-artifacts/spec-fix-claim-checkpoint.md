@@ -56,8 +56,8 @@ Decisions (owner default: recommended option, memory of 2026-12-26):
 ## Tasks & Acceptance
 
 **Execution** (dependency order):
-- [ ] `src/app/autosave.test.ts` -- write the failing unit tests first and see them fail on main (AC1 to AC5).
-- [ ] `src/runtime/autosave.ts` -- add `'claim'` to `SaveReason` (not `FORCED`); in the `beforeAction` branch, for the three claim actions, dry-run `core.apply`, and when it acts schedule `trigger('claim')` in a microtask (AC1 to AC5).
+- [x] `src/app/autosave.test.ts` -- write the failing unit tests first and see them fail on main (AC1 to AC5).
+- [x] `src/runtime/autosave.ts` -- add `'claim'` to `SaveReason` (not `FORCED`); in the `beforeAction` branch, for the three claim actions, dry-run `core.apply`, and when it acts schedule `trigger('claim')` in a microtask (AC1 to AC5).
 - [ ] `tests/e2e/two-tabs.spec.ts` -- the two-tab case, red first (AC6, AC7).
 - [ ] `game-architecture.md` 9.2, `prd.md`, `epics.md` -- FR29 and the autosave bullet name the claim trigger (AC8).
 
