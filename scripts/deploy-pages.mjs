@@ -239,10 +239,12 @@ export async function liveCheck({ fetch, addresses, page, headers, wait }) {
     for (const [header, value] of Object.entries(headers)) {
       const got = response.headers.get(header)
       if (got === null) return `${header} is missing`
-      // Fetch joins a repeated header with ", ". The host may send its own copy of a header, which passes only when it
-      // matches ours: browsers apply the first Strict-Transport-Security and the last Referrer-Policy.
-      if (got !== value && !got.split(', ').every((copy) => copy === value))
-        return `${header} is not the value in public/_headers`
+      // Fetch joins copies with ", ", which can also occur inside a value such as Cache-Control. Match whole copies:
+      // browsers apply the first Strict-Transport-Security and the last Referrer-Policy.
+      const joinedCopy = `${value}, `
+      let offset = 0
+      while (got.startsWith(joinedCopy, offset)) offset += joinedCopy.length
+      if (got.slice(offset) !== value) return `${header} is not the value in public/_headers`
     }
     return undefined
   }
