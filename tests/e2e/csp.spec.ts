@@ -2,14 +2,19 @@ import { readFileSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 // @ts-expect-error plain .mjs script with no type declarations
-import { previewHeaders } from '../../scripts/pages-headers.mjs'
+import { parseHeaders } from '../../scripts/pages-headers.mjs'
 
 // The site is served with public/_headers (Cloudflare Pages reads it from dist/), and vite preview serves the same `/*`
 // headers, so every e2e flow runs under the production CSP (ASVS 5.0.0 3.4.3). This spec drives the flows that set styles
 // from script (the debug panel, Sausage Catch's falling items, the mini-game host paused and finished, export and the
 // failed-load screen) and fails on any violation report.
 const SHIPPED = readFileSync('public/_headers', 'utf8')
-const HEADERS = previewHeaders(SHIPPED) as Record<string, string>
+const WILDCARD_HEADERS = Object.fromEntries(
+  parseHeaders(SHIPPED)
+    .find(({ path }: { path: string }) => path === '/*')
+    .headers.map(([key, value]: [string, string]) => [key.toLowerCase(), value]),
+)
+const PAGE_CACHE_CONTROL = 'public, max-age=0, must-revalidate, no-transform'
 const POLL = { timeout: 15_000 }
 type Violation = { directive: string; blocked: string; sample: string }
 
@@ -37,12 +42,18 @@ const violations = (page: Page) =>
 test('serves the production headers on the page and on its assets', async ({ page }) => {
   const response = await page.goto('/')
   expect(response!.status()).toBe(200)
-  const lower = Object.fromEntries(Object.entries(HEADERS).map(([k, v]) => [k.toLowerCase(), v]))
-  expect(response!.headers()).toMatchObject(lower)
+  expect(response!.headers()).toMatchObject({ ...WILDCARD_HEADERS, 'cache-control': PAGE_CACHE_CONTROL })
+  const query = await page.request.get('/?preview=headers')
+  expect(query.headers()['cache-control']).toBe(PAGE_CACHE_CONTROL)
   const script = await page.locator('script[type="module"][src]').first().getAttribute('src')
   const asset = await page.request.get(script!)
   expect(asset.status()).toBe(200)
-  expect(asset.headers()).toMatchObject(lower)
+  expect(asset.headers()).toMatchObject(WILDCARD_HEADERS)
+  expect(asset.headers()['cache-control'] ?? '').not.toMatch(/no-transform/i)
+  const fallback = await page.request.get('/unknown-preview-path', { headers: { accept: 'text/html' } })
+  expect(fallback.status()).toBe(200)
+  expect(fallback.headers()).toMatchObject(WILDCARD_HEADERS)
+  expect(fallback.headers()['cache-control'] ?? '').not.toMatch(/no-transform/i)
 })
 
 test('ships the headers file in the build, unchanged', () => {

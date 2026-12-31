@@ -29,7 +29,7 @@ const PAGE = `<!doctype html><script type="module" crossorigin src="${ENTRY}"></
 const liveHeaders = { 'content-security-policy': "default-src 'self'", 'x-content-type-options': 'nosniff' }
 const CACHE_DEFAULT = 'public, max-age=0, must-revalidate'
 const CACHE_POLICY = `${CACHE_DEFAULT}, no-transform`
-const CACHE_HEADERS = `${HEADERS}  Cache-Control: ${CACHE_POLICY}\n`
+const CACHE_HEADERS = `${HEADERS}/\n  Cache-Control: ${CACHE_POLICY}\n`
 const cacheFiles = { 'public/_headers': CACHE_HEADERS, 'dist/_headers': CACHE_HEADERS }
 const NOW = Date.parse('2026-12-30T12:00:00Z')
 const ago = (ms: number) => new Date(NOW - ms).toISOString()

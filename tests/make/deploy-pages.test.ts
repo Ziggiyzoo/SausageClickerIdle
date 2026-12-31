@@ -47,7 +47,7 @@ const liveHeaders = {
 }
 const CACHE_DEFAULT = 'public, max-age=0, must-revalidate'
 const CACHE_POLICY = `${CACHE_DEFAULT}, no-transform`
-const CACHE_HEADERS = `${HEADERS}  Cache-Control: ${CACHE_POLICY}\n`
+const CACHE_HEADERS = `${HEADERS}/\n  Cache-Control: ${CACHE_POLICY}\n`
 const cacheFiles = { 'public/_headers': CACHE_HEADERS, 'dist/_headers': CACHE_HEADERS }
 const cacheHeaders = { ...liveHeaders, 'cache-control': CACHE_POLICY }
 const INLINE_LOADER = "<script>var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js'</script>"
@@ -327,6 +327,14 @@ describe('scripts/deploy-pages.mjs', () => {
         'dist/_headers': '/*\n  X-Content-Type-Options: nosniff\n',
       },
       /Content-Security-Policy/,
+    ],
+    [
+      'when public/_headers has CSP only in the root rule',
+      {
+        'public/_headers': "/*\n  X-Content-Type-Options: nosniff\n/\n  Content-Security-Policy: default-src 'self'\n",
+        'dist/_headers': "/*\n  X-Content-Type-Options: nosniff\n/\n  Content-Security-Policy: default-src 'self'\n",
+      },
+      /public\/_headers has no Content-Security-Policy/,
     ],
     [
       'when public/_headers has a rule the check cannot read',
