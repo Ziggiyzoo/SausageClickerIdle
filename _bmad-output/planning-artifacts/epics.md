@@ -1,7 +1,7 @@
 ---
 status: draft (Phase 2 in progress)
 stepsCompleted: [1, 2, 3, 4]
-phase2StepsCompleted: [1, 2]
+phase2StepsCompleted: [1, 2, 3]
 phase2Created: 2026-12-31
 supersedes: _bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/epics.md (retired, readiness cleanup 2026-12-12)
 inputDocuments:
@@ -325,7 +325,7 @@ FR61: Epic 12 - Lifetime achievement counters
 FR62: Epic 12 - Per-dimension peak income for the dividend price
 FR63: Epic 12 - Sell Up and Ship Out and the dimensions-completed family
 FR64: Epic 14 - Permanent tree
-FR65: Epic 14 - Offline-rate clamp
+FR65: Epic 11 (the `OFFLINE_RATE_MAX` clamp, Story 11.3) and Epic 14 (the tree's offline sources and the effective-rate display)
 FR66: Epic 14 - Auto-buy
 FR67: Epic 14 - Dimension milestones
 FR68: Epic 13 - Vegan and Cut-throat twists
@@ -397,7 +397,7 @@ The PRD's Scope table proposes epics P2-E1 to P2-E6 (D13), and the phase map nam
 
 ### Epic 11: Regions 2 and 3 (P2-E1)
 A player who wins region 1 tiers up to the Stand on the High Street and then to the Van on the Seaside Promenade. Items 5 to 8 and their signature effects come with them, along with the region achievements and the next milestone in the item list. The harness runs the Phase 2 config through region 3.
-**FRs covered:** FR49, FR50, FR51, FR52, FR53, FR54, FR55, FR77, FR79 (regions 2 and 3 readings)
+**FRs covered:** FR49, FR50, FR51, FR52, FR53, FR54, FR55, FR65 (the clamp), FR77, FR79 (regions 2 and 3 readings)
 
 ### Epic 12: Dimension prestige (P2-E2)
 A player who wins region 3's final location can Ascend: they see the payout, confirm, collect Dimension currency and start dimension 2 at region 1, keeping their achievements and lifetime counts. The bot Ascends, and the nightly run measures the first dimension.
@@ -409,7 +409,7 @@ At each Ascend the player picks Vegan or Cut-throat, and the next dimension play
 
 ### Epic 14: Permanent tree and Auto-buy (P2-E3)
 A player spends Dimension currency on Brand Recognition, Sleeping Partner, Long Weekend and Auto-buy, which carry from one dimension to the next, and sees the dimension milestones. The tree's prices are tuned so dimension 2's region 1 is faster than dimension 1's.
-**FRs covered:** FR64, FR65, FR66, FR67, FR78 (tree priority), FR79 (`DIM2_REGION1_RATIO`)
+**FRs covered:** FR64, FR65 (tree sources and display), FR66, FR67, FR78 (tree priority), FR79 (`DIM2_REGION1_RATIO`)
 
 ### Epic 15: Condiment Timing, the Arcade and new customers (P2-E5)
 A player chooses Condiment Timing or Sausage Catch on every reward route, plays either for fun in the Arcade, and meets the investor and the rival spy in every region.
@@ -451,11 +451,26 @@ Collected here so a fresh session can see them. Update the status column as item
 | 15 | Epic 4 readings: one shared `RIVAL_LIMIT_RATIO`, the retuned rival placeholders, the append-only `conquered` list, no refresh of the final location's record in Phase 1, events not cutting click income, hidden-tab event handling, the Tea Urn reading, the counting rules (D26, D27, D28), CI running `activeHeld`, and the exit-run stall rule | Stories 4.1 to 4.6 | Owner confirmed each recommended answer on 2026-12-18 | Decided |
 | 16 | Placeholder `counterFactor` values (0.25, 0.30, 0.15): an `active` run counters every event it meets, so events may not bite a clicker. Epic 4 agents may not retune them (OD1) | Stories 4.5, 4.6 | Owner decided 2026-12-18: larger factors, with a seconds-to-counter figure in the harness report. Done in the post-epic fixes; values are agent-proposed and the owner confirms them (D28) | Decided |
 | 17 | The share tail before a win: the last stretch of each location's share bar felt slow in the owner's Phase 1 playthrough; options were a lower `WIN_THRESHOLD` with a matching `RIVAL_REGION_BASE`, or a win marker only | Story 10.9 exit; GDD D51 | Owner decided 2026-12-30 (D53): the pace from about 92% is acceptable, so the constants stay; a post-Phase-1 fix marks the win line on the share bar (`sprint-change-proposal-2026-12-30-share-tail.md`) | Decided |
+| 18 | Phase 2 epic order: Twists (P2-E4) are Epic 13, before the Permanent tree (P2-E3, Epic 14), because picking a twist performs the Ascend and `DIM2_REGION1_RATIO` is measured per twist. The PRD's epic column is a proposal (D13) and the phase map names no Phase 2 epics | Epics 13, 14 | Defaulted to the recommended order (2026-12-31). Owner to confirm or reverse | Open, recommendation taken |
+| 19 | `game-architecture.md` has no Phase 2 sections (dimension state, `core/prestige`, twists, the permanent tree, Auto-buy's boundary, the Arcade). AR18 to AR26 are drawn from the GDD and the architecture's existing rules | All Phase 2 epics | Recommended: a `gds-game-architecture` update before sprint planning, so stories build on recorded decisions. The alternative is that each story records its decisions in the architecture as it builds them (the "same PR" rule) | Open |
+| 20 | Every merge to `main` deploys once the owner approves `deploy.yaml`, so Epics 11 to 15 would put an unfinished Phase 2 build on the hosted link | Epics 11 to 16 | Recommended: the owner holds deploy approvals from Epic 11 until Story 16.5, unless a fix to the live Phase 1 build is needed. Owner decides | Open |
+| 21 | Safari may clear a site's storage after 7 days without a visit, inside the two-week playtest | Stories 16.2, 16.5 | Recommended: the playtest kit asks friends to export a save every few days. Story 16.2 decides whether a `persist` retry helps | Open, recommendation in Story 16.5 |
+| 22 | `src/data/regions.ts` names regions 2 and 3 "Market Town" and "Seaside"; the GDD names them High Street and Seaside Promenade | Story 11.1 | Story 11.1 renames them to the GDD's names; Story 16.4 checks every shipped name for clashes | Planned |
+| 23 | Story 16.3 (WebKit phone emulation, NFR26) needs the owner to add WebKit to CI; agents cannot edit `.github/workflows/` | Story 16.3 | Owner decides whether to keep the story and, if so, makes the workflow change the PR proposes | Open |
+| 24 | Retro action `epic-10-retro-item-94` (a `make lint` check that frozen-spec test names exist) is a process tool, not a Phase 2 story | Every Phase 2 story | Not given a story here. Until it exists, the Phase 2 definition of done asks each spec to name its tests at freeze, and review checks them by hand. Owner decides when to build it | Open |
+| 25 | Retro watches `epic-10-retro-item-98`: `apply.ts` at 501 of 600 lines, `main.ts` wiring at about 515 lines and covered only end to end, the duplicated claim state machine, and unattributed perf stalls | Every Phase 2 story (AR26) | Each story that grows these files says so in its PR; Epic 12's Ascend is the likeliest to push `apply.ts` past 600 lines and splits it if so | Carried |
+| 26 | The share-bar win-marker fix (`post-phase-1-share-bar-win-marker`) is still `backlog` | Story 16.5 | It merges before the hosted Phase 2 build; Story 16.5's gate checks it | Open |
+| 27 | Owner checks O1, O3 and the phone half of O4 (`phase-1-exit-report.md`) have not run | Story 16.5 | They run before the hosted Phase 2 build, on the iPhone SE (3rd generation). Story 16.3 covers what emulation can | Open |
+| 28 | Items 5 to 8 at level 1000 are likely out of reach at the shipped cost growth, as Open Item 8 found for region 1, so their signature effects (Story 11.3) and Thousand Island for those items (Story 11.6) may never be earned in play | Stories 11.3, 11.6 | The harness reports the level each profile reaches. `ITEM_COST_GROWTH` and the milestone multipliers change only by owner decision (D34) | Open |
+| 29 | ASVS 2.3.1 is cited for the first time (Story 12.2, Ascend step order) and has not been checked against the ASVS 5.0.0 text (Open Item 11's rule) | Story 12.2 | Checked when Story 12.2's spec is frozen; Story 16.6 lists every Phase 2 ID with its check | Open |
+| 30 | Owner planning proposals from the Phase 1 playthrough (`epic-10-retro-item-96`: Float in the Till, the keyboard top band, `mixed` pacing, the bad Food critic reward, level-1000 pace, the achievement budget) are not in these epics | Owner session | If the session changes constants or stories, `bmad-correct-course` updates these epics; `mixed` pacing bears on M5 | Open |
 
 **Process notes**
 - The PRD is a thin wrapper (Option B). The GDD is the requirements document, and FRs cite the shared goals G1 to G3.
 - Moving FR9 (reset on Move on) from Epic 5 to Epic 4 was approved by the owner.
 - Hidden joke achievements, Relaxed timing and the keep-playing option after the end-of-slice screen were added to scope by the owner.
+- Phase 2 (2026-12-31): written from the GDD v0.5, the PRD and the phase map, with the same rules as Phase 1. Under the owner's standing instruction to take the recommended option, the workflow's menus were not put to the owner: the Step 1 requirements inventory, the Step 2 epic list and each epic's stories in Step 3 were each continued with the recommended [C]. The owner reviews them in the PR.
+- Phase 2 design choices taken as recommendations, for the owner to confirm: the epic order (Open Item 18); FR53 (the Phase 1 save at the end of the slice) built in Story 11.1, because 11.1 changes what the saved end of slice means; the `OFFLINE_RATE_MAX` clamp built in Story 11.3, not Epic 14, because the Deckchair signature alone breaks Story 6.5's offline-sum rule; each epic standing alone (until Epic 12 the end of region 3 ends the slice, until Epic 13 the Ascend takes no twist, until Epic 14 Dimension currency is earned but not spent); the harness bot's mini-game defaulting to Sausage Catch (Story 15.2), so the Phase 1 goldens do not move.
 
 ## Epic 1: Core engine
 
