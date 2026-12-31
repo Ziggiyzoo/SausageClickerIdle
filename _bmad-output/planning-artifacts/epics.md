@@ -1,7 +1,7 @@
 ---
 status: draft (Phase 2 in progress)
 stepsCompleted: [1, 2, 3, 4]
-phase2StepsCompleted: [1]
+phase2StepsCompleted: [1, 2]
 phase2Created: 2026-12-31
 supersedes: _bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/epics.md (retired, readiness cleanup 2026-12-12)
 inputDocuments:
@@ -391,15 +391,36 @@ Customers visit and offer rewards; the player plays Sausage Catch for the bigger
 A player can play all of region 1 in a portrait-first, keyboard-accessible interface and reach the end-of-slice screen.
 **FRs covered:** FR47, FR48 (plus the end-of-slice screen from FR14 and the welcome-back screen, UX-DR7, from Epic 6)
 
+### Phase 2 epics
+
+The PRD's Scope table proposes epics P2-E1 to P2-E6 (D13), and the phase map names none. Each epic keeps its P2 label. Twists (P2-E4) come before the permanent tree (P2-E3) for two reasons. Picking a twist is what performs an Ascend (FR57). And the tree's prices are tuned against `DIM2_REGION1_RATIO`, which is measured for each twist (FR79; PRD open question 5). Each epic is standalone. Until Epic 12, region 3's final win ends the slice as region 1's did in Phase 1. Until Epic 13, confirming an Ascend performs it. Until Epic 14, Dimension currency is earned and shown but not spent. Epic 15 adds to the reward routes and customer draw that Epics 11 to 14 leave as they are. Every epic extends the harness for what it adds (FR77 to FR79), and test design for Phase 2 runs before Epic 11.
+
+### Epic 11: Regions 2 and 3 (P2-E1)
+A player who wins region 1 tiers up to the Stand on the High Street and then to the Van on the Seaside Promenade. Items 5 to 8 and their signature effects come with them, along with the region achievements and the next milestone in the item list. The harness runs the Phase 2 config through region 3.
+**FRs covered:** FR49, FR50, FR51, FR52, FR53, FR54, FR55, FR77, FR79 (regions 2 and 3 readings)
+
+### Epic 12: Dimension prestige (P2-E2)
+A player who wins region 3's final location can Ascend: they see the payout, confirm, collect Dimension currency and start dimension 2 at region 1, keeping their achievements and lifetime counts. The bot Ascends, and the nightly run measures the first dimension.
+**FRs covered:** FR56, FR57, FR58, FR59, FR60, FR61, FR62, FR63, FR78 (Ascend), FR79 (first dimension)
+
+### Epic 13: Twists (P2-E4)
+At each Ascend the player picks Vegan or Cut-throat, and the next dimension plays with that twist's numbers.
+**FRs covered:** FR68, FR69, FR78 (twist), FR79 (each twist's stall rule)
+
+### Epic 14: Permanent tree and Auto-buy (P2-E3)
+A player spends Dimension currency on Brand Recognition, Sleeping Partner, Long Weekend and Auto-buy, which carry from one dimension to the next, and sees the dimension milestones. The tree's prices are tuned so dimension 2's region 1 is faster than dimension 1's.
+**FRs covered:** FR64, FR65, FR66, FR67, FR78 (tree priority), FR79 (`DIM2_REGION1_RATIO`)
+
+### Epic 15: Condiment Timing, the Arcade and new customers (P2-E5)
+A player chooses Condiment Timing or Sausage Catch on every reward route, plays either for fun in the Arcade, and meets the investor and the rival spy in every region.
+**FRs covered:** FR70, FR71, FR72, FR73, FR74, FR75, FR76, FR78 (mini-game choice), FR79 (C1)
+
+### Epic 16: Hosted build and friends' playtest (P2-E6)
+Friends play the Phase 2 release build from a link and send feedback by hand, and the owner reads the Phase 2 exit report.
+**FRs covered:** FR80, FR81, FR82, FR83, FR79 (exit run)
+
 ### Later phases (stubs, no stories)
-- **Phase 2** (epic list proposed in D13, moved here from the retired GDD-folder `epics.md`; stories come later):
-  - P2-E1 Regions 2 and 3: High Street and Seaside content, items 5 to 8, signature effects, tier-ups, Phase 2 hand-made achievements.
-  - P2-E2 Dimension prestige: Ascend, `dimensionUnlockRegion = 3`, Dimension currency formula.
-  - P2-E3 Permanent tree: multipliers, offline upgrades, Auto-buy, dimension milestones (the dimension-2 unlock shows a placeholder until Order Memory ships in Phase 3).
-  - P2-E4 Twists: Vegan and Cut-throat, choice screen.
-  - P2-E5 Condiment Timing, Arcade tab, investor and rival spy customers.
-  - P2-E6 Hosted build and playtest: static hosting, diagnostics, friends' playtest. *(Hosting pulled forward: the Cloudflare Pages deploy was built on 2026-12-30 for the Phase 1 build, D54, so P2-E6 keeps the playtest and the Phase 2 config.)*
-  - Exit: harness passes Phase 2 targets including the first dimension; hosted build live; friends' playtest run.
+- **Phase 2:** Epics 11 to 16 above. *(Hosting was pulled forward: the Cloudflare Pages deploy was built on 2026-12-30 for the Phase 1 build, D54, so Epic 16 keeps the Phase 2 config and the playtest.)* Exit: the harness passes the Phase 2 targets, including the first dimension; the hosted build is live; the friends' playtest has run.
 - **Phase 3:** regions 4 to 8, generated regions and twists, Order Memory, full achievements, full balance pass.
 - **Phase 4:** Capacitor mobile, rewarded ads, real-money offline boost, UK GDPR consent.
 - **Phase 5:** art direction and audio.
