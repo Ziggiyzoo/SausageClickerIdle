@@ -55,6 +55,10 @@ describe('public/_headers in the preview server', () => {
     expect(previewHeaders(SHIPPED)['Content-Security-Policy']).toMatch(/default-src 'self'/)
   })
 
+  it('declares the full Cache-Control policy for the preview', () => {
+    expect(previewHeaders(SHIPPED)['Cache-Control']).toBe('public, max-age=0, must-revalidate, no-transform')
+  })
+
   // playwright.config.ts runs `vite preview` on the e2e build; `npm run preview` serves a release build in mode production.
   it.each(['e2e', 'production'])('is what vite preview sends in mode %s', (mode) => {
     const config =
