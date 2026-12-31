@@ -2,7 +2,7 @@
 title: 'One page saves the game: a page opened later takes over, and an earlier one stops'
 type: 'bugfix'
 created: '2026-12-31'
-status: 'in-review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: '47ab0e7'
