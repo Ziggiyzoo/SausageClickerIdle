@@ -67,7 +67,7 @@ IDs continue from Phase 1's P0-39, P1-23 and P2-05.
 | H-5 | Twist branches fork from one snapshot at the Ascend | Story 13.3 |
 | H-6 | Per-phase `requiredAtPhaseExit` replaces `requiredAtPhase1Exit` | Story 11.2 |
 | H-7 | Start-state builder and Phase 2 mini-config | Stories 11.2, 12.1 |
-| — | Open Item 19 (architecture update) records B-4 and B-5 | Before sprint planning (recommended) |
+| — | Open Item 19 (architecture update) records B-4 and B-5 (done 2026-12-31: architecture 20.3 and 20.10) | Before sprint planning (recommended) |
 | — | Open Item 23 (WebKit workflow change, owner) | Story 16.3 |
 
 **Test infrastructure to build once, early (Stories 11.2 and 12.1):**

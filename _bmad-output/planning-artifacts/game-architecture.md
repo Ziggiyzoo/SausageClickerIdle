@@ -1,9 +1,12 @@
 ---
 title: 'Game Architecture'
 project: 'SausageClickerIdle'
-date: '2026-12-11'
-version: '1.0-draft'
-status: 'draft: awaiting owner review'
+date: '2026-12-31'
+version: '1.1-draft'
+status: 'draft: Phase 2 update (section 20) awaiting owner review'
+stepsCompleted: [1, 2, 3, 4, 5, 6, 7, 8, 9]
+updated: '2026-12-31: Phase 2 architecture (section 20, D-13 to D-22, ADR-10 to ADR-13)'
+test_design: '_bmad-output/test-artifacts/test-design-architecture-phase-2.md'
 gdd: '_bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/gdd.md'
 epics: '_bmad-output/planning-artifacts/epics.md'
 fixed_constraints: 'docs/design/sausage-clicker-seed.md section 10'
@@ -31,8 +34,9 @@ Prose is UK English. Identifiers and comments are American English.
 | D-10 | Click cap | Token bucket on simulation time, inside `core` | P1-E2 |
 | D-11 | Harness | Node CLI over the real core; event-driven virtual time; pluggable bot policies; versioned JSON + Markdown report; exit codes for CI | P1-E3 |
 | D-12 | Validation library | valibot (config, save import) | P1-E1, E7 |
+| D-13 to D-22 | Phase 2 | Ascend reset classification, harness phases, the Ascend, dimension state, twists, permanent tree and offline clamp, Auto-buy, schema plan, mini-games and customers, size watch | §20 |
 
-Epic IDs: `P1-En` in this document is Epic `n` in `epics.md`. The GDD-folder epics stub that first used these IDs is retired.
+Epic IDs: `P1-En` in this document is Epic `n` in `epics.md`. The GDD-folder epics stub that first used these IDs is retired. Phase 2's `P2-En` IDs map to Epics 11 to 16 in §20.14.
 
 ## 2. Owner decisions and open items
 
@@ -230,7 +234,7 @@ Income is piecewise constant: it changes only at purchases, milestone crossings,
 2. integrates cash, shares and the rival exactly across the interval (`cash += income * Δ`; the rival is evaluated from its closed form);
 3. fires the boundary, recomputes income, re-evaluates the win check, repeats until `dt` is spent.
 
-**Auto-buy** (Phase 2) is a boundary too: when owned, the instant the best-payback purchase becomes affordable, `(cost - cash) / income`, is computed in closed form and the purchase fires there, so a coarse background step buys exactly what a 100 ms step would. At most `MAX_BOUNDARIES_PER_STEP` (500) fire per `step` call; any remainder of `dt` carries to the next call. Customers and rival events spawn only while `state.attention` is true, a transient flag the runtime sets from the lifecycle (`{ type: 'setAttention', on }`).
+**Auto-buy** (Phase 2) is a boundary too: when owned, the instant the best-payback purchase becomes affordable, `(cost - cash) / income`, is computed in closed form and the purchase fires there, so a coarse background step buys exactly what a 100 ms step would (the schedule, the shared payback rule and the saved boundary are in §20.8). At most `MAX_BOUNDARIES_PER_STEP` (500) fire per `step` call; any remainder of `dt` carries to the next call. Customers and rival events spawn only while `state.attention` is true, a transient flag the runtime sets from the lifecycle (`{ type: 'setAttention', on }`).
 
 Consequences: any `dt` is valid, so the live loop (100 ms), the harness (seconds) and offline (minutes) all use the same function, and results do not depend on step size apart from the placement of player actions.
 
@@ -484,7 +488,7 @@ Implemented in `src/core/rival/rival.ts` (Story 4.1) as `BASE * (1 + (RIVAL_LIMI
 }
 ```
 
-`payload` holds: `run` (seed, RNG stream words, `time`), `dimension` (index, twist, currency), `map` (region, location, win state, peak share, `heldSince`), `economy` (cash, items, Grill Master), `dividends`, `shares` and Franchise tree levels, permanent tree levels, `achievements` (unlocked IDs, family counters), `counters` (clicks, customers served, events countered, totals), `offline` (Night Shift, before-you-go flag), `cooldowns` (today the one shared mini-game cooldown, `minigameReadyAt`, a simulation time; Story 7.1), and `debugUsed` (true once the debug panel has touched the run).
+`payload` holds (the planned grouping; the as-built payload is flat, below, and Phase 2's fields are in §20.7): `run` (seed, RNG stream words, `time`), `dimension` (number, twist, currency), `map` (region, location, win state, peak share, `heldSince`), `economy` (cash, items, Grill Master), `dividends`, `shares` and Franchise tree levels, permanent tree levels, `achievements` (unlocked IDs, family counters), `counters` (clicks, customers served, events countered, totals), `offline` (Night Shift, before-you-go flag), `cooldowns` (today the one shared mini-game cooldown, `minigameReadyAt`, a simulation time; Story 7.1), and `debugUsed` (true once the debug panel has touched the run).
 
 **Not saved:** the active customer, the active rival event and its `eventStart` and `eventEnd` boundaries (dropped on reload, and the next `step` draws a fresh gap; no events offline, GDD; the `events` stream words are saved), click tokens, the outbox, derived values, entitlements, generated content, mini-game sessions.
 
@@ -561,7 +565,7 @@ export const migrations: Record<number, Migration> = { 1: v1ToV2, 2: v2ToV3, 3: 
   - **Refusal text.** A refusal names the field (a key that is not a plain word is shown as "a field with an odd name") and says in fixed words whether it is missing, of the wrong kind, or outside what the game allows; the schema library's text and the received value are never shown. `prepareImport` adds "Export it again from the other game." unless the message already says how to fix it.
   - **Failed-screen import rotates the damaged text.** `commitToFailed` takes no forced backup of a game (there is none), but its write goes through `store.write`, which rotates the failed `current` text into backup 1 before the imported game replaces it (9.2, fix `damaged-current-backup`, owner decision 2026-12-22).
   - **Saved time.** The preview shows the absolute date and time (`toLocaleString`); the "saved 3 days ago" above is an example string, and the acceptance criterion says "saved time".
-  - **No dimension in the save yet.** The payload has no dimension field before Phase 2, so the preview shows "Dimension 1" from a constant in `app/transfer.ts`; the dimension reset adds the field with a migration and the preview reads it then.
+  - **No dimension in the save yet.** The payload has no dimension field before Phase 2, so the preview shows "Dimension 1" from a constant in `app/transfer.ts`; the dimension reset adds the field with a migration and the preview reads it then (Story 12.1, §20.5, §20.7).
   - **Unsafe patterns are lint errors** (`eslint.config.js`, `no-restricted-syntax`, all of `src`): `Object.assign`, `__proto__`, `document.write`, with the existing `innerHTML`, `outerHTML`, `insertAdjacentHTML`, `dangerouslySetInnerHTML`, `eval` and `new Function`. `tests/lint/rules.test.ts` has a case for each. Imported strings reach the screen only as Preact text children.
   - **Where it shows.** Export (show the text, copy it, download `sausage-clicker-<UTC date>.json`) and import sit in the Settings tab while a game runs (Story 10.3, above) and on the page under the shell when no game runs, and the import control is `LoadFailed`'s `importSlot`. The state of both lives in `app/transfer-controller.ts`; the components take it as props (no hooks).
 - **Diagnostics ("Copy diagnostics"):** `{ gameVersion, schemaVersion, configHash, userAgent, debugUsed, highWater, savedAt, saveExport }` as text. It contains no personal data. Players are told in the UI that it includes their save.
@@ -643,11 +647,11 @@ Key invariants as tests: **step-size invariance** (stepping 1 x 60 s equals 600 
 node src/sim/cli.ts run \
   --profile idle,active,baseline   # one or more
   --seeds 1-5                      # RNG seeds; all must pass
-  --phase 1                        # selects data/targets/phase1.ts and config (dimensionUnlockRegion)
+  --phase 1                        # selects the targets module and stop rule (sim/phases.ts); every phase runs the shipped config (§20.10, B-5)
   --set KEY=value ...              # config overrides, validated
   --config overrides.json
   --max-sim-days 14                # stop a run that has not finished by then; counts as a stall failure (Story 3.2)
-  --phase-exit                     # Phase 1 exit run: a requiredAtPhase1Exit stage that is not-yet-available fails (H-1)
+  --phase-exit                     # exit run: a required stage that is not-yet-available fails (H-1; requiredAtPhase1Exit, per phase as requiredAtPhaseExit from Story 11.2, §20.10)
   --out report.json  --md report.md  --summary   # --summary appends to $GITHUB_STEP_SUMMARY
 node src/sim/cli.ts compare a.json b.json        # delta table between two --out files (Story 3.2); informational, exit 0
 ```
@@ -776,6 +780,7 @@ The schema puts no ceiling on these (owner decision, Story 3.2): `src/data/data.
 | A-6 | Dominance time counts credited offline seconds | §8.2 |
 | A-7 | Click bucket burst of 2 (`CLICK_BURST`) | §6.4 |
 | A-8 | Phase 1 bundle limit of 150 kB gzip | §7.4 |
+| A-9 | The Phase 2 choices taken by default under the owner's standing instruction (2026-12-31), listed for confirmation | §20.15 |
 
 ## 15. Security architecture (ASVS 5.0.0 Level 2)
 
@@ -784,7 +789,7 @@ The product is a static client with no accounts, no backend and no network calls
 | Chapter | Status | Reason |
 |---|---|---|
 | V1 Encoding and Sanitization | **applies** | Imported save strings and generated names reach the DOM. Preact escapes text by default; `dangerouslySetInnerHTML` and `innerHTML` are banned by lint |
-| V2 Validation and Business Logic | **applies** | Save import is untrusted input (§9.4); click cap and offline caps are business-logic limits enforced in core |
+| V2 Validation and Business Logic | **applies** | Save import is untrusted input (§9.4); click cap and offline caps are business-logic limits enforced in core. Phase 2 adds 2.3.1 (the Ascend's order and preconditions) and 2.3.2 (tree and twist limits), enforced in core (§20.13) |
 | V3 Web Frontend Security | **applies** | Static site: CSP, `X-Content-Type-Options`, `Referrer-Policy`, no third-party scripts. Cloudflare Pages applies `public/_headers`, which Vite copies into the build. `vite preview` serves the same `/*` headers (`scripts/pages-headers.mjs`), so every `npm run test:e2e` flow runs under the production CSP (the `npm run perf` session does not yet; deferred-work). `tests/e2e/csp.spec.ts` fails on a violation in the flows it drives (play, the tabs, a purchase, export, settings, Sausage Catch played, paused and closed, a finished mini-game, the debug panel, the failed-load screen), and ESLint bans `<style>` elements and style attributes written as text in `src/`. The deploy fails if the live site lacks a header (§18) |
 | V4 API and Web Service | n/a | No API or web service exists |
 | V5 File Handling | **applies** | Save file import. Size, type and content are validated before use; the file is read as text and never executed or stored |
@@ -812,6 +817,7 @@ Phase 4 reopens V8, V11 and V14 for ads, consent and purchases.
 - The share bar has a numeric label and `role="progressbar"`; colour is never the only signal.
 - `prefers-reduced-motion` and the Reduced motion setting both disable CSS animation (§7.3).
 - Playwright runs `axe` on every tab, and a keyboard-only end-to-end test plays a location to the Move on button.
+- Phase 2: a focus-table row and an accessibility case for each new dialog, and Condiment Timing's position on 1.1.1 and 2.1.3 (§20.13).
 
 ## 17. Project structure and epic mapping
 
@@ -827,7 +833,7 @@ Phase 4 reopens V8, V11 and V14 for ads, consent and purchases.
 | P1-E8 Achievements | `core/achievements`, `data/achievements.ts` | §6.6 |
 | P1-E9 Customers, mini-games | `core/customers`, `minigames/` | D-9, §11 |
 | P1-E10 UI shell | `ui/`, `app/` | D-1, §7.3, §16 |
-| P2-E3 Permanent tree (Auto-buy) | `core/economy` (Auto-buy as a step boundary, §6.2) | A-1 |
+| Phase 2 (Epics 11 to 16) | see §20.14 | D-13 to D-22 |
 | Phase 4 | `platform/capacitor`, `AdProvider`, `Entitlements` | §5.2 |
 
 **Epic ordering note:** P1-E3 (harness) comes before rival and prestige work, but the harness needs a rival to produce share targets. Build the harness against items and clicks first (pure income curves), then add stages as the later epics land. The CLI's stage list is data-driven for this reason.
@@ -843,7 +849,8 @@ For the owner, because `AGENTS.md` forbids agent edits under `.github/workflows/
 - **Hosting (as built, 2026-12-30, owner answer to PRD open question 13 (added in PR #126), pulled forward from P2-E6).** Cloudflare Pages, project `sausage-clicker-idle`, production branch `main`. `deploy.yaml` is unchanged: after the owner's approval it builds, runs `check-release-bundle.mjs dist` and calls `scripts/deploy.sh` with `DEPLOY_TOKEN` only, which runs `scripts/deploy-pages.mjs`. That script finds the one account the token can see, creates the project if it is missing (and refuses a Git-connected one, which Cloudflare would build without the approval), installs wrangler from its own `deploy/` package (pinned exactly, with install scripts off and the token out of the install's environment), runs `wrangler pages deploy dist`, and then fetches both live addresses, `sausage-clicker-idle.pages.dev` and the custom domain `sausage-clicker.ziggiyzoo.uk` (a constant in the script, added 2026-12-30), until each serves this build's `index.html`, unaltered, with every `/*` header: 25 tries 5 s apart, so about 2 minutes, or about 10.5 when every request times out at 10 s. The custom domain is checked because its zone's settings can inject script the CSP blocks or change headers; `docs/deploy.md` (Custom domain) lists the ones that must stay off. Once both pass, it deletes every deployment except the project's `canonical_deployment`, after reading the whole list and only when that is not the deployment that was live before the run (fix pages-prune-deployments), because each deployment keeps a public `<hash>.pages.dev` address that the public log prints. A failed deploy or live check deletes nothing. Rollback is therefore a re-run of the last good deploy run or a revert on `main`; the dashboard's Rollback has an earlier build to go back to only after a deploy whose live check failed. Wrangler stays out of the root `package.json` because it installs about 230 MB, which `npm ci` in every CI job would otherwise fetch. Setup, rollback and failures: `docs/deploy.md`.
 - **Deploy test (proposed jobs `deploy-test-build` and `deploy-test` in `ci.yaml`, fix pages-deploy-test, 2026-12-30).** CI otherwise never runs wrangler or Cloudflare. On every pull request, `scripts/deploy-test.mjs` lists the files the merge commit changes against its first parent (checkout `fetch-depth: 2`, git run without the secret) and passes at once unless one is under a watched path (`WATCHED` in the script, listed in `docs/deploy.md`); a list it cannot read counts as a change. `npm ci` and the build run third-party code, and a Linux process can read another's starting environment, so they run in `deploy-test-build` (`node scripts/deploy-test.mjs build`), which has no secret, refuses one, and uploads `dist/` as an artifact. `deploy-test` needs it, runs on `!cancelled()` so that a failed build fails it instead of skipping it (a skipped job passes a required check), downloads `dist/`, and, with `DEV_DEPLOY_SECRET` from the `development` environment (a Cloudflare Pages Edit token for a separate test account; Dependabot runs read a Dependabot secret of the same name), fails unless `BUILD_RESULT` is `success`, deploys with the pinned wrangler to a new project `sausage-clicker-ci-<run id>-<attempt>`, runs the production live check on its `pages.dev` address, and deletes it whatever happened after the create, then sweeps `sausage-clicker-ci-*` projects older than an hour. On a cancelled run, an `if: cancelled()` step runs the `clean-up` mode, which deletes this run's project and sweeps. A failed delete, or a run cancelled in its last seconds, leaves a project that a later deploying run's sweep removes once it is an hour old. It shares `readDist`, `cloudflare`, `findAccount`, `upload` and `liveCheck` with `deploy-pages.mjs`, and its log goes through the same redactor. It fails closed: a relevant change without the secret fails, and it refuses `DEPLOY_TOKEN` and an account holding `sausage-clicker-idle`. Limits: it catches a broken wrangler, not a malicious one; its guards are the pull request's own code, so the token's scope is what protects the secret; it runs only the steps shared with production, not the prune or the custom-domain check, and does not cover the custom domain's zone. The owner adds the jobs, checks one green run, and makes `deploy-test` required; `docs/deploy.md` (Deploy test) has the YAML.
 - **New dependencies for the PR notes:** `preact`, `break_infinity.js` (inactive since 2023-02), `valibot`, devDependencies `vite`, `@preact/preset-vite`, `vitest`, `fast-check`, `@testing-library/preact`, `jsdom`, `@playwright/test`, `@axe-core/playwright`, `eslint` and plugins, `dependency-cruiser`, `typescript`, and `break_eternity.js` (conformance suite only). In `deploy/`: `wrangler` (Cloudflare Pages deploy only).
-- **Toolchain additions** (support lifecycle, for the owner's catalogue): none beyond Node 26. Vite, TypeScript and Preact are libraries managed by Dependabot.
+- **Toolchain additions** (support lifecycle, for the owner's catalogue): none beyond Node 26. Vite, TypeScript and Preact are libraries managed by Dependabot. Phase 2 adds none (§20).
+- **WebKit in CI (Phase 2, TC-8, Open Item 23).** NFR26 needs Playwright's WebKit project in the `integration` job, which is a workflow change for the owner. Until then the iPhone SE (3rd generation) checks run as Chromium device emulation. Phase 2's other harness runs need no workflow change: `scripts/ci-sim-args.mjs` and `scripts/nightly-sim.mjs` hold the arguments (§20.10).
 
 ## 19. Architecture decision records
 
@@ -856,7 +863,233 @@ For the owner, because `AGENTS.md` forbids agent edits under `.github/workflows/
 **ADR-7 Time-spaced backups.** Three backups of 30 s autosaves cover 90 seconds and protect nothing.
 **ADR-8 Settings are not part of the save.** Importing a friend's save should not reset your preferences.
 **ADR-9 The clock guard stops accidents, not editors (owner, 2026-12-22).** See §8.3 "Decided". A reading more than `CLOCK_JUMP_MAX_DAYS` from `highWater` in either direction re-anchors it with no credit, so a wrong clock or a year-long absence can no longer lock out offline credit for good. Seconds stepped live after a set-back are not credited again. Forward edits within the bound are accepted, one capped absence each, because the game is local, saves are editable and nothing costing money depends on the guard. Settling a sleep that happened while the clock read behind waits for a measurement of `performance.now` through sleep on the target browsers.
+**ADR-10 One classification table for the Ascend (2026-12-31, default).** See §20.3. A table typed against `GameState` makes an unclassed field a compile error and a reset by class needs no edit to the Ascend, so a Phase 2 field cannot silently survive or vanish. Moving fields under `dimensionScope` was rejected: it renames saved fields for the same guarantee.
+**ADR-11 Every harness phase runs the shipped config (2026-12-31, default).** See §20.10. A phase differs only in its stop rule and targets, so the Phase 1 targets measure the game players get (B-5, R-27). A cut-down Phase 1 config was rejected for that reason.
+**ADR-12 Auto-buy shares the bot's payback rule through core (2026-12-31, default).** See §20.8. The rule moves to `core/economy/payback.ts` and the bot imports it, so the harness models Auto-buy exactly (D43) and the core does not import `sim`. The click rate is the one input that differs: the profile's in the harness, the measured rate in the game.
+**ADR-13 The Arcade lives in the shell (2026-12-31, default).** See §20.9. With no core action or state it cannot pay, start the cooldown or count towards anything, which is FR72's rule, by construction rather than by checks.
+
+## 20. Phase 2 architecture (Epics 11 to 16)
+
+Added on 2026-12-31 with the `gds-game-architecture` workflow, run as an update of this document. Inputs: the GDD's Phase 2 rules, `epics.md` FR49 to FR83 and AR18 to AR26, its Open Items 19, 25 and 29, the Phase 2 deferred-work entries, and `_bmad-output/test-artifacts/test-design-architecture-phase-2.md` (blockers B-4 and B-5, harness items H-5 to H-8, TC-6 to TC-8). The owner asked for every recommended option to be taken without a question. Each choice made that way is marked **[DEFAULT]** and is listed again in 20.15 for the owner to confirm or overturn. Nothing in sections 1 to 19 is re-decided: D-1 to D-12, the fixed constraints of seed §10 and owner decisions A-1 to A-3 stand. Phase 2 adds no dependency, no runtime and no toolchain line.
+
+### 20.1 Decisions
+
+| # | Decision | Choice | Affects |
+|---|---|---|---|
+| D-13 | Ascend reset classification (B-4, AR25) | One table, `STATE_KEY_CLASSES` in `core/state/classes.ts`, classes every `GameState` key once as `dimensionScoped`, `kept`, `derived` or `transient`. A missing or extra key fails `tsc` (`make lint`); the key set and the saved set are checked again in `make unit`. The Ascend resets every `dimensionScoped` key from `initialState` generically | P2-E2 (12.1, 12.2) |
+| D-14 | Harness phases (B-5, AR24, H-6) | Every phase runs the shipped config. `sim/phases.ts` maps a phase to its targets module and its stop rule; nothing else differs. `requiredAtPhase1Exit` becomes a per-phase `requiredAtPhaseExit` | P2-E1 (11.1, 11.2) |
+| D-15 | Ascend action (AR21, ASVS 2.3.1) | `apply({ type: 'ascend', twist })` in `core/prestige/ascend.ts`, with a fixed order (20.4), refusals that return the same state object, and the forced backup rotation of Move on reused through the `beforeAction` checkpoint | P2-E2, P2-E4 |
+| D-16 | Dimension state (AR20, AR22) | A saved `dimension` group `{ number, twist, currency }`, written only by the Ascend; `sharesEarnedThisDimension` and `highestIncomeThisDimension` are top-level `dimensionScoped` fields; dimensions completed is `number - 1`, never stored | P2-E2 |
+| D-17 | Twists (AR18) | `data/twists.ts` lists twists as multipliers on existing numbers; `derive` and `core/rival` read the current twist's multipliers; a twist adds no state and no mechanic | P2-E4 (13.1) |
+| D-18 | Permanent tree and offline clamp (FR64, FR65) | `permanentLevels` (kept) priced and applied in `derive`; the effective offline rate is clamped once, in `derive`, at `OFFLINE_RATE_MAX`; Story 6.5's schema sum rule is removed with it | P2-E1 (11.3, the clamp), P2-E3 (14.1) |
+| D-19 | Auto-buy (AR19, FR66) | An `autoBuy` boundary kind, saved, with the save reader's boundary checks; scheduled in closed form whenever income or Cash changes other than by integration; it chooses with a payback rule moved to `core/economy/payback.ts`, which the harness bot imports | P2-E3 (14.3) |
+| D-20 | Schema plan (AR20) | One `SCHEMA_VERSION` bump for each story that changes the payload, v5 to v11 expected (20.7) | P2-E1 to P2-E5 |
+| D-21 | Mini-games and customers (AR23) | Condiment Timing is a second `MiniGame`; the Arcade is a host session with `rewards: 'none'` and no core action; the investor and the rival spy are `core/customers` types drawn from the `customers` stream | P2-E5 |
+| D-22 | Size watch (AR26) | `apply.ts` dispatches to handler modules and stays under 600 lines; new shell wiring goes to `app/` modules beside `main.ts`, not into it | all Phase 2 epics |
+
+Epic IDs: `P2-En` is the GDD's Phase 2 epic list, which `epics.md` numbers Epics 11 to 16 in a different order (20.14 maps them).
+
+### 20.2 Module additions
+
+```
+src/
+  core/
+    state/classes.ts        STATE_KEY_CLASSES (D-13) and its test
+    prestige/               ascend.ts (the action), dimension.ts (payout, unlock), twists.ts (multiplier lookup),
+                            region.ts (tier-up: Move on across a region's last location), tree.ts (permanent tree lines)
+    economy/payback.ts      the purchase payback rule shared by Auto-buy and the harness bot (D-19)
+    economy/auto-buy.ts     the autoBuy boundary handler and its scheduler
+    customers/              investor.ts, spy.ts beside the Phase 1 types
+  data/
+    twists.ts               Vegan and Cut-throat (D-17)
+    tree.ts                 the four permanent-tree entries (PT_* values)
+    targets/phase2.ts       Phase 2 targets and stages (D-14)
+  minigames/condiment-timing/
+  sim/phases.ts             phase -> { targets, stop rule } (D-14)
+  sim/fork.ts               the twist branches from an Ascend snapshot (H-5)
+  core/state/start-state.testing.ts, sim/mini-config-phase2.testing.ts   test-only builders (H-7)
+```
+
+`core/prestige` holds the rules that move the player between places and dimensions. `moveon.ts` stays in `core/state` until Story 11.1 needs to change it; that story moves it to `core/prestige/location.ts` only if it would otherwise push `apply.ts` or `moveon.ts` past the size watch (D-22). The import rules of 5.1 are unchanged: `data/twists.ts` and `data/tree.ts` import `core/config` types only, and `sim/` reaches the payback rule through `core`.
+
+### 20.3 Reset classification (D-13, B-4, AR25)
+
+```ts
+// core/state/classes.ts
+export type KeyClass = 'dimensionScoped' | 'kept' | 'derived' | 'transient'
+export const STATE_KEY_CLASSES = { cash: 'dimensionScoped', /* ... every key ... */ } as const satisfies {
+  readonly [K in keyof GameState]-?: KeyClass
+}
+```
+
+- **`dimensionScoped`:** the Ascend sets it to the value `initialState(config, state.seed)` gives. That reset is one loop over the table, so a key added later is reset by being classed, not by an edit to the Ascend.
+- **`kept`:** the Ascend carries it unchanged. Lifetime counters are `kept`, and a property test checks that none falls across two Ascends from random valid states (R-22).
+- **`derived`:** the Ascend writes it from the old state by a rule of its own (20.4). The rule for each such key is in `ascend.ts`, and a test asserts it per key.
+- **`transient`:** not saved. The Ascend applies Move on's clears to it (20.4).
+
+The classes, as the Phase 2 stories will leave them (a story that adds a field classes it in the same PR):
+
+| Class | Keys |
+|---|---|
+| `dimensionScoped` | `cash`, `shares`, `owned`, `grillMaster`, `locationClicks`, `region`, `location`, `win`, `endOfSlice`, `conquered`, `dividendLevels`, `franchiseLevels`, `dimensionScope` (Night Shift, with its own `DIMENSION_SCOPE_KEYS` check kept), `sharesEarnedThisDimension` (12.1), `highestIncomeThisDimension` (12.3) |
+| `kept` | `seed`, `time`, `pending`, `rng`, `sharesEarned`, `clicks`, `eventsCountered`, `customersServed`, `cashEarned`, `highestIncome`, `achievements`, `familyCounts`, `minigameReadyAt`, `beforeYouGo`, `debugUsed`, `locationsConquered` (12.2), `permanentLevels` (14.1), `autoBuyOn` (14.3), `spiesServed` (15.5) |
+| `derived` | `dimension` (`number + 1`, `currency + payout`, the chosen `twist`), `arrivedAt` (set to `time`), `boundaries` (as Move on leaves them, with `autoBuy` rescheduled) |
+| `transient` | `revision` (bumped), `clickTokens` and `clickTokenAt` (emptied, as Move on), `activeEvent`, `customer`, `customerBoost` (cleared, as Move on), `welcomeBack` (cleared, FR58), `offlineSession` (the Ascend is refused while one is open), `attention` (unchanged), `outbox` (the `ascend` event appended) |
+
+Checks, both in `src/core/state/classes.test.ts` and both run by `make unit`:
+1. The table's keys equal `Object.keys(initialState(config, 1))`. This catches a key that `initialState` gains but `GameState` does not, which `tsc` cannot see.
+2. The keys `serializeState` returns equal the keys not classed `transient`. This catches a saved field that is not classed and a transient one that is saved.
+
+`DIMENSION_SCOPE_KEYS` stays as the nested check of `dimensionScope`'s members. Fields are not moved under `dimensionScope`: a move would rename saved fields in every story for no gain, since the table already gives the one registry AR25 asks for. Its "wipes beside the registry" are the `dimensionScoped` rows above, in the table and not in code beside it (B-4). The `deferred-work.md` entries owned by Story 12.2 are answered here: Franchise levels are wiped with Shares, `familyCounts` is kept, and `locationsConquered` is a new monotonic counter, because the `conquered.length` it is read from today falls at an Ascend. The investor's Shares (FR74) add to `shares` and `sharesEarned` and never to `sharesEarnedThisDimension`. The reader's rule that Shares held plus Shares spent never exceed `sharesEarned` is unchanged.
+
+### 20.4 The Ascend (D-15)
+
+`{ type: 'ascend', twist: string }`, handled in `core/prestige/ascend.ts`. `twist` is optional until Story 13.1 makes it required.
+
+1. **Autosave (AR21).** The runtime's `beforeAction` checkpoint fires on the state settled to now. The autosave dry-runs `core.apply` and, when the Ascend would act, makes the forced rotation of 9.2 (`saveNow('ascend')`), so backup 1 is the dimension being left. The set of actions that force a rotation becomes a list, `moveOn` and `ascend`, in `runtime/autosave.ts`. The `ascend` outbox event, delivered after the action, triggers an ordinary save of the new dimension, as `beforeMoveOn` does for Move on.
+2. **Preconditions (ASVS 2.3.1, Open Item 29).** It is refused with the same state object, and nothing paid or reset, in three cases. Before the Ascend unlock it is `notWon`: `endOfSlice` is false, meaning the final location of `dimensionUnlockRegion` is not won. While a reward-route session (`offlineSession`, or a customer's game) is open it is `inSession`. From Story 13.1, a twist id not in `data/twists.ts`, or a missing one, is `unknown`. The UI never offers a refused Ascend. The refusals are what a hand-built action or a debug hook meets.
+3. **Payout** from the old state: `floor(DIM_SCALE * (sharesEarnedThisDimension / DIM_REFERENCE)^DIM_EXPONENT)` in `Big`. The same function in `core/prestige/dimension.ts` serves the live payout in `derive` (`Derived.dimension.payout`), so the button and the action agree.
+4. **Clears** of Move on: the event and its boundaries, the customer and its boundaries, the timed boost, the click bucket. Then `welcomeBack` is cleared. The mini-game cooldown and a waiting before-you-go boost are kept, both being `kept` keys.
+5. **Reset:** every `dimensionScoped` key from `initialState` (20.3).
+6. **Write** the `derived` keys: `dimension = { number: n + 1, twist, currency: currency + payout }`, `arrivedAt = time`, and the boundaries with `autoBuy` rescheduled.
+7. Bump `revision`, append the `ascend` outbox event (payload: the new number, the twist, the payout), and run the achievement pass (Sell Up and Ship Out, the dimensions family).
+
+The shell ends an open Arcade game before it dispatches the Ascend. The Arcade has no core state (20.9). Rival curves are not scaled by dimension (D41). The `twist` multipliers come into force at step 6, because `derive` reads `state.dimension.twist`.
+
+Tests the stories cite: `src/core/prestige/ascend.test.ts` has one table case per FR58 item, the three refusals, and payout equals live payout; `src/core/prestige/ascend.property.test.ts` checks two Ascends from random valid states: `dimensionScoped` keys equal `initialState`'s, `kept` keys are unchanged, and counters never fall; `src/app/autosave.test.ts` checks the forced rotation before an Ascend that acts and none before a refused one.
+
+### 20.5 Dimension state, unlock and tier-up (D-16, FR53, FR56, FR60)
+
+- **`dimensionUnlockRegion`** is a 1-based region number in config (3 in the Phase 2 build), validated against the region count. `endOfSlice` keeps its saved name and now means "the final location of `dimensionUnlockRegion` is won", which is the Ascend unlock. The win check sets it only there. **[DEFAULT]** The name is kept because a rename costs a save change for no behaviour.
+- **Tier-up (Story 11.1).** Move on from a region's last location, below `dimensionUnlockRegion`, moves to the next region's first location. `noNext` stays only at the final location of `dimensionUnlockRegion`. Move on replaces a conquered record already present for the same region and location, instead of appending one. That re-scores a Phase 1 save's 1.4 record made at the win (FR53), and it serves every region's last location, whose record the win check still makes at the win (Story 4.4).
+- **Region gate for items.** `buyable` already allows the items of regions `0..state.region`. Region names are config, so a rename is not a save change.
+- **Payout and the tab.** `Derived.dimension` carries `number`, `twist`, `currency`, `payout` and `unlocked`. The Dimension tab appears when `endOfSlice` is first true or `dimension.number > 1`, and stays (FR60).
+- **Import preview (AR22).** `prepareImport` reads `dimension.number` from the decoded payload. The "Dimension 1" constant in `app/transfer.ts` goes with Story 12.1.
+- **Peak income for dividends (FR62, Story 12.3).** `highestIncomeThisDimension` is raised where `highestIncome` is raised, and the dividend price reads it instead of `highestIncome`. The lifetime `highestIncome` keeps its achievement family. The owner-decision entry on Night Shift's price stays the owner's.
+
+### 20.6 Twists and the permanent tree (D-17, D-18)
+
+- **`data/twists.ts`** lists `{ id, name, premise, multipliers }`, where `multipliers` is a closed set of keys, each naming the number it multiplies: `itemCost` (Grill Master included, dividends and Night Shift excluded), `customerFrequency` (divides `CUSTOMER_INTERVAL`, not `RIVAL_SPY_CHANCE`), `rivalGrowth` and `sharesRate`. The schema refuses an unknown key, so a twist cannot add a mechanic (AR18). `derive` reads the multipliers for costs, the customer interval and the Shares rate, and `core/rival` reads `rivalGrowth`. The offline settle reads them through `derive` too. Dimension 1's `twist` is `null`. The save reader refuses a twist in dimension 1 and an id the config does not list (Story 13.1).
+- **Permanent tree.** `data/tree.ts` lists the four entries with `PT_MAX_LEVEL`, `PT_PRICE_BASE` and `PT_PRICE_GROWTH`. `permanentLevels` (by id, `kept`) is bought with `{ type: 'buyPermanent', id }`, which refuses `unknown`, `maxed` and `insufficient` with the same state object. Brand Recognition multiplies global income in `derive`. Sleeping Partner and Long Weekend add to `Derived.offlineRate` and `offlineCapSeconds`. From Story 14.3, buying the Auto-buy level sets `autoBuyOn` to true (FR66).
+- **One clamp (FR65).** `Derived.offlineRate = min(OFFLINE_RATE_MAX, base + Sleeping Partner + Night Shift + boost + Deckchair signature + twist)`. `Derived.offlineRateUnclamped` lets the tab say when a level adds nothing. The settle reads only the clamped value. The clamp and the removal of Story 6.5's schema rule (the sum kept at 1 or less) land in Story 11.3, because the Deckchair signature alone breaks that rule; Story 14.1 adds the two tree terms under the same clamp. The schema keeps a bound on each term and on `OFFLINE_RATE_MAX`, all read from config, never constants in the reader (test design, NFR testability). The offline benchmark of Story 6.1 is re-run at the largest cap the tree allows (about 32.2 h) and stays under 1 s.
+
+### 20.7 Saves: the bump per story (D-20, AR20)
+
+Each story below states its bump in its spec, ships the migration step (defaults set in the step) and the new fixture from `npm run fixture:save`, and leaves every earlier fixture as it is (9.3). The version numbers assume the stories merge in this order. A story that merges earlier takes the next free number.
+
+| Story | Version | Payload change | Migration default |
+|---|---|---|---|
+| 11.1 | v5 | `endOfSlice` now means the final win of `dimensionUnlockRegion` | A v4 `endOfSlice` can only be at 1.4: clear it and keep `win` and the 1.4 record, so Move on is offered and re-scores it (FR53) |
+| 12.1 | v6 | adds `dimension { number, twist, currency }` and `sharesEarnedThisDimension` | `{ 1, null, 0 }`; `sharesEarnedThisDimension = sharesEarned` (rebuilt, not 0), exact because before the investor every Share came from a conquered location's rate (`step` and the offline settle are its only writers) |
+| 12.2 | v7 | adds `locationsConquered` | `conquered.length` |
+| 12.3 | v8 | adds `highestIncomeThisDimension` | `highestIncome` |
+| 14.1 | v9 | adds `permanentLevels` | all 0 |
+| 14.3 | v10 | adds `autoBuyOn`; `autoBuy` becomes a saved boundary kind | `false`; no boundary |
+| 15.5 | v11 | adds `spiesServed` | 0 |
+
+Story 13.1 changes no payload field, because 12.1's `twist` is already `string | null` checked against the config's ids. Stories 15.1 to 15.4 add no saved field. A story that finds it must change the payload after all records the bump in its Spec Change Log first (`AGENTS.md`).
+
+**Save reader checks for boundaries (Story 14.3, deferred-work).** Once `autoBuy` is saved, the reader refuses a saved boundary whose `at` is earlier than the saved `time`, more than `MAX_BOUNDARIES_PER_STEP` boundaries due at the loaded time, and a second boundary of a kind that is scheduled once. Each check gets a test in `src/core/save/`.
+
+### 20.8 Auto-buy (D-19, AR19, FR66)
+
+- **Rule.** `core/economy/payback.ts` exports the payback choice for items, Grill Master and dividend upgrades, `cost / Δincome` with `MILESTONE_LOOKAHEAD`, taken from `sim/policy.ts`. The function takes the click rate as an argument. `sim/policy.ts` imports it with the profile's rate and keeps its own terms for Franchise, Night Shift and the tree. So the bot and Auto-buy choose alike, as D43 asks. **[DEFAULT]** The game passes `min(CLICK_CAP, locationClicks / (time - arrivedAt))`, the click rate measured at the current location and 0 at arrival: an idle player's Auto-buy skips Grill Master, as the `idle` bot does. Story 14.3 confirms or replaces this in its spec.
+- **Schedule.** The `autoBuy` boundary is set at `(cost - cash) / income` for the chosen purchase whenever income or Cash changes other than by integration: after an action, a boundary handler and an offline settle. It is never re-derived inside a segment, so a 100 ms step and a one-hour step buy the same things at the same times; the step-size invariance test gains an Auto-buy case. When it fires, the handler chooses again at that instant, buys one level if it can afford it, runs the win check, and reschedules. It counts against `MAX_BOUNDARIES_PER_STEP` like any boundary.
+- **Saved, not rebuilt (Story 14.3's open choice).** **[DEFAULT]** The boundary is saved (AR19) and a load keeps it, so a saved and loaded game buys at the same instants as one left running, and the save round-trip property stays exact. Rebuilding it on load would recompute the time from a later Cash reading and could move a purchase by a rounding step. The re-check at the fire instant makes a hand-edited `at` harmless: too early re-chooses and reschedules, and too late only delays Auto-buy until the next action. The reader checks of 20.7 refuse the rest.
+- **Never offline (A-1).** `settleOffline` fires no boundary, so Auto-buy buys nothing away. The boundary it leaves is rescheduled on the next step, because the settle changed Cash. Hidden tabs still run (A-2), so Auto-buy buys in a background tab.
+- **Switch.** `{ type: 'setAutoBuy', on }` is refused as `locked` before the level is bought. The switch is `kept` by the Ascend and saved (v10).
+
+### 20.9 Mini-games, the Arcade, investor and spy (D-21, AR23)
+
+- **Condiment Timing** is `minigames/condiment-timing/` on the `MiniGame` interface, with the `CT_*` config and `unlock: { kind: 'start' }`. A key repeat never stops the marker. The host normalises input and enforces `maxDurationMs` as for Sausage Catch. Its non-visual play (announcements of each attempt's result) and its 1.1.1 and 2.1.3 positions are recorded in 16 and the story.
+- **Reward routes (FR71)** list `registry.unlocked(state)` and pass the chosen `gameId` to the existing `start*Game` actions. Payment depends only on the band, so the core does not change.
+- **Arcade.** A host session created with `rewards: 'none'` offers no claim. No core action, state or counter knows about it, so it cannot pay, start the cooldown or count. Starting a reward session or an Ascend ends it in the shell (FR57, FR72). Order Memory has a config text entry and no registry entry, so the registry cannot start it (Phase 3).
+- **Perfect Condiment** is unlocked by the claim action of a reward session whose game is Condiment Timing and whose band is the top one. The Arcade never reaches a claim.
+- **Investor** is a customer type in `core/customers/investor.ts`. It joins the interval draw only while `Derived.sharesPerSecond > 0`. Its bigger reward adds to `shares` and `sharesEarned`, never to `sharesEarnedThisDimension`. A draw with no eligible type (all weights 0, or only the investor while the Shares rate is 0) spawns nothing and reschedules, and never throws.
+- **Spy** is drawn at `eventStart` when no customer is present, from the `customers` stream with `RIVAL_SPY_CHANCE`. **[DEFAULT]** The draw is made at every `eventStart` while `attention` is true, customer present or not, and a present customer only discards it, so the stream's sequence does not depend on who was at the counter. A regular customer who falls due during its stay waits. Serving it raises `customersServed`, as any type does (FR76), and `spiesServed` (v11).
+- **Test overrides (TC-7).** `RIVAL_SPY_CHANCE` accepts 0 to 1 inclusive. Customer weights accept 0 as long as one is above 0, so a test can force a spy, or the investor alone, through `--set` or a test config, never by hunting for a seed.
+
+### 20.10 Harness (D-14, B-5, AR24, H-5 to H-8, TC-6)
+
+- **Phases (B-5).** `sim/phases.ts`: `{ 1: { targets: phase1, stop: 'region1Complete' }, 2: { targets: phase2, stop: 'ascendUnlock' } }`. Both run the config `data/` ships. `--phase 1` stops when region 1's final location is won, and the bot does not take the tier-up there. The run then lasts to `max(that win, INCOME_CURVE_HORIZON_S)`, as Story 4.4's run does at `endOfSlice` today. `--phase 2` stops at the Ascend unlock, or, for a profile whose policy Ascends, at the final win of dimension 2's region 1. `--set` and `--config` overrides still apply on top. A phase never selects a cut-down config. The CLI line in 13.1 is corrected to match. Test: `src/sim/phases.test.ts` checks that both phases load the identical config hash and differ only in the stop rule.
+- **Per-phase exit flags (H-6).** Each `data/targets/phaseN.ts` stage carries `requiredAtPhaseExit` and `failsIfAbsent`. `--phase-exit` reads the selected phase's flags. The report's `stageStatus[].requiredAtPhase1Exit` becomes `requiredAtPhaseExit`, which bumps `reportVersion` to 11 and refreshes `tests/fixtures/reports/phase1.json` (AR24). Every region 2 and 3 stage has `failsIfAbsent` from Story 11.2 (R-29).
+- **Twist branches (H-5).** At the Ascend, `sim/fork.ts` snapshots the state (plain data with the RNG words, AR5 and AR7), the driver's cursor (session index, next absence) and the recorder's stages. It runs one branch per configured twist from that snapshot. Each branch is a report with `meta.twist` and shares its dimension 1 stages, so dimension 1 runs once and the twist comparison cannot drift.
+- **Start states and the mini-config (H-7).** `core/state/start-state.testing.ts` builds a state at a given region, location, dimension, twist and tree levels from synthetic values. Its own test round-trips every built state through `core.save.encode` and `decode`, so a built state is always one a save could hold. `sim/mini-config-phase2.testing.ts` is three short regions, the Ascend and dimension 2's region 1. It runs in `make unit` in seconds, and must fail for a deliberately broken policy.
+- **Report (TC-6, FR77).** The Phase 2 additions ride on the version 11 bump. Stages carry `sessionIndex` (the absence cycle a stage fell in, `null` without absences) beside the wall and game clocks. A `dimension` stage records the Ascend unlock. `meta.twist` is set on twist branches. `stats.permanent` and `stats.autoBuy` count tree levels and Auto-buy purchases.
+- **Where runs live (AR24).** The per-PR profiles go in `scripts/ci-sim-args.mjs`, which gains a `--phase 2` entry beside `--phase 1`. `mixed` M5 and the first-dimension target go in `scripts/nightly-sim.mjs` and the exit run. Both scripts are agent-editable. **H-8:** Stories 11.2 and 13.3 record `make integration`'s time before and after in their PRs. If the twist branches make it too long for the owner, they move to the nightly run, with the owner's agreement.
+
+### 20.11 Release, version and diagnostics (P2-E6)
+
+- The game version shown in Settings and in Copy diagnostics is the `gameVersion` `app/boot.ts` already takes. Diagnostics adds `dimension.number` and the region reached (FR80).
+- New debug hooks (for example a dimension or currency setter) go in `runtime/debug-hooks.ts` behind the existing `__SC_DEBUG_HOOKS__` marker, so `check-release-bundle.mjs` and `scripts/smoke.mjs` catch them in a release build with no new marker. A story that adds a debug module outside that file adds its marker to `MARKERS` in the same PR.
+- Saves across builds (FR81, Story 16.2): every released fixture loads in the new build (9.3), and a save with a newer `schemaVersion` is refused by name. Neither is new design; the story adds the cases for v5 onward.
+
+### 20.12 Size watch (D-22, AR26)
+
+- **`apply.ts`** (501 lines) becomes a dispatcher. Each Phase 2 action has its handler module: `core/prestige/ascend.ts`, `core/prestige/tree.ts`, `core/economy/auto-buy.ts`. The first story that would take `apply.ts` past 600 lines moves the existing handlers out too (buy, dividend, Franchise, Night Shift, the claim actions). That move is a refactor with no behaviour change. It lands as its own commit, which the story's tests cover unchanged.
+- **`main.ts`** (515 lines, covered only end to end): Phase 2 wiring (the Dimension tab, the twist dialog, the Arcade host, the extra dialogs' focus rows) goes into `app/wire-*.ts` modules with unit tests, and `main.ts` only calls them.
+- **The duplicated claim state machine** (customer and offline claims) is merged only by a story that would otherwise copy it a third time. The Arcade does not, because it has no claim.
+- **Perf stalls.** **[DEFAULT]** A Phase 2 story whose change runs on every step (Auto-buy, twists in `derive`) runs `npm run perf` before and after and records both results in its PR.
+
+Each story that touches one of these reads `epic-10-retro-item-98` first and records what it did in its spec (Open Item 25).
+
+### 20.13 Security and accessibility additions
+
+- **ASVS 5.0.0.** V2 gains 2.3.1 (business-logic flows run in order: the Ascend's preconditions, a twist only at an Ascend, the tree only with Dimension currency) and 2.3.2 (limits: `PT_MAX_LEVEL`, one Auto-buy level, one twist per dimension). Each is enforced in core and refused with the same state object. Save import validates every new field (dimension number a whole number of at least 1, a known twist or `null`, and `null` in dimension 1, tree levels within `PT_MAX_LEVEL` from config, Dimension currency finite and not negative, `autoBuyOn` boolean, `autoBuyOn` only with the Auto-buy level bought), and a failed field refuses the whole import (V5). Requirement text is fetched from `OWASP/ASVS` `5.0/en` when a story cites it (15).
+- **WCAG 2.2 AA.** Each new dialog (tier-up, dimension complete, Ascend confirmation, twist choice) gets a row in the focus table of `ui/focus.ts` and a case in `tests/e2e/accessibility.spec.ts`. The digit keys reach nine rows in region 3 (Story 11.4). Condiment Timing announces each attempt's result through `MiniGame.cues` and is recorded, as Sausage Catch is, as a 1.1.1 exception (optional, the free reward always offered). Its timed keystroke is noted against 2.1.3, which is Level AAA and outside the AA target; one key stops the marker, so 2.1.1 holds. The Arcade and the Dimension tab are ordinary tabs and need no new pattern.
+
+### 20.14 Epic mapping (Phase 2)
+
+| Epic | Module(s) | Decisions |
+|---|---|---|
+| Epic 11 (P2-E1) Regions 2 and 3 | `data/regions.ts`, `core/prestige/region.ts`, `sim/phases.ts`, `data/targets/phase2.ts` | D-14, D-20 (v5), 20.5 |
+| Epic 12 (P2-E2) Dimension prestige | `core/prestige/{ascend,dimension}.ts`, `core/state/classes.ts`, `app/transfer.ts`, `runtime/autosave.ts` | D-13, D-15, D-16, D-20 (v6 to v8) |
+| Epic 13 (P2-E4) Twists | `data/twists.ts`, `core/prestige/twists.ts`, `sim/fork.ts` | D-17, H-5 |
+| Epic 14 (P2-E3) Permanent tree and Auto-buy | `data/tree.ts`, `core/prestige/tree.ts`, `core/economy/{payback,auto-buy}.ts`, `core/save` | D-18, D-19, D-20 (v9, v10) |
+| Epic 15 (P2-E5) Condiment Timing, Arcade, investor, spy | `minigames/condiment-timing/`, `ui/` Arcade, `core/customers/{investor,spy}.ts` | D-21, D-20 (v11) |
+| Epic 16 (P2-E6) Hosted build and playtest | `app/diagnostics.ts`, `scripts/`, release checks | 20.11, 18 |
+
+### 20.15 Choices taken by default, and what stays open
+
+For the owner to confirm (each was the recommended option):
+1. D-13's single table in `core/state/classes.ts`, with fields left at the top level rather than moved under `dimensionScope`.
+2. `endOfSlice` keeps its saved name with its new meaning, and v5 clears a v4 flag (20.5, 20.7).
+3. Move on replaces a record for the same place instead of appending (FR53).
+4. One schema version per payload-changing story, v5 to v11 (20.7).
+5. The Auto-buy boundary is saved and kept on load, as AR19 says, rather than rebuilt (the choice Story 14.3 leaves open), and rescheduled after every action, handler and settle. The game's Auto-buy values Grill Master at the click rate measured at the current location (20.8).
+6. The Ascend's refusal results reuse `notWon`, `inSession` and `unknown`.
+7. The harness reports a twist branch as its own run with `meta.twist`. `reportVersion` 11 carries the H-6 rename and the Phase 2 fields together.
+8. A shell-side Arcade with no core state.
+9. The spy draw at every `eventStart` while the game has attention, whether or not a customer is present (20.9).
+10. A `npm run perf` reading before and after a story that adds per-step work (20.12).
+
+Still open, and not this document's to decide: WebKit in CI (TC-8, Open Item 23, an owner workflow change, 18), the Night Shift price (owner-decision entry in `deferred-work.md`), and the PRD open questions the epics list.
+
+### 20.16 Validation
+
+| Requirement | Covered by |
+|---|---|
+| FR49 to FR55 (regions 2 and 3, items 5 to 8, signatures, tier-up, FR53, achievements, next milestone) | 20.5, 20.6 (Deckchair inside the clamp), 20.7 (v5), 20.10; FR54 and FR55 are config and UI on existing modules |
+| FR56 to FR63 (Ascend, payout, reset, counters, peak income, family) | 20.3, 20.4, 20.5, 20.7 (v6 to v8) |
+| FR64 to FR67 (tree, clamp, Auto-buy, milestones) | 20.6, 20.8, 20.7 (v9, v10) |
+| FR68, FR69 (twists) | 20.6, 20.4 step 6 |
+| FR70 to FR76 (Condiment Timing, routes, Arcade, investor, spy) | 20.9, 20.7 (v11) |
+| FR77 to FR79 (harness) | 20.10 |
+| FR80 to FR83 (release, saves across builds, feedback, names) | 20.11; FR82 and FR83 need no architecture |
+| AR18 | 20.2, 20.6 |
+| AR19 | 20.8, 20.7 (reader checks) |
+| AR20 | 20.7 |
+| AR21 | 20.4 step 1 |
+| AR22 | 20.5 |
+| AR23 | 20.9 |
+| AR24 | 20.10 |
+| AR25, B-4 | 20.3 |
+| AR26 | 20.12 |
+| B-5 | 20.10 (phases) |
+| H-5 to H-8, TC-6, TC-7 | 20.10, 20.9 |
+
+Every Phase 2 FR has an owning section, and every decision has an epic in 20.14. The only conflicts found with sections 1 to 19 were the stale lines this update corrects in place: the `--phase 1` description in 13.1, the planned payload grouping in 9.1, the "Dimension 1" note in 9.4 and the P2-E3 row in 17.
 
 ---
 
-_Generated through the GDS Game Architecture workflow, compressed to a single pass at the owner's request (decisions listed in the brief, fixed constraints from seed §10). Date: 2026-12-11._
+_Generated through the GDS Game Architecture workflow, compressed to a single pass at the owner's request (decisions listed in the brief, fixed constraints from seed §10). Date: 2026-12-11. Section 20 (Phase 2) added through the same workflow as an update on 2026-12-31, with every recommended option taken at the owner's request._

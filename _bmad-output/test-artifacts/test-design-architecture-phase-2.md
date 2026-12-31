@@ -27,7 +27,7 @@ inputDocuments:
 **Status:** Owner review pending. Every choice was defaulted to the recommendation (owner, 2026-12-26); they are listed under "Defaulted choices" for the owner to confirm.
 **Project:** SausageClickerIdle
 **PRD reference:** `prd.md` (M5 to M8, C1, C2, open questions 3, 5 and 6)
-**ADR reference:** `game-architecture.md`, which has no Phase 2 sections yet (`epics.md` Open Item 19). AR18 to AR26 in `epics.md` stand in for them.
+**ADR reference:** `game-architecture.md`, which had no Phase 2 sections when this design was written (`epics.md` Open Item 19). AR18 to AR26 in `epics.md` stood in for them. Section 20 of the architecture now records Phase 2 (2026-12-31).
 **Companions:** `test-design-qa-phase-2.md` (balance targets, coverage plan, execution) and `test-design/SausageClickerIdle-phase-2-handoff.md` (story mapping). Phase 1's `test-design-architecture.md` and `test-design-qa.md` stay in force for Phase 1.
 
 ---
@@ -97,7 +97,7 @@ inputDocuments:
 - **M5 is quantised (TC-6).** `mixed` plays 20 minutes and is away 8 hours, and nothing is won offline (A-1). The unlock therefore lands in a session, and the wall clock moves in 30,000 s steps. Sessions 4 to 6 (90,000 to 151,200 s) pass nominally. Session 7 (180,000 s) passes only on the tolerance (effective bound 190,080 s). Session 3 is too early. Seeds 1 to 5 behave almost as one sample. The report gives the session index and both clocks.
 - **Investor and spy in tests (TC-7).** Tests force them through config overrides (`--set`, test config: `RIVAL_SPY_CHANCE` 1, `CUSTOMER_WEIGHT_INVESTOR` alone), never by hunting for a seed.
 - **WebKit (TC-8).** NFR26 needs the owner's workflow change (Open Item 23). Until then iPhone SE (3rd generation) emulation is Chromium device emulation.
-- **Open Item 19.** `epics.md` recommends a `gds-game-architecture` update before sprint planning. B-4 and B-5 belong in that update; this design does not wait for it otherwise.
+- **Open Item 19.** `epics.md` recommends a `gds-game-architecture` update before sprint planning. B-4 and B-5 belong in that update; this design does not wait for it otherwise. Done 2026-12-31: architecture 20.3 records B-4 and 20.10 records B-5, H-5 to H-8 and TC-6.
 - Twists are multipliers through `derive` (AR18), the Arcade uses the mini-game host with `rewards: 'none'` (AR23), and the existing bundle sentinel check covers the hosted build (NFR21). No new decisions are needed there.
 
 ---
@@ -284,7 +284,7 @@ Owner: Dev. Timeline: 11.2 onwards. Verification: P0-56, P0-57.
 | Dependency | Needed by |
 |---|---|
 | PR #138 (Phase 2 epics) merged | Sprint planning |
-| Open Item 19: architecture update, with B-4 and B-5 recorded | Recommended before sprint planning; at the latest Story 11.1 |
+| Open Item 19: architecture update, with B-4 and B-5 recorded (done 2026-12-31, architecture section 20) | Recommended before sprint planning; at the latest Story 11.1 |
 | Open Item 18: epic order confirmed (twists before the tree) | Sprint planning |
 | Open Item 23: owner's WebKit workflow change, or Story 16.3 dropped | Story 16.3 |
 
