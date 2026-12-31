@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 12-30-2026 01:52
+last_updated: 12-31-2026 16:00
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -124,6 +124,54 @@ development_status:
   10-9-phase-1-exit-verification: done
   epic-10-retrospective: done
   post-phase-1-share-bar-win-marker: backlog
+
+  epic-11: backlog
+  11-1-tier-up-into-regions-2-and-3: backlog
+  11-2-phase-2-harness-run-and-the-regions-2-and-3-targets: backlog
+  11-3-item-5-to-8-signature-effects-and-the-offline-rate-clamp: backlog
+  11-4-tier-up-dialog-and-the-nine-row-item-list: backlog
+  11-5-next-milestone-in-the-item-list: backlog
+  11-6-region-achievements: backlog
+  epic-11-retrospective: optional
+
+  epic-12: backlog
+  12-1-dimension-state-and-the-live-payout: backlog
+  12-2-ascend-resets-the-dimension-and-keeps-the-rest: backlog
+  12-3-dividend-price-on-the-dimension-s-peak-income: backlog
+  12-4-ascend-in-the-harness-and-the-first-dimension-target: backlog
+  12-5-dimension-complete-dialog-dimension-tab-and-ascend-confirmat: backlog
+  12-6-sell-up-and-ship-out-and-the-dimensions-completed-family: backlog
+  epic-12-retrospective: optional
+
+  epic-13: backlog
+  13-1-vegan-and-cut-throat-twists: backlog
+  13-2-twist-choice-dialog: backlog
+  13-3-twists-in-the-harness: backlog
+  epic-13-retrospective: optional
+
+  epic-14: backlog
+  14-1-permanent-tree-brand-recognition-sleeping-partner-and-long-w: backlog
+  14-2-dimension-tab-the-tree-the-effective-offline-rate-and-dimens: backlog
+  14-3-auto-buy: backlog
+  14-4-tree-policy-in-the-harness-and-the-dimension-2-target: backlog
+  epic-14-retrospective: optional
+
+  epic-15: backlog
+  15-1-condiment-timing: backlog
+  15-2-choose-the-mini-game-on-every-reward-route: backlog
+  15-3-arcade-tab-and-perfect-condiment: backlog
+  15-4-the-investor: backlog
+  15-5-the-rival-spy: backlog
+  epic-15-retrospective: optional
+
+  epic-16: backlog
+  16-1-game-version-in-settings-and-fuller-diagnostics: backlog
+  16-2-saves-across-builds: backlog
+  16-3-webkit-phone-emulation-proposed: backlog
+  16-4-name-clash-search: backlog
+  16-5-hosted-phase-2-build-and-the-playtest-kit: backlog
+  16-6-phase-2-exit-run-and-report: backlog
+  epic-16-retrospective: optional
 action_items:
   - id: "epic-1-retro-item-1-confirm-or-revert-the-reworded-story-1-7"
     epic: 1

@@ -4,7 +4,7 @@ game_type: idle-incremental
 platforms: [web-desktop, web-mobile, capacitor-android-later, capacitor-ios-later]
 created: 2026-12-11
 updated: 2026-12-30
-status: draft v0.5 (Phase 2 update, finalised 2026-12-30; share-tail decision D53 added by bmad-correct-course 2026-12-30; hosting decision D54 added 2026-12-30; v0.2 finalised and assumptions approved in principle by owner, 2026-12-11)
+status: draft v0.5 (Phase 2 update, finalised 2026-12-30; synced with the PRD's answers and D55 to D58 indexed by the Phase 2 readiness check, 2026-12-31; share-tail decision D53 added by bmad-correct-course 2026-12-30; hosting decision D54 added 2026-12-30; v0.2 finalised and assumptions approved in principle by owner, 2026-12-11)
 source_of_truth: docs/design/sausage-clicker-seed.md
 phase_map: docs/design/sausage-clicker-phase-map.md
 ---
@@ -159,7 +159,7 @@ Chippy-themed events temporarily reduce your income or share. They reward active
 - Each counted click adds `clickValue * counterStrength` to the event's counter. The event ends when the counter reaches `counterFactor * incomePerSecond`, read as your income before any event's effect and live at the click, so the effort needed scales with Grill Master value and with your income.
 - Counter strength is `COUNTER_STRENGTH_BASE` times the Grill Master level-1000 factor `SIG_GM_COUNTER`, and is upgradeable in the Franchise tree (Sharper Tongs) **[D27; the base is owner-confirmed 2026-12-18, the Franchise hook is not]**. Auto-counter is a QoL unlock from an achievement (see Meta-Progression).
 
-| Event | Effect while active | Duration | `counterFactor` (retuned 2026-12-18, agent-proposed, owner to confirm; was 0.25, 0.30, 0.15) |
+| Event | Effect while active | Duration | `counterFactor` (retuned 2026-12-18, agent-proposed, confirmed as shipped at PRD open question 5, 2026-12-30; was 0.25, 0.30, 0.15) |
 |---|---|---|---|
 | Fish Friday rush | Rival income x1.5 | 30 s | 170 |
 | Free mushy peas promotion | Your income x0.7 | 40 s | 220 |
@@ -723,7 +723,7 @@ None in Phase 1. Event hooks only (click, buy, milestone, win, customer, event s
 - **Adapters:** interfaces for storage, clock, RNG, ad provider and entitlements. The web build has no ad provider and owns no entitlements.
 - **Dev tooling:** a debug panel (time skip, grant currency, set levels) excluded from release builds by a build flag; a "Copy diagnostics" button (game version plus save data).
 - **Hosting:** static build on Cloudflare Pages (owner, D54), no backend, no telemetry. **Mobile readiness:** avoid APIs that break inside a Capacitor WebView.
-- **Hosted test build (Phase 2) [ASSUMPTION D49]:** the existing release deploy, merged to `main` and approved by the owner, serves the Phase 2 config: a release build with no debug panel, and the game version shown in Settings and in Copy diagnostics. A friend's save loads in every later build through migrations, and an older build refuses a newer save rather than downgrading it (architecture 9.3). Feedback is the Copy diagnostics text plus four questions (how far you got and how long it took, the slowest stretch, what was unclear, whether you would keep playing), sent by friends through a channel the owner chooses. The game sends nothing.
+- **Hosted test build (Phase 2) [ASSUMPTION D49]:** the existing release deploy, merged to `main` and approved by the owner, serves the Phase 2 config: a release build with no debug panel, and the game version shown in Settings and in Copy diagnostics. A friend's save loads in every later build through migrations, and an older build refuses a newer save rather than downgrading it (architecture 9.3). Feedback is the Copy diagnostics text plus five questions (how far you got and how long it took, the slowest stretch, what was unclear, whether you would keep playing, and PRD M8's "Was it fun? If not, why not?", owner 2026-12-30), sent by friends through a channel the owner chooses. The game sends nothing.
 - **Testing:** Vitest for core, Playwright for end-to-end, and the balance harness as a CLI in CI.
 - **Monetisation (Phase 4):** rewarded ads only, behind one interface; real money mobile only, with the app store as the source of truth. Local saves are never the source of truth for paid unlocks. The app store holds the purchase record and handles restore, so no backend is needed. Phase 4 work: ad provider, UK GDPR consent for personalised ads, privacy policy, a check of current store billing rules, and tuning the mini-game cooldown against ad income.
 - **Engine-specific sections:** N/A (no engine).
@@ -755,7 +755,7 @@ Placeholder art and no audio in Phases 1 to 4; the fixed slots are listed under 
 
 ## Development Epics
 
-One BMAD epic set per phase. Phase 1 detail is in `_bmad-output/planning-artifacts/epics.md`, which also holds the proposed Phase 2 epic list.
+One BMAD epic set per phase. Phase 1 detail is in `_bmad-output/planning-artifacts/epics.md`, which also holds the Phase 2 epics (Epics 11 to 16, for P2-E1 to P2-E6) and their stories.
 
 | Phase | Epic set | Playtest |
 |---|---|---|
@@ -766,7 +766,7 @@ One BMAD epic set per phase. Phase 1 detail is in `_bmad-output/planning-artifac
 | 5 | Art and audio direction | None |
 | 6 | Challenge runs | None |
 
-**Before Phase 2 stories [ASSUMPTION D51; met by D53]:** the owner's share-tail decision went through `bmad-correct-course` on 2026-12-30 (D53, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-30-share-tail.md`). The last stretch before a win felt slow from about 92%, and the owner judged that pace acceptable. `WIN_THRESHOLD` and the rival constants stay as shipped, so regions 2 and 3 are tuned on them, and a post-Phase-1 fix marks the win line on the share bar. Phase 2 stories no longer wait on it. Phase 2 balance work also revisits Fish Friday's missing effect (its rival boost moves region 1 time by nothing measurable, Rival events), Night Shift reachability, the nightly band design (deferred work owned by `phase 2`) and whether Cut-throat's rival growth is felt at all, since it speeds the rival towards the same ceiling (owner's knob, D34).
+**Before Phase 2 stories [ASSUMPTION D51; met by D53]:** the owner's share-tail decision went through `bmad-correct-course` on 2026-12-30 (D53, `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-30-share-tail.md`). The last stretch before a win felt slow from about 92%, and the owner judged that pace acceptable. `WIN_THRESHOLD` and the rival constants stay as shipped, so regions 2 and 3 are tuned on them, and a post-Phase-1 fix marks the win line on the share bar. Phase 2 stories no longer wait on it. Phase 2 balance work also revisits Night Shift reachability, the nightly band design (deferred work owned by `phase 2`) and whether Cut-throat's rival growth is felt at all, since it speeds the rival towards the same ceiling (owner's knob, D34). Fish Friday's missing effect (its rival boost moves region 1 time by nothing measurable, Rival events) stays as shipped in Phase 2 and is redesigned in Phase 3's rival balance pass (PRD open question 5, 2026-12-30).
 
 *Traceability: seed header; phase map (Phase 2 in detail).*
 
@@ -794,7 +794,7 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | First dimension (Phase 2 config) | 1 to 2 days of mixed play: 86,400 to 172,800 s of wall clock from a new game to the Ascend unlock **[ASSUMPTION D50]** | Harness `mixed` profile (nightly run and Phase 2 exit); friends' playtest notes |
 | Friends reaching the Ascend unlock (the end of the first dimension) in the Phase 2 build | At least 3 of the friends the owner invites (the owner sets the invite count) **[ASSUMPTION D10]** | Owner's playtest notes and diagnostics copies |
 | Phase 1 exit | All unit and end-to-end tests pass, and the owner completes a full internal playthrough of region 1 | CI; the owner's playthrough |
-| Phase 2 exit | The harness passes the Phase 2 targets including the first dimension; the hosted build is live; the friends' playtest has run, with feedback returned as Copy diagnostics plus the four questions **[ASSUMPTION D49, D50]** | CI; the deploy run; the owner's playtest notes |
+| Phase 2 exit | The harness passes the Phase 2 targets including the first dimension; the hosted build is live; the friends' playtest has run, with feedback returned as Copy diagnostics plus the five questions (D49's four and M8's fifth) **[ASSUMPTION D49, D50]** | CI; the deploy run; the owner's playtest notes |
 
 *Traceability: seed §11. The PRD (`prd.md`) takes four of these as its headline metrics to satisfy `docs/standards/planning.md`; the rest stay here as supporting measures.*
 
@@ -867,6 +867,10 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 | D52 | Review corrections: customer-paid Shares do not count towards Dimension currency; Ascend clears an unclaimed welcome-back record and ends an open Arcade game; the dimensions-completed family thresholds; `DIM2_REGION1_RATIO` measured per twist at Ascend delay 0 **[ASSUMPTION, as D38]** | Shares; Customers; Prestige and Reset Mechanics; Meta-Progression; Balance harness; Economy and Resources |
 | D53 | Share tail: `WIN_THRESHOLD` 0.95 and the rival constants unchanged (the pace from about 92% to the win is accepted); the share bar marks the win line and names the target until the win, in a post-Phase-1 fix (owner, 2026-12-30) | Win/Loss Conditions; Art Style; Development Epics; Open items |
 | D54 | Hosting is Cloudflare Pages, set up straight away for the Phase 1 build (owner, 2026-12-30) | Technical Specifications |
+| D55 | Friends play at the custom domain; each deploy checks both addresses and deletes every other deployment (owner, 2026-12-30) | Technical Specifications; `docs/deploy.md` |
+| D56 | How D55 works: previews are deleted too, a failed delete fails the run, Bot Fight Mode is off for the zone, and rollback re-runs a good deploy or reverts `main` **[ASSUMPTION, accepted by standing instruction]** | Technical Specifications; `docs/deploy.md` |
+| D57 | Wrangler's patch and minor updates merge themselves on green CI; the `deploy-test-build` and `deploy-test` jobs deploy each pull request that touches a deploy path to a throwaway Pages project in a test account (owner, 2026-12-30; details by standing instruction) | Technical Specifications; `docs/deploy.md` |
+| D58 | A dividend upgrade is priced on `max(currentIncomePerSecond, highestIncomePerSecond)`; Night Shift stays on current income; Phase 2 needs a peak per dimension (issue #133; PR #135 merged) **[ASSUMPTION, accepted by standing instruction]** | Dividends; Prestige and Reset Mechanics |
 
 ### Dependencies
 
@@ -878,8 +882,8 @@ Phase 1 and 2 metrics are measured by the balance harness and by playtest. No te
 
 1. The `[ASSUMPTION]`s D4 to D21 were confirmed by the owner on 2026-12-12 (decision log v0.4); D22 to D37 carry their own owner decisions; D38 to D52 are item 4. A later change request still overrides any of them.
 2. Trademark check on rival names before any release.
-3. Phase 2 epics are proposed (D13) and not named by the phase map; their content now follows the Phase 2 sections of this GDD. Stories come from `bmad-create-epics-and-stories` after the PRD's Phase 2 update.
+3. Done: the Phase 2 epics are Epics 11 to 16 in `epics.md` (P2-E1 to P2-E6, with Twists before the permanent tree, epics Open Item 18), and their stories came from `bmad-create-epics-and-stories` after the PRD's Phase 2 update (2026-12-31).
 4. D38 to D52 (Phase 2 update, 2026-12-30) were taken as the agent's recommendations under the owner's standing instruction, not reviewed one by one; any can be overridden by a change request.
 5. Done: the share-tail decision went through `bmad-correct-course` on 2026-12-30 (D51, D53). No constant changes, and the share bar marks the win line (post-Phase-1 fix).
-6. At Phase 2 balance: Fish Friday's missing effect, Night Shift reachability and the nightly band design (D51); `RIVAL_DIMENSION_STEP` is decided in Phase 3 (D41); whether Cut-throat is felt (D51); the permanent-tree prices against `DIM2_REGION1_RATIO` in P2-E3 (D50); the owner's remark that level-50 milestones felt weaker than expected (2026-12-30; `deferred-work.md` entry, owner decision, before the P2-E1 stories).
-7. Owner confirmations still open from before this update: the 2026-12-18 `counterFactor` retune (Rival events), Close forfeiting the welcome-back x2 (Story 10.5, Customers) and the post-Epic-9 balance fix numbers (D31).
+6. At Phase 2 balance: Night Shift reachability and the nightly band design (D51); whether Cut-throat is felt (D51); the permanent-tree prices against `DIM2_REGION1_RATIO` in P2-E3 (D50); the owner's remark that level-50 milestones felt weaker than expected (2026-12-30; `deferred-work.md` entry, owner decision, before the P2-E1 stories). In Phase 3's rival balance pass: Fish Friday's missing effect (PRD open question 5, 2026-12-30) and `RIVAL_DIMENSION_STEP` (D41).
+7. Done: the 2026-12-18 `counterFactor` retune (Rival events), Close forfeiting the welcome-back x2 (Story 10.5, Customers) and the post-Epic-9 balance fix numbers (D31) are confirmed as shipped (PRD open question 5, 2026-12-30).
