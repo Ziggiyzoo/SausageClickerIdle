@@ -172,10 +172,11 @@ tests/e2e/         Playwright
 
 ### 5.2 Ports added to the fixed list
 
-Seed §10 names storage, clock, RNG, ad provider and entitlements. The shell also needs three small ports, all in `core/ports`:
+Seed §10 names storage, clock, RNG, ad provider and entitlements. The shell also needs four small ports, all in `core/ports`:
 - `Lifecycle`: `onHidden`, `onVisible`, `onPageHide`. Web: Page Visibility API and `pagehide`. Capacitor: App `appStateChange`.
 - `FrameScheduler`: `request(cb)` and `cancel`. Web: `requestAnimationFrame` with a `setInterval` fallback; tests: manual stepping.
 - `Timers`: `after(ms, cb)` returns a handle; `cancel(handle)`. Web: `setTimeout`; tests: a manual timer set. The hidden-tab 1 s wake uses it, because `FrameScheduler` does not fire in a hidden tab. `Platform.timers` is required.
+- `SaveClaim`: `take()`, `held(): boolean`, `onLost(cb)` (fix one-tab-saves). Which open page of the game may write the save; 9.2 has the rule. `held` is synchronous because a `hidden` or `pagehide` save cannot wait. Web: a page id in `localStorage` under `sc:save:owner` and the `storage` event. Capacitor runs one webview, which takes the claim and always holds it. Tests: the memory fake, with `takeElsewhere()` and `takeElsewhereQuietly()`.
 
 | Port | Shape | Web build |
 |---|---|---|
@@ -184,7 +185,7 @@ Seed §10 names storage, clock, RNG, ad provider and entitlements. The shell als
 | `RngFactory` | `fromSeed(seed): Rng` | sfc32 |
 | `AdProvider` | `isAvailable()`, `showRewarded(): Promise<'rewarded'|'dismissed'|'failed'>` | **absent** |
 | `Entitlements` | `owned(sku): boolean`, `restore(): Promise<void>` | owns nothing |
-| `Lifecycle`, `FrameScheduler`, `Timers` | as above | browser |
+| `Lifecycle`, `FrameScheduler`, `Timers`, `SaveClaim` | as above | browser |
 
 **Storage trap.** The `Promise` shape is for Capacitor (`@capacitor/preferences` or SQLite replaces `localStorage`, which iOS can purge under storage pressure). The web implementation must perform the `localStorage.setItem` **synchronously** inside `write` before returning its promise, because `pagehide` handlers cannot await. The web adapter also calls `navigator.storage.persist()` once.
 
@@ -508,6 +509,7 @@ Implemented in `src/core/rival/rival.ts` (Story 4.1) as `BASE * (1 + (RIVAL_LIMI
 | `sc:save:current` | latest envelope |
 | `sc:save:backup:1` to `:3` | rolling backups, 1 newest |
 | `sc:settings` | device settings |
+| `sc:save:owner` | id of the page that may write the save keys (fix one-tab-saves) |
 
 - **Autosave** every 30 s, on hidden, on `pagehide`, and before Ascend, Move on and import. A migration's backup is written by `store.load()` (9.3).
 - **Backup rotation is time-spaced, not per-write.** Rotating on every 30 s autosave would make three backups cover 90 seconds, which restores nothing useful. Rule: before overwriting `current`, if `current.savedAt` and `backup:1`'s differ by at least `BACKUP_MIN_INTERVAL` (default 10 minutes), in either direction (so a clock set back cannot freeze the backups), or there is no `backup:1`, shift `2->3`, `1->2`, write `current -> 1`. Forced rotations also happen before an import, a Move on and an Ascend, and a migration's backup is written by `store.load()` (9.3).
@@ -525,6 +527,7 @@ Implemented in `src/core/rival/rival.ts` (Story 4.1) as `BASE * (1 + (RIVAL_LIMI
 - **Load.** Order `current`, `backup:1..3`; the first that decodes wins, and a backup shows "Restored from backup N (saved <time>)". A key that cannot be read counts as failed, not as empty. If every present key fails the app starts no runtime and writes nothing; the player chooses a new game, and Story 7.4 adds import to the screen (`LoadFailed`'s `importSlot`, owner decision OD3a). A `newer-version` save, or a key that cannot be read, stops the search (no fall back to an older backup, which the next autosave would then write over a save that may be sound). The screen shows each slot's `message` only. `bootGame` creates the runtime with the save's state and `highWater`, so the first `start()` settles the absence once (draining `pending` first, as every settle does) and moves `highWater` on; the autosave is armed before `start()` and the runtime keeps no buffer for events raised while nothing listens (OD2).
 - **Stopped runtime.** `dispatch` on a stopped runtime still settles the wall gap to now and applies, as Story 6.2's assumption 4 has it; the autosave does not save for it. `minigameReadyAt` is floored at 0 by a settle, so absences cannot push it towards -Infinity.
 - **Debug.** `debugHooks.resetHighWater()` moves `highWater` to the wall clock now and sets `debugUsed`.
+- **One page saves (fix one-tab-saves, 2026-12-31).** Every open page of the game used to autosave its own state over the same keys, so a page left in the background (a phone keeps throttled timers running, and freezes and later resumes old tabs) wrote older progress over a newer page's save. Now the page that loaded last saves the game. `bootGame` calls the `SaveClaim` port's `take()` before `store.load()`: the web adapter writes a random 128-bit page id to `sc:save:owner`. Before every write, `hidden` and `pagehide` included, the autosave asks `held()`, which reads the key synchronously; the autosave also listens on `onLost` (the web `storage` event for that key, which other open pages get) and, on `lifecycle.onVisible`, asks `held()` again, for a page that was frozen and heard nothing. A page that is no longer the owner writes nothing, stops its autosave for good, and then, in a later microtask so the runtime is not stopped inside its own callback, stops the runtime and tells the shell, which shows an undismissable alert with Reload. A reload takes the claim afresh and loads the newest save. The claim fails open: before `take()` succeeds, when storage refuses the claim or cannot read the key, or when the key is absent (site data cleared), a page saves as before. The id is not in the envelope, so `SCHEMA_VERSION` does not change and an export carries no claim. Import on the all-keys-failed screen writes through the store and does not ask. Limits (deferred-work.md): the page that loaded last wins even when the player cannot see it, so a newer window beside the old one, a page opened or restored in a background tab, or one the browser prerenders stops the page in use, which loses what it played since its last save. And pages in separate browser processes each cache `localStorage` and see the other's writes a few milliseconds late: a save the older page issues in that window can land after the newer page's read, and the newer page's next save replaces it.
 
 ### 9.3 Migration chain
 
