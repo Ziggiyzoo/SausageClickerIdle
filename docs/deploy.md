@@ -50,21 +50,25 @@ loader. The Free-plan dashboard has no separate JavaScript Detections switch.
 `public/_headers` sets the security headers on `/*` and adds
 `Cache-Control: public, max-age=0, must-revalidate, no-transform` only on the game page at `/`. Cloudflare documents
 that `no-transform` stops JavaScript Detections injection. Confirm that on the custom domain with the first approved
-deploy. The live check requires the HTML and its merged headers at `/` to match the build.
+deploy. The live check requires the HTML and its merged headers at `/` to match the build. See Cloudflare's
 [JavaScript Detections limitations](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/#if-your-origin-sends-a-no-transform-header)
 and [Origin Cache Control](https://developers.cloudflare.com/cache/concepts/cache-control/#javascript-detections).
 
-The directive also disables Polish and Cloudflare's edge compression. With `no-transform` on `/*`, Pages served
-the entry script without Content-Encoding on all 25 attempts in each deploy-test run. Assets therefore use Pages'
-normal compression policy. The live check requests both encodings and requires the content-hashed entry script
-at each address to return HTTP 200 with Brotli or gzip.
+The directive also disables Polish and Cloudflare's edge compression. Measured with the whole `Cache-Control` value
+on `/*`, Pages served the entry script without Content-Encoding on all 25 attempts in each deploy-test run. That
+measurement does not separate `no-transform` from any `Cache-Control` rule on assets. Assets therefore carry no
+`Cache-Control` rule and use Pages' normal compression policy. The live check requests both encodings and requires the
+content-hashed entry script at each address to return HTTP 200 with Brotli or gzip. It does not read the HTML's
+`Content-Encoding`: the built `dist/index.html` is 405 bytes, so the page may arrive uncompressed under `no-transform`
+without cost.
 [Origin Cache Control](https://developers.cloudflare.com/cache/concepts/cache-control/#gzip-and-other-compression),
 [Serving Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/#behavior),
 [run 53036191645](https://github.com/Ziggiyzoo/SausageClickerIdle/actions/runs/53036191645) and
 [run 53037603885](https://github.com/Ziggiyzoo/SausageClickerIdle/actions/runs/53037603885).
 
-For an unknown path, Pages falls back to `index.html` with only the `/*` headers, so the zone may inject
-JavaScript Detections there. Players enter at `/`, which is the page the live check covers.
+For an unknown path, Pages is documented to fall back to `index.html` with only the `/*` headers, so the zone may
+inject JavaScript Detections there. That is documented behaviour, not measured by deploy-test. Players enter at `/`,
+which is the page the live check covers.
 [Single-page application rendering](https://developers.cloudflare.com/pages/configuration/serving-pages/#single-page-application-spa-rendering).
 
 If injection persists, the zone owner can consider updating the Bot Management configuration. GET the current
@@ -104,7 +108,7 @@ environment. It then:
    - runs `wrangler pages deploy dist --branch main`, with wrangler's metrics off;
    - checks both addresses, the `pages.dev` one and the custom domain, up to 25 times, 5 seconds apart. Each attempt
      allows 10 seconds per address for both requests. An address passes when its HTML matches this build's
-     `index.html`, serves every header in `public/_headers`, and its content-hashed entry script returns HTTP 200
+     `index.html`, serves the merged `/*` and `/` headers of `public/_headers` at `/`, and its content-hashed entry script returns HTTP 200
      with Brotli or gzip. A failed live check preserves the earlier builds for rollback;
    - reads the project again to find the live deployment, reads the whole deployment list, and deletes every other
      deployment, production or preview. It deletes nothing unless the live deployment is named, is not the one that
@@ -360,5 +364,6 @@ build's deployment. If a newer run exists, approve that one instead.
 Edit `public/_headers`. Vite copies it into the build, Cloudflare Pages applies it, and `vite preview` serves the
 same headers, so every `npm run test:e2e` flow runs under the production CSP (the `npm run perf` session does not yet).
 `tests/e2e/csp.spec.ts` fails on a CSP violation in the flows it drives, and ESLint bans `<style>` elements and style
-attributes written as text in `src/`. The mirror in `scripts/pages-headers.mjs` reads one `/*` rule only and refuses anything else. Cloudflare
+attributes written as text in `src/`. The mirror in `scripts/pages-headers.mjs` reads the `/*` rule plus at most one `/` rule. It refuses other paths,
+splats and placeholders, and a header name set in both rules, because Cloudflare would join the values. Cloudflare
 Pages reads at most 100 rules, with lines of up to 2,000 characters.

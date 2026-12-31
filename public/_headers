@@ -1,5 +1,7 @@
-# Vite copies public/ into dist/. Cloudflare Pages reads this file, and scripts/pages-headers.mjs mirrors its two rules
-# for Vite preview and the deploy check. The browser tests run under the same security policy as the hosted build.
+# Security headers for the hosted build. Vite copies public/ into dist/, and Cloudflare Pages applies this file to every
+# response (it is not served itself). vite.config.ts sends the same /* headers, and the / rule's on the page, from
+# `vite preview`, so the browser tests run under this policy; scripts/pages-headers.mjs reads it for both, and
+# scripts/deploy-pages.mjs checks the live site.
 # Covers ASVS 5.0.0 3.4.1 (HSTS), 3.4.3 (CSP), 3.4.4 (nosniff), 3.4.5 (Referrer-Policy),
 # 3.4.6 (frame-ancestors) and 12.2.1 (TLS only).
 # The CSP has no 'unsafe-inline' or 'unsafe-eval': the production build has no inline script or style, and Preact sets
@@ -12,8 +14,8 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Strict-Transport-Security: max-age=31536000; includeSubDomains
 
-# no-transform stops the zone from injecting JavaScript Detections on the page. On /* it stopped Pages from compressing
-# the entry script (deploy-test runs 53036191645 and 53037603885). The other directives repeat Pages' default so the page
-# receives one complete policy. See Custom domain in docs/deploy.md.
+# no-transform stops the zone from injecting JavaScript Detections on the page. It sits on / alone: measured with the whole
+# value on /*, Pages served the entry script uncompressed. The other directives repeat Pages' default so the page receives
+# one complete policy. Measurements: Custom domain in docs/deploy.md.
 /
   Cache-Control: public, max-age=0, must-revalidate, no-transform
