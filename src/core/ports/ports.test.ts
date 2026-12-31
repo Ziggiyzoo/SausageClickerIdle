@@ -8,11 +8,12 @@ import type {
   Lifecycle,
   Platform,
   RngFactory,
+  SaveClaim,
   StorageAdapter,
   Timers,
 } from './index.ts'
 
-// Compile-time check: all eight ports and the bundle are nameable.
+// Compile-time check: all nine ports and the bundle are nameable.
 export type PortNames = [
   AdProvider,
   Clock,
@@ -21,6 +22,7 @@ export type PortNames = [
   Lifecycle,
   Platform,
   RngFactory,
+  SaveClaim,
   StorageAdapter,
   Timers,
 ]

@@ -14,7 +14,7 @@ const blockedStorage = (): WebStorageDeps['storage'] => {
   return { getItem: fail, setItem: fail, removeItem: fail }
 }
 
-const browserStorage = (): WebStorageDeps['storage'] => {
+export const browserStorage = (): WebStorageDeps['storage'] => {
   try {
     return globalThis.localStorage ?? blockedStorage()
   } catch {

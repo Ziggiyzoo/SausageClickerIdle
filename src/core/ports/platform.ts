@@ -4,6 +4,7 @@ import type { Entitlements } from './entitlements.ts'
 import type { FrameScheduler } from './frames.ts'
 import type { Lifecycle } from './lifecycle.ts'
 import type { RngFactory } from './rng.ts'
+import type { SaveClaim } from './save-claim.ts'
 import type { StorageAdapter } from './storage.ts'
 import type { Timers } from './timers.ts'
 
@@ -14,6 +15,7 @@ export type Platform = {
   readonly clock: Clock
   readonly rng: RngFactory
   readonly lifecycle: Lifecycle
+  readonly saveClaim: SaveClaim
   readonly frames: FrameScheduler
   readonly timers: Timers
   readonly entitlements: Entitlements
