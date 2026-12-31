@@ -150,11 +150,12 @@ describe('public/_headers in the preview server', () => {
     it('fails when vite.config.ts loads, not only when the preview starts', async () => {
       vi.resetModules()
       vi.doMock('node:fs', async (importOriginal) => {
-        const actual = await importOriginal<typeof import('node:fs')>()
-        const readFileSync = ((path: unknown, ...rest: unknown[]) =>
+        type Read = (...args: unknown[]) => unknown
+        const actual = (await importOriginal()) as { readFileSync: Read }
+        const readFileSync: Read = (path, ...rest) =>
           String(path).endsWith('public/_headers')
             ? '/*\n  A: 1\n/assets/*\n  B: 2\n'
-            : (actual.readFileSync as (...args: unknown[]) => unknown)(path, ...rest)) as typeof actual.readFileSync
+            : actual.readFileSync(path, ...rest)
         return { ...actual, default: { ...actual, readFileSync }, readFileSync }
       })
       await expect(import('../../vite.config.ts')).rejects.toThrow(/\/assets\/\*/)
