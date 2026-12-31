@@ -1,7 +1,7 @@
 ---
-status: draft (Phase 2 in progress)
+status: final
 stepsCompleted: [1, 2, 3, 4]
-phase2StepsCompleted: [1, 2, 3]
+phase2StepsCompleted: [1, 2, 3, 4]
 phase2Created: 2026-12-31
 supersedes: _bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/epics.md (retired, readiness cleanup 2026-12-12)
 inputDocuments:
@@ -471,6 +471,7 @@ Collected here so a fresh session can see them. Update the status column as item
 - Hidden joke achievements, Relaxed timing and the keep-playing option after the end-of-slice screen were added to scope by the owner.
 - Phase 2 (2026-12-31): written from the GDD v0.5, the PRD and the phase map, with the same rules as Phase 1. Under the owner's standing instruction to take the recommended option, the workflow's menus were not put to the owner: the Step 1 requirements inventory, the Step 2 epic list and each epic's stories in Step 3 were each continued with the recommended [C]. The owner reviews them in the PR.
 - Phase 2 design choices taken as recommendations, for the owner to confirm: the epic order (Open Item 18); FR53 (the Phase 1 save at the end of the slice) built in Story 11.1, because 11.1 changes what the saved end of slice means; the `OFFLINE_RATE_MAX` clamp built in Story 11.3, not Epic 14, because the Deckchair signature alone breaks Story 6.5's offline-sum rule; each epic standing alone (until Epic 12 the end of region 3 ends the slice, until Epic 13 the Ascend takes no twist, until Epic 14 Dimension currency is earned but not spent); the harness bot's mini-game defaulting to Sausage Catch (Story 15.2), so the Phase 1 goldens do not move.
+- Phase 2 final validation (2026-12-31): every FR49 to FR83 is cited by at least one story, every NFR14 to NFR26, AR18 to AR25 and UX-DR10 to UX-DR20 likewise, and AR26 applies through the Phase 2 definition of done. No story cites a later story or epic as a dependency. File churn was considered: Epics 11 to 15 each touch `core/state/apply.ts`, `core/config/schema.ts`, `data/balance.ts` and the harness policy. The split is kept, because each epic ends in its own harness run (the balance feedback loop D50 asks for) and a merged epic would put several untuned mechanics into one run, so a failing target could not be traced to one of them.
 
 ## Epic 1: Core engine
 
@@ -3624,7 +3625,7 @@ As a player,
 I want to play any unlocked mini-game for fun, and to earn an achievement for a perfect Condiment Timing round,
 So that I can practise without a customer and have a goal to aim for.
 
-**Serves:** FR72, FR73, AR23, NFR19, G1, G2. **ASVS:** 2.2.3. **WCAG:** 2.1.1, 2.4.3, 4.1.2.
+**Serves:** FR72, FR73, FR57 (an Ascend ends an open Arcade game), AR23, NFR19, G1, G2. **ASVS:** 2.2.3. **WCAG:** 2.1.1, 2.4.3, 4.1.2.
 
 **Acceptance Criteria:**
 
@@ -3673,7 +3674,7 @@ So that I choose between Cash now and Shares for the Franchise tree.
 **Given** the customer draw
 **When** the Shares rate is 0
 **Then** the investor cannot be drawn, and the draw and its seeded sequence are those of Phase 1
-**And** when the Shares rate is above 0 the investor joins the draw at `CUSTOMER_WEIGHT_INVESTOR` against `CUSTOMER_WEIGHT_CRITIC` and `CUSTOMER_WEIGHT_BULK`, with a seeded test of the observed share over many draws
+**And** when the Shares rate is above 0 the investor joins the draw at `CUSTOMER_WEIGHT_INVESTOR` against `CUSTOMER_WEIGHT_CRITIC` and `CUSTOMER_WEIGHT_BULK` in any region, region 1 included, with a seeded test of the observed share over many draws
 
 **Given** an investor
 **When** the player takes the free reward
@@ -3709,7 +3710,7 @@ So that a well-timed bigger reward gets the rival off my back.
 
 **Given** a rival event starting
 **When** no customer is present
-**Then** a spy appears with chance `RIVAL_SPY_CHANCE`, drawn from the seeded customer stream, with a seeded test of the observed rate
+**Then** a spy appears with chance `RIVAL_SPY_CHANCE` in any region, region 1 included, drawn from the seeded customer stream, with a seeded test of the observed rate
 **And** when a customer is present no spy appears and no draw is made, and no spy appears offline, as no customer does
 
 **Given** a spy present
