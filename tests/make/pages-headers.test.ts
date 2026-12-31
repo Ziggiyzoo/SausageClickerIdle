@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 // @ts-expect-error plain .mjs script with no type declarations
 import { parseHeaders, previewHeaders } from '../../scripts/pages-headers.mjs'
 import viteConfig from '../../vite.config.ts'
@@ -21,24 +21,24 @@ describe('scripts/pages-headers.mjs', () => {
         ],
       },
     ])
-    const all = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' }
-    expect(previewHeaders(text)).toEqual({ all, root: {}, page: all })
+    const wildcard = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin' }
+    expect(previewHeaders(text)).toEqual({ wildcard, root: {}, page: wildcard })
   })
 
   // Cloudflare measures a line after it trims it and skips comments, and reads a header at the start of a line too.
   it('reads lines as Cloudflare does: a long comment, an indented rule, a header not indented', () => {
     expect(
-      previewHeaders(`# ${'x'.repeat(2100)}\n/*\n  A: 1\n${' '.repeat(10)}  B: ${'y'.repeat(1990)}\n`).all,
+      previewHeaders(`# ${'x'.repeat(2100)}\n/*\n  A: 1\n${' '.repeat(10)}  B: ${'y'.repeat(1990)}\n`).wildcard,
     ).toEqual({
       A: '1',
       B: 'y'.repeat(1990),
     })
-    expect(previewHeaders('  /*\nA: 1\n').all).toEqual({ A: '1' })
+    expect(previewHeaders('  /*\nA: 1\n').wildcard).toEqual({ A: '1' })
   })
 
   it('provides the wildcard, root and merged header sets regardless of rule order', () => {
     const rules = previewHeaders('/\n  Cache-Control: no-transform\n/*\n  X-Content-Type-Options: nosniff\n')
-    expect(rules.all).toEqual({ 'X-Content-Type-Options': 'nosniff' })
+    expect(rules.wildcard).toEqual({ 'X-Content-Type-Options': 'nosniff' })
     expect(rules.root).toEqual({ 'Cache-Control': 'no-transform' })
     expect(rules.page).toEqual({ 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-transform' })
   })
@@ -75,15 +75,15 @@ describe('scripts/pages-headers.mjs', () => {
 
 describe('public/_headers in the preview server', () => {
   it('holds the CSP, so the mirror carries one', () => {
-    expect(previewHeaders(SHIPPED).all['Content-Security-Policy']).toMatch(/default-src 'self'/)
+    expect(previewHeaders(SHIPPED).wildcard['Content-Security-Policy']).toMatch(/default-src 'self'/)
   })
 
   it('declares the full Cache-Control policy for the preview page', () => {
-    const { all, root, page } = previewHeaders(SHIPPED)
+    const { wildcard, root, page } = previewHeaders(SHIPPED)
     const cache = { 'Cache-Control': 'public, max-age=0, must-revalidate, no-transform' }
-    expect(Object.keys(all).map((name) => name.toLowerCase())).not.toContain('cache-control')
+    expect(Object.keys(wildcard).map((name) => name.toLowerCase())).not.toContain('cache-control')
     expect(root).toEqual(cache)
-    expect(page).toEqual({ ...all, ...cache })
+    expect(page).toEqual({ ...wildcard, ...cache })
   })
 
   // playwright.config.ts runs `vite preview` on the e2e build; `npm run preview` serves a release build in mode production.
@@ -93,6 +93,72 @@ describe('public/_headers in the preview server', () => {
     expect(config.plugins).toContainEqual(
       expect.objectContaining({ name: 'pages-preview-headers', configurePreviewServer: expect.any(Function) }),
     )
+  })
+
+  // Vite's HTML sender sets `Cache-Control: no-cache` on `/` after the preview middleware has run, so the middleware must win
+  // against that later write; the wildcard headers go to every path and the root rule's headers to `/` alone.
+  describe('the preview middleware', () => {
+    const wildcard = previewHeaders(SHIPPED).wildcard as Record<string, string>
+    const rootCache = previewHeaders(SHIPPED).root['Cache-Control'] as string
+
+    const serve = (url: string, laterCacheControl: string) => {
+      const config =
+        typeof viteConfig === 'function' ? viteConfig({ mode: 'e2e', command: 'serve', isPreview: true }) : viteConfig
+      const plugin = (config.plugins as { name?: string; configurePreviewServer?: (server: unknown) => void }[]).find(
+        (candidate) => candidate.name === 'pages-preview-headers',
+      )
+      const stack: ((req: unknown, res: unknown, next: () => void) => void)[] = []
+      plugin!.configurePreviewServer!({ middlewares: { use: (fn: (typeof stack)[number]) => stack.push(fn) } })
+      const sent: Record<string, string> = {}
+      const res = {
+        setHeader(name: string, value: string) {
+          sent[name.toLowerCase()] = value
+        },
+      }
+      let nexted = false
+      stack[0]!({ url }, res, () => {
+        nexted = true
+      })
+      res.setHeader('Cache-Control', laterCacheControl)
+      return { sent, nexted }
+    }
+    const lowered = Object.fromEntries(Object.entries(wildcard).map(([name, value]) => [name.toLowerCase(), value]))
+
+    it.each(['/', '/?q=1'])(
+      "sends the merged headers for %s and keeps the root Cache-Control over Vite's later one",
+      (url) => {
+        const { sent, nexted } = serve(url, 'no-cache')
+        expect(nexted).toBe(true)
+        expect(sent).toEqual({ ...lowered, 'cache-control': rootCache })
+      },
+    )
+
+    it('sends only the wildcard headers for an asset and leaves its own Cache-Control alone', () => {
+      const { sent, nexted } = serve('/assets/x.js', 'public,max-age=31536000,immutable')
+      expect(nexted).toBe(true)
+      expect(sent).toEqual({ ...lowered, 'cache-control': 'public,max-age=31536000,immutable' })
+    })
+  })
+
+  describe('a malformed _headers file', () => {
+    afterEach(() => {
+      vi.doUnmock('node:fs')
+      vi.resetModules()
+    })
+
+    // The mirror's validation must run when the config loads, so `vite build` fails on a bad file instead of only the preview.
+    it('fails when vite.config.ts loads, not only when the preview starts', async () => {
+      vi.resetModules()
+      vi.doMock('node:fs', async (importOriginal) => {
+        const actual = await importOriginal<typeof import('node:fs')>()
+        const readFileSync = ((path: unknown, ...rest: unknown[]) =>
+          String(path).endsWith('public/_headers')
+            ? '/*\n  A: 1\n/assets/*\n  B: 2\n'
+            : (actual.readFileSync as (...args: unknown[]) => unknown)(path, ...rest)) as typeof actual.readFileSync
+        return { ...actual, default: { ...actual, readFileSync }, readFileSync }
+      })
+      await expect(import('../../vite.config.ts')).rejects.toThrow(/\/assets\/\*/)
+    })
   })
 
   // A CSP in the dev server would block Vite's injected client; the dev server is not what players get.
