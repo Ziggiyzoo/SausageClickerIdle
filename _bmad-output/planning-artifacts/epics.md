@@ -3257,3 +3257,105 @@ So that completing dimensions keeps paying.
 **Given** the Achievements tab
 **When** it renders
 **Then** Sell Up and Ship Out and the family's next threshold appear
+
+## Epic 13: Twists (P2-E4)
+
+At each Ascend the player picks Vegan or Cut-throat, and the next dimension plays with that twist's numbers. Serves G1 and G2. Carries AR18, NFR17, NFR20 (the twist id) and UX-DR14.
+
+**Definition of done (every story in this epic):** the Phase 2 definition of done. A twist adds no mechanic: it is a set of multipliers read through `derive`, so the harness models it.
+
+### Story 13.1: Vegan and Cut-throat twists ⚖
+
+As a player,
+I want each dimension after the first to carry a twist that changes its numbers,
+So that the second run does not play like the first.
+
+**Serves:** FR68, AR18, NFR20, G1, G2. **ASVS:** 1.5.2, 2.2.1.
+
+**Acceptance Criteria:**
+
+**Given** `src/data/twists.ts`
+**When** the config loads
+**Then** it lists Vegan (`TWIST_VEGAN_ITEM_COST`, `TWIST_VEGAN_CUSTOMER_FREQUENCY`) and Cut-throat (`TWIST_CUTTHROAT_RIVAL_GROWTH`, `TWIST_CUTTHROAT_SHARES`), each with an id, a name, a one-line premise and its multipliers, validated as positive and finite
+
+**Given** a Vegan dimension
+**When** prices and customers are derived
+**Then** item and Grill Master costs are multiplied by `TWIST_VEGAN_ITEM_COST`, and dividend upgrades and Night Shift are not
+**And** `CUSTOMER_INTERVAL` is divided by `TWIST_VEGAN_CUSTOMER_FREQUENCY`
+
+**Given** a Cut-throat dimension
+**When** the rival and Shares are derived
+**Then** `RIVAL_GROWTH` is multiplied by `TWIST_CUTTHROAT_RIVAL_GROWTH` and the Shares rate by `TWIST_CUTTHROAT_SHARES`, which stacks with the Pier Pavilion Hatch signature
+
+**Given** `core.apply(state, { type: 'ascend', twist })`
+**When** it applies
+**Then** a known twist id is required and saved as the new dimension's twist, and an unknown or missing id is refused with the state unchanged
+**And** dimension 1 still has no twist, and a twist lasts until the next Ascend
+
+**Given** an imported save
+**When** it is validated
+**Then** a twist that is not none or a known id rejects the whole import, and a twist saved in dimension 1 is rejected too
+
+**Given** the Dimension tab
+**When** it renders
+**Then** it shows the current twist's name and multipliers
+
+**Given** a unit test for each twist
+**When** it compares a twisted state with the same state untwisted
+**Then** each multiplier, and only those multipliers, differs by its config value
+
+### Story 13.2: Twist choice dialog
+
+As a player,
+I want to pick the next dimension's twist as part of the Ascend,
+So that I choose the challenge I take on.
+
+**Serves:** FR69, FR57 (the twist step), NFR17, UX-DR14, G1. **WCAG:** 1.4.1, 2.1.1, 2.4.3, 3.3.4.
+
+**Acceptance Criteria:**
+
+**Given** the Ascend confirmation
+**When** the player confirms
+**Then** a modal twist-choice dialog opens with focus moved into it, offering both twists and no "no twist" option
+
+**Given** each twist card
+**When** it renders
+**Then** it opens with the twist's premise, then states its multipliers in plain words with the numbers read from config, not by colour or icon alone
+
+**Given** the twist dialog
+**When** the player picks a twist
+**Then** that pick performs the Ascend with that twist
+
+**Given** the twist dialog
+**When** the player cancels it with Cancel or Escape
+**Then** nothing changes and focus returns to Ascend
+
+**Given** a Playwright run by keyboard only
+**When** the player Ascends and picks Cut-throat
+**Then** the Dimension tab shows dimension 2 with Cut-throat, and axe reports no violations on the dialog
+
+### Story 13.3: Twists in the harness ⚖
+
+As the owner,
+I want the harness to play each twist through dimension 2's region 1,
+So that I know neither twist stalls and can see how much each is felt.
+
+**Serves:** FR78 (twist), FR79 (each twist's stall rule; dimension 2's region-1 time per twist), NFR10, G2.
+
+**Acceptance Criteria:**
+
+**Given** a Phase 2 profile
+**When** the bot Ascends
+**Then** it takes the profile's configured twist, and a run can name either twist
+
+**Given** each twist
+**When** `active` runs through dimension 2's region 1 on the Phase 2 seeds
+**Then** no stage breaks the stall rule
+
+**Given** the report
+**When** a run passes dimension 2's region 1
+**Then** it gives that region's time for each twist beside dimension 1's, report-only (GDD open item 6: whether Cut-throat is felt)
+
+**Given** `make integration`
+**When** it runs
+**Then** it covers each twist as test design chose, and passes
