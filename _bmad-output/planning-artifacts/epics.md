@@ -3041,3 +3041,219 @@ So that regions 2 and 3 have their own goals.
 **Then** the new achievements appear with their conditions
 
 **Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: Thousand Island covers items 5 to 8.
+
+## Epic 12: Dimension prestige (P2-E2)
+
+A player who wins region 3's final location can Ascend: they see the payout, confirm, collect Dimension currency and start dimension 2 at region 1, keeping their achievements and lifetime counts. The bot Ascends, and the nightly run measures the first dimension. Serves G1 and G2. Carries AR20, AR21, AR22, AR25, NFR16, NFR18, NFR19, NFR20, NFR22 and UX-DR10 (Dimension tab), UX-DR12 and UX-DR13.
+
+**Definition of done (every story in this epic):** the Phase 2 definition of done. Until Epic 13, confirming an Ascend performs it and dimension 2 has no twist. Until Epic 14, Dimension currency is earned and shown but has nothing to buy.
+
+### Story 12.1: Dimension state and the live payout ⚖
+
+As a player,
+I want winning region 3's final location to complete the dimension and show what an Ascend would pay,
+So that I can see the reward for going on.
+
+**Serves:** FR56 (core), FR59, FR60 (dimension number, import preview), AR20, AR22, NFR20, NFR22, G1, G2. **ASVS:** 1.5.2, 2.2.1, 2.2.3.
+
+**Acceptance Criteria:**
+
+**Given** a win at the final location of `dimensionUnlockRegion`
+**When** it happens
+**Then** the location is recorded as conquered at the win, Move on stays unavailable, every system keeps running, and the state records that Ascend is unlocked in place of the end of the slice
+
+**Given** Shares earned during a dimension
+**When** they are credited online or offline
+**Then** `sharesEarnedThisDimension` rises by the Shares paid by conquered locations only, and a Share from any other source never counts
+
+**Given** the live payout
+**When** it is derived
+**Then** it is `floor(DIM_SCALE * (sharesEarnedThisDimension / DIM_REFERENCE)^DIM_EXPONENT)` Dimension currency, as a `Big`, rising as Shares are earned while the player stays
+
+**Given** a new game
+**When** it starts
+**Then** the dimension number is 1, Dimension currency is 0 and there is no twist
+
+**Given** the save payload
+**When** this story ships
+**Then** it holds the `dimension` group (dimension number, twist, Dimension currency) and `sharesEarnedThisDimension`. `SCHEMA_VERSION` bumps with a migration step that sets each new field's default (dimension 1, no twist, 0 currency, and Shares earned rebuilt or set to 0 as the spec decides, with the reason), and the new version's fixture comes from `npm run fixture:save`
+
+**Given** an imported save
+**When** it is validated
+**Then** a dimension number that is not a whole number of 1 or more, a twist other than none, a Dimension currency that is not finite or is negative, or a negative or non-finite `sharesEarnedThisDimension` rejects the whole import with a message naming the field
+
+**Given** the import preview
+**When** it shows a save
+**Then** it reads the saved dimension number instead of the "Dimension 1" constant in `app/transfer.ts`
+
+**Given** the Phase 2 harness
+**When** a run reaches the Ascend unlock
+**Then** the report gives the payout at the unlock, and the `--phase 1` and `--phase 2` runs pass
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: the payload groups not yet saved (the `dimension` group; the permanent-tree levels follow in Story 14.1).
+
+### Story 12.2: Ascend resets the dimension and keeps the rest ⚖
+
+As a player,
+I want an Ascend to start a new dimension from region 1 while keeping my currency, achievements and lifetime counts,
+So that each dimension is a fresh run with a lasting reward.
+
+**Serves:** FR57 (core action), FR58, FR61, AR21, AR25, G1. **ASVS:** 2.3.1.
+
+**Acceptance Criteria:**
+
+**Given** `core.apply(state, { type: 'ascend' })`
+**When** Ascend is unlocked and no reward-route mini-game session is open
+**Then** Dimension currency rises by the live payout, the dimension number rises by one, and the player is at region 1, location 1 with `START_CASH`
+
+**Given** an Ascend
+**When** it applies
+**Then** it resets the world map, the conquered list, dividend levels, Shares, `sharesEarnedThisDimension`, the Franchise tree, Cash, items and their region unlocks, Grill Master, Night Shift levels and the twist
+**And** it clears the active event, customer, timed boosts and click tokens, as Move on does, and an unclaimed welcome-back record
+**And** it keeps Dimension currency, achievements, the mini-game cooldown, a waiting before-you-go boost and settings
+
+**Given** the reset
+**When** a test lists every saved field
+**Then** each field is either wiped by the Ascend (listed in `DIMENSION_SCOPE_KEYS` or wiped beside it) or kept, and the test fails on a field in neither list
+
+**Given** achievement progress
+**When** an Ascend clears the lists it was read from
+**Then** the counters and family counts (locations conquered, customers served, events countered and the rest) do not fall, and Dividend Day's location count is read from a lifetime count, not the cleared list
+**And** the story states its `SCHEMA_VERSION` decision for any lifetime count it adds
+
+**Given** Ascend is not unlocked, or a reward-route session is open
+**When** `ascend` is applied
+**Then** the core refuses it and the state is unchanged (steps in order, ASVS 2.3.1)
+
+**Given** the rival
+**When** dimension 2 starts
+**Then** its curves are the same as dimension 1's: nothing scales by dimension (D41)
+
+**Given** the runtime
+**When** the player Ascends
+**Then** the game saves before the Ascend, as before Move on and import
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entries owned by this story, cited by summary text: Franchise levels wiped with Shares; `DIMENSION_SCOPE_KEYS` lists only Night Shift; a monotonic count for conquered locations; `familyCounts` kept at the reset.
+
+### Story 12.3: Dividend price on the dimension's peak income ⚖
+
+As a player,
+I want dividend upgrades in a new dimension priced on that dimension's income,
+So that an Ascend does not leave them priced on my best income from the last one.
+
+**Serves:** FR62, FR18, G1, G2.
+
+**Acceptance Criteria:**
+
+**Given** a dividend upgrade
+**When** its price is derived
+**Then** it is `DIVIDEND_UPGRADE_SECONDS * DIVIDEND_UPGRADE_GROWTH^level` seconds of the higher of the current income and the highest income reached in the current dimension
+
+**Given** an Ascend
+**When** it applies
+**Then** the dimension's peak income resets, and the lifetime highest income stays for its achievement family
+
+**Given** a save from before this story
+**When** it loads
+**Then** the dimension's peak starts at the saved lifetime peak, and the story states its `SCHEMA_VERSION` decision for the new field
+
+**Given** a unit test
+**When** a state with a high lifetime peak Ascends
+**Then** dimension 2's first dividend upgrade costs seconds of dimension 2's income, not of the lifetime peak
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: the per-dimension peak income for the dividend price.
+
+### Story 12.4: Ascend in the harness and the first-dimension target ⚖
+
+As the owner,
+I want the bot to Ascend and the nightly run to time the first dimension,
+So that I know whether the first dimension takes one to two days of real time.
+
+**Serves:** FR78 (Ascend), FR79 (first dimension), FR77, NFR10, G2.
+
+**Acceptance Criteria:**
+
+**Given** a Phase 2 profile
+**When** the Ascend unlocks
+**Then** the bot Ascends after the profile's configurable Ascend delay (0 by default), and the run can continue through dimension 2's region 1
+
+**Given** `npm run sim:nightly`
+**When** it runs
+**Then** it runs `mixed` on the Phase 2 config through `scripts/nightly-sim.mjs`, and fails unless the wall-clock time to the Ascend unlock is 86,400 to 172,800 s on every seed test design chose (M5)
+**And** the `mixed` and `longAbsence` regression bands are re-set by test design for the Phase 2 config, reading end income before events
+
+**Given** a `--phase 2` run that continues past the Ascend
+**When** it finishes dimension 2's region 1
+**Then** the report gives dimension 2's region-1 time beside dimension 1's, as a report-only reading
+
+**Given** C2
+**When** the nightly `mixed` run finishes
+**Then** the report's offline section gives offline Cash as a share of all Cash earned up to the Ascend unlock, with no pass or fail
+
+**Given** a first-dimension result outside its band
+**When** the story ends
+**Then** the owner gets the numbers over seeds 1 to 20 and options, and no rival, event or economy-wide knob moves without the owner's decision (D34)
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: the nightly bands re-set by test design, reading end income before events.
+
+### Story 12.5: Dimension-complete dialog, Dimension tab and Ascend confirmation
+
+As a player,
+I want to be told the dimension is complete and to confirm an Ascend knowing what I lose and keep,
+So that I never erase a dimension by accident.
+
+**Serves:** FR56 (dialog), FR57 (UI), FR60 (tab), NFR16, NFR18, NFR19, UX-DR10, UX-DR12, UX-DR13, G1. **WCAG:** 2.1.1, 2.4.3, 3.2.5, 3.3.4, 3.3.6, 4.1.3.
+
+**Acceptance Criteria:**
+
+**Given** the win at the final location of `dimensionUnlockRegion`
+**When** it happens
+**Then** a dimension-complete dialog replaces the end-of-slice dialog. It frames Ascend as the business selling up and moving to a new dimension with a large bonus, holds the Ascend button with the live payout, and offers to keep playing
+**And** it is announced through the live region, reachable by keyboard and non-modal
+
+**Given** the first Ascend unlock
+**When** it happens
+**Then** a Dimension tab appears and stays from then on, holding Ascend with its live payout, the dimension number and the current twist ("none" in dimension 1)
+
+**Given** Ascend
+**When** the player presses it
+**Then** a confirmation lists what resets, what is kept and the payout, and warns when an unclaimed welcome-back x2 will be lost
+**And** confirming performs the Ascend, and Cancel or Escape changes nothing and returns focus to Ascend
+
+**Given** a reward-route mini-game session is open
+**When** the player looks at Ascend
+**Then** it is disabled and says why
+
+**Given** a Playwright run with a save at the Ascend unlock
+**When** the player Ascends by keyboard only
+**Then** the game shows dimension 2, region 1, location 1, and the Dimension currency shown equals the payout confirmed
+
+**Given** axe
+**When** it runs on the Dimension tab, the dimension-complete dialog and the confirmation
+**Then** it reports no violations
+
+### Story 12.6: Sell Up and Ship Out and the dimensions-completed family ⚖
+
+As a player,
+I want achievements for Ascending,
+So that completing dimensions keeps paying.
+
+**Serves:** FR63, FR36, FR38, G1.
+
+**Acceptance Criteria:**
+
+**Given** the first Ascend
+**When** it applies
+**Then** Sell Up and Ship Out is earned and pays `ACHIEVEMENT_BONUS`
+
+**Given** the dimensions-completed family
+**When** the count of completed dimensions reaches `FAMILY_DIM_BASE * FAMILY_DIM_STEP^n`
+**Then** achievement `n` of the family is earned, and the count is lifetime
+
+**Given** the new ids
+**When** they are added
+**Then** they are appended so no earlier id moves, and the story states its `SCHEMA_VERSION` decision
+
+**Given** the Achievements tab
+**When** it renders
+**Then** Sell Up and Ship Out and the family's next threshold appear
