@@ -2,7 +2,7 @@
 title: 'Price dividend upgrades on the best income, so a move on does not make them nearly free'
 type: 'bugfix'
 created: '2026-12-30'
-status: 'in-progress'
+status: 'done'
 route: 'oneshot'
 review_loop_iteration: 0
 baseline_commit: '20a27a6244ea381355b2b7578803540ece4af948'
