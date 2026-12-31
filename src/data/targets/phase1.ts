@@ -183,8 +183,10 @@ export const targetsFor = (b: BalanceConfig): readonly Target[] => [
   // Regression bands (sprint change proposal 2026-12-26 P5, B3; owner placeholders, set by the post-Epic-9 balance fix). Each
   // is the range over seeds 1 to 5 widened by 25% on each side and rounded outward to three figures. They catch movement and
   // are not design targets; moving one follows D35. Region time is the game clock, since the wall clock is mostly time away.
-  // Re-derived by that rule for issue #133 (dividends priced on the best income), owner to confirm: mixed seed 2's end
-  // income is read under a x2 effect that was running at its last sample.
+  // Re-derived by that rule for issue #133 (dividends priced on the best income), owner to confirm. The mixed end-income
+  // max rose because seed 2's last sample fell inside a Food critic's x2 boost (end income is read after boosts), while
+  // its income before events fell 24%; the owner's 2026-12-30 decision re-sets the bands in Phase 2 on income before
+  // events.
   {
     id: 'regression-region-complete',
     description: 'Game-clock time to complete region 1, held to a regression band (owner placeholder)',

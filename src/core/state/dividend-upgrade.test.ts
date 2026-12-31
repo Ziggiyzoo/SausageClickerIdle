@@ -411,9 +411,12 @@ describe('the price after Move on (issue #133)', () => {
     const r = buy(short)
     expect(r.result).toBe('insufficient')
     expect(r.state).toBe(short)
-    const paid = buy(deepFreeze({ ...started, cash: fromNumber(priceAt(best, 2)) }))
+    // The core's own price, not one recomputed in doubles, which can land an ulp short.
+    const cost = line(started, 0).upgradeCost
+    expect(toNumber(cost) / priceAt(best, 2)).toBeCloseTo(1, 9)
+    const paid = buy(deepFreeze({ ...started, cash: cost }))
     expect(paid.result).toBe('ok')
-    expect(toNumber(paid.state.cash)).toBeLessThan(priceAt(best, 2) * 1e-9)
+    expect(toNumber(paid.state.cash)).toBe(0)
   })
 
   it('follows the current income again once it passes the best', () => {

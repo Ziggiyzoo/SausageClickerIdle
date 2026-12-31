@@ -148,8 +148,9 @@ test.describe('the Upgrades tab (AC 2)', () => {
   })
 
   // Issue #133 through a real save: the new location earns little after a move, and the upgrade stays priced on the best
-  // income the save recorded, so Cash that the income now would have covered falls short.
-  test('prices an upgrade on the best income after a move, and says when the Cash is short (issue #133)', async ({
+  // income the save recorded, so Cash that the income now would have covered falls short. The save is built as the state
+  // a move leaves (a later location, few items, a best income far above the income now); play.spec.ts presses Move on itself.
+  test('prices an upgrade on the best income in a save made after a move, and refuses Cash short of it (issue #133)', async ({
     page,
   }) => {
     const best = 1e9
@@ -163,6 +164,7 @@ test.describe('the Upgrades tab (AC 2)', () => {
     await panel.getByRole('button', { name: `Upgrade ${places[0]} dividend to 6%` }).click()
     await expect(live(page)).toHaveText(`Not enough Cash to upgrade the ${places[0]} dividend.`)
     expect((await probe(page)).cash).toBeGreaterThanOrEqual(before.cash)
+    await expect(panel.getByRole('button', { name: `Upgrade ${places[0]} dividend to 6%` })).toBeVisible()
   })
 
   test('says when the Cash is short, and changes nothing', async ({ page }) => {

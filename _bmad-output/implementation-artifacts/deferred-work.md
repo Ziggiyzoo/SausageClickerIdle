@@ -2453,3 +2453,11 @@ Recorded 2026-12-16, from the owner.
   evidence: fix dividend-price build review (Blind Hunter, finding 6). `highestIncome` is read by the achievement families, and `AchievementsTab.tsx` shows no counter value.
   owner: owner decision
   note: recommended: a "Best income: £X/s" line at the top of the Dividends section, read from `state.highestIncome`, with a `tab-panels.test.ts` check. UX change, so not folded into the fix.
+
+## Deferred from: code review of spec-fix-dividend-price.md (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
+  summary: AGENTS.md lists what a save may hold that a retune invalidates (a lowered cap or `maxLevel`, a raised cost or growth, a changed band fraction, a location added after a region's last), and those fields are clamped or migrated. `highestIncome` is not clamped, and since issue #133 it prices dividend upgrades, so a retune that lowers income leaves saved peaks the new balance reaches later and dividend upgrades cost more against the income on screen until it passes them. Architecture 9.1 ("As built (Story 7.1)") now says such a retune's spec says whether a migration lowers the field; AGENTS.md does not.
+  evidence: fix dividend-price independent review (Blind Hunter, finding 5).
+  owner: owner decision
+  note: recommended: add "a lowered income (saved `highestIncome` prices dividend upgrades)" to the AGENTS.md list of save-affecting changes. AGENTS.md is the owner's file, so the owner makes the edit.

@@ -1235,7 +1235,7 @@ So that dividends stay worth buying at any scale.
 
 **Given** a conquered location with `k` upgrades bought
 **When** I derive the cost
-**Then** it equals `DIVIDEND_UPGRADE_SECONDS * currentIncomePerSecond * DIVIDEND_UPGRADE_GROWTH^k` (since issue #133, the higher of `currentIncomePerSecond` and the highest income reached so far)
+**Then** it equals `DIVIDEND_UPGRADE_SECONDS * max(currentIncomePerSecond, highestIncomePerSecond) * DIVIDEND_UPGRADE_GROWTH^k`, `highestIncomePerSecond` being the highest income reached so far (issue #133; until then `currentIncomePerSecond` alone)
 
 **Given** an upgrade is bought
 **When** it applies
@@ -2378,7 +2378,7 @@ So that I can manage dividends, Shares and achievements.
 
 **Given** the Upgrades tab
 **When** it opens
-**Then** it shows each conquered location's dividend line (for example "Parish Green: £X/s"), its upgrades with the cost in seconds of income (of the best income since issue #133), Night Shift, and a Before you go panel to claim the boost before leaving
+**Then** it shows each conquered location's dividend line (for example "Parish Green: £X/s"), its upgrades with the cost in seconds of the best income (issue #133), Night Shift, and a Before you go panel to claim the boost before leaving
 
 **Given** the Shares tab
 **When** it opens

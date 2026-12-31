@@ -249,7 +249,7 @@ describe('the Upgrades tab: dividends (AC 2)', () => {
     expect(toNumber(lines[0]!.income)).toBeGreaterThan(0)
   })
 
-  // Issue #133: the core prices on the higher of the current income and the run's best, so a move on does not make an
+  // Issue #133: the core prices on the higher of the current income and the best so far, so a move on does not make an
   // upgrade nearly free. The second case is the state straight after a move, with the best far above the income now.
   it.each([
     ['the current income', fromNumber(0)],
@@ -330,7 +330,7 @@ describe('the shortfall words (AC 2, AC 3)', () => {
   })
 
   it('show for a zero price, which the core refuses, and the row says there is no price yet', async () => {
-    // A new location with no income: every price is 0.
+    // A new location with no income and no best income recorded: every price is 0.
     const { root } = mount({ ...third, owned: {}, cash: fromNumber(1e12), revision: 2 })
     const upgrades = await open(root, 'Upgrades')
     expect(upgrades.textContent).toContain('Not enough Cash yet')

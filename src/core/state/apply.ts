@@ -185,7 +185,7 @@ export const createApply = (
     const line = derive(state, context()).dividends.find((l) => l.region === region && l.location === location)
     if (line === undefined) return { state, result: 'notConquered' }
     if (line.maxed) return { state, result: 'maxed' }
-    // With no income to price from (arrival at a new location) the cost is 0: refuse rather than give it away.
+    // With no income now and none recorded (a new game) the cost is 0: refuse rather than give it away.
     if (!gt(line.upgradeCost, ZERO) || !gte(state.cash, line.upgradeCost)) return { state, result: 'insufficient' }
     const key = dividendKey(region, location)
     const bought = deepFreeze({
