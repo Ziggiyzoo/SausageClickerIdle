@@ -48,13 +48,20 @@ On this Free-plan zone, Cloudflare still injected the JavaScript Detections load
 loader. The Free-plan dashboard has no separate JavaScript Detections switch.
 
 `public/_headers` sets `Cache-Control: public, max-age=0, must-revalidate, no-transform` on `/*` for HTML and assets.
-Cloudflare honours `no-transform` by serving the origin HTML without injecting JavaScript Detections. The live check
-requires the deployed HTML and headers to match the build. See Cloudflare's
+Cloudflare documents that `no-transform` stops JavaScript Detections injection. Confirm that on the custom domain
+with the first approved deploy. The live check requires the HTML and its headers to match the build. See Cloudflare's
 [JavaScript Detections limitations](https://developers.cloudflare.com/cloudflare-challenges/challenge-types/javascript-detections/#if-your-origin-sends-a-no-transform-header)
 and [Origin Cache Control](https://developers.cloudflare.com/cache/concepts/cache-control/#javascript-detections).
 
-Disabling JavaScript Detections for the whole zone via `PUT /zones/<zone>/bot_management` with `enable_js: false`
-is an alternative that only the zone owner can decide to apply. See the
+The directive also disables Polish and Cloudflare's edge compression. Pages itself serves Brotli and gzip when
+possible, and Cloudflare passes already compressed responses through. The live check requests both encodings and
+requires the content-hashed entry script at each address to return HTTP 200 with Brotli or gzip.
+[Origin Cache Control](https://developers.cloudflare.com/cache/concepts/cache-control/#gzip-and-other-compression)
+and [Serving Pages](https://developers.cloudflare.com/pages/configuration/serving-pages/#behavior).
+
+If injection persists, the zone owner can consider updating the Bot Management configuration. GET the current
+`/zones/<zone>/bot_management` configuration first, then PUT the full configuration object with only `enable_js`
+changed to `false`. Cloudflare may refuse the change on the Free plan. The API alternative is unverified on this zone.
 [Cloudflare Bot Management API](https://developers.cloudflare.com/api/bot-management/methods/update/).
 
 The following settings can also change the page or its headers at the custom domain and fail the live check.
@@ -64,6 +71,10 @@ The following settings can also change the page or its headers at the custom dom
 - The zone's own HSTS (SSL/TLS, Edge Certificates), unless its values match the `Strict-Transport-Security` line in
   `public/_headers`.
 - Any Cache Rule or Page Rule that caches HTML at the edge, which would keep serving an older `index.html`.
+- Browser Cache TTL or a Cache Rule can rewrite Cache-Control. The custom domain's existing Browser Cache TTL sets
+  `max-age=14400` on the content-hashed entry script. The live check compares declared headers only at `/`. If a
+  rule rewrites that response, exempt HTML or set the zone to respect existing headers.
+  [Browser Cache TTL](https://developers.cloudflare.com/cache/how-to/edge-browser-cache-ttl/#browser-cache-ttl).
 
 To change the address, add the new domain in the dashboard first, then change `DOMAIN` in `scripts/deploy-pages.mjs`
 in a pull request. Keep it a subdomain, not the apex of a domain you use for anything else, because the HSTS header's
@@ -325,8 +336,10 @@ Ask them not to start a new game from that screen in the meantime.
 | `has a production branch other than main` | Change the project's production branch to `main` in the dashboard (Settings, Builds and deployments). |
 | `installing wrangler from deploy/package-lock.json failed` | npm's output above it says why: a network error (re-run the job) or a lockfile out of step with `deploy/package.json` (fix it on `main`). |
 | `wrangler pages deploy exited with N` | Wrangler's own output above it says why. |
-| `is not live with this build after 25 tries` | The deploy went up, but that address serves a different page or lacks a header. Nothing was deleted. The reason follows the colon. A different page or a wrong or missing header: on the `pages.dev` address, check that Web Analytics is off for the project; on the custom domain, check the zone settings listed under [Custom domain](#custom-domain). On the custom domain, `HTTP 403` or `503` means a zone security setting (Bot Fight Mode, Security Level, Browser Integrity Check or a WAF rule) challenged the check; `the request failed` means DNS or TLS, so check the domain is still Active under the project's Custom domains. Then re-run the job (see below). |
-| `Cloudflare added a script to the page` | Cloudflare alters the page at that address, and the CSP blocks what it adds. On the `pages.dev` address it is the project's Web Analytics (setup step 4); on the custom domain, a zone setting (see [Custom domain](#custom-domain)). Turn it off, then re-run the job. |
+| `is not live with this build after 25 tries` | The deploy went up and that address failed the live check. Nothing was deleted. Check the reported reason. For a different page or a wrong or missing header, check project Web Analytics on `pages.dev` and the [zone settings](#custom-domain) on the custom domain. An `HTTP 403` or `503` on the custom domain points to a zone security setting such as Bot Fight Mode, Security Level, Browser Integrity Check or a WAF rule. For `the request failed`, check DNS, TLS and whether the domain is Active under the project's Custom domains. Then re-run the job (see below). |
+| `Cloudflare added a script to the page` | The CSP blocks the added script. On `pages.dev`, turn off project Web Analytics (setup step 4). For the custom domain, check the [zone settings](#custom-domain), including the JavaScript Detections fallback, then re-run the job. |
+| `cache-control is not the value in public/_headers` | Check Browser Cache TTL and Cache Rules for rewrites at `/`. Exempt HTML or set the zone to respect existing headers. A differing Pages default combined with the declared policy also fails this check. See [Custom domain](#custom-domain). |
+| `the entry script is not compressed`, `the entry script answered HTTP N` | The entry script must return HTTP 200 with Brotli or gzip. Check the content-hashed path in the build, Pages' asset response and any custom-domain compression or cache rules. See [Custom domain](#custom-domain). |
 | `the site is live, but ...; no deployment was deleted` | The new build is live at both addresses, but the script could not tell which deployment is live, Cloudflare still named the one from before this run, or it could not read the whole deployment list, so it deleted nothing. The reason follows "but". Re-run the job if it was the network or Cloudflare; if the list runs past 50 pages, delete old deployments in the dashboard. If Cloudflare still named the one from before this run, check the newest deployment's status under Deployments before re-running: the page passed because it matches the last build's, so a deployment that failed at Cloudflare shows only there. |
 | `the site is live, but N of M earlier deployments could not be deleted` | The new build is live and the other deletions went through. Re-run the job while it is the latest deploy run, or delete the rest under Deployments in the dashboard. |
 | `stopped: ...` | Something the script did not expect, named after the colon. Re-running may help if it was the network; otherwise the script needs fixing. |

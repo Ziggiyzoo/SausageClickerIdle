@@ -446,7 +446,11 @@ describe('scripts/deploy-pages.mjs', () => {
     ['the Pages default', CACHE_DEFAULT, /cache-control is not the value in public\/_headers/i],
     ['the default before the policy', `${CACHE_DEFAULT}, ${CACHE_POLICY}`, /cache-control is not the value/i],
     ['the default after the policy', `${CACHE_POLICY}, ${CACHE_DEFAULT}`, /cache-control is not the value/i],
-    ['the default after two copies', `${CACHE_POLICY}, ${CACHE_POLICY}, ${CACHE_DEFAULT}`, /cache-control is not the value/i],
+    [
+      'the default after two copies',
+      `${CACHE_POLICY}, ${CACHE_POLICY}, ${CACHE_DEFAULT}`,
+      /cache-control is not the value/i,
+    ],
     ['a trailing separator', `${CACHE_POLICY}, `, /cache-control is not the value/i],
     ['two copies without a separator', `${CACHE_POLICY}${CACHE_POLICY}`, /cache-control is not the value/i],
     ['a case-changed copy', `${CACHE_POLICY}, ${CACHE_POLICY.toUpperCase()}`, /cache-control is not the value/i],
@@ -494,7 +498,9 @@ describe('scripts/deploy-pages.mjs', () => {
       table: {
         ...okRoutes(),
         [routes.liveEntry]: entry,
-        [routes.customEntry]: { headers: { ...entry.headers, 'cache-control': 'public, max-age=14400, must-revalidate' } },
+        [routes.customEntry]: {
+          headers: { ...entry.headers, 'cache-control': 'public, max-age=14400, must-revalidate' },
+        },
       },
     })
     expect(r.code).toBe(0)
@@ -504,7 +510,11 @@ describe('scripts/deploy-pages.mjs', () => {
 
   it.each<[string, Reply, string]>([
     ['uncompressed', {}, 'the entry script is not compressed'],
-    ['a non-200 response', { status: 206, headers: { 'content-encoding': 'br' } }, 'the entry script answered HTTP 206'],
+    [
+      'a non-200 response',
+      { status: 206, headers: { 'content-encoding': 'br' } },
+      'the entry script answered HTTP 206',
+    ],
   ])('blocks pruning when the custom-domain entry script serves %s', async (_name, entry, problem) => {
     const r = await go({ table: { ...okRoutes(), [routes.customEntry]: entry } })
     expect(r.code).toBe(1)
