@@ -1,6 +1,8 @@
 ---
 status: final
 stepsCompleted: [1, 2, 3, 4]
+phase2StepsCompleted: [1, 2, 3, 4]
+phase2Created: 2026-12-31
 supersedes: _bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/epics.md (retired, readiness cleanup 2026-12-12)
 inputDocuments:
   - _bmad-output/planning-artifacts/prd.md
@@ -19,11 +21,11 @@ inputDocuments:
 
 ## Overview
 
-This document breaks Phase 1 (core-loop slice) of Sausage Clicker into epics and stories. **The PRD (`prd.md`) is a thin wrapper** that states the product type, goals, four success metrics and NFRs, and points at the GDD for requirements (owner decision). The GDD is the requirements document, the game architecture gives the technical constraints, and the phase map fixes Phase 1 scope, epic order and exit criteria. The seed breaks ties. Later phases appear as one-line stubs only.
+This document breaks Phase 1 (core-loop slice, Epics 1 to 10) and Phase 2 ("through the first dimension", Epics 11 to 16) of Sausage Clicker into epics and stories. **The PRD (`prd.md`) is a thin wrapper** that states the product type, goals, success metrics and NFRs, and points at the GDD for requirements (owner decision). The GDD (v0.5 for Phase 2) is the requirements document, the game architecture gives the technical constraints, and the phase map fixes each phase's scope, epic order and exit criteria. The seed breaks ties. Phases 3 to 6 appear as one-line stubs only.
 
-**Traceability.** `docs/standards/planning.md` expects stories to name a PRD goal. The PRD adopts the GDD's three project goals unchanged, so each FR names one:
+**Traceability.** `docs/standards/planning.md` expects stories to name a PRD goal. The PRD adopts the GDD's three project goals, so each FR names one. Phase 2 FRs also sit under the PRD Scope feature they serve:
 
-- **G1** Ship a functional test build that tells the owner whether the loop is fun (GDD Goals and Context, goal 1).
+- **G1** Ship a functional test build (Phase 1, then Phase 2 hosted) that tells the owner whether the loop is fun and whether it lasts to the first dimension (GDD Goals and Context, goal 1; wording refreshed from the PRD on 2026-12-31).
 - **G2** Keep the whole economy modelled by a headless balance harness (goal 2).
 - **G3** Keep the mobile option open with no backend or telemetry (goal 3).
 
@@ -33,7 +35,9 @@ This document breaks Phase 1 (core-loop slice) of Sausage Clicker into epics and
 
 ### Functional Requirements
 
-Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Source section in brackets.
+The GDD has no numbered FRs, so these IDs are assigned here. Source section in brackets. Phase 1 is FR1 to FR48 and FR37a; Phase 2 starts at FR49, below FR48.
+
+#### Phase 1
 
 **Core and economy**
 - FR1: The game state is plain data advanced by pure transitions; the same core serves the UI, tests and the harness. [Technical Specifications] (G1, G2)
@@ -100,6 +104,61 @@ Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Sourc
 - FR47: Portrait-first UI shell; Phase 1 shows only the tabs it needs. [Art Style] (G1)
 - FR48: Full play by keyboard, and the share bar carries a numeric label. [Controls; Accessibility] (G1)
 
+#### Phase 2
+
+From the GDD v0.5 Phase 2 sections and decisions D38 to D53, as the PRD's "Functional requirements" section asks. Each group is named after the feature it serves in the PRD Scope table. GDD section and decisions are in brackets, the goal in parentheses.
+
+**Regions 2 and 3** (PRD Scope: Regions 2 and 3)
+- FR49: Region 2 (High Street, Stand tier) and region 3 (Seaside Promenade, Van tier) each have four locations, with the location and Batterside branch names of the GDD tables. Their rival bases follow `RIVAL_REGION_STEP` and `RIVAL_LOCATION_STEP`, and the same three rival events run in every region with no per-region values. [Level Types; Locations and rival names; Rival events; D38] (G1)
+- FR50: Items 5 to 8 (Onion Fryer and Loyalty Card Scheme at region 2, Deckchair Delivery and Pier Pavilion Hatch at region 3) take their base cost and output from config. They unlock at their region's tier-up and stay unlocked for the rest of the dimension; after an Ascend only region 1's items are available until region 2 is reached again. [Items; Items by region; D38] (G1)
+- FR51: Items 5 to 8 have their level-1000 signature effects. Onion Fryer makes every item's Small milestones use `SIG_ONION_SMALL` in place of `MILESTONE_SMALL`. Loyalty Card Scheme multiplies the summed dividend line by `SIG_LOYALTY_DIVIDEND`, and the percentages still add. Deckchair Delivery adds `SIG_DECKCHAIR_OFFLINE` to the offline rate of an absence that starts with it at level 1000, inside `OFFLINE_RATE_MAX`. Pier Pavilion Hatch multiplies Shares income by `SIG_PIER_SHARES` while it is at level 1000 at the current location, and the effect ends at Move on. [Items by region; Milestones; Dividends; Shares; D39] (G1, G2)
+- FR52: Move on from the final location of a region before `dimensionUnlockRegion` is the tier-up. The departure is recorded as for any location, the player arrives at the next region's first location, the business tier rises (Cart to Stand, Stand to Van) and the region's items unlock. There is no tier income multiplier. A tier-up dialog names the new tier, the new items and the Batterside branch the player now faces, and at region 1 says that bulk-buy is unlocked. It replaces Phase 1's end-of-slice screen. [Region tier-up; Win/Loss Conditions; D38] (G1)
+- FR53: A Phase 1 save that ended the slice at 1.4 loads with Move on available. That departure re-scores 1.4's conquered record (peak share and time held since the win) instead of adding a second record. [Region tier-up; D38] (G1)
+- FR54: Region achievements: Stand Up Comic (reach the Stand tier), By the Seaside (reach the Van tier) and Fry Day Feeling (counter a Fish Friday rush within 5 s of its start). Thousand Island counts every item's first level-1000 milestone, items 5 to 8 included. [Meta-Progression; PRD open question 6] (G1)
+- FR55: The item list shows each item's next milestone and that milestone's multiplier, with no balance change. [Milestones; PRD open question 4; `deferred-work.md` share-tail entry, option 1] (G1)
+
+**Dimension prestige** (PRD Scope: Dimension prestige)
+- FR56: Winning the final location of `dimensionUnlockRegion` (3 in the Phase 2 config) records it as conquered at the win, leaves Move on unavailable, opens a dimension-complete dialog and unlocks Ascend on the dialog and on the Dimension tab. The player may keep playing there with every system running. The dialog frames Ascend as the business selling up and moving to a new dimension with a large bonus. [Win/Loss Conditions; Ascend; D4, D40] (G1)
+- FR57: Ascend shows the live Dimension currency payout. Pressing it opens a confirmation that lists what resets, what is kept and the payout, and warns that an unclaimed welcome-back x2 will be lost. Confirming opens the twist choice (FR69), and picking a twist performs the Ascend. Cancelling at either step changes nothing. Ascend is unavailable while a reward-route mini-game session is open, it ends an open Arcade game (which pays nothing), and the game saves before it. [Ascend; D40, D52; Architecture 9.2] (G1)
+- FR58: An Ascend resets the world map (back to region 1, location 1), the conquered list, dividend levels, Shares, `sharesEarnedThisDimension`, the Franchise tree, Cash, items, Grill Master, Night Shift levels and the twist. It clears what Move on clears (the active event, customer, timed boosts and click tokens) and an unclaimed welcome-back record. It keeps Dimension currency, the permanent tree, achievements, the mini-game cooldown, a waiting before-you-go boost, settings and the Auto-buy switch. Rival curves do not scale by dimension. [Prestige and Reset Mechanics; Ascend; D16, D40, D41, D52] (G1)
+- FR59: The payout is `floor(DIM_SCALE * (sharesEarnedThisDimension / DIM_REFERENCE)^DIM_EXPONENT)` Dimension currency, where `sharesEarnedThisDimension` counts Shares from conquered locations only, never from a customer reward. [Prestige and Reset Mechanics; Shares; D52] (G1, G2)
+- FR60: The dimension number starts at 1 and rises by one at each Ascend. It is saved, and the import preview reads it. The Dimension tab appears at the first Ascend unlock and stays. It holds Ascend with its live payout, the dimension number and the current twist, and later the permanent tree and the milestones (FR64, FR67). [Ascend; Art Style; D40; Architecture 9.4] (G1)
+- FR61: Achievement progress is lifetime. Counters and family counts (locations conquered, customers served, events countered and the rest) never fall at an Ascend, although the lists they were read from are cleared. [Ascend; Meta-Progression; D40] (G1)
+- FR62: Dividend upgrades are priced on the higher of the current income and the highest income reached in the current dimension. An Ascend resets that peak. The lifetime highest income stays for its achievement family. [Dividends; issue #133] (G1, G2)
+- FR63: Sell Up and Ship Out is earned at the first Ascend. The dimensions-completed family has thresholds `FAMILY_DIM_BASE * FAMILY_DIM_STEP^n`. [Meta-Progression; D52] (G1)
+
+**Permanent tree and Auto-buy** (PRD Scope: Permanent tree and Auto-buy)
+- FR64: A permanent tree, bought with Dimension currency and never reset, has four upgrades. Brand Recognition multiplies global income by `PT_BRAND_MULTIPLIER` per level, multiplied. Sleeping Partner adds `PT_SLEEPING_RATE_STEP` offline rate per level. Long Weekend adds `PT_LONG_WEEKEND_HOURS` offline cap per level. Auto-buy has one level. Each upgrade has its own `PT_MAX_LEVEL`, `PT_PRICE_BASE` and `PT_PRICE_GROWTH`, and the next level costs `PT_PRICE_BASE * PT_PRICE_GROWTH^level`. [Upgrade Trees; D42] (G1)
+- FR65: The effective offline rate is clamped at `OFFLINE_RATE_MAX`. It covers the base rate, Sleeping Partner, Night Shift, the before-you-go boost, the Deckchair Delivery signature and any twist. The clamp replaces Story 6.5's config rule that kept the sum at 1 or less. The Dimension tab shows the effective rate and says when a level would add nothing. [Upgrade Trees; Automation Systems; D42] (G1, G2)
+- FR66: Auto-buy buys items, Grill Master levels and dividend upgrades one at a time, choosing by the harness bot's payback rule. It never buys Night Shift, Franchise or permanent-tree levels. It is on when bought and has a saved on/off switch beside the buy amount. It runs only while the game is running, never in an offline settle. [Upgrade Trees; Automation Systems; D43; Architecture 6.2, A-1] (G1, G2)
+- FR67: Dimension milestones unlock without a purchase and pay no currency. Dimension 2 unlocks Order Memory and dimension 3 the street performer, both placeholders in Phase 2. The Dimension tab lists both, and each shows "Coming in a later update" once reached. [Upgrade Trees; D5, D46] (G1)
+
+**Twists** (PRD Scope: Twists)
+- FR68: Two twists act as multipliers on existing numbers. Vegan multiplies item and Grill Master costs by `TWIST_VEGAN_ITEM_COST` (not dividend upgrades or Night Shift) and customer frequency by `TWIST_VEGAN_CUSTOMER_FREQUENCY` (dividing `CUSTOMER_INTERVAL`, not changing rival spies). Cut-throat multiplies `RIVAL_GROWTH` by `TWIST_CUTTHROAT_RIVAL_GROWTH` and Shares per second by `TWIST_CUTTHROAT_SHARES`. Dimension 1 has no twist. A twist lasts one dimension, is saved, and is shown on the Dimension tab. [Prestige and Reset Mechanics; Twist choice; Items; Shares; D44] (G1, G2)
+- FR69: At each Ascend the player must pick one of the offered twists (both in Phase 2, with no "no twist" option) in a twist-choice dialog. Each card opens with a one-line premise, then states its multipliers in plain words with the numbers. [Twist choice; Controls and Input; D40, D44] (G1)
+
+**Condiment Timing and the Arcade** (PRD Scope: Condiment Timing and the Arcade)
+- FR70: Condiment Timing is a second mini-game on the shared `MiniGame` interface. A marker sweeps the bar end to end in `CT_SWEEP_SECONDS`, and the player stops it with a click, tap, Space or Enter. A session is `CT_ATTEMPTS` attempts of up to `CT_ATTEMPT_SECONDS`, `CT_GAP_SECONDS` apart. Each attempt has a sweet spot `CT_ZONE_WIDTH` wide with its centre drawn from `CT_ZONE_CENTRE_RANGE` by the session seed, and scores `CT_POINTS` by distance. Bands come from `CT_BAND_MIN_SCORES`. A key repeat never stops the marker. Relaxed timing divides the sweep speed and multiplies the attempt time by `RELAXED_TIME_SCALE`. It is unlocked from the start. [Mini-games; D45] (G1)
+- FR71: Each reward route (customer bigger reward, welcome-back x2, before-you-go boost) lists every unlocked mini-game, and the player picks one. Rewards, bands, the shared `MINIGAME_COOLDOWN` and the one-open-session rule are the same whichever game is played. [Mini-games; D46] (G1)
+- FR72: An Arcade tab, shown from the start, plays any unlocked mini-game at any time. A session pays nothing, starts no cooldown and counts towards no achievement or counter. The cooldown does not block it. Starting a reward session ends an open Arcade game, and an Arcade game does not stop a customer's stay. Order Memory is listed as locked ("Unlocks at dimension 2"), and from dimension 2 as "Coming in a later update". [Mini-games; Art Style; D5, D46; Architecture 11] (G1)
+- FR73: Perfect Condiment is earned by scoring the top band in Condiment Timing in a reward session. Arcade sessions do not count. [Meta-Progression; D46] (G1)
+
+**Investor and rival spy** (PRD Scope: Investor and rival spy)
+- FR74: The investor joins the customer draw at `CUSTOMER_WEIGHT_INVESTOR`, but only while the Shares rate is above 0. Its free reward is `CUSTOMER_INVESTOR_FREE_SECONDS` of current income in Cash. Its bigger reward is `CUSTOMER_INVESTOR_BIG_SECONDS * MINIGAME_REWARD_CAP * bandFraction` seconds of the current Shares rate (twist and dominance included), paid in Shares that do not count towards `sharesEarnedThisDimension`. D18's floor does not apply to it. [Customers; Shares; D47, D52] (G1)
+- FR75: When a rival event starts with no customer present, a rival spy appears with chance `RIVAL_SPY_CHANCE`, drawn from the seeded customer randomness. It stays `CUSTOMER_STAY_SECONDS` or until its event ends, whichever is sooner. Under the Customers wait setting it stays until served or dismissed. A regular customer who falls due during its stay waits. Its free reward is `CUSTOMER_SPY_FREE_SECONDS` of current income in Cash. Its bigger reward ends the event if it is still running and pays `CUSTOMER_SPY_BIG_SECONDS * MINIGAME_REWARD_CAP * bandFraction` seconds of income in Cash, never below the free reward. An event a spy ends is not countered. Customer-frequency changes do not change `RIVAL_SPY_CHANCE`. [Customers; Rival events; D36, D48] (G1)
+- FR76: Phase 2 customers appear in every region, region 1 included, and serving any type counts one customer served. Spy Who Loved Me is earned by serving 10 rival spies. [Customers; Meta-Progression; D34, D48] (G1)
+
+**Phase 2 harness** (PRD Scope: Phase 2 harness; every epic extends it)
+- FR77: The harness runs the Phase 2 config (`--phase 2`, `dimensionUnlockRegion` 3, targets in `data/targets/phase2.ts`). A run lasts to the Ascend unlock, or through dimension 2's region 1 for the dimension-2 targets. The report gives the time to each location win, each region and the first dimension on both clocks. [Balance harness; D50; Architecture 13] (G2)
+- FR78: The Phase 2 bot policy Ascends at the unlock plus a configurable delay. It buys permanent-tree levels by a configurable priority list (default: Auto-buy, then the cheapest Brand Recognition level, then Sleeping Partner and Long Weekend), takes a configurable twist, and plays reward-route mini-games at its configured band whichever game is offered. [Balance harness; D50] (G2)
+- FR79: The Phase 2 targets (M5, M6) pass. The first dimension takes 86,400 to 172,800 s of wall clock on `mixed`, checked nightly and at the exit. Regions 2 and 3 keep the stall rule for `idle`, `active` and `baseline`. `idle` wins every location of regions 2 and 3 within `LOCATION_MAX_SECONDS`. The dividend band holds in the middle locations of regions 2 and 3. Dimension 2's region 1 takes at most `DIM2_REGION1_RATIO` of dimension 1's for `active` at Ascend delay 0, for each twist, and each twist passes the stall rule through dimension 2's region 1. Phase 1's region-1 targets still pass with the investor and rival spy in play (C1). Some readings are report-only: dimension 2's region-1 time for each twist, when `baseline` and `mixed` first buy Night Shift, and C2's offline Cash share on `mixed`. [Balance harness; D50; PRD M5, M6, C1, C2, open questions 3 and 5] (G2)
+
+**Hosted test build and friends' playtest** (PRD Scope: Hosted test build and friends' playtest)
+- FR80: The release deploy serves the Phase 2 config as a release build with no debug panel. Settings shows the game version, and Copy diagnostics gives the game version and the dimension and region reached. [Platform-Specific Details; D49, D54; PRD M7] (G1, G3)
+- FR81: A friend's save loads in every later build through migrations, and an older build refuses a newer save instead of downgrading it. [Platform-Specific Details; D49; Architecture 9.3] (G1, G3)
+- FR82: Friends send feedback by hand: the Copy diagnostics text plus D49's four questions and M8's fifth, "Was it fun? If not, why not?", through a channel the owner chooses. The game sends nothing. The Phase 2 exit report, `_bmad-output/implementation-artifacts/phase-2-exit-report.md`, records M5 to M8, C1 and C2, with friends named Friend A, Friend B and so on. [Platform-Specific Details; Success Metrics; D49; PRD Success metrics] (G1)
+- FR83: Before the hosted build, each rival and branch name the build ships is searched for clashes with real businesses, and any clash is renamed. [Locations and rival names; D8; PRD open question 11] (G1)
+
 ### NonFunctional Requirements
 
 - NFR1 (performance): 60 fps during a 10-minute active session on a mid-range phone browser from 2020 or later. CI gates on desktop Chromium with 4× CPU throttle; the owner checks a real phone at Phase 1 exit. [D14; Architecture 7.4]
@@ -115,6 +174,22 @@ Phase 1 only. The GDD has no numbered FRs, so these IDs are assigned here. Sourc
 - NFR11 (testing): Vitest for core, Playwright for end-to-end, the harness in CI; ATDD per `AGENTS.md`. [Technical Specifications; `docs/standards/testing.md`]
 - NFR12 (portability): avoid APIs that break inside a Capacitor WebView. [Technical Specifications]
 - NFR13 (language): UK English in prose, American English in code. [`AGENTS.md`]
+
+**Phase 2 additions** (PRD "Non-functional requirements"). NFR1 to NFR13 hold for the Phase 2 build.
+
+- NFR14 (accessibility, Condiment Timing): it plays with one key or one tap. It announces each attempt's points and the final band, slows under Relaxed timing, and honours Reduced motion: the marker still moves, since it is the game, and decorative animation stops. Non-visual play is a recorded 1.1.1 exception, as for Sausage Catch (D37). The game is also an exception to 2.1.3 Keyboard (No Exception), an adopted-by-default criterion, for D37's reason: the mini-game is optional and the free reward is always offered. The P2-E5 story records both reasons. [D45; PRD]
+- NFR15 (accessibility, rival spy): under the Customers wait setting the spy waits until it is served or dismissed (2.2.1). [D36, D48]
+- NFR16 (accessibility, Ascend): Ascend asks for confirmation. The confirmation lists what resets, what is kept and the payout, warns that an unclaimed welcome-back will be lost, and can be cancelled (3.3.4, and the adopted 3.3.6). [D40, D52]
+- NFR17 (accessibility, twist choice): the twist choice is a modal dialog that moves focus into it and returns focus on cancel (2.4.3). It states each twist's effect in text with its numbers, not by colour or icon alone (1.4.1). [D40, D44]
+- NFR18 (accessibility, dialogs): the tier-up and dimension-complete dialogs are announced (4.1.3) and reachable by keyboard (2.1.1), like Phase 1's end-of-slice screen. Hearing them in a screen reader is part of the owner's open pass O2. [GDD Accessibility]
+- NFR19 (accessibility, tabs): the Dimension and Arcade tabs get the same axe checks as every other tab. [PRD]
+- NFR20 (security, import): save import validates every new field: the dimension number, a known twist id, permanent-tree levels within their maximums, Dimension currency finite and not negative, and the Auto-buy switch. A field that fails rejects the whole import (ASVS V1, V2). [GDD Security; PRD]
+- NFR21 (security, hosted build): the hosted build ships no debug panel and no secrets. [D49; PRD]
+- NFR22 (reliability, saves): a friend's save loads in every later build through migrations, and an older build refuses a newer save. Every change to what a save holds follows the `AGENTS.md` save-change rule. [Architecture 9.3; PRD]
+- NFR23 (privacy, playtest): friends' names, contact details and raw messages never go into the repository, PRs or CI output. A friend's Copy diagnostics text is never committed. Exit reports name friends as Friend A, Friend B and so on, and record only derived facts. A test fixture based on a friend's save is rebuilt from synthetic data. [PRD Privacy]
+- NFR24 (performance, offline): NFR3's catch-up bound (under 1 s) applies at the largest offline cap the config allows with every offline source at its maximum. At today's values that is about 32.2 h. [PRD Performance, A3]
+- NFR25 (balance): NFR9 holds, and NFR10 gains the Phase 2 targets (FR79, M6). The effective offline rate never exceeds `OFFLINE_RATE_MAX`, whatever the permanent tree adds, and a unit test checks it. [D42; PRD Balance]
+- NFR26 (testing, proposed): Playwright runs WebKit at the iPhone SE (3rd generation) screen size with touch. It covers the 320 px layout, saves surviving a reload, the return after the page was hidden, and a late save's Move on. CI installs Chromium only, so this needs the owner's workflow change, and the owner can drop it. Real-phone speed, device sleep and screen-reader speech stay owner checks. [PRD open question 7]
 
 ### Additional Requirements
 
@@ -138,6 +213,18 @@ From `game-architecture.md`.
 - AR16: `public/_headers` is drafted as a complete file under `docs/proposed-ci/` (owner decision), mirroring its target path, for the owner to copy into place. `dependabot.yml` already lists `npm`, and `ci.yaml` and `toolchain.env` already match the architecture. Agents cannot edit `.github/workflows/`. [18; `AGENTS.md`] *(As built 2026-12-30: the file moved to `public/_headers` with the Cloudflare Pages deploy, D54; `docs/deploy.md`.)*
 - AR17: `innerHTML`, `dangerouslySetInnerHTML`, `eval` and `new Function` are banned by lint. [15]
 
+**Phase 2 additions.** The architecture has no Phase 2 section yet (Open Item 18). These come from the Phase 2 hooks it already fixes, and from the deferred work and retro watches Phase 2 inherits.
+
+- AR18: Region, dimension and twist logic live in `core/prestige` (`location`, `region`, `dimension`, `twists`), with twist data in `data/twists.ts`. A twist is a set of multipliers read through `derive` and adds no mechanic, so the harness models it. [5, 6.6]
+- AR19: Auto-buy is a step boundary. When it is owned, the instant the best-payback purchase becomes affordable, `(cost - cash) / income`, is computed in closed form and the purchase fires there. At most `MAX_BOUNDARIES_PER_STEP` fire per `step` call, so a coarse background step buys exactly what a 100 ms step would. It never fires in an offline settle. The Auto-buy boundary is the first non-event boundary kind that is saved, so its story adds the save reader's boundary checks (`deferred-work.md`, Story 7.1 entry). [6.2, A-1]
+- AR20: The save payload gains the `dimension` group (number, twist, Dimension currency), permanent-tree levels, the Auto-buy switch, the per-dimension peak income and the lifetime counters an Ascend must not lower. `SCHEMA_VERSION` is 4 today. Each story that changes the payload follows the `AGENTS.md` save-change rule: it states whether `SCHEMA_VERSION` bumps, and a bump ships with its migration step (defaults set in the step) and the new version's fixture from `npm run fixture:save`. A released version's fixture is never regenerated. [9.1, 9.3]
+- AR21: Autosave runs before Ascend, as before Move on and import. [9.2]
+- AR22: The import preview reads the saved dimension number instead of the "Dimension 1" constant in `app/transfer.ts`. [9.4]
+- AR23: Arcade sessions use the mini-game host with `rewards: 'none'`, so the host offers no claim. A mini-game's unlock rule is `{ kind: 'start' }` or `{ kind: 'dimension', dimension >= 2 }`. Condiment Timing is `start`, and Order Memory has no registry entry until Phase 3 (the Arcade lists it from config text only). [11]
+- AR24: `--phase 2` selects `data/targets/phase2.ts` and the Phase 2 config. The per-PR profiles run in `make integration` through `scripts/ci-sim-args.mjs`, and `mixed` and the first-dimension target run in `npm run sim:nightly` (`scripts/nightly-sim.mjs`) and the exit run, not per PR (PRD open question 3). Both scripts are agent-editable. Only `.github/workflows/` changes are the owner's. A report field added or renamed bumps the report version and refreshes the comparison fixture under `tests/fixtures/reports/`. [13, 13.6]
+- AR25: The dimension reset has one registry. `DIMENSION_SCOPE_KEYS` lists every field an Ascend wipes, or the reset wipes it beside the registry, and a test checks that every wiped field resets and every kept field survives. [6.1; `deferred-work.md`, Story 6.5 entry]
+- AR26: Retro watch `epic-10-retro-item-98` carries into Phase 2: `src/core/state/apply.ts` (501 lines), `src/app/main.ts` wiring (515 lines, covered only end to end), the duplicated claim state machine, unattributed 280 to 1,700 ms perf stalls, and late-region Move on. A Phase 2 story that grows one of these reads the watch first and records in its spec what it did about it. [`sprint-status.yaml`]
+
 ### UX Design Requirements
 
 No UX document exists. UX requirements are taken from the GDD (Art Style, Controls) and architecture §16:
@@ -151,6 +238,20 @@ No UX document exists. UX requirements are taken from the GDD (Art Style, Contro
 - UX-DR7: Welcome-back summary shows how far the rival pulled ahead.
 - UX-DR8: End-of-slice screen after region 1's final location.
 - UX-DR9: "DEBUG BUILD" strip on dev builds.
+
+**Phase 2 additions** (GDD Art Style, Controls and Input, Accessibility; architecture §16):
+
+- UX-DR10: Tabs: Arcade is shown from the start, and Dimension from the first Ascend unlock onwards. The Dimension tab holds Ascend and its live payout, the dimension number and current twist, the permanent tree with the effective offline rate, and the dimension milestones.
+- UX-DR11: The tier-up dialog names the new tier, the new items and the Batterside branch the player now faces, and at region 1 says bulk-buy is unlocked. It is non-modal and announced through the live region, like Phase 1's end-of-slice dialog.
+- UX-DR12: The dimension-complete dialog frames Ascend as selling up and moving to a new dimension with a large bonus, holds the Ascend button and offers to keep playing. It is non-modal and announced through the live region.
+- UX-DR13: The Ascend confirmation lists what resets, what is kept and the payout, warns about an unclaimed welcome-back x2, and has Cancel.
+- UX-DR14: The twist choice is a modal dialog with one button per twist. Each card has a one-line premise, then its multipliers in plain words with the numbers. Focus moves in on open and returns on cancel.
+- UX-DR15: The Auto-buy on/off switch sits beside the buy amount once Auto-buy is bought.
+- UX-DR16: Each reward route lists every unlocked mini-game as a choice.
+- UX-DR17: Each item row shows the item's next milestone and its multiplier.
+- UX-DR18: Region 3 has nine rows, and digits 1 to 9 reach every row. Ascend, the twist choice and the permanent tree are ordinary buttons in Tab order.
+- UX-DR19: Settings shows the game version.
+- UX-DR20: The Condiment Timing view follows UX-DR6: instructions text, a Paused overlay with a resume button, and an on-screen stop button for touch. It also announces each attempt's points and the final band.
 
 ### FR Coverage Map
 
@@ -206,6 +307,46 @@ FR48: Epic 10 - Keyboard play and share bar label
 
 NFRs and architecture requirements apply across epics. Epic 1 carries AR1-AR8 (scaffold, lint rules, big numbers, config, RNG, loop). Epic 3 carries AR11-AR13, AR15 and AR16. Epic 7 carries AR9 and AR10. Epic 10 carries AR14 and the UX-DRs. NFR1-NFR3 are verified in Epic 10 (NFR3 also in Epic 6).
 
+**Phase 2**
+
+FR49: Epic 11 - Regions 2 and 3 with their locations and rivals
+FR50: Epic 11 - Items 5 to 8 unlock at tier-up (the reset to region 1's items is Epic 12)
+FR51: Epic 11 - Item 5 to 8 signature effects
+FR52: Epic 11 - Tier-up and its dialog
+FR53: Epic 11 - Phase 1 end-of-slice saves move on
+FR54: Epic 11 - Region achievements and Thousand Island for items 5 to 8
+FR55: Epic 11 - Next milestone in the item list
+FR56: Epic 12 - Final-location win and the dimension-complete dialog
+FR57: Epic 12 - Ascend flow (the twist step is added in Epic 13)
+FR58: Epic 12 - What an Ascend resets and keeps
+FR59: Epic 12 - Dimension currency payout
+FR60: Epic 12 - Dimension number, import preview and Dimension tab
+FR61: Epic 12 - Lifetime achievement counters
+FR62: Epic 12 - Per-dimension peak income for the dividend price
+FR63: Epic 12 - Sell Up and Ship Out and the dimensions-completed family
+FR64: Epic 14 - Permanent tree
+FR65: Epic 11 (the `OFFLINE_RATE_MAX` clamp, Story 11.3) and Epic 14 (the tree's offline sources and the effective-rate display)
+FR66: Epic 14 - Auto-buy
+FR67: Epic 14 - Dimension milestones
+FR68: Epic 13 - Vegan and Cut-throat twists
+FR69: Epic 13 - Twist-choice dialog
+FR70: Epic 15 - Condiment Timing
+FR71: Epic 15 - Mini-game choice on reward routes
+FR72: Epic 15 - Arcade tab
+FR73: Epic 15 - Perfect Condiment
+FR74: Epic 15 - Investor customer
+FR75: Epic 15 - Rival spy customer
+FR76: Epic 15 - Customers in every region and Spy Who Loved Me
+FR77: Epic 11 - `--phase 2` harness config and report
+FR78: Epics 12 to 15 - Bot policy, extended in the epic that adds each choice
+FR79: Epics 11 to 16 - Phase 2 targets, each added by the epic that makes it measurable; the exit run is Epic 16
+FR80: Epic 16 - Hosted Phase 2 release build
+FR81: Epic 16 - Saves load in later builds (every save-changing story also carries NFR22)
+FR82: Epic 16 - Feedback and the Phase 2 exit report
+FR83: Epic 16 - Name clash search
+
+Phase 2 carry. Epic 11 carries AR24 (`--phase 2`). Epic 12 carries AR20 to AR22 and AR25, and NFR16. Epic 13 carries AR18 (twists) and NFR17. Epic 14 carries AR19, NFR24 and NFR25. Epic 15 carries AR23, NFR14 and NFR15. Epic 16 carries NFR21, NFR23 and NFR26, and NFR18 to NFR20 and NFR22 are checked again there. AR26 applies to every Phase 2 story. The UX-DRs go with the story that builds each screen.
+
 ## Epic List
 
 Phase 1 epics follow the phase map's order. The harness (Epic 3) sits straight after items so every later story is validated by it.
@@ -250,15 +391,36 @@ Customers visit and offer rewards; the player plays Sausage Catch for the bigger
 A player can play all of region 1 in a portrait-first, keyboard-accessible interface and reach the end-of-slice screen.
 **FRs covered:** FR47, FR48 (plus the end-of-slice screen from FR14 and the welcome-back screen, UX-DR7, from Epic 6)
 
+### Phase 2 epics
+
+The PRD's Scope table proposes epics P2-E1 to P2-E6 (D13), and the phase map names none. Each epic keeps its P2 label. Twists (P2-E4) come before the permanent tree (P2-E3) for two reasons. Picking a twist is what performs an Ascend (FR57). And the tree's prices are tuned against `DIM2_REGION1_RATIO`, which is measured for each twist (FR79; PRD open question 5). Each epic is standalone. Until Epic 12, region 3's final win ends the slice as region 1's did in Phase 1. Until Epic 13, confirming an Ascend performs it. Until Epic 14, Dimension currency is earned and shown but not spent. Epic 15 adds to the reward routes and customer draw that Epics 11 to 14 leave as they are. Every epic extends the harness for what it adds (FR77 to FR79), and test design for Phase 2 runs before Epic 11.
+
+### Epic 11: Regions 2 and 3 (P2-E1)
+A player who wins region 1 tiers up to the Stand on the High Street and then to the Van on the Seaside Promenade. Items 5 to 8 and their signature effects come with them, along with the region achievements and the next milestone in the item list. The harness runs the Phase 2 config through region 3.
+**FRs covered:** FR49, FR50, FR51, FR52, FR53, FR54, FR55, FR65 (the clamp), FR77, FR79 (regions 2 and 3 readings)
+
+### Epic 12: Dimension prestige (P2-E2)
+A player who wins region 3's final location can Ascend: they see the payout, confirm, collect Dimension currency and start dimension 2 at region 1, keeping their achievements and lifetime counts. The bot Ascends, and the nightly run measures the first dimension.
+**FRs covered:** FR56, FR57, FR58, FR59, FR60, FR61, FR62, FR63, FR78 (Ascend), FR79 (first dimension)
+
+### Epic 13: Twists (P2-E4)
+At each Ascend the player picks Vegan or Cut-throat, and the next dimension plays with that twist's numbers.
+**FRs covered:** FR68, FR69, FR78 (twist), FR79 (each twist's stall rule)
+
+### Epic 14: Permanent tree and Auto-buy (P2-E3)
+A player spends Dimension currency on Brand Recognition, Sleeping Partner, Long Weekend and Auto-buy, which carry from one dimension to the next, and sees the dimension milestones. The tree's prices are tuned so dimension 2's region 1 is faster than dimension 1's.
+**FRs covered:** FR64, FR65 (tree sources and display), FR66, FR67, FR78 (tree priority), FR79 (`DIM2_REGION1_RATIO`)
+
+### Epic 15: Condiment Timing, the Arcade and new customers (P2-E5)
+A player chooses Condiment Timing or Sausage Catch on every reward route, plays either for fun in the Arcade, and meets the investor and the rival spy in every region.
+**FRs covered:** FR70, FR71, FR72, FR73, FR74, FR75, FR76, FR78 (mini-game choice), FR79 (C1)
+
+### Epic 16: Hosted build and friends' playtest (P2-E6)
+Friends play the Phase 2 release build from a link and send feedback by hand, and the owner reads the Phase 2 exit report.
+**FRs covered:** FR80, FR81, FR82, FR83, FR79 (exit run)
+
 ### Later phases (stubs, no stories)
-- **Phase 2** (epic list proposed in D13, moved here from the retired GDD-folder `epics.md`; stories come later):
-  - P2-E1 Regions 2 and 3: High Street and Seaside content, items 5 to 8, signature effects, tier-ups, Phase 2 hand-made achievements.
-  - P2-E2 Dimension prestige: Ascend, `dimensionUnlockRegion = 3`, Dimension currency formula.
-  - P2-E3 Permanent tree: multipliers, offline upgrades, Auto-buy, dimension milestones (the dimension-2 unlock shows a placeholder until Order Memory ships in Phase 3).
-  - P2-E4 Twists: Vegan and Cut-throat, choice screen.
-  - P2-E5 Condiment Timing, Arcade tab, investor and rival spy customers.
-  - P2-E6 Hosted build and playtest: static hosting, diagnostics, friends' playtest. *(Hosting pulled forward: the Cloudflare Pages deploy was built on 2026-12-30 for the Phase 1 build, D54, so P2-E6 keeps the playtest and the Phase 2 config.)*
-  - Exit: harness passes Phase 2 targets including the first dimension; hosted build live; friends' playtest run.
+- **Phase 2:** Epics 11 to 16 above. *(Hosting was pulled forward: the Cloudflare Pages deploy was built on 2026-12-30 for the Phase 1 build, D54, so Epic 16 keeps the Phase 2 config and the playtest.)* Exit: the harness passes the Phase 2 targets, including the first dimension; the hosted build is live; the friends' playtest has run.
 - **Phase 3:** regions 4 to 8, generated regions and twists, Order Memory, full achievements, full balance pass.
 - **Phase 4:** Capacitor mobile, rewarded ads, real-money offline boost, UK GDPR consent.
 - **Phase 5:** art direction and audio.
@@ -289,11 +451,27 @@ Collected here so a fresh session can see them. Update the status column as item
 | 15 | Epic 4 readings: one shared `RIVAL_LIMIT_RATIO`, the retuned rival placeholders, the append-only `conquered` list, no refresh of the final location's record in Phase 1, events not cutting click income, hidden-tab event handling, the Tea Urn reading, the counting rules (D26, D27, D28), CI running `activeHeld`, and the exit-run stall rule | Stories 4.1 to 4.6 | Owner confirmed each recommended answer on 2026-12-18 | Decided |
 | 16 | Placeholder `counterFactor` values (0.25, 0.30, 0.15): an `active` run counters every event it meets, so events may not bite a clicker. Epic 4 agents may not retune them (OD1) | Stories 4.5, 4.6 | Owner decided 2026-12-18: larger factors, with a seconds-to-counter figure in the harness report. Done in the post-epic fixes; values are agent-proposed and the owner confirms them (D28) | Decided |
 | 17 | The share tail before a win: the last stretch of each location's share bar felt slow in the owner's Phase 1 playthrough; options were a lower `WIN_THRESHOLD` with a matching `RIVAL_REGION_BASE`, or a win marker only | Story 10.9 exit; GDD D51 | Owner decided 2026-12-30 (D53): the pace from about 92% is acceptable, so the constants stay; a post-Phase-1 fix marks the win line on the share bar (`sprint-change-proposal-2026-12-30-share-tail.md`) | Decided |
+| 18 | Phase 2 epic order: Twists (P2-E4) are Epic 13, before the Permanent tree (P2-E3, Epic 14), because picking a twist performs the Ascend and `DIM2_REGION1_RATIO` is measured per twist. The PRD's epic column is a proposal (D13) and the phase map names no Phase 2 epics | Epics 13, 14 | Defaulted to the recommended order (2026-12-31). Owner to confirm or reverse | Open, recommendation taken |
+| 19 | `game-architecture.md` has no Phase 2 sections (dimension state, `core/prestige`, twists, the permanent tree, Auto-buy's boundary, the Arcade). AR18 to AR26 are drawn from the GDD and the architecture's existing rules | All Phase 2 epics | Recommended: a `gds-game-architecture` update before sprint planning, so stories build on recorded decisions. The alternative is that each story records its decisions in the architecture as it builds them (the "same PR" rule) | Open |
+| 20 | Every merge to `main` deploys once the owner approves `deploy.yaml`, so Epics 11 to 15 would put an unfinished Phase 2 build on the hosted link | Epics 11 to 16 | Recommended: the owner holds deploy approvals from Epic 11 until Story 16.5, unless a fix to the live Phase 1 build is needed. Owner decides | Open |
+| 21 | Safari may clear a site's storage after 7 days without a visit, inside the two-week playtest | Stories 16.2, 16.5 | Recommended: the playtest kit asks friends to export a save every few days. Story 16.2 decides whether a `persist` retry helps | Open, recommendation in Story 16.5 |
+| 22 | `src/data/regions.ts` names regions 2 and 3 "Market Town" and "Seaside"; the GDD names them High Street and Seaside Promenade | Story 11.1 | Story 11.1 renames them to the GDD's names; Story 16.4 checks every shipped name for clashes | Planned |
+| 23 | Story 16.3 (WebKit phone emulation, NFR26) needs the owner to add WebKit to CI; agents cannot edit `.github/workflows/` | Story 16.3 | Owner decides whether to keep the story and, if so, makes the workflow change the PR proposes | Open |
+| 24 | Retro action `epic-10-retro-item-94` (a `make lint` check that frozen-spec test names exist) is a process tool, not a Phase 2 story | Every Phase 2 story | Not given a story here. Until it exists, the Phase 2 definition of done asks each spec to name its tests at freeze, and review checks them by hand. Owner decides when to build it | Open |
+| 25 | Retro watches `epic-10-retro-item-98`: `apply.ts` at 501 of 600 lines, `main.ts` wiring at about 515 lines and covered only end to end, the duplicated claim state machine, and unattributed perf stalls | Every Phase 2 story (AR26) | Each story that grows these files says so in its PR; Epic 12's Ascend is the likeliest to push `apply.ts` past 600 lines and splits it if so | Carried |
+| 26 | The share-bar win-marker fix (`post-phase-1-share-bar-win-marker`) is still `backlog` | Story 16.5 | It merges before the hosted Phase 2 build; Story 16.5's gate checks it | Open |
+| 27 | Owner checks O1, O3 and the phone half of O4 (`phase-1-exit-report.md`) have not run | Story 16.5 | They run before the hosted Phase 2 build, on the iPhone SE (3rd generation). Story 16.3 covers what emulation can | Open |
+| 28 | Items 5 to 8 at level 1000 are likely out of reach at the shipped cost growth, as Open Item 8 found for region 1, so their signature effects (Story 11.3) and Thousand Island for those items (Story 11.6) may not be earned in Phase 2 play | Stories 11.3, 11.6 | Decided at PRD open question 6 (2026-12-30): level 1000 is not a Phase 2 target, and Open Item 8's retune comes before the first public release. The stories build and test the effects by test setup; `ITEM_COST_GROWTH` and the milestone multipliers change only by owner decision (D34) | Decided (PRD) |
+| 29 | ASVS 2.3.1 is cited for the first time (Story 12.2, Ascend step order) and has not been checked against the ASVS 5.0.0 text (Open Item 11's rule) | Story 12.2 | Checked when Story 12.2's spec is frozen; Story 16.6 lists every Phase 2 ID with its check | Open |
+| 30 | Owner planning proposals from the Phase 1 playthrough (`epic-10-retro-item-96`: Float in the Till, the keyboard top band, `mixed` pacing, the bad Food critic reward, level-1000 pace, the achievement budget) are not in these epics | Owner session | If the session changes constants or stories, `bmad-correct-course` updates these epics; `mixed` pacing bears on M5 | Open |
 
 **Process notes**
 - The PRD is a thin wrapper (Option B). The GDD is the requirements document, and FRs cite the shared goals G1 to G3.
 - Moving FR9 (reset on Move on) from Epic 5 to Epic 4 was approved by the owner.
 - Hidden joke achievements, Relaxed timing and the keep-playing option after the end-of-slice screen were added to scope by the owner.
+- Phase 2 (2026-12-31): written from the GDD v0.5, the PRD and the phase map, with the same rules as Phase 1. Under the owner's standing instruction to take the recommended option, the workflow's menus were not put to the owner: the Step 1 requirements inventory, the Step 2 epic list and each epic's stories in Step 3 were each continued with the recommended [C]. The owner reviews them in the PR.
+- Phase 2 design choices taken as recommendations, for the owner to confirm: the epic order (Open Item 18); FR53 (the Phase 1 save at the end of the slice) built in Story 11.1, because 11.1 changes what the saved end of slice means; the `OFFLINE_RATE_MAX` clamp built in Story 11.3, not Epic 14, because the Deckchair signature alone breaks Story 6.5's offline-sum rule; each epic standing alone (until Epic 12 the end of region 3 ends the slice, until Epic 13 the Ascend takes no twist, until Epic 14 Dimension currency is earned but not spent); the harness bot's mini-game defaulting to Sausage Catch (Story 15.2), so the Phase 1 goldens do not move.
+- Phase 2 final validation (2026-12-31): every FR49 to FR83 is cited by at least one story, every NFR14 to NFR26, AR18 to AR25 and UX-DR10 to UX-DR20 likewise, and AR26 applies through the Phase 2 definition of done. No story cites a later story or epic as a dependency. File churn was considered: Epics 11 to 15 each touch `core/state/apply.ts`, `core/config/schema.ts`, `data/balance.ts` and the harness policy. The split is kept, because each epic ends in its own harness run (the balance feedback loop D50 asks for) and a merged epic would put several untuned mechanics into one run, so a failing target could not be traced to one of them.
 
 ## Epic 1: Core engine
 
@@ -2639,3 +2817,1112 @@ So that I know whether the loop is fun before Phase 2 starts.
 **Then** they are listed for the owner
 
 **As built (Story 10.9; not an acceptance criterion):** the exit report is `_bmad-output/implementation-artifacts/phase-1-exit-report.md` (verdicts with numbers, the ASVS and WCAG check, the owner list, and the playthrough checklist, unticked, OD4). On the shipped config `idle`, `active` and `baseline` pass every target on nominal bounds on seeds 1 to 5 with no `pass (tolerance)`, `move-on-delay` passes and no required stage is `not-yet-available` (`src/sim/phase-1-exit.test.ts`, which reads the CI profile set as a `--phase-exit` run); the events cost is 0.98% on average and 3.37% at worst over seeds 1 to 20 (D33); `mixed` and `longAbsence` are inside their bands. No constant moved and `SCHEMA_VERSION` stays 4. The playthrough, the keyboard-only Sausage Catch run, the Float in the Till revisit and the `mixed` pacing judgement are the owner's.
+
+---
+
+# Phase 2: Through the first dimension
+
+Stories for Epics 11 to 16, written on 2026-12-31 under the same rules as Phase 1: the GDD (v0.5) is the requirements document, the phase map fixes scope and the exit, every acceptance criterion is testable, core-logic stories include unit tests, every story marked ⚖ includes a passing harness run in its definition of done, and criteria name tunables by config key.
+
+**Definition of done (every Phase 2 story), on top of the Epic 1 gates:**
+- Story 11.2 adds the `--phase 2` run to `make integration`. From then on, a story marked ⚖ needs a passing run of both the `--phase 1` and the `--phase 2` profiles.
+- A golden report or comparison fixture that moves is listed in the PR, with what moved and why. A test bound that moves is listed with its before and after values (`AGENTS.md`).
+- Balance ownership (D34): a story tunes only the constants it adds, such as a feature's reward sizes, durations, rates or prices. The rival and event knobs and the economy-wide curve (`ITEM_COST_GROWTH` and the milestone multipliers) change only by owner decision, proposed with before and after numbers over seeds 1 to 20. If a feature cannot fit at a size its GDD section still recognises, the story stops and asks the owner.
+- A story that changes what a save holds, or what a saved value may be, states its `SCHEMA_VERSION` decision with the reason (AR20, `AGENTS.md`).
+- The spec, when frozen, names the test that checks each acceptance criterion. The story also reads the `deferred-work.md` entries it owns before it starts, and the AR26 watch if it grows `apply.ts` or `main.ts`.
+- A story that cites an ASVS or WCAG ID not cited before checks it against the ASVS 5.0.0 or WCAG 2.2 text as it is written (Open Item 11).
+
+## Epic 11: Regions 2 and 3 (P2-E1)
+
+A player who wins region 1 tiers up to the Stand on the High Street and then to the Van on the Seaside Promenade. Items 5 to 8 and their signature effects come with them, along with the region achievements and the next milestone in the item list. The harness runs the Phase 2 config through region 3. Serves G1 and G2. Carries AR24, NFR18 (tier-up dialog), NFR25 (the clamp) and UX-DR11, UX-DR17 and UX-DR18.
+
+**Definition of done (every story in this epic):** the Phase 2 definition of done above. Phase 2 test design (`bmad-testarch-test-design`) has set the target bounds, profiles and seeds before Story 11.2 adds a target (PRD open question 3). Until Epic 12, the final location of `dimensionUnlockRegion` ends the slice as region 1's did in Phase 1.
+
+### Story 11.1: Tier-up into regions 2 and 3 ⚖
+
+As a player,
+I want winning a region's last location to move my business up a tier into the next region,
+So that the game carries on past the Village Fête.
+
+**Serves:** FR49, FR50, FR52 (the core move), FR53, NFR22, G1. **ASVS:** 1.5.2, 2.2.3.
+
+**Acceptance Criteria:**
+
+**Given** the config
+**When** it loads
+**Then** it has `dimensionUnlockRegion`, set to 3 in the shipped config (region numbers counted from 1, as in the GDD), validated to lie between 1 and the number of regions
+**And** regions 2 and 3 carry the GDD's names and ids, High Street (Stand) and Seaside Promenade (Van), with the location and Batterside branch names of the GDD tables, replacing the "Market Town" and "Seaside" names in `src/data/regions.ts`
+**And** their rival bases follow `RIVAL_REGION_STEP` and `RIVAL_LOCATION_STEP`, and the three rival events run in every region with no per-region values
+
+**Given** a win at the final location of a region before `dimensionUnlockRegion`
+**When** it happens
+**Then** it works as any win: Move on appears and waits for the player, and the region-complete achievement event is raised for that region
+
+**Given** Move on from that final location
+**When** the player confirms it
+**Then** the departure is recorded as for any location (dominance from peak share and time held), the player arrives at the next region's first location, and the business tier rises (Cart to Stand, Stand to Van)
+**And** no tier income multiplier is applied, and the next region's locations pay Shares grown by `SHARES_TIER_GROWTH`
+
+**Given** the items of regions 2 and 3
+**When** the player has reached a region in the current dimension
+**Then** that region's items (Onion Fryer and Loyalty Card Scheme at region 2, Deckchair Delivery and Pier Pavilion Hatch at region 3) are buyable, with their base cost and output from config, and stay buyable at every later location of the dimension
+**And** before that region is reached they are not shown as buyable and cannot be bought (a buy action for one is refused by the core)
+
+**Given** a win at the final location of `dimensionUnlockRegion`
+**When** it happens
+**Then** the slice ends there as region 1's did in Phase 1: the location is conquered at the win, Move on is unavailable and the end-of-slice dialog opens
+
+**Given** Fête Worse Than Death
+**When** region 1's final location is won
+**Then** it is earned and bulk-buy unlocks, now keyed to that win and not to the end-of-slice flag
+**And** a save that earned it at Phase 1's end of slice keeps it
+
+**Given** a Phase 1 save that ended the slice at 1.4
+**When** it loads in this build
+**Then** Move on is available, and that departure re-scores 1.4's conquered record (peak share and time held since the win) instead of adding a second record
+**And** the story states its `SCHEMA_VERSION` decision for the changed meaning of the saved end-of-slice flag, and a migration test loads each released save fixture (v1 to v4) that holds it
+
+**Given** `make integration`
+**When** the `--phase 1` profiles run on this config
+**Then** each run ends at region 1's final win, as before, and every Phase 1 target still passes on its nominal bounds
+
+### Story 11.2: Phase 2 harness run and the regions 2 and 3 targets ⚖
+
+As the owner,
+I want the harness to play the Phase 2 config through region 3 and check its pacing,
+So that I know regions 2 and 3 neither stall nor drag before the dimension is built on them.
+
+**Serves:** FR77, FR79 (regions 2 and 3 targets and the Night Shift reading), AR24, NFR10, G2.
+
+**Acceptance Criteria:**
+
+**Given** `npm run sim -- --phase 2`
+**When** it runs
+**Then** it selects `src/data/targets/phase2.ts` and the shipped config, and runs each profile until the final location of `dimensionUnlockRegion` is won (the Ascend unlock from Epic 12)
+**And** an unknown phase is refused with a message and exit code 2, as Phase 1's bad arguments are
+
+**Given** the Phase 2 report
+**When** a run finishes
+**Then** it gives the time to each location win, each region and the end of the dimension on both the wall clock and the game clock
+**And** a report field added or renamed bumps the report version and refreshes the comparison fixture (`tests/fixtures/reports/`), listed in the PR
+
+**Given** `idle`, `active` and `baseline` on the Phase 2 seeds
+**When** the targets are checked
+**Then** no location or region of regions 2 and 3 breaks the stall rule (`STALL_RATIO` against the previous comparable stage)
+**And** `idle` wins every location of regions 2 and 3 within `LOCATION_MAX_SECONDS`
+**And** the dividend share holds inside the dividend band in the middle locations of regions 2 and 3
+
+**Given** the report-only readings
+**When** a `--phase 2` run of `baseline` or `mixed` finishes
+**Then** the report shows the time of its first Night Shift purchase, or that it never bought one, with no pass or fail
+
+**Given** `make integration`
+**When** it runs
+**Then** it runs the `--phase 2` profiles that test design chose, through `scripts/ci-sim-args.mjs`, beside the unchanged `--phase 1` run, and fails on a Phase 2 target failure
+**And** a target that fails on the shipped values is reported to the owner with the numbers over seeds 1 to 20 and options. The story does not move a rival, event or economy-wide knob itself (D34), and may tune only items 5 to 8's base cost and output
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: Night Shift reachability, decided as a report-only reading.
+
+### Story 11.3: Item 5 to 8 signature effects and the offline-rate clamp ⚖
+
+As a player,
+I want items 5 to 8 to have their own level-1000 signature effects,
+So that pushing each new item to 1000 is worth it.
+
+**Serves:** FR51, FR65 (the clamp), NFR25, G1, G2.
+
+**Acceptance Criteria:**
+
+**Given** the Onion Fryer at level 1000 at the current location
+**When** milestone multipliers are derived
+**Then** every item's Small milestones use `SIG_ONION_SMALL` in place of `MILESTONE_SMALL`, and only the highest tier still applies at a level
+
+**Given** the Loyalty Card Scheme at level 1000
+**When** dividend income is derived
+**Then** the summed dividend line is multiplied by `SIG_LOYALTY_DIVIDEND`, and the dividend percentages still add and never multiply
+
+**Given** an absence that starts with the Deckchair Delivery at level 1000
+**When** it is settled
+**Then** `SIG_DECKCHAIR_OFFLINE` is added to that absence's offline rate
+
+**Given** the Pier Pavilion Hatch at level 1000 at the current location
+**When** the Shares rate is derived
+**Then** it is multiplied by `SIG_PIER_SHARES`, and the effect ends at Move on with the item's levels
+
+**Given** the effective offline rate (the base rate, Night Shift, the before-you-go boost and the Deckchair Delivery signature)
+**When** `derive` computes it
+**Then** it is clamped at `OFFLINE_RATE_MAX`, and a unit test with every source at its maximum shows the rate never exceeds it
+**And** the clamp replaces Story 6.5's config rule that kept the sum at 1 or less, and the GDD and architecture 8.1 say so
+
+**Given** each signature
+**When** its unit test runs
+**Then** it reaches level 1000 by test setup and checks the effect, and a second test shows the effect is absent at level 999
+
+**Given** the harness
+**When** these effects ship
+**Then** the bot's payback rule values them as it values Phase 1's signatures, and the `--phase 1` and `--phase 2` runs pass
+
+### Story 11.4: Tier-up dialog and the nine-row item list
+
+As a player,
+I want a tier-up to tell me what changed and to reach every item from the keyboard,
+So that I know what the new region offers and can play it without a pointer.
+
+**Serves:** FR52 (dialog), FR48, NFR18, UX-DR11, UX-DR18, G1. **WCAG:** 2.1.1, 2.4.3, 3.2.5, 4.1.3.
+
+**Acceptance Criteria:**
+
+**Given** Move on from a region's final location before `dimensionUnlockRegion`
+**When** the player arrives in the next region
+**Then** a tier-up dialog names the new tier, the new items and the Batterside branch the player now faces
+**And** at region 1's tier-up it also says that bulk-buy is unlocked
+
+**Given** the tier-up dialog
+**When** it opens
+**Then** its text is announced through the live region, it is reachable by keyboard and it is non-modal: Tab and Escape never trap focus, like Phase 1's end-of-slice dialog
+
+**Given** region 3
+**When** the item list shows Grill Master and items 1 to 8
+**Then** the digit keys 1 to 9 buy each of the nine rows in list order, under the existing shortcut rules (play area focused, shortcuts on)
+
+**Given** the 320 px portrait layout
+**When** region 3's nine rows are shown
+**Then** nothing is clipped and no horizontal scroll appears (Playwright at 320 px)
+
+**Given** the fixed art slots
+**When** the shell renders regions 2 and 3
+**Then** the Stand and Van, and the region 2 and 3 rival shops and map tiles, are drawn as labelled slots (GDD Art Style), and no layout moves when one is filled
+
+**Given** axe
+**When** it runs on the Map tab with the tier-up dialog open
+**Then** it reports no violations
+
+### Story 11.5: Next milestone in the item list
+
+As a player,
+I want each item to show its next milestone and what it will multiply by,
+So that I can see what a few more levels will give me.
+
+**Serves:** FR55, UX-DR17, G1. **WCAG:** 1.3.1, 4.1.2.
+
+**Acceptance Criteria:**
+
+**Given** an item or Grill Master row
+**When** it renders
+**Then** it shows the next milestone level above the current level and that milestone's multiplier, read from the milestone config (`MILESTONE_SMALL`, `MILESTONE_BIG`, the huge tier, and `SIG_ONION_SMALL` when the Onion Fryer signature is active)
+
+**Given** a level that crosses a milestone
+**When** the row updates
+**Then** it shows the following milestone
+
+**Given** the row's accessible name
+**When** a screen reader reads it
+**Then** the next milestone and its multiplier are part of the text, not shown by colour or icon alone
+
+**Given** the economy
+**When** this story ships
+**Then** no balance value changes, and the harness report is unchanged
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: show the next milestone in the item list (option 1).
+
+### Story 11.6: Region achievements ⚖
+
+As a player,
+I want achievements for reaching the new tiers and for a fast Fish Friday counter,
+So that regions 2 and 3 have their own goals.
+
+**Serves:** FR54, FR36, G1.
+
+**Acceptance Criteria:**
+
+**Given** the tier-up into region 2
+**When** the player arrives
+**Then** Stand Up Comic is earned, and By the Seaside at the tier-up into region 3
+
+**Given** a Fish Friday rush
+**When** the player counters it within `HAND_MADE_THRESHOLDS.fryDayFeelingSeconds` of its start, measured on the game clock
+**Then** Fry Day Feeling is earned, and an auto-countered or uncountered rush does not earn it
+
+**Given** Thousand Island
+**When** any of items 5 to 8 first reaches level 1000
+**Then** that item's Thousand Island achievement is earned, as for items 1 to 4
+
+**Given** each new achievement
+**When** it is earned
+**Then** it pays `ACHIEVEMENT_BONUS` and survives Move on, and its id is appended so no earlier id moves
+**And** the story states its `SCHEMA_VERSION` decision for the new ids
+
+**Given** the Achievements tab
+**When** it renders
+**Then** the new achievements appear with their conditions
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: Thousand Island covers items 5 to 8.
+
+## Epic 12: Dimension prestige (P2-E2)
+
+A player who wins region 3's final location can Ascend: they see the payout, confirm, collect Dimension currency and start dimension 2 at region 1, keeping their achievements and lifetime counts. The bot Ascends, and the nightly run measures the first dimension. Serves G1 and G2. Carries AR20, AR21, AR22, AR25, NFR16, NFR18, NFR19, NFR20, NFR22 and UX-DR10 (Dimension tab), UX-DR12 and UX-DR13.
+
+**Definition of done (every story in this epic):** the Phase 2 definition of done. Until Epic 13, confirming an Ascend performs it and dimension 2 has no twist. Until Epic 14, Dimension currency is earned and shown but has nothing to buy.
+
+### Story 12.1: Dimension state and the live payout ⚖
+
+As a player,
+I want winning region 3's final location to complete the dimension and show what an Ascend would pay,
+So that I can see the reward for going on.
+
+**Serves:** FR56 (core), FR59, FR60 (dimension number, import preview), AR20, AR22, NFR20, NFR22, G1, G2. **ASVS:** 1.5.2, 2.2.1, 2.2.3.
+
+**Acceptance Criteria:**
+
+**Given** a win at the final location of `dimensionUnlockRegion`
+**When** it happens
+**Then** the location is recorded as conquered at the win, Move on stays unavailable, every system keeps running, and the state records that Ascend is unlocked in place of the end of the slice
+
+**Given** Shares earned during a dimension
+**When** they are credited online or offline
+**Then** `sharesEarnedThisDimension` rises by the Shares paid by conquered locations only, and a Share from any other source never counts
+
+**Given** the live payout
+**When** it is derived
+**Then** it is `floor(DIM_SCALE * (sharesEarnedThisDimension / DIM_REFERENCE)^DIM_EXPONENT)` Dimension currency, as a `Big`, rising as Shares are earned while the player stays
+
+**Given** a new game
+**When** it starts
+**Then** the dimension number is 1, Dimension currency is 0 and there is no twist
+
+**Given** the save payload
+**When** this story ships
+**Then** it holds the `dimension` group (dimension number, twist, Dimension currency) and `sharesEarnedThisDimension`. `SCHEMA_VERSION` bumps with a migration step that sets each new field's default (dimension 1, no twist, 0 currency, and Shares earned rebuilt or set to 0 as the spec decides, with the reason), and the new version's fixture comes from `npm run fixture:save`
+
+**Given** an imported save
+**When** it is validated
+**Then** a dimension number that is not a whole number of 1 or more, a twist other than none, a Dimension currency that is not finite or is negative, or a negative or non-finite `sharesEarnedThisDimension` rejects the whole import with a message naming the field
+
+**Given** the import preview
+**When** it shows a save
+**Then** it reads the saved dimension number instead of the "Dimension 1" constant in `app/transfer.ts`
+
+**Given** the Phase 2 harness
+**When** a run reaches the Ascend unlock
+**Then** the report gives the payout at the unlock, and the `--phase 1` and `--phase 2` runs pass
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: the payload groups not yet saved (the `dimension` group; the permanent-tree levels follow in Story 14.1).
+
+### Story 12.2: Ascend resets the dimension and keeps the rest ⚖
+
+As a player,
+I want an Ascend to start a new dimension from region 1 while keeping my currency, achievements and lifetime counts,
+So that each dimension is a fresh run with a lasting reward.
+
+**Serves:** FR57 (core action), FR58, FR61, AR21, AR25, G1. **ASVS:** 2.3.1.
+
+**Acceptance Criteria:**
+
+**Given** `core.apply(state, { type: 'ascend' })`
+**When** Ascend is unlocked and no reward-route mini-game session is open
+**Then** Dimension currency rises by the live payout, the dimension number rises by one, and the player is at region 1, location 1 with `START_CASH`
+
+**Given** an Ascend
+**When** it applies
+**Then** it resets the world map, the conquered list, dividend levels, Shares, `sharesEarnedThisDimension`, the Franchise tree, Cash, items and their region unlocks, Grill Master, Night Shift levels and the twist
+**And** it clears the active event, customer, timed boosts and click tokens, as Move on does, and an unclaimed welcome-back record
+**And** it keeps Dimension currency, achievements, the mini-game cooldown, a waiting before-you-go boost and settings
+
+**Given** the reset
+**When** a test lists every saved field
+**Then** each field is either wiped by the Ascend (listed in `DIMENSION_SCOPE_KEYS` or wiped beside it) or kept, and the test fails on a field in neither list
+
+**Given** achievement progress
+**When** an Ascend clears the lists it was read from
+**Then** the counters and family counts (locations conquered, customers served, events countered and the rest) do not fall, and Dividend Day's location count is read from a lifetime count, not the cleared list
+**And** the story states its `SCHEMA_VERSION` decision for any lifetime count it adds
+
+**Given** Ascend is not unlocked, or a reward-route session is open
+**When** `ascend` is applied
+**Then** the core refuses it and the state is unchanged (steps in order, ASVS 2.3.1)
+
+**Given** the rival
+**When** dimension 2 starts
+**Then** its curves are the same as dimension 1's: nothing scales by dimension (D41)
+
+**Given** the runtime
+**When** the player Ascends
+**Then** the game saves before the Ascend, as before Move on and import
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entries owned by this story, cited by summary text: Franchise levels wiped with Shares; `DIMENSION_SCOPE_KEYS` lists only Night Shift; a monotonic count for conquered locations; `familyCounts` kept at the reset.
+
+### Story 12.3: Dividend price on the dimension's peak income ⚖
+
+As a player,
+I want dividend upgrades in a new dimension priced on that dimension's income,
+So that an Ascend does not leave them priced on my best income from the last one.
+
+**Serves:** FR62, FR18, G1, G2.
+
+**Acceptance Criteria:**
+
+**Given** a dividend upgrade
+**When** its price is derived
+**Then** it is `DIVIDEND_UPGRADE_SECONDS * DIVIDEND_UPGRADE_GROWTH^level` seconds of the higher of the current income and the highest income reached in the current dimension
+
+**Given** an Ascend
+**When** it applies
+**Then** the dimension's peak income resets, and the lifetime highest income stays for its achievement family
+
+**Given** a save from before this story
+**When** it loads
+**Then** the dimension's peak starts at the saved lifetime peak, and the story states its `SCHEMA_VERSION` decision for the new field
+
+**Given** a unit test
+**When** a state with a high lifetime peak Ascends
+**Then** dimension 2's first dividend upgrade costs seconds of dimension 2's income, not of the lifetime peak
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: the per-dimension peak income for the dividend price.
+
+### Story 12.4: Ascend in the harness and the first-dimension target ⚖
+
+As the owner,
+I want the bot to Ascend and the nightly run to time the first dimension,
+So that I know whether the first dimension takes one to two days of real time.
+
+**Serves:** FR78 (Ascend), FR79 (first dimension), FR77, NFR10, G2.
+
+**Acceptance Criteria:**
+
+**Given** a Phase 2 profile
+**When** the Ascend unlocks
+**Then** the bot Ascends after the profile's configurable Ascend delay (0 by default), and the run can continue through dimension 2's region 1
+
+**Given** `npm run sim:nightly`
+**When** it runs
+**Then** it runs `mixed` on the Phase 2 config through `scripts/nightly-sim.mjs`, and fails unless the wall-clock time to the Ascend unlock is 86,400 to 172,800 s on every seed test design chose (M5)
+**And** the `mixed` and `longAbsence` regression bands are re-set by test design for the Phase 2 config, reading end income before events
+
+**Given** a `--phase 2` run that continues past the Ascend
+**When** it finishes dimension 2's region 1
+**Then** the report gives dimension 2's region-1 time beside dimension 1's, as a report-only reading
+
+**Given** C2
+**When** the nightly `mixed` run finishes
+**Then** the report's offline section gives offline Cash as a share of all Cash earned up to the Ascend unlock, with no pass or fail
+
+**Given** a first-dimension result outside its band
+**When** the story ends
+**Then** the owner gets the numbers over seeds 1 to 20 and options, and no rival, event or economy-wide knob moves without the owner's decision (D34)
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: the nightly bands re-set by test design, reading end income before events.
+
+### Story 12.5: Dimension-complete dialog, Dimension tab and Ascend confirmation
+
+As a player,
+I want to be told the dimension is complete and to confirm an Ascend knowing what I lose and keep,
+So that I never erase a dimension by accident.
+
+**Serves:** FR56 (dialog), FR57 (UI), FR60 (tab), NFR16, NFR18, NFR19, UX-DR10, UX-DR12, UX-DR13, G1. **WCAG:** 2.1.1, 2.4.3, 3.2.5, 3.3.4, 3.3.6, 4.1.3.
+
+**Acceptance Criteria:**
+
+**Given** the win at the final location of `dimensionUnlockRegion`
+**When** it happens
+**Then** a dimension-complete dialog replaces the end-of-slice dialog. It frames Ascend as the business selling up and moving to a new dimension with a large bonus, holds the Ascend button with the live payout, and offers to keep playing
+**And** it is announced through the live region, reachable by keyboard and non-modal
+
+**Given** the first Ascend unlock
+**When** it happens
+**Then** a Dimension tab appears and stays from then on, holding Ascend with its live payout, the dimension number and the current twist ("none" in dimension 1)
+
+**Given** Ascend
+**When** the player presses it
+**Then** a confirmation lists what resets, what is kept and the payout, and warns when an unclaimed welcome-back x2 will be lost
+**And** confirming performs the Ascend, and Cancel or Escape changes nothing and returns focus to Ascend
+
+**Given** a reward-route mini-game session is open
+**When** the player looks at Ascend
+**Then** it is disabled and says why
+
+**Given** a Playwright run with a save at the Ascend unlock
+**When** the player Ascends by keyboard only
+**Then** the game shows dimension 2, region 1, location 1, and the Dimension currency shown equals the payout confirmed
+
+**Given** axe
+**When** it runs on the Dimension tab, the dimension-complete dialog and the confirmation
+**Then** it reports no violations
+
+### Story 12.6: Sell Up and Ship Out and the dimensions-completed family ⚖
+
+As a player,
+I want achievements for Ascending,
+So that completing dimensions keeps paying.
+
+**Serves:** FR63, FR36, FR38, G1.
+
+**Acceptance Criteria:**
+
+**Given** the first Ascend
+**When** it applies
+**Then** Sell Up and Ship Out is earned and pays `ACHIEVEMENT_BONUS`
+
+**Given** the dimensions-completed family
+**When** the count of completed dimensions reaches `FAMILY_DIM_BASE * FAMILY_DIM_STEP^n`
+**Then** achievement `n` of the family is earned, and the count is lifetime
+
+**Given** the new ids
+**When** they are added
+**Then** they are appended so no earlier id moves, and the story states its `SCHEMA_VERSION` decision
+
+**Given** the Achievements tab
+**When** it renders
+**Then** Sell Up and Ship Out and the family's next threshold appear
+
+## Epic 13: Twists (P2-E4)
+
+At each Ascend the player picks Vegan or Cut-throat, and the next dimension plays with that twist's numbers. Serves G1 and G2. Carries AR18, NFR17, NFR20 (the twist id) and UX-DR14.
+
+**Definition of done (every story in this epic):** the Phase 2 definition of done. A twist adds no mechanic: it is a set of multipliers read through `derive`, so the harness models it.
+
+### Story 13.1: Vegan and Cut-throat twists ⚖
+
+As a player,
+I want each dimension after the first to carry a twist that changes its numbers,
+So that the second run does not play like the first.
+
+**Serves:** FR68, AR18, NFR20, G1, G2. **ASVS:** 1.5.2, 2.2.1.
+
+**Acceptance Criteria:**
+
+**Given** `src/data/twists.ts`
+**When** the config loads
+**Then** it lists Vegan (`TWIST_VEGAN_ITEM_COST`, `TWIST_VEGAN_CUSTOMER_FREQUENCY`) and Cut-throat (`TWIST_CUTTHROAT_RIVAL_GROWTH`, `TWIST_CUTTHROAT_SHARES`), each with an id, a name, a one-line premise and its multipliers, validated as positive and finite
+
+**Given** a Vegan dimension
+**When** prices and customers are derived
+**Then** item and Grill Master costs are multiplied by `TWIST_VEGAN_ITEM_COST`, and dividend upgrades and Night Shift are not
+**And** `CUSTOMER_INTERVAL` is divided by `TWIST_VEGAN_CUSTOMER_FREQUENCY`
+
+**Given** a Cut-throat dimension
+**When** the rival and Shares are derived
+**Then** `RIVAL_GROWTH` is multiplied by `TWIST_CUTTHROAT_RIVAL_GROWTH` and the Shares rate by `TWIST_CUTTHROAT_SHARES`, which stacks with the Pier Pavilion Hatch signature
+
+**Given** `core.apply(state, { type: 'ascend', twist })`
+**When** it applies
+**Then** a known twist id is required and saved as the new dimension's twist, and an unknown or missing id is refused with the state unchanged
+**And** dimension 1 still has no twist, and a twist lasts until the next Ascend
+
+**Given** an imported save
+**When** it is validated
+**Then** a twist that is not none or a known id rejects the whole import, and a twist saved in dimension 1 is rejected too
+
+**Given** the Dimension tab
+**When** it renders
+**Then** it shows the current twist's name and multipliers
+
+**Given** a unit test for each twist
+**When** it compares a twisted state with the same state untwisted
+**Then** each multiplier, and only those multipliers, differs by its config value
+
+### Story 13.2: Twist choice dialog
+
+As a player,
+I want to pick the next dimension's twist as part of the Ascend,
+So that I choose the challenge I take on.
+
+**Serves:** FR69, FR57 (the twist step), NFR17, UX-DR14, G1. **WCAG:** 1.4.1, 2.1.1, 2.4.3, 3.3.4.
+
+**Acceptance Criteria:**
+
+**Given** the Ascend confirmation
+**When** the player confirms
+**Then** a modal twist-choice dialog opens with focus moved into it, offering both twists and no "no twist" option
+
+**Given** each twist card
+**When** it renders
+**Then** it opens with the twist's premise, then states its multipliers in plain words with the numbers read from config, not by colour or icon alone
+
+**Given** the twist dialog
+**When** the player picks a twist
+**Then** that pick performs the Ascend with that twist
+
+**Given** the twist dialog
+**When** the player cancels it with Cancel or Escape
+**Then** nothing changes and focus returns to Ascend
+
+**Given** a Playwright run by keyboard only
+**When** the player Ascends and picks Cut-throat
+**Then** the Dimension tab shows dimension 2 with Cut-throat, and axe reports no violations on the dialog
+
+### Story 13.3: Twists in the harness ⚖
+
+As the owner,
+I want the harness to play each twist through dimension 2's region 1,
+So that I know neither twist stalls and can see how much each is felt.
+
+**Serves:** FR78 (twist), FR79 (each twist's stall rule; dimension 2's region-1 time per twist), NFR10, G2.
+
+**Acceptance Criteria:**
+
+**Given** a Phase 2 profile
+**When** the bot Ascends
+**Then** it takes the profile's configured twist, and a run can name either twist
+
+**Given** each twist
+**When** `active` runs through dimension 2's region 1 on the Phase 2 seeds
+**Then** no stage breaks the stall rule
+
+**Given** the report
+**When** a run passes dimension 2's region 1
+**Then** it gives that region's time for each twist beside dimension 1's, report-only (GDD open item 6: whether Cut-throat is felt)
+
+**Given** `make integration`
+**When** it runs
+**Then** it covers each twist as test design chose, and passes
+
+## Epic 14: Permanent tree and Auto-buy (P2-E3)
+
+A player spends Dimension currency on Brand Recognition, Sleeping Partner, Long Weekend and Auto-buy, which carry from one dimension to the next, and sees the dimension milestones. The tree's prices are tuned so dimension 2's region 1 is faster than dimension 1's. Serves G1 and G2. Carries AR19, AR20 (tree levels, the Auto-buy switch), NFR20, NFR24, NFR25 and UX-DR10 (tree and milestones) and UX-DR15.
+
+**Definition of done (every story in this epic):** the Phase 2 definition of done. The tree's own constants (`PT_MAX_LEVEL`, `PT_PRICE_BASE`, `PT_PRICE_GROWTH`, `PT_BRAND_MULTIPLIER`, `PT_SLEEPING_RATE_STEP`, `PT_LONG_WEEKEND_HOURS`) are this epic's to tune. The owner approves their values in Story 14.4's PR (PRD open question 5).
+
+### Story 14.1: Permanent tree: Brand Recognition, Sleeping Partner and Long Weekend ⚖
+
+As a player,
+I want to spend Dimension currency on upgrades that never reset,
+So that each Ascend makes the next dimension faster.
+
+**Serves:** FR64, FR65 (tree sources), AR20, NFR20, NFR24, NFR25, G1, G2. **ASVS:** 1.5.2, 2.2.1, 2.3.2.
+
+**Acceptance Criteria:**
+
+**Given** the permanent tree in config
+**When** it loads
+**Then** Brand Recognition, Sleeping Partner, Long Weekend and Auto-buy each have their own `PT_MAX_LEVEL`, `PT_PRICE_BASE` and `PT_PRICE_GROWTH`, validated
+
+**Given** a tree level
+**When** the player buys it with enough Dimension currency and below `PT_MAX_LEVEL`
+**Then** it costs `PT_PRICE_BASE * PT_PRICE_GROWTH^level` Dimension currency, where `level` is the levels already bought
+**And** a buy above the maximum or without enough currency is refused with the state unchanged
+
+**Given** Brand Recognition levels
+**When** income is derived
+**Then** global income is multiplied by `PT_BRAND_MULTIPLIER` once per level, multiplied
+
+**Given** Sleeping Partner and Long Weekend levels
+**When** an absence is settled
+**Then** the offline rate rises by `PT_SLEEPING_RATE_STEP` per level, inside the `OFFLINE_RATE_MAX` clamp, and the offline cap by `PT_LONG_WEEKEND_HOURS` per level
+
+**Given** an Ascend or Move on
+**When** it applies
+**Then** tree levels are kept, and the AR25 reset test lists them as kept
+
+**Given** the save payload
+**When** this story ships
+**Then** it holds the tree levels. `SCHEMA_VERSION` bumps with a migration step that sets every level to 0 and a new fixture, and an import with a level that is negative, not a whole number or above its `PT_MAX_LEVEL` is rejected whole
+
+**Given** the largest offline cap the config allows, with every offline source at its maximum (about 32.2 h at today's values)
+**When** the offline benchmark runs
+**Then** the settle completes in under 1 s (NFR3, NFR24)
+
+**Given** a unit test with every offline source at its maximum
+**When** the effective offline rate is derived
+**Then** it never exceeds `OFFLINE_RATE_MAX`
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by Story 12.1, for the tree levels left to this story: the payload groups not yet saved.
+
+### Story 14.2: Dimension tab: the tree, the effective offline rate and dimension milestones
+
+As a player,
+I want to see and buy the tree on the Dimension tab, with my offline rate and the dimension milestones,
+So that I know what each level gives and what the next dimension unlocks.
+
+**Serves:** FR64 (UI), FR65 (display), FR67, UX-DR10, G1. **WCAG:** 1.3.1, 2.1.1, 2.5.5, 4.1.2.
+
+**Acceptance Criteria:**
+
+**Given** the Dimension tab
+**When** it renders
+**Then** it lists each tree upgrade with its level, maximum, effect and next price, and a buy button that is disabled with its reason when the level is maxed or unaffordable
+
+**Given** the effective offline rate
+**When** the tab renders
+**Then** it shows the rate after the `OFFLINE_RATE_MAX` clamp, and says when a Sleeping Partner level would add nothing
+
+**Given** the dimension milestones
+**When** the tab renders
+**Then** it lists dimension 2 (Order Memory) and dimension 3 (the street performer), each locked until its dimension is reached and then shown as "Coming in a later update"
+**And** a milestone pays no currency and needs no purchase
+
+**Given** keyboard play
+**When** the player Tabs through the Dimension tab
+**Then** every buy button is an ordinary button in Tab order, at least 44 by 44 CSS pixels (2.5.5)
+
+**Given** axe
+**When** it runs on the Dimension tab with the tree shown
+**Then** it reports no violations
+
+### Story 14.3: Auto-buy ⚖
+
+As a player,
+I want Auto-buy to keep buying the best-payback purchase while I play,
+So that I do not have to buy every level by hand.
+
+**Serves:** FR66, AR19, AR20 (the switch), NFR20, UX-DR15, G1, G2. **ASVS:** 1.5.2, 2.2.1, 2.3.2.
+
+**Acceptance Criteria:**
+
+**Given** Auto-buy owned and switched on
+**When** the game is running
+**Then** it buys items, Grill Master levels and dividend upgrades one at a time, choosing by the harness bot's payback rule, and never buys Night Shift, Franchise or permanent-tree levels
+
+**Given** Auto-buy in `step`
+**When** the best purchase becomes affordable
+**Then** it fires at the instant computed in closed form, `(cost - cash) / income`, as a step boundary
+**And** at most `MAX_BOUNDARIES_PER_STEP` boundaries fire per `step` call, the remainder of `dt` carrying to the next call
+
+**Given** step invariance
+**When** the same state is stepped once over 600 s and in 100 ms steps
+**Then** both buy the same purchases at the same times and end with Cash within a relative error of 1e-9
+
+**Given** an offline settle
+**When** it runs with Auto-buy owned
+**Then** Auto-buy buys nothing (A-1)
+
+**Given** the Auto-buy switch
+**When** the player turns it off or on beside the buy amount
+**Then** Auto-buy stops or starts, the switch is saved, an Ascend keeps it, and it is on when first bought
+
+**Given** the save reader
+**When** a save holds an Auto-buy boundary
+**Then** it refuses the save if the boundary's `at` is earlier than the saved `time`, if more than `MAX_BOUNDARIES_PER_STEP` boundaries are due at the loaded time, or if a kind scheduled once appears twice, with one test for each check
+**And** a bad Auto-buy switch rejects the whole import, and the story states its `SCHEMA_VERSION` decision for the switch and whether the boundary is saved or rebuilt on load
+
+**Given** a Vegan dimension
+**When** Auto-buy chooses
+**Then** it reads the twisted costs
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: the save reader's checks for non-event boundaries.
+
+### Story 14.4: Tree policy in the harness and the dimension-2 target ⚖
+
+As the owner,
+I want the bot to buy tree levels and the harness to check that dimension 2's region 1 is fast enough,
+So that the permanent tree is felt in the next dimension.
+
+**Serves:** FR78 (tree priority), FR79 (`DIM2_REGION1_RATIO`), NFR10, G2.
+
+**Acceptance Criteria:**
+
+**Given** a Phase 2 profile after an Ascend
+**When** it has Dimension currency
+**Then** the bot buys tree levels by the profile's configurable priority list, by default Auto-buy, then the cheapest Brand Recognition level, then Sleeping Partner and Long Weekend
+
+**Given** Auto-buy bought in a harness run
+**When** the bot keeps buying
+**Then** its purchases are the same as with Auto-buy off, since both follow the same payback rule (a test compares the two runs)
+
+**Given** `active` with an Ascend delay of 0
+**When** it runs through dimension 2's region 1 for each twist
+**Then** dimension 2's region-1 time is at most `DIM2_REGION1_RATIO` of dimension 1's on the Phase 2 seeds
+
+**Given** the target
+**When** it fails at the GDD's placeholder prices
+**Then** the story tunes only the tree's own constants (`PT_PRICE_*`, `PT_BRAND_MULTIPLIER`, and the step sizes if needed), shows the numbers over seeds 1 to 20 in the PR, and the owner approves them there
+**And** if no tree values meet it, the story stops and asks the owner (D34)
+
+**Given** `make integration` and the nightly run
+**When** they run after this story
+**Then** every earlier Phase 2 target still passes, the M5 band on `mixed` included
+
+## Epic 15: Condiment Timing, the Arcade and new customers (P2-E5)
+
+A player chooses Condiment Timing or Sausage Catch on every reward route, plays either for fun in the Arcade, and meets the investor and the rival spy in every region. Serves G1 and G2. Carries AR23, NFR14, NFR15, NFR19 (the Arcade tab), UX-DR16 and UX-DR20.
+
+**Definition of done (every story in this epic):** the Phase 2 definition of done. The investor and the spy pay from their own constants, so a target that fails with them in play is reported to the owner with numbers over seeds 1 to 20, and no rival, event or economy-wide knob moves (D34). Condiment Timing's `CT_*` values are tuned by playtest, not by the harness.
+
+### Story 15.1: Condiment Timing
+
+As a player,
+I want a second mini-game that tests timing instead of reactions,
+So that the bigger rewards do not always mean the same game.
+
+**Serves:** FR70, NFR14, UX-DR20, G1. **ASVS:** 1.5.2, 2.2.1. **WCAG:** 1.1.1 (recorded exception), 2.1.1, 2.1.3 (recorded exception), 2.2.1, 2.5.5, 4.1.3.
+
+**Acceptance Criteria:**
+
+**Given** the balance config
+**When** it loads
+**Then** it validates `CT_SWEEP_SECONDS`, `CT_ATTEMPT_SECONDS` and `CT_GAP_SECONDS` as positive and finite, `CT_ATTEMPTS` as a positive integer, `CT_ZONE_WIDTH` inside (0, 1), `CT_ZONE_CENTRE_RANGE` as an ordered pair inside [0, 1], `CT_POINTS` as three non-increasing non-negative integers and `CT_BAND_MIN_SCORES` as four increasing integers starting at 0, and a bad value fails the load with the key named
+**And** a schema rule refuses a config whose longest session at Relaxed timing (`CT_ATTEMPTS` attempts of `CT_ATTEMPT_SECONDS * RELAXED_TIME_SCALE` with `CT_GAP_SECONDS` between them) exceeds the game's `maxDurationMs * RELAXED_TIME_SCALE`, with one test at the limit and one just over it
+
+**Given** the mini-game registry
+**When** the shell builds it
+**Then** Condiment Timing is a second `MiniGame` from `createGames`, its config entry has `unlock: { kind: 'start' }` (AR23), and it passes the registry's duration and hint checks
+
+**Given** a session seed
+**When** two sessions are played with the same seed and the same stop times
+**Then** each attempt's sweet-spot centre, each attempt's points and the final score are identical, and every centre lies inside `CT_ZONE_CENTRE_RANGE`
+
+**Given** the marker at Standard timing
+**When** time advances
+**Then** it moves from one end of the bar to the other in `CT_SWEEP_SECONDS` and back, with unit tests at half a sweep, one sweep and one and a half sweeps
+**And** at Relaxed timing the sweep takes `CT_SWEEP_SECONDS * RELAXED_TIME_SCALE` and each attempt lasts `CT_ATTEMPT_SECONDS * RELAXED_TIME_SCALE`, while the gap stays `CT_GAP_SECONDS`
+
+**Given** a stop at distance `d` from the sweet-spot centre
+**When** the attempt is scored
+**Then** it scores the first, second or third value of `CT_POINTS` when `d` is at most `CT_ZONE_WIDTH / 4`, `CT_ZONE_WIDTH / 2` or `CT_ZONE_WIDTH`, and 0 beyond, with a unit test exactly at and just past each boundary
+**And** an attempt not stopped within its time scores 0, and the session's score is the sum of its attempts
+
+**Given** a session score
+**When** the band is read
+**Then** it is the highest band whose `CT_BAND_MIN_SCORES` entry the score reaches, with a unit test at each band's minimum and one below it, and a score of 0 earns the bad band
+
+**Given** the stop input
+**When** the player clicks, taps the on-screen stop button, or presses Space or Enter
+**Then** the marker stops and the attempt ends
+**And** a keydown with `repeat` set never stops the marker, and a second press in the same attempt or during a gap does nothing
+
+**Given** the Condiment Timing view (UX-DR20)
+**When** it renders
+**Then** it shows the instructions text, an on-screen stop button at least 44 by 44 CSS pixels, and the Paused overlay with a resume button when the tab loses focus, as Sausage Catch does (UX-DR6)
+**And** each attempt's points and the final band are announced through the host's cues, and Reduced motion keeps the marker moving and stops decorative animation
+
+**Given** the story's spec
+**When** it is frozen
+**Then** it records non-visual play as a 1.1.1 exception and timed keystrokes as a 2.1.3 exception, each for D37's reason: the game is optional and the free reward is always offered, and the architecture's accessibility section records both
+
+### Story 15.2: Choose the mini-game on every reward route
+
+As a player,
+I want to choose which mini-game to play for a bigger reward,
+So that I can play the one I am better at or enjoy more.
+
+**Serves:** FR71, FR78 (mini-game choice), UX-DR16, G1, G2. **WCAG:** 2.1.1, 2.4.3, 4.1.2.
+
+**Acceptance Criteria:**
+
+**Given** a customer's bigger reward, the welcome-back x2 or the before-you-go boost
+**When** the player takes the mini-game route
+**Then** it lists every game `registry.unlocked` returns for the current dimension, each by name, and the player picks one before the session opens
+
+**Given** the same route, seed and band
+**When** it is played with Sausage Catch and then with Condiment Timing
+**Then** the reward paid, the band fraction applied, the `MINIGAME_COOLDOWN` started and the one-open-session rule are the same, with one test for each route
+
+**Given** the choice list
+**When** the player cancels it
+**Then** no session opens, no cooldown starts, the route's offer stays as it was, and focus returns to the control that opened it
+
+**Given** the harness bot
+**When** it takes a reward route
+**Then** it plays at its profile's configured band whichever game it is offered, and the game it picks is a policy option that defaults to Sausage Catch
+**And** the `--phase 1` and `--phase 2` reports are unchanged by this story, checked against their comparison fixtures
+
+**Given** a Playwright run by keyboard only
+**When** a customer's bigger reward is taken with Condiment Timing and every attempt is stopped
+**Then** the session closes, the reward is paid at the band shown, and axe reports no violations on the choice list
+
+### Story 15.3: Arcade tab and Perfect Condiment ⚖
+
+As a player,
+I want to play any unlocked mini-game for fun, and to earn an achievement for a perfect Condiment Timing round,
+So that I can practise without a customer and have a goal to aim for.
+
+**Serves:** FR72, FR73, FR57 (an Ascend ends an open Arcade game), AR23, NFR19, G1, G2. **ASVS:** 2.2.3. **WCAG:** 2.1.1, 2.4.3, 4.1.2.
+
+**Acceptance Criteria:**
+
+**Given** the Phase 2 build
+**When** the tab bar renders
+**Then** it shows the Arcade tab from the start, listing every unlocked mini-game with a Play control
+**And** it lists Order Memory from config text only, not playable, as "Unlocks at dimension 2" in dimension 1 and "Coming in a later update" from dimension 2 (AR23)
+
+**Given** an Arcade session
+**When** it opens
+**Then** the host runs it with `rewards: 'none'`, so it offers no claim, pays no currency, starts no cooldown and counts towards no achievement, counter or family count, with a unit test for each
+**And** a running `MINIGAME_COOLDOWN` does not stop the player starting an Arcade session
+
+**Given** an open Arcade game
+**When** the player starts a reward-route session
+**Then** the Arcade game ends and pays nothing, and the reward session opens
+**And** a customer's stay keeps counting down while an Arcade game is open
+
+**Given** an open Arcade game
+**When** the player Ascends
+**Then** the game ends and pays nothing before the Ascend applies (FR57)
+
+**Given** a reward-route Condiment Timing session
+**When** it ends in the top band of `CT_BAND_MIN_SCORES`
+**Then** Perfect Condiment is earned with its +1% income bonus
+**And** a top-band Arcade session does not earn it, and a lower band in a reward session does not earn it, with one test for each
+
+**Given** the harness
+**When** a policy picks Condiment Timing at band perfect
+**Then** the run earns Perfect Condiment at its first reward-route session, and the default policy's reports are unchanged
+
+**Given** a Playwright run
+**When** it opens the Arcade tab and plays both games by keyboard
+**Then** axe reports no violations on the tab or either game, and no currency, cooldown or achievement changes
+
+### Story 15.4: The investor ⚖
+
+As a player,
+I want an investor customer who pays in Shares,
+So that I choose between Cash now and Shares for the Franchise tree.
+
+**Serves:** FR74, FR76 (the investor counts one customer served), FR79 (C1), G1, G2. **ASVS:** 2.2.1.
+
+**Acceptance Criteria:**
+
+**Given** the customer draw
+**When** the Shares rate is 0
+**Then** the investor cannot be drawn, and the draw and its seeded sequence are those of Phase 1
+**And** when the Shares rate is above 0 the investor joins the draw at `CUSTOMER_WEIGHT_INVESTOR` against `CUSTOMER_WEIGHT_CRITIC` and `CUSTOMER_WEIGHT_BULK` in any region, region 1 included, with a seeded test of the observed share over many draws
+
+**Given** an investor
+**When** the player takes the free reward
+**Then** it pays `CUSTOMER_INVESTOR_FREE_SECONDS` of current `incomePerSecond`, a running event or boost included, in Cash
+
+**Given** an investor
+**When** the player takes the bigger reward at band fraction `b`
+**Then** it pays `CUSTOMER_INVESTOR_BIG_SECONDS * MINIGAME_REWARD_CAP * b` seconds of the current Shares rate, twist and dominance included, in Shares
+**And** those Shares are not added to `sharesEarnedThisDimension`, so the Ascend payout does not change, and D18's floor is not applied
+
+**Given** any investor reward
+**When** it is taken
+**Then** it counts one customer served towards Regular Custom and the customers-served family, as the other customers do
+
+**Given** the investor art slot
+**When** the customer renders
+**Then** it uses the investor sprite slot, with its name in text and its two rewards stated in words
+
+**Given** the harness
+**When** a profile meets an investor
+**Then** it serves it by the profile's existing customer rule
+**And** `--phase 1` still passes every region-1 target with the investor in play (C1), and the moved goldens and fixtures are listed in the PR with their before and after values
+
+### Story 15.5: The rival spy ⚖
+
+As a player,
+I want a rival spy who can end a rival event early,
+So that a well-timed bigger reward gets the rival off my back.
+
+**Serves:** FR75, FR76 (Spy Who Loved Me; the spy counts one customer served), FR79 (C1), NFR15, G1, G2. **ASVS:** 2.2.1. **WCAG:** 2.2.1.
+
+**Acceptance Criteria:**
+
+**Given** a rival event starting
+**When** no customer is present
+**Then** a spy appears with chance `RIVAL_SPY_CHANCE` in any region, region 1 included, drawn from the seeded customer stream, with a seeded test of the observed rate
+**And** when a customer is present no spy appears and no draw is made, and no spy appears offline, as no customer does
+
+**Given** a spy present
+**When** time passes
+**Then** it leaves after `CUSTOMER_STAY_SECONDS` or when its event ends, whichever is sooner
+**And** under the Customers wait setting it stays until served or dismissed (NFR15)
+**And** a regular customer due during its stay waits until it leaves, so one customer is present at a time
+
+**Given** a spy
+**When** the player takes the free reward
+**Then** it pays `CUSTOMER_SPY_FREE_SECONDS` of current `incomePerSecond`, the event included, in Cash
+
+**Given** a spy
+**When** the player takes the bigger reward at band fraction `b`
+**Then** it ends the event if it is still running at the claim, and pays `CUSTOMER_SPY_BIG_SECONDS * MINIGAME_REWARD_CAP * b` seconds of income in Cash, never below the free reward
+**And** an event ended this way does not count towards Not Today, Chippy, Fry Day Feeling or the countered family
+
+**Given** a frequency change (Open Late, the Condiment Station signature or the Vegan twist)
+**When** the spy chance is read
+**Then** it is still `RIVAL_SPY_CHANCE`
+
+**Given** the tenth spy served
+**When** the reward is taken
+**Then** Spy Who Loved Me is earned at `HAND_MADE_THRESHOLDS.spyWhoLovedMeSpies` with its +1% income bonus, and the spy count is lifetime and never falls at an Ascend
+**And** each spy served counts one customer served
+
+**Given** the rival spy art slot
+**When** the spy renders
+**Then** it uses the spy sprite slot, with its name in text and its two rewards stated in words
+
+**Given** the harness
+**When** a profile meets a spy
+**Then** it serves it by the profile's existing customer rule
+**And** `--phase 1` still passes every region-1 target with the spy in play (C1), and the moved goldens and fixtures are listed in the PR with their before and after values
+
+## Epic 16: Hosted build and friends' playtest (P2-E6)
+
+Friends play the Phase 2 release build from a link and send feedback by hand, and the owner reads the Phase 2 exit report. Serves G1, G2 and G3. Carries NFR21, NFR23 and NFR26, and checks NFR18 to NFR20 and NFR22 again across the Phase 2 build.
+
+**Definition of done (every story in this epic):** the Phase 2 definition of done. Nothing a friend sends (names, contact details, messages, diagnostics text) goes into the repository, a PR or CI output (NFR23). Deploying stays the owner's approval in `deploy.yaml`.
+
+### Story 16.1: Game version in Settings and fuller diagnostics
+
+As a friend playing the hosted build,
+I want to see which version I am playing and copy where I got to,
+So that my feedback tells the owner which build I played and how far I got.
+
+**Serves:** FR80 (version and diagnostics), UX-DR19, PRD M7 (measurement), G1, G3. **ASVS:** 14.2.3. **WCAG:** 1.3.1, 4.1.2.
+
+**Acceptance Criteria:**
+
+**Given** the Settings tab
+**When** it renders
+**Then** it shows the game version as text, read from `GAME_VERSION`, with a test that the text matches it
+
+**Given** Copy diagnostics
+**When** the player copies it
+**Then** the text gives the game version, the dimension number, the current twist, the region and location reached, and whether the Ascend unlock has been reached, with a unit test for a dimension-1 save at region 3 and for a dimension-2 save
+**And** the existing removal of web addresses, file paths and e-mail addresses still applies, and the text holds nothing the player typed
+
+**Given** the Phase 2 release
+**When** its version is set
+**Then** `GAME_VERSION` and `version` in `package.json` move together to the Phase 2 release version, and the existing test that pins them equal passes
+
+**Given** the game
+**When** it runs
+**Then** it sends nothing over the network (no analytics or error reporting), checked by a Playwright run that fails on any request outside the build's own files
+
+### Story 16.2: Saves across builds
+
+As a friend,
+I want my save to keep working as the owner ships new builds,
+So that I never lose progress to an update.
+
+**Serves:** FR81, NFR22, G1, G3. **ASVS:** 1.5.2, 2.2.1.
+
+**Acceptance Criteria:**
+
+**Given** every released save fixture in `tests/fixtures/saves/`
+**When** the current build loads each one
+**Then** it migrates to the current `SCHEMA_VERSION` with each step's documented defaults, and the fixture list is read from the directory, so a new version's fixture is checked without a code change
+
+**Given** the Phase 1 release's last fixture
+**When** a Playwright run seeds storage with it and boots the Phase 2 build
+**Then** the player keeps their region-1 progress, achievements and lifetime counts, and a save at the end of the Phase 1 slice can Move on into region 2 (Story 11.1)
+
+**Given** a stored save with a `SCHEMA_VERSION` above the build's
+**When** the build boots
+**Then** it refuses the save with the newer-version message, does not migrate it down, and never writes over it, so autosave leaves the stored save byte for byte as it was, checked by a test
+
+**Given** an imported save with a newer version
+**When** the import is validated
+**Then** it is refused with the same message and the current save is unchanged
+
+**Given** the Phase 2 release
+**When** this story closes
+**Then** each Phase 2 version's fixture is present, and none of the released fixtures v1 to v4 has changed, checked against their committed hashes
+
+**Carries from `deferred-work.md` (not an acceptance criterion):** the entry owned by this story, cited by summary text: the bfcache restore signal (`pageshow`) and the `persist` retry after denial. The story decides whether the hosted build needs either (the Story 7.2 and 10.1 notes say neither has a consumer yet) and closes the entry or builds the part it needs.
+
+### Story 16.3: WebKit phone emulation (proposed)
+
+As the owner,
+I want the end-to-end tests to run in WebKit at the iPhone SE screen size with touch,
+So that the phone failures Safari users would hit are caught before friends find them.
+
+**Serves:** NFR26, PRD open question 7, G3. **WCAG:** 1.4.10, 2.5.5.
+
+The owner can drop this story. It needs the owner's workflow change to run in CI.
+
+**Acceptance Criteria:**
+
+**Given** the Playwright config
+**When** the `webkit-phone` project is selected
+**Then** it runs WebKit with the iPhone SE (3rd generation) viewport, touch and device scale factor, and `npm run test:e2e` without it still runs Chromium only, so CI is unchanged until the owner adds the project
+
+**Given** the `webkit-phone` project
+**When** it runs
+**Then** it covers the layout at 320 CSS pixels wide with no horizontal scrolling, a save surviving a reload, the return after the page was hidden (offline time settled and the welcome-back offer shown), and Move on from a save made late in a location, each with axe on the screen it opens
+
+**Given** the PR
+**When** it is opened
+**Then** it lists the CI change under "Workflow changes needed": installing WebKit and running the `webkit-phone` project, with the run time measured locally
+**And** it lists what emulation cannot cover (real-phone speed, device sleep, Safari's storage clearing and VoiceOver speech) as owner checks O1, O3 and O4
+
+### Story 16.4: Name clash search
+
+As the owner,
+I want every rival and branch name the build ships checked against real businesses,
+So that the hosted build does not appear to mock a real shop.
+
+**Serves:** FR83, PRD open question 11, G1.
+
+**Acceptance Criteria:**
+
+**Given** the shipped data
+**When** a unit test lists every rival, branch and location name in `src/data/`
+**Then** each name has a row in `docs/design/name-clash-search.md` giving where it was searched, the date and the result, and a name with no row fails the test
+
+**Given** a search that finds a real business with the same or a confusingly close name in the same trade
+**When** the result is recorded
+**Then** the name is renamed in `src/data/` and in the GDD in the same PR, and the record keeps the old name, the clash and the new name
+
+**Given** a renamed name
+**When** a save holds it
+**Then** the story states whether saves hold names or ids, and if they hold names, it states the `SCHEMA_VERSION` decision and ships a migration test
+
+**Given** the PR
+**When** it is opened
+**Then** it lists every rename for the owner to confirm
+
+### Story 16.5: Hosted Phase 2 build and the playtest kit
+
+As the owner,
+I want the Phase 2 release build live and a kit to send to friends,
+So that friends can play from a link and tell me what they thought in a form I can compare.
+
+**Serves:** FR80 (release build), FR82 (feedback), NFR21, NFR23, PRD open questions 8 and 9, G1, G3. **ASVS:** 13.4.2, 14.2.3, 15.2.3.
+
+**Acceptance Criteria:**
+
+**Given** `npm run build` in release mode
+**When** `scripts/smoke.mjs` checks `dist/`
+**Then** it finds no debug panel, no debug hooks for the Phase 2 additions (dimension, twist, tree, Auto-buy), no test mini-game and no secrets, and fails naming the file if it finds one
+
+**Given** the playtest kit, `docs/playtest/phase-2-playtest.md`
+**When** it is read
+**Then** it gives the steps to open the link, play to the Ascend unlock and use Copy diagnostics, and lists D49's four questions and M8's fifth, "Was it fun? If not, why not?", word for word
+**And** it says the art is placeholder, says the game sends nothing, and recommends exporting a save every few days, because Safari can clear a site's storage after 7 days without a visit
+**And** it says feedback goes to the owner by private message, never through GitHub, because the repository is public, and it names no friend or contact detail
+
+**Given** the hosted build gate
+**When** the story's PR is marked ready
+**Then** the PR shows that the share-bar win-marker fix has merged, that Story 16.4's record is complete, and which of owner checks O1, O3 and the phone half of O4 have run, and the deploy waits on the owner for any that have not
+
+**Given** the owner's approval of the `deploy.yaml` run
+**When** the deploy finishes
+**Then** a Playwright run against the hosted URL boots the build, finds the Phase 2 release version in Settings and the Arcade tab present, and reports no console errors
+
+### Story 16.6: Phase 2 exit run and report ⚖
+
+As the owner,
+I want the Phase 2 exit run and the friends' results in one report,
+So that I can decide whether Phase 2 is done and what Phase 3 must change.
+
+**Serves:** FR79 (exit run), FR82 (exit report), NFR23, PRD M5, M6, M7, M8, C1, C2, G1, G2, G3.
+
+**Acceptance Criteria:**
+
+**Given** the shipped Phase 2 config
+**When** the exit run plays every Phase 2 profile over seeds 1 to 20
+**Then** every Phase 2 target passes (M6), `mixed` reaches the first dimension in 86,400 to 172,800 s of wall clock (M5), and every `--phase 1` region-1 target passes with the investor and the spy in play (C1)
+**And** the report gives C2's offline Cash share on `mixed` and each report-only reading without a pass or fail
+
+**Given** a target that fails at the exit
+**When** it is reported
+**Then** the report gives the numbers over seeds 1 to 20 and the options, and no rival, event or economy-wide knob moves without the owner's decision (D34)
+
+**Given** `_bmad-output/implementation-artifacts/phase-2-exit-report.md`
+**When** it is written
+**Then** it records M5 to M8, C1 and C2, each with its measurement and result, M7 as the count of friends who reached the Ascend unlock, and M8 as the count of yes answers out of the friends who answered, each no with its reason, and the owner's "lasts" judgement
+**And** it lists reasons about the look apart from the rest (PRD open question 9)
+
+**Given** the friends' answers and diagnostics
+**When** they are recorded
+**Then** friends appear only as Friend A, Friend B and so on, and only derived facts are written (how far each got, how long it took, the slowest stretch, what was unclear, whether they would keep playing, whether it was fun and why)
+**And** no name, contact detail, message text or diagnostics text appears in the report, a commit, the PR or CI output (NFR23)
+
+**Given** the Phase 2 accessibility and security requirements
+**When** the exit is checked
+**Then** the report lists each ASVS and WCAG ID the Phase 2 stories cite with the test or checklist entry that covers it, and any ID still unchecked is an owner item
+
+**Given** the exit report
+**When** the PR is opened
+**Then** the owner, not the agent, records whether Phase 2 is done

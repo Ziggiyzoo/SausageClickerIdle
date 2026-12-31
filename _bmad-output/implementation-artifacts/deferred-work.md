@@ -190,7 +190,8 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
   summary: `Autosave` does not re-arm its timer after the runtime has stopped and started again (only a hot reload does that, and it rebuilds both). When Epic 10's shell can pause and resume the runtime, call `autosave.start()` again or arm the timer from `Runtime.start`.
   evidence: Story 7.2 `autosave.ts` (`arm` stops at the first tick that finds the runtime not running).
-  owner: phase 2
+  owner: phase 4
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from phase 2 to phase 4. No Phase 2 story stops and restarts the runtime: Ascend is a core action like Move on, and the hosted build and playtest add no pause or resume, so the first consumer is Phase 4's Capacitor pause and resume. A Phase 2 story that does restart the runtime reads this entry (AR26 carries the `epic-10-retro-item-98` watch).
   re-owned: Story 10.1 (2026-12-27): the Phase 1 shell never pauses and resumes the runtime: it starts once at boot and stops only at a hot reload (which rebuilds both) or a failure (which ends autosave on purpose). Nothing in Epic 10 calls `runtime.start()` a second time, so there is no consumer to test against (unchecked until stories 10.3 to 10.5 are built: recheck at the Epic 10 retro). A Capacitor app-lifecycle pause (Phase 4) is where it matters.
   re-owned: phase 2 (post-epic 10, 2026-12-27, `epic-10-retro-item-98`): the Epic 10 retro rechecked this entry and found no Epic 10 consumer (`runtime.start()` is called only at `src/app/boot.ts:76`), so the Phase 2 first-story context reads it and re-owns it to `phase 4` if it still has no consumer (a Capacitor pause and resume of the runtime is where it matters).
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-2-autosave-storage-protocol-and-backups.md`
@@ -235,13 +236,15 @@
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: Architecture 9.1 lists payload groups that have no state yet (`dimension`, the permanent tree levels, `achievements` and the `counters` other than clicks and events countered). Each story that adds one adds its field to the payload schema, bumps `schemaVersion` and ships a migration with its fixture (Story 7.3's machinery).
   evidence: Story 7.1 saves only what `GameState` holds today; the payload stays flat, as `serializeState` already was.
-  owner: P2-E2 (dimension prestige)
+  owner: story 12.1
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from P2-E2 to Story 12.1, which adds the `dimension` group and `sharesEarnedThisDimension` with their `SCHEMA_VERSION` bump. The permanent-tree levels follow in Story 14.1, which states its own bump; the Auto-buy switch in Story 14.3.
   note: re-owned from epic 8 (Story 8.1, 2026-12-23, owner decision OD10): Story 8.1 added the `achievements` group (unlocked ids) and the remaining counters (`cashEarned`, `highestIncome`, `customersServed`) with `SCHEMA_VERSION` 2, `migrations[1]` and `tests/fixtures/saves/v2.json` (`_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`). What is left is the `dimension` group and the permanent tree levels, which are Phase 2 state, so the entry goes to the Phase 2 dimension-prestige epic.
   resolved: partly, by Story 8.1 (achievements and counters); the rest is re-owned as above.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: The save reader accepts non-event boundaries in time order but does not check that they are not already due, that no more than `MAX_BOUNDARIES_PER_STEP` are due at the loaded time, or that a kind scheduled once is not duplicated. Nor does it refuse a saved boundary whose `at` is earlier than the saved `time`. Today no non-event kind is saved, so none is reachable.
   evidence: Story 7.1 Edge Case Hunter finding (unverified: the first saved boundary kind makes it real).
-  owner: phase 2
+  owner: story 14.3
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from phase 2 to Story 14.3. Auto-buy's boundary is the first saved non-event boundary kind, so it makes these checks reachable; the story's save-reader criterion lists the three checks and the refusal of an `at` earlier than the saved `time`.
   note: re-owned from epic 9 (Story 9.1, 2026-12-25): customer boundaries (`customerSpawn`, `customerLeave`) are never saved, as the event kinds are not (`UNSAVED_BOUNDARY_KINDS`; the reader skips them and `src/core/save/customers-save.test.ts` pins it), so Epic 9 saves no boundary kind and the checks are still unreachable. The first saved kind is Phase 2's Auto-buy boundary (architecture 6.2), whose story must add the checks and a test for each.
 - source_spec: `_bmad-output/implementation-artifacts/spec-7-1-save-envelope-and-payload-schema.md`
   summary: `core.save.encode` does not check that its text will decode (a non-finite value becomes `null`, a Big past the exponent limit throws, text over 1,048,576 characters would be refused as too large). Specifically: `encode` throws a raw `RangeError` (from `encodeBig`) for a non-finite Big, and writes a negative `cash` or a `NaN` time that `decode` then refuses. Autosave must not replace a good `current` with a save it cannot read back: verify with `decode` before writing, or run the shared rules.
@@ -557,7 +560,8 @@
 - Decide whether frame time and `Clock.monotonicNow` share an origin in the fake platform (1.7).
   resolved: frame time is ignored in favour of `Clock.monotonicNow` (Story 1.7, recorded under "From Story 1.7") (agent/fix/epic-4-decisions, 2026-12-21).
 - bfcache restore signal (`pageshow`) and `persist` retry after denial, if the shell needs them. `pageshow` is still open after the Epic 2 retro fixes.
-  owner: phase 2
+  owner: story 16.2
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from phase 2 to Story 16.2 (saves across builds), which decides whether the hosted build needs a `pageshow` signal or a `persist` retry and closes the entry or builds the part it needs. Story 16.5's playtest kit asks friends to export saves, since Safari can clear storage after 7 days without a visit.
   re-owned: phase 2 (post-epic 10 fix F4, 2026-12-27): the Epic 10 retro rechecked only the autosave re-arm entry (`epic-10-retro-item-98`); this entry's Story 10.1 note stands (no Phase 1 screen needs a `persist` retry or a `pageshow` signal), and with no consumer in Epic 10 it waits for the Phase 2 first-story context.
   re-owned: Story 10.1 (2026-12-27): the earlier note stands: after a bfcache restore the runtime's next wake-up settles the wall gap, so no `pageshow` signal is needed; the `persist` retry needs a screen that tells the player storage may be cleared, and no Phase 1 UX requirement asks for one (unchecked until stories 10.3 to 10.5 are built: recheck at the Epic 10 retro).
   note: re-owned from epic 7 (Story 7.1, 2026-12-22): `pageshow` and the `persist` retry are storage and lifecycle wiring, which Story 7.2 builds.
@@ -835,7 +839,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-4-1-rival-income-and-market-share.md`
   summary: `locationAt` in `src/core/rival/rival.ts` throws for any region at or beyond `config.regions.length`, while architecture section 6.1 treats generated regions as pure functions of the index and the `base` comment cites 14^1000.
   evidence: Story 4.1 needs only the configured regions. The story that generates regions must extend `locationAt`, or its comment must say it throws by design.
-  owner: phase 2
+  owner: phase 3
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from phase 2 to phase 3. Phase 2's regions 2 and 3 are configured regions, which `locationAt` handles; generated regions arrive in Phase 3, whose region-generation story extends `locationAt` or documents the throw.
 - source_spec: same
   summary: `tests/fixtures/reports/phase1.json` stores raw `share` doubles that depend on `Math.expm1` and `Math.pow`, so a Node upgrade through the `maintain` skill could break the golden without a behaviour change.
   evidence: The spec accepted this and the golden is pinned to the CI Node build. If an upgrade breaks it, round `share` in the sample or compare it with a tolerance in the golden check (a test change, not a target change).
@@ -1228,7 +1233,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: same
   summary: Dimension prestige (Phase 2) wipes `franchiseLevels` with `shares`; Move on keeps them.
   evidence: GDD Prestige and Reset Mechanics; no prestige action exists in Phase 1.
-  owner: P2-E2 (dimension prestige)
+  owner: story 12.2
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from P2-E2 to Story 12.2, whose reset criterion wipes the Franchise tree with Shares at an Ascend.
 - source_spec: same
   summary: Epic 8's Shares-earned counters must read `sharesEarned`, which a Franchise purchase leaves alone.
   evidence: `shares` falls when a purchase spends it; `sharesEarned` is the monotonic total.
@@ -1280,7 +1286,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: `DIMENSION_SCOPE_KEYS` lists only `nightShift`. `franchiseLevels`, `shares` and the other state a dimension reset wipes stay top-level fields; the Phase 2 reset story must either move them under `dimensionScope` or wipe them beside it, and add the wipe test the epic leaves to Phase 2.
   evidence: Story 6.5 AC 3 asks only that Night Shift levels live in the registry; the existing Franchise entry above already names the wipe.
-  owner: P2-E2 (dimension prestige)
+  owner: story 12.2
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from P2-E2 to Story 12.2, which moves the state an Ascend wipes under `DIMENSION_SCOPE_KEYS` or wipes it beside it, with the wipe test and the registry test (AR25).
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: At the GDD price (2 hours of income at level 0) a Night Shift level repays in about 85,000 s (a figure measured at build, not pinned by a test) of the `baseline` pattern (one hour of play, 12 hours away), so the payback bot never buys one in region 1; it first picks one with every item near level 400. The pattern lengths are placeholders. Story 6.6's `mixed` and `longAbsence` carry real session and absence lengths; revisit the pattern and whether a Night Shift level should be bought in a Phase 1 run at all.
   evidence: Story 6.5 harness probe; a purchase in region 1 needed `NIGHT_SHIFT_BASE_HOURS` near 0.02 (a 100x cut), which OD4 does not call for because no target failed.
@@ -1319,7 +1326,8 @@ Recorded 2026-12-16, from the owner.
   summary: Keeping the session and away lengths of `mixed` (20 min, 8 h, repeated), `longAbsence` (3 days away) and `baseline`'s Night Shift pattern (1 h, 12 h) as they are is answered (owner, 2026-12-22, all recommended); what remains is the balance question below, and the `longAbsence` departure time, which is answered (owner, 2026-12-22): it leaves at the first win (`atFirstWin`), so its placeholder session length no longer exists. At the shipped price none buys a Night Shift level in region 1 (payback 98,526 to 150,000 s of a cycle against under 40,000 s for an item); whether a level should be reachable in Phase 1 is a balance decision for the owner.
   evidence: Story 6.6 nightly run; the report-only profiles have no pass range (D22).
   note (not a closure; this entry stays open for the balance question): the `longAbsence` departure part is answered and built, the `fix/long-absence-departure` PR makes it leave at the first win, where share is about 0.95 and the absence costs about 0.03 (`src/sim/offline-profiles.test.ts`); the Night Shift balance question stays open.
-  owner: phase 2
+  owner: story 11.2
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from phase 2 to Story 11.2, which adds the report-only reading of when `baseline` and `mixed` first buy a Night Shift level, with no pass or fail.
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T15: no. A Night Shift level need not be reachable in region 1: the GDD calls it "expensive" and sets no region-1 reachability target. Revisit at Phase 2 balance. Keeps the code.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T15: from owner decision to phase 2, revisited at Phase 2 balance.
   decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 5; the agent's recommendation, taken at the owner's request): no Night Shift reachability target in Phase 2 either. Phase 2 test design adds a report-only reading of when `baseline` and `mixed` first buy a level. Stays `phase 2`.
@@ -1510,7 +1518,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: Locations conquered is read as `conquered.length`. A Phase 2 dimension reset that clears `conquered` would lower the counter, so the dimension-prestige story must keep a monotonic count (a payload field with its own schema bump) before it clears the list.
   evidence: Story 8.1 build review (Blind Hunter); no reset of `conquered` exists in Phase 1, and Move on only appends.
-  owner: P2-E2 (dimension prestige)
+  owner: story 12.2
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from P2-E2 to Story 12.2, which keeps a monotonic locations-conquered count (its own payload field and `SCHEMA_VERSION` decision) before the Ascend clears `conquered`.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-1-achievement-framework-and-income-bonus.md`
   summary: `evaluate` filters the whole achievement list and event conditions scan the outbox on every action, boundary and step end. Generated families (Story 8.4) must keep one cursor per family (the next threshold), not one list entry per threshold, or the cost grows without bound.
   evidence: Story 8.1 build review (Blind Hunter); the shipped list is empty, so nothing measures it yet.
@@ -1586,7 +1595,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
   summary: Thousand Island covers the four items of region 1 only; the items of regions 2 and 3 (Onion Fryer to Pier Pavilion Hatch) have no level-1000 achievement. Decide whether later regions add them when they ship.
   evidence: The GDD says "each item's first level-1000 milestone" without a scope; epics.md 8.2 says four items; Phase 1 plays region 1.
-  owner: epic P2-E1
+  owner: story 11.6
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from epic P2-E1 to Story 11.6, which adds Thousand Island for items 5 to 8 as decided.
   decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 6; the agent's recommendation, taken at the owner's request): Thousand Island counts every item, items 5 to 8 included, as the GDD's "each item's first level-1000 milestone" reads. It costs nothing while level 1000 is out of reach.
   re-owned: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 6; the agent's recommendation, taken at the owner's request), from owner decision to epic P2-E1, which adds items 5 to 8.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-2-core-hand-made-achievements.md`
@@ -1654,7 +1664,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
   summary: `familyCounts` is whole-game state like `conquered`: the Phase 2 dimension reset must keep it, or give it a monotonic copy with its own schema bump, before clearing the counters it reads.
   evidence: Story 8.4 design; same reading as the `conquered` entry from Story 8.1.
-  owner: P2-E2 (dimension prestige)
+  owner: story 12.2
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from P2-E2 to Story 12.2, which keeps `familyCounts` (or a monotonic copy with its own schema decision) across an Ascend.
 - source_spec: `_bmad-output/implementation-artifacts/spec-8-4-generated-achievement-families.md`
   summary: `activeHeld` seed 1 moves into the last location of region 1 at t=3534.88 with the peak share 0.9512 already over `WIN_THRESHOLD` 0.95, so the win is stamped at arrival (`heldSince` equals `arrivedAt`) with 0 location clicks, and Cod Almighty unlocks (activeHeld now earns 6 hand-made unlocks, was 5). The Story 8.3 reading (zero counted clicks in the location run) is met literally; whether a win met on arrival is the GDD's "win a location without ever clicking" is for the owner. Recommended: keep. It is the same knife-edge as the Story 8.3 `move-on-delay` entry.
   update: 2026-12-25, post-Epic-8 fix: the post-fix golden still has `activeHeld` at 6 hand-made unlocks with Cod Almighty on every seed (the highest income base stays 1e3), so the case is unchanged; the reading stays for the owner.
@@ -2101,7 +2112,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-9-balance.md`
   summary: Nightly regression band design (P5, owner placeholders). (1) The region-time band is on the game clock, since the wall clock is the absences; the proposal says "region-1 completion time" without naming the clock. (2) `mixed` completes region 1 at the second return, 2,400 s game time on all five seeds, so its band (1,800 to 3,000 s) moves by whole sessions of 1,200 s, not smoothly. (3) End income is the last sample, which is after rival events and boosts, so it carries event timing: `longAbsence` seed 1 reads 452,257 per second against 173,992 to 195,026 on seeds 2 to 5, and the bands span 3.3x and 4.3x. A steadier end reading (income before events) would allow tighter bands. (4) A run on any other seed or with `--set` can leave a band by design.
   evidence: `src/sim/nightly-bands.test.ts` ranges; `npm run sim:nightly` on the fix; review findings (Blind Hunter 5 and 6, Edge Case Hunter 7 and 8).
-  owner: phase 2
+  owner: story 12.4
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from phase 2 to Story 12.4. Phase 2 test design sets the new bands on the Phase 2 config first (end income read before events); Story 12.4 builds them into the nightly run with the first-dimension target.
   re-owned by the Story 10.9 build to `owner decision`, for the owner (not an owner decision): read at the Phase 1 exit. `npm run sim:nightly` passes inside every band (`mixed` 2,400 s on all five seeds against 1,800 to 3,000; `longAbsence` 3,035 to 3,109 s against 2,270 to 3,890; end income `mixed` 698,625 to 1,388,860 against 523,000 to 1,740,000, `longAbsence` 173,992 to 452,257 against 130,000 to 566,000), and readings (1) to (4) still hold as built. Recommended: keep the bands as placeholders for Phase 1 and revisit their design (a steadier end reading) at Phase 2 balance. Accepting keeps the code. Detail in `_bmad-output/implementation-artifacts/phase-1-exit-report.md`.
   decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 5; the agent's recommendation, taken at the owner's request): Phase 2 test design re-sets the bands on the Phase 2 config, reading end income before events.
   re-owned: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 5; the agent's recommendation, taken at the owner's request), from owner decision to phase 2 (test design).
@@ -2224,7 +2236,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-4-keyboard-play.md`
   summary: The digit keys count rows from 1 to 9, and region 1 has five (Grill Master and four items), so a later region with more than nine rows leaves the rest reachable only by Tab or a pointer. Nothing in Phase 1 needs more. The story that first adds such a region also adds an `ItemList` assertion with more than nine rows (the cap `row < 9` and `Math.min(rows.length, 9)` survive a `< 10` mutant while a region has five rows).
   evidence: Story 10.4 build; AC 1 names digits 1 to 9.
-  owner: phase 2
+  owner: phase 3
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from phase 2 to phase 3. Phase 2's longest list is nine rows (Grill Master and items 1 to 8), which Story 11.4 covers with digits 1 to 9; the first region with more than nine rows is a Phase 3 region, whose story adds the assertion.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-4-keyboard-play.md`
   summary: The digit and `B` shortcuts match `event.key`, so a keyboard whose unshifted top row is not digits (AZERTY) or whose `B` key types another script cannot use them without Shift or at all. Matching `event.code` (`Digit1` to `Digit9`, `KeyB`) would fix the shell's keys and the mini-game's (`src/ui/input/keys.ts` has the same limit); Tab, Space and Enter always work, so nothing is unreachable (WCAG 2.1.1).
   evidence: Story 10.4 build review, Blind Hunter and Edge Case Hunter; AC 1 names the digits 1 to 9 and the key `B`.
@@ -2369,7 +2382,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/planning-artifacts/sprint-change-proposal-2026-12-30-share-tail.md`
   summary: Level-50 milestones felt weaker than the owner expected. Asked about the share tail, the owner said "I think I was expecting more power from some of the lvl 50 upgrades". Level 50 is a Small milestone: x`MILESTONE_SMALL` (1.25) to that item only, like every multiple of 10 below 100; 100 is the first Big (x3, plus x1.02 all income). The item list (`src/ui/ItemList.tsx`) shows no milestone at all, so a player cannot see what a level gives before buying it, and the expectation may come from genre convention rather than from the game.
   evidence: Owner, 2026-12-30, in the share-tail `bmad-correct-course` session (proposal P6); GDD Milestones table; `MILESTONE_SMALL` 1.25 and `MILESTONE_BIG` 3 in `src/data/balance.ts`.
-  owner: epic P2-E1
+  owner: story 11.5
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from epic P2-E1 to Story 11.5, which shows each item's next milestone and its multiplier in the item list (option 1, as decided).
   note: options: (1) show each item's next milestone and its multiplier in the item list, which is interface only with pacing unchanged; (2) stronger milestones, such as a larger `MILESTONE_SMALL` or a tier at multiples of 50, which shortens every region, so the rival needs a retune, and milestone multipliers are the owner's setting (D34), needing numbers over seeds 1 to 20; (3) no change.
   note: recommended: (1), and revisit (2) only if the friends' playtest (P2-E6) says the same, because the owner accepted the felt pace (D53). Decide before the P2-E1 stories, which add items 5 to 8 to the same list. Nothing is built until the owner decides.
   decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 4; the agent's recommendation, taken at the owner's request): option (1). The item list shows each item's next milestone and its multiplier, with no balance change. Revisit (2) only if the friends' playtest (P2-E6) says the same.
@@ -2468,7 +2482,8 @@ Recorded 2026-12-16, from the owner.
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
   summary: Dividend upgrades are priced on the higher of the current income and `state.highestIncome`, which is lifetime: achievement progress never falls at an Ascend (GDD "Achievement progress is lifetime"), while Ascend resets dividend levels. Without a per-dimension peak, the first upgrades of dimension 2 would be priced on dimension 1's best income, which the new dimension may take a long time to reach.
   evidence: fix dividend-price (issue #133); GDD Ascend section ("Ascend resets ... dividend levels"). Ascend is not built in Phase 1, so nothing can reach it yet. If Night Shift takes the same fix (entry above), its levels reset at an Ascend too and need the same peak.
-  owner: P2-E2 (dimension prestige)
+  owner: story 12.3
+  re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from P2-E2 to Story 12.3, which prices dividend upgrades on the dimension's own peak income.
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
   summary: The Upgrades tab prices a dividend upgrade in "N seconds of your best income", but no screen shows the best income. The HUD shows the income now, after events and boosts, so just after a move the player cannot check the seconds figure against anything; the Cash price is shown and is what the purchase asks.
   evidence: fix dividend-price build review (Blind Hunter, finding 6). `highestIncome` is read by the achievement families, and `AchievementsTab.tsx` shows no counter value.
