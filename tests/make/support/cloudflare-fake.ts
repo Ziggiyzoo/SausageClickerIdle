@@ -1,7 +1,14 @@
 // A stand-in for fetch that answers from a table of routes and records every request, shared by the deploy script tests.
 // Every reply is synthetic.
 export type Reply = { status?: number; body?: unknown; headers?: Record<string, string> } | Error
-export type Call = { method: string; url: string; auth: string | null; body: unknown; signal: boolean }
+export type Call = {
+  method: string
+  url: string
+  auth: string | null
+  acceptEncoding: string | null
+  body: unknown
+  signal: boolean
+}
 export const json = (result: unknown, status = 200) => ({ status, body: { success: status < 400, errors: [], result } })
 export const cfError = (status: number, code: number, message: string) => ({
   status,
@@ -15,11 +22,12 @@ export const fakeFetch = (table: Record<string, Reply | Reply[]>) => {
   const fetch = async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? 'GET'
     const key = `${method} ${url}`
-    const auth = new Headers(init.headers).get('authorization')
+    const headers = new Headers(init.headers)
     calls.push({
       method,
       url,
-      auth,
+      auth: headers.get('authorization'),
+      acceptEncoding: headers.get('accept-encoding'),
       body: init.body === undefined ? undefined : JSON.parse(String(init.body)),
       signal: init.signal instanceof AbortSignal,
     })

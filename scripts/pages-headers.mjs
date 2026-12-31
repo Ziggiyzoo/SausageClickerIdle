@@ -1,7 +1,5 @@
-// Reads public/_headers, the Cloudflare Pages headers file the build ships, for the two places that must agree with the host:
-// vite.config.ts (the preview server the browser tests run against) and scripts/deploy-pages.mjs (its preflight and live
-// check). Only one `/*` rule is mirrored. A rule for another path, or a splat or placeholder, would need the mirror extended,
-// so it is refused here rather than silently left out of the tests.
+// Mirrors the shipped Cloudflare Pages `/*` and `/` rules for Vite preview and deploy verification. Other paths,
+// splats and placeholders need matching semantics in both callers before they can be accepted.
 
 const MAX_LINE = 2000
 const HEADER = /^([A-Za-z0-9-]+):\s*(\S.*?)$/
@@ -31,24 +29,43 @@ export function parseHeaders(text) {
   return rules
 }
 
-/** The `/*` headers as an object for Vite's `preview.headers`. */
+/**
+ * A name set in both rules is refused because Cloudflare joins the two values, so merge order cannot matter and the preview
+ * could not mirror the host.
+ */
 export function previewHeaders(text) {
   const rules = parseHeaders(text)
-  const other = rules.find((rule) => rule.path !== '/*')
+  const other = rules.find((rule) => rule.path !== '/*' && rule.path !== '/')
   if (other !== undefined)
     throw new Error(
       `_headers has a rule for ${other.path}; extend scripts/pages-headers.mjs to mirror it before adding one`,
     )
-  const withHeaders = rules.filter((rule) => rule.headers.length > 0)
-  if (rules.length !== 1 || withHeaders.length !== 1)
+  const wildcardRules = rules.filter((rule) => rule.path === '/*')
+  const rootRules = rules.filter((rule) => rule.path === '/')
+  if (wildcardRules.length !== 1 || wildcardRules[0].headers.length === 0)
     throw new Error('_headers must hold exactly one /* rule with at least one header')
-  const out = {}
-  const seen = new Set()
-  for (const [name, value] of withHeaders[0].headers) {
-    // Cloudflare joins repeated names with a comma; a mirror that kept one copy would differ from the host.
-    if (seen.has(name.toLowerCase())) throw new Error(`_headers sets ${name} twice`)
-    seen.add(name.toLowerCase())
-    out[name] = value
+  if (rootRules.length > 1 || rootRules[0]?.headers.length === 0)
+    throw new Error('_headers can hold at most one / rule, with at least one header')
+
+  const wildcard = wildcardRules[0]
+  const rootRule = rootRules[0]
+  const wildcardHeaders = ruleHeaders(wildcard)
+  const root = rootRule === undefined ? {} : ruleHeaders(rootRule)
+  const wildcardNames = new Set(Object.keys(wildcardHeaders).map((name) => name.toLowerCase()))
+  for (const name of Object.keys(root)) {
+    if (wildcardNames.has(name.toLowerCase()))
+      throw new Error(`_headers sets ${name} in both rules; Cloudflare would join their values`)
   }
-  return out
+  return { wildcard: wildcardHeaders, root, page: { ...wildcardHeaders, ...root } }
+}
+
+/** @param {{ path: string, headers: [string, string][] }} rule */
+function ruleHeaders({ path, headers }) {
+  const seen = new Set()
+  for (const [name] of headers) {
+    const lower = name.toLowerCase()
+    if (seen.has(lower)) throw new Error(`_headers sets ${name} twice in ${path}; Cloudflare would join their values`)
+    seen.add(lower)
+  }
+  return Object.fromEntries(headers)
 }
