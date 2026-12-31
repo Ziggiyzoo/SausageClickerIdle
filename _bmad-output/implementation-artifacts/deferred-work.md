@@ -2545,10 +2545,18 @@ Recorded 2026-12-16, from the owner.
   owner: owner decision
   note: recommended: a fix branch that asserts what the cap guarantees: that some held press was refused and said so (the test already collects what the polite region said), not that the last one was. That PR lists the change to the test with its before and after.
 
+## Deferred from: code review of spec-fix-zone-script-no-transform.md (2026-12-31)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-zone-script-no-transform.md`
+  summary: The live deployment check verifies HTML headers and the entry script's compression. Deploy-time comparison of other asset headers remains open.
+  evidence: Finding 10 and G10 of the independent review. The shared `liveCheck` checks the hashed entry script's HTTP status and encoding. E4 found the custom domain applied `max-age=14400` on the script while retaining `max-age=0` for the page.
+  owner: unassigned
+  note: Define which asset response headers should be tested at deploy time. The custom domain's Cache-Control on the content-hashed entry script differs by design, so any future check should account for the zone's asset TTL.
+
 ## Deferred from: fix claim-checkpoint FINISH (2026-12-31)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-claim-checkpoint.md`
   summary: The portrait-phone keyboard case for closing the unfinished before-you-go game can read the welcome-back announcement in the status region where it expects the close message.
-  evidence: The standalone `npm run test:e2e` for PR #161 failed at `tests/e2e/welcome-back.spec.ts:224` in portrait-phone. The same project passed the case during the required `make integration` run. The preceding entry also records a failure of this case on `main`. The test ends the mini-game without claiming a reward.
+  evidence: The standalone `npm run test:e2e` for PR #161 failed at `tests/e2e/welcome-back.spec.ts:224` in portrait-phone. The same project passed the case during the required `make integration` run. The CI of PR #137 entry also records a failure of this case on `main`. The test ends the mini-game without claiming a reward.
   owner: unassigned
   note: TEA test review. Check whether the offer controller's startup announcement, scheduled after the initial render in `src/app/main.ts`, can overwrite a close message when the game is opened and closed quickly.

@@ -19,8 +19,8 @@ export const WRANGLER = 'deploy/node_modules/wrangler/bin/wrangler.js'
 // reviewed. Its zone's settings apply to the game; docs/deploy.md lists the ones that must stay off.
 export const DOMAIN = 'sausage-clicker.ziggiyzoo.uk'
 // Pages usually serves a new deployment within seconds; 25 tries 5 s apart (about 2 minutes when the site answers) cover a
-// slow edge without hiding a failed one. Each request has its own 10 s timeout, so when neither address answers the check
-// ends in about 10.5 minutes (two requests and a gap per try), inside deploy.yaml's 20-minute job limit.
+// slow edge without hiding a failed one. Each address gets 10 s per try for both requests, so the check ends in about
+// 10.5 minutes at worst (two addresses and a gap per try), inside deploy.yaml's 20-minute job limit.
 export const LIVE = { tries: 25, gapMs: 5_000, timeoutMs: 10_000 }
 // The deployment list's page size and order are undocumented, so every page is read before anything is deleted. A list
 // longer than this is not what this project should hold, and deleting from a part of it is not worth the risk.
@@ -30,8 +30,8 @@ const TIMEOUT_MS = 30_000
 const ACCOUNT_ID = /^[0-9a-f]{32}$/
 const DEPLOYMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export const SUBDOMAIN = /^[a-z0-9-]+\.pages\.dev$/
-// What Cloudflare adds to a page: a zone's /cdn-cgi/ scripts (Bot Fight Mode's JavaScript detections, Rocket Loader, Email
-// Obfuscation) and the Web Analytics beacon, which the project's own setting adds on pages.dev too.
+// What Cloudflare adds to a page: the zone's JavaScript Detections, Rocket Loader and Email Obfuscation use /cdn-cgi/.
+// The Web Analytics beacon can also come from the project's own setting on pages.dev.
 const ZONE_SCRIPT = /\/cdn-cgi\/|cloudflareinsights\.com/
 // Unicode letters and digits too, so an internationalized domain (player@münchen.de) is caught as well as its punycode form.
 // The top-level label must start with a letter, so a version such as wrangler@4.177.0 is left alone.
@@ -125,10 +125,10 @@ export function readDist(root) {
   const builtPath = join(root, 'dist', '_headers')
   if (!existsSync(builtPath) || !existsSync(shippedPath) || !readFileSync(builtPath).equals(readFileSync(shippedPath)))
     return { problem: 'dist/_headers is missing or differs from public/_headers; rebuild before deploying.' }
-  const headers = previewHeaders(readFileSync(shippedPath, 'utf8'))
-  if (!Object.keys(headers).some((name) => name.toLowerCase() === 'content-security-policy'))
+  const { wildcard, page: pageHeaders } = previewHeaders(readFileSync(shippedPath, 'utf8'))
+  if (!Object.keys(wildcard).some((name) => name.toLowerCase() === 'content-security-policy'))
     return { problem: 'public/_headers has no Content-Security-Policy.' }
-  return { page, headers }
+  return { page, headers: pageHeaders }
 }
 
 /** Returns call(label, path, init), which resolves to { response } or { problem } and never throws. */
@@ -214,18 +214,22 @@ export async function upload({ run, env, root, redact, secret, id, project }) {
 }
 
 /**
- * Each address, fetched without the token, must serve this build's index.html, unaltered, with every header. index.html
- * names the content-hashed entry script and stylesheet, so an older build's page differs from it. Resolves to the
- * addresses still failing, each with its last problem.
+ * Each address must serve this build's index.html at / with the merged /* and / headers, and a compressed entry script.
+ * Resolves to the addresses still failing, each with its last problem.
  */
 export async function liveCheck({ fetch, addresses, page, headers, wait }) {
-  const check = async (url) => {
+  const tag = /<script\b[^>]*\stype="module"[^>]*>/.exec(page)?.[0]
+  const entry = tag && /\ssrc="(\/assets\/[\w-]+\.js)"/.exec(tag)?.[1]
+  if (!entry) return new Map(addresses.map((address) => [address, 'dist/index.html has no local module entry script']))
+
+  const check = async (address) => {
+    const signal = AbortSignal.timeout(LIVE.timeoutMs)
     let response
     let body
     try {
-      response = await fetch(url, {
+      response = await fetch(`${address}/`, {
         headers: { 'cache-control': 'no-cache' },
-        signal: AbortSignal.timeout(LIVE.timeoutMs),
+        signal,
       })
       body = await response.text()
     } catch (e) {
@@ -239,18 +243,35 @@ export async function liveCheck({ fetch, addresses, page, headers, wait }) {
     for (const [header, value] of Object.entries(headers)) {
       const got = response.headers.get(header)
       if (got === null) return `${header} is missing`
-      // Fetch joins a repeated header with ", ". The host may send its own copy of a header, which passes only when it
-      // matches ours: browsers apply the first Strict-Transport-Security and the last Referrer-Policy.
-      if (got !== value && !got.split(', ').every((copy) => copy === value))
-        return `${header} is not the value in public/_headers`
+      // The host may send another identical copy. Fetch joins copies with ", ", also used within Cache-Control.
+      // Match whole copies so a merged Pages default fails, and the first HSTS and last Referrer-Policy both match.
+      const joinedCopy = `${value}, `
+      let offset = 0
+      while (got.startsWith(joinedCopy, offset)) offset += joinedCopy.length
+      if (got.slice(offset) !== value) return `${header} is not the value in public/_headers`
     }
+    let asset
+    try {
+      asset = await fetch(`${address}${entry}`, {
+        headers: { 'accept-encoding': 'br, gzip' },
+        redirect: 'manual',
+        signal,
+      })
+      await asset.body?.cancel()
+    } catch (e) {
+      return `the entry script request failed (${reason(e)}) (docs/deploy.md)`
+    }
+    if (asset.status !== 200) return `the entry script answered HTTP ${asset.status} (docs/deploy.md)`
+    const encoding = asset.headers.get('content-encoding')
+    if (encoding !== 'br' && encoding !== 'gzip')
+      return 'the entry script is not compressed; check no-transform and the zone compression settings (docs/deploy.md)'
     return undefined
   }
   // An address that has passed stays passed: the deployment it serves does not go back.
   const pending = new Map(addresses.map((address) => [address, '']))
   for (let attempt = 1; attempt <= LIVE.tries && pending.size > 0; attempt++) {
     for (const address of pending.keys()) {
-      const problem = await check(`${address}/`)
+      const problem = await check(address)
       if (problem === undefined) pending.delete(address)
       else pending.set(address, problem)
     }
