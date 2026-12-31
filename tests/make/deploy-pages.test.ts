@@ -453,6 +453,7 @@ describe('scripts/deploy-pages.mjs', () => {
     ],
     ['a trailing separator', `${CACHE_POLICY}, `, /cache-control is not the value/i],
     ['two copies without a separator', `${CACHE_POLICY}${CACHE_POLICY}`, /cache-control is not the value/i],
+    ['extra space before the last copy', `${CACHE_POLICY},  ${CACHE_POLICY}`, /cache-control is not the value/i],
     ['a case-changed copy', `${CACHE_POLICY}, ${CACHE_POLICY.toUpperCase()}`, /cache-control is not the value/i],
     ['empty', '', /cache-control is not the value/i],
   ])('rejects cache-control when it is %s', async (_name, value, message) => {
