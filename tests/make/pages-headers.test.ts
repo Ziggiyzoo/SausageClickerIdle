@@ -153,7 +153,7 @@ describe('public/_headers in the preview server', () => {
         type Read = (...args: unknown[]) => unknown
         const actual = (await importOriginal()) as { readFileSync: Read }
         const readFileSync: Read = (path, ...rest) =>
-          String(path).endsWith('public/_headers')
+          /public[\\/]_headers$/.test(String(path))
             ? '/*\n  A: 1\n/assets/*\n  B: 2\n'
             : actual.readFileSync(path, ...rest)
         return { ...actual, default: { ...actual, readFileSync }, readFileSync }
