@@ -2,7 +2,7 @@
 title: 'Save at once after a claim that pays Cash (issue 147)'
 type: 'bugfix'
 created: '2026-12-31'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: '9878348e7071d9dbde0d99e4dc3928c2b08153bd'
