@@ -1,3 +1,4 @@
+import { ZERO, gt } from '../core/big/index.ts'
 import { restoreRng, drainOutbox } from '../core/index.ts'
 import type { Core, GameEvent, GameState, OfflineSummary } from '../core/index.ts'
 import type { Platform, Unsubscribe } from '../core/ports/index.ts'
@@ -54,6 +55,9 @@ export const createStepLoop = ({
   let queued: GameEvent[] = []
   const welcomeListeners = new Set<(summary: OfflineSummary) => void>()
   let offers: OfflineSummary[] = []
+  // Issue 152: an absence that earned Shares and no Cash makes no record, so it has no offer; this is the separate queue.
+  const noticeListeners = new Set<(summary: OfflineSummary) => void>()
+  let notices: OfflineSummary[] = []
 
   const snapshotOf = (s: GameState) => ({ state: s, derived: core.derive(s, core.context()) })
   const { store, publish } = createSnapshotStore(snapshotOf(state), reportError)
@@ -121,6 +125,20 @@ export const createStepLoop = ({
       }
   }
 
+  const flushNotices = () => {
+    if (notices.length === 0) return
+    const summaries = notices
+    notices = []
+    for (const summary of summaries)
+      for (const listener of [...noticeListeners]) {
+        try {
+          listener(summary)
+        } catch (error) {
+          reportError(error)
+        }
+      }
+  }
+
   const publishIfDue = (now: number, force: boolean) => {
     if (state === published) return
     if (!force && now - lastPublish < PUBLISH_MS) return
@@ -138,7 +156,11 @@ export const createStepLoop = ({
       try {
         flushEvents()
       } finally {
-        flushOffers()
+        try {
+          flushOffers()
+        } finally {
+          flushNotices()
+        }
       }
     }
   }
@@ -156,6 +178,13 @@ export const createStepLoop = ({
     }
   }
 
+  // A qualifying absence (the same short-return rule as the record) that credited Shares and no Cash: the settle makes
+  // no record for it, so the player would be told nothing (issue 152). Never saved; it reports a settlement already applied.
+  const awayNotice = (summary: OfflineSummary): boolean =>
+    core.clockGuard.offersWelcomeBack(summary.creditedSeconds) &&
+    gt(summary.sharesEarned, ZERO) &&
+    !gt(summary.cashEarned, ZERO)
+
   // Offline credit for an absence: the settle replaces stepping, so the carried monotonic gap is covered by it
   // and dropped (architecture 7.1). `pending` is finished first, as dispatch does, because the settle ignores it.
   const settleAway = (seconds: number, now: number): OfflineSummary | undefined => {
@@ -169,7 +198,10 @@ export const createStepLoop = ({
     accMs = 0
     lastWake = Math.max(lastWake, now)
     // Identity, not value: the settle puts this exact summary in the record, so cloning it would silence every offer.
-    if (summary !== undefined && state.welcomeBack?.summary === summary) offers.push(summary)
+    if (summary !== undefined) {
+      if (state.welcomeBack?.summary === summary) offers.push(summary)
+      else if (awayNotice(summary)) notices.push(summary)
+    }
     return summary
   }
 
@@ -187,7 +219,8 @@ export const createStepLoop = ({
     },
     // The live generator, for an action that draws (Story 9.5). It is replaced when a failed call rebuilds it, so it is read at each use.
     rng: () => rng,
-    hasOffers: () => offers.length > 0,
+    // True when a listener waits for the credited state, so the settle publishes first.
+    hasOffers: () => offers.length > 0 || notices.length > 0,
     guarded,
     stepBy,
     advance,
@@ -203,6 +236,11 @@ export const createStepLoop = ({
       const entry = (summary: OfflineSummary) => listener(summary)
       welcomeListeners.add(entry)
       return () => void welcomeListeners.delete(entry)
+    },
+    onAwayNotice: (listener: (summary: OfflineSummary) => void): Unsubscribe => {
+      const entry = (summary: OfflineSummary) => listener(summary)
+      noticeListeners.add(entry)
+      return () => void noticeListeners.delete(entry)
     },
   }
 }

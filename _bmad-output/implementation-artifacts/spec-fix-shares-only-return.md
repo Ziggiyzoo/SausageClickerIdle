@@ -59,10 +59,10 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-1. [ ] `src/app/welcomeback.test.ts` -- first, the failing reproduction `tells the listener about a Shares-only absence and makes no record`, then the table below; see it fail before task 3 -- AC1, AC2, AC3
-2. [ ] `src/core/offline/settle.test.ts` -- table 59 s, 60 s, 2 h, 8 h, 24 h by empty cart, tray, nothing: record only for the tray from 60 s; `minigameReadyAt` is `max(0, before - away)`; no `offlineSession`; an older record and a waiting boost behave as now. Passes at once: it pins the guard -- AC2, AC3
-3. [ ] `src/runtime/step-loop.ts`, `src/runtime/runtime.ts` -- `onAwayNotice(listener)`; queue a summary when it credited at least the minimum, earned Shares, earned no Cash and is not the record's summary; flush after events like offers -- AC1, AC2
-4. [ ] `src/app/runtime-split.test.ts` -- order (events, then notice), unsubscribe, a throwing listener is reported -- AC1
+1. [x] `src/app/welcomeback.test.ts` -- first, the failing reproduction `tells the listener about a Shares-only absence and makes no record`, then the table below; see it fail before task 3 -- AC1, AC2, AC3
+2. [x] `src/core/offline/settle.test.ts` -- table 59 s, 60 s, 2 h, 8 h, 24 h by empty cart, tray, nothing: record only for the tray from 60 s; `minigameReadyAt` is `max(0, before - away)`; no `offlineSession`; an older record and a waiting boost behave as now. Passes at once: it pins the guard -- AC2, AC3
+3. [x] `src/runtime/step-loop.ts`, `src/runtime/runtime.ts` -- `onAwayNotice(listener)`; queue a summary when it credited at least the minimum, earned Shares, earned no Cash and is not the record's summary; flush after events like offers -- AC1, AC2
+4. [x] `src/app/runtime-split.test.ts` -- order (events, then notice), unsubscribe, a throwing listener is reported -- AC1
 5. [ ] `src/app/offline-offers-controller.ts` and its test -- `showNotice(summary)`, the notice dialog props, one polite announcement (also from `start()` for a boot-time notice), Close and Escape clear it with no dispatch and send focus to the play area, an older record takes precedence, a newer notice replaces an older one -- AC4, AC5
 6. [ ] `src/ui/OfflineOffers.tsx`, `src/ui/WelcomeBack.tsx`, `src/ui/welcome-back.test.ts` -- informational mode: no offers, a Close, same heading, role and focus handling -- AC5
 7. [ ] `src/app/main.ts` -- `beforeStart` subscription and hand-over to the controller; checked by task 9 -- AC5, AC6
