@@ -43,9 +43,9 @@ export type Action =
   | { readonly type: 'endCustomerGame' }
 
 // Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy of an item outside
-// the reached regions' `itemIds`. `notUnlocked` is a buy amount above 1 before bulk-buy is unlocked. `notWon` and
-// `noNext` are Move on's: the location is not won yet, or it is the region's last (D17). A dividend upgrade is
-// `unknown` for a place outside the config or a payload that is not two integers, `notConquered` for a place that pays
+// the reached regions' `itemIds`. `notUnlocked` is a buy amount above 1 before bulk-buy is unlocked. Move on reports
+// `notWon` at any unwon location and `noNext` at the won final location of `dimensionUnlockRegion`, where there is no destination.
+// A dividend upgrade is `unknown` for a place outside the config or a payload that is not two integers, `notConquered` for a place that pays
 // no dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while the price is 0
 // (no income now and none recorded: an unpriced upgrade). The two offline rewards (Story 9.6) are claimed from a finished session, as a customer's bigger reward
 // is: `startOfflineGame` opens it for a route (`welcomeBack` or `beforeYouGo`) and a game, and is `noOffer` with no pending
@@ -121,7 +121,7 @@ export const createApply = (
   const { MINIGAME_COOLDOWN, MINIGAME_REWARD_CAP } = config.balance
   const known = new Set([...config.items.map((item) => item.id), GRILL_MASTER_ID])
 
-  // Grill Master first, then items from every reached region in config order.
+  // Each shop keeps earlier equipment available while enforcing the region unlock for future equipment.
   const reachedItems: string[] = [GRILL_MASTER_ID]
   const shops = config.regions.map(({ itemIds }) => {
     reachedItems.push(...itemIds)

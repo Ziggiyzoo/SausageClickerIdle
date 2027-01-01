@@ -329,7 +329,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       on: true,
     }),
   }
-  // The horizon is enough once the phase win is held. Until then the run can go as far as the cap.
+  // The income-curve horizon is a floor measured from run start. A later phase win can end the run immediately.
   const naturalEnd = (): number =>
     options.endTime ?? (phaseWin(live.state) === null ? Infinity : balance.INCOME_CURVE_HORIZON_S)
   const finalEnd = (): number => Math.min(naturalEnd(), cap)

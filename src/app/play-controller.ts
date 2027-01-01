@@ -131,7 +131,7 @@ export const createPlayController = ({
     const sliceEnded = !before.endOfSlice && now.endOfSlice
     if (sliceEnded || (before.win === null && now.win !== null)) {
       const note = wonNote(config, now)
-      // The dialog leaves focus alone while a player is typing.
+      // Use the location live region so the slice end is announced even when the dialog leaves focus in a field.
       saidLocation.say(sliceEnded ? `${note} ${SLICE_END_TITLE}.` : note)
       changed = true
     }

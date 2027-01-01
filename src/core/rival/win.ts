@@ -15,7 +15,7 @@ export const createWinCheck = (
   conquer: (state: GameState) => Conquered = createDominance(config).conquer,
 ): WinCheck => {
   const { WIN_THRESHOLD } = config.balance
-  // Completing a region records its final location immediately, even if the player stays there.
+  // Record the final location at the win for players who stay. Move on re-scores the record at departure.
   const isLast = (state: GameState): boolean => {
     const region = config.regions[state.region]
     if (region === undefined) throw new StateError(`no region at index ${String(state.region)}`)

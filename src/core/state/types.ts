@@ -13,7 +13,6 @@ export type GameEvent =
       readonly type: 'click' | 'buy' | 'milestone' | 'win'
       readonly at: number
     }
-  // Raised once at the final location's win. `region` is the zero-based index of the completed region.
   | { readonly type: 'regionComplete'; readonly at: number; readonly region: number }
   // `id` is the customer's type, so the UI and audio can tell the two apart (Story 9.1).
   | { readonly type: 'customerArrived'; readonly at: number; readonly id: CustomerType }
