@@ -518,25 +518,27 @@ describe('buying a dividend upgrade, Night Shift and Franchise upgrades (AC 2, A
     const buyDividend = (props: Props) => props.onBuyDividend(0, 0)
     const buyNightShift = (props: Props) => props.onBuyNightShift()
 
-    const setupDeparture = () => {
-      const game = setup({ ...lead, win }, ['ok'], () => 'max')
+    const setupDeparture = (running: Partial<GameState> = {}) => {
+      const game = setup({ ...lead, win, ...running }, ['ok'], () => 'max')
       const { dispatch, focusStatus, move, props, redraw } = game
+      const frames: Props[] = []
       const moveOn = () => {
         const arrivals: Props[] = []
         redraw.mockImplementation(() => {
           const drawn = props()
+          frames.push(drawn)
           if (drawn.locationNote === arrival) arrivals.push(drawn)
         })
         focusStatus.mockImplementation(() => expect(arrivals).not.toHaveLength(0))
         dispatch.mockImplementationOnce(() => {
-          move({ location: 2, win: null, owned: {}, revision: 3 })
+          move({ location: 2, win: null, owned: {}, revision: 3, activeEvent: null, customerBoost: null })
           return 'ok'
         })
         props().onMoveOn()
         expect(focusStatus).toHaveBeenCalledTimes(1)
         return arrivals[0]!
       }
-      return { ...game, moveOn }
+      return { ...game, frames, moveOn }
     }
 
     it.each([
@@ -563,6 +565,24 @@ describe('buying a dividend upgrade, Night Shift and Franchise upgrades (AC 2, A
         expect(moveOn()).toMatchObject({ feedback: null, upgradeNote: '', actionNote: '', locationNote: arrival })
       },
     )
+
+    // Dispatch publishes synchronously, so a redraw from the subscriber would paint the old cart beside no arrival note.
+    it.each([
+      ['a rival event', { activeEvent: event(rain, 10) }],
+      ['a Food critic boost', { customerBoost: { multiplier: 2, endsAt: 40 } }],
+    ] as const)('never draws the departing sale without the arrival note when %s ends with the move', (_, running) => {
+      const { dispatch, frames, move, moveOn, props } = setupDeparture(running)
+      props().onClick()
+      dispatch.mockImplementationOnce(() => {
+        move({ owned: { [bun]: 6 }, revision: 2 })
+        return 'ok'
+      })
+      props().onBuy(bun)
+      expect(props()).toMatchObject({ feedback: { counted: true }, actionNote: `Bought ${bunName}. Now level 6.` })
+      moveOn()
+      expect(frames.length).toBeGreaterThan(0)
+      for (const frame of frames) expect(frame).toMatchObject({ feedback: null, actionNote: '', locationNote: arrival })
+    })
 
     it.each([
       [`The ${parish} dividend is now 6%.`, buyDividend, 'ok', { dividendLevels: { '0.0': 1 } }],
