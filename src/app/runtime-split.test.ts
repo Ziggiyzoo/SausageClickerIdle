@@ -106,7 +106,7 @@ const sharesOnly = (): GameState => {
   return { ...s, conquered: [conqueredAt(1), conqueredAt(2)], revision: s.revision + 1 }
 }
 const sharesOnlySetup = (overrides: Partial<Core> = {}) => setup(overrides, sharesOnly())
-const away = (platform: Platform) => {
+const away = (platform: ReturnType<typeof createMemoryPlatform>) => {
   platform.clock.advance((BACKGROUND_MAX_GAP_SECONDS + 1) * 1000)
   platform.frames.tick(platform.clock.monotonicNow())
 }
