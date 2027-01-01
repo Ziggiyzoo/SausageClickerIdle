@@ -29,11 +29,11 @@ const populated: Partial<GameState> = {
   sharesEarned: fromNumber(500),
   achievements: ['hot-off-the-grill'],
 }
-const start = async (page: Page) => {
+const start = async (page: Page, patch: Partial<GameState> = {}) => {
   const core = createCore(config)
   const now = Date.now()
   const save = core.save.encode(
-    { ...core.initialState(1), ...populated },
+    { ...core.initialState(1), ...populated, ...patch },
     { gameVersion: '0.0.0', savedAt: now, highWater: now },
   )
   await page.addInitScript((text: string) => {
@@ -47,6 +47,23 @@ const start = async (page: Page) => {
 }
 
 test.describe('axe on the whole page (WCAG 4.1.2)', () => {
+  for (const name of ['play screen', 'Upgrades tab']) {
+    test(`reports no violations on the ${name} with unaffordable Cash buttons`, async ({ page }) => {
+      await start(page, { cash: fromNumber(0) })
+      if (name === 'Upgrades tab') await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
+      const scope =
+        name === 'Upgrades tab' ? page.getByRole('tabpanel', { name: 'Upgrades' }) : page.locator('.play-screen')
+      const styled = scope.locator('button.buy-short')
+      if (name === 'Upgrades tab') {
+        await expect(styled.and(scope.getByRole('button', { name: /^Upgrade .* dividend to/ })).first()).toBeVisible()
+        await expect(styled.and(scope.getByRole('button', { name: /^Buy Night Shift/ }))).toBeVisible()
+      } else {
+        await expect(styled.first()).toBeVisible()
+      }
+      expect(await axeViolations(page)).toEqual([])
+    })
+  }
+
   for (const name of ['Map', 'Upgrades', 'Shares', 'Achievements', 'Settings']) {
     test(`reports no violations on the ${name} tab, with the header, the tab bar and the debug panel in the scan`, async ({
       page,

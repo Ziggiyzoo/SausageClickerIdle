@@ -426,13 +426,14 @@ describe('the price after Move on (issue #133)', () => {
     expect(toNumber(line(s, 0).upgradeCost) / priceAt(now, 0)).toBeCloseTo(1, 9)
   })
 
-  // Owner decision T14 (2026-12-23) keeps Night Shift on the current income; the fix is the dividends' only.
-  it('leaves Night Shift priced on the current income after the move', () => {
+  // Owner decision T14 (2026-12-23) kept Night Shift on the current income; D59 (issue #143, reopening T14) moved it, so
+  // both prices read the best income.
+  it('prices Night Shift on the best income after the move', () => {
     const { best, started } = arrived()
     const d = core.derive(started, ctx)
     const now = toNumber(d.incomeBeforeEvents)
     expect(now).toBeLessThan(best / 100)
     const { NIGHT_SHIFT_BASE_HOURS } = core.config.balance
-    expect(toNumber(d.nightShift.cost) / (NIGHT_SHIFT_BASE_HOURS * 3600 * now)).toBeCloseTo(1, 9)
+    expect(toNumber(d.nightShift.cost) / (NIGHT_SHIFT_BASE_HOURS * 3600 * best)).toBeCloseTo(1, 9)
   })
 })

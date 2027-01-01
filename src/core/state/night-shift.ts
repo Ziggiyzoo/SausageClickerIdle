@@ -28,8 +28,9 @@ export const createNightShift = (config: GameConfig) => {
     level,
     rateBonus: (held: number): number => NIGHT_SHIFT_RATE_STEP * held,
     capBonusSeconds: (held: number): number => NIGHT_SHIFT_CAP_STEP_HOURS * held * SECONDS_PER_HOUR,
-    // Hours of the income the player earns now (before events, dividends included), so the price follows the economy
-    // and a rival event in progress does not move it. With no income the price is 0 and a buy refuses it.
+    // Hours of the best income (`Derived.bestIncome`: before events, dividends included, and never below the best seen),
+    // so a Move on does not make a level nearly free and a rival event in progress does not move it. With no income and
+    // no best income the price is 0 and a buy refuses it.
     line: (held: number, income: Big): NightShiftLine => ({
       level: held,
       maxLevel: NIGHT_SHIFT_MAX_LEVEL,

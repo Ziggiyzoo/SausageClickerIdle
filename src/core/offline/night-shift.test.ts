@@ -42,7 +42,7 @@ const buy = (state: GameState) => core.applyResult(state, { type: 'buyNightShift
 const incomeOf = (state: GameState) => toNumber(core.derive(state, ctx).incomeBeforeEvents)
 
 describe('the cost (AC 1)', () => {
-  it('is hours of current income: BASE_HOURS * 3600 * GROWTH^level * income', () => {
+  it('is hours of the best income: BASE_HOURS * 3600 * GROWTH^level * income', () => {
     for (let level = 0; level < NIGHT_SHIFT_MAX_LEVEL; level++) {
       const state = rich(level)
       const line = core.derive(state, ctx).nightShift
@@ -52,6 +52,46 @@ describe('the cost (AC 1)', () => {
         6,
       )
     }
+  })
+
+  // Issue #143: Move on resets the items, so a price on the income now was nearly free straight after a move.
+  it('is priced on the best income when it is above the current income', () => {
+    const now = incomeOf(rich(0))
+    for (let level = 0; level < NIGHT_SHIFT_MAX_LEVEL; level++) {
+      const state = rich(level, { highestIncome: fromNumber(now * 1000) })
+      expect(toNumber(core.derive(state, ctx).nightShift.cost) / (now * 1000)).toBeCloseTo(
+        NIGHT_SHIFT_BASE_HOURS * HOUR * NIGHT_SHIFT_GROWTH ** level,
+        6,
+      )
+    }
+  })
+
+  it('is priced on the current income once it passes the best', () => {
+    const state = rich(1, { highestIncome: fromNumber(1) })
+    expect(incomeOf(state)).toBeGreaterThan(1)
+    expect(toNumber(core.derive(state, ctx).nightShift.cost) / incomeOf(state)).toBeCloseTo(
+      NIGHT_SHIFT_BASE_HOURS * HOUR * NIGHT_SHIFT_GROWTH,
+      6,
+    )
+  })
+
+  it('does not rise when an item is bought below the best income', () => {
+    const before = rich(0, { highestIncome: fromNumber(incomeOf(rich(0)) * 1000) })
+    const after = core.apply(before, { type: 'buy', item: 'bun-tray' })
+    expect(after.owned['bun-tray']).toBe(51)
+    expect(incomeOf(after)).toBeGreaterThan(incomeOf(before))
+    expect(core.derive(after, ctx).nightShift.cost).toEqual(core.derive(before, ctx).nightShift.cost)
+  })
+
+  it('refuses Cash for the current-income price after the move', () => {
+    const now = incomeOf(rich(0))
+    const moved = rich(0, {
+      highestIncome: fromNumber(now * 1000),
+      cash: fromNumber(now * NIGHT_SHIFT_BASE_HOURS * HOUR * 1.01),
+    })
+    const { state, result } = buy(moved)
+    expect(result).toBe('insufficient')
+    expect(state).toBe(moved)
   })
 
   it('follows income, so it rises with it', () => {
@@ -113,23 +153,43 @@ describe('the cost (AC 1)', () => {
     )
   })
 
-  it('is measured before rival events, so a running event does not move the price', () => {
-    const base = rich(0)
-    const event = {
-      id: 'rain-shower',
-      target: 'yours' as const,
-      multiplier: 0.5,
-      counterFactor: 0.3,
-      counter: ZERO,
-      startedAt: 400,
-      endsAt: 460,
+  it('is measured before rival events and a critic boost, so neither moves the price', () => {
+    // A saved best above the income makes the `max` path the one under test; without it the price is on the current income.
+    for (const highestIncome of [ZERO, fromNumber(incomeOf(rich(0)) * 1000)]) {
+      const base = rich(0, { highestIncome })
+      const event = {
+        id: 'rain-shower',
+        target: 'yours' as const,
+        multiplier: 0.5,
+        counterFactor: 0.3,
+        counter: ZERO,
+        startedAt: 400,
+        endsAt: 460,
+      }
+      const cost = core.derive(base, ctx).nightShift.cost
+      const hit = deepFreeze({ ...base, activeEvent: event, revision: base.revision + 1 })
+      expect(core.derive(hit, ctx).nightShift.cost).toEqual(cost)
+      const boosted = deepFreeze({
+        ...base,
+        customerBoost: { multiplier: 2, endsAt: 430 },
+        revision: base.revision + 1,
+      })
+      expect(core.derive(boosted, ctx).nightShift.cost).toEqual(cost)
     }
-    const hit = deepFreeze({ ...base, activeEvent: event, revision: base.revision + 1 })
-    expect(core.derive(hit, ctx).nightShift.cost).toEqual(core.derive(base, ctx).nightShift.cost)
+  })
+
+  it('is priced on the saved best income when nothing is earned now, as straight after a Move on', () => {
+    const best = 1e6
+    const state = rich(0, { owned: {}, grillMaster: 0, highestIncome: fromNumber(best) })
+    expect(incomeOf(state)).toBe(0)
+    expect(toNumber(core.derive(state, ctx).nightShift.cost) / (best * NIGHT_SHIFT_BASE_HOURS * HOUR)).toBeCloseTo(1, 9)
+    const { state: bought, result } = buy({ ...state, cash: fromNumber(best * NIGHT_SHIFT_BASE_HOURS * HOUR * 2) })
+    expect(result).toBe('ok')
+    expect(bought.dimensionScope.nightShift).toBe(1)
   })
 
   it('is 0 with no income, and a buy is then refused rather than given away', () => {
-    const none = rich(0, { owned: {}, grillMaster: 0 })
+    const none = rich(0, { owned: {}, grillMaster: 0, highestIncome: ZERO })
     expect(toNumber(core.derive(none, ctx).nightShift.cost)).toBe(0)
     const { state, result } = buy(none)
     expect(result).toBe('insufficient')
@@ -150,6 +210,18 @@ describe('buying a level (AC 2)', () => {
     const d = core.derive(state, ctx)
     expect(d.offlineRate).toBeCloseTo(OFFLINE_RATE + NIGHT_SHIFT_RATE_STEP, 12)
     expect(d.offlineCapSeconds).toBe((OFFLINE_CAP_HOURS + NIGHT_SHIFT_CAP_STEP_HOURS) * HOUR)
+  })
+
+  // The gate reads `line.cost`; a charge on any other price would leave the player out of pocket or the gate a lie.
+  it('charges the best-income price after a move, not the price on the current income', () => {
+    const now = incomeOf(rich(0))
+    const before = rich(0, { highestIncome: fromNumber(now * 1000) })
+    const cost = core.derive(before, ctx).nightShift.cost
+    const { state, result } = buy(before)
+    expect(result).toBe('ok')
+    const charged = toNumber(sub(before.cash, state.cash))
+    expect(charged).toBeCloseTo(toNumber(cost), 3)
+    expect(charged).toBeGreaterThan(now * NIGHT_SHIFT_BASE_HOURS * HOUR * 100)
   })
 
   it('stacks a step per level up to the maximum', () => {

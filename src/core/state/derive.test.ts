@@ -236,6 +236,37 @@ describe('derive memo key covers every state field derive reads', () => {
     expect(derive(base, ctx).dividends[0]!.upgradeCost).toEqual(now.dividends[0]!.upgradeCost)
   })
 
+  // Issue #143: one figure for the prices that read the best income, and the line the Upgrades tab shows.
+  it('exposes the best income the prices read', () => {
+    const derive = createDerive(config)
+    const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })
+    const now = derive(base, ctx).incomeBeforeEvents
+    expect(derive(base, ctx).bestIncome).toEqual(now)
+    const savedBestHigher = deepFreeze({ ...base, highestIncome: mul(now, fromNumber(10)) })
+    expect(derive(savedBestHigher, ctx).bestIncome).toEqual(savedBestHigher.highestIncome)
+    const savedBestLower = deepFreeze({ ...base, highestIncome: mul(now, fromNumber(0.1)) })
+    expect(derive(savedBestLower, ctx).bestIncome).toEqual(now)
+    // A rival event or a Food critic's boost scales the income after the best income is taken, so neither moves it.
+    const event = {
+      id: 'e',
+      target: 'yours' as const,
+      multiplier: 0.5,
+      counterFactor: 0.1,
+      counter: ZERO,
+      startedAt: 0,
+      endsAt: 9,
+    }
+    const boost = { multiplier: 2, endsAt: 30 }
+    for (const moved of [{ activeEvent: event }, { customerBoost: boost }]) {
+      expect(derive(deepFreeze({ ...savedBestLower, ...moved }), ctx).bestIncome).toEqual(now)
+      expect(derive(deepFreeze({ ...savedBestHigher, ...moved }), ctx).bestIncome).toEqual(
+        savedBestHigher.highestIncome,
+      )
+    }
+    const boosted = derive(deepFreeze({ ...savedBestLower, customerBoost: boost }), ctx)
+    expect(boosted.nightShift.cost).toEqual(derive(savedBestLower, ctx).nightShift.cost)
+  })
+
   it('serves a fresh result when only the pending boost differs on an unchanged revision', () => {
     const derive = createDerive(config)
     const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })

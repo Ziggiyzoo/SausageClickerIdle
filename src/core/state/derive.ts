@@ -127,7 +127,10 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     const totalBeforeEvents = add(locationIncome, dividendIncome)
     // Issue #133: Move on resets the location's items, so the current income starts again near zero. Priced on it alone,
     // every dividend upgrade was nearly free straight after a move; the best income so far does not reset.
-    const lines = dividends.price(paying.lines, max(totalBeforeEvents, state.highestIncome))
+    // Night Shift reads the same figure (D59, reopening T14). The Upgrades tab and the harness bot read this one `bestIncome`;
+    // a second `max` elsewhere would let the price shown and the price charged diverge.
+    const bestIncome = max(totalBeforeEvents, state.highestIncome)
+    const lines = dividends.price(paying.lines, bestIncome)
     const earning = shares(state)
     // A rival event on your income scales the total: the click's flat part and its income share
     // above are fixed from the income before the event, and the rival's own events act in core.rival.
@@ -149,13 +152,14 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
       incomePerSecond,
       incomeBeforeBoost: afterEvent,
       incomeBeforeEvents: totalBeforeEvents,
+      bestIncome,
       locationIncomeBeforeEvents: locationIncome,
       dividends: lines,
       dividendIncome,
       shares: earning.lines,
       sharesPerSecond: earning.perSecond,
       franchise: franchise.lines(held),
-      nightShift: nightShift.line(night, totalBeforeEvents),
+      nightShift: nightShift.line(night, bestIncome),
       clickValue,
       clickCapMultiplier: 1,
       customerIntervalMultiplier: sig.customerIntervalMultiplier * franchise.openLate(held),

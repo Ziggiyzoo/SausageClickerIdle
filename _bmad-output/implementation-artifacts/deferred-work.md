@@ -1309,6 +1309,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Raised by the Story 6.5 blind review; the harness cannot see it because its bot values a level by the same income.
   owner: owner decision
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T14: no floor. The GDD prices a level as "hours of current income" and the reading was kept on 2026-12-22. Keeps the code.
+  reopened: owner, 2026-12-31 (OD7, "go with your recommended decisions"), by fix night-shift-best-income (PR #165, issue #143): Night Shift is priced on `max(income before events, highest income)`, the income dividends use (D58, D59). The line above is the history of T14 and is not rewritten; the price it describes no longer holds.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: `runOne` and the recorder take `core.context()` once per run; the policy reads it per call. When an entitlement can change during a harness run the two must read the live context.
   evidence: Raised by the Story 6.5 reviews; no harness profile has an entitlement.
@@ -2482,16 +2483,19 @@ Recorded 2026-12-16, from the owner.
   evidence: fix dividend-price investigation and build review (Blind Hunter); `derive.ts` passes `totalBeforeEvents` to `nightShift.line`, and `dividend-upgrade.test.ts` "leaves Night Shift priced on the current income after the move" pins T14 as it stands. Issue #133 names only the dividends, so the fix kept to them.
   owner: owner decision
   note: recommended: reopen T14 and price Night Shift on `max(totalBeforeEvents, state.highestIncome)`, saying "hours of your best income" on the Upgrades tab, with the per-PR and nightly harness re-run. Keeping T14 needs no change.
+  resolved: fix night-shift-best-income (PR #165, issue #143, 2027-01-01; owner decision OD7, 2026-12-31, accepted the recommendation): `derive` computes `Derived.bestIncome = max(totalBeforeEvents, highestIncome)` and prices Night Shift and the dividends on it; the tab says "N hours of your best income". The per-PR golden report and the nightly profiles are byte-identical to the base (no profile buys a level in region 1 at the shipped price, T15). Decision D59.
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
   summary: Dividend upgrades are priced on the higher of the current income and `state.highestIncome`, which is lifetime: achievement progress never falls at an Ascend (GDD "Achievement progress is lifetime"), while Ascend resets dividend levels. Without a per-dimension peak, the first upgrades of dimension 2 would be priced on dimension 1's best income, which the new dimension may take a long time to reach.
   evidence: fix dividend-price (issue #133); GDD Ascend section ("Ascend resets ... dividend levels"). Ascend is not built in Phase 1, so nothing can reach it yet. If Night Shift takes the same fix (entry above), its levels reset at an Ascend too and need the same peak.
   owner: story 12.3
   re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from P2-E2 to Story 12.3, which prices dividend upgrades on the dimension's own peak income.
+  note: Night Shift took the same fix (D59, fix night-shift-best-income); its levels need the same peak. See the entry "Deferred from: fix night-shift-best-income (2027-01-01)" below.
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
   summary: The Upgrades tab prices a dividend upgrade in "N seconds of your best income", but no screen shows the best income. The HUD shows the income now, after events and boosts, so just after a move the player cannot check the seconds figure against anything; the Cash price is shown and is what the purchase asks.
   evidence: fix dividend-price build review (Blind Hunter, finding 6). `highestIncome` is read by the achievement families, and `AchievementsTab.tsx` shows no counter value.
   owner: owner decision
   note: recommended: a "Best income: £X/s" line at the top of the Dividends section, read from `state.highestIncome`, with a `tab-panels.test.ts` check. UX change, so not folded into the fix.
+  resolved: fix night-shift-best-income (PR #165, 2027-01-01; owner decision OD7): the line is built, first in the Dividends section, and reads `Derived.bestIncome` (the higher of the income now and `state.highestIncome`, what both prices read) rather than the saved value alone (owner to confirm). `tab-panels.test.ts` "shows the best income at the top of the Dividends section" and `tests/e2e/tabs.spec.ts` check it.
 
 ## Deferred from: code review of spec-fix-dividend-price.md (2026-12-31)
 
@@ -2587,6 +2591,26 @@ Recorded 2026-12-16, from the owner.
   owner: owner decision
   note: Recommend accepting the measured precision for this fix. Decide separately whether to expose an exact transaction amount when neither Cash field retains it.
 
+## Deferred from: fix night-shift-best-income (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-night-shift-best-income.md`
+  summary: Night Shift is now priced on `Derived.bestIncome`, which reads the lifetime `state.highestIncome` (D59). Night Shift levels reset at an Ascend (`dimensionScope`), so without a per-dimension peak the first levels of dimension 2 would be priced on dimension 1's best income, as the dividend entry above says of the dividends. Story 12.3 must take `bestIncome` from `highestIncomeThisDimension` for both, so the Best income line and the two prices stay one number.
+  evidence: fix night-shift-best-income (issue #143); `derive.ts` computes `bestIncome` once and both prices read it, so the change is one place. GDD Ascend section ("Ascend resets ... Night Shift levels").
+  owner: story 12.3
+
+## Deferred from: code review of spec-fix-night-shift-best-income.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-night-shift-best-income.md`
+  summary: The "Best income: £X/s" figure sits in the Dividends section, but the Night Shift section says "N hours of your best income" without the figure. A screen-reader user moving by heading reaches the basis without the value, and the line's label does not say it drives Night Shift.
+  evidence: Independent review finding 14 (Blind Hunter). `src/ui/UpgradesTab.tsx` `Dividends` (the line) and `NightShift` (the wording).
+  owner: owner decision
+  note: recommended: keep the line in Dividends and add nothing now. PR #166 (unaffordable Buy buttons) also edits the Night Shift row, and the wording is already owner-to-confirm (OD9). Alternatives: add "(£X/s)" to the Night Shift cost text, or name both upgrades in the line's label.
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-night-shift-best-income.md`
+  summary: Some `src/ui/tab-panels.test.ts` tests depend on the order of the file. A panel opened by a click mounts outside `act`; its `useGame` subscriptions are not live when a later `move()` publishes (waiting 300 ms, or drawing again inside `act`, fixes it, which points at Preact's post-paint effect timer), and the update shows only when a timer left pending by an earlier test fires. Run alone, "names a hidden achievement once it is unlocked, and only that one" fails (it expects "Wrong Sauce: unlocked"). The new Best income test hit it on the Windows CI job and needed an explicit `redraw({})`.
+  evidence: CI run 53095707714 (`test-windows`), and `npx vitest run src/ui/tab-panels.test.ts -t "<name>"` at the review head, which reproduces it. The build also saw one unreproduced failure in `vitest run src/ui`.
+  owner: unassigned
+  note: recommended for TEA test review: make `open` (or `move`) draw again inside `act` so every tab test starts with its subscriptions live, then run each test in the file alone.
+
 ## Deferred from: fix/shares-only-return (2027-01-01)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
@@ -2657,3 +2681,52 @@ Recorded 2026-12-16, from the owner.
   evidence: Independent review F18. The intake check in `showNotice` returns before replacing the notice. The controller test pins this and spec Decision 3 records the choice.
   owner: owner decision
   note: Keep the older eligible notice. Settlement has already credited the tiny amount. Decide whether the newer absence should clear the earlier notice.
+
+## Deferred from: code review of spec-fix-unaffordable-buttons.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-unaffordable-buttons.md`
+  summary: Other UI test files that use `src/ui/fake-dom.testing.ts` may also depend on when Preact flushes its effects.
+  evidence: Review finding 2 and the #166 timing checks. At default Preact timing, Best income missed a redraw in 2 of 2 full unit runs and 4 of 6 parallel file runs during the build. The bounded comparison reproduced a dividend Cash transition miss in 1 of 6 runs. `src/ui/tab-panels.test.ts` now scopes a zero-delay scheduler to its suite and restores the prior scheduler afterwards.
+  owner: unassigned
+  note: TEA test review to check other fake-DOM suites in isolation and see whether their subscriptions are live before the first state update.
+
+## Deferred from: triage of the 2026-12-31 issue reports (#142 to #154)
+
+The issues were filed by a third party (ASPECT-XA) after an audit of `55512f2`. These entries record the parts that need an owner
+decision or a playtest, not code. The code fixes are their own `agent/fix/` PRs (#142, #143, #144 part 1, #147, #148, #150, #152).
+
+- source_spec: GitHub issue #144 (part 2), triage 2026-12-31
+  summary: Visible status lines (`actionNote`, `achievementNote`, customer and Sausage Catch lines) stay on screen until another line of the same kind replaces them, so a stale "The Food critic has left." or "Achievement unlocked: …" can sit beside the cart for minutes.
+  evidence: `src/ui/ClickArea.tsx` renders the notes through `src/ui/LiveRegion.tsx`, and nothing clears them. No UX-DR, Story 10.2 criterion or `docs/standards/accessibility-web.md` line sets how long a message stays. The Move on case (old cart's sale shown at the new stall) is fixed in the #150 PR.
+  owner: owner decision
+  note: recommended: take it through `gds-ux`. A time-out must respect WCAG 2.2.1 and the Timing setting (Relaxed ×2), and must keep the polite announcement and the repeat-announcement behaviour (Story 10.6). One option is to fade a line after a time, keeping it in a short log the player can open.
+- source_spec: GitHub issue #145, triage 2026-12-31
+  summary: Playtest feedback on early Village Fête: (1) counter goals feel harsh before Sharper Tongs (`counterFactor` 58 Rain shower, 220 Free mushy peas); (2) a Standard Customer stays only 15 s and the stay does not pause while the player reads the offer; (3) the shared 180 s mini-game cooldown can block a customer game or Before you go, and Before you go does not show how a score band maps to the offline percentage and hours before play.
+  evidence: `src/data/events.ts`, `src/data/balance.ts` (`CUSTOMER_STAY`, `MINIGAME_COOLDOWN`, `MINIGAME_REWARD_CAP`), `src/core/state/apply.ts` (goal `counterFactor × locationIncomeBeforeEvents`). Counter factors are owner-only knobs (D33, D34) confirmed as shipped on 2026-12-30; FR16 says countering pays nothing; the stay is a D19 placeholder; WCAG 2.2.1 is met by the Timing setting (D36).
+  owner: story 16.5
+  note: recommended: ask the friends' playtest about (1) and (3) in the Story 16.5 kit and note them in Story 16.6's "slowest stretch"; change no knob before then. (2) pausing the stay while the offer is read is a GDD change for `gds-gdd` then `bmad-correct-course`, with harness numbers if the window length changes.
+- source_spec: GitHub issue #146, triage 2026-12-31
+  summary: On desktop (1280×800) every section stacks in one 48 rem column, so Equipment and the tab panels push Market Share, events and Click Grill Master off screen and the player scrolls back and forth.
+  evidence: `src/ui/app.css` (`main { max-width: 48rem }`; the one `min-width: 48rem` query changes padding only). UX-DR1, the Story 10.1 criterion and the GDD say "portrait first, scaling up to desktop" and set no desktop layout.
+  owner: owner decision
+  note: recommended: a `gds-ux` pass for a two-column layout at or above about 64 rem (stand, events and click area in one column; Equipment and tabs in the other), keeping DOM and focus order, 320 px reflow and 200% text, then a story after the friends' playtest.
+- source_spec: GitHub issue #149, triage 2026-12-31
+  summary: A rush or counter event's goal is read live (`counterFactor × locationIncomeBeforeEvents`), so buying producers during an event raises the goal while the credit already earned stays the same: the shown progress falls and a sequence of taps that would have cleared the event can fail. A cart with zero income has a goal of zero.
+  evidence: `src/core/state/apply.ts` (manual counter), `src/core/state/auto-counter.ts`, `src/ui/EventPanel.tsx` (percentage). FR16, Story 4.6 and `gdd.md` say "read live at the click", so this is the written rule, not a bug. It affects how often the `not-today-chippy` unlock (50 counters) is reached (#153).
+  owner: owner decision
+  note: recommended: `bmad-correct-course` to freeze the goal at spawn (credit kept on a purchase) with a minimum goal for a zero-income cart; the change adds a save field (SCHEMA_VERSION bump with a migration) and needs counter rates over seeds 1 to 20 against the D33 band. Settle it before #151, #153 and #154.
+- source_spec: GitHub issue #151, triage 2026-12-31
+  summary: The player cannot see the rival's rate, the income still needed to win, or what the next purchase adds (tap and passive), so it is hard to tell which purchase wins the stall.
+  evidence: `src/ui/ShareBar.tsx` shows share only; `src/ui/ItemList.tsx` shows cost and level. The D53 win marker (`post-phase-1-share-bar-win-marker`) adds the finish line, Story 11.5 the next milestone; neither shows a gap or a purchase preview.
+  owner: owner decision
+  note: recommended: after the win marker merges, a `gds-ux` pass for "rival £/s and £/s still needed" beside the marker (no time-to-win promise), and a `gds-game-architecture` decision on a pure `previewPurchase(state, id)` in `src/core` with a test that the preview equals the executed purchase.
+- source_spec: GitHub issue #153, triage 2026-12-31
+  summary: In the reporter's simulations bulk buying unlocks only at the fourth win and ordinary play rarely reaches 50 successful counters, so the labour-saving unlocks (FR39) arrive at or after the end of Village Fête.
+  evidence: `src/data/achievements.ts` (`fete-worse-than-death` unlocks bulk buy; `not-today-chippy` the auto-counter). The auto-counter rate is held for the friends' playtest (owner decision 2026-12-30). Counter success depends on #149.
+  owner: story 16.5
+  note: recommended: ask the playtest where repeated buying stops feeling like a decision, and when players first use each unlock; revisit an earlier "buy to next 10" (a `gds-gdd` change) only after that and the #149 decision.
+- source_spec: GitHub issue #154, triage 2026-12-31
+  summary: A proposed experiment: once a player reaches a level 10, let the cart equip one of two "specials" (Batch Prep, House Relish) so a Parish winner tries a different plan at Duck Pond.
+  evidence: No document or code covers it. It adds a mechanic, save fields and balance (D34), and the reporter makes it depend on #149 and #151.
+  owner: owner decision
+  note: recommended: consider it in Phase 3 planning (`bmad-brainstorming` or `gds-gdd`, then `bmad-correct-course`) after the friends' playtest; not in Phase 2, whose epics were validated on 2026-12-31.

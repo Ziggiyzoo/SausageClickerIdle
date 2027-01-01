@@ -59,6 +59,7 @@ function DividendRow({
           ) : null}
           <button
             type="button"
+            class={short ? 'buy-short' : undefined}
             aria-describedby={short ? `dividend-cost-${id} dividend-short-${id}` : `dividend-cost-${id}`}
             onClick={() => play.onBuyDividend(region, location)}
           >
@@ -71,11 +72,19 @@ function DividendRow({
 }
 
 function Dividends({ play }: { readonly play: PlayProps }) {
+  const { format } = useGameView()
+  const say = useSay()
   const lines = useGame((s) => s.derived.dividends)
+  const best = useGame((s) => s.derived.bestIncome)
   const ended = useGame((s) => s.state.endOfSlice)
   return (
     <section aria-label="Dividends">
       <h3>Dividends</h3>
+      {/* Issue #143: the figure both upgrades are priced on, shown even with no dividend line to price. */}
+      <p>
+        Best income: £<Num visual={format(best)} spoken={say(best)} />
+        /s
+      </p>
       {lines.length === 0 ? (
         ended ? (
           <p>
@@ -123,7 +132,7 @@ function NightShift({ play }: { readonly play: PlayProps }) {
             {gt(line.cost, ZERO) ? (
               <>
                 Costs £<Num visual={format(line.cost)} spoken={say(line.cost)} />, {shownNumber(priceHours)}{' '}
-                {priceHours === 1 ? 'hour' : 'hours'} of income
+                {priceHours === 1 ? 'hour' : 'hours'} of your best income
               </>
             ) : (
               'No price yet: earn some income first'
@@ -136,6 +145,7 @@ function NightShift({ play }: { readonly play: PlayProps }) {
           ) : null}
           <button
             type="button"
+            class={short ? 'buy-short' : undefined}
             aria-describedby={short ? 'night-shift-cost night-shift-short' : 'night-shift-cost'}
             onClick={play.onBuyNightShift}
           >
