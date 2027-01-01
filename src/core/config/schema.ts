@@ -505,6 +505,8 @@ export const ConfigSchema = v.pipe(
       }
       if ((c.kind === 'itemLevel' || c.kind === 'counterWithoutItem') && !items.some((item) => item.id === c.item))
         addIssue({ message: `unknown item "${c.item}"`, path: where('item', c.item) })
+      if (c.kind === 'regionComplete' && c.region > regions.length)
+        addIssue({ message: `the config has only ${regions.length} regions`, path: where('region', c.region) })
       if (c.kind !== 'event' || c.id === undefined) return
       const at = pathOf([
         { key: 'achievements', value: achievements },
