@@ -57,6 +57,9 @@ context:
 
 ## Spec Change Log
 
+- 2027-01-01, independent findings 1 and 2. The receipt still measures the successful dispatch with `Big` subtraction. Plain subtraction can introduce display noise and lose pence when a small grant is added to a large lifetime total. Stabilise the delta to ten significant digits before the existing truncating formatter. When the lifetime total is over five orders of magnitude above the delta and spendable Cash is smaller, use the delta from that other field credited by the same action. When both totals have already lost the same digits, the shell can only show the precision retained by the core state. The literal £100,000 and £1 trillion cases in `customer-controller.test.ts` exercise both corrections.
+- 2027-01-01, owner to confirm. If the served count rises and the matching checkpoint is absent, use the snapshot at the start of `take`. A paid customer otherwise appears to have left unpaid. This defensive fallback can include passive Cash due in that dispatch. `announces a paid serve even when no checkpoint fires` and `ignores a checkpoint for a different action instance mid-take` pin the fallback and checkpoint identity guard.
+
 ## Review Triage Log
 
 Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
