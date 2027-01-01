@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
-import { fromNumber } from '../../src/core/big/index.ts'
+import { fromNumber, toNumber } from '../../src/core/big/index.ts'
 import { createCore } from '../../src/core/index.ts'
 import type { GameState } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
@@ -12,6 +12,7 @@ import { format } from '../../src/ui/format/index.ts'
 type Probe = {
   time: number
   cash: number
+  shares: number
   welcomeBack: { claimed: boolean } | null
   beforeYouGo: string | null
   minigameReadyAt: number
@@ -277,5 +278,70 @@ test.describe('with the slice already ended (AC 3 and 4 beside AC 1)', () => {
     await expect(end).toBeVisible()
     // Closing the first must not pull focus past the second, which has just opened.
     await expect(end).toBeFocused()
+  })
+})
+
+// Issue 152 (OD6): a player who moved on with an empty cart holds conquered locations, so a 2 hour absence earns Shares and no Cash.
+// There is no record and no x2, so the same dialog only reports it. The core's own settle gives the figure it must repeat.
+test.describe('a Shares-only return (issue 152; AC 5, 6, 7)', () => {
+  const sharesOnly: Partial<GameState> = { conquered: [record(0), record(1)], location: 2 }
+  const SPEND = 'Spend your Shares on Franchise upgrades in the Shares tab.'
+
+  test('shows an informational notice, operable by keyboard', async ({ page }) => {
+    const notice = await returned(page, sharesOnly, 2 * HOUR)
+    const summary = awayFor(sharesOnly, 2 * HOUR)
+    expect(toNumber(summary.cashEarned)).toBe(0)
+    expect(toNumber(summary.sharesEarned)).toBeGreaterThan(0)
+    await expect(notice).toBeVisible()
+    await expect(notice).toBeFocused()
+    await expect(notice.getByRole('heading', { name: 'Welcome back', level: 2 })).toBeVisible()
+    await expect(notice.getByRole('listitem').nth(0)).toHaveText('You were away 2 hours.')
+    await expect(notice.getByRole('listitem').nth(1)).toHaveText('Time credited: 2 hours.')
+    await expect(notice.getByRole('listitem').nth(2)).toHaveText('The offline cap was not hit.')
+    await expect(notice.getByRole('listitem').nth(3)).toHaveText('Cash earned: 0.')
+    await expect(notice.getByRole('listitem').nth(4)).toHaveText(`Shares earned: ${named(summary.sharesEarned)}.`)
+    await expect(notice).toContainText(SPEND)
+    await expect(notice).toContainText('You earned no Cash, so there is no x2 to claim.')
+    // No Play button: only Close. It is announced politely, once, in the offers region.
+    await expect(notice.getByRole('button')).toHaveText(['Close'])
+    await expect(notice).not.toContainText('Play Sausage Catch')
+    await expect(offers(page)).toContainText(SPEND)
+    expect((await probe(page)).welcomeBack).toBeNull()
+    expect(await axeViolations(page)).toEqual([])
+    await page.keyboard.press('Escape')
+    await expect(notice).toHaveCount(0)
+    await expect(grillMaster(page)).toBeFocused()
+    await expect(offers(page)).not.toContainText(SPEND)
+  })
+
+  test('Tab reaches Close, and Enter closes it with focus on Click Grill Master', async ({ page }) => {
+    const notice = await returned(page, sharesOnly, 2 * HOUR)
+    await expect(notice).toBeFocused()
+    await page.keyboard.press('Tab')
+    await expect(notice.getByRole('button', { name: 'Close' })).toBeFocused()
+    await page.keyboard.press('Enter')
+    await expect(notice).toHaveCount(0)
+    await expect(grillMaster(page)).toBeFocused()
+  })
+
+  test('a reload shows no second notice and credits the absence no second time', async ({ page }) => {
+    const notice = await returned(page, sharesOnly, 2 * HOUR)
+    const earned = awayFor(sharesOnly, 2 * HOUR).sharesEarned
+    await expect(notice).toBeVisible()
+    const first = (await probe(page)).shares
+    expect(first).toBeGreaterThan(0)
+    await page.reload()
+    await expect(grillMaster(page)).toBeVisible()
+    await expect(page.getByRole('dialog', { name: 'Welcome back' })).toHaveCount(0)
+    const second = (await probe(page)).shares
+    // A second settlement would add the whole 2 hours again; what the page earns in a moment is a small fraction of it.
+    expect(second).toBeGreaterThanOrEqual(first)
+    expect(second - first).toBeLessThan(toNumber(earned) / 10)
+  })
+
+  test('a 59 second absence shows nothing', async ({ page }) => {
+    const notice = await returned(page, sharesOnly, 59)
+    await expect(notice).toHaveCount(0)
+    await expect(grillMaster(page)).toBeFocused()
   })
 })
