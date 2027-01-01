@@ -21,6 +21,7 @@ const state = (customer: GameState['customer'], customersServed = 0, extra: Extr
   state: {
     customer,
     customersServed,
+    cash: ZERO,
     cashEarned: ZERO,
     time: 100,
     minigameReadyAt: 0,
@@ -77,13 +78,18 @@ const setup = (
       return () => void checkpointListeners.delete(l)
     },
   }
+  const checkpoint = (action: Action) => {
+    for (const l of [...checkpointListeners]) l({ reason: 'beforeAction', action })
+  }
+  const beforeAction = vi.fn(checkpoint)
   const dispatch = vi.fn<(action: Action) => void>()
   const redraw = vi.fn()
+  const formatCash = vi.fn((amount: Big) => `£${toNumber(amount)}`)
   const { miniGame, options } = setupHost()
   const controller = createCustomerController({
     store,
     dispatch: (action) => {
-      for (const l of [...checkpointListeners]) l({ reason: 'beforeAction', action })
+      beforeAction(action)
       dispatch(action)
     },
     redraw,
@@ -97,7 +103,7 @@ const setup = (
       bigCriticSeconds: 60,
       bigBulkBestSeconds: 720,
     },
-    formatCash: (amount) => `£${toNumber(amount)}`,
+    formatCash,
     miniGame: miniGame as unknown as Pick<MiniGameController, 'isOpen' | 'open' | 'close' | 'onOpenChange'>,
     game: ENTRY,
     reward: (type, _gameId, score) => ({
@@ -116,6 +122,9 @@ const setup = (
   return {
     controller,
     dispatch,
+    checkpoint,
+    beforeAction,
+    formatCash,
     redraw,
     move,
     miniGame,
@@ -346,17 +355,60 @@ const bulkReceipt = (route: 'free' | 'claim', { customersServed = 0, cashEarned 
 }
 
 describe('Bulk order Cash receipts (fix #148)', () => {
-  it('reports the grant when the 25th free serve lifts income', () => {
-    const { before, income, after, delta, receipt } = bulkReceipt('free', { customersServed: 24 })
+  it('removes subtraction noise from a receipt at £100,000 lifetime Cash', () => {
+    const { controller, dispatch, formatCash, move } = setup(bulk)
+    formatCash.mockImplementation(sayCash)
+    move(bulk, false, { cashEarned: fromNumber(100_000.125) })
+    // A £3.03/s cart earns £181.80 from 60 seconds. The accumulated total is a billionth of a pound low.
+    dispatch.mockImplementation(() => move(null, true, { cashEarned: fromNumber(100_181.924_999_999) }))
 
+    controller.props().onTake()
+
+    expect(controller.props().announcement).toBe(
+      'Bulk order served: £181.8 Cash added, worth 60 seconds of your income.',
+    )
+  })
+
+  it('reports the grant at £1 trillion lifetime Cash with a small spendable balance', () => {
+    // 12 trays at £0.20/s with a 1.25 milestone and four pre-existing bonuses give £3.12/s, times 60.
+    const { receipt } = bulkReceipt('free', { cashEarned: 1_000_000_000_000.125 })
+
+    expect(receipt).toBe('Bulk order served: £187.2 Cash added, worth 60 seconds of your income.')
+  })
+
+  it('announces a paid serve even when no checkpoint fires', () => {
+    const { controller, dispatch, beforeAction, move } = setup(bulk)
+    beforeAction.mockImplementationOnce(() => {})
+    dispatch.mockImplementation(() => move(null, true, { cashEarned: fromNumber(120) }))
+
+    controller.props().onTake()
+
+    expect(controller.props().announcement).toBe('Bulk order served: £120 Cash added, worth 60 seconds of your income.')
+  })
+
+  it('ignores a checkpoint for a different action instance mid-take', () => {
+    const { controller, dispatch, beforeAction, checkpoint, move } = setup(bulk)
+    beforeAction.mockImplementationOnce((action) => {
+      move(bulk, false, { cashEarned: fromNumber(3) })
+      checkpoint({ ...action })
+    })
+    dispatch.mockImplementation(() => move(null, true, { cashEarned: fromNumber(120) }))
+
+    controller.props().onTake()
+
+    expect(controller.props().announcement).toBe('Bulk order served: £120 Cash added, worth 60 seconds of your income.')
+  })
+
+  it.each([0, 1_000])('reports the grant when the 25th free serve lifts income (%i ms elapsed)', (elapsedMs) => {
+    const { prior, before, income, after, delta, receipt } = bulkReceipt('free', { customersServed: 24, elapsedMs })
+
+    expect(toNumber(sub(before.cashEarned, prior.state.cashEarned))).toBeCloseTo(3.03 * (elapsedMs / 1_000), 8)
     expect(before.achievements).not.toContain('regular-custom')
     expect(after.state.customersServed).toBe(25)
     expect(after.state.achievements).toEqual([...before.achievements, 'regular-custom'])
     expect(toNumber(after.derived.incomePerSecond)).toBeGreaterThan(income)
     expect(toNumber(delta)).toBeCloseTo(income * freeSeconds, 8)
-    expect(receipt).toBe(
-      `Bulk order served: ${sayCash(delta)} Cash added, worth ${freeSeconds} seconds of your income.`,
-    )
+    expect(receipt).toBe('Bulk order served: £181.8 Cash added, worth 60 seconds of your income.')
   })
 
   it('reports the grant when a claim crosses £1m lifetime Cash', () => {
@@ -374,7 +426,7 @@ describe('Bulk order Cash receipts (fix #148)', () => {
     expect(toNumber(sub(after.state.cash, before.cash))).toBeCloseTo(toNumber(delta), 8)
     expect(after.state.minigameReadyAt).toBe(before.time + balance.MINIGAME_COOLDOWN)
     expect(receipt).toBe(
-      `Bulk order served with Sausage Catch (perfect, score ${score}): ${sayCash(delta)} Cash added, worth ${claimSeconds} seconds of your income.`,
+      'Bulk order served with Sausage Catch (perfect, score 22): £727.2 Cash added, worth 240 seconds of your income.',
     )
   })
 
