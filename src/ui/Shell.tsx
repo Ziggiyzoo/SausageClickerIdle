@@ -47,7 +47,7 @@ export function Shell({ play, customer, offlineOffers, settingsTab }: ShellProps
       ) : notice === null ? null : (
         <WelcomeBackNotice notice={notice} />
       )}
-      <EndOfSlice play={play} />
+      <EndOfSlice play={play} waiting={notice !== null} />
       <div class="play-area" onKeyDown={(event) => handlePlayKey(event, shortcuts(), play)}>
         <ShareBar />
         <PlayStatus />
