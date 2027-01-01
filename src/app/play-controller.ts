@@ -31,6 +31,7 @@ export type PlayControllerDeps = {
 const TOO_FAST = 'You are clicking too fast, so that click did not count.'
 const TOO_FAST_SHORT = 'Too fast: that click did not count.'
 const NOT_COUNTED = 'That click could not be counted.'
+type FeedbackScope = 'cart' | 'persistent'
 
 // It reads the game's state, not the outbox, because a rival event that Move on ends has no event of its own to tell it.
 export const createPlayController = ({
@@ -49,16 +50,29 @@ export const createPlayController = ({
   let sequence = 0
   let feedback: PlayProps['feedback'] = null
   const saidAction = createChannel()
+  let actionScope: FeedbackScope = 'persistent'
   const saidEvent = createChannel()
   const saidBoost = createChannel()
   const saidLocation = createChannel()
   const saidAchievement = createChannel()
   let keptPlaying = false
   let unlockedNow: readonly string[] = []
+  let handlingMoveOn = false
   // The tabs show their last purchase message as text; it is spoken through the one play region above the tabs, which is in the
   // page whichever tab is open (Story 10.6).
-  let upgradeNote = ''
+  let upgradeNote: { text: string; scope: FeedbackScope } | undefined
   let sharesNote = ''
+
+  const sayAction = (text: string, scope: FeedbackScope) => {
+    actionScope = scope
+    saidAction.say(text)
+  }
+
+  const sayUpgrade = (text: string, result: ApplyResult) => {
+    const scope = result === 'ok' || result === 'maxed' ? 'persistent' : 'cart'
+    upgradeNote = { text, scope }
+    sayAction(text, scope)
+  }
 
   const endIds = new Map(
     config.achievements.filter((a) => a.condition.kind === 'endOfSlice').map((a) => [a.id, a.name]),
@@ -73,6 +87,14 @@ export const createPlayController = ({
     id === GRILL_MASTER_ID ? state.grillMaster : (state.owned[id] ?? 0)
   const started = (event: NonNullable<GameState['activeEvent']>) =>
     `${eventName(event.id)} has started: ${effectOf(event.target, event.multiplier)}. Click Grill Master to counter it.`
+
+  const announceArrival = (before: GameState, now: GameState) => {
+    if (now.region === before.region && now.location === before.location) return false
+    const here = place(now.region, now.location)
+    if (here === undefined) return false
+    saidLocation.say(`You have moved on to ${here.name}. You now face ${here.rivalName}.`)
+    return true
+  }
 
   // Every live region starts empty, so the first message is a change a screen reader announces. No event is saved, so
   // `seen` has none running and nothing needs announcing at construction.
@@ -108,13 +130,8 @@ export const createPlayController = ({
       saidLocation.say(wonNote(config, now))
       changed = true
     }
-    if (now.region !== before.region || now.location !== before.location) {
-      const here = place(now.region, now.location)
-      if (here !== undefined) {
-        saidLocation.say(`You have moved on to ${here.name}. You now face ${here.rivalName}.`)
-        changed = true
-      }
-    }
+    // Dispatch publishes synchronously. onMoveOn can announce arrival once it knows the move applied and has cleared old feedback.
+    if (!handlingMoveOn && announceArrival(before, now)) changed = true
     const fresh = [...endIds].filter(([id]) => now.achievements.includes(id) && !before.achievements.includes(id))
     if (fresh.length > 0) {
       unlockedNow = [...unlockedNow, ...fresh.map(([, name]) => name)]
@@ -150,11 +167,12 @@ export const createPlayController = ({
     if (result === 'ok') {
       const level = levelOf(store.getSnapshot().state, item)
       const bought = level - before
-      saidAction.say(
+      sayAction(
         `Bought ${bought > 1 ? `${say(fromNumber(bought))} ` : ''}${name}. Now level ${say(fromNumber(level))}.`,
+        'cart',
       )
     } else
-      saidAction.say(result === 'insufficient' ? `Not enough Cash to buy ${name}.` : `${name} could not be bought.`)
+      sayAction(result === 'insufficient' ? `Not enough Cash to buy ${name}.` : `${name} could not be bought.`, 'cart')
     redraw()
   }
 
@@ -167,7 +185,7 @@ export const createPlayController = ({
       eventNote: saidEvent.text,
       boostNote: saidBoost.text,
       locationNote: saidLocation.text,
-      upgradeNote,
+      upgradeNote: upgradeNote?.text ?? '',
       sharesNote,
       achievementNote: saidAchievement.text,
       seq: {
@@ -191,7 +209,7 @@ export const createPlayController = ({
         sequence += 1
         const text = result === 'ok' ? `+£${format(paid)}` : result === 'capped' ? TOO_FAST_SHORT : NOT_COUNTED
         feedback = { sequence, counted: result === 'ok', text }
-        saidAction.say(result === 'ok' ? '' : result === 'capped' ? TOO_FAST : NOT_COUNTED)
+        sayAction(result === 'ok' ? '' : result === 'capped' ? TOO_FAST : NOT_COUNTED, 'cart')
         redraw()
       },
       onBuy: buy,
@@ -204,7 +222,7 @@ export const createPlayController = ({
       onCycleBuyAmount: () => {
         const amount = cycleBuyAmount()
         if (amount === null) return false
-        saidAction.say(`Buy amount: ${amount === 'max' ? 'Max' : `x${amount}`}.`)
+        sayAction(`Buy amount: ${amount === 'max' ? 'Max' : `x${amount}`}.`, 'persistent')
         redraw()
         return true
       },
@@ -212,26 +230,28 @@ export const createPlayController = ({
         const name = place(region, location)?.name ?? 'location'
         const result = dispatch({ type: 'buyDividend', region, location })
         const line = store.getSnapshot().derived.dividends.find((l) => l.region === region && l.location === location)
+        let text: string
         if (result === 'ok') {
-          upgradeNote =
+          text =
             line === undefined
               ? `The ${name} dividend was raised.`
               : `The ${name} dividend is now ${shownNumber(line.pct * 100)}%.`
-        } else if (result === 'insufficient') upgradeNote = `Not enough Cash to upgrade the ${name} dividend.`
-        else if (result === 'maxed') upgradeNote = `The ${name} dividend is already at its cap.`
-        else upgradeNote = `The ${name} dividend could not be upgraded.`
-        saidAction.say(upgradeNote)
+        } else if (result === 'insufficient') text = `Not enough Cash to upgrade the ${name} dividend.`
+        else if (result === 'maxed') text = `The ${name} dividend is already at its cap.`
+        else text = `The ${name} dividend could not be upgraded.`
+        sayUpgrade(text, result)
         redraw()
         if (result === 'ok' && line?.maxed === true) focusPanel()
       },
       onBuyNightShift: () => {
         const result = dispatch({ type: 'buyNightShift' })
         const level = store.getSnapshot().derived.nightShift
-        if (result === 'ok') upgradeNote = `Night Shift is now level ${level.level}.`
-        else if (result === 'insufficient') upgradeNote = 'Not enough Cash to buy Night Shift.'
-        else if (result === 'maxed') upgradeNote = 'Night Shift is already at its top level.'
-        else upgradeNote = 'Night Shift could not be bought.'
-        saidAction.say(upgradeNote)
+        let text: string
+        if (result === 'ok') text = `Night Shift is now level ${level.level}.`
+        else if (result === 'insufficient') text = 'Not enough Cash to buy Night Shift.'
+        else if (result === 'maxed') text = 'Night Shift is already at its top level.'
+        else text = 'Night Shift could not be bought.'
+        sayUpgrade(text, result)
         redraw()
         if (result === 'ok' && level.maxed) focusPanel()
       },
@@ -244,17 +264,28 @@ export const createPlayController = ({
         else if (result === 'insufficient') sharesNote = `Not enough Shares to buy ${name}.`
         else if (result === 'maxed') sharesNote = `${name} is already at its top level.`
         else sharesNote = `${name} could not be bought.`
-        saidAction.say(sharesNote)
+        sayAction(sharesNote, 'persistent')
         redraw()
         if (result === 'ok' && line?.maxed === true) focusPanel()
       },
       onMoveOn: () => {
-        const result = dispatch({ type: 'moveOn' })
-        // Said only for a refusal: a Move on that happened is told by the new location.
-        if (result === 'notWon') saidLocation.say('You cannot move on yet.')
+        const before = store.getSnapshot().state
+        handlingMoveOn = true
+        let result: ApplyResult
+        try {
+          result = dispatch({ type: 'moveOn' })
+        } finally {
+          handlingMoveOn = false
+        }
+        if (result === 'ok') {
+          feedback = null
+          if (actionScope === 'cart') saidAction.clear()
+          if (upgradeNote?.scope === 'cart') upgradeNote = undefined
+          announceArrival(before, store.getSnapshot().state)
+        } else if (result === 'notWon') saidLocation.say('You cannot move on yet.')
         else if (result === 'noNext')
           saidLocation.say('This is the last location of the region, so there is nowhere to move on to.')
-        else if (result !== 'ok') saidLocation.say('Move on did not happen.')
+        else saidLocation.say('Move on did not happen.')
         redraw()
         // Only after a Move on that happened, which removes the button that held focus. A refusal leaves the button in place.
         if (result === 'ok') focusStatus()
