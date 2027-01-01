@@ -2592,6 +2592,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Issue 152 and the fix spec (Never: the "loses share" part). `settle` makes a record only for a Cash-bearing absence, and the notice needs Shares above 0.
   owner: owner decision
   note: No design exists for it (what to say, when a lost share is worth a screen). Recommend leaving it until the owner asks for it.
+  resolved: PR #169 (OD10). Under shipped settings, zero income gives zero share and positive income earns Cash during a qualifying absence. The core invariant covers positive offline rates and event multipliers. A configured rate of zero falls outside that invariant.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
   summary: The coverage guard `expect(withCountered).toBeGreaterThan(0)` in `src/core/save/save-property.test.ts` failed once in 200 random runs, although the core is unchanged on this branch.
@@ -2618,7 +2619,8 @@ Recorded 2026-12-16, from the owner.
   evidence: Independent review finding 11 and question 4; PR #164 owner-to-confirm comment.
   owner: owner decision
   note: Recommend keeping the spend line. The spend line and the rival-event disclaimer are unchanged.
-  resolved ("Cash earned: 0" part): agent/fix/shares-only-return (PR #164, owner decision 2027-01-01): the notice drops "Cash earned: 0."; a record's dialog keeps its Cash line. Open: the spend line and the rival-event disclaimer.
+  resolved ("Cash earned: 0" part): agent/fix/shares-only-return (PR #164, owner decision 2027-01-01): the notice drops "Cash earned: 0."; a record's dialog keeps its Cash line. Open in PR #164: the spend line and the rival-event disclaimer.
+  resolved (spend and rival-event parts): PR #169 (OD10). Both return surfaces gate spending guidance on the displayed Shares balance and report the specific event dropped at departure with its signed effects.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
   summary: A newer Shares-only notice replaces one not yet dismissed, so the player sees only the latest absence's Shares, not the sum.

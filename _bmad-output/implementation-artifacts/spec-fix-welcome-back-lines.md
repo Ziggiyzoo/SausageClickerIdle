@@ -55,10 +55,10 @@ context:
 4. [x] **T4** `src/core/state/types.ts` and `src/core/offline/settle.ts` (AC3, AC5, AC7, T2). Add and populate the summary field in both return paths using the recorded segment arithmetic. Use the departure event's config name and the actual running multiplier, which already reflects any mitigation. Keep the summary frozen and record identity intact.
 5. [x] **T5** `src/app/offline-offers-controller.ts` (AC1–AC4, AC6, T1, T3, T6). Share the conditional spend and event text between each visible list and its arrival announcement. Use the current balance when rendering and announcing. If the balance crosses the threshold, update the displayed lines and any arrival text still in the status, preserving unrelated status messages. Apply the notice eligibility rule before either display or speech. Use the implementation copy recorded under Decisions for implementation.
 6. [x] **T6** `src/ui/welcome-back.test.ts` (AC1, AC4, AC6). Add “renders the supplied optional lines as list items” for both dialog components, with spend/event text present and absent in the supplied props. Keep existing list, focus and keyboard assertions.
-7. [ ] **T7** `_bmad-output/planning-artifacts/game-architecture.md` (AC1–AC4, AC7, T1–T2, T3). Update §7.1's wake-up row, §7.3's record and Shares-only line lists (around lines 397–399) and §8.1's settlement summary (around lines 433–435).
-8. [ ] **T8** `_bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/gdd.md` (AC1–AC4, T1–T2, T3). Update “Welcome-back and end-of-slice screens as built” (around line 255) and “Offline” return-screen text (around lines 335–336).
-9. [ ] **T9** `_bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/decision-log.md` and `_bmad-output/planning-artifacts/epics.md` (AC1–AC5, T1–T2, T3). Record the OD10 follow-up to D60. Keep the UX-DR7 goal and update Story 6.3's notice qualification and Story 10.5's record/notice lines to match it. These are the UX passages that describe the return screen.
-10. [ ] **T10** `_bmad-output/implementation-artifacts/deferred-work.md` (AC4–AC5, T1–T2). Add `resolved:` lines naming this PR to “An absence in which the player's market share falls but that earns no Cash and no Shares…” under “Deferred from: fix/shares-only-return”, and to the remaining spend line and rival-event disclaimer parts of “Wording of the Shares-only notice…” under “Deferred from: code review of spec-fix-shares-only-return.md”.
+7. [x] **T7** `_bmad-output/planning-artifacts/game-architecture.md` (AC1–AC4, AC7, T1–T2, T3). Update §7.1's wake-up row, §7.3's record and Shares-only line lists (around lines 397–399) and §8.1's settlement summary (around lines 433–435).
+8. [x] **T8** `_bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/gdd.md` (AC1–AC4, T1–T2, T3). Update “Welcome-back and end-of-slice screens as built” (around line 255) and “Offline” return-screen text (around lines 335–336).
+9. [x] **T9** `_bmad-output/planning-artifacts/gdds/gdd-SausageClickerIdle-2026-12-11/decision-log.md` and `_bmad-output/planning-artifacts/epics.md` (AC1–AC5, T1–T2, T3). Record the OD10 follow-up to D60. Keep the UX-DR7 goal and update Story 6.3's notice qualification and Story 10.5's record/notice lines to match it. These are the UX passages that describe the return screen.
+10. [x] **T10** `_bmad-output/implementation-artifacts/deferred-work.md` (AC4–AC5, T1–T2). Add `resolved:` lines naming this PR to “An absence in which the player's market share falls but that earns no Cash and no Shares…” under “Deferred from: fix/shares-only-return”, and to the remaining spend line and rival-event disclaimer parts of “Wording of the Shares-only notice…” under “Deferred from: code review of spec-fix-shares-only-return.md”.
 
 **Acceptance criteria**
 
@@ -89,6 +89,9 @@ context:
 Any other existing test input or expected text changed during implementation goes into the Spec Change Log and PR with before, after and reason.
 
 ## Implementation Notes
+
+- T1 reproduced the spend, event, intake and balance-change failures against the original controller. T6 passed on the original components. Temporarily dropping rival-event lines from both lists failed both new rendering checks.
+- Both T3 browser assertions failed on the original controller in desktop and portrait-phone projects. Temporarily suppressing the optional lines on Cash returns in the fixed controller reproduced the same four failures. Both temporary changes were restored.
 
 ## Spec Change Log
 
