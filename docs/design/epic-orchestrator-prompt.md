@@ -474,9 +474,9 @@ change, check the PR: if it has merged, the change is a new `agent/fix/` PR from
   Mark the PR draft again (`gh pr ready --undo`, or the GraphQL `convertPullRequestToDraft`
   mutation if that fails), then one FIX run with the C2 rules, then CLOSE: story checks, push, CI
   green on the new head, the body and PR comment updated, ready, and my review requested again.
-- Larger: a new `agent/fix/<short-name>` branch stacked on the PR's branch, through A → B → C with
-  the change as the intent. It merges the PR's branch in, never rebases, and its PR says it must
-  merge after the first.
+- Larger: a new `agent/fix/<short-name>` branch stacked on the PR's branch, through A → B → C
+  with the change as the intent. It merges the PR's branch in, never rebases, and its PR says it
+  must merge after the first.
 
 ## Usage allowances (read both before every launch)
 Readings give percent used and reset times in epoch seconds (`date -u -d @<n>` converts):
