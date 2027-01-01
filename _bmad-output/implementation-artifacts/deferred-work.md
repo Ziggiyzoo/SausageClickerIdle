@@ -2615,3 +2615,11 @@ Recorded 2026-12-16, from the owner.
   evidence: Independent review finding 7. The core's `noNext` depends only on `location + 1 >= length`, so a won stall with an empty-named successor can move on. The UI now follows the core (`moveOnDestination` in `src/ui/play.ts`, tested in `src/ui/play.test.ts`), but the button would read "Move on to " and the Map row and win note would carry an empty name. The shipped config has no such location.
   owner: unassigned
   note: Recommended: add `minLength(1)` to the location name in `src/core/config/schema.ts` with a config test that rejects an empty name.
+
+## Deferred from: fix unaffordable-buttons (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-unaffordable-buttons.md`
+  summary: Other UI test files that use `src/ui/fake-dom.testing.ts` may also depend on when Preact flushes its effects.
+  evidence: During the #166 build, the Best income test in `src/ui/tab-panels.test.ts` missed a redraw with the default 100 ms effect timer. The fix uses a zero-delay scheduler in that file. The Night Shift review above records the related test-order dependency.
+  owner: unassigned
+  note: TEA test review to check other fake-DOM suites in isolation and see whether their subscriptions are live before the first state update.

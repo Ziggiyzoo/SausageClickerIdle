@@ -65,11 +65,11 @@ context:
 
 **Execution:**
 - [x] **Task 1 (tests first, seen failing on the baseline)**
-  - `src/ui/play.test.ts`: equipment rows. Class on with Cash 0; off with Cash 1e12; on at amount 10 when Cash covers one level but not ten; flips on and off through `move` when Cash crosses the price; an unaffordable button is not disabled, keeps `aria-describedby` `short-<id>`, and pressing it calls `onBuy` once. First test to write and run: it fails today because no row has the class.
+  - `src/ui/play.test.ts`: class on with Cash 0 and at 10× when Cash covers only one level. At Max, the fallback is short until Cash exactly covers one level. Moving Cash across the price flips the class and its description. Clicking an unaffordable button calls `onBuy` once. The first class assertion failed on the baseline.
   - `src/ui/tab-panels.test.ts`: the same for a dividend row and Night Shift (on with Cash 0, on at a zero price, off with Cash 1e12, flips through `move`, keeps both describedby ids, click calls `onBuyDividend` and `onBuyNightShift`).
   - `src/ui/a11y-css.test.ts`: the `.buy-short` rule sets a dashed border and a `--track` background, and no `opacity`; contrast computed from the `:root` variables is at least 7:1 for `--ink` on `--track` and at least 3:1 for `--line` on `--paper` and on `--track`, so a palette change that breaks it fails.
-  - `tests/e2e/axe.spec.ts`: a state with Cash 0, two conquered locations and owned items. Assert `.buy-short` exists on the play screen and on the Upgrades tab (so the scan saw it), then `axeViolations` is `[]` on each (tagged rules, enhanced contrast scan, no undecided contrast).
-  - `tests/e2e/play.spec.ts`: extend "buying goes through the buy button": Condiment Station has `buy-short` at the start, and after the Grant its class is gone.
+  - `tests/e2e/axe.spec.ts`: scan with Cash 0, two conquered locations and owned items. Check that the play screen and both kinds of Upgrade buttons show `.buy-short` during their tagged and enhanced contrast scans.
+  - `tests/e2e/play.spec.ts`: Condiment Station starts with `buy-short` and loses it after the Grant. A separate test tabs to the styled button, verifies the visible focus indicator and accessible description, and presses Enter to get the refusal.
   - `tests/e2e/accessibility.spec.ts`: in forced colors, an unaffordable button's computed `borderTopStyle` is `dashed` and an affordable one's is `solid`.
   - Serves: AC1-AC7.
 - [x] **Task 2 (code and docs)** -- the class on the three buttons and the `.buy-short` rule in `app.css` (dashed `--line` border, `--track` background, `--ink` text); the `.item-short` comment; the architecture text named in the Code Map; the PR lists the UK-English wording and the owner-to-confirm items. Then run `scripts/toolchain-check.sh`, `make lint unit` and the changed Playwright specs, all under the heavy lock. Serves: AC1-AC8.
@@ -86,28 +86,44 @@ context:
 
 ## Implementation Notes
 
-- **Baseline and stack base:** `a5149a88ecb26abb155411755251f04434a5ce55`, the head of `agent/fix/night-shift-best-income` (PR #165, unmerged). Until #165 merges, review the commits after this one.
+- **Baseline and stack:** `a5149a88ecb26abb155411755251f04434a5ce55` is the original #165 head. FINISH merged the updated #165 head, `dd09a9f67eeb834e39cdcb4a4b6d9e10e5c1d3dd`. Compare with that head to isolate this fix while #165 is open.
 - **Frozen-spec rule:** each claim above names its test. The first red test is the `play.test.ts` class-on case.
-- **Deferred work:** `grep -n -i 'unaffordable\|Not enough Cash\|aria-disabled\|#144'` finds no open entry this fix owns or settles (line 612 is resolved, Story 10.2). Part 2 is recorded by a separate docs PR.
+- **Deferred work:** #167 records part 2, message lifetime. Deferred work records a TEA follow-up on Preact's effect timing in other fake-DOM suites.
 - **Owner-to-confirm (OD9, simplest readings):**
   - The look: a dashed border and a grey fill, with the page's own ink text, no dimming, no icon.
   - Franchise Buy buttons ("Not enough Shares yet") are not styled: OD8 names only Cash buttons, and they are separate markup. Adding `buy-short` there is one attribute and one test.
   - Max and 10x rows count as unaffordable when the chosen amount is not covered, as the words already do.
   - `epics.md` ~3442 says a Phase 2 tree button is "disabled with its reason" when unaffordable. This fix sets a class-only precedent and does not edit that Phase 2 text.
   - The fix alters no live-region text, so nothing new is announced; screen-reader users get the existing description.
-- **Mutation checks for the build:** dropping the class from any one of the three buttons must fail its test; changing `--track` to a light tint must fail the contrast test; using `aria-disabled` must fail the existing "never disables" tests.
+- **Mutation evidence:** removing the class from each button failed its own test. A solid border and a dark `--track` failed the CSS test. FINISH also saw the Max and browser checks fail with the class missing and the operability checks fail with `aria-disabled` added to the three controls. The production code was restored before the passing checks.
 - **Spec-plan token count:** about 2,900 tokens (estimate, 11,600 characters / 4); over 1,600, kept in full at the owner's standing instruction.
 
 ## Spec Change Log
 
+- 2027-01-01. The mutation plan incorrectly expected a light `--track` tint to fail the contrast assertion. A light tint can pass. The dark control `#5b6472` yielded 2.97:1 against `--ink` and failed the 7:1 text assertion. Owner to confirm the correction.
+
 ## Review Triage Log
 
-- Build review: not run (owner instruction 2026-12-31: none during the build).
+- Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
 - Independent review (bmad-code-review): not yet run.
 
 ## Verification
 
-**Commands:**
-- `scripts/toolchain-check.sh` -- expected: pass
-- `set -o pipefail; flock /tmp/sausage-heavy.lock make lint unit 2>&1 | tail -n 100` -- expected: pass
-- `flock /tmp/sausage-heavy.lock npx playwright test tests/e2e/axe.spec.ts tests/e2e/play.spec.ts tests/e2e/accessibility.spec.ts tests/e2e/tabs.spec.ts` -- expected: pass
+**Commands and results**
+
+- Toolchain validation passed.
+- `flock /tmp/sausage-heavy.lock make lint unit` passed all 4,597 tests across 186 files, including the fresh golden-report comparison and the released save fixtures.
+- `flock /tmp/sausage-heavy.lock npx playwright test tests/e2e/axe.spec.ts tests/e2e/play.spec.ts tests/e2e/accessibility.spec.ts tests/e2e/tabs.spec.ts tests/e2e/reflow.spec.ts` passed 272 tests across both viewport projects.
+
+### Matrix Test Audit
+
+| Scenario | Passing evidence |
+|---|---|
+| Cannot afford | `play.test.ts` checks 1×, 10× and the Max fallback. `tab-panels.test.ts` checks a dividend and Night Shift. |
+| Can afford | `play.test.ts` checks above the price and the exact Max threshold. `tab-panels.test.ts` checks both covered upgrade prices. |
+| Cash crosses the price | The equipment, dividend and Night Shift unit tests move Cash in both directions and check the class and description. `play.spec.ts` moves upward with a Grant in the browser. |
+| Zero price | `tab-panels.test.ts` shows both zero-price states with plenty of Cash. `dividend-upgrade.test.ts` and `night-shift.test.ts` exercise the core refusals without spending. |
+| Press an unaffordable button | `play.spec.ts` checks an equipment click and Tab/Enter. `tabs.spec.ts` checks both upgrade clicks. Unit tests check one call and retain the shortfall description on each button type. |
+| Maxed | Two tests in `tab-panels.test.ts` confirm there is no purchase button at the dividend cap or Night Shift top level. |
+
+`axe.spec.ts` confirms the styled controls are present during both scans. `accessibility.spec.ts` distinguishes the borders in forced colours, and `a11y-css.test.ts` verifies the contrast thresholds. The diff against the synced stack has no save or simulator changes. All acceptance criteria have exercised scenarios.
