@@ -1,6 +1,5 @@
 /// <reference types="vite/client" />
 import { GRILL_MASTER_ID, createCore } from '../core/index.ts'
-import type { OfflineSummary } from '../core/index.ts'
 import { toNumber } from '../core/big/index.ts'
 import { config } from '../data/index.ts'
 import { createGames, createRegistry } from '../minigames/registry.ts'
@@ -12,6 +11,7 @@ import type { BootReady } from './boot.ts'
 import { watchBulkBuy } from './bulk-buy-watcher.ts'
 import { buyAction, effectiveBuyAmount } from './buy-amount.ts'
 import { createCustomerController } from './customer-controller.ts'
+import { createAwayNoticeRelay } from './away-notice-relay.ts'
 import { createOfflineOffersController, offerFigures } from './offline-offers-controller.ts'
 import { createBareDiagnostics, createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
 import { format, formatSpoken } from '../ui/format/index.ts'
@@ -62,10 +62,8 @@ let timeScale = () => 1
 let customersWait = () => false
 // The welcome-back and before-you-go offers (Story 9.6), once a game runs, and the player's number format for them.
 let offlineOffers: ReturnType<typeof createOfflineOffersController> | undefined
-// A Shares-only absence (issue 152) is settled inside `start()`, before the shell and its controller exist: it is held here and
-// handed over when the controller is built. Never saved: a reload cannot bring it back.
-let pendingAwayNotice: OfflineSummary | null = null
-let offersBuilt = false
+// A Shares-only absence (issue 152) is settled inside `start()`, before its controller exists: the relay hands it over.
+const awayNotices = createAwayNoticeRelay()
 let numberFormat: () => NumberFormat = () => 'named'
 let miniGame: ReturnType<typeof createMiniGameController> | undefined
 let characterKeys = () => true
@@ -319,9 +317,7 @@ function mount(game: BootReady) {
     formatCash: (cash) => format(cash, { numberFormat: numberFormat() }),
     bandOf: (gameId, score) => core.bands.resolveBand(gameId, score),
   })
-  offersBuilt = true
-  if (pendingAwayNotice !== null) offlineOffers.showNotice(pendingAwayNotice)
-  pendingAwayNotice = null
+  awayNotices.attach(offlineOffers)
 
   // The Buy amount control appears the moment bulk-buy unlocks, not at the next change of a setting (Story 8.5).
   bulkBuy = () => bulkBuyUnlocked(core, runtime.getSnapshot().state)
@@ -510,12 +506,8 @@ readSettings(platform.storage)
       onSaveResult: (stored) => problems.saveResult(stored),
       onSuperseded: () => problems.superseded(),
       beforeStart: (runtime) => {
-        offersBuilt = false
-        pendingAwayNotice = null
-        runtime.onAwayNotice((summary) => {
-          if (offersBuilt && offlineOffers !== undefined) offlineOffers.showNotice(summary)
-          else pendingAwayNotice = summary
-        })
+        awayNotices.reset()
+        runtime.onAwayNotice(awayNotices.receive)
       },
     })
   })
