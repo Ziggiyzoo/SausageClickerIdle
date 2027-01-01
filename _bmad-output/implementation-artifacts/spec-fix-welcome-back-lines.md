@@ -2,7 +2,7 @@
 title: 'Show welcome-back spend and rival-event lines only when they apply'
 type: 'bugfix'
 created: '2027-01-01'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '87b36ea0da97def82ca10a795528dd5cfb5ea159'
 route: 'dispatch'
 review_loop_iteration: 0
