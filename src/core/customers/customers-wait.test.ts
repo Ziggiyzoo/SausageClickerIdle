@@ -71,13 +71,13 @@ describe('Customers wait (Story 10.6, AC 1, D36)', () => {
     expect(closed.customer!.leavesAt).toBe(Number.POSITIVE_INFINITY)
   })
 
-  it('never saves the customer: a decoded save has none, and the schema version is still 4', () => {
+  it('never saves the customer: a decoded v5 save has none', () => {
     const { state } = untilCustomer(waiting, attended(waiting))
     const text = waiting.save.encode(state, { gameVersion: 'test', savedAt: 1, highWater: 1 })
     expect(waiting.save.decode(text).state.customer).toBeNull()
     // Infinity is not JSON: it would be written as null, so the text must hold no customer at all.
     expect(text).not.toMatch(/"customer"\s*:|leavesAt|Infinity/)
-    expect(JSON.parse(text).schemaVersion).toBe(4)
+    expect(JSON.parse(text).schemaVersion).toBe(5)
   })
 
   it('keeps the standard stay of 15 s and a leaving boundary when the supplier says false (the harness default)', () => {

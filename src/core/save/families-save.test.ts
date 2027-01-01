@@ -48,11 +48,11 @@ const refusal = (text: string): SaveError => {
   throw new Error('expected a refusal')
 }
 
-describe('the schema version: SCHEMA_VERSION 3 to 4 (decision stated in the spec and PR)', () => {
-  it('is 4, with a step for 1, 2 and 3', () => {
-    expect(SCHEMA_VERSION).toBe(4)
-    expect(Object.keys(migrations)).toEqual(['1', '2', '3'])
-    expect(core.save.schemaVersion).toBe(4)
+describe('the current schema and the fixture from before family counts', () => {
+  it('is 5, with steps from 1 through 4', () => {
+    expect(SCHEMA_VERSION).toBe(5)
+    expect(Object.keys(migrations)).toEqual(['1', '2', '3', '4'])
+    expect(core.save.schemaVersion).toBe(5)
   })
 
   it('leaves v3.json exactly as it was released', () => {

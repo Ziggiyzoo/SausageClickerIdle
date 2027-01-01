@@ -270,12 +270,13 @@ const WHOLE_COUNTERS: Readonly<Record<CounterName, boolean>> = {
   highestIncomePerSecond: false,
 }
 
-// `counter`, `itemLevel`, `endOfSlice`, `winWithoutClicks` and `counterWithoutItem` read saved state, so they hold on a load.
+// State conditions read saved state, so they hold on a load. Region numbers are one-based, like `dimensionUnlockRegion`.
 // `event` reads the unsaved outbox and `absence` the length of the absence a settle reports, so neither is retroactive.
 const ConditionSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('counter'), counter: v.picklist(COUNTER_NAMES), threshold: positive }),
   v.strictObject({ kind: v.literal('itemLevel'), item: id, threshold: count }),
   v.strictObject({ kind: v.literal('endOfSlice') }),
+  v.strictObject({ kind: v.literal('regionComplete'), region: count }),
   v.strictObject({ kind: v.literal('winWithoutClicks') }),
   v.strictObject({
     kind: v.literal('counterWithoutItem'),

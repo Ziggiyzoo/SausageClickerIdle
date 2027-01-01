@@ -35,8 +35,8 @@ const withCustomer = (): GameState => {
 }
 
 describe('the active customer is never saved (Story 9.1, AC 4)', () => {
-  it('keeps the schema version at 4: no field was added, removed or re-typed', () => {
-    expect(SCHEMA_VERSION).toBe(4)
+  it('uses the current schema version (v5, Story 11.1)', () => {
+    expect(SCHEMA_VERSION).toBe(5)
   })
 
   it('writes no customer and no customer boundary, though the state holds both', () => {

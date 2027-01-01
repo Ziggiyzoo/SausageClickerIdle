@@ -45,8 +45,7 @@ export const achievements: GameConfig['achievements'] = [
   {
     id: 'fete-worse-than-death',
     name: 'Fête Worse Than Death',
-    // The saved end-of-slice flag, not the `regionComplete` event, so a region won before this shipped still unlocks.
-    condition: { kind: 'endOfSlice' },
+    condition: { kind: 'regionComplete', region: 1 },
     unlock: 'bulk-buy',
   },
   {

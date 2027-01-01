@@ -44,6 +44,12 @@ export const createAchievements = (config: GameConfig, derive: (state: GameState
         return (state.owned[c.item] ?? 0) >= c.threshold
       case 'endOfSlice':
         return state.endOfSlice
+      case 'regionComplete': {
+        const region = c.region - 1
+        const places = config.regions[region]?.locations
+        if (places === undefined) return false
+        return state.conquered.some((place) => place.region === region && place.location === places.length - 1)
+      }
       case 'winWithoutClicks':
         // `win` stays set until Move on, but the unlock is found when the win is made (the same action or boundary), while
         // the count is still 0; a later click cannot take it back, and a click before the win prevents it.

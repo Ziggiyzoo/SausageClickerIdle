@@ -2,15 +2,15 @@
   "format": "sausage-clicker-save",
   "schemaVersion": 5,
   "gameVersion": "0.0.0",
-  "configHash": "aa9774b258109abf",
+  "configHash": "fc47904978bbea3b",
   "savedAt": 1765470000000,
   "highWater": 1765470000000,
-  "checksum": "crc32:6b9bc63a",
+  "checksum": "crc32:c776129f",
   "payload": {
     "seed": 20261222,
     "time": 7000,
     "pending": 0,
-    "cash": "1.39321476237008e7",
+    "cash": "5.00211801422854e7",
     "shares": "1.07087509096348e2",
     "sharesEarned": "2.07087509096252e2",
     "owned": {
@@ -20,13 +20,20 @@
       "tea-urn": 127
     },
     "grillMaster": 220,
-    "clicks": 55999,
-    "locationClicks": 38570,
+    "clicks": 56000,
+    "locationClicks": 38571,
     "eventsCountered": 12,
     "customersServed": 39,
-    "cashEarned": "3.46257725114511e9",
-    "highestIncome": "9.17866730839897e5",
-    "achievements": ["mustard-keen", "hot-off-the-grill", "mushy-pea-soup", "dividend-day", "regular-custom"],
+    "cashEarned": "3.49979936405087e9",
+    "highestIncome": "9.26365496866193e5",
+    "achievements": [
+      "mustard-keen",
+      "hot-off-the-grill",
+      "mushy-pea-soup",
+      "dividend-day",
+      "fete-worse-than-death",
+      "regular-custom"
+    ],
     "familyCounts": {
       "cash-earned": 2,
       "highest-income": 1
@@ -36,7 +43,7 @@
     "arrivedAt": 2178.707959002109,
     "win": {
       "heldSince": 4057.1909130820836,
-      "peakShare": 0.9928420995703239
+      "peakShare": 0.9929073026125991
     },
     "conquered": [
       {
