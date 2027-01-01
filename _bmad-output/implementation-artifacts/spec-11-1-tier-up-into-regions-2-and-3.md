@@ -20,7 +20,7 @@ The player can choose to leave the Village Fête as a Stand on the High Street, 
 ## Boundaries & Constraints
 
 - Architecture 20.5, 20.7 and 20.10 govern progression, saves and the harness. The tier follows the region index and its configured label. Saved region and location indexes stay zero-based.
-- Bump `SCHEMA_VERSION` from 4 to 5 because the saved `endOfSlice` flag changes meaning. Use strict v4 input in migration step 4. Generate only `tests/fixtures/saves/v5.json` with `npm run fixture:save`. AC7 tests the transition across all released fixtures.
+- Bump `SCHEMA_VERSION` from 4 to 5 because the saved `endOfSlice` flag changes meaning. Use strict v4 input in migration step 4. Keep v5 for validation that requires a conquered record for every regional final win. This PR introduces v5, and a released v4 final win at 1.4 already has that record, which migration step 4 preserves when it clears `endOfSlice`. Generate only `tests/fixtures/saves/v5.json` with `npm run fixture:save`. AC7 tests the transition across all released fixtures.
 - The existing Move on control and accessible stay-put dialog serve this story (WCAG 2.1.1, 2.4.3, 4.1.3). Story 11.2 owns Phase 2 runs and targets, 11.3 owns the signature effects and clamp, 11.4 owns the tier-up dialog and nine-row accessibility pass, 11.5 owns next milestone UI, 11.6 owns the additional region achievements, and Epic 12 owns Ascend.
 - Use the GDD's data. Changes to rival, event or economy-wide knobs and tolerance passes require the owner. Keep the Phase 1 targets and nightly bands at their existing bounds.
 
@@ -73,6 +73,8 @@ Write or update each named test first and witness the expected failure before im
 - AR26 watch: `src/core/state/apply.ts` grew from 501 to 504 lines to construct the cumulative equipment lists. `src/app/main.ts` has 522 lines on both the base and this branch.
 
 ## Spec Change Log
+
+- 2027-01-01, AC7 (P7). Every saved regional final win must have a conquered record for its current location. The live final-win check writes the win and record together so Move on can re-score that record. `save.test.ts` checks refusal at `payload.conquered` before the cutoff and at `payload.endOfSlice` for a terminal win. `save-fixtures.test.ts` checks that each released v1–v4 save retains its win and record and can re-score the record on tier-up.
 
 ## Review Triage Log
 
