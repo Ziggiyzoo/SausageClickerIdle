@@ -106,7 +106,20 @@ context:
 ## Review Triage Log
 
 - Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
-- Independent review (bmad-code-review): not yet run.
+- Independent review (bmad-code-review): Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor all ran as independent Sonnet subagents at high effort. The Acceptance Auditor returned **PASS WITH FINDINGS**. All eight criteria had exercised scenarios. The Night Shift argument sub-check was vacuous (finding 1).
+  1. **Patched.** The Buy shortfall test keeps one call per press and checks leading arguments only for dividend. Night Shift takes no purchase arguments and receives the click event through its direct handler.
+  2. **Patched.** The zero-delay Preact scheduler runs within the suite and restores the prior scheduler afterwards. The Spec Change Log records both the original Best income misses and the bounded comparison that reproduced one dividend redraw miss.
+  3. **Patched.** Removed the separate draw and obsolete comment from #165's Best income test. It passed in isolation and in the full file.
+  4. **Patched.** The forced-colours browser test checks the computed dashed border on both the dividend and Night Shift buttons.
+  5. **Patched.** The Cash transition tests use the exact derived price and one pound below it for both upgrades. Strict-comparison mutations fail at the exact price.
+  6. **Patched.** Added an equipment case at the exact price of ten levels. Styling every 10× button fails that case.
+  7. **Patched.** Both zero-price tests require the existing shortfall words and the matching `aria-describedby` target.
+  8. **Patched.** The stylesheet tests distinguish the text declaration from `background-color`, require one rule and one definition per palette token, and check focus contrast against the fill.
+  9. **Patched.** The CSS comments document continued activation, the forced-colours cue and the contrast tests.
+  10. **Patched.** The equipment browser case explicitly seeds £10. The two upgrades are checked with £0 Cash and a saved income peak that gives them positive costs.
+  11. **Patched at unit level, browser fixture dismissed.** The CSS test pins the shortfall border width to the base button width. The 320 CSS px, 200% text and text-spacing evidence for the styled controls rests on the equal border box. The separate reflow suite exercises those settings on the existing fixtures.
+  12. **Patched.** Focus goes directly to Condiment Station, and the test checks outline style, width and colour. Exact Cash equality is valid for a new cart with zero passive income.
+  13. **Dismissed.** The completed review found the existing affordability selector, focusable controls, refusals, descriptions and Shares scope correct. The stack merge preserved #165, and the light-tint correction was already recorded. The only comment findings were 3 and 9.
 
 ## Verification
 
@@ -115,6 +128,7 @@ context:
 - Toolchain validation passed.
 - `flock /tmp/sausage-heavy.lock make lint unit` passed all 4,597 tests across 186 files, including the fresh golden-report comparison and the released save fixtures.
 - `flock /tmp/sausage-heavy.lock npx playwright test tests/e2e/axe.spec.ts tests/e2e/play.spec.ts tests/e2e/accessibility.spec.ts tests/e2e/tabs.spec.ts tests/e2e/reflow.spec.ts` passed 272 tests across both viewport projects.
+- Resolution checks passed the toolchain check, lint, 4,605 unit tests across 186 files and 274 browser tests across the same five specs and both viewport projects. The new and strengthened assertions failed under targeted threshold, description, stylesheet, cascade and focus mutations. The source was restored before the passing runs.
 
 ### Matrix Test Audit
 

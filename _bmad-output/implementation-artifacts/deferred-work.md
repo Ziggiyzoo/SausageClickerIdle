@@ -2616,10 +2616,10 @@ Recorded 2026-12-16, from the owner.
   owner: unassigned
   note: Recommended: add `minLength(1)` to the location name in `src/core/config/schema.ts` with a config test that rejects an empty name.
 
-## Deferred from: fix unaffordable-buttons (2027-01-01)
+## Deferred from: code review of spec-fix-unaffordable-buttons.md (2027-01-01)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-unaffordable-buttons.md`
   summary: Other UI test files that use `src/ui/fake-dom.testing.ts` may also depend on when Preact flushes its effects.
-  evidence: During the #166 build, the Best income test in `src/ui/tab-panels.test.ts` missed a redraw with the default 100 ms effect timer. The fix uses a zero-delay scheduler in that file. The Night Shift review above records the related test-order dependency.
+  evidence: Review finding 2 and the #166 timing checks. At default Preact timing, Best income missed a redraw in 2 of 2 full unit runs and 4 of 6 parallel file runs during the build. The bounded comparison reproduced a dividend Cash transition miss in 1 of 6 runs. `src/ui/tab-panels.test.ts` now scopes a zero-delay scheduler to its suite and restores the prior scheduler afterwards.
   owner: unassigned
   note: TEA test review to check other fake-DOM suites in isolation and see whether their subscriptions are live before the first state update.
