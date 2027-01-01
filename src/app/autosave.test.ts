@@ -425,6 +425,37 @@ describe('before Move on, import and a migration (AC 1, AC 4)', () => {
     expect(saved(SAVE_KEYS.current)?.state.location).toBe(1)
   })
 
+  it('keeps a tier-up departure in backup 1 and saves the next region as current', async () => {
+    const base = build()
+    const first = base.regions[0]!
+    const tierCore = createCore({
+      ...base,
+      dimensionUnlockRegion: 2,
+      regions: [first, { ...first, id: 'high-street', tierLabel: 'Stand' }],
+    })
+    const location = first.locations.length - 1
+    // This fixture uses the v4 write shape until the v5 packet admits a current-location record.
+    const state = {
+      ...tierCore.initialState(1),
+      location,
+      time: 30,
+      win: { heldSince: 10, peakShare: 0.99 },
+    }
+    const { runtime, saved, platform, reportError } = await setup({ state, core: tierCore })
+    runtime.dispatch({ type: 'moveOn' })
+
+    expect(runtime.getSnapshot().state).toMatchObject({ region: 1, location: 0, win: null })
+    expect(reportError).not.toHaveBeenCalled()
+    expect(platform.storage.writeKeys()).toEqual([SAVE_KEYS.backups[0], SAVE_KEYS.current, SAVE_KEYS.current])
+    expect(saved(SAVE_KEYS.backups[0])?.state).toMatchObject({ region: 0, location, win: state.win })
+    expect(saved(SAVE_KEYS.current)?.state).toMatchObject({
+      region: 1,
+      location: 0,
+      win: null,
+      conquered: [tierCore.dominance.conquer(state)],
+    })
+  })
+
   // Issue #150 AC6: the Map and feedback fix adds no payload field and no new write, so the one checkpoint Move on already makes
   // must reopen with one conquest and one Float in the Till grant, and the new location must stay unwon so a retry is refused.
   it('reopens a Move on checkpoint with one conquest and one Float in the Till grant', async () => {

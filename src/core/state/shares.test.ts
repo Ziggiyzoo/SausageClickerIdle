@@ -76,6 +76,27 @@ describe('Shares rate (Story 5.3, AC 1)', () => {
     expect(toNumber(d.sharesPerSecond) / (SHARES_BASE * 2.2)).toBeCloseTo(1, 12)
   })
 
+  it('pays each departed region at its own tier after moving into region 3', () => {
+    const first = config.regions[0]!
+    const single = { ...first, locations: [first.locations[0]!] }
+    const regions = [single, { ...single, id: 'high-street' }, { ...single, id: 'seaside-promenade' }]
+    const tiers = createCore({ ...config, regions, dimensionUnlockRegion: 3 })
+    const won = {
+      ...tiers.initialState(1),
+      region: 1,
+      win: { heldSince: 0, peakShare: config.balance.WIN_THRESHOLD },
+    }
+    const held = { ...won, conquered: [record(0, 0, 0.5), tiers.dominance.conquer(won)] }
+    const { state, result } = tiers.applyResult(held, { type: 'moveOn' })
+    expect(result).toBe('ok')
+    expect(state.region).toBe(2)
+    const { shares, sharesPerSecond } = tiers.derive(state, ctx)
+    expect(shares.map(({ region }) => region)).toEqual([0, 1])
+    expect(toNumber(shares[0]!.perSecond)).toBeCloseTo(SHARES_BASE * 1.5, 12)
+    expect(toNumber(shares[1]!.perSecond)).toBeCloseTo(SHARES_BASE * SHARES_TIER_GROWTH, 12)
+    expect(toNumber(sharesPerSecond)).toBeCloseTo(SHARES_BASE * (1.5 + SHARES_TIER_GROWTH), 12)
+  })
+
   it('refuses a bonus that is not a finite number from 0 up (ASVS 2.2.1)', () => {
     for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -0.5])
       expect(() => core.derive(playing([record(0, 0, bad)]), ctx), String(bad)).toThrow(StateError)

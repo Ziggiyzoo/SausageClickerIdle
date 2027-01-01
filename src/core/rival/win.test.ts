@@ -214,7 +214,9 @@ describe('the final location of the region', () => {
     expect(before.endOfSlice).toBe(false)
     const s = winHere(before)
     expect(count(s, 'win')).toBe(1)
-    expect(s.outbox.filter((e) => e.type === 'regionComplete')).toEqual([{ type: 'regionComplete', at: s.time }])
+    expect(s.outbox.filter((e) => e.type === 'regionComplete')).toEqual([
+      { type: 'regionComplete', at: s.time, region: 0 },
+    ])
     expect(s.endOfSlice).toBe(true)
     expect(s.conquered).toHaveLength(before.conquered.length + 1)
     const record = s.conquered.at(-1)!
@@ -223,6 +225,47 @@ describe('the final location of the region', () => {
     expect(record.peakShare).toBe(s.win!.peakShare)
     expect(record.secondsHeld).toBe(0)
     expect(record.dominance).toBe(core.dominance.score(s.win!.peakShare, 0).dominance)
+  })
+
+  it.each([0, 1])('records and emits a single regional final win in region index %i before the cutoff', (region) => {
+    const first = config.regions[0]!
+    const regions = [first, { ...first, id: 'high-street' }, { ...first, id: 'seaside-promenade' }]
+    const tiers = createCore({ ...config, regions, dimensionUnlockRegion: 3 })
+    const time = 10
+    const s = tiers.checkWin({
+      ...tiers.initialState(1),
+      time,
+      arrivedAt: time,
+      region,
+      location: 2,
+      owned: { 'bun-tray': 100 },
+    })
+
+    expect(s.endOfSlice).toBe(false)
+    expect([s.region, s.location]).toEqual([region, 2])
+    expect(s.win).toMatchObject({ heldSince: time })
+    expect(s.conquered).toEqual([tiers.dominance.conquer(s)])
+    expect(s.outbox.filter((e) => e.type === 'regionComplete')).toEqual([{ type: 'regionComplete', at: time, region }])
+
+    const later = tiers.checkWin({ ...s, owned: { 'bun-tray': 200 }, revision: s.revision + 1 })
+    expect(later.win!.peakShare).toBeGreaterThan(s.win!.peakShare)
+    expect(later.conquered).toEqual(s.conquered)
+    expect(later.outbox.filter((e) => e.type === 'regionComplete')).toHaveLength(1)
+    expect(tiers.applyResult(later, { type: 'moveOn' }).result).toBe('ok')
+  })
+
+  it('ends the slice at the configured cutoff even with more regions in the config', () => {
+    const first = config.regions[0]!
+    const regions = [first, { ...first, id: 'high-street' }, { ...first, id: 'seaside-promenade' }]
+    const tiers = createCore({ ...config, regions, dimensionUnlockRegion: 2 })
+    const s = tiers.checkWin({ ...tiers.initialState(1), region: 1, location: 2, owned: { 'bun-tray': 100 } })
+
+    expect(s.endOfSlice).toBe(true)
+    expect(s.conquered).toEqual([tiers.dominance.conquer(s)])
+    expect(s.outbox.filter((e) => e.type === 'regionComplete')).toEqual([{ type: 'regionComplete', at: s.time, region: 1 }])
+    const moved = tiers.applyResult(s, { type: 'moveOn' })
+    expect(moved.result).toBe('noNext')
+    expect(moved.state).toBe(s)
   })
 
   it('records and completes once, however many income changes follow', () => {
@@ -261,7 +304,7 @@ describe('the final location of the region', () => {
     const s1 = withBoundary.step(s0, 10, restoreRng(s0.rng))
     expect(s1.endOfSlice).toBe(true)
     expect(s1.outbox.filter((e) => e.type === 'regionComplete')).toEqual([
-      { type: 'regionComplete', at: start.time + 3 },
+      { type: 'regionComplete', at: start.time + 3, region: 0 },
     ])
   })
 

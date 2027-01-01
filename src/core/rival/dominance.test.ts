@@ -1,5 +1,6 @@
 import * as fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { fromNumber, toNumber } from '../big/index.ts'
 import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore } from '../index.ts'
@@ -177,6 +178,65 @@ describe('the conquered-location record at Move on (AC 3)', () => {
         dominanceBonus: expected.dominanceBonus,
       },
     ])
+  })
+
+  it.each([0, 1])('re-scores the final record in place and resets on departure from region index %i', (region) => {
+    const first = config.regions[0]!
+    const regions = [first, { ...first, id: 'high-street' }, { ...first, id: 'seaside-promenade' }]
+    const tiers = createCore({ ...config, regions, dimensionUnlockRegion: 3 })
+    const location = 1
+    const win = { heldSince: 10, peakShare: WIN_THRESHOLD }
+    const atWin = {
+      ...tiers.initialState(1),
+      time: 10,
+      region,
+      location,
+      win,
+      cash: fromNumber(12345),
+      owned: { 'bun-tray': 100 },
+      grillMaster: 2,
+      clicks: 5,
+      locationClicks: 3,
+    }
+    const previous = tiers.dominance.conquer({ ...atWin, location: 0 })
+    const final = tiers.dominance.conquer(atWin)
+    const held = deepFreeze({
+      ...atWin,
+      time: 130,
+      win: { ...win, peakShare: 0.99 },
+      conquered: [previous, final],
+    })
+    const { state, result } = tiers.applyResult(held, { type: 'moveOn' })
+
+    expect(result).toBe('ok')
+    expect(state).toMatchObject({
+      region: region + 1,
+      location: 0,
+      arrivedAt: 130,
+      win: null,
+      owned: {},
+      grillMaster: 0,
+      clicks: 5,
+      locationClicks: 0,
+      clickTokens: 0,
+      clickTokenAt: 130,
+    })
+    expect(state.owned).toEqual({})
+    expect(toNumber(state.cash)).toBe(config.balance.START_CASH)
+    const { dominance, startDividendPct, dominanceBonus } = score(0.99, 120)
+    expect(state.conquered).toEqual([
+      previous,
+      {
+        region,
+        location,
+        peakShare: 0.99,
+        secondsHeld: 120,
+        dominance,
+        startDividendPct,
+        dominanceBonus,
+      },
+    ])
+    expect(state.outbox.filter((e) => e.type === 'beforeMoveOn')).toEqual([{ type: 'beforeMoveOn', at: 130 }])
   })
 
   it('gives less dominance for an immediate departure than for a hold of the cap', () => {

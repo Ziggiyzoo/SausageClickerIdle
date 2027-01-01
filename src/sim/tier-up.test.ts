@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { fromNumber } from '../core/big/index.ts'
+import { fromNumber, toNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 
@@ -29,5 +29,31 @@ it('offers and sells shipped equipment from every reached region at each locatio
         expect(out.state).toBe(state)
       }
     }
+  }
+})
+
+it('moves from Cart to Stand to Van with the same Cash income for the same equipment', () => {
+  const core = createCore(config)
+  const ctx = { entitlements: new Set<string>() }
+  const owned = { 'bun-tray': 5 }
+  const initial = { ...core.initialState(1), owned }
+  const cartIncome = toNumber(core.derive(initial, ctx).incomePerSecond)
+  expect(cartIncome).toBeGreaterThan(0)
+
+  let state = initial
+  for (const [region, tierLabel] of ['Stand', 'Van'].entries()) {
+    const departure = {
+      ...state,
+      location: config.regions[region]!.locations.length - 1,
+      win: { heldSince: state.time, peakShare: config.balance.WIN_THRESHOLD },
+    }
+    const moved = core.applyResult(departure, { type: 'moveOn' })
+    expect(moved.result).toBe('ok')
+    expect(moved.state).toMatchObject({ region: region + 1, location: 0 })
+    expect(config.regions[moved.state.region]!.tierLabel).toBe(tierLabel)
+    // Isolate the same equipment setup from the dividends earned by departure.
+    const restocked = { ...moved.state, owned, conquered: [] }
+    expect(toNumber(core.derive(restocked, ctx).incomePerSecond)).toBe(cartIncome)
+    state = restocked
   }
 })
