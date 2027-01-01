@@ -191,6 +191,10 @@ test.describe('the key map (AC 1, 5)', () => {
 
 test.describe('a held key (AC 2)', () => {
   test('a held Enter counts no more clicks than the cap allows, and says the rest were too fast', async ({ page }) => {
+    // Keep the bucket from refilling between keydowns, which could make the final repeat replace the refusal.
+    const start = Date.now()
+    await page.clock.install({ time: start })
+    await page.clock.pauseAt(start + 1_000)
     await open(page)
     await page.evaluate(() => {
       const w = window as unknown as { __keydowns: number; __repeats: number; __said: string[] }

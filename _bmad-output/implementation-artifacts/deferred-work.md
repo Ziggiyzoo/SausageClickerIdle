@@ -2399,6 +2399,7 @@ Recorded 2026-12-16, from the owner.
   evidence: PR #126 CI run 52743532932, `integration` job; the same job passed at 9b24601 and earlier commits of this PR. Not reproduced locally, and no rerun count is measured.
   owner: unassigned
   note: recommended: fix it the way Story 10.6 fixed `play.spec.ts`, so the visual check cannot read a line that a later counted click replaced, with the same assertions (the cap bound, keydowns above counted, the Too fast line and the polite message). It is a test change, so its PR lists it under the AGENTS.md rule on changed tests.
+  resolved: PR #169, 2027-01-01 (outside that fix's scope; its PR body lists the test change): the test installs Playwright's clock and pauses it one second after the start (`page.clock.install`, `page.clock.pauseAt`), so the click bucket cannot refill between the 80 keydowns and the last press cannot count. Every assertion is kept: the cap bound, keydowns above it counted, the Too fast line and the polite message.
 
 ## Deferred from: fix cloudflare-pages-deploy (2026-12-30)
 
@@ -2550,6 +2551,7 @@ Recorded 2026-12-16, from the owner.
   evidence: It failed once in CI on PR #137 (`integration`, `portrait-phone`). Locally it failed twice in 130 runs on that branch, both in the first, cold batch of 30, and passed 130 of 130 on `main` (`47ab0e7`). Nothing in its path changed in that PR, and the bucket dates from the architecture. `main`'s own CI failed `integration` the same day on another timing-dependent e2e test (`welcome-back.spec.ts:210`).
   owner: owner decision
   note: recommended: a fix branch that asserts what the cap guarantees: that some held press was refused and said so (the test already collects what the polite region said), not that the last one was. That PR lists the change to the test with its before and after.
+  resolved: PR #169, 2027-01-01: fixed as in the PR #126 entry above. The browser clock is paused instead of loosening the assertion as recommended here, so the test still checks that the last held press was refused.
 
 ## Deferred from: code review of spec-fix-zone-script-no-transform.md (2026-12-31)
 
@@ -2616,6 +2618,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Issue 152 and the fix spec (Never: the "loses share" part). `settle` makes a record only for a Cash-bearing absence, and the notice needs Shares above 0.
   owner: owner decision
   note: No design exists for it (what to say, when a lost share is worth a screen). Recommend leaving it until the owner asks for it.
+  resolved: PR #169 (OD10). Under shipped settings, zero income gives zero share and positive income earns Cash during a qualifying absence. The invariant grid covers the fixture’s positive base rate and its tested event multipliers, with plain and boosted credit. A configured rate of zero falls outside that evidence.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
   summary: The coverage guard `expect(withCountered).toBeGreaterThan(0)` in `src/core/save/save-property.test.ts` failed once in 200 random runs, although the core is unchanged on this branch.
@@ -2642,7 +2645,8 @@ Recorded 2026-12-16, from the owner.
   evidence: Independent review finding 11 and question 4; PR #164 owner-to-confirm comment.
   owner: owner decision
   note: Recommend keeping the spend line. The spend line and the rival-event disclaimer are unchanged.
-  resolved ("Cash earned: 0" part): agent/fix/shares-only-return (PR #164, owner decision 2027-01-01): the notice drops "Cash earned: 0."; a record's dialog keeps its Cash line. Open: the spend line and the rival-event disclaimer.
+  resolved ("Cash earned: 0" part): agent/fix/shares-only-return (PR #164, owner decision 2027-01-01): the notice drops "Cash earned: 0."; a record's dialog keeps its Cash line. Open in PR #164: the spend line and the rival-event disclaimer.
+  resolved (spend and rival-event parts): PR #169 (OD10). Both return surfaces gate spending guidance on the displayed Shares balance and report the specific event dropped at departure with its signed effects.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
   summary: A newer Shares-only notice replaces one not yet dismissed, so the player sees only the latest absence's Shares, not the sum.
@@ -2657,6 +2661,26 @@ Recorded 2026-12-16, from the owner.
   evidence: Independent review finding 7. The core's `noNext` depends only on `location + 1 >= length`, so a won stall with an empty-named successor can move on. The UI now follows the core (`moveOnDestination` in `src/ui/play.ts`, tested in `src/ui/play.test.ts`), but the button would read "Move on to " and the Map row and win note would carry an empty name. The shipped config has no such location.
   owner: unassigned
   note: Recommended: add `minLength(1)` to the location name in `src/core/config/schema.ts` with a config test that rejects an empty name.
+
+## Deferred from: code review of spec-fix-welcome-back-lines.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-welcome-back-lines.md`
+  summary: A zero effective offline rate can leave a qualifying share loss with no Cash record or Shares-only notice.
+  evidence: Independent review F12. In `src/core/config/schema.ts` the rate is a probability that accepts zero. Decision 2 in the spec describes how a growing rival can lower share when no Cash is paid.
+  owner: owner decision
+  note: Keep the configurable zero rate. The shipped base rate is 0.5. Decide whether a custom zero-rate game should have a share-loss-only return.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-welcome-back-lines.md`
+  summary: A spendable Shares threshold crossing repeats the whole arrival in the polite status when it still contains the arrival.
+  evidence: Independent review F17. `refreshSpendLine` calls `sayArrival` when the displayed balance crosses the threshold and the same arrival owns the status.
+  owner: owner decision
+  note: Keep the full refresh so the status matches the visible lines. While the non-modal notice is open, spending can make the player cross the threshold again.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-welcome-back-lines.md`
+  summary: A newer Shares-only credit that formats to zero keeps a previously eligible notice visible or waiting.
+  evidence: Independent review F18. The intake check in `showNotice` returns before replacing the notice. The controller test pins this and spec Decision 3 records the choice.
+  owner: owner decision
+  note: Keep the older eligible notice. Settlement has already credited the tiny amount. Decide whether the newer absence should clear the earlier notice.
 
 ## Deferred from: code review of spec-fix-unaffordable-buttons.md (2027-01-01)
 

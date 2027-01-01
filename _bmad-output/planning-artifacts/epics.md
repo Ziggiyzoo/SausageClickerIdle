@@ -1642,7 +1642,7 @@ So that returning feels like a reward and tells me what the rival did.
 **When** it returns
 **Then** a pending welcome-back record is held in state with the summary and an unclaimed x2 offer
 **And** a settle that earned no Cash makes no record, since a claim would pay nothing and still start the cooldown (owner, 2026-12-22, all recommended)
-**And** the runtime tells the shell about a qualifying absence that earned Shares and no Cash (`onAwayNotice`), which shows an informational notice, not saved, with no x2 (issue 152, owner decision OD6, D60)
+**And** the runtime tells the shell about a qualifying absence that earned Shares and no Cash (`onAwayNotice`), and the shell shows an unsaved informational notice with no x2 when the earned Shares format to a nonzero value (issue 152, OD6 and OD10, D60 and its follow-up)
 
 **Given** `apply({type:'claimWelcomeBack', band})` and the cooldown has passed
 **When** it runs
@@ -2627,16 +2627,21 @@ So that returning and finishing both feel like moments.
 
 **Given** a settle with a pending welcome-back record
 **When** the game starts
-**Then** a dialog shows time away, credited time, Cash and Shares earned, whether the cap was hit, and share before and after, so the player sees how far the rival pulled ahead
+**Then** a dialog shows time away, credited time, Cash and Shares earned, whether the cap was hit, and event-free share before and after, so the player sees how far the rival pulled ahead
 
 **Given** the dialog
 **When** I use it
 **Then** I can play for the x2, claim the before-you-go boost or close it, by keyboard, with no focus trap
 
-**Given** a qualifying absence that earned Shares and no Cash, so there is no record
+**Given** a qualifying absence that earned Shares which format to a nonzero value and earned no Cash, so there is no record
 **When** the game starts
-**Then** the dialog shows as a notice with the time away, the credited time, whether the cap was hit, the Shares earned and where to spend them, with no offers
-**And** Close and Escape dismiss it without dispatching anything, and a reload shows no second notice (issue 152, OD6, D60)
+**Then** the dialog shows as a notice with the time away, the credited time, whether the cap was hit, the Shares earned, and the event-free share comparison, with no offers
+**And** Close and Escape dismiss it without dispatching anything, and a reload shows no second notice (issue 152, OD6 and OD10, D60 and its follow-up)
+
+**Given** either return dialog
+**When** it is shown or announces the return
+**Then** it says where to spend Shares when the current balance formats to a nonzero value
+**And** when settlement dropped a rival event it names the event and gives its signed effect on departure market share and its signed Cash effect if the event changed the credit (OD10, D60 follow-up)
 
 **Given** `endOfSlice`
 **When** the final location is won

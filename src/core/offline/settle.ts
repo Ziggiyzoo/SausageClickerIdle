@@ -56,6 +56,7 @@ export const createSettle = (
           rate: d.offlineRate,
           shareBefore,
           shareAfter: shareBefore,
+          departureEvent: null,
           boostCashEarned: ZERO,
           boostSharesEarned: ZERO,
         }),
@@ -71,15 +72,40 @@ export const createSettle = (
       const segment = yours ? Math.min(credited, Math.max(0, event.endsAt - state.time)) : 0
       const multiplier = yours ? event.multiplier : 1
       const effective = segment * multiplier + (credited - segment)
-      return { credited, cashEarned: mul(figures.incomeBeforeEvents, fromNumber(figures.offlineRate * effective)) }
+      return {
+        credited,
+        segment,
+        cashEarned: mul(figures.incomeBeforeEvents, fromNumber(figures.offlineRate * effective)),
+      }
     }
-    const { credited, cashEarned } = earn(d)
+    const { credited, segment, cashEarned } = earn(d)
     const boostCashEarned = spent ? sub(cashEarned, earn(plain).cashEarned) : ZERO
     // Shares ignore a running event, as before; only the rate and the cap differ between the boosted and the plain figures.
     const sharesFor = (figures: Derived) =>
       mul(figures.sharesPerSecond, fromNumber(figures.offlineRate * creditedFor(figures)))
     const sharesEarned = sharesFor(d)
     const boostSharesEarned = spent ? sub(sharesEarned, sharesFor(plain)) : ZERO
+
+    let cashPercent: number | null = null
+    if (
+      yours &&
+      segment > 0 &&
+      event.multiplier !== 1 &&
+      gt(mul(d.incomeBeforeEvents, fromNumber(d.offlineRate * credited)), ZERO)
+    ) {
+      // Income and rate cancel from the comparison. Rounded credits can differ even for a neutral event.
+      const percent = (segment / credited) * (event.multiplier - 1) * 100
+      if (Number.isFinite(percent)) cashPercent = percent
+    }
+    const departureEvent =
+      event === null
+        ? null
+        : {
+            id: event.id,
+            name: config.events.find(({ id }) => id === event.id)?.name ?? event.id,
+            shareAtDeparture: rival.share(state, ctx),
+            cashPercent,
+          }
 
     // The rival gets a tenth of the whole absence, however little of it was credited (A-3). Moving `arrivedAt` back
     // is the same as adding to its seconds, and keeps `time` where step left it.
@@ -118,6 +144,7 @@ export const createSettle = (
       rate: d.offlineRate,
       shareBefore,
       shareAfter: rival.share(settled, ctx),
+      departureEvent,
       boostCashEarned,
       boostSharesEarned,
     })
