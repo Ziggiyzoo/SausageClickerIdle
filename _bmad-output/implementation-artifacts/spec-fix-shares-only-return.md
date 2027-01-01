@@ -2,7 +2,7 @@
 title: 'Tell the player about Shares earned while away with no Cash (issue 152)'
 type: 'bugfix'
 created: '2027-01-01'
-status: 'in-progress'
+status: 'done'
 baseline_commit: 'af31369396576bbb5203346547023999e91d4a47'
 route: 'dispatch'
 review_loop_iteration: 0
