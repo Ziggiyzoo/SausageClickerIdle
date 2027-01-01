@@ -893,6 +893,29 @@ describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
     expect(focusPlay).not.toHaveBeenCalled()
   })
 
+  it('drops a notice when a newer record arrives, so it does not come back after that record closes', () => {
+    const { controller, set, next, focusPlay } = setup({ welcomeBack: null })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    set({ welcomeBack: offer(9000) as unknown as GameState['welcomeBack'] })
+    expect(controller.props().dialog).not.toBeNull()
+    expect(controller.props().announcement).toBe(FRESH)
+    next.patch = { welcomeBack: null }
+    controller.props().dialog!.onClose()
+    expect(controller.props().notice ?? null).toBeNull()
+    expect(controller.props().announcement).toBe('')
+    expect(focusPlay).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a notice when the record already on screen is claimed, which is no newer absence', () => {
+    const { controller, set } = setup({ welcomeBack: offer() })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    set({ welcomeBack: offer(5000, true, 1000) as unknown as GameState['welcomeBack'] })
+    set({ welcomeBack: null })
+    expect(controller.props().notice!.lines).toEqual(NOTICE_LINES)
+  })
+
   it('does not announce the notice at `start` when an unclaimed record holds the dialog', () => {
     const { controller } = setup({ welcomeBack: offer() })
     controller.showNotice(sharesOnly())
