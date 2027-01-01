@@ -428,31 +428,45 @@ describe('before Move on, import and a migration (AC 1, AC 4)', () => {
   it('keeps a tier-up departure in backup 1 and saves the next region as current', async () => {
     const base = build()
     const first = base.regions[0]!
+    const locations = [
+      ...first.locations,
+      { id: 'd', name: 'D', rivalName: 'Batterside D', rivalGrowthScale: 1 },
+    ]
     const tierCore = createCore({
       ...base,
       dimensionUnlockRegion: 2,
-      regions: [first, { ...first, id: 'high-street', tierLabel: 'Stand' }],
+      regions: [{ ...first, locations }, { ...first, id: 'high-street', tierLabel: 'Stand' }],
     })
-    const location = first.locations.length - 1
-    // This fixture uses the v4 write shape until the v5 packet admits a current-location record.
-    const state = {
+    const won = {
       ...tierCore.initialState(1),
-      location,
-      time: 30,
+      location: 3,
+      time: 10,
       win: { heldSince: 10, peakShare: 0.99 },
     }
+    const originalRecord = tierCore.dominance.conquer(won)
+    const state = {
+      ...won,
+      time: 30,
+      conquered: [originalRecord],
+    }
+    const departureRecord = tierCore.dominance.conquer(state)
     const { runtime, saved, platform, reportError } = await setup({ state, core: tierCore })
     runtime.dispatch({ type: 'moveOn' })
 
     expect(runtime.getSnapshot().state).toMatchObject({ region: 1, location: 0, win: null })
     expect(reportError).not.toHaveBeenCalled()
+    expect(saved(SAVE_KEYS.backups[0])?.state).toMatchObject({
+      region: 0,
+      location: 3,
+      win: won.win,
+      conquered: [originalRecord],
+    })
     expect(saved(SAVE_KEYS.current)?.state).toMatchObject({
       region: 1,
       location: 0,
       win: null,
-      conquered: [tierCore.dominance.conquer(state)],
+      conquered: [departureRecord],
     })
-    expect(saved(SAVE_KEYS.backups[0])?.state).toMatchObject({ region: 0, location, win: state.win })
     expect(platform.storage.writeKeys()).toEqual([SAVE_KEYS.backups[0], SAVE_KEYS.current, SAVE_KEYS.current])
   })
 
