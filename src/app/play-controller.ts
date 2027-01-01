@@ -31,6 +31,8 @@ export type PlayControllerDeps = {
 const TOO_FAST = 'You are clicking too fast, so that click did not count.'
 const TOO_FAST_SHORT = 'Too fast: that click did not count.'
 const NOT_COUNTED = 'That click could not be counted.'
+// "cart" is a note about the departing cart's Cash or purchase attempt, and a successful Move on clears it. "persistent" outlives
+// the move because what it reports (dividend and Night Shift levels, Shares, the buy amount) survives it.
 type FeedbackScope = 'cart' | 'persistent'
 
 // It reads the game's state, not the outbox, because a rival event that Move on ends has no event of its own to tell it.
@@ -50,6 +52,7 @@ export const createPlayController = ({
   let sequence = 0
   let feedback: PlayProps['feedback'] = null
   const saidAction = createChannel()
+  // The scope of the last message said on the shared `saidAction` channel only: a later message replaces the earlier one's scope.
   let actionScope: FeedbackScope = 'persistent'
   const saidEvent = createChannel()
   const saidBoost = createChannel()
@@ -68,6 +71,7 @@ export const createPlayController = ({
     saidAction.say(text)
   }
 
+  // Only `ok` and `maxed` are persistent: the level is kept across a move. Any other result is a refusal about the cart's Cash.
   const sayUpgrade = (text: string, result: ApplyResult) => {
     const scope = result === 'ok' || result === 'maxed' ? 'persistent' : 'cart'
     upgradeNote = { text, scope }

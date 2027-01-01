@@ -86,6 +86,8 @@ export const equipmentRows = (
 
 type MoveOnState = Pick<GameState, 'region' | 'location' | 'win' | 'endOfSlice'>
 
+// The Move on eligibility rule, shared by the button, the Map row and the win note. The `win === null || endOfSlice` guard keeps the
+// region's last stall from ever offering a destination (D17); a valid save only sets `endOfSlice` there, so it is a backstop.
 export const moveOnDestination = (config: Pick<GameConfig, 'regions'>, state: MoveOnState) => {
   if (state.win === null || state.endOfSlice) return undefined
   const next = config.regions[state.region]?.locations[state.location + 1]
