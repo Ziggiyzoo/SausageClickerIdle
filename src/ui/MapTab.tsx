@@ -17,7 +17,7 @@ export function MapTab() {
   const places = config.regions[region]?.locations ?? []
   const stateOf = (i: number): string => {
     if (i < location) return 'Won'
-    if (i > location) return places[i] === next ? 'Next: ready to move on' : 'Locked'
+    if (i > location) return i === location + 1 && next !== undefined ? 'Next: ready to move on' : 'Locked'
     if (!won) return 'Current'
     if (next !== undefined) return 'Current, won: ready to move on'
     // The core never leaves a region's last location, so there is nothing to move on to (D17).

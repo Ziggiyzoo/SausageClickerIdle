@@ -90,8 +90,7 @@ type MoveOnState = Pick<GameState, 'region' | 'location' | 'win' | 'endOfSlice'>
 // region's last stall from ever offering a destination (D17); a valid save only sets `endOfSlice` there, so it is a backstop.
 export const moveOnDestination = (config: Pick<GameConfig, 'regions'>, state: MoveOnState) => {
   if (state.win === null || state.endOfSlice) return undefined
-  const next = config.regions[state.region]?.locations[state.location + 1]
-  return next?.name ? next : undefined
+  return config.regions[state.region]?.locations[state.location + 1]
 }
 
 export const wonNote = (config: Pick<GameConfig, 'regions'>, state: MoveOnState): string => {
