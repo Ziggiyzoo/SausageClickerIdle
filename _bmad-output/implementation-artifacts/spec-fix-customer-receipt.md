@@ -59,6 +59,8 @@ context:
 
 ## Review Triage Log
 
+Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
+
 ## Design Notes
 
 **Owner-to-confirm.** Keep the existing wording, including “worth … seconds of your income”, and the shared visible and spoken format. Only the Cash figure's source changes. The open zero-income offer and waiting decision remains with its existing owner. The unassigned offer-to-payment glue check concerns the maximum advertised reward, outside this fix. Leave the resolved customer announcements and boost revision as historical work, and the Open Late interval/payback entry with its existing balance owner. The offline spoken-format and manual screen-reader entries remain with their current owners.
