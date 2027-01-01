@@ -15,7 +15,7 @@ export const createWinCheck = (
   conquer: (state: GameState) => Conquered = createDominance(config).conquer,
 ): WinCheck => {
   const { WIN_THRESHOLD } = config.balance
-  // The region's last location is conquered at its win, because Move on never leaves it (D17).
+  // Completing a region records its final location immediately, even if the player stays there.
   const isLast = (state: GameState): boolean => {
     const region = config.regions[state.region]
     if (region === undefined) throw new StateError(`no region at index ${String(state.region)}`)
@@ -34,12 +34,13 @@ export const createWinCheck = (
         at: state.time,
       })
       if (!isLast(state)) return won
-      const done = deepFreeze({ ...won, endOfSlice: true })
+      const done = deepFreeze({ ...won, endOfSlice: state.region + 1 === config.dimensionUnlockRegion })
       // A record already in the list (a hand-built or restored state) is not added twice.
       const recorded = done.conquered.some((c) => c.region === done.region && c.location === done.location)
       return emit(recorded ? done : deepFreeze({ ...done, conquered: [...done.conquered, conquer(done)] }), {
         type: 'regionComplete',
         at: state.time,
+        region: state.region,
       })
     }
     return share > state.win.peakShare ? deepFreeze({ ...state, win: { ...state.win, peakShare: share } }) : state

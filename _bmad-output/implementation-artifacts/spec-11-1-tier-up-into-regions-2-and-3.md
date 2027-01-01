@@ -56,7 +56,7 @@ Write or update each named test first and witness the expected failure before im
 - [x] `src/data/index.ts` and `regions.ts` — ship cutoff 3 and the GDD names, IDs and tier labels. Pin the existing item economics and shared rival rules. AC1/AC4, `rival-data.test.ts`, `events.test.ts`, `tier-up.test.ts`.
 - [x] `src/core/state/apply.ts` — let both the shop query and normal buy entry point accept the ordered cumulative region roster. AC4, `buy.test.ts` and `tier-up.test.ts`.
 - [x] `src/core/prestige/region.ts` — resolve the next place from the validated cutoff and region data for both core and UI. AC2/AC3/AC5, `win.test.ts`, `dominance.test.ts` and `play.test.ts`.
-- [ ] `src/core/rival/win.ts` and `src/core/state/types.ts` — record a regional final win and emit its region once, setting the terminal flag only at the unlock cutoff. AC2/AC5, `win.test.ts`.
+- [x] `src/core/rival/win.ts` and `src/core/state/types.ts` — record a regional final win and emit its region once, setting the terminal flag only at the unlock cutoff. AC2/AC5, `win.test.ts`.
 - [ ] `src/core/state/moveon.ts` — use the next place, reset via the existing path and replace the departed record in place when already present. AC3/AC5, `dominance.test.ts`, `shares.test.ts`, `tier-up.test.ts` and `autosave.test.ts`.
 - [ ] `src/core/config/schema.ts`, `src/core/achievements/achievements.ts` and `src/data/achievements.ts` — let the Fête condition read durable region 1 completion with the same achievement ID and buy unlock. AC6, `hand-made-achievements.test.ts` and `bulk-buy.test.ts`.
 - [ ] `src/core/save/migrations/v4.schema.ts` and `migrations/index.ts` — freeze the old input and register 4→5. AC7, `migrations.test.ts` and `save-fixtures.test.ts`.

@@ -446,14 +446,14 @@ describe('before Move on, import and a migration (AC 1, AC 4)', () => {
 
     expect(runtime.getSnapshot().state).toMatchObject({ region: 1, location: 0, win: null })
     expect(reportError).not.toHaveBeenCalled()
-    expect(platform.storage.writeKeys()).toEqual([SAVE_KEYS.backups[0], SAVE_KEYS.current, SAVE_KEYS.current])
-    expect(saved(SAVE_KEYS.backups[0])?.state).toMatchObject({ region: 0, location, win: state.win })
     expect(saved(SAVE_KEYS.current)?.state).toMatchObject({
       region: 1,
       location: 0,
       win: null,
       conquered: [tierCore.dominance.conquer(state)],
     })
+    expect(saved(SAVE_KEYS.backups[0])?.state).toMatchObject({ region: 0, location, win: state.win })
+    expect(platform.storage.writeKeys()).toEqual([SAVE_KEYS.backups[0], SAVE_KEYS.current, SAVE_KEYS.current])
   })
 
   // Issue #150 AC6: the Map and feedback fix adds no payload field and no new write, so the one checkpoint Move on already makes

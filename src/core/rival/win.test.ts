@@ -262,7 +262,9 @@ describe('the final location of the region', () => {
 
     expect(s.endOfSlice).toBe(true)
     expect(s.conquered).toEqual([tiers.dominance.conquer(s)])
-    expect(s.outbox.filter((e) => e.type === 'regionComplete')).toEqual([{ type: 'regionComplete', at: s.time, region: 1 }])
+    expect(s.outbox.filter((e) => e.type === 'regionComplete')).toEqual([
+      { type: 'regionComplete', at: s.time, region: 1 },
+    ])
     const moved = tiers.applyResult(s, { type: 'moveOn' })
     expect(moved.result).toBe('noNext')
     expect(moved.state).toBe(s)
