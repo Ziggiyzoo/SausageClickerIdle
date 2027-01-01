@@ -99,6 +99,8 @@ OD10 (owner decision, 2027-01-01, PR #164 review item 8) supersedes Decision 3 a
 
 ## Review Triage Log
 
+Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
+
 ## Verification
 
 - `scripts/toolchain-check.sh` and `flock /tmp/sausage-heavy.lock make lint unit`. OD1 uses the existing golden comparison against `tests/fixtures/reports/phase1.json`. Stop if it moves.
