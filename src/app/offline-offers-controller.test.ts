@@ -979,7 +979,8 @@ describe('optional welcome-back lines (OD10)', () => {
     const harness = setup(
       {
         shares: fromNumber(shares),
-        welcomeBack: surface === 'record' ? offer(5000, false, null, { sharesEarned: fromNumber(97.2), ...extra }) : null,
+        welcomeBack:
+          surface === 'record' ? offer(5000, false, null, { sharesEarned: fromNumber(97.2), ...extra }) : null,
       },
       named,
     )
@@ -991,13 +992,16 @@ describe('optional welcome-back lines (OD10)', () => {
   }
 
   describe.each(['record', 'notice'] as const)('the %s', (surface) => {
-    it.each([0, 0.009, 0.02])('gates visible and spoken spend guidance on the current Shares balance (%s)', (shares) => {
-      const { controller, lines } = withSurface(surface, shares)
-      const optional = shares === 0.02 ? [SPEND] : []
-      expect.soft(lines().filter((line) => line === SPEND)).toEqual(optional)
-      expect.soft(controller.props().announcement.includes(SPEND)).toBe(shares === 0.02)
-      expect(lines().join(' ')).not.toContain(DISCARDED)
-    })
+    it.each([0, 0.009, 0.02])(
+      'gates visible and spoken spend guidance on the current Shares balance (%s)',
+      (shares) => {
+        const { controller, lines } = withSurface(surface, shares)
+        const optional = shares === 0.02 ? [SPEND] : []
+        expect.soft(lines().filter((line) => line === SPEND)).toEqual(optional)
+        expect.soft(controller.props().announcement.includes(SPEND)).toBe(shares === 0.02)
+        expect(lines().join(' ')).not.toContain(DISCARDED)
+      },
+    )
 
     it('omits event copy if no event ran', () => {
       const { controller, lines } = withSurface(surface, 0.02)
@@ -1087,38 +1091,69 @@ describe('optional welcome-back lines (OD10)', () => {
 
   it.each([
     {
-      surface: 'record', id: 'rain', name: 'Rain shower', before: 0.5, eventShare: 0.475, cash: -4.321,
+      surface: 'record',
+      id: 'rain',
+      name: 'Rain shower',
+      before: 0.5,
+      eventShare: 0.475,
+      cash: -4.321,
       effects: 'Cash earned: −4.32%. Market share when you left: −2.5 points',
     },
     {
-      surface: 'record', id: 'rain', name: 'Rain shower', before: 0.5, eventShare: 0.49999, cash: -0.001,
+      surface: 'record',
+      id: 'rain',
+      name: 'Rain shower',
+      before: 0.5,
+      eventShare: 0.49999,
+      cash: -0.001,
       effects: 'Cash earned: −<0.01%. Market share when you left: −<0.01 points',
     },
     {
-      surface: 'record', id: 'rush', name: 'Fish Friday rush', before: 0.49994, eventShare: 0.49996, cash: null,
+      surface: 'record',
+      id: 'rush',
+      name: 'Fish Friday rush',
+      before: 0.49994,
+      eventShare: 0.49996,
+      cash: null,
       effects: 'Market share when you left: +0.01 points',
     },
     {
-      surface: 'record', id: 'rush', name: 'Fish Friday rush', before: 0.5, eventShare: 0.50001, cash: null,
+      surface: 'record',
+      id: 'rush',
+      name: 'Fish Friday rush',
+      before: 0.5,
+      eventShare: 0.50001,
+      cash: null,
       effects: 'Market share when you left: +<0.01 points',
     },
     {
-      surface: 'notice', id: 'peas', name: 'Free mushy peas promotion', before: 0, eventShare: 0, cash: null,
+      surface: 'notice',
+      id: 'peas',
+      name: 'Free mushy peas promotion',
+      before: 0,
+      eventShare: 0,
+      cash: null,
       effects: 'Market share when you left: 0 points',
     },
     {
-      surface: 'notice', id: 'rain', name: 'Rain shower', before: 0, eventShare: 0, cash: null,
+      surface: 'notice',
+      id: 'rain',
+      name: 'Rain shower',
+      before: 0,
+      eventShare: 0,
+      cash: null,
       effects: 'Market share when you left: 0 points',
     },
-  ] as const)('names the event and speaks only the applicable signed effects ($surface, $effects)', ({
-    surface, id, name, before, eventShare, cash, effects,
-  }) => {
-    const { controller, lines } = withSurface(surface, 0.02, {
-      shareBefore: before,
-      departureEvent: { id, name, shareAtDeparture: eventShare, cashPercent: cash },
-    })
-    const line = `Rival event when you left: ${name}, which ended while you were away. ${effects}, not counted in the figures above.`
-    expect.soft(lines().filter((item) => item.startsWith('Rival event'))).toEqual([line])
-    expect(controller.props().announcement).toContain(line)
-  })
+  ] as const)(
+    'names the event and speaks only the applicable signed effects ($surface, $effects)',
+    ({ surface, id, name, before, eventShare, cash, effects }) => {
+      const { controller, lines } = withSurface(surface, 0.02, {
+        shareBefore: before,
+        departureEvent: { id, name, shareAtDeparture: eventShare, cashPercent: cash },
+      })
+      const line = `Rival event when you left: ${name}, which ended while you were away. ${effects}, not counted in the figures above.`
+      expect.soft(lines().filter((item) => item.startsWith('Rival event'))).toEqual([line])
+      expect(controller.props().announcement).toContain(line)
+    },
+  )
 })

@@ -31,7 +31,8 @@ const LINES = [
   'Your market share was 62% when you left and is 58% now, so the rival pulled ahead by 4 points.',
 ]
 const SPEND = 'Spend your Shares on Franchise upgrades in the Shares tab.'
-const EVENT = 'Rival event when you left: Fish Friday rush, which ended while you were away. Market share when you left: −1.5 points, not counted in the figures above.'
+const EVENT =
+  'Rival event when you left: Fish Friday rush, which ended while you were away. Market share when you left: −1.5 points, not counted in the figures above.'
 
 const dialogProps = (over: Partial<WelcomeBackDialogProps> = {}): WelcomeBackDialogProps => ({
   lines: LINES,
