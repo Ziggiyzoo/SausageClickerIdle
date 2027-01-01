@@ -59,6 +59,7 @@ function DividendRow({
           ) : null}
           <button
             type="button"
+            class={short ? 'buy-short' : undefined}
             aria-describedby={short ? `dividend-cost-${id} dividend-short-${id}` : `dividend-cost-${id}`}
             onClick={() => play.onBuyDividend(region, location)}
           >
@@ -144,6 +145,7 @@ function NightShift({ play }: { readonly play: PlayProps }) {
           ) : null}
           <button
             type="button"
+            class={short ? 'buy-short' : undefined}
             aria-describedby={short ? 'night-shift-cost night-shift-short' : 'night-shift-cost'}
             onClick={play.onBuyNightShift}
           >

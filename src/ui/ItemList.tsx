@@ -89,6 +89,7 @@ function Row({
       )}
       <button
         type="button"
+        class={short ? 'buy-short' : undefined}
         aria-describedby={
           [short ? `short-${id}` : '', detailSaid === detail ? '' : `buy-said-${id}`].join(' ').trim() || undefined
         }

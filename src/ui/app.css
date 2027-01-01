@@ -191,9 +191,14 @@ input[type='radio'] {
 .item-name {
   font-weight: 700;
 }
-/* Said in words and set in italic, not colour (WCAG 1.4.1); the button stays enabled, because the core decides and says why. */
+/* The words describe the shortfall (WCAG 1.4.1). The button stays enabled so the core can say why the purchase was refused. */
 .item-short {
   font-style: italic;
+}
+.buy-short {
+  border: 2px dashed var(--line);
+  background: var(--track);
+  color: var(--ink);
 }
 
 /* The play screen (Story 10.2). Every panel stays in the page, empty, so its live region exists before its first message. */
