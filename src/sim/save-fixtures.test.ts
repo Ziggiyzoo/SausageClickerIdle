@@ -25,6 +25,7 @@ const minute = (state: Parameters<typeof core.step>[0]) => {
 describe('every released schema version keeps a fixture (AC 3)', () => {
   it('has v1.json to v<current>.json committed, and no file for a version that does not exist', () => {
     const files = readdirSync(dir).filter((f) => /^v\d+\.json$/.test(f))
+    expect(files).toContain('v5.json')
     expect(files.sort()).toEqual(versions.map((n) => `v${n}.json`).sort())
   })
 
@@ -50,7 +51,7 @@ describe('v1.json under the current reader (Stories 8.1 and 8.3)', () => {
     expect(Object.keys((JSON.parse(read(1)) as Envelope).payload)).not.toContain('achievements')
     const loaded = core.save.decode(read(1))
     expect(loaded.meta.schemaVersion).toBe(1)
-    expect(core.save.schemaVersion).toBe(4)
+    expect(core.save.schemaVersion).toBe(5)
     // The v1 save has no unlock list, but the load evaluates the state it holds, so what its play had earned unlocks.
     expect(loaded.state.achievements).toEqual([
       'hot-off-the-grill',
@@ -86,6 +87,34 @@ describe('v2.json under the v3 reader (Story 8.3)', () => {
     expect(loaded.win).not.toBeNull()
     expect(loaded.achievements).not.toContain('cod-almighty')
     expect(minute(loaded).achievements).not.toContain('cod-almighty')
+  })
+})
+
+describe('Phase 1 fixtures resume at the Village Fête (Story 11.1, AC7)', () => {
+  it.each([1, 2, 3, 4])('preserves the v%i win and re-scores its record on tier-up', (version) => {
+    const text = read(version)
+    const { payload } = JSON.parse(text) as Envelope
+    expect(payload).toMatchObject({ region: 0, location: 3, endOfSlice: true })
+    const { state } = core.save.decode(text)
+    expect(state).toMatchObject({ region: 0, location: 3, win: payload.win, endOfSlice: false })
+    expect(state.conquered).toEqual(payload.conquered)
+    if (Array.isArray(payload.achievements)) {
+      expect(state.achievements).toEqual(expect.arrayContaining(payload.achievements))
+    }
+
+    const atFete = ({ region, location }: { region: number; location: number }) => region === 0 && location === 3
+    const departure = core.dominance.conquer(state)
+    expect(departure).toMatchObject({
+      peakShare: state.win!.peakShare,
+      secondsHeld: state.time - state.win!.heldSince,
+    })
+    expect(departure).not.toEqual(state.conquered.find(atFete))
+
+    const moved = core.applyResult(state, { type: 'moveOn' })
+    expect(moved.result).toBe('ok')
+    expect(moved.state).toMatchObject({ region: 1, location: 0, win: null, endOfSlice: false })
+    expect(moved.state.conquered).toEqual(state.conquered.map((record) => (atFete(record) ? departure : record)))
+    expect(moved.state.conquered.filter(atFete)).toEqual([departure])
   })
 })
 

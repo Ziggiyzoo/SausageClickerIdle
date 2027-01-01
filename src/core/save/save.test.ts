@@ -132,7 +132,7 @@ describe('envelope (AC 1)', () => {
     expect(envelope.format).toBe('sausage-clicker-save')
     expect(SAVE_FORMAT).toBe('sausage-clicker-save')
     expect(envelope.schemaVersion).toBe(SCHEMA_VERSION)
-    expect(SCHEMA_VERSION).toBe(4)
+    expect(SCHEMA_VERSION).toBe(5)
     expect(envelope.gameVersion).toBe(META.gameVersion)
     expect(envelope.savedAt).toBe(META.savedAt)
     expect(envelope.highWater).toBe(META.highWater)
@@ -400,6 +400,71 @@ describe('what a load resets (the dropped fields)', () => {
   })
 })
 
+describe('regional final wins (Story 11.1, AC5 and AC7)', () => {
+  const base = build()
+  const first = base.regions[0]!
+  const tiers = createCore({
+    ...base,
+    dimensionUnlockRegion: 2,
+    regions: [first, { ...first, id: 'high-street' }, { ...first, id: 'seaside-promenade' }],
+  })
+  const saveAtRegionalWin = (region: number, endOfSlice: boolean) => {
+    const won = {
+      ...tiers.initialState(7),
+      time: 120,
+      region,
+      location: first.locations.length - 1,
+      win: { heldSince: 60, peakShare: 0.99 },
+      endOfSlice,
+    }
+    const conquered = [tiers.dominance.conquer(won)]
+    return { state: { ...won, conquered }, text: tiers.save.encode({ ...won, conquered }, META) }
+  }
+
+  it('round-trips both a pre-cutoff win and a win at the configured cutoff', () => {
+    for (const [region, endOfSlice] of [
+      [0, false],
+      [1, true],
+    ] as const) {
+      const { state, text } = saveAtRegionalWin(region, endOfSlice)
+      const loaded = tiers.save.decode(text)
+      expect(loaded.state).toMatchObject({
+        region,
+        location: state.location,
+        win: state.win,
+        conquered: state.conquered,
+        endOfSlice,
+      })
+    }
+  })
+
+  it('refuses a flag before the cutoff and requires it on a terminal win', () => {
+    for (const [region, endOfSlice] of [
+      [0, true],
+      [1, false],
+    ] as const) {
+      expect(() => tiers.save.decode(saveAtRegionalWin(region, endOfSlice).text)).toThrow(
+        expect.objectContaining({ code: 'invalid', message: expect.stringContaining('payload.endOfSlice') }),
+      )
+    }
+  })
+
+  it('admits the early final record only for a won last location and only once', () => {
+    const { text } = saveAtRegionalWin(0, false)
+    expect(tiers.save.decode(text).state.conquered).toHaveLength(1)
+    const edits = [
+      (p: Json) => (p.win = null),
+      (p: Json) => (p.conquered[0].location = --p.location),
+      (p: Json) => p.conquered.push(p.conquered[0]),
+    ]
+    for (const edit of edits) {
+      expect(() => tiers.save.decode(reseal(text, edit))).toThrow(
+        expect.objectContaining({ code: 'invalid', message: expect.stringContaining('payload.conquered') }),
+      )
+    }
+  })
+})
+
 describe('semantic checks the loader owns (deferred work from Stories 1.4 to 5.4 and 6.3)', () => {
   const invalid = (edit: (p: Json) => void, fragment: string | RegExp) => {
     const text = reseal(richText, edit)
@@ -486,7 +551,7 @@ describe('semantic checks the loader owns (deferred work from Stories 1.4 to 5.4
     it('refuses a record for a place the player has not reached', () => {
       const ahead = (location: number) => (p: Json) => (p.conquered = [{ ...p.conquered[0], location }])
       invalid(ahead(2), /not been reached/)
-      // The place being played has a record only once the slice has ended.
+      // The current location is not the last in its region.
       invalid(ahead(1), /not been reached/)
       invalid((p) => (p.conquered = [{ ...p.conquered[0], region: 1 }]), /conquered/)
     })

@@ -1,5 +1,5 @@
-// Story 7.3, AC 1 and 2: the migration machinery, on the synthetic v0, v1, v2 chain, because the game has one real
-// schema version so far (H-2).
+// Story 7.3, AC 1 and 2: the migration machinery on the real and synthetic chains.
+import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import * as v from 'valibot'
 import { readSynthetic, syntheticChain } from '../../../../tests/fixtures/saves/synthetic/chain.ts'
@@ -19,6 +19,11 @@ const failure = (run: () => unknown): SaveError => {
 }
 
 describe('the real chain', () => {
+  const chain = { current: SCHEMA_VERSION, steps: migrations }
+  const { payload: v4 } = JSON.parse(
+    readFileSync(new URL('../../../../tests/fixtures/saves/v4.json', import.meta.url), 'utf8'),
+  ) as { payload: Record<string, unknown> }
+
   // A bump of SCHEMA_VERSION without a step fails here, before it can strand a player's save.
   it('has one step for every version below the current one, and no others', () => {
     const expected = Array.from({ length: SCHEMA_VERSION - 1 }, (_, i) => i + 1)
@@ -27,7 +32,31 @@ describe('the real chain', () => {
 
   it('leaves a payload at the current version as it is', () => {
     const payload = { anything: 1 }
-    expect(migratePayload({ current: SCHEMA_VERSION, steps: migrations }, SCHEMA_VERSION, payload)).toBe(payload)
+    expect(migratePayload(chain, SCHEMA_VERSION, payload)).toBe(payload)
+  })
+
+  it('clears only the v4 slice flag', () => {
+    expect(v4.endOfSlice).toBe(true)
+    expect(migratePayload(chain, 4, v4)).toEqual({ ...v4, endOfSlice: false })
+  })
+
+  it.each([
+    ['familyCounts', (p: Record<string, unknown>) => delete p.familyCounts],
+    ['familyCounts', (p: Record<string, unknown>) => (p.familyCounts = [])],
+    ['unknownField', (p: Record<string, unknown>) => (p.unknownField = true)],
+    ['endOfSlice', (p: Record<string, unknown>) => (p.endOfSlice = 'true')],
+  ])('refuses a v4 payload with an invalid %s field at step 4', (field, edit) => {
+    const bad = clone(v4)
+    edit(bad)
+    const error = failure(() => migratePayload(chain, 4, bad))
+    expect(error.code).toBe('migration')
+    expect(error.message).toContain(`save format 4 at ${field}`)
+  })
+
+  it('refuses v6 and reports v5 as the last supported version', () => {
+    const error = failure(() => migratePayload(chain, 6, v4))
+    expect(error.code).toBe('newer-version')
+    expect(error.message).toMatch(/format 6.*up to 5/)
   })
 })
 
