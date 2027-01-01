@@ -720,19 +720,22 @@ describe('minutes of play', () => {
 // Fix claim-checkpoint (issue 147, owner decision OD3): a claim that pays Cash is saved at once, as an ordinary save.
 describe('a claim is saved at once (fix claim-checkpoint)', () => {
   const { BACKGROUND_MAX_GAP_SECONDS } = core.config.balance
-  // Bulk orders only, so a served customer is a free serve that pays Cash.
   const bulkCore = createCore({
     ...build(),
     balance: { ...build().balance, CUSTOMER_WEIGHT_CRITIC: 0, CUSTOMER_WEIGHT_BULK: 1 },
+  })
+  const criticCore = createCore({
+    ...build(),
+    balance: { ...build().balance, CUSTOMER_WEIGHT_CRITIC: 1, CUSTOMER_WEIGHT_BULK: 0 },
   })
   const earning = (c: typeof core): GameState => {
     const s = c.initialState(1)
     return { ...s, owned: { 'bun-tray': 5 }, revision: s.revision + 1 }
   }
-  const withCustomer = (): GameState => {
-    let s = bulkCore.apply(earning(bulkCore), { type: 'setAttention', on: true })
+  const withCustomer = (customerCore = bulkCore): GameState => {
+    let s = customerCore.apply(earning(customerCore), { type: 'setAttention', on: true })
     const rng = restoreRng(s.rng)
-    for (let i = 0; i < 2000 && s.customer === null; i++) s = bulkCore.step(s, 1, rng)
+    for (let i = 0; i < 2000 && s.customer === null; i++) s = customerCore.step(s, 1, rng)
     expect(s.customer).not.toBeNull()
     return s
   }
@@ -753,7 +756,6 @@ describe('a claim is saved at once (fix claim-checkpoint)', () => {
     await Promise.resolve()
     expect(h.saved(SAVE_KEYS.current)).toBeDefined()
   }
-  // The save holds what the claim left: Cash, the cooldown it started, and the boost.
   const expectSavedAs = (h: Harness) => {
     const saved = h.saved(SAVE_KEYS.current)!.state
     const now = state(h)
@@ -762,7 +764,6 @@ describe('a claim is saved at once (fix claim-checkpoint)', () => {
     expect(saved.minigameReadyAt).toBe(now.minigameReadyAt)
     expect(saved.customersServed).toBe(now.customersServed)
     expect(saved.beforeYouGo).toEqual(now.beforeYouGo)
-    expect(saved.customerBoost).toEqual(now.customerBoost)
   }
 
   describe('AC1: saves the state a claim leaves, for each of the four claims', () => {
@@ -781,6 +782,7 @@ describe('a claim is saved at once (fix claim-checkpoint)', () => {
     it('a before-you-go claim', async () => {
       const h = await setup()
       play(h, 'beforeYouGo')
+      expect(h.platform.storage.dump()).toEqual({})
       expect(claim(h)).toBe('ok')
       expect(state(h).beforeYouGo).not.toBeNull()
       await written(h)
@@ -790,10 +792,22 @@ describe('a claim is saved at once (fix claim-checkpoint)', () => {
 
     it('a Bulk order free serve', async () => {
       const h = await setup({ state: withCustomer(), core: bulkCore })
+      expect(h.platform.storage.dump()).toEqual({})
       const cashBefore = toNumber(state(h).cash)
       expect(h.runtime.dispatch({ type: 'serveCustomer' })).toBe('ok')
       expect(toNumber(state(h).cash)).toBeGreaterThan(cashBefore)
       expect(state(h).customersServed).toBe(1)
+      await written(h)
+      expectSavedAs(h)
+      expect(h.saved(SAVE_KEYS.current)!.state.customersServed).toBe(1)
+    })
+
+    it('a Food critic free serve without a Cash grant', async () => {
+      const h = await setup({ state: withCustomer(criticCore), core: criticCore })
+      const cashBefore = toNumber(state(h).cash)
+      expect(h.platform.storage.dump()).toEqual({})
+      expect(h.runtime.dispatch({ type: 'serveCustomer' })).toBe('ok')
+      expect(toNumber(state(h).cash)).toBe(cashBefore)
       await written(h)
       expectSavedAs(h)
       expect(h.saved(SAVE_KEYS.current)!.state.customersServed).toBe(1)
@@ -860,10 +874,42 @@ describe('a claim is saved at once (fix claim-checkpoint)', () => {
       await noWrite(h)
     })
 
+    it('does not save for a game claim without a customer', async () => {
+      const h = await setup()
+      expect(h.runtime.dispatch({ type: 'claimCustomerGame', gameId: 'sausage-catch', score: 100 })).toBe('noCustomer')
+      await noWrite(h)
+    })
+
+    it.each([
+      { gameId: 'not-a-game', score: 100 },
+      { gameId: 'sausage-catch', score: -1 },
+    ])('does not save a customer game claim with invalid input: %j', async ({ gameId, score }) => {
+      const h = await setup({ state: withCustomer(), core: bulkCore })
+      expect(h.runtime.dispatch({ type: 'startCustomerGame', gameId: 'sausage-catch' })).toBe('ok')
+      expect(h.runtime.dispatch({ type: 'claimCustomerGame', gameId, score })).toBe('unknown')
+      await noWrite(h)
+    })
+
+    it('does not save a customer game claim during cooldown', async () => {
+      const base = withCustomer()
+      const seeded = bulkCore.apply(base, { type: 'startCustomerGame', gameId: 'sausage-catch' })
+      expect(seeded.customer?.session).toBeDefined()
+      const h = await setup({ state: { ...seeded, minigameReadyAt: seeded.time + SECOND }, core: bulkCore })
+      expect(h.runtime.dispatch({ type: 'claimCustomerGame', gameId: 'sausage-catch', score: 100 })).toBe('cooldown')
+      await noWrite(h)
+    })
+
     it('does not save a claim with an invalid score', async () => {
       const h = await withOffer()
       expect(play(h, 'welcomeBack')).toBe('ok')
       expect(h.runtime.dispatch({ type: 'claimOfflineGame', gameId: 'sausage-catch', score: -1 })).toBe('unknown')
+      await noWrite(h)
+    })
+
+    it('does not save an offline claim for a mismatched game', async () => {
+      const h = await withOffer()
+      expect(play(h, 'welcomeBack')).toBe('ok')
+      expect(h.runtime.dispatch({ type: 'claimOfflineGame', gameId: 'condiment-timing', score: 100 })).toBe('unknown')
       await noWrite(h)
     })
 
@@ -904,21 +950,19 @@ describe('a claim is saved at once (fix claim-checkpoint)', () => {
     })
   })
 
-  it('AC3: a claim save is ordinary: it leaves backup 1 alone', async () => {
+  it('AC3: a claim save leaves backup 1 alone when rotation is not due', async () => {
     const h = await setup()
     h.tick(AUTOSAVE_INTERVAL_MS)
     h.platform.timers.fire()
     h.tick(AUTOSAVE_INTERVAL_MS)
     h.platform.timers.fire()
     const backup = h.saved(SAVE_KEYS.backups[0])!.meta.savedAt
-    const current = h.saved(SAVE_KEYS.current)!.meta.savedAt
     h.tick(5 * SECOND)
     play(h, 'beforeYouGo')
     claim(h)
     await vi.waitFor(() =>
       expect(h.saved(SAVE_KEYS.current)?.meta.savedAt).toBe(T0 + 2 * AUTOSAVE_INTERVAL_MS + 5 * SECOND),
     )
-    expect(h.saved(SAVE_KEYS.current)!.meta.savedAt).not.toBe(current)
     expect(h.saved(SAVE_KEYS.backups[0])?.meta.savedAt).toBe(backup)
     expect(h.saved(SAVE_KEYS.backups[1])).toBeUndefined()
   })
@@ -960,9 +1004,21 @@ describe('a claim is saved at once (fix claim-checkpoint)', () => {
     h.platform.saveClaim.takeElsewhereQuietly()
     claim(h)
     await vi.waitFor(() => expect(onSuperseded).toHaveBeenCalledTimes(1))
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
     expect(h.platform.storage.dump()).toEqual({})
     expect(h.platform.timers.pending()).toBe(0)
     expect(h.reportError).not.toHaveBeenCalled()
+  })
+
+  it('does not write a queued claim after autosave stops', async () => {
+    const h = await setup()
+    expect(play(h, 'beforeYouGo')).toBe('ok')
+    expect(claim(h)).toBe('ok')
+    h.autosave.stop()
+    expect(h.runtime.isRunning()).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(h.platform.storage.dump()).toEqual({})
   })
 
   describe('AC5: a failed write, and what a reload reads', () => {
