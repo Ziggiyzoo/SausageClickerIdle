@@ -191,9 +191,15 @@ input[type='radio'] {
 .item-name {
   font-weight: 700;
 }
-/* Said in words and set in italic, not colour (WCAG 1.4.1); the button stays enabled, because the core decides and says why. */
+/* Keep the button enabled so a player can still hear why the purchase was refused. */
 .item-short {
   font-style: italic;
+}
+/* Forced colors can drop the fill, so the dashed border carries the cue. a11y-css.test.ts pins the contrast at full opacity. */
+.buy-short {
+  border: 2px dashed var(--line);
+  background: var(--track);
+  color: var(--ink);
 }
 
 /* The play screen (Story 10.2). Every panel stays in the page, empty, so its live region exists before its first message. */

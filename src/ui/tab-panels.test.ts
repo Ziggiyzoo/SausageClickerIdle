@@ -1,10 +1,10 @@
 // Story 10.3 at component level: what each tab shows (Map, Upgrades, Shares, Achievements) and the hidden achievement's name.
 // The Settings tab's wiring is in shell-failure.test.ts. Playwright (tests/e2e/tabs.spec.ts) checks the same tabs in a real
 // browser, with axe.
-import { h } from 'preact'
+import { h, options } from 'preact'
 import type { ComponentChildren } from 'preact'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { div, fromNumber, max, toNumber } from '../core/big/index.ts'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { ONE, div, fromNumber, max, sub, toNumber } from '../core/big/index.ts'
 import { createCore, dividendKey } from '../core/index.ts'
 import type { Conquered, GameConfig, GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
@@ -22,6 +22,15 @@ import type { GameView } from './useGame.ts'
 
 const core = createCore(config)
 const balance = config.balance
+const originalScheduler = options.requestAnimationFrame
+// Under concurrent load, Preact's default 100 ms timer left subscriptions pending past flush. Best income missed redraws
+// in 2/2 full unit and 4/6 parallel file runs during the build. The dividend Cash transition missed one in 6 more parallel runs.
+beforeAll(() => {
+  options.requestAnimationFrame = (callback) => void setTimeout(callback, 0)
+})
+afterAll(() => {
+  options.requestAnimationFrame = originalScheduler
+})
 let dom: ReturnType<typeof installFakeDom> | undefined
 afterEach(() => dom?.dispose())
 
@@ -289,11 +298,8 @@ describe('the Upgrades tab: dividends (AC 2)', () => {
 
   // Issue #143: the figure both upgrades are priced on, first in the section, also when there is nothing to upgrade yet.
   it('shows the best income at the top of the Dividends section', async () => {
-    const { root, derived, move, redraw } = mount({ ...third, highestIncome: fromNumber(1e12) })
+    const { root, derived, move } = mount({ ...third, highestIncome: fromNumber(1e12) })
     const panel = await open(root, 'Upgrades')
-    // The tab opens outside `act`, so Preact runs the new panel's subscriptions from its own ~100 ms timer. Drawing again
-    // runs them now; without it this test only passed after another test had left that timer pending.
-    redraw({})
     const text = () => section(panel, 'Dividends').children.map((c) => c.textContent)
     expect(text()[0]).toBe('Dividends')
     expect(toNumber(derived().bestIncome)).toBe(1e12)
@@ -424,6 +430,68 @@ describe('the shortfall words (AC 2, AC 3)', () => {
       expect(described[1]).toMatch(/-short/)
       expect(withAttr(line, 'id').map((n) => n.attr('id'))).toEqual(described)
     }
+  })
+})
+
+describe.each([
+  {
+    kind: 'dividend',
+    name: /Upgrade .* dividend to/,
+    costId: `dividend-cost-${dividendKey(0, 0)}`,
+    shortId: `dividend-short-${dividendKey(0, 0)}`,
+    handler: 'onBuyDividend',
+    args: [0, 0],
+    price: (derived: ReturnType<typeof core.derive>) => derived.dividends[0]!.upgradeCost,
+  },
+  {
+    kind: 'Night Shift',
+    name: 'Buy Night Shift level 1',
+    costId: 'night-shift-cost',
+    shortId: 'night-shift-short',
+    handler: 'onBuyNightShift',
+    args: [],
+    price: (derived: ReturnType<typeof core.derive>) => derived.nightShift.cost,
+  },
+])('the $kind Buy button shortfall', ({ name, costId, shortId, handler, args, price }) => {
+  it('follows Cash across the price and stays operable', async () => {
+    const onBuy = vi.fn()
+    const { root, derived, move } = mount(
+      { ...third, conquered: [record(0)], cash: fromNumber(0) },
+      { [handler]: onBuy },
+    )
+    const panel = await open(root, 'Upgrades')
+    const buy = button(panel, name)
+    expect(buy.attr('class')).toBe('buy-short')
+    expect(buy.attr('aria-describedby')).toBe(`${costId} ${shortId}`)
+    expect(withAttr(panel, 'id', shortId)[0]?.textContent).toBe('Not enough Cash yet')
+    expect(buy.attr('disabled')).toBeUndefined()
+    expect(buy.attr('aria-disabled')).toBeUndefined()
+    fire(buy, 'click')
+    // Night Shift takes no purchase arguments. Its direct click handler receives only the event.
+    expect(onBuy).toHaveBeenCalledTimes(1)
+    if (args.length > 0) expect(onBuy.mock.calls[0]!.slice(0, args.length)).toEqual(args)
+
+    const cost = price(derived())
+    expect(toNumber(cost)).toBeGreaterThan(1)
+    await move({ cash: cost })
+    expect(buy.attr('class')).toBeUndefined()
+    expect(buy.attr('aria-describedby')).toBe(costId)
+    expect(withAttr(panel, 'id', shortId)).toHaveLength(0)
+
+    await move({ cash: sub(cost, ONE) })
+    expect(buy.attr('class')).toBe('buy-short')
+    expect(buy.attr('aria-describedby')).toBe(`${costId} ${shortId}`)
+    expect(withAttr(panel, 'id', shortId)[0]?.textContent).toBe('Not enough Cash yet')
+  })
+
+  it('styles a zero price as short even with plenty of Cash', async () => {
+    const { root } = mount({ ...third, conquered: [record(0)], owned: {}, cash: fromNumber(1e12) })
+    const panel = await open(root, 'Upgrades')
+    expect(withAttr(panel, 'id', costId)[0]?.textContent).toBe('No price yet: earn some income first')
+    const buy = button(panel, name)
+    expect(buy.attr('class')).toBe('buy-short')
+    expect(buy.attr('aria-describedby')).toBe(`${costId} ${shortId}`)
+    expect(withAttr(panel, 'id', shortId)[0]?.textContent).toBe('Not enough Cash yet')
   })
 })
 
