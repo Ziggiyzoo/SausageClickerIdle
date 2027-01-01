@@ -291,7 +291,18 @@ test.describe('focus never falls to the page (AC 4)', () => {
 
   test('tier-up by keyboard moves focus to the location status', async ({ page }) => {
     const location = config.regions[0]!.locations.length - 1
-    await start(page, { [CURRENT]: saveOf({ location, win: { heldSince: 0, peakShare: 0.97 } }) })
+    const record = (location: number) => ({
+      region: 0,
+      location,
+      peakShare: 0.9,
+      secondsHeld: 60,
+      dominance: 0.5,
+      startDividendPct: 0.04,
+      dominanceBonus: 0.1,
+    })
+    await start(page, {
+      [CURRENT]: saveOf({ location, win: { heldSince: 0, peakShare: 0.97 }, conquered: [record(location)] }),
+    })
     const moveOn = page.getByRole('button', { name: 'Move on to Market Square' })
     await expect(moveOn).toBeVisible()
     await moveOn.focus()
