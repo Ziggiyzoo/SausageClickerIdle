@@ -293,14 +293,20 @@ const visitUntil = async (page: Page, type: 'Food critic' | 'Bulk order') => {
   throw new Error(`no ${type} arrived in 14 visits`)
 }
 
-// The said figure is exactly 60 seconds of the income the screen holds once the serve is done (the core's own paid amount is
-// the income before it, which differs only when the serve itself unlocks an achievement).
-const expectBulkFigure = async (page: Page, region: Locator) => {
-  const said = live(region)
-  await expect(said).toHaveText(/^Bulk order served: £.* Cash added, worth 60 seconds of your income\.$/)
-  const { incomePerSecond } = await probe(page)
-  const cash = format(mul(fromNumber(incomePerSecond), fromNumber(60)), { numberFormat: 'named' })
+const expectBulkFigure = async (region: Locator, incomeBeforeServe: number) => {
+  const said = region.getByRole('status')
+  // The probe converts Big to a number. Remove binary rounding noise before formatting these small fixture grants.
+  const grant = Number((incomeBeforeServe * 60).toFixed(9))
+  const cash = format(fromNumber(grant), { numberFormat: 'named' })
+  await expect(said).toBeVisible()
   await expect(said).toHaveText(`Bulk order served: £${cash} Cash added, worth 60 seconds of your income.`)
+}
+
+const freezeBulkOrderClock = async (page: Page) => {
+  // Drive game time explicitly so a scheduled rate change cannot race the serve.
+  const start = Date.now()
+  await page.clock.install({ time: start })
+  await page.clock.pauseAt(start + 1_000)
 }
 
 test.describe('customers and the boost (AC 5, 6)', () => {
@@ -347,29 +353,30 @@ test.describe('customers and the boost (AC 5, 6)', () => {
     await expect(live(boost)).toHaveText('The Food critic boost has ended.')
   })
 
-  test('a Bulk order serve states the Cash paid, not only the seconds of income', async ({ page }) => {
+  test('a Bulk order serve states the Cash paid', async ({ page }) => {
+    await freezeBulkOrderClock(page)
     await open(page)
     await setLevel(page, 'Bun Tray', 10)
+    await page.clock.runFor(1_000)
     const region = await visitUntil(page, 'Bulk order')
-    const before = await probe(page)
     await region.getByRole('button', { name: 'Bulk order', exact: true }).click()
+    const before = await probe(page)
     await region.getByRole('button', { name: 'Take the free reward' }).click()
-    await expectBulkFigure(page, region)
+    await expectBulkFigure(region, before.incomePerSecond)
     expect((await probe(page)).cash).toBeGreaterThan(before.cash)
   })
 
-  test('a Bulk order that unlocks an achievement states the income after the serve, as the screen shows it', async ({
-    page,
-  }) => {
-    // One serve short of the first Customers served tier: this serve lifts the income before the figure is worked out.
+  test('a Bulk order that unlocks an achievement states the Cash paid at the earlier rate', async ({ page }) => {
     await seedSave(page, { customersServed: 49, owned: { [config.regions[0]!.itemIds[0]!]: 10 } })
+    await freezeBulkOrderClock(page)
     await open(page)
+    await page.clock.runFor(1_000)
     const region = await visitUntil(page, 'Bulk order')
-    const before = (await probe(page)).incomePerSecond
     await region.getByRole('button', { name: 'Bulk order', exact: true }).click()
+    const before = (await probe(page)).incomePerSecond
     await region.getByRole('button', { name: 'Take the free reward' }).click()
-    await expectBulkFigure(page, region)
     expect((await probe(page)).incomePerSecond).toBeGreaterThan(before)
+    await expectBulkFigure(region, before)
   })
 })
 
