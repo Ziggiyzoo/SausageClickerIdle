@@ -2,7 +2,7 @@
 title: 'State the Cash a customer actually paid'
 type: 'bugfix'
 created: '2027-01-01'
-status: 'in-progress'
+status: 'done'
 baseline_commit: '9878348e7071d9dbde0d99e4dc3928c2b08153bd'
 route: 'dispatch'
 review_loop_iteration: 0
