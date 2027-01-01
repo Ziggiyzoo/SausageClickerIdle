@@ -197,9 +197,15 @@ test.describe('winning the terminal location (AC 5)', () => {
 })
 
 test.describe('a reload (AC 5)', () => {
-  test('shows the dialog again, does not unlock the achievement a second time, and says nothing of one', async ({
-    page,
-  }) => {
+  test('reopens the terminal dialog and preserves exactly one Fête unlock on reload', async ({ page }) => {
+    const readSave = () =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('sc:save:current')!) as {
+            savedAt: number
+            payload: { endOfSlice: boolean; achievements: string[] }
+          },
+      )
     await seedSave(page, beforeWin)
     await open(page)
     await winLast(page)
@@ -208,17 +214,20 @@ test.describe('a reload (AC 5)', () => {
     await expect(dialog(page)).toHaveCount(0)
     // The page hides for the save, as it does when the player leaves; then the same game loads again.
     await hide(page)
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('sc:save:current') ?? ''), POLL)
-      .toContain('"endOfSlice":true')
+    await expect.poll(async () => (await readSave()).payload.endOfSlice, POLL).toBe(true)
+    const terminalSave = await readSave()
+    expect(terminalSave.payload.achievements.filter((id) => id === fete.id)).toHaveLength(1)
     await page.reload()
     await expect(grillMaster(page)).toBeVisible()
     await expect(dialog(page)).toBeVisible()
     await expect(dialog(page)).not.toContainText('Achievement unlocked')
-    await expect(dialog(page)).not.toContainText(fete.name)
     await expect(page.getByRole('region', { name: 'Location status' }).getByRole('status')).toBeEmpty()
     const again = await probe(page)
     expect(again.endOfSlice).toBe(true)
+    await hide(page)
+    await expect.poll(async () => (await readSave()).savedAt, POLL).toBeGreaterThan(terminalSave.savedAt)
+    const reloadedSave = await readSave()
+    expect(reloadedSave.payload.achievements.filter((id) => id === fete.id)).toHaveLength(1)
     await page.getByRole('tab', { name: 'Achievements', exact: true }).click()
     const list = page.getByRole('list', { name: 'Achievements' })
     await expect(list).toContainText(`${fete.name}: unlocked`)

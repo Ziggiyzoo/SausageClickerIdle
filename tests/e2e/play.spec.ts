@@ -324,7 +324,7 @@ test.describe('a won location (AC 3)', () => {
     })
   }
 
-  test('offers Move on after importing a released Phase 1 save', async ({ page }) => {
+  test('offers Move on after loading a released Phase 1 save', async ({ page }) => {
     const save = readFileSync(new URL('../fixtures/saves/v4.json', import.meta.url), 'utf8')
     await seedSaveText(page, save)
     await open(page)

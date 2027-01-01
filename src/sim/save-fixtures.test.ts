@@ -93,14 +93,12 @@ describe('v2.json under the v3 reader (Story 8.3)', () => {
 describe('Phase 1 fixtures resume at the Village Fête (Story 11.1, AC7)', () => {
   it.each([1, 2, 3, 4])('preserves the v%i win and re-scores its record on tier-up', (version) => {
     const text = read(version)
-    const { payload } = JSON.parse(text) as Envelope
+    const { payload } = JSON.parse(text) as Envelope & { payload: { achievements?: string[] } }
     expect(payload).toMatchObject({ region: 0, location: 3, endOfSlice: true })
     const { state } = core.save.decode(text)
     expect(state).toMatchObject({ region: 0, location: 3, win: payload.win, endOfSlice: false })
     expect(state.conquered).toEqual(payload.conquered)
-    if (Array.isArray(payload.achievements)) {
-      expect(state.achievements).toEqual(expect.arrayContaining(payload.achievements))
-    }
+    expect(state.achievements).toEqual(expect.arrayContaining(payload.achievements ?? []))
 
     const atFete = ({ region, location }: { region: number; location: number }) => region === 0 && location === 3
     const departure = core.dominance.conquer(state)
