@@ -1,6 +1,8 @@
+import { encodeBig, fromNumber, fromString, lt, mul, sub } from '../core/big/index.ts'
+import type { Big } from '../core/big/index.ts'
 import type { Action, BandId, CustomerType, GameState } from '../core/index.ts'
 import type { RegistryEntry } from '../minigames/registry.ts'
-import type { Store } from '../runtime/store.ts'
+import type { Runtime } from '../runtime/runtime.ts'
 import type { CustomerProps } from '../ui/Customer.tsx'
 import { CUSTOMER_NAMES } from '../ui/customer-names.ts'
 import { createChannel } from './channel.ts'
@@ -9,8 +11,30 @@ import type { MiniGameController } from './minigame-controller.ts'
 // The rows of the focus table (src/ui/focus.ts) that end at the customer region, so each is named where it happens.
 export type CustomerFocusRow = 'customerDismissed' | 'customerTaken' | 'customerLeft' | 'customerGameClosed'
 
+type RewardAction = Extract<Action, { type: 'serveCustomer' | 'claimCustomerGame' }>
+type RewardStart = Pick<GameState, 'cash' | 'cashEarned' | 'customersServed'>
+
+const lifetimePrecisionLimit = fromNumber(1e-5)
+
+function receiptCash(before: RewardStart, after: GameState): Big {
+  const earned = sub(after.cashEarned, before.cashEarned)
+  // Big addition keeps about 15 digits. When the lifetime total dwarfs the grant, its other credit can retain more digits.
+  const amount =
+    lt(earned, mul(before.cashEarned, lifetimePrecisionLimit)) && lt(before.cash, before.cashEarned)
+      ? sub(after.cash, before.cash)
+      : earned
+  try {
+    const [mantissa, exponent] = encodeBig(amount).split('e')
+    // Keep ten significant digits so cancellation noise near a penny boundary does not affect truncation.
+    return fromString(`${Number(mantissa).toPrecision(10)}e${exponent}`)
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    return amount
+  }
+}
+
 export type CustomerControllerDeps = {
-  readonly store: Pick<Store, 'getSnapshot' | 'subscribe'>
+  readonly store: Pick<Runtime, 'getSnapshot' | 'subscribe' | 'onCheckpoint' | 'getSaveInput'>
   readonly dispatch: (action: Action) => void
   readonly redraw: () => void
   // Dismissing removes the button that held focus, so the shell puts it back on the customer region (WCAG 2.4.3).
@@ -28,9 +52,7 @@ export type CustomerControllerDeps = {
     readonly bigCriticSeconds: number
     readonly bigBulkBestSeconds: number
   }
-  // The Cash a Bulk order pays for that many seconds of income, as the shell prints it (Story 10.2: the announcement says what
-  // was paid, not only the seconds). Read when the reward is announced, from the state the serve left.
-  readonly cashFor: (seconds: number) => string
+  readonly formatCash: (amount: Big) => string
   // The bigger reward is played in the mini-game host, in claim mode, for this game.
   readonly miniGame: Pick<MiniGameController, 'isOpen' | 'open' | 'close' | 'onOpenChange'>
   readonly game: RegistryEntry
@@ -52,7 +74,7 @@ export const createCustomerController = ({
   focusRegion,
   holdsFocus = () => false,
   rewards,
-  cashFor,
+  formatCash,
   miniGame,
   game,
   reward,
@@ -69,19 +91,36 @@ export const createCustomerController = ({
     return state.customer === null || wait <= 0 ? null : Math.ceil(wait)
   }
   let waited = waitSeconds(store.getSnapshot().state)
-  // What taking the reward says, kept only while its dispatch runs: the store subscriber reads it, so a serve is announced
-  // as the reward and not as the customer leaving. It counts only if `customersServed` rose, because the runtime steps the
-  // game before the action and the customer may have expired by then, in which case nothing was paid. The text is built when
-  // it is announced, so the Cash figure comes from the state the serve left.
-  let taken: { readonly text: () => string; readonly servedBefore: number } | null = null
+  // The synchronous subscriber needs the pending action to distinguish a paid serve from a departure.
+  let taken: {
+    readonly action: RewardAction
+    readonly text: (amount: Big) => string
+    readonly initial: RewardStart
+    before: RewardStart | null
+  } | null = null
+  const take = (action: RewardAction, text: (amount: Big) => string) => {
+    taken = { action, text, initial: store.getSnapshot().state, before: null }
+    try {
+      dispatch(action)
+    } finally {
+      taken = null
+    }
+  }
+
+  const stopCheckpoint = store.onCheckpoint((point) => {
+    if (point.reason !== 'beforeAction' || taken === null || point.action !== taken.action) return
+    // Dispatch catches up before applying the action. The published snapshot can still omit that passive Cash.
+    taken.before = store.getSaveInput().state
+  })
 
   // Why a claim was refused, kept until the host closes after it, so closing does not replace the explanation.
   let refusal: string | null = null
   const sessionOf = (state: GameState) => state.customer?.session
 
   const stopListening = store.subscribe(() => {
-    const { customer: now, customersServed } = store.getSnapshot().state
-    const seconds = waitSeconds(store.getSnapshot().state)
+    const state = store.getSnapshot().state
+    const { customer: now, customersServed } = state
+    const seconds = waitSeconds(state)
     const waitChanged = seconds !== waited
     waited = seconds
     if (now?.type === shown?.type && now?.arrivedAt === shown?.arrivedAt) {
@@ -92,7 +131,12 @@ export const createCustomerController = ({
       return
     }
     const hadFocus = !acting && holdsFocus()
-    const paid = taken !== null && customersServed > taken.servedBefore ? taken.text() : null
+    // Prefer the matching checkpoint. Even without it, a higher served count distinguishes payment from expiry.
+    const before = taken?.before ?? taken?.initial
+    const paid =
+      taken !== null && before !== undefined && customersServed > before.customersServed
+        ? taken.text(receiptCash(before, state))
+        : null
     const wasHere = shown
     said.say(now === null ? (paid ?? left(wasHere?.type ?? '')) : arrived(now.type))
     shown = now
@@ -137,16 +181,11 @@ export const createCustomerController = ({
     refusal = null
     const before = store.getSnapshot().state
     const paid = reward(type, claimed.gameId, claimed.score)
-    taken = {
-      text: () =>
-        `${nameOf(type)} served with Sausage Catch (${paid.band}, score ${claimed.score}): ${bigServed(type, paid, cashFor)}`,
-      servedBefore: before.customersServed,
-    }
-    try {
-      dispatch({ type: 'claimCustomerGame', gameId: claimed.gameId, score: claimed.score })
-    } finally {
-      taken = null
-    }
+    take(
+      { type: 'claimCustomerGame', gameId: claimed.gameId, score: claimed.score },
+      (amount) =>
+        `${nameOf(type)} served with Sausage Catch (${paid.band}, score ${claimed.score}): ${bigServed(type, paid, amount, formatCash)}`,
+    )
     const after = store.getSnapshot().state
     // The customer went before the claim reached the core: the subscriber has already closed the host and said so.
     if (after.customer === null) {
@@ -162,8 +201,11 @@ export const createCustomerController = ({
   }
 
   return {
-    // A second mount replaces this controller, which must then stop listening to the store (Story 10.1).
-    dispose: stopListening,
+    // A second mount replaces this controller, which must then stop listening to the runtime (Story 10.1).
+    dispose: () => {
+      stopListening()
+      stopCheckpoint()
+    },
     // Called once the first screen has drawn: a customer already present is announced then, not drawn into the region.
     start: () => {
       if (shown === null) return
@@ -186,12 +228,10 @@ export const createCustomerController = ({
       onTake: () => {
         if (shown === null) return
         const type = shown.type
-        taken = { text: () => served(type, rewards, cashFor), servedBefore: store.getSnapshot().state.customersServed }
         acting = true
         try {
-          dispatch({ type: 'serveCustomer' })
+          take({ type: 'serveCustomer' }, (amount) => served(type, rewards, amount, formatCash))
         } finally {
-          taken = null
           acting = false
         }
         focusRegion('customerTaken')
@@ -280,18 +320,19 @@ function bigOfferOf(type: string, r: Rewards): string {
 function bigServed(
   type: CustomerType,
   paid: { multiplier: number | null; seconds: number },
-  cashFor: (seconds: number) => string,
+  amount: Big,
+  formatCash: (amount: Big) => string,
 ): string {
   return type === 'food-critic'
     ? `income x${shownNumber(paid.multiplier ?? 1)} for ${paid.seconds} seconds.`
-    : `${cashFor(paid.seconds)} Cash added, worth ${shownNumber(paid.seconds)} seconds of your income.`
+    : `${formatCash(amount)} Cash added, worth ${shownNumber(paid.seconds)} seconds of your income.`
 }
-function served(type: string, r: Rewards, cashFor: (seconds: number) => string): string {
+function served(type: string, r: Rewards, amount: Big, formatCash: (amount: Big) => string): string {
   switch (type) {
     case 'food-critic':
       return `${nameOf(type)} served: income x${r.criticMultiplier} for ${r.criticSeconds} seconds.`
     case 'bulk-order':
-      return `${nameOf(type)} served: ${cashFor(r.bulkSeconds)} Cash added, worth ${r.bulkSeconds} seconds of your income.`
+      return `${nameOf(type)} served: ${formatCash(amount)} Cash added, worth ${r.bulkSeconds} seconds of your income.`
     default:
       throw new Error(`no served wording for customer type "${type}"`)
   }

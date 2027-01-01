@@ -2165,6 +2165,7 @@ Recorded 2026-12-16, from the owner.
   summary: A Bulk order's announced Cash is the income per second after the serve times the seconds, not what the core paid from the income before the serve; they differ only if the serve itself unlocks an achievement that lifts income. An exact figure needs the core to report what it paid (for example a `customerServed` outbox event with the Cash).
   evidence: Blind, Edge Case and Verification Gap reviews; `cashFor` in `src/app/main.ts`; Spec Change Log 5.
   owner: owner decision
+  resolved: PR #162 (2027-01-01) measures both Bulk order grants in the shell with the settled transaction delta, without an outbox event. The 25th-serve and £1m claim cases in `src/app/customer-controller.test.ts` and the family-unlock case in `tests/e2e/play.spec.ts` pin the receipts.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-2-play-screen-share-bar-and-rival-events.md`
   summary: A game loaded with a location already won shows the Move on button but no message in the "Location status" live region (every live region starts empty). The button names the next location.
   evidence: Edge Case Hunter, Story 10.2 build review (finding 1).
@@ -2568,3 +2569,17 @@ Recorded 2026-12-16, from the owner.
   evidence: fix move-on-map-feedback Code Map; the clean-up boundary is cart sale, equipment purchase and Upgrades refusals (AC3, AC4), tested in `src/app/play-controller.test.ts` and `tests/e2e/play.spec.ts`.
   owner: owner decision
   note: belongs with the #144 part 2 message-lifetime question (how long any message stays). Recommended: settle it there, with the welcome-back and before-you-go reward notes, which carry across a move by design.
+
+## Deferred from: code review of spec-fix-customer-receipt.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-customer-receipt.md`
+  summary: There is no shell-level test that selects a non-default number format and asserts a Bulk order receipt.
+  evidence: Independent review finding 6. `formatCash` in `src/app/main.ts` passes the stored number format to `formatSpoken`, but the receipt tests use Named and would pass with a hard-coded Named setting.
+  owner: unassigned
+  note: Seed Scientific and a grant of at least £1 million, then assert the visible polite status uses the spoken Scientific form.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-customer-receipt.md`
+  summary: If both lifetime Cash and spendable Cash lose digits when the same small grant is credited, the shell cannot recover those digits from either delta.
+  evidence: Independent review finding 1 and the fix spec Change Log. At £1 trillion lifetime Cash the literal £187.2 regression is recoverable when the spendable balance retains the grant.
+  owner: owner decision
+  note: Recommend accepting the measured precision for this fix. Decide separately whether to expose an exact transaction amount when neither Cash field retains it.
