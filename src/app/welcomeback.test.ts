@@ -191,6 +191,31 @@ describe('an absence that earned Shares and no Cash (issue 152, OD6)', () => {
     })
   })
 
+  // The real core never settles Cash and no record for a qualifying absence, so the "earned no Cash" condition of the
+  // notice cannot be reached through it. A core that drops the record pins the condition on its own.
+  it('never notifies for a summary that earned Cash, even when the settle made no record', () => {
+    const recordless = {
+      ...awayCore,
+      settleOffline: (s: GameState, seconds: number) => {
+        const settled = awayCore.settleOffline(s, seconds)
+        return { ...settled, state: { ...settled.state, welcomeBack: null } }
+      },
+    }
+    const platform = createMemoryPlatform()
+    platform.clock.setWall(T0)
+    const runtime = createRuntime({ core: recordless, platform, seed: 1, state: withTray(), reportError: vi.fn() })
+    const offered: OfflineSummary[] = []
+    const notices: OfflineSummary[] = []
+    runtime.onWelcomeBack((summary) => offered.push(summary))
+    runtime.onAwayNotice((summary) => notices.push(summary))
+    runtime.start()
+    platform.clock.advance(2 * 3600 * SECOND)
+    platform.frames.tick(platform.clock.monotonicNow())
+    expect(state(runtime).welcomeBack).toBeNull()
+    expect(offered).toEqual([])
+    expect(notices).toEqual([])
+  })
+
   it('keeps an older record and its offer, and still tells about the Shares-only absence', () => {
     const older = core.settleOffline(earning(), 3600).state.welcomeBack
     expect(older).not.toBeNull()
