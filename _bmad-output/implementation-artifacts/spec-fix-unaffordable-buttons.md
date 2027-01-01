@@ -2,7 +2,7 @@
 title: 'Show which Buy buttons the player cannot afford yet'
 type: 'bugfix'
 created: '2027-01-01'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: 'a5149a88ecb26abb155411755251f04434a5ce55'
