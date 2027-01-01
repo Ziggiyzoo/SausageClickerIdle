@@ -236,6 +236,29 @@ describe('derive memo key covers every state field derive reads', () => {
     expect(derive(base, ctx).dividends[0]!.upgradeCost).toEqual(now.dividends[0]!.upgradeCost)
   })
 
+  // Issue #143: one figure for the prices that read the best income, and the line the Upgrades tab shows.
+  it('exposes the best income the prices read', () => {
+    const derive = createDerive(config)
+    const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })
+    const now = derive(base, ctx).incomeBeforeEvents
+    expect(derive(base, ctx).bestIncome).toEqual(now)
+    const below = deepFreeze({ ...base, highestIncome: mul(now, fromNumber(10)) })
+    expect(derive(below, ctx).bestIncome).toEqual(below.highestIncome)
+    const above = deepFreeze({ ...base, highestIncome: mul(now, fromNumber(0.1)) })
+    expect(derive(above, ctx).bestIncome).toEqual(now)
+    const event = {
+      id: 'e',
+      target: 'yours' as const,
+      multiplier: 0.5,
+      counterFactor: 0.1,
+      counter: ZERO,
+      startedAt: 0,
+      endsAt: 9,
+    }
+    expect(derive(deepFreeze({ ...below, activeEvent: event }), ctx).bestIncome).toEqual(below.highestIncome)
+    expect(derive(deepFreeze({ ...base, activeEvent: event }), ctx).bestIncome).toEqual(now)
+  })
+
   it('serves a fresh result when only the pending boost differs on an unchanged revision', () => {
     const derive = createDerive(config)
     const base = deepFreeze({ ...initialState(config, 1), owned: { 'bun-tray': 20 } })

@@ -1,6 +1,6 @@
 // Story 6.5: the harness buys Night Shift levels by payback, as `baseline` does.
 import { describe, expect, it, vi } from 'vitest'
-import { fromNumber, toNumber } from '../core/big/index.ts'
+import { div, fromNumber, mul, toNumber } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import type { GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
@@ -97,6 +97,18 @@ describe('the payback policy with a Night Shift pattern (AC 4)', () => {
     // The cycle is play plus away, so a longer session spreads the same credit over more seconds.
     const longSession = firstLevel({ ...PROFILES.baseline!, nightShift: { sessionHours: 12, awayHours: 12 } })
     expect(longSession).toBeGreaterThan(firstLevel(PROFILES.baseline))
+  })
+
+  // Issue #143: after a Move on the items are gone, so the price is the best income's, and the bot pays what `apply` charges.
+  it('prices a level on the best income after a move', () => {
+    const state = lateGame()
+    const now = core.derive(state, core.context()).incomeBeforeEvents
+    const moved = { ...state, highestIncome: mul(now, fromNumber(100)), revision: state.revision + 1 }
+    const { cost } = nightShiftPayback(core, PROFILES.baseline!, moved)!
+    const line = core.derive(moved, core.context()).nightShift
+    expect(toNumber(cost)).toBe(toNumber(line.cost))
+    const hours = config.balance.NIGHT_SHIFT_BASE_HOURS * 3600
+    expect(toNumber(div(cost, mul(moved.highestIncome, fromNumber(hours))))).toBeCloseTo(1, 9)
   })
 
   it('never prices a level at 0: with no income there is nothing to buy', () => {
