@@ -375,7 +375,6 @@ export const createOfflineOffersController = ({
       // The arrival announcement quoted an offer that is gone.
       said.clear()
       if (notice !== null) {
-        // The notice that waited behind the record takes the dialog and its focus when it mounts.
         said.say(noticeText(notice))
         redraw()
         return

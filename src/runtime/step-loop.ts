@@ -55,7 +55,7 @@ export const createStepLoop = ({
   let queued: GameEvent[] = []
   const welcomeListeners = new Set<(summary: OfflineSummary) => void>()
   let offers: OfflineSummary[] = []
-  // Issue 152: an absence that earned Shares and no Cash makes no record, so it has no offer; this is the separate queue.
+  // Issue 152: no record exists for these summaries, so they are not offers. Never saved.
   const noticeListeners = new Set<(summary: OfflineSummary) => void>()
   let notices: OfflineSummary[] = []
 
@@ -178,8 +178,6 @@ export const createStepLoop = ({
     }
   }
 
-  // A qualifying absence (the same short-return rule as the record) that credited Shares and no Cash: the settle makes
-  // no record for it, so the player would be told nothing (issue 152). Never saved; it reports a settlement already applied.
   const awayNotice = (summary: OfflineSummary): boolean =>
     core.clockGuard.offersWelcomeBack(summary.creditedSeconds) &&
     gt(summary.sharesEarned, ZERO) &&
@@ -219,7 +217,6 @@ export const createStepLoop = ({
     },
     // The live generator, for an action that draws (Story 9.5). It is replaced when a failed call rebuilds it, so it is read at each use.
     rng: () => rng,
-    // True when a listener waits for the credited state, so the settle publishes first.
     hasOffers: () => offers.length > 0 || notices.length > 0,
     guarded,
     stepBy,

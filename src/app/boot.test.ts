@@ -206,7 +206,6 @@ describe('a Shares-only absence across a reload (issue 152, AC 4)', () => {
     platform.lifecycle.pageHide()
     first.runtime.stop()
 
-    // The page opens again at once: the save holds the one settlement and its highWater, and the notice is not saved.
     const again: OfflineSummary[] = []
     const second = await bootShipped(platform, (runtime) => void runtime.onAwayNotice((s) => again.push(s)))
     expect(again).toEqual([])
