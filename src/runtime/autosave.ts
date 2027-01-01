@@ -1,4 +1,4 @@
-import type { Core, GameEvent } from '../core/index.ts'
+import type { Action, Core, GameEvent } from '../core/index.ts'
 import type { Platform, TimerHandle, Unsubscribe } from '../core/ports/index.ts'
 import type { Runtime } from './runtime.ts'
 import { SAVE_KEYS } from './save-store.ts'
@@ -8,9 +8,12 @@ import type { SaveStore, WriteOutcome } from './save-store.ts'
 export const AUTOSAVE_INTERVAL_MS = 30_000
 
 // Why a save is written. `moveOn` and `import` are the forced rotations of architecture 9.2. A migration is not one: it runs
-// on load before any runtime exists, so `store.load()` writes its backup (Story 7.3).
-export type SaveReason = 'timer' | 'hidden' | 'pagehide' | 'moveOn' | 'afterMoveOn' | 'import'
+// on load before any runtime exists, so `store.load()` writes its backup (Story 7.3). `claim` uses the ordinary rotation rules.
+export type SaveReason = 'timer' | 'hidden' | 'pagehide' | 'moveOn' | 'afterMoveOn' | 'claim' | 'import'
 const FORCED: readonly SaveReason[] = ['moveOn', 'import']
+
+// A critic's free serve also checkpoints the persisted customersServed count, even though the boost is transient.
+const CLAIMS: readonly Action['type'][] = ['claimOfflineGame', 'serveCustomer', 'claimCustomerGame']
 
 // A save that was attempted and not stored: storage refused a key. Distinguished from other errors so the shell can say
 // the game is not being saved.
@@ -41,7 +44,7 @@ export type Autosave = {
 
 export type AutosaveDeps = {
   readonly runtime: Pick<Runtime, 'getSaveInput' | 'isRunning' | 'onCheckpoint' | 'onEvents'>
-  // `apply` tells a Move on that will act (a different state) from one the core refuses (the same object).
+  // Dry-run Move on and reward claims without the live RNG. A refusal returns the same state object.
   readonly core: Pick<Core, 'apply'>
   readonly store: SaveStore
   readonly platform: Pick<Platform, 'clock' | 'timers' | 'lifecycle' | 'saveClaim'>
@@ -160,6 +163,15 @@ export const createAutosave = ({
           else if (checkpoint.action.type === 'moveOn') {
             const { state } = runtime.getSaveInput()
             if (core.apply(state, checkpoint.action) !== state) trigger('moveOn')
+          } else if (CLAIMS.includes(checkpoint.action.type)) {
+            // Wait one microtask so the save reads the state after the synchronous dispatch applies the claim.
+            const { state } = runtime.getSaveInput()
+            if (core.apply(state, checkpoint.action) !== state) {
+              void Promise.resolve().then(() => {
+                if (off.length === 0) return
+                trigger('claim')
+              })
+            }
           }
         }),
         // The `beforeMoveOn` event arrives after the move, so it saves the new location at once; the state Move on left is

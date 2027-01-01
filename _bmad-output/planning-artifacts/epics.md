@@ -76,7 +76,7 @@ The GDD has no numbered FRs, so these IDs are assigned here. Source section in b
 - FR28: A clock-backwards guard credits zero offline time and never lowers `highWater`. [Architecture 8.3] (G1)
 
 **Saves, settings, formats**
-- FR29: Autosave every 30 s, on hidden, on `pagehide`, and before Move on and import. [Platform-Specific Details; Architecture 9.2] (G1)
+- FR29: Autosave every 30 s, on hidden, on `pagehide`, before Move on and import, and immediately after a successful welcome-back, before-you-go or customer reward claim (free serve or mini-game). [Platform-Specific Details; Architecture 9.2] (G1)
 - FR30: A versioned save schema with a migration chain and fixtures per released version. [Architecture 9.3] (G1)
 - FR31: Export and import as `SC1:` text and as a file; import validates untrusted input and previews before replacing. [Architecture 9.4] (G1)
 - FR32: Three rolling backups spaced by `BACKUP_MIN_INTERVAL`; load falls back through them and never overwrites corrupt keys silently. [Architecture 9.2] (G1)
