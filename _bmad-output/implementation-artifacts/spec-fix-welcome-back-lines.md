@@ -113,6 +113,31 @@ Independent findings F2 and F4 refine the implementation. The credited-seconds r
 
 Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
 
+Independent `bmad-code-review` at `354e56a`: Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor ran independently. Acceptance Auditor verdict **PASS WITH FINDINGS**. AC1–AC7 and OD10 were satisfied. Verification Gap killed eight of ten mutants, identified one equivalent mutant and found the surviving F1 mutant.
+
+| Finding | Disposition |
+|---|---|
+| F1. Replacement offer announcement lacked optional-line coverage | Patched. The controller test pins the event and spend lines in the replacement status and the refresh across the Shares threshold. The omitted-lines mutation failed. |
+| F2. Neutral event could report an effect after fractional credit rounding | Patched. Report the effect from the credited segment and multiplier delta, independent of rounding in credited Cash. The fractional-end case failed before the fix and with the neutral-event guard removed. |
+| F3. The spoken trailing phrase refers to figures the arrival did not introduce | Owner to confirm in the PR comment. Recommend keeping OD10's structure, with that phrase attached to the share clause. |
+| F4. A magnitude of one was pluralised | Patched. The displayed magnitude controls “point” or “points”. The positive and negative one-point cases failed with the old wording. |
+| F5. Missing event name fallback lacked coverage | Patched. The event ID fallback now has a test that fails when the fallback is empty. |
+| F6. Share-loss closure overstated the tested rates and boosts | Patched. Scope the closure to the fixture grid and its multipliers. Add a second grid with spent boosted credit. With boosted Cash suppressed, that grid failed. |
+| F7. Departure event summary lacked field semantics | Patched. Document the event-on share units and event-free Cash comparison in `OfflineSummary`. |
+| F8. Departure gap comment restated the implementation | Patched. Explain why the printed gap takes precedence. |
+| F9. Notice comment lost the owner decision reference | Patched. Restore the PR #164 and date reference. |
+| F10. Architecture lost the reason for naming the Shares tab | Patched. Document that the Shares tab contains Franchise upgrades. |
+| F11. Review, red run and existing-test changes were incomplete in the spec | Patched. Record both review entries, the T2 red evidence and test setup changes with reasons. |
+| F12. Zero offline rate can still produce an unreported share loss | Deferred to owner decision. The schema permits a zero rate. |
+| F13. PR body deferred CI reporting | Patched in CLOSE. The PR records the FINISH and status-commit checks. |
+| F14. Browser event case omits the Cash and sub-hundredth branches | Dismissed. The setup verifies an active event before departure and the check passed in six independent runs. Unit cases cover those two branches directly. |
+| F15. Positive Cash copy was untested | Patched. Assert `+12.35%` in the list and status. The copy sign mutation failed, as did the positive core comparison with its sign forced negative. |
+| F16. A non-finite Cash comparison could corrupt the displayed effect | Resolved by F2. The percentage avoids large Cash products and suppresses non-finite results. |
+| F17. Balance crossings can repeat the full current arrival | Deferred to owner decision. The current speech refresh stays available while the arrival owns the status. |
+| F18. A tiny newer credit leaves an older eligible notice visible | Deferred to owner decision. The current intake filter keeps the older notice. |
+
+FINISH CI had one integration failure in the portrait-phone held-Enter test. The deterministic test clock preserves the repeat, cap, visual status and speech checks. Both browser projects failed the visual assertion when the refusal copy was mutated.
+
 ## Verification
 
 - `scripts/toolchain-check.sh` and `flock /tmp/sausage-heavy.lock make lint unit`. OD1 uses the existing golden comparison against `tests/fixtures/reports/phase1.json`. Stop if it moves.

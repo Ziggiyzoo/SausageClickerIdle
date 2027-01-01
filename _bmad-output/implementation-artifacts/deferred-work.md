@@ -2635,3 +2635,23 @@ Recorded 2026-12-16, from the owner.
   evidence: Independent review finding 7. The core's `noNext` depends only on `location + 1 >= length`, so a won stall with an empty-named successor can move on. The UI now follows the core (`moveOnDestination` in `src/ui/play.ts`, tested in `src/ui/play.test.ts`), but the button would read "Move on to " and the Map row and win note would carry an empty name. The shipped config has no such location.
   owner: unassigned
   note: Recommended: add `minLength(1)` to the location name in `src/core/config/schema.ts` with a config test that rejects an empty name.
+
+## Deferred from: code review of spec-fix-welcome-back-lines.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-welcome-back-lines.md`
+  summary: A zero effective offline rate can leave a qualifying share loss with no Cash record or Shares-only notice.
+  evidence: Independent review F12. In `src/core/config/schema.ts` the rate is a probability that accepts zero. Decision 2 in the spec describes how a growing rival can lower share when no Cash is paid.
+  owner: owner decision
+  note: Keep the configurable zero rate. The shipped base rate is 0.5. Decide whether a custom zero-rate game should have a share-loss-only return.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-welcome-back-lines.md`
+  summary: A spendable Shares threshold crossing repeats the whole arrival in the polite status when it still contains the arrival.
+  evidence: Independent review F17. `refreshSpendLine` calls `sayArrival` when the displayed balance crosses the threshold and the same arrival owns the status.
+  owner: owner decision
+  note: Keep the full refresh so the status matches the visible lines. While the non-modal notice is open, spending can make the player cross the threshold again.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-welcome-back-lines.md`
+  summary: A newer Shares-only credit that formats to zero keeps a previously eligible notice visible or waiting.
+  evidence: Independent review F18. The intake check in `showNotice` returns before replacing the notice. The controller test pins this and spec Decision 3 records the choice.
+  owner: owner decision
+  note: Keep the older eligible notice. Settlement has already credited the tiny amount. Decide whether the newer absence should clear the earlier notice.
