@@ -43,7 +43,7 @@ export type Action =
   | { readonly type: 'endCustomerGame' }
 
 // Why an action changed nothing. Only actions that can fail in play report one. `locked` is a buy of an item outside
-// the current region's `itemIds`. `notUnlocked` is a buy amount above 1 before bulk-buy is unlocked. `notWon` and
+// the reached regions' `itemIds`. `notUnlocked` is a buy amount above 1 before bulk-buy is unlocked. `notWon` and
 // `noNext` are Move on's: the location is not won yet, or it is the region's last (D17). A dividend upgrade is
 // `unknown` for a place outside the config or a payload that is not two integers, `notConquered` for a place that pays
 // no dividend (not conquered, or the one being played), `maxed` at DIVIDEND_CAP, and `insufficient` while the price is 0
@@ -121,9 +121,12 @@ export const createApply = (
   const { MINIGAME_COOLDOWN, MINIGAME_REWARD_CAP } = config.balance
   const known = new Set([...config.items.map((item) => item.id), GRILL_MASTER_ID])
 
-  // Grill Master first, then the items of the region the player is in: the one list `buy` accepts
-  // and the harness bot chooses from.
-  const shops = config.regions.map((region) => Object.freeze([GRILL_MASTER_ID, ...region.itemIds]))
+  // Grill Master first, then items from every reached region in config order.
+  const reachedItems: string[] = [GRILL_MASTER_ID]
+  const shops = config.regions.map(({ itemIds }) => {
+    reachedItems.push(...itemIds)
+    return Object.freeze([...reachedItems])
+  })
   const buyable = (state: GameState): readonly string[] => {
     const shop = shops[state.region]
     // A region outside the config is a corrupt state, not an empty shop (ASVS 2.2.1).
