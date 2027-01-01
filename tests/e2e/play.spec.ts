@@ -278,9 +278,13 @@ test.describe('a won location (AC 3)', () => {
 
     // The page hides for the existing checkpoint save, then the same won game loads again with nothing said live.
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('sc:save:current') ?? ''), POLL)
-      .toContain('heldSince')
+    const savedWin = async () => {
+      const text = await page.evaluate(() => localStorage.getItem('sc:save:current') ?? '')
+      return text === ''
+        ? undefined
+        : (JSON.parse(text) as { payload: { win: { peakShare: number } | null } }).payload.win
+    }
+    await expect.poll(async () => typeof (await savedWin())?.peakShare, POLL).toBe('number')
     await page.reload()
     await expect(page.getByRole('button', { name: 'Click Grill Master' })).toBeVisible(POLL)
     await page.getByRole('tab', { name: 'Map', exact: true }).click()
@@ -288,7 +292,9 @@ test.describe('a won location (AC 3)', () => {
     await expect(mapRows).toHaveText(rows('Current, won: ready to move on', 'Next: ready to move on'))
     await expect(live(status)).toHaveText('')
 
-    // A counted sale, then a purchase (which replaces the sale's live text): both belong to the cart being left.
+    // A counted sale's +£ feedback, then an equipment purchase and its announcement: both belong to the cart being left. An
+    // announced sale, an ignored click and an Upgrades refusal are cleared too, but only the unit tests in
+    // src/app/play-controller.test.ts check those (a counted sale has no live text of its own).
     await page.getByRole('button', { name: 'Click Grill Master' }).click()
     await expect(page.locator('[data-click-feedback]')).toHaveText(/^\+£/)
     await page.getByLabel('Amount').fill('1e9')
