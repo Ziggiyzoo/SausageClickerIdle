@@ -137,6 +137,21 @@ test.describe('Grill Master and buying (AC 2)', () => {
     await expect(page.locator('.items')).toContainText(/Bun Tray\s*Level 1, costs £/)
     expect((await probe(page)).cash).toBeLessThan(before.cash)
   })
+
+  test('an unaffordable equipment button takes keyboard focus and Enter gives the refusal', async ({ page }) => {
+    await open(page)
+    const condiment = page.getByRole('button', { name: /^Buy Condiment Station/ })
+    await expect(condiment).toHaveClass(/\bbuy-short\b/)
+    await expect(condiment).toHaveAccessibleDescription('Not enough Cash yet')
+    await page.getByRole('button', { name: /^Buy Bun Tray/ }).focus()
+    await page.keyboard.press('Tab')
+    await expect(condiment).toBeFocused()
+    await expect(condiment).toHaveCSS('outline-style', 'solid')
+    const before = await probe(page)
+    await page.keyboard.press('Enter')
+    await expect(page.locator('[data-region="play-messages"]')).toHaveText('Not enough Cash to buy Condiment Station.')
+    expect((await probe(page)).cash).toBe(before.cash)
+  })
 })
 
 test.describe('the share bar and motion (AC 1, 2)', () => {

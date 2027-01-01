@@ -53,7 +53,13 @@ test.describe('axe on the whole page (WCAG 4.1.2)', () => {
       if (name === 'Upgrades tab') await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
       const scope =
         name === 'Upgrades tab' ? page.getByRole('tabpanel', { name: 'Upgrades' }) : page.locator('.play-screen')
-      await expect(scope.locator('button.buy-short').first()).toBeVisible()
+      const styled = scope.locator('button.buy-short')
+      if (name === 'Upgrades tab') {
+        await expect(styled.and(scope.getByRole('button', { name: /^Upgrade .* dividend to/ })).first()).toBeVisible()
+        await expect(styled.and(scope.getByRole('button', { name: /^Buy Night Shift/ }))).toBeVisible()
+      } else {
+        await expect(styled.first()).toBeVisible()
+      }
       expect(await axeViolations(page)).toEqual([])
     })
   }

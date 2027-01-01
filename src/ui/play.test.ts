@@ -239,6 +239,19 @@ describe('buying (AC 2)', () => {
     expect(button(root, new RegExp(`^Buy ${bunName}`)).attr('class')).toBe('buy-short')
   })
 
+  it('styles the Max fallback as short until Cash covers exactly one level', async () => {
+    const state = core.initialState(1)
+    const first = core.derive(state, core.context()).itemCosts[bun]!
+    const { root, move } = mount({ cash: ZERO }, {}, { amount: 'max' })
+    const buy = button(root, new RegExp(`^Buy ${bunName} 1 for £`))
+    expect(buy.attr('class')).toBe('buy-short')
+    expect(withAttr(root, 'id', `short-${bun}`)[0]?.textContent).toBe('Not enough Cash yet')
+
+    await move({ cash: first })
+    expect(buy.attr('class')).toBeUndefined()
+    expect(withAttr(root, 'id', `short-${bun}`)).toHaveLength(0)
+  })
+
   it('says in words that the Cash falls short of the chosen amount, though it covers one level', () => {
     const state = core.initialState(1)
     const first = core.derive(state, core.context()).itemCosts[bun]!
