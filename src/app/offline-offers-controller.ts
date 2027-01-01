@@ -1,9 +1,9 @@
 import { ZERO, gt, mul, fromNumber } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
-import type { Action, GameState, OfflineRoute } from '../core/index.ts'
+import type { Action, GameState, OfflineRoute, OfflineSummary } from '../core/index.ts'
 import type { RegistryEntry } from '../minigames/registry.ts'
 import type { Store } from '../runtime/store.ts'
-import type { OfflineOffer, OfflineOffersProps } from '../ui/OfflineOffers.tsx'
+import type { OfflineOffer, OfflineOffersProps, WelcomeBackNoticeProps } from '../ui/OfflineOffers.tsx'
 import type { WelcomeBackDialogProps } from '../ui/WelcomeBack.tsx'
 import { createChannel } from './channel.ts'
 import type { MiniGameController } from './minigame-controller.ts'
@@ -35,6 +35,9 @@ export type OfflineOffersControllerDeps = {
 }
 
 const NOT_PAID = 'Nothing was paid.'
+// The tabs are Map, Upgrades, Shares, Achievements and Settings: Franchise upgrades are bought in the Shares tab.
+const SPEND = 'Spend your Shares on Franchise upgrades in the Shares tab.'
+const NO_X2 = 'You earned no Cash, so there is no x2 to claim.'
 const CHANGED = `Your offer changed while the game was open. Sausage Catch closed and ${NOT_PAID.toLowerCase()}`
 
 // Two decimals at most, without a trailing zero: 10.56, not 10.559999999999999.
@@ -81,6 +84,10 @@ export const createOfflineOffersController = ({
     return `${CHANGED} ${fresh}`.trim()
   }
   let held = sessionOf(store.getSnapshot().state)
+  // A Shares-only absence (issue 152): no record exists for it, so it is kept here and never saved. A reload cannot bring it
+  // back, and the core credited the absence once before it got here. `started` keeps a boot-time notice quiet until the first draw.
+  let notice: OfflineSummary | null = null
+  let started = false
 
   const boostLine = (fraction: number): string => {
     const strength = balance.MINIGAME_REWARD_CAP * fraction
@@ -363,6 +370,12 @@ export const createOfflineOffersController = ({
     if (after.welcomeBack === null) {
       // The arrival announcement quoted an offer that is gone.
       said.clear()
+      if (notice !== null) {
+        // The notice that waited behind the record takes the dialog and its focus when it mounts.
+        said.say(noticeText(notice))
+        redraw()
+        return
+      }
       redraw()
       focusPlay()
       return
@@ -373,6 +386,21 @@ export const createOfflineOffersController = ({
     )
     redraw()
   }
+
+  const noticeText = (summary: OfflineSummary): string =>
+    `Welcome back. You were away ${duration(summary.awaySeconds)} and earned ${formatCash(summary.sharesEarned)} Shares, but no Cash, so there is no x2 to claim. ${SPEND}`
+
+  const closeNotice = () => {
+    notice = null
+    said.clear()
+    redraw()
+    focusPlay()
+  }
+
+  const noticeProps = (state: GameState): WelcomeBackNoticeProps | null =>
+    notice === null || state.welcomeBack !== null
+      ? null
+      : { lines: [...summaryLines(notice), SPEND, NO_X2], onClose: closeNotice }
 
   const dialog = (state: GameState): WelcomeBackDialogProps | null =>
     state.welcomeBack === null
@@ -390,9 +418,23 @@ export const createOfflineOffersController = ({
     dispose: stopListening,
     // Called once the first screen has drawn: an offer already pending is announced then, not drawn into the region.
     start: () => {
+      started = true
       const first = store.getSnapshot().state
+      if (first.welcomeBack === null && notice !== null) {
+        said.say(noticeText(notice))
+        redraw()
+        return
+      }
       if (first.welcomeBack === null || first.welcomeBack.claimed) return
       said.say(welcome(first)?.text ?? '')
+      redraw()
+    },
+    // The runtime's word that an absence earned Shares and no Cash. A newer notice replaces one not yet dismissed (its Shares are
+    // already credited); an older record keeps the dialog and is announced instead, the notice following its Close.
+    showNotice: (summary: OfflineSummary) => {
+      notice = summary
+      if (!started || store.getSnapshot().state.welcomeBack !== null) return
+      said.say(noticeText(summary))
       redraw()
     },
     props: (): OfflineOffersProps => {
@@ -404,6 +446,7 @@ export const createOfflineOffersController = ({
         welcomeBack: welcome(state),
         beforeYouGo: boost(state),
         dialog: dialog(state),
+        notice: noticeProps(state),
       }
     },
   }
