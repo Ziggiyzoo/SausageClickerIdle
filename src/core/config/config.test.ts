@@ -102,6 +102,40 @@ describe('createCore validation', () => {
     expect(failure(c).path).toBe('regions.0.itemIds.4')
   })
 
+  it('requires a dimension unlock region', () => {
+    const input: Record<string, unknown> = { ...tinyConfig() }
+    delete input.dimensionUnlockRegion
+    expect(failure(input).path).toBe('dimensionUnlockRegion')
+  })
+
+  it('accepts a dimension unlock region from 1 through the number of regions', () => {
+    const base = tinyConfig()
+    expect(createCore(base).config.dimensionUnlockRegion).toBe(1)
+    const regions = [...base.regions, { ...base.regions[0]!, id: 'high-street', itemIds: [] }]
+    for (const dimensionUnlockRegion of [1, 2]) {
+      const { config } = createCore({ ...base, regions, dimensionUnlockRegion })
+      expect(config.dimensionUnlockRegion).toBe(dimensionUnlockRegion)
+    }
+    expect(failure({ ...base, regions, dimensionUnlockRegion: 3 }).path).toBe('dimensionUnlockRegion')
+    expect(failure({ ...base, dimensionUnlockRegion: 2 }).path).toBe('dimensionUnlockRegion')
+  })
+
+  it('refuses a dimension unlock region that is zero, negative, fractional, non-finite or the wrong type', () => {
+    const base = tinyConfig()
+    expect(createCore({ ...base, dimensionUnlockRegion: 1 }).config.dimensionUnlockRegion).toBe(1)
+    for (const dimensionUnlockRegion of [0, -1, 1.5, NaN, Infinity, '1', null]) {
+      expect(failure({ ...base, dimensionUnlockRegion }).path).toBe('dimensionUnlockRegion')
+    }
+  })
+
+  it('requires a non-blank tier label on each region', () => {
+    const base = tinyConfig()
+    const region: Record<string, unknown> = { ...base.regions[0] }
+    delete region.tierLabel
+    expect(failure({ ...base, regions: [region] }).path).toBe('regions.0.tierLabel')
+    expect(failure({ ...base, regions: [{ ...region, tierLabel: '   ' }] }).path).toBe('regions.0.tierLabel')
+  })
+
   it('reports a probability outside [0, 1]', () => {
     const c = tinyConfig()
     c.balance.SC_BURNT_SHARE = 1.5

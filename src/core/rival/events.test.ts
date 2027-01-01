@@ -122,6 +122,22 @@ describe('scheduling', () => {
     }
   })
 
+  it('runs the same three configured rival events in each region', () => {
+    const base = tinyConfig()
+    const first = base.regions[0]!
+    const regions = [
+      first,
+      { ...first, id: 'high-street', name: 'High Street', tierLabel: 'Stand', itemIds: [] },
+      { ...first, id: 'seaside-promenade', name: 'Seaside Promenade', tierLabel: 'Van', itemIds: [] },
+    ]
+    const core = createCore({ ...base, regions, dimensionUnlockRegion: 3 })
+    const runIn = (region: number) => eventsOf(advance(core, deepFreeze({ ...open(core), region }), 20_000))
+    const firstRegionEvents = runIn(0)
+    expect(new Set(firstRegionEvents.map(({ id }) => id))).toEqual(new Set([fish.id, peas.id, rain.id]))
+    expect(runIn(1)).toEqual(firstRegionEvents)
+    expect(runIn(2)).toEqual(firstRegionEvents)
+  })
+
   it('runs one event at a time: each start comes after the previous event has ended', () => {
     const core = coreWith([fish, peas, rain])
     const s = advance(core, open(core), 100_000)
