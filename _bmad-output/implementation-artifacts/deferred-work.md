@@ -2487,10 +2487,7 @@ Recorded 2026-12-16, from the owner.
   evidence: fix dividend-price (issue #133); GDD Ascend section ("Ascend resets ... dividend levels"). Ascend is not built in Phase 1, so nothing can reach it yet. If Night Shift takes the same fix (entry above), its levels reset at an Ascend too and need the same peak.
   owner: story 12.3
   re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from P2-E2 to Story 12.3, which prices dividend upgrades on the dimension's own peak income.
-- source_spec: `_bmad-output/implementation-artifacts/spec-fix-night-shift-best-income.md`
-  summary: Night Shift is now priced on `Derived.bestIncome`, which reads the lifetime `state.highestIncome` (D59). Night Shift levels reset at an Ascend (`dimensionScope`), so without a per-dimension peak the first levels of dimension 2 would be priced on dimension 1's best income, as the dividend entry above says of the dividends. Story 12.3 must take `bestIncome` from `highestIncomeThisDimension` for both, so the Best income line and the two prices stay one number.
-  evidence: fix night-shift-best-income (issue #143); `derive.ts` computes `bestIncome` once and both prices read it, so the change is one place. GDD Ascend section ("Ascend resets ... Night Shift levels").
-  owner: story 12.3
+  note: Night Shift took the same fix (D59, fix night-shift-best-income); its levels need the same peak. See the entry "Deferred from: fix night-shift-best-income (2027-01-01)" below.
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
   summary: The Upgrades tab prices a dividend upgrade in "N seconds of your best income", but no screen shows the best income. The HUD shows the income now, after events and boosts, so just after a move the player cannot check the seconds figure against anything; the Cash price is shown and is what the purchase asks.
   evidence: fix dividend-price build review (Blind Hunter, finding 6). `highestIncome` is read by the achievement families, and `AchievementsTab.tsx` shows no counter value.
@@ -2582,3 +2579,23 @@ Recorded 2026-12-16, from the owner.
   evidence: Independent review finding 1 and the fix spec Change Log. At £1 trillion lifetime Cash the literal £187.2 regression is recoverable when the spendable balance retains the grant.
   owner: owner decision
   note: Recommend accepting the measured precision for this fix. Decide separately whether to expose an exact transaction amount when neither Cash field retains it.
+
+## Deferred from: fix night-shift-best-income (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-night-shift-best-income.md`
+  summary: Night Shift is now priced on `Derived.bestIncome`, which reads the lifetime `state.highestIncome` (D59). Night Shift levels reset at an Ascend (`dimensionScope`), so without a per-dimension peak the first levels of dimension 2 would be priced on dimension 1's best income, as the dividend entry above says of the dividends. Story 12.3 must take `bestIncome` from `highestIncomeThisDimension` for both, so the Best income line and the two prices stay one number.
+  evidence: fix night-shift-best-income (issue #143); `derive.ts` computes `bestIncome` once and both prices read it, so the change is one place. GDD Ascend section ("Ascend resets ... Night Shift levels").
+  owner: story 12.3
+
+## Deferred from: code review of spec-fix-night-shift-best-income.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-night-shift-best-income.md`
+  summary: The "Best income: £X/s" figure sits in the Dividends section, but the Night Shift section says "N hours of your best income" without the figure. A screen-reader user moving by heading reaches the basis without the value, and the line's label does not say it drives Night Shift.
+  evidence: Independent review finding 14 (Blind Hunter). `src/ui/UpgradesTab.tsx` `Dividends` (the line) and `NightShift` (the wording).
+  owner: owner decision
+  note: recommended: keep the line in Dividends and add nothing now. PR #166 (unaffordable Buy buttons) also edits the Night Shift row, and the wording is already owner-to-confirm (OD9). Alternatives: add "(£X/s)" to the Night Shift cost text, or name both upgrades in the line's label.
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-night-shift-best-income.md`
+  summary: Some `src/ui/tab-panels.test.ts` tests depend on the order of the file. A panel opened by a click mounts outside `act`; its `useGame` subscriptions are not live when a later `move()` publishes (waiting 300 ms, or drawing again inside `act`, fixes it, which points at Preact's post-paint effect timer), and the update shows only when a timer left pending by an earlier test fires. Run alone, "names a hidden achievement once it is unlocked, and only that one" fails (it expects "Wrong Sauce: unlocked"). The new Best income test hit it on the Windows CI job and needed an explicit `redraw({})`.
+  evidence: CI run 53095707714 (`test-windows`), and `npx vitest run src/ui/tab-panels.test.ts -t "<name>"` at the review head, which reproduces it. The build also saw one unreproduced failure in `vitest run src/ui`.
+  owner: unassigned
+  note: recommended for TEA test review: make `open` (or `move`) draw again inside `act` so every tab test starts with its subscriptions live, then run each test in the file alone.

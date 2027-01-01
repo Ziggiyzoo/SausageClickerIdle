@@ -254,7 +254,6 @@ export type NightShiftLine = {
   readonly level: number
   readonly maxLevel: number
   readonly maxed: boolean
-  // NIGHT_SHIFT_BASE_HOURS of `Derived.bestIncome` x GROWTH^level (issue #143).
   readonly cost: Big
 }
 
