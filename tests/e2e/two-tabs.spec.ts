@@ -7,6 +7,7 @@ import { axeViolations } from './support/axe.ts'
 // page wrote its older game over the newer one whenever it saved. The e2e build exposes the read-only probe.
 type Probe = { clicks: number; cash: number }
 const POLL = { timeout: 15_000 }
+const GAME_RUN_MS = 40_000
 const SAVE_KEYS = ['sc:save:current', 'sc:save:backup:1', 'sc:save:backup:2', 'sc:save:backup:3']
 const TAKEN_OVER = /opened in another tab or window/
 
@@ -139,8 +140,8 @@ const claimWelcomeBack = async (page: Page) => {
   const welcome = page.getByRole('dialog', { name: 'Welcome back' })
   await welcome.getByRole('button', { name: 'Play Sausage Catch to claim the welcome-back bonus' }).click()
   const game = page.getByRole('region', { name: 'Mini-game', exact: true })
-  // Advance through the game before claiming, then leave the context clock paused through takeover and reload.
-  await page.clock.runFor(40_000)
+  // The first 30 s timer save precedes the claim click. Keep the clock paused through takeover and reload.
+  await page.clock.runFor(GAME_RUN_MS)
   await expect(game.getByRole('group', { name: 'Result' })).toContainText(/Your score: \d+/)
   const before = (await probe(page))!.cash
   await game.getByRole('button', { name: 'Claim reward' }).click()
@@ -159,10 +160,13 @@ test('a claim is saved at once: a page opened straight after it keeps the bonus,
 
   const b = await context.newPage()
   await open(b)
+  const welcome = b.getByRole('dialog', { name: 'Welcome back' })
   expect((await probe(b))!.cash).toBe(cash)
+  await expect(welcome).toHaveCount(0)
   await b.reload()
   await expect(grillMaster(b)).toBeVisible()
   expect((await probe(b))!.cash).toBe(cash)
+  await expect(welcome).toHaveCount(0)
 
   const newer = await saves(b)
   await expect(grillMaster(a)).toBeVisible()
@@ -176,6 +180,8 @@ test('a claim is saved at once: a page opened straight after it keeps the bonus,
 test('hiding first after a claim still saves it', async ({ context }) => {
   const a = await context.newPage()
   const cash = await claimWelcomeBack(a)
+  // The immediate claim save would otherwise let this pass without a hidden write.
+  await a.evaluate(() => localStorage.removeItem('sc:save:current'))
   await setVisibility(a, 'hidden')
 
   const b = await context.newPage()
