@@ -8,6 +8,7 @@ import { shownNumber } from './play.ts'
 export const dividendSeconds = (balance: BalanceConfig, level: number): number =>
   balance.DIVIDEND_UPGRADE_SECONDS * balance.DIVIDEND_UPGRADE_GROWTH ** level
 
+// Hours of the best income (issue #143), as the dividends' seconds are.
 export const nightShiftHours = (balance: BalanceConfig, level: number): number =>
   balance.NIGHT_SHIFT_BASE_HOURS * balance.NIGHT_SHIFT_GROWTH ** level
 
