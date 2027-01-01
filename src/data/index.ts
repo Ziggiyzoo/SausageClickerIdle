@@ -19,6 +19,7 @@ export const config = {
   milestoneTiers,
   items,
   regions,
+  dimensionUnlockRegion: 3,
   events,
   franchise,
   minigames,

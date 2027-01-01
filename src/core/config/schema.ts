@@ -153,6 +153,7 @@ const LocationSchema = v.strictObject({
 const RegionSchema = v.strictObject({
   id,
   name: v.string(),
+  tierLabel: v.pipe(v.string(), v.trim(), v.minLength(1)),
   itemIds: v.array(id),
   locations: v.pipe(v.array(LocationSchema), v.minLength(1)),
 })
@@ -348,6 +349,7 @@ export const ConfigSchema = v.pipe(
     milestoneTiers: v.pipe(v.array(TierSchema), v.minLength(1)),
     items: v.pipe(v.array(ItemSchema), v.minLength(1)),
     regions: v.pipe(v.array(RegionSchema), v.minLength(1)),
+    dimensionUnlockRegion: count,
     events: v.pipe(v.array(EventSchema), v.minLength(1)),
     franchise: v.pipe(v.array(FranchiseSchema), v.length(FRANCHISE_ID_LIST.length)),
     minigames: v.pipe(v.array(MinigameSchema), v.minLength(1)),
@@ -357,6 +359,13 @@ export const ConfigSchema = v.pipe(
   v.rawCheck(({ dataset, addIssue }) => {
     if (!dataset.typed) return
     const { milestoneTiers, items, regions, events, franchise, minigames, achievements, families } = dataset.value
+    const { dimensionUnlockRegion } = dataset.value
+    if (dimensionUnlockRegion > regions.length) {
+      addIssue({
+        message: 'must be at most the number of regions',
+        path: pathOf([{ key: 'dimensionUnlockRegion', value: dimensionUnlockRegion }]),
+      })
+    }
     milestoneTiers.forEach((tier, i) => {
       const prev = milestoneTiers[i - 1]
       if (prev !== undefined && (tier.every <= prev.every || tier.every % prev.every !== 0)) {
