@@ -2553,10 +2553,10 @@ Recorded 2026-12-16, from the owner.
   owner: unassigned
   note: Define which asset response headers should be tested at deploy time. The custom domain's Cache-Control on the content-hashed entry script differs by design, so any future check should account for the zone's asset TTL.
 
-## Deferred from: fix claim-checkpoint FINISH (2026-12-31)
+## Deferred from: code review of spec-fix-claim-checkpoint.md (2027-01-01)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-claim-checkpoint.md`
   summary: The portrait-phone keyboard case for closing the unfinished before-you-go game can read the welcome-back announcement in the status region where it expects the close message.
-  evidence: The standalone `npm run test:e2e` for PR #161 failed at `tests/e2e/welcome-back.spec.ts:224` in portrait-phone. The same project passed the case during the required `make integration` run. The CI of PR #137 entry also records a failure of this case on `main`. The test ends the mini-game without claiming a reward.
+  evidence: At FINISH, the standalone browser run for PR #161 failed the portrait-phone test "opens the before-you-go game with Enter, closes it unfinished with Enter, and focus returns to the dialog" in `tests/e2e/welcome-back.spec.ts`. The same case passed in integration. The location quoted for the failure on `main` in the CI of PR #137 entry is the declaration of this same test. The PR #161 failure was at its status assertion. The test closes the game without claiming a reward.
   owner: unassigned
-  note: TEA test review. Check whether the offer controller's startup announcement, scheduled after the initial render in `src/app/main.ts`, can overwrite a close message when the game is opened and closed quickly.
+  note: TEA test review. It is unverified whether the offer controller's startup announcement, scheduled after the initial render in `src/app/main.ts`, can overwrite the close message.
