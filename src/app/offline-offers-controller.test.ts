@@ -15,9 +15,9 @@ import { format } from '../ui/format/index.ts'
 import { createOfflineOffersController, offerFigures } from './offline-offers-controller.ts'
 
 type Patch = Partial<
-  Pick<GameState, 'welcomeBack' | 'beforeYouGo' | 'offlineSession' | 'customer' | 'time' | 'minigameReadyAt'>
+  Pick<GameState, 'welcomeBack' | 'beforeYouGo' | 'offlineSession' | 'customer' | 'time' | 'minigameReadyAt' | 'shares'>
 >
-const summary = (cash: number, extra: Record<string, unknown> = {}) => ({
+const summary = (cash: number, extra: Partial<OfflineSummary> = {}): OfflineSummary => ({
   awaySeconds: 8 * 3600,
   creditedSeconds: 8 * 3600,
   cashEarned: fromNumber(cash),
@@ -31,7 +31,7 @@ const summary = (cash: number, extra: Record<string, unknown> = {}) => ({
   boostSharesEarned: ZERO,
   ...extra,
 })
-const offer = (cash = 5000, claimed = false, bonus: number | null = null, extra: Record<string, unknown> = {}) => ({
+const offer = (cash = 5000, claimed = false, bonus: number | null = null, extra: Partial<OfflineSummary> = {}) => ({
   summary: summary(cash, extra),
   claimed,
   bonus: bonus === null ? null : fromNumber(bonus),
@@ -44,6 +44,7 @@ const snapshot = (patch: Patch): Snapshot => ({
     customer: null,
     time: 100,
     minigameReadyAt: 0,
+    shares: ZERO,
     ...patch,
   } as unknown as GameState,
   derived: {} as Snapshot['derived'],
@@ -58,7 +59,11 @@ const BALANCE = {
   MINIGAME_REWARD_CAP: 0.8,
 }
 
-const setup = (first: Patch = { welcomeBack: offer() }) => {
+const named = (cash: Parameters<typeof format>[0]) => format(cash, { numberFormat: 'named' })
+const setup = (
+  first: Patch = { welcomeBack: offer() },
+  formatCash: typeof named = (cash) => String(toNumber(cash)),
+) => {
   let current = snapshot(first)
   const listeners = new Set<() => void>()
   const store = {
@@ -111,7 +116,7 @@ const setup = (first: Patch = { welcomeBack: offer() }) => {
     topFraction: 1,
     miniGame: miniGame as unknown as Pick<MiniGameController, 'isOpen' | 'open' | 'close' | 'onOpenChange'>,
     game: ENTRY,
-    formatCash: (cash) => String(toNumber(cash)),
+    formatCash,
     bandOf: (_gameId, score) => (score >= 16 ? 'good' : 'bad'),
   })
   return {
@@ -509,7 +514,7 @@ describe('dispose', () => {
 // Story 10.5: the welcome-back dialog's own lines and offers. The dialog reads the state's record, so a screen drawn late (or
 // after a missed listener) still shows it; Close dismisses the record through the core and puts focus back on the play area.
 describe('the welcome-back dialog (Story 10.5, AC 1 and 2)', () => {
-  const detailed = (extra: Record<string, unknown> = {}) =>
+  const detailed = (extra: Partial<OfflineSummary> = {}) =>
     offer(5000, false, null, {
       awaySeconds: 20 * 3600,
       creditedSeconds: 8 * 3600,
@@ -532,7 +537,7 @@ describe('the welcome-back dialog (Story 10.5, AC 1 and 2)', () => {
       'The offline cap was hit, so only the first 8 hours counted.',
       'Cash earned: 5000.',
       'Shares earned: 40.',
-      'Your market share was 62% when you left and is 58% now, so the rival pulled ahead by 4 points. A rival event that was running is not counted in either figure.',
+      'Your market share was 62% when you left and is 58% now, so the rival pulled ahead by 4 points.',
     ])
   })
 
@@ -801,21 +806,23 @@ describe('a refused press when the offer is gone (Story 10.6, AC 4)', () => {
 
 // Issue 152 (OD6): a qualifying absence that earned Shares and no Cash makes no record, so the shell is told by the runtime and
 // shows an informational notice. It lives in the controller, never in the state: Close and Escape dispatch nothing.
+const sharesOnly = (extra: Partial<OfflineSummary> = {}): OfflineSummary =>
+  summary(0, {
+    awaySeconds: 2 * 3600,
+    creditedSeconds: 2 * 3600,
+    sharesEarned: fromNumber(97.2),
+    ...extra,
+  })
+const SPEND = 'Spend your Shares on Franchise upgrades in the Shares tab.'
+
 describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
-  const sharesOnly = (extra: Record<string, unknown> = {}): OfflineSummary =>
-    summary(0, {
-      awaySeconds: 2 * 3600,
-      creditedSeconds: 2 * 3600,
-      sharesEarned: fromNumber(97.2),
-      ...extra,
-    }) as unknown as OfflineSummary
   const NOTICE_LINES = [
     'You were away 2 hours.',
     'Time credited: 2 hours.',
     'The offline cap was not hit.',
     'Shares earned: 97.2.',
-    'Your market share was 0% when you left and is still 0%, so the rival did not pull ahead. A rival event that was running is not counted in either figure.',
-    'Spend your Shares on Franchise upgrades in the Shares tab.',
+    'Your market share was 0% when you left and is still 0%, so the rival did not pull ahead.',
+    SPEND,
     'You earned no Cash, so there is no x2 to claim.',
   ]
   const SAID =
@@ -828,7 +835,7 @@ describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
   })
 
   it('lists the time away, the credited time, the cap, the Shares and where to spend them, with no offer to play', () => {
-    const { controller } = setup({ welcomeBack: null })
+    const { controller } = setup({ welcomeBack: null, shares: fromNumber(97.2) })
     controller.start()
     controller.showNotice(sharesOnly())
     expect(controller.props().notice!.lines).toEqual(NOTICE_LINES)
@@ -847,7 +854,7 @@ describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
   })
 
   it('names the tab Franchise upgrades are bought in by the label the tab bar draws', () => {
-    const { controller } = setup({ welcomeBack: null })
+    const { controller } = setup({ welcomeBack: null, shares: fromNumber(97.2) })
     controller.start()
     controller.showNotice(sharesOnly())
     const label = TABS.find((tab) => tab.id === 'shares')!.label
@@ -862,7 +869,7 @@ describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
   })
 
   it('announces a notice that arrives after the first draw once, and asks for a redraw', () => {
-    const { controller, redraw } = setup({ welcomeBack: null })
+    const { controller, redraw } = setup({ welcomeBack: null, shares: fromNumber(97.2) })
     controller.start()
     const seq = controller.props().announcementSeq!
     controller.showNotice(sharesOnly())
@@ -872,7 +879,7 @@ describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
   })
 
   it('holds a notice given before `start` quiet until `start`, then announces it once and redraws', () => {
-    const { controller, redraw } = setup({ welcomeBack: null })
+    const { controller, redraw } = setup({ welcomeBack: null, shares: fromNumber(97.2) })
     controller.showNotice(sharesOnly())
     expect(controller.props().announcement).toBe('')
     expect(redraw).not.toHaveBeenCalled()
@@ -897,7 +904,7 @@ describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
   })
 
   it('lets an older record keep the dialog, and shows the notice after the record is closed', () => {
-    const { controller, next, focusPlay, dispatch } = setup({ welcomeBack: offer() })
+    const { controller, next, focusPlay, dispatch } = setup({ welcomeBack: offer(), shares: fromNumber(97.2) })
     controller.start()
     const record = controller.props().announcement
     controller.showNotice(sharesOnly())
@@ -928,7 +935,7 @@ describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
   })
 
   it('keeps a notice when the record already on screen is claimed, which is no newer absence', () => {
-    const { controller, set } = setup({ welcomeBack: offer() })
+    const { controller, set } = setup({ welcomeBack: offer(), shares: fromNumber(97.2) })
     controller.start()
     controller.showNotice(sharesOnly())
     set({ welcomeBack: offer(5000, true, 1000) as unknown as GameState['welcomeBack'] })
@@ -963,5 +970,155 @@ describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
     expect(controller.props().notice!.lines).toContain('Shares earned: 388.8.')
     expect(controller.props().notice!.lines).toContain('You were away 8 hours.')
     expect(controller.props().announcement).toContain('earned 388.8 Shares')
+  })
+})
+
+describe('optional welcome-back lines (OD10)', () => {
+  const DISCARDED = 'A rival event that was running is not counted in either figure.'
+  const withSurface = (surface: 'record' | 'notice', shares: number, extra: Partial<OfflineSummary> = {}) => {
+    const harness = setup(
+      {
+        shares: fromNumber(shares),
+        welcomeBack: surface === 'record' ? offer(5000, false, null, { sharesEarned: fromNumber(97.2), ...extra }) : null,
+      },
+      named,
+    )
+    const { controller } = harness
+    controller.start()
+    if (surface === 'notice') controller.showNotice(sharesOnly(extra))
+    const lines = () => controller.props()[surface === 'record' ? 'dialog' : 'notice']!.lines
+    return { ...harness, lines }
+  }
+
+  describe.each(['record', 'notice'] as const)('the %s', (surface) => {
+    it.each([0, 0.009, 0.02])('gates visible and spoken spend guidance on the current Shares balance (%s)', (shares) => {
+      const { controller, lines } = withSurface(surface, shares)
+      const optional = shares === 0.02 ? [SPEND] : []
+      expect.soft(lines().filter((line) => line === SPEND)).toEqual(optional)
+      expect.soft(controller.props().announcement.includes(SPEND)).toBe(shares === 0.02)
+      expect(lines().join(' ')).not.toContain(DISCARDED)
+    })
+
+    it('omits event copy if no event ran', () => {
+      const { controller, lines } = withSurface(surface, 0.02)
+      for (const text of [lines().join(' '), controller.props().announcement]) {
+        expect(text).not.toContain(DISCARDED)
+        expect(text).not.toContain('Rival event when you left')
+      }
+    })
+
+    it('refreshes the displayed and spoken spend line only when the displayed balance crosses zero', () => {
+      const { controller, lines, redraw, set } = withSurface(surface, 0.02)
+      const initialSeq = controller.props().announcementSeq!
+      redraw.mockClear()
+      set({ shares: fromNumber(0.04) })
+      expect(redraw).not.toHaveBeenCalled()
+      expect(controller.props().announcementSeq).toBe(initialSeq)
+
+      set({ shares: fromNumber(0.009) })
+      expect(redraw).toHaveBeenCalledTimes(1)
+      expect(lines()).not.toContain(SPEND)
+      expect(controller.props().announcement).not.toContain(SPEND)
+      expect(controller.props().announcementSeq).toBe(initialSeq + 1)
+
+      set({ shares: fromNumber(0.02) })
+      expect(redraw).toHaveBeenCalledTimes(2)
+      expect(lines()).toContain(SPEND)
+      expect(controller.props().announcement).toContain(SPEND)
+      expect(controller.props().announcementSeq).toBe(initialSeq + 2)
+    })
+  })
+
+  it('refreshes the lines without overwriting a refusal in the same status', () => {
+    const { controller, lines, set } = withSurface('record', 0)
+    controller.props().dialog!.onClose()
+    const { announcement, announcementSeq } = controller.props()
+    expect(announcement).toBe('The welcome-back could not be closed.')
+    set({ shares: fromNumber(0.02) })
+    expect(lines()).toContain(SPEND)
+    expect(controller.props()).toMatchObject({ announcement, announcementSeq })
+  })
+
+  it('uses the current Shares balance when a notice takes over from an older record', () => {
+    const { controller, next, set } = withSurface('record', 0.02)
+    controller.showNotice(sharesOnly())
+    set({ shares: fromNumber(0.009) })
+    next.patch = { welcomeBack: null }
+    controller.props().dialog!.onClose()
+    expect(controller.props().notice!.lines).not.toContain(SPEND)
+    expect(controller.props().announcement).toContain('earned 97.2 Shares')
+    expect(controller.props().announcement).not.toContain(SPEND)
+  })
+
+  const tiny = sharesOnly({ sharesEarned: fromNumber(0.009) })
+  it.each(['boot', 'live', 'behind a record'] as const)(
+    'suppresses a Shares-only credit that formats to zero (%s)',
+    (when) => {
+      const holdingRecord = when === 'behind a record'
+      const { controller, next, redraw } = setup(
+        {
+          welcomeBack: holdingRecord ? offer(5000, false, null, { sharesEarned: tiny.sharesEarned }) : null,
+          shares: fromNumber(0.02),
+        },
+        named,
+      )
+      if (when !== 'boot') controller.start()
+      controller.showNotice(tiny)
+      if (when === 'boot') controller.start()
+      if (holdingRecord) {
+        expect(controller.props().dialog!.lines.slice(3, 5)).toEqual(['Cash earned: 5,000.', 'Shares earned: 0.'])
+        next.patch = { welcomeBack: null }
+        controller.props().dialog!.onClose()
+      } else {
+        expect.soft(redraw).not.toHaveBeenCalled()
+      }
+      expect.soft(controller.props().notice).toBeNull()
+      expect(controller.props().announcement).toBe('')
+    },
+  )
+
+  it('keeps an eligible notice and its announcement when a newer tiny credit arrives', () => {
+    const { controller, lines } = withSurface('notice', 0.02)
+    const { announcement, announcementSeq } = controller.props()
+    controller.showNotice(tiny)
+    expect(lines()).toContain('Shares earned: 97.2.')
+    expect(controller.props()).toMatchObject({ announcement, announcementSeq })
+  })
+
+  it.each([
+    {
+      surface: 'record', id: 'rain', name: 'Rain shower', before: 0.5, eventShare: 0.475, cash: -4.321,
+      effects: 'Cash earned: −4.32%. Market share when you left: −2.5 points',
+    },
+    {
+      surface: 'record', id: 'rain', name: 'Rain shower', before: 0.5, eventShare: 0.49999, cash: -0.001,
+      effects: 'Cash earned: −<0.01%. Market share when you left: −<0.01 points',
+    },
+    {
+      surface: 'record', id: 'rush', name: 'Fish Friday rush', before: 0.49994, eventShare: 0.49996, cash: null,
+      effects: 'Market share when you left: +0.01 points',
+    },
+    {
+      surface: 'record', id: 'rush', name: 'Fish Friday rush', before: 0.5, eventShare: 0.50001, cash: null,
+      effects: 'Market share when you left: +<0.01 points',
+    },
+    {
+      surface: 'notice', id: 'peas', name: 'Free mushy peas promotion', before: 0, eventShare: 0, cash: null,
+      effects: 'Market share when you left: 0 points',
+    },
+    {
+      surface: 'notice', id: 'rain', name: 'Rain shower', before: 0, eventShare: 0, cash: null,
+      effects: 'Market share when you left: 0 points',
+    },
+  ] as const)('names the event and speaks only the applicable signed effects ($surface, $effects)', ({
+    surface, id, name, before, eventShare, cash, effects,
+  }) => {
+    const { controller, lines } = withSurface(surface, 0.02, {
+      shareBefore: before,
+      departureEvent: { id, name, shareAtDeparture: eventShare, cashPercent: cash },
+    })
+    const line = `Rival event when you left: ${name}, which ended while you were away. ${effects}, not counted in the figures above.`
+    expect.soft(lines().filter((item) => item.startsWith('Rival event'))).toEqual([line])
+    expect(controller.props().announcement).toContain(line)
   })
 })

@@ -30,6 +30,9 @@ const LINES = [
   'Shares earned: 40.',
   'Your market share was 62% when you left and is 58% now, so the rival pulled ahead by 4 points.',
 ]
+const SPEND = 'Spend your Shares on Franchise upgrades in the Shares tab.'
+const EVENT = 'Rival event when you left: Fish Friday rush, which ended while you were away. Market share when you left: −1.5 points, not counted in the figures above.'
+
 const dialogProps = (over: Partial<WelcomeBackDialogProps> = {}): WelcomeBackDialogProps => ({
   lines: LINES,
   offer: {
@@ -112,6 +115,15 @@ describe('the dialog (AC 1)', () => {
     const dialog = dialogOf(mount(dialogProps()).root)
     const items = byTag(dialog, 'li').map((n) => n.textContent)
     expect(items).toEqual(LINES)
+  })
+
+  it('renders the supplied optional lines as list items', () => {
+    const lines = [...LINES, EVENT, SPEND]
+    const { root, redraw } = mount(dialogProps({ lines }))
+    const items = () => byTag(dialogOf(root), 'li').map((node) => node.textContent)
+    expect(items()).toEqual(lines)
+    redraw(dialogProps())
+    expect(items()).toEqual(LINES)
   })
 
   it('shows the x2 offer, the before-you-go offer and Close, each with a native button, in reading order', () => {
@@ -327,6 +339,16 @@ describe('the Shares-only notice (issue 152, AC 5)', () => {
     const [close] = byTag(dialog, 'button')
     expect(close!.attr('type')).toBe('button')
     expect(dialog.textContent).not.toContain('Play Sausage Catch')
+  })
+
+  it('renders the supplied optional lines as list items', () => {
+    const base = NOTICE_LINES.filter((line) => line !== SPEND)
+    const lines = [...base, EVENT, SPEND]
+    const { root, redraw } = mountNotice(noticeProps({ lines }))
+    const items = () => byTag(dialogOf(root), 'li').map((node) => node.textContent)
+    expect(items()).toEqual(lines)
+    redraw(noticeProps({ lines: base }))
+    expect(items()).toEqual(base)
   })
 
   it('closes from the Close button and on Escape, and leaves a handled or composing Escape alone', () => {

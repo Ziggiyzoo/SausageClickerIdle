@@ -17,6 +17,8 @@ type Probe = {
   beforeYouGo: string | null
   minigameReadyAt: number
   offlineHeld: boolean
+  nextEventAt: number | null
+  activeEvent: { id: string; endsAt: number } | null
 }
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
@@ -73,6 +75,8 @@ const WELCOME = 'Play Sausage Catch to claim the welcome-back bonus'
 const BOOST = 'Play Sausage Catch for a before-you-go boost'
 const host = (page: Page) => page.getByRole('region', { name: 'Mini-game', exact: true })
 const offers = (page: Page) => page.getByRole('region', { name: 'Offline offers' })
+const status = (page: Page) => offers(page).getByRole('status')
+const SPEND = 'Spend your Shares on Franchise upgrades in the Shares tab.'
 
 test.describe('what it says (AC 1)', () => {
   test('opens when the game starts, takes focus, and names time away, credited time, the cap, Cash, Shares and the share', async ({
@@ -94,6 +98,48 @@ test.describe('what it says (AC 1)', () => {
     )
     expect(summary.shareAfter).toBeLessThan(summary.shareBefore)
     expect((await probe(page)).welcomeBack).toEqual({ claimed: false })
+    expect(named(fromNumber((await probe(page)).shares))).not.toBe('0')
+    await expect.soft(items.filter({ hasText: SPEND })).toHaveCount(1)
+    await expect(status(page)).toContainText(SPEND)
+  })
+
+  test('names the running rival event on a live return', async ({ page }) => {
+    await seed(page, earning, 0)
+    await page.goto('/')
+    const debug = page.getByRole('region', { name: 'Debug panel' })
+    await expect(debug).toBeVisible({ timeout: 15_000 })
+    await expect.poll(async () => (await probe(page)).nextEventAt, { timeout: 15_000 }).not.toBeNull()
+    const { time, nextEventAt } = await probe(page)
+    const seconds = Math.ceil(nextEventAt! - time) + 1
+    const skip = debug.getByRole('button', { name: 'Skip', exact: true })
+    await debug.getByRole('radio', { name: 'Full rate' }).check()
+    await debug.getByLabel('Seconds').fill(String(seconds))
+    await skip.click()
+    await expect(debug.getByRole('status')).toHaveText(`Skipped ${seconds} seconds.`)
+    await expect(page.getByRole('region', { name: 'Rival event' })).toBeVisible()
+
+    await debug.getByRole('radio', { name: 'Offline' }).check()
+    await debug.getByLabel('Seconds').fill(String(HOUR))
+    const departure = await probe(page)
+    expect(departure.activeEvent).not.toBeNull()
+    expect(departure.activeEvent!.endsAt).toBeGreaterThan(departure.time)
+    const event = config.events.find((entry) => entry.id === departure.activeEvent!.id)!
+    const sign = (event.target === 'yours' ? event.multiplier > 1 : event.multiplier < 1) ? '+' : '−'
+    await skip.click()
+    await expect(debug.getByRole('status')).toHaveText(`Skipped ${HOUR} seconds offline.`)
+
+    const welcome = page.getByRole('dialog', { name: 'Welcome back' })
+    await expect(welcome).toBeFocused()
+    const line = welcome.getByRole('listitem').filter({ hasText: 'Rival event when you left:' })
+    const name = `Rival event when you left: ${event.name}, which ended while you were away.`
+    await expect.soft(line).toContainText(name)
+    await expect.soft(line).toContainText(`Market share when you left: ${sign}`)
+    await expect.soft(status(page)).toContainText(name)
+    await expect(status(page)).toContainText(`Market share when you left: ${sign}`)
+    await expect(status(page)).toContainText((await line.textContent())!)
+    await page.keyboard.press('Escape')
+    await expect(welcome).toHaveCount(0)
+    await expect(grillMaster(page)).toBeFocused()
   })
 
   test('says the cap was hit, and how much counted, for an absence past it', async ({ page }) => {
@@ -293,7 +339,6 @@ test.describe('with the slice already ended (AC 3 and 4 beside AC 1)', () => {
 // There is no record and no x2, so the same dialog only reports it. The core's own settle gives the figure it must repeat.
 test.describe('a Shares-only return (issue 152; AC 5, 6, 7)', () => {
   const sharesOnly: Partial<GameState> = { conquered: [record(0), record(1)], location: 2 }
-  const SPEND = 'Spend your Shares on Franchise upgrades in the Shares tab.'
 
   test('shows an informational notice, operable by keyboard', async ({ page }) => {
     const notice = await returned(page, sharesOnly, 2 * HOUR)
