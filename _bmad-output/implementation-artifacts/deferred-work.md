@@ -2165,6 +2165,7 @@ Recorded 2026-12-16, from the owner.
   summary: A Bulk order's announced Cash is the income per second after the serve times the seconds, not what the core paid from the income before the serve; they differ only if the serve itself unlocks an achievement that lifts income. An exact figure needs the core to report what it paid (for example a `customerServed` outbox event with the Cash).
   evidence: Blind, Edge Case and Verification Gap reviews; `cashFor` in `src/app/main.ts`; Spec Change Log 5.
   owner: owner decision
+  resolved: PR #162 measures the Cash granted for both Bulk order reward routes.
 - source_spec: `_bmad-output/implementation-artifacts/spec-10-2-play-screen-share-bar-and-rival-events.md`
   summary: A game loaded with a location already won shows the Move on button but no message in the "Location status" live region (every live region starts empty). The button names the next location.
   evidence: Edge Case Hunter, Story 10.2 build review (finding 1).
