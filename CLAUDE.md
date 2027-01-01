@@ -2,7 +2,9 @@
 
 ## Claude Code
 
-- Skills: `maintain` (Dependabot PRs and toolchain upgrades) and `handoff` in
+- Skills: `maintain` (Dependabot PRs and toolchain upgrades), `handoff`,
+  `issue-resolution` (GitHub issues, one fix PR each), and `design-review` and
+  `balance-review` (reports on design and balance questions) in
   `.claude/skills/`; BMAD
   and Test Architect skills are installed by `scripts/bootstrap.sh`, which a
   SessionStart hook runs when they are missing. If it reports an install,
@@ -13,7 +15,8 @@
   routes and GitHub rulesets enforce the rest; a block is a policy decision,
   so report it rather than working around it.
 - Work serially. Spawn subagents only where a BMAD review step requires an
-  independent reviewer, or when asked.
+  independent reviewer, where a project skill in `.claude/skills/` says to, or
+  when asked.
 - To wait for subagents, rely on their completion notifications. Never poll
   their output files with `until`/`sleep` loops, and stop any background
   process you start before you finish: in Epic 6 two review agents left such
@@ -24,4 +27,7 @@
   completion notification and do not start a second copy. Never start a wait
   in the background yourself, and never wait with `Monitor`, `tail -f`,
   `timeout` or `sleep`/`until` loops: Epic 9 agents did, twice.
+- The one exception is a usage-limit reset: schedule a single one-shot
+  CronCreate wake-up (`recurring: false`) a few minutes after the reset, then
+  end the turn. The orchestrator prompt's "Usage allowances" has the details.
 - Read `AGENTS.md` again before marking a PR ready.
