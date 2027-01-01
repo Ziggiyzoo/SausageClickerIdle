@@ -2566,6 +2566,14 @@ Recorded 2026-12-16, from the owner.
   owner: unassigned
   note: TEA test review. It is unverified whether the offer controller's startup announcement, scheduled after the initial render in `src/app/main.ts`, can overwrite the close message.
 
+## Deferred from: fix move-on-map-feedback (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-move-on-map-feedback.md`
+  summary: A Bulk order's reward announcement can stay in the Play messages after its customer has gone, and it survives a Move on. `createCustomerController` announces it as a customer reward, not as a cart sale or purchase, so the Move on feedback clean-up leaves it alone. It reads as a receipt of the old cart in the new one.
+  evidence: fix move-on-map-feedback Code Map; the clean-up boundary is cart sale, equipment purchase and Upgrades refusals (AC3, AC4), tested in `src/app/play-controller.test.ts` and `tests/e2e/play.spec.ts`.
+  owner: owner decision
+  note: belongs with the #144 part 2 message-lifetime question (how long any message stays). Recommended: settle it there, with the welcome-back and before-you-go reward notes, which carry across a move by design.
+
 ## Deferred from: code review of spec-fix-customer-receipt.md (2027-01-01)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-customer-receipt.md`
@@ -2599,3 +2607,11 @@ Recorded 2026-12-16, from the owner.
   evidence: CI run 53095707714 (`test-windows`), and `npx vitest run src/ui/tab-panels.test.ts -t "<name>"` at the review head, which reproduces it. The build also saw one unreproduced failure in `vitest run src/ui`.
   owner: unassigned
   note: recommended for TEA test review: make `open` (or `move`) draw again inside `act` so every tab test starts with its subscriptions live, then run each test in the file alone.
+
+## Deferred from: code review of spec-fix-move-on-map-feedback.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-move-on-map-feedback.md`
+  summary: Config validation does not reject an empty location name. The schema's location `name` is `v.string()` with no minimum length.
+  evidence: Independent review finding 7. The core's `noNext` depends only on `location + 1 >= length`, so a won stall with an empty-named successor can move on. The UI now follows the core (`moveOnDestination` in `src/ui/play.ts`, tested in `src/ui/play.test.ts`), but the button would read "Move on to " and the Map row and win note would carry an empty name. The shipped config has no such location.
+  owner: unassigned
+  note: Recommended: add `minLength(1)` to the location name in `src/core/config/schema.ts` with a config test that rejects an empty name.
