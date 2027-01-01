@@ -1,7 +1,8 @@
 // Story 7.2, AC 1 and 8: what triggers a save, against in-memory storage and a fake clock. Lives in app/ because runtime
 // may not import platform.
 import { describe, expect, it, vi } from 'vitest'
-import { createCore, emit } from '../core/index.ts'
+import { toNumber, ZERO } from '../core/big/index.ts'
+import { createCore, emit, restoreRng } from '../core/index.ts'
 import type { GameConfig, GameState } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
@@ -43,6 +44,7 @@ const build = (): GameConfig => {
   }
 }
 const core = createCore(build())
+const coreDefault = core
 const T0 = 1_765_470_000_000
 const SECOND = 1000
 const MINUTE = 60 * SECOND
@@ -55,8 +57,16 @@ const won = (): GameState => {
 }
 
 const setup = async (
-  options: { state?: GameState; startAutosave?: boolean; startRuntime?: boolean; onSuperseded?: () => void } = {},
+  options: {
+    state?: GameState
+    startAutosave?: boolean
+    startRuntime?: boolean
+    onSuperseded?: () => void
+    onResult?: (stored: boolean) => void
+    core?: typeof core
+  } = {},
 ) => {
+  const core = options.core ?? coreDefault
   const platform = createMemoryPlatform()
   platform.clock.setWall(T0)
   const reportError = vi.fn()
@@ -76,6 +86,7 @@ const setup = async (
     platform,
     reportError,
     ...(options.onSuperseded === undefined ? {} : { onSuperseded: options.onSuperseded }),
+    ...(options.onResult === undefined ? {} : { onResult: options.onResult }),
   })
   if (options.startAutosave !== false) autosave.start()
   if (options.startRuntime !== false) runtime.start()
@@ -703,5 +714,353 @@ describe('minutes of play', () => {
     expect(savedAt).toHaveLength(3)
     expect(savedAt[0]! - savedAt[1]!).toBeGreaterThanOrEqual(10 * MINUTE)
     expect(savedAt[1]! - savedAt[2]!).toBeGreaterThanOrEqual(10 * MINUTE)
+  })
+})
+
+// Fix claim-checkpoint (issue 147, owner decision OD3): a claim that pays Cash is saved at once, as an ordinary save.
+describe('a claim is saved at once (fix claim-checkpoint)', () => {
+  const { BACKGROUND_MAX_GAP_SECONDS } = core.config.balance
+  const bulkCore = createCore({
+    ...build(),
+    balance: { ...build().balance, CUSTOMER_WEIGHT_CRITIC: 0, CUSTOMER_WEIGHT_BULK: 1 },
+  })
+  const criticCore = createCore({
+    ...build(),
+    balance: { ...build().balance, CUSTOMER_WEIGHT_CRITIC: 1, CUSTOMER_WEIGHT_BULK: 0 },
+  })
+  const earning = (c: typeof core): GameState => {
+    const s = c.initialState(1)
+    return { ...s, owned: { 'bun-tray': 5 }, revision: s.revision + 1 }
+  }
+  const withCustomer = (customerCore = bulkCore): GameState => {
+    let s = customerCore.apply(earning(customerCore), { type: 'setAttention', on: true })
+    const rng = restoreRng(s.rng)
+    for (let i = 0; i < 2000 && s.customer === null; i++) s = customerCore.step(s, 1, rng)
+    expect(s.customer).not.toBeNull()
+    return s
+  }
+  type Harness = Awaited<ReturnType<typeof setup>>
+  // A page that was away for longer than the background gap: the core records a welcome-back offer.
+  const withOffer = async (options: Parameters<typeof setup>[0] = {}): Promise<Harness> => {
+    const h = await setup({ state: earning(options.core ?? core), ...options })
+    h.tick((BACKGROUND_MAX_GAP_SECONDS + 1) * SECOND)
+    expect(h.runtime.getSnapshot().state.welcomeBack).not.toBeNull()
+    expect(h.platform.storage.dump()).toEqual({})
+    return h
+  }
+  const state = (h: Harness) => h.runtime.getSnapshot().state
+  const play = (h: Harness, route: 'welcomeBack' | 'beforeYouGo') =>
+    h.runtime.dispatch({ type: 'startOfflineGame', route, gameId: 'sausage-catch' })
+  const claim = (h: Harness) => h.runtime.dispatch({ type: 'claimOfflineGame', gameId: 'sausage-catch', score: 100 })
+  const written = async (h: Harness) => {
+    await Promise.resolve()
+    expect(h.saved(SAVE_KEYS.current)).toBeDefined()
+  }
+  const expectSavedAs = (h: Harness) => {
+    const saved = h.saved(SAVE_KEYS.current)!.state
+    const now = state(h)
+    expect(toNumber(saved.cash)).toBe(toNumber(now.cash))
+    expect(toNumber(saved.cashEarned)).toBe(toNumber(now.cashEarned))
+    expect(saved.minigameReadyAt).toBe(now.minigameReadyAt)
+    expect(saved.customersServed).toBe(now.customersServed)
+    expect(saved.beforeYouGo).toEqual(now.beforeYouGo)
+  }
+
+  describe('AC1: saves the state a claim leaves, for each of the four claims', () => {
+    it('a welcome-back claim', async () => {
+      const h = await withOffer()
+      play(h, 'welcomeBack')
+      expect(h.platform.storage.dump()).toEqual({})
+      const cashBefore = toNumber(state(h).cash)
+      expect(claim(h)).toBe('ok')
+      expect(toNumber(state(h).cash)).toBeGreaterThan(cashBefore)
+      await written(h)
+      expectSavedAs(h)
+      expect(h.saved(SAVE_KEYS.current)!.state.minigameReadyAt).toBeGreaterThan(h.saved(SAVE_KEYS.current)!.state.time)
+    })
+
+    it('a before-you-go claim', async () => {
+      const h = await setup()
+      play(h, 'beforeYouGo')
+      expect(h.platform.storage.dump()).toEqual({})
+      expect(claim(h)).toBe('ok')
+      expect(state(h).beforeYouGo).not.toBeNull()
+      await written(h)
+      expectSavedAs(h)
+      expect(h.saved(SAVE_KEYS.current)!.state.beforeYouGo).not.toBeNull()
+    })
+
+    it('a Bulk order free serve', async () => {
+      const h = await setup({ state: withCustomer(), core: bulkCore })
+      expect(h.platform.storage.dump()).toEqual({})
+      const cashBefore = toNumber(state(h).cash)
+      expect(h.runtime.dispatch({ type: 'serveCustomer' })).toBe('ok')
+      expect(toNumber(state(h).cash)).toBeGreaterThan(cashBefore)
+      expect(state(h).customersServed).toBe(1)
+      await written(h)
+      expectSavedAs(h)
+      expect(h.saved(SAVE_KEYS.current)!.state.customersServed).toBe(1)
+    })
+
+    it('a Food critic free serve without a Cash grant', async () => {
+      const h = await setup({ state: withCustomer(criticCore), core: criticCore })
+      const cashBefore = toNumber(state(h).cash)
+      expect(h.platform.storage.dump()).toEqual({})
+      expect(h.runtime.dispatch({ type: 'serveCustomer' })).toBe('ok')
+      expect(toNumber(state(h).cash)).toBe(cashBefore)
+      await written(h)
+      expectSavedAs(h)
+      expect(h.saved(SAVE_KEYS.current)!.state.customersServed).toBe(1)
+    })
+
+    it('a mini-game customer claim', async () => {
+      const h = await setup({ state: withCustomer(), core: bulkCore })
+      h.runtime.dispatch({ type: 'startCustomerGame', gameId: 'sausage-catch' })
+      expect(h.platform.storage.dump()).toEqual({})
+      const cashBefore = toNumber(state(h).cash)
+      expect(h.runtime.dispatch({ type: 'claimCustomerGame', gameId: 'sausage-catch', score: 100 })).toBe('ok')
+      expect(toNumber(state(h).cash)).toBeGreaterThan(cashBefore)
+      expect(state(h).customersServed).toBe(1)
+      await written(h)
+      expectSavedAs(h)
+      expect(h.saved(SAVE_KEYS.current)!.state.minigameReadyAt).toBeGreaterThan(0)
+    })
+  })
+
+  describe('AC2: saves nothing for a refusal or another action', () => {
+    const session = { route: 'welcomeBack', gameId: 'sausage-catch', seed: 1 } as const
+    const open = async (patch: (s: GameState) => GameState): Promise<Harness> => {
+      const base = (await withOffer()).runtime.getSnapshot().state
+      const h = await setup({ state: patch({ ...base, offlineSession: session }) })
+      return h
+    }
+    const noWrite = async (h: Harness) => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      expect(h.platform.storage.dump()).toEqual({})
+    }
+
+    it('does not save for a claim the core refuses: noSession', async () => {
+      const h = await withOffer()
+      expect(claim(h)).toBe('noSession')
+      await noWrite(h)
+    })
+
+    it('does not save for a claim the core refuses: cooldown', async () => {
+      const h = await open((s) => ({ ...s, minigameReadyAt: s.time + 1000 }))
+      expect(claim(h)).toBe('cooldown')
+      expect(state(h).welcomeBack?.claimed).toBe(false)
+      await noWrite(h)
+    })
+
+    it('does not save for a claim the core refuses: claimed', async () => {
+      const h = await open((s) => ({ ...s, welcomeBack: { ...s.welcomeBack!, claimed: true } }))
+      expect(claim(h)).toBe('claimed')
+      await noWrite(h)
+    })
+
+    it('does not save for a claim the core refuses: emptyOffer', async () => {
+      const h = await open((s) => ({
+        ...s,
+        welcomeBack: { ...s.welcomeBack!, summary: { ...s.welcomeBack!.summary, cashEarned: ZERO } },
+      }))
+      expect(claim(h)).toBe('emptyOffer')
+      expect(state(h).welcomeBack?.claimed).toBe(false)
+      await noWrite(h)
+    })
+
+    it('does not save for a customer claim the core refuses: noSession', async () => {
+      const h = await setup({ state: withCustomer(), core: bulkCore })
+      expect(h.runtime.dispatch({ type: 'claimCustomerGame', gameId: 'sausage-catch', score: 100 })).toBe('noSession')
+      await noWrite(h)
+    })
+
+    it('does not save for a game claim without a customer', async () => {
+      const h = await setup()
+      expect(h.runtime.dispatch({ type: 'claimCustomerGame', gameId: 'sausage-catch', score: 100 })).toBe('noCustomer')
+      await noWrite(h)
+    })
+
+    it.each([
+      { gameId: 'not-a-game', score: 100 },
+      { gameId: 'sausage-catch', score: -1 },
+    ])('does not save a customer game claim with invalid input: %j', async ({ gameId, score }) => {
+      const h = await setup({ state: withCustomer(), core: bulkCore })
+      expect(h.runtime.dispatch({ type: 'startCustomerGame', gameId: 'sausage-catch' })).toBe('ok')
+      expect(h.runtime.dispatch({ type: 'claimCustomerGame', gameId, score })).toBe('unknown')
+      await noWrite(h)
+    })
+
+    it('does not save a customer game claim during cooldown', async () => {
+      const base = withCustomer()
+      const seeded = bulkCore.apply(base, { type: 'startCustomerGame', gameId: 'sausage-catch' })
+      expect(seeded.customer?.session).toBeDefined()
+      const h = await setup({ state: { ...seeded, minigameReadyAt: seeded.time + SECOND }, core: bulkCore })
+      expect(h.runtime.dispatch({ type: 'claimCustomerGame', gameId: 'sausage-catch', score: 100 })).toBe('cooldown')
+      await noWrite(h)
+    })
+
+    it('does not save a claim with an invalid score', async () => {
+      const h = await withOffer()
+      expect(play(h, 'welcomeBack')).toBe('ok')
+      expect(h.runtime.dispatch({ type: 'claimOfflineGame', gameId: 'sausage-catch', score: -1 })).toBe('unknown')
+      await noWrite(h)
+    })
+
+    it('does not save an offline claim for a mismatched game', async () => {
+      const h = await withOffer()
+      expect(play(h, 'welcomeBack')).toBe('ok')
+      expect(h.runtime.dispatch({ type: 'claimOfflineGame', gameId: 'condiment-timing', score: 100 })).toBe('unknown')
+      await noWrite(h)
+    })
+
+    it('does not save a free serve without a customer', async () => {
+      const h = await setup()
+      expect(h.runtime.dispatch({ type: 'serveCustomer' })).toBe('noCustomer')
+      await noWrite(h)
+    })
+
+    it('does not save a free serve while the customer game is in session', async () => {
+      const h = await setup({ state: withCustomer(), core: bulkCore })
+      expect(h.runtime.dispatch({ type: 'startCustomerGame', gameId: 'sausage-catch' })).toBe('ok')
+      expect(h.runtime.dispatch({ type: 'serveCustomer' })).toBe('inSession')
+      await noWrite(h)
+    })
+
+    it('does not save a successful purchase', async () => {
+      const h = await setup()
+      expect(h.runtime.dispatch({ type: 'buy', item: 'bun-tray' })).toBe('ok')
+      expect(state(h).owned['bun-tray']).toBe(1)
+      await noWrite(h)
+    })
+
+    it('does not save for an action that is not a claim', async () => {
+      const h = await withOffer()
+      h.runtime.dispatch({ type: 'click' })
+      play(h, 'welcomeBack')
+      expect(state(h).offlineSession).not.toBeNull()
+      h.runtime.dispatch({ type: 'endOfflineGame' })
+      h.runtime.dispatch({ type: 'dismissWelcomeBack' })
+      await noWrite(h)
+      const c = await setup({ state: withCustomer(), core: bulkCore })
+      c.runtime.dispatch({ type: 'startCustomerGame', gameId: 'sausage-catch' })
+      c.runtime.dispatch({ type: 'endCustomerGame' })
+      c.runtime.dispatch({ type: 'dismissCustomer' })
+      expect(state(c).customer).toBeNull()
+      await noWrite(c)
+    })
+  })
+
+  it('AC3: a claim save leaves backup 1 alone when rotation is not due', async () => {
+    const h = await setup()
+    h.tick(AUTOSAVE_INTERVAL_MS)
+    h.platform.timers.fire()
+    h.tick(AUTOSAVE_INTERVAL_MS)
+    h.platform.timers.fire()
+    const backup = h.saved(SAVE_KEYS.backups[0])!.meta.savedAt
+    h.tick(5 * SECOND)
+    play(h, 'beforeYouGo')
+    claim(h)
+    await vi.waitFor(() =>
+      expect(h.saved(SAVE_KEYS.current)?.meta.savedAt).toBe(T0 + 2 * AUTOSAVE_INTERVAL_MS + 5 * SECOND),
+    )
+    expect(h.saved(SAVE_KEYS.backups[0])?.meta.savedAt).toBe(backup)
+    expect(h.saved(SAVE_KEYS.backups[1])).toBeUndefined()
+  })
+
+  it('AC3: a claim only writes current when all three backups are filled and rotation is not due', async () => {
+    const h = await setup()
+    for (const key of SAVE_KEYS.backups) {
+      h.tick(BACKUP_MIN_INTERVAL_MS)
+      expect(await h.autosave.saveNow('import')).toMatchObject({ ok: true })
+      expect(h.saved(key)).toBeDefined()
+    }
+    const before = h.platform.storage.dump()
+    const writesBefore = h.platform.storage.writeKeys().length
+    expect(play(h, 'beforeYouGo')).toBe('ok')
+    expect(claim(h)).toBe('ok')
+    await vi.waitFor(() => expect(h.saved(SAVE_KEYS.current)?.state.beforeYouGo).toEqual(state(h).beforeYouGo))
+    expect(h.platform.storage.writeKeys().slice(writesBefore)).toEqual([SAVE_KEYS.current])
+    for (const key of SAVE_KEYS.backups) expect(h.platform.storage.dump()[key]).toBe(before[key])
+  })
+
+  it('AC3: a claim backs up the previous current when ordinary rotation is due', async () => {
+    const h = await setup()
+    expect(await h.autosave.saveNow('import')).toMatchObject({ ok: true })
+    h.tick(BACKUP_MIN_INTERVAL_MS)
+    expect(await h.autosave.saveNow('timer')).toMatchObject({ ok: true })
+    const before = h.platform.storage.dump()[SAVE_KEYS.current]
+    expect(before).toBeDefined()
+    expect(h.saved(SAVE_KEYS.backups[0])?.meta.savedAt).toBe(T0)
+    expect(play(h, 'beforeYouGo')).toBe('ok')
+    expect(claim(h)).toBe('ok')
+    await vi.waitFor(() => expect(h.saved(SAVE_KEYS.current)?.state.beforeYouGo).toEqual(state(h).beforeYouGo))
+    expect(h.platform.storage.dump()[SAVE_KEYS.backups[0]]).toBe(before)
+  })
+
+  it('AC4: a claim on a page that missed the takeover writes nothing and stops it', async () => {
+    const onSuperseded = vi.fn()
+    const h = await setup({ onSuperseded })
+    play(h, 'beforeYouGo')
+    h.platform.saveClaim.takeElsewhereQuietly()
+    claim(h)
+    // The claim save and the takeover notification each queue a microtask.
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
+    expect(h.platform.storage.dump()).toEqual({})
+    expect(h.platform.timers.pending()).toBe(0)
+    expect(h.reportError).not.toHaveBeenCalled()
+  })
+
+  it('does not write a queued claim after autosave stops', async () => {
+    const h = await setup()
+    expect(play(h, 'beforeYouGo')).toBe('ok')
+    expect(claim(h)).toBe('ok')
+    h.autosave.stop()
+    expect(h.runtime.isRunning()).toBe(true)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(h.platform.storage.dump()).toEqual({})
+  })
+
+  describe('AC5: a failed write, and what a reload reads', () => {
+    it('reports a failed claim save and keeps autosaving', async () => {
+      const onResult = vi.fn()
+      const h = await setup({ onResult })
+      play(h, 'beforeYouGo')
+      h.platform.storage.failWrites(new Error('quota'))
+      claim(h)
+      await vi.waitFor(() => expect(h.reportError.mock.calls.some(([e]) => e instanceof SaveWriteError)).toBe(true))
+      expect(onResult).toHaveBeenCalledWith(false)
+      expect(state(h).beforeYouGo).not.toBeNull()
+      expect(h.platform.timers.pending()).toBe(1)
+      h.platform.storage.failWrites(undefined)
+      h.tick(AUTOSAVE_INTERVAL_MS)
+      h.platform.timers.fire()
+      await vi.waitFor(() => expect(onResult).toHaveBeenLastCalledWith(true))
+      expect(h.saved(SAVE_KEYS.current)?.state.beforeYouGo).not.toBeNull()
+    })
+
+    it('a load of the claim save has the Cash, no offer, and refuses a second claim', async () => {
+      const h = await withOffer()
+      const cashBefore = toNumber(state(h).cash)
+      play(h, 'welcomeBack')
+      claim(h)
+      await written(h)
+      const loaded = core.save.decode(h.platform.storage.dump()[SAVE_KEYS.current]!).state
+      expect(toNumber(loaded.cash)).toBeGreaterThan(cashBefore)
+      expect(loaded.welcomeBack).toBeNull()
+      expect(loaded.minigameReadyAt).toBeGreaterThan(loaded.time)
+      expect(
+        core.applyResult(loaded, { type: 'startOfflineGame', route: 'welcomeBack', gameId: 'sausage-catch' }).result,
+      ).toBe('noOffer')
+      expect(
+        core.applyResult(loaded, { type: 'startOfflineGame', route: 'beforeYouGo', gameId: 'sausage-catch' }).result,
+      ).toBe('cooldown')
+      const second = core.applyResult(loaded, { type: 'claimOfflineGame', gameId: 'sausage-catch', score: 100 })
+      expect(second.result).toBe('noSession')
+      expect(second.state).toBe(loaded)
+    })
   })
 })
