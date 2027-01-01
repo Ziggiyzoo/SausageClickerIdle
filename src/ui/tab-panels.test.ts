@@ -4,7 +4,7 @@
 import { h, options } from 'preact'
 import type { ComponentChildren } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { div, fromNumber, max, toNumber } from '../core/big/index.ts'
+import { ONE, div, fromNumber, max, sub, toNumber } from '../core/big/index.ts'
 import { createCore, dividendKey } from '../core/index.ts'
 import type { Conquered, GameConfig, GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
@@ -439,6 +439,7 @@ describe.each([
     shortId: `dividend-short-${dividendKey(0, 0)}`,
     handler: 'onBuyDividend',
     args: [0, 0],
+    price: (derived: ReturnType<typeof core.derive>) => derived.dividends[0]!.upgradeCost,
   },
   {
     kind: 'Night Shift',
@@ -447,11 +448,15 @@ describe.each([
     shortId: 'night-shift-short',
     handler: 'onBuyNightShift',
     args: [],
+    price: (derived: ReturnType<typeof core.derive>) => derived.nightShift.cost,
   },
-])('the $kind Buy button shortfall', ({ name, costId, shortId, handler, args }) => {
+])('the $kind Buy button shortfall', ({ name, costId, shortId, handler, args, price }) => {
   it('follows Cash across the price and stays operable', async () => {
     const onBuy = vi.fn()
-    const { root, move } = mount({ ...third, conquered: [record(0)], cash: fromNumber(0) }, { [handler]: onBuy })
+    const { root, derived, move } = mount(
+      { ...third, conquered: [record(0)], cash: fromNumber(0) },
+      { [handler]: onBuy },
+    )
     const panel = await open(root, 'Upgrades')
     const buy = button(panel, name)
     expect(buy.attr('class')).toBe('buy-short')
@@ -460,16 +465,18 @@ describe.each([
     expect(buy.attr('disabled')).toBeUndefined()
     expect(buy.attr('aria-disabled')).toBeUndefined()
     fire(buy, 'click')
-    // Night Shift's onClick hands the click event to the handler, so only the leading arguments are compared.
+    // Night Shift takes no purchase arguments. Its direct click handler receives only the event.
     expect(onBuy).toHaveBeenCalledTimes(1)
-    expect(onBuy.mock.calls[0]!.slice(0, args.length)).toEqual(args)
+    if (args.length > 0) expect(onBuy.mock.calls[0]!.slice(0, args.length)).toEqual(args)
 
-    await move({ cash: fromNumber(1e12) })
+    const cost = price(derived())
+    expect(toNumber(cost)).toBeGreaterThan(1)
+    await move({ cash: cost })
     expect(buy.attr('class')).toBeUndefined()
     expect(buy.attr('aria-describedby')).toBe(costId)
     expect(withAttr(panel, 'id', shortId)).toHaveLength(0)
 
-    await move({ cash: fromNumber(0) })
+    await move({ cash: sub(cost, ONE) })
     expect(buy.attr('class')).toBe('buy-short')
     expect(buy.attr('aria-describedby')).toBe(`${costId} ${shortId}`)
     expect(withAttr(panel, 'id', shortId)[0]?.textContent).toBe('Not enough Cash yet')
@@ -479,7 +486,10 @@ describe.each([
     const { root } = mount({ ...third, conquered: [record(0)], owned: {}, cash: fromNumber(1e12) })
     const panel = await open(root, 'Upgrades')
     expect(withAttr(panel, 'id', costId)[0]?.textContent).toBe('No price yet: earn some income first')
-    expect(button(panel, name).attr('class')).toBe('buy-short')
+    const buy = button(panel, name)
+    expect(buy.attr('class')).toBe('buy-short')
+    expect(buy.attr('aria-describedby')).toBe(`${costId} ${shortId}`)
+    expect(withAttr(panel, 'id', shortId)[0]?.textContent).toBe('Not enough Cash yet')
   })
 })
 

@@ -512,9 +512,38 @@ test.describe('Sausage Catch announces what happens, at most once a second (AC 9
 test.describe('forced colors (WCAG 1.4.1, 1.4.11)', () => {
   test('uses a dashed border for unaffordable Buy buttons and a solid border for affordable ones', async ({ page }) => {
     await page.emulateMedia({ forcedColors: 'active' })
-    await start(page)
+    await start(page, { [CURRENT]: saveOf({ cash: fromNumber(10) }) })
     await expect(page.getByRole('button', { name: /^Buy Condiment Station/ })).toHaveCSS('border-top-style', 'dashed')
     await expect(page.getByRole('button', { name: /^Buy Bun Tray/ })).toHaveCSS('border-top-style', 'solid')
+  })
+
+  test('uses a dashed border for unaffordable dividend and Night Shift buttons', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' })
+    await start(page, {
+      [CURRENT]: saveOf({
+        location: 1,
+        cash: fromNumber(0),
+        highestIncome: fromNumber(100),
+        conquered: [
+          {
+            region: 0,
+            location: 0,
+            peakShare: 0.9,
+            secondsHeld: 60,
+            dominance: 0.5,
+            startDividendPct: 0.04,
+            dominanceBonus: 0.1,
+          },
+        ],
+      }),
+    })
+    await page.getByRole('tab', { name: 'Upgrades', exact: true }).click()
+    const upgrades = page.getByRole('tabpanel', { name: 'Upgrades' })
+    await expect(upgrades.getByRole('button', { name: /^Upgrade .* dividend to/ })).toHaveCSS(
+      'border-top-style',
+      'dashed',
+    )
+    await expect(upgrades.getByRole('button', { name: /^Buy Night Shift/ })).toHaveCSS('border-top-style', 'dashed')
   })
 
   const computed = (page: Page) =>

@@ -239,6 +239,13 @@ describe('buying (AC 2)', () => {
     expect(button(root, new RegExp(`^Buy ${bunName}`)).attr('class')).toBe('buy-short')
   })
 
+  it('leaves an equipment Buy button unstyled when Cash exactly covers ten levels', () => {
+    const state = core.initialState(1)
+    const first = core.derive(state, core.context()).itemCosts[bun]!
+    const { root } = mount({ cash: core.bulk.cost(first, 10) }, {}, { amount: 10 })
+    expect(button(root, new RegExp(`^Buy ${bunName} 10 for £`)).attr('class')).toBeUndefined()
+  })
+
   it('styles the Max fallback as short until Cash covers exactly one level', async () => {
     const state = core.initialState(1)
     const first = core.derive(state, core.context()).itemCosts[bun]!
