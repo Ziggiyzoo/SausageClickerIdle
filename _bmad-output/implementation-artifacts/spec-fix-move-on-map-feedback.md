@@ -68,14 +68,25 @@ Issue #150 is a third-party report verified against the Phase 1 source. A won ca
 - No change to `src/core`, the save payload or balance. `SCHEMA_VERSION` stays at 4. The golden balance report is unchanged.
 - Owner to confirm: the wording "Next: ready to move on" (OD5) and the feedback boundary in Boundaries & Constraints.
 - Follow-up recorded in `deferred-work.md` (`owner: owner decision`): a Bulk order's receipt can outlive its customer and survives a move (#144 part 2).
-- Vacuity check of the acceptance criteria: the e2e case covers a counted sale and a purchase, not an Upgrades refusal. The Upgrades refusal clean-up (AC3) and the `notWon` and `noNext` survival (AC4) are covered by the controller unit tests only, not in the browser.
+- `moveOnDestination` follows the core's eligibility rule (a next location exists), so it no longer hides a next location with an empty name; config validation of empty names is deferred (`owner: unassigned`).
+- Vacuity check of the acceptance criteria: the e2e case covers a counted sale's visual feedback and an equipment purchase with its announcement, not an announced sale, an ignored click or an Upgrades refusal. The Upgrades refusal clean-up (AC3) and the `notWon` and `noNext` survival (AC4) are covered by the controller unit tests only, not in the browser.
 
 ## Spec Change Log
 
 ## Review Triage Log
 
 - Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review. No reviewer layers ran (Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor: none), so there are no findings to list.
-- Independent bmad-code-review pass: not yet run.
+- Independent bmad-code-review pass (Sonnet, high effort, 2027-01-01): all four layers ran as subagents: Blind Hunter (11 findings), Edge Case Hunter, Verification Gap (4 unit mutants, all failed the unit tests; the clean-up block removed fails the e2e case) and Acceptance Auditor. Auditor verdict: PASS WITH FINDINGS; AC1 to AC6 and OD5 are implemented and tested, with no violation of a binding constraint. Findings and dispositions:
+  1. Low, patched (7cfe273 test, 6d105a4 fix): the subscriber's synchronous redraw inside `dispatch` drew the departing sale and purchase with no arrival note when Move on ended an event or boost. It is skipped while `onMoveOn` handles the dispatch, because `onMoveOn` always redraws.
+  2. Low, patched (d71b301 test, 98d1022 fix): `MapTab` `stateOf` compared location object identity; it now compares `i === location + 1 && next !== undefined`, tested with a config that returns cloned locations.
+  3. Low, patched (5a64ebd): the D17 comment deleted from `LocationStatus.tsx` is restored beside `moveOnDestination`.
+  4. Low, patched (5a64ebd): comments for `FeedbackScope`, `actionScope` and `sayUpgrade` state the scope rule.
+  5. Low, patched (fb07cd5): the e2e comment no longer says a counted sale has live text; the saved win is read as structured JSON, not a substring. The announced sale and ignored-click notes are covered by unit tests only, and the PR says so.
+  6. Low, patched (6315ddf): the reopen test reads the Float in the Till cost from `core.config.franchise`.
+  7. Low, patched and deferred (d71b301, 98d1022; deferred-work.md, `owner: unassigned`): `moveOnDestination` now returns the next location whenever the core would allow the move (OD5), whatever its name, with a direct unit test for the empty name, the last stall, not won and `endOfSlice`. Rejecting empty names in config validation is deferred.
+  8. Low, patched (this log): the triage log records both reviews.
+  Dismissed: no direct `moveOnDestination` or `wonNote` test (folded into 7); no `seq` contract test (covered by `src/app/channel.test.ts`, confirmed by Verification Gap); empty Spec Change Log (no frozen claim turned out false, and the unit-only coverage is disclosed); `noNext` refusal test not asserting focus (it asserts `focusStatus` is not called); listing every note that outlives the cart (the deferral is honest); e2e buying Grill Master rather than an equipment row (both use `buy()` with scope `cart`, and unit cases cover an equipment row).
+  Owner-to-confirm: the wording "Next: ready to move on" and the feedback boundary (OD5, OD9).
 
 ## Design Notes
 

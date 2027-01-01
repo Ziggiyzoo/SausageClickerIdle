@@ -2583,3 +2583,11 @@ Recorded 2026-12-16, from the owner.
   evidence: Independent review finding 1 and the fix spec Change Log. At £1 trillion lifetime Cash the literal £187.2 regression is recoverable when the spendable balance retains the grant.
   owner: owner decision
   note: Recommend accepting the measured precision for this fix. Decide separately whether to expose an exact transaction amount when neither Cash field retains it.
+
+## Deferred from: code review of spec-fix-move-on-map-feedback.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-move-on-map-feedback.md`
+  summary: Config validation does not reject an empty location name. The schema's location `name` is `v.string()` with no minimum length.
+  evidence: Independent review finding 7. The core's `noNext` depends only on `location + 1 >= length`, so a won stall with an empty-named successor can move on. The UI now follows the core (`moveOnDestination` in `src/ui/play.ts`, tested in `src/ui/play.test.ts`), but the button would read "Move on to " and the Map row and win note would carry an empty name. The shipped config has no such location.
+  owner: unassigned
+  note: Recommended: add `minLength(1)` to the location name in `src/core/config/schema.ts` with a config test that rejects an empty name.
