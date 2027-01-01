@@ -26,6 +26,7 @@ const summary = (cash: number, extra: Record<string, unknown> = {}) => ({
   rate: 0.5,
   shareBefore: 0,
   shareAfter: 0,
+  departureEvent: null,
   boostCashEarned: ZERO,
   boostSharesEarned: ZERO,
   ...extra,

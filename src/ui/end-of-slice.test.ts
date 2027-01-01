@@ -137,6 +137,7 @@ describe('when it shows (AC 3, 4)', () => {
         rate: 0.5,
         shareBefore: 0.5,
         shareAfter: 0.4,
+        departureEvent: null,
       },
       claimed: false,
       bonus: null,
