@@ -2562,6 +2562,14 @@ Recorded 2026-12-16, from the owner.
   owner: unassigned
   note: TEA test review. It is unverified whether the offer controller's startup announcement, scheduled after the initial render in `src/app/main.ts`, can overwrite the close message.
 
+## Deferred from: fix move-on-map-feedback (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-move-on-map-feedback.md`
+  summary: A Bulk order's reward announcement can stay in the Play messages after its customer has gone, and it survives a Move on. `createCustomerController` announces it as a customer reward, not as a cart sale or purchase, so the Move on feedback clean-up leaves it alone. It reads as a receipt of the old cart in the new one.
+  evidence: fix move-on-map-feedback Code Map; the clean-up boundary is cart sale, equipment purchase and Upgrades refusals (AC3, AC4), tested in `src/app/play-controller.test.ts` and `tests/e2e/play.spec.ts`.
+  owner: owner decision
+  note: belongs with the #144 part 2 message-lifetime question (how long any message stays). Recommended: settle it there, with the welcome-back and before-you-go reward notes, which carry across a move by design.
+
 ## Deferred from: code review of spec-fix-customer-receipt.md (2027-01-01)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-customer-receipt.md`
@@ -2575,3 +2583,11 @@ Recorded 2026-12-16, from the owner.
   evidence: Independent review finding 1 and the fix spec Change Log. At £1 trillion lifetime Cash the literal £187.2 regression is recoverable when the spendable balance retains the grant.
   owner: owner decision
   note: Recommend accepting the measured precision for this fix. Decide separately whether to expose an exact transaction amount when neither Cash field retains it.
+
+## Deferred from: code review of spec-fix-move-on-map-feedback.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-move-on-map-feedback.md`
+  summary: Config validation does not reject an empty location name. The schema's location `name` is `v.string()` with no minimum length.
+  evidence: Independent review finding 7. The core's `noNext` depends only on `location + 1 >= length`, so a won stall with an empty-named successor can move on. The UI now follows the core (`moveOnDestination` in `src/ui/play.ts`, tested in `src/ui/play.test.ts`), but the button would read "Move on to " and the Map row and win note would carry an empty name. The shipped config has no such location.
+  owner: unassigned
+  note: Recommended: add `minLength(1)` to the location name in `src/core/config/schema.ts` with a config test that rejects an empty name.

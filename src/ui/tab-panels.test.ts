@@ -6,7 +6,7 @@ import type { ComponentChildren } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { div, fromNumber, max, toNumber } from '../core/big/index.ts'
 import { createCore, dividendKey } from '../core/index.ts'
-import type { Conquered, GameState } from '../core/index.ts'
+import type { Conquered, GameConfig, GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { createSnapshotStore } from '../runtime/index.ts'
 import { byRole, byTag, fire, installFakeDom, withAttr } from './fake-dom.testing.ts'
@@ -55,7 +55,12 @@ const offers = (over: Partial<OfflineOffersProps['beforeYouGo']> = {}, playing =
   beforeYouGo: { ...OFFER, canPlay: true, onPlay: () => {}, ...over },
 })
 
-const mount = (patch: Partial<GameState> = {}, play: Partial<PlayProps> = {}, offlineOffers?: OfflineOffersProps) => {
+const mount = (
+  patch: Partial<GameState> = {},
+  play: Partial<PlayProps> = {},
+  offlineOffers?: OfflineOffersProps,
+  viewConfig: GameConfig = config,
+) => {
   dom = installFakeDom()
   const state = { ...core.initialState(1), ...patch }
   const { store, publish } = createSnapshotStore(
@@ -65,7 +70,7 @@ const mount = (patch: Partial<GameState> = {}, play: Partial<PlayProps> = {}, of
   const view: GameView = {
     store,
     core,
-    config,
+    config: viewConfig,
     format: (value) => format(value, { numberFormat: 'named' }),
     keyboardShortcuts: () => true,
   }
@@ -139,6 +144,12 @@ describe('every tab (AC 6)', () => {
 })
 
 describe('the Map tab (AC 1)', () => {
+  const [current, next, ...later] = region.locations.map((location) => location.name)
+  const readyRows = [
+    `${current}: Current, won: ready to move on`,
+    `${next}: Next: ready to move on`,
+    ...later.map((name) => `${name}: Locked`),
+  ]
   const states = (root: FakeNode) => {
     const list = withAttr(root, 'aria-label', 'Locations')[0]!
     return items(list).map((li) => li.textContent.trim())
@@ -155,6 +166,47 @@ describe('the Map tab (AC 1)', () => {
     const { root } = mount({ ...third, win: { heldSince: 0, peakShare: 0.9 } })
     await open(root, 'Map')
     expect(states(root)[2]).toBe(`${region.locations[2]!.name}: Current, won: ready to move on`)
+  })
+
+  it('offers only the next stall on Map when Location status offers Move on', async () => {
+    const { root, move } = mount()
+    const status = section(root, 'Location status')
+    expect(byTag(status, 'button')).toHaveLength(0)
+    await open(root, 'Map')
+    expect(states(root)).toEqual([`${current}: Current`, ...[next, ...later].map((name) => `${name}: Locked`)])
+
+    await move({ win: { heldSince: 0, peakShare: 0.9 } })
+    expect(byTag(section(root, 'Location status'), 'button').map((node) => node.textContent)).toEqual([
+      `Move on to ${next}`,
+    ])
+    expect(states(root)).toEqual(readyRows)
+  })
+
+  it('shows the same destination from a fresh won store', async () => {
+    const { root } = mount({ win: { heldSince: 0, peakShare: 0.9 } })
+    const status = section(root, 'Location status')
+    expect(byRole(status, 'status').map((node) => node.textContent)).toEqual([''])
+    expect(byTag(status, 'p').map((node) => node.textContent)).toEqual([
+      `You have won ${current}. Press Move on when you are ready.`,
+    ])
+    expect(byTag(status, 'button').map((node) => node.textContent)).toEqual([`Move on to ${next}`])
+    await open(root, 'Map')
+    expect(states(root)).toEqual(readyRows)
+  })
+
+  it('reads the next row by position, not by the identity of a location object', () => {
+    // Every read of the region's locations returns fresh copies, as a config that is rebuilt on each access would.
+    const cloning: GameConfig = {
+      ...config,
+      regions: config.regions.map((r) => ({
+        ...r,
+        get locations() {
+          return region.locations.map((l) => ({ ...l }))
+        },
+      })),
+    }
+    const { root } = mount({ win: { heldSince: 0, peakShare: 0.9 } }, {}, undefined, cloning)
+    return open(root, 'Map').then(() => expect(states(root)).toEqual(readyRows))
   })
 
   it('does not say a won last location is ready to move on, because the core never leaves it', async () => {

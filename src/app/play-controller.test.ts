@@ -509,6 +509,176 @@ describe('buying a dividend upgrade, Night Shift and Franchise upgrades (AC 2, A
     expect(redraw.mock.calls.length).toBe(calls)
     expect(props().upgradeNote).toBe(note)
   })
+
+  describe('departing cart feedback (AC3 and AC4)', () => {
+    const win = { heldSince: 5, peakShare: 0.96 }
+    const destination = config.regions[0]!.locations[2]!
+    const arrival = `You have moved on to ${destination.name}. You now face ${destination.rivalName}.`
+    type Props = ReturnType<ReturnType<typeof createPlayController>['props']>
+    const buyDividend = (props: Props) => props.onBuyDividend(0, 0)
+    const buyNightShift = (props: Props) => props.onBuyNightShift()
+
+    const setupDeparture = (running: Partial<GameState> = {}) => {
+      const game = setup({ ...lead, win, ...running }, ['ok'], () => 'max')
+      const { dispatch, focusStatus, move, props, redraw } = game
+      const frames: Props[] = []
+      const moveOn = () => {
+        const arrivals: Props[] = []
+        redraw.mockImplementation(() => {
+          const drawn = props()
+          frames.push(drawn)
+          if (drawn.locationNote === arrival) arrivals.push(drawn)
+        })
+        focusStatus.mockImplementation(() => expect(arrivals).not.toHaveLength(0))
+        dispatch.mockImplementationOnce(() => {
+          move({ location: 2, win: null, owned: {}, revision: 3, activeEvent: null, customerBoost: null })
+          return 'ok'
+        })
+        props().onMoveOn()
+        expect(focusStatus).toHaveBeenCalledTimes(1)
+        return arrivals[0]!
+      }
+      return { ...game, frames, moveOn }
+    }
+
+    it.each([
+      [`Not enough Cash to upgrade the ${parish} dividend.`, buyDividend, 'insufficient'],
+      [`The ${parish} dividend could not be upgraded.`, buyDividend, 'notConquered'],
+      ['Not enough Cash to buy Night Shift.', buyNightShift, 'insufficient'],
+      ['Night Shift could not be bought.', buyNightShift, 'unknown'],
+    ] as const)(
+      'clears departing sale and purchase feedback before announcing arrival (%s)',
+      (refusal, upgrade, result) => {
+        const { dispatch, move, moveOn, props } = setupDeparture()
+        props().onClick()
+        dispatch.mockImplementationOnce(() => {
+          move({ owned: { [bun]: 6 }, revision: 2 })
+          return 'ok'
+        })
+        props().onBuy(bun)
+        expect(props().feedback?.counted).toBe(true)
+        expect(props().actionNote).toBe(`Bought ${bunName}. Now level 6.`)
+
+        dispatch.mockReturnValueOnce(result)
+        upgrade(props())
+        expect(props()).toMatchObject({ upgradeNote: refusal, actionNote: refusal })
+        expect(moveOn()).toMatchObject({ feedback: null, upgradeNote: '', actionNote: '', locationNote: arrival })
+      },
+    )
+
+    // Dispatch publishes synchronously, so a redraw from the subscriber would paint the old cart beside no arrival note.
+    it.each([
+      ['a rival event', { activeEvent: event(rain, 10) }],
+      ['a Food critic boost', { customerBoost: { multiplier: 2, endsAt: 40 } }],
+    ] as const)('never draws the departing sale without the arrival note when %s ends with the move', (_, running) => {
+      const { dispatch, frames, move, moveOn, props } = setupDeparture(running)
+      props().onClick()
+      dispatch.mockImplementationOnce(() => {
+        move({ owned: { [bun]: 6 }, revision: 2 })
+        return 'ok'
+      })
+      props().onBuy(bun)
+      expect(props()).toMatchObject({ feedback: { counted: true }, actionNote: `Bought ${bunName}. Now level 6.` })
+      moveOn()
+      expect(frames.length).toBeGreaterThan(0)
+      for (const frame of frames) expect(frame).toMatchObject({ feedback: null, actionNote: '', locationNote: arrival })
+    })
+
+    it.each([
+      [`The ${parish} dividend is now 6%.`, buyDividend, 'ok', { dividendLevels: { '0.0': 1 } }],
+      [`The ${parish} dividend is already at its cap.`, buyDividend, 'maxed', {}],
+      ['Night Shift is now level 1.', buyNightShift, 'ok', { dimensionScope: { nightShift: 1 } }],
+      ['Night Shift is already at its top level.', buyNightShift, 'maxed', {}],
+    ] as const)('keeps notes for progress that carries over (%s)', (note, upgrade, result, progress) => {
+      const { dispatch, move, moveOn, props } = setupDeparture()
+      props().onClick()
+      dispatch.mockImplementationOnce(() => {
+        move({ ...progress, revision: 2 })
+        return result
+      })
+      upgrade(props())
+      expect(props()).toMatchObject({ upgradeNote: note, actionNote: note })
+      expect(moveOn()).toMatchObject({ feedback: null, upgradeNote: note, actionNote: note })
+    })
+
+    it.each([
+      ['equipment receipt', `Bought ${bunName}. Now level 6.`],
+      ['equipment refusal', `Not enough Cash to buy ${bunName}.`],
+      ['ignored click', 'You are clicking too fast, so that click did not count.'],
+    ] as const)('clears the %s announcement and keeps the unrelated tab notes', (source, actionNote) => {
+      const { dispatch, move, moveOn, props } = setupDeparture()
+      dispatch.mockReturnValueOnce('maxed')
+      props().onBuyNightShift()
+      dispatch.mockReturnValueOnce('insufficient')
+      props().onBuyFranchise(tongs.id)
+      dispatch.mockReturnValueOnce('capped')
+      props().onClick()
+      if (source === 'equipment receipt') {
+        dispatch.mockImplementationOnce(() => {
+          move({ owned: { [bun]: 6 }, revision: 2 })
+          return 'ok'
+        })
+        props().onBuy(bun)
+      } else if (source === 'equipment refusal') {
+        dispatch.mockReturnValueOnce('insufficient')
+        props().onBuy(bun)
+      }
+      const upgradeNote = 'Night Shift is already at its top level.'
+      const sharesNote = `Not enough Shares to buy ${tongs.name}.`
+      expect(props()).toMatchObject({
+        feedback: { counted: false },
+        upgradeNote,
+        sharesNote,
+        actionNote,
+      })
+      expect(moveOn()).toMatchObject({ feedback: null, upgradeNote, sharesNote, actionNote: '' })
+    })
+
+    it.each(['Shares', 'buy amount'] as const)(
+      'keeps the %s announcement while clearing a Cash refusal from Upgrades',
+      (source) => {
+        const { dispatch, moveOn, props } = setupDeparture()
+        dispatch.mockReturnValueOnce('insufficient')
+        props().onBuyNightShift()
+        const sharesNote = source === 'Shares' ? `Not enough Shares to buy ${tongs.name}.` : ''
+        if (source === 'Shares') {
+          dispatch.mockReturnValueOnce('insufficient')
+          props().onBuyFranchise(tongs.id)
+        } else {
+          props().onCycleBuyAmount()
+        }
+        const actionNote = sharesNote || 'Buy amount: Max.'
+        expect(props()).toMatchObject({ upgradeNote: 'Not enough Cash to buy Night Shift.', sharesNote, actionNote })
+        expect(moveOn()).toMatchObject({ upgradeNote: '', sharesNote, actionNote })
+      },
+    )
+
+    it.each([
+      ['notWon', 'You cannot move on yet.'],
+      ['noNext', 'This is the last location of the region, so there is nowhere to move on to.'],
+    ] as const)('keeps feedback when Move on returns %s', (result, locationNote) => {
+      const { dispatch, focusStatus, props } = setup(lead, ['ok'])
+      props().onClick()
+      dispatch.mockReturnValueOnce('insufficient')
+      props().onBuyFranchise(tongs.id)
+      dispatch.mockReturnValueOnce('insufficient')
+      props().onBuyNightShift()
+      dispatch.mockReturnValueOnce('insufficient')
+      props().onBuy(bun)
+      const before = {
+        feedback: props().feedback,
+        actionNote: `Not enough Cash to buy ${bunName}.`,
+        upgradeNote: 'Not enough Cash to buy Night Shift.',
+        sharesNote: `Not enough Shares to buy ${tongs.name}.`,
+      }
+      expect(props().feedback?.counted).toBe(true)
+      expect(props()).toMatchObject(before)
+      dispatch.mockReturnValueOnce(result)
+      props().onMoveOn()
+      expect(props()).toMatchObject({ ...before, locationNote })
+      expect(focusStatus).not.toHaveBeenCalled()
+    })
+  })
 })
 
 // Story 10.5: the end-of-slice screen's session state (whether Keep playing was pressed, and whether the region-complete
