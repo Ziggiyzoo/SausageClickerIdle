@@ -60,6 +60,14 @@ const returned = async (page: Page, patch: Partial<GameState> = earning, seconds
   await expect(page.getByRole('button', { name: 'Click Grill Master' })).toBeVisible()
   return page.getByRole('dialog', { name: 'Welcome back' })
 }
+// The shell draws an arrival notice two frames after the first screen (main.ts), so an assertion that nothing shows waits past them.
+const framesPassed = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+      ),
+  )
 const grillMaster = (page: Page) => page.getByRole('button', { name: 'Click Grill Master' })
 const WELCOME = 'Play Sausage Catch to claim the welcome-back bonus'
 const BOOST = 'Play Sausage Catch for a before-you-go boost'
@@ -332,15 +340,20 @@ test.describe('a Shares-only return (issue 152; AC 5, 6, 7)', () => {
     expect(first).toBeGreaterThan(0)
     await page.reload()
     await expect(grillMaster(page)).toBeVisible()
+    await framesPassed(page)
     await expect(page.getByRole('dialog', { name: 'Welcome back' })).toHaveCount(0)
     const second = (await probe(page)).shares
-    // A second settlement would add the whole 2 hours again; what the page earns in a moment is a small fraction of it.
+    // A second settlement would add `earned` again. The fixed clock lets the page earn only a tick or two in the moment between the
+    // reload and this read, so a tenth of `earned` is a new bound (not a changed one), with about tenfold room either side.
     expect(second).toBeGreaterThanOrEqual(first)
     expect(second - first).toBeLessThan(toNumber(earned) / 10)
   })
 
   test('a 59 second absence shows nothing', async ({ page }) => {
     const notice = await returned(page, sharesOnly, 59)
+    // The absence was settled (it credited Shares) and the frames the notice would need have passed.
+    expect((await probe(page)).shares).toBeGreaterThan(0)
+    await framesPassed(page)
     await expect(notice).toHaveCount(0)
     await expect(grillMaster(page)).toBeFocused()
   })
