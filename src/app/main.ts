@@ -11,6 +11,7 @@ import type { BootReady } from './boot.ts'
 import { watchBulkBuy } from './bulk-buy-watcher.ts'
 import { buyAction, effectiveBuyAmount } from './buy-amount.ts'
 import { createCustomerController } from './customer-controller.ts'
+import { createAwayNoticeRelay } from './away-notice-relay.ts'
 import { createOfflineOffersController, offerFigures } from './offline-offers-controller.ts'
 import { createBareDiagnostics, createDiagnostics, createDiagnosticsController } from './diagnostics.ts'
 import { format, formatSpoken } from '../ui/format/index.ts'
@@ -61,6 +62,8 @@ let timeScale = () => 1
 let customersWait = () => false
 // The welcome-back and before-you-go offers (Story 9.6), once a game runs, and the player's number format for them.
 let offlineOffers: ReturnType<typeof createOfflineOffersController> | undefined
+// A Shares-only absence (issue 152) is settled inside `start()`, before its controller exists: the relay hands it over.
+const awayNotices = createAwayNoticeRelay()
 let numberFormat: () => NumberFormat = () => 'named'
 let miniGame: ReturnType<typeof createMiniGameController> | undefined
 let characterKeys = () => true
@@ -214,6 +217,7 @@ function mount(game: BootReady) {
             state.activeEvent === null ? null : { id: state.activeEvent.id, endsAt: state.activeEvent.endsAt },
           nextEventAt: state.boundaries.find((b) => b.kind === 'eventStart')?.at ?? null,
           cash: toNumber(state.cash),
+          shares: toNumber(state.shares),
           incomePerSecond: toNumber(runtime.getSnapshot().derived.incomePerSecond),
           eventsCountered: state.eventsCountered,
           customer:
@@ -313,6 +317,7 @@ function mount(game: BootReady) {
     formatCash: (cash) => format(cash, { numberFormat: numberFormat() }),
     bandOf: (gameId, score) => core.bands.resolveBand(gameId, score),
   })
+  awayNotices.attach(offlineOffers)
 
   // The Buy amount control appears the moment bulk-buy unlocks, not at the next change of a setting (Story 8.5).
   bulkBuy = () => bulkBuyUnlocked(core, runtime.getSnapshot().state)
@@ -500,6 +505,10 @@ readSettings(platform.storage)
       reportError,
       onSaveResult: (stored) => problems.saveResult(stored),
       onSuperseded: () => problems.superseded(),
+      beforeStart: (runtime) => {
+        awayNotices.reset()
+        runtime.onAwayNotice(awayNotices.receive)
+      },
     })
   })
   .then((result) => {
