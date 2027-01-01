@@ -1,9 +1,17 @@
 // Story 9.1, AC 5 and WCAG 4.1.3: the controller turns the runtime's state into what the customer component shows and
 // announces, and sends the dismissal as a core action.
 import { describe, expect, it, vi } from 'vitest'
+import { fromNumber, mul, sub, toNumber } from '../core/big/index.ts'
+import type { Big } from '../core/big/index.ts'
+import { createCore } from '../core/index.ts'
 import type { Action, GameState } from '../core/index.ts'
+import { config } from '../data/index.ts'
 import type { RegistryEntry } from '../minigames/registry.ts'
+import { createMemoryPlatform } from '../platform/memory/index.ts'
+import { createRuntime } from '../runtime/runtime.ts'
+import type { Checkpoint } from '../runtime/runtime.ts'
 import type { Snapshot } from '../runtime/store.ts'
+import { formatSpoken } from '../ui/format/index.ts'
 import { createCustomerController } from './customer-controller.ts'
 import type { MiniGameController } from './minigame-controller.ts'
 import type { OpenOptions } from './minigame-controller.ts'
@@ -22,23 +30,8 @@ const state = (customer: GameState['customer'], customersServed = 0, extra: Extr
 })
 const ENTRY = { name: 'Sausage Catch', game: { id: 'sausage-catch' } } as unknown as RegistryEntry
 
-const setup = (
-  first: GameState['customer'] = null,
-  focusRegion: () => void = () => {},
-  holdsFocus: () => boolean = () => false,
-) => {
-  let snapshot = state(first)
-  const listeners = new Set<() => void>()
-  const store = {
-    getSnapshot: () => snapshot,
-    subscribe: (l: () => void) => {
-      listeners.add(l)
-      return () => void listeners.delete(l)
-    },
-  }
-  const dispatch = vi.fn<(action: Action) => void>()
-  const redraw = vi.fn()
-  // A stand-in for the mini-game controller: it records what the customer asks of it and lets a test close it.
+// A stand-in for the mini-game controller: it records what the customer asks of it and lets a test close it.
+const setupHost = () => {
   const openListeners = new Set<(open: boolean) => void>()
   let isOpen = false
   const options: { current: OpenOptions | null } = { current: null }
@@ -60,6 +53,31 @@ const setup = (
       return () => void openListeners.delete(l)
     },
   }
+  return { miniGame, options }
+}
+
+const setup = (
+  first: GameState['customer'] = null,
+  focusRegion: () => void = () => {},
+  holdsFocus: () => boolean = () => false,
+) => {
+  let snapshot = state(first)
+  const listeners = new Set<() => void>()
+  const checkpointListeners = new Set<(point: Checkpoint) => void>()
+  const store = {
+    getSnapshot: () => snapshot,
+    subscribe: (l: () => void) => {
+      listeners.add(l)
+      return () => void listeners.delete(l)
+    },
+    onCheckpoint: (l: (point: Checkpoint) => void) => {
+      checkpointListeners.add(l)
+      return () => void checkpointListeners.delete(l)
+    },
+  }
+  const dispatch = vi.fn<(action: Action) => void>()
+  const redraw = vi.fn()
+  const { miniGame, options } = setupHost()
   const controller = createCustomerController({
     store,
     dispatch,
@@ -91,7 +109,9 @@ const setup = (
     snapshot = state(customer, served, extra)
     for (const l of [...listeners]) l()
   }
-  return { controller, dispatch, redraw, move, miniGame, options, listeners, redrawn: () => redraw.mock.calls.length }
+  return {
+    controller, dispatch, redraw, move, miniGame, options, listeners, checkpointListeners, redrawn: () => redraw.mock.calls.length,
+  }
 }
 const critic = { type: 'food-critic', arrivedAt: 10, leavesAt: 25 } as const
 const bulk = { type: 'bulk-order', arrivedAt: 300, leavesAt: 315 } as const
@@ -233,6 +253,140 @@ const claimWith = (options: { current: OpenOptions | null }, score: number) => {
 const session = { gameId: 'sausage-catch', seed: 77, remaining: 12 }
 const critic2 = { ...critic, session }
 const bulk2 = { ...bulk, session }
+
+const core = createCore(config)
+const balance = core.config.balance
+const score = 22
+const freeSeconds = balance.CUSTOMER_BULK_FREE_SECONDS
+const claimSeconds = balance.CUSTOMER_BULK_BIG_SECONDS * balance.MINIGAME_REWARD_CAP
+const sayCash = (amount: Big) => `£${formatSpoken(amount, { numberFormat: 'named' })}`
+
+const bulkReceipt = (
+  route: 'free' | 'claim',
+  { customersServed = 0, cashEarned = 0, elapsedMs = 0 } = {},
+) => {
+  const platform = createMemoryPlatform()
+  const reportError = vi.fn()
+  const seeded = core.checkWin({
+    ...core.initialState(1),
+    owned: { 'bun-tray': 12 },
+    customersServed,
+    cashEarned: fromNumber(cashEarned),
+  })
+  const runtime = createRuntime({
+    core,
+    platform,
+    seed: 1,
+    state: { ...seeded, customer: { ...bulk, arrivedAt: seeded.time, leavesAt: seeded.time + 15 } },
+    reportError,
+  })
+  const { miniGame, options } = setupHost()
+  const bestCritic = core.customerReward('food-critic', ENTRY.game.id, score)
+  const controller = createCustomerController({
+    store: runtime,
+    dispatch: runtime.dispatch,
+    redraw: () => {},
+    focusRegion: () => {},
+    rewards: {
+      criticMultiplier: balance.CUSTOMER_CRITIC_FREE_MULTIPLIER,
+      criticSeconds: balance.CUSTOMER_CRITIC_FREE_SECONDS,
+      bulkSeconds: freeSeconds,
+      bigCriticBest: bestCritic.multiplier ?? 1,
+      bigCriticSeconds: bestCritic.seconds,
+      bigBulkBestSeconds: claimSeconds,
+    },
+    cashFor: (seconds) => sayCash(mul(runtime.getSnapshot().derived.incomePerSecond, fromNumber(seconds))),
+    miniGame,
+    game: ENTRY,
+    reward: core.customerReward,
+  })
+  const checkpoints: GameState[] = []
+  const actionType = route === 'free' ? 'serveCustomer' : 'claimCustomerGame'
+  const off = runtime.onCheckpoint((point) => {
+    if (point.reason === 'beforeAction' && point.action.type === actionType) {
+      checkpoints.push(runtime.getSaveInput().state)
+    }
+  })
+  try {
+    runtime.start()
+    if (route === 'claim') controller.props().onPlay()
+    const prior = runtime.getSnapshot()
+    platform.clock.advance(elapsedMs)
+    expect(runtime.getSnapshot()).toBe(prior)
+
+    if (route === 'claim') claimWith(options, score)
+    else controller.props().onTake()
+
+    const after = runtime.getSnapshot()
+    expect(reportError).not.toHaveBeenCalled()
+    expect(checkpoints).toHaveLength(1)
+    const before = checkpoints[0]!
+    return {
+      prior,
+      before,
+      income: toNumber(core.derive(before, core.context()).incomePerSecond),
+      after,
+      delta: sub(after.state.cashEarned, before.cashEarned),
+      receipt: controller.props().announcement,
+    }
+  } finally {
+    off()
+    controller.dispose()
+    runtime.stop()
+  }
+}
+
+describe('Bulk order Cash receipts (fix #148)', () => {
+  it('reports the grant when the 25th free serve lifts income', () => {
+    const { before, income, after, delta, receipt } = bulkReceipt('free', { customersServed: 24 })
+
+    expect(before.achievements).not.toContain('regular-custom')
+    expect(after.state.customersServed).toBe(25)
+    expect(after.state.achievements).toEqual([...before.achievements, 'regular-custom'])
+    expect(toNumber(after.derived.incomePerSecond)).toBeGreaterThan(income)
+    expect(toNumber(delta)).toBeCloseTo(income * freeSeconds, 8)
+    expect(receipt).toBe(`Bulk order served: ${sayCash(delta)} Cash added, worth ${freeSeconds} seconds of your income.`)
+  })
+
+  it('reports the grant when a claim crosses £1m lifetime Cash', () => {
+    const { before, income, after, delta, receipt } = bulkReceipt('claim', { cashEarned: 999_999 })
+
+    expect(before.customer?.session?.gameId).toBe(ENTRY.game.id)
+    expect(toNumber(before.cashEarned)).toBeLessThan(1_000_000)
+    expect(toNumber(after.state.cashEarned)).toBeGreaterThanOrEqual(1_000_000)
+    expect(before.familyCounts['cash-earned'] ?? 0).toBe(0)
+    expect(after.state.familyCounts['cash-earned']).toBe(1)
+    expect(after.state.customer).toBeNull()
+    expect(after.state.customersServed).toBe(before.customersServed + 1)
+    expect(toNumber(after.derived.incomePerSecond)).toBeGreaterThan(income)
+    expect(toNumber(delta)).toBeCloseTo(income * claimSeconds, 8)
+    expect(toNumber(sub(after.state.cash, before.cash))).toBeCloseTo(toNumber(delta), 8)
+    expect(after.state.minigameReadyAt).toBe(before.time + balance.MINIGAME_COOLDOWN)
+    expect(receipt).toBe(
+      `Bulk order served with Sausage Catch (perfect, score ${score}): ${sayCash(delta)} Cash added, worth ${claimSeconds} seconds of your income.`,
+    )
+  })
+
+  it.each(['free', 'claim'] as const)('reports only the grant without a milestone (%s)', (route) => {
+    const { prior, before, income, after, delta, receipt } = bulkReceipt(route, { elapsedMs: 1_000 })
+    const seconds = route === 'free' ? freeSeconds : claimSeconds
+    const prefix = route === 'free' ? 'Bulk order served' : `Bulk order served with Sausage Catch (perfect, score ${score})`
+
+    expect(before.time).toBe(prior.state.time + 1)
+    expect(toNumber(sub(before.cashEarned, prior.state.cashEarned))).toBeCloseTo(income, 8)
+    expect(income).toBeGreaterThan(0)
+    expect(after.state.customersServed).toBe(before.customersServed + 1)
+    expect(after.state.achievements).toEqual(before.achievements)
+    expect(after.state.familyCounts).toEqual(before.familyCounts)
+    expect(toNumber(after.derived.incomePerSecond)).toBe(income)
+    expect(toNumber(delta)).toBeCloseTo(income * seconds, 8)
+    expect(toNumber(sub(after.state.cash, before.cash))).toBeCloseTo(toNumber(delta), 8)
+    expect(after.state.minigameReadyAt).toBe(
+      route === 'free' ? before.minigameReadyAt : before.time + balance.MINIGAME_COOLDOWN,
+    )
+    expect(receipt).toBe(`${prefix}: ${sayCash(delta)} Cash added, worth ${seconds} seconds of your income.`)
+  })
+})
 
 describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
   it('words the bigger offer from the config', () => {
@@ -463,10 +617,12 @@ describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
 // Story 10.1 (spec-9-1 carry): a second mount replaces the controller, so the first must stop listening to the store.
 describe('dispose', () => {
   it('removes its store subscription, so a replaced controller no longer redraws', () => {
-    const { controller, listeners, move, redraw } = setup()
+    const { controller, listeners, checkpointListeners, move, redraw } = setup()
     expect(listeners.size).toBe(1)
+    expect(checkpointListeners.size).toBe(1)
     controller.dispose()
     expect(listeners.size).toBe(0)
+    expect(checkpointListeners.size).toBe(0)
     redraw.mockClear()
     move(critic)
     expect(redraw).not.toHaveBeenCalled()
