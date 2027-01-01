@@ -128,6 +128,21 @@ describe('createCore validation', () => {
     }
   })
 
+  it('requires an existing one-based region for regionComplete', () => {
+    const base = tinyConfig()
+    const regions = [...base.regions, { ...base.regions[0]!, id: 'high-street', itemIds: [] }]
+    const withSelector = (selector: { region?: number }) => ({
+      ...base,
+      regions,
+      achievements: [{ id: 'regional-win', name: 'Regional win', condition: { kind: 'regionComplete', ...selector } }],
+    })
+    const lastRegion = withSelector({ region: regions.length })
+    expect(createCore(lastRegion).config.achievements).toEqual(lastRegion.achievements)
+    for (const selector of [{}, { region: 0 }, { region: 1.5 }, { region: regions.length + 1 }]) {
+      expect(failure(withSelector(selector)).path).toBe('achievements.0.condition.region')
+    }
+  })
+
   it('requires a non-blank tier label on each region', () => {
     const base = tinyConfig()
     const region: Record<string, unknown> = { ...base.regions[0] }
