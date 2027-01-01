@@ -1,7 +1,7 @@
 // Story 7.2, AC 1 and 8: what triggers a save, against in-memory storage and a fake clock. Lives in app/ because runtime
 // may not import platform.
 import { describe, expect, it, vi } from 'vitest'
-import { toNumber, ZERO } from '../core/big/index.ts'
+import { fromNumber, toNumber, ZERO } from '../core/big/index.ts'
 import { createCore, emit, restoreRng } from '../core/index.ts'
 import type { GameConfig, GameState } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
@@ -423,6 +423,42 @@ describe('before Move on, import and a migration (AC 1, AC 4)', () => {
     expect(saved(SAVE_KEYS.backups[0])?.state.location).toBe(0)
     expect(saved(SAVE_KEYS.backups[0])?.state.win).not.toBeNull()
     expect(saved(SAVE_KEYS.current)?.state.location).toBe(1)
+  })
+
+  // Issue #150 AC6: the Map and feedback fix adds no payload field and no new write, so the one checkpoint Move on already makes
+  // must reopen with one conquest and one Float in the Till grant, and the new location must stay unwon so a retry is refused.
+  it('reopens a Move on checkpoint with one conquest and one Float in the Till grant', async () => {
+    // Shares earned must cover the 20 Shares the level cost, or the writer refuses the state.
+    const float = {
+      ...won(),
+      shares: fromNumber(5),
+      sharesEarned: fromNumber(25),
+      franchiseLevels: { 'float-in-the-till': 1 },
+    }
+    const { runtime, platform } = await setup({ state: float })
+    const before = runtime.getSnapshot().state
+    const income = toNumber(core.derive(before, { entitlements: new Set<string>() }).incomeBeforeEvents)
+    expect(income).toBeGreaterThan(0)
+    runtime.dispatch({ type: 'moveOn' })
+
+    const reopened = await createSaveStore({ storage: platform.storage, save: core.save, gameVersion: '0.1.0' }).load()
+    if (reopened.kind !== 'loaded') throw new Error(`expected a loaded save, got ${reopened.kind}`)
+    const state = reopened.loaded.state
+    expect(state.location).toBe(1)
+    expect(state.win).toBeNull()
+    expect(toNumber(state.shares)).toBe(5)
+    expect(state.franchiseLevels).toEqual({ 'float-in-the-till': 1 })
+    expect(state.conquered).toHaveLength(1)
+    expect(state.conquered[0]).toMatchObject({ region: 0, location: 0 })
+    const floatSeconds = 60 * core.config.franchise.find((f) => f.id === 'float-in-the-till')!.effect
+    expect(toNumber(state.cash)).toBeCloseTo(core.config.balance.START_CASH + floatSeconds * income, 6)
+
+    const retry = core.applyResult(state, { type: 'moveOn' })
+    expect(retry.result).toBe('notWon')
+    expect(retry.state.conquered).toEqual(state.conquered)
+    expect(toNumber(retry.state.cash)).toBe(toNumber(state.cash))
+    expect(toNumber(retry.state.shares)).toBe(toNumber(state.shares))
+    expect(retry.state.franchiseLevels).toEqual(state.franchiseLevels)
   })
 
   it('writes the backup shift before current: the backup is in storage ahead of the new current', async () => {
