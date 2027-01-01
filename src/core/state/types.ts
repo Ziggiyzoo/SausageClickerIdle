@@ -103,7 +103,9 @@ export type OfflineSummary = {
   readonly departureEvent: {
     readonly id: string
     readonly name: string
+    // Share at departure (0 to 1) with the event in effect. The regular comparison ignores the event.
     readonly shareAtDeparture: number
+    // Percentage change from event-free Cash credit. Null without a positive baseline or a reportable change.
     readonly cashPercent: number | null
   } | null
   // The Cash the before-you-go boost added to `cashEarned` (0 when none applied), so a screen and the harness can

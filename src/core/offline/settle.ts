@@ -1,4 +1,4 @@
-import { ZERO, add, div, eq, fromNumber, gt, mul, sub, toNumber } from '../big/index.ts'
+import { ZERO, add, fromNumber, gt, mul, sub } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import type { createRival } from '../rival/index.ts'
 import { NO_CONTEXT } from '../state/context.ts'
@@ -72,9 +72,13 @@ export const createSettle = (
       const segment = yours ? Math.min(credited, Math.max(0, event.endsAt - state.time)) : 0
       const multiplier = yours ? event.multiplier : 1
       const effective = segment * multiplier + (credited - segment)
-      return { credited, cashEarned: mul(figures.incomeBeforeEvents, fromNumber(figures.offlineRate * effective)) }
+      return {
+        credited,
+        segment,
+        cashEarned: mul(figures.incomeBeforeEvents, fromNumber(figures.offlineRate * effective)),
+      }
     }
-    const { credited, cashEarned } = earn(d)
+    const { credited, segment, cashEarned } = earn(d)
     const boostCashEarned = spent ? sub(cashEarned, earn(plain).cashEarned) : ZERO
     // Shares ignore a running event, as before; only the rate and the cap differ between the boosted and the plain figures.
     const sharesFor = (figures: Derived) =>
@@ -82,11 +86,17 @@ export const createSettle = (
     const sharesEarned = sharesFor(d)
     const boostSharesEarned = spent ? sub(sharesEarned, sharesFor(plain)) : ZERO
 
-    const quietCash = yours ? mul(d.incomeBeforeEvents, fromNumber(d.offlineRate * credited)) : ZERO
-    const cashPercent =
-      gt(quietCash, ZERO) && !eq(cashEarned, quietCash)
-        ? toNumber(div(mul(sub(cashEarned, quietCash), fromNumber(100)), quietCash))
-        : null
+    let cashPercent: number | null = null
+    if (
+      yours &&
+      segment > 0 &&
+      event.multiplier !== 1 &&
+      gt(mul(d.incomeBeforeEvents, fromNumber(d.offlineRate * credited)), ZERO)
+    ) {
+      // Income and rate cancel from the comparison. Rounded credits can differ even for a neutral event.
+      const percent = (segment / credited) * (event.multiplier - 1) * 100
+      if (Number.isFinite(percent)) cashPercent = percent
+    }
     const departureEvent =
       event === null
         ? null

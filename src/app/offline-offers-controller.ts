@@ -52,12 +52,14 @@ const optionalLines = (summary: OfflineSummary, spendable: boolean): readonly st
     const actual = event.shareAtDeparture * 100
     const quiet = summary.shareBefore * 100
     const printedGap = Number(shown(actual)) - Number(shown(quiet))
-    // Use the raw difference for the sign when both departure shares round to the same figure.
-    const share = signedEffect(printedGap || event.shareAtDeparture - summary.shareBefore, shown(Math.abs(printedGap)))
+    // Match the gap to the displayed shares even when each share rounds in a different direction.
+    const magnitude = shown(Math.abs(printedGap))
+    const share = signedEffect(printedGap || event.shareAtDeparture - summary.shareBefore, magnitude)
+    const unit = magnitude === '1' ? 'point' : 'points'
     const cash = event.cashPercent === null ? '' : `Cash earned: ${signedEffect(event.cashPercent)}%. `
     lines.push(
       `Rival event when you left: ${event.name}, which ended while you were away. ${cash}` +
-        `Market share when you left: ${share} points, not counted in the figures above.`,
+        `Market share when you left: ${share} ${unit}, not counted in the figures above.`,
     )
   }
   if (spendable) lines.push(SPEND)
@@ -379,7 +381,7 @@ export const createOfflineOffersController = ({
         ? `The offline cap was hit, so only the first ${duration(creditedSeconds)} counted.`
         : 'The offline cap was not hit.',
     ]
-    // The notice's no-x2 line already explains the zero Cash credit.
+    // Owner decision (PR #164, 2027-01-01): the notice's no-x2 line already explains the zero Cash credit.
     if (includeCash) lines.push(`Cash earned: ${formatCash(cashEarned)}.`)
     lines.push(`Shares earned: ${formatCash(sharesEarned)}.`)
     if (gt(summary.boostCashEarned, ZERO) || gt(summary.boostSharesEarned, ZERO))
