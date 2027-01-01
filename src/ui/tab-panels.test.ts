@@ -1,7 +1,7 @@
 // Story 10.3 at component level: what each tab shows (Map, Upgrades, Shares, Achievements) and the hidden achievement's name.
 // The Settings tab's wiring is in shell-failure.test.ts. Playwright (tests/e2e/tabs.spec.ts) checks the same tabs in a real
 // browser, with axe.
-import { h } from 'preact'
+import { h, options } from 'preact'
 import type { ComponentChildren } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { div, fromNumber, max, toNumber } from '../core/big/index.ts'
@@ -22,6 +22,10 @@ import type { GameView } from './useGame.ts'
 
 const core = createCore(config)
 const balance = config.balance
+// Preact runs a component's effects from a 100 ms timer unless `act` is running. A timer left by an earlier render makes
+// `act` miss the effects of a later one, so a store subscription lands after `flush` returns and a `move` is not drawn.
+// A zero delay keeps every effect inside the `setTimeout(0)` that `flush` already awaits.
+options.requestAnimationFrame = (callback) => void setTimeout(callback, 0)
 let dom: ReturnType<typeof installFakeDom> | undefined
 afterEach(() => dom?.dispose())
 
