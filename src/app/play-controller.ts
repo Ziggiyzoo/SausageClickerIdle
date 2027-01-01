@@ -143,7 +143,9 @@ export const createPlayController = ({
       saidAchievement.say(unlockedText(unlocked))
       changed = true
     }
-    if (changed) redraw()
+    // onMoveOn always redraws after it has cleared the departing cart's notes, so a frame here would show the old cart without
+    // the arrival note.
+    if (changed && !handlingMoveOn) redraw()
   })
 
   const nameOfAchievement = (id: string) => config.achievements.find((a) => a.id === id)?.name ?? id
