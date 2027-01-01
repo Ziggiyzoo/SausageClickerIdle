@@ -428,12 +428,15 @@ describe('before Move on, import and a migration (AC 1, AC 4)', () => {
   // Issue #150 AC6: the Map and feedback fix adds no payload field and no new write, so the one checkpoint Move on already makes
   // must reopen with one conquest and one Float in the Till grant, and the new location must stay unwon so a retry is refused.
   it('reopens a Move on checkpoint with one conquest and one Float in the Till grant', async () => {
-    // Shares earned must cover the 20 Shares the level cost, or the writer refuses the state.
+    // The level's cost comes from the shipped config, so a cost change fails here and not as a save the writer refuses. Shares
+    // earned must cover what the level cost.
+    const floatLevel = core.config.franchise.find((f) => f.id === 'float-in-the-till')!
+    const kept = 5
     const float = {
       ...won(),
-      shares: fromNumber(5),
-      sharesEarned: fromNumber(25),
-      franchiseLevels: { 'float-in-the-till': 1 },
+      shares: fromNumber(kept),
+      sharesEarned: fromNumber(floatLevel.baseCost + kept),
+      franchiseLevels: { [floatLevel.id]: 1 },
     }
     const { runtime, platform } = await setup({ state: float })
     const before = runtime.getSnapshot().state
@@ -446,11 +449,11 @@ describe('before Move on, import and a migration (AC 1, AC 4)', () => {
     const state = reopened.loaded.state
     expect(state.location).toBe(1)
     expect(state.win).toBeNull()
-    expect(toNumber(state.shares)).toBe(5)
-    expect(state.franchiseLevels).toEqual({ 'float-in-the-till': 1 })
+    expect(toNumber(state.shares)).toBe(kept)
+    expect(state.franchiseLevels).toEqual({ [floatLevel.id]: 1 })
     expect(state.conquered).toHaveLength(1)
     expect(state.conquered[0]).toMatchObject({ region: 0, location: 0 })
-    const floatSeconds = 60 * core.config.franchise.find((f) => f.id === 'float-in-the-till')!.effect
+    const floatSeconds = 60 * floatLevel.effect
     expect(toNumber(state.cash)).toBeCloseTo(core.config.balance.START_CASH + floatSeconds * income, 6)
 
     const retry = core.applyResult(state, { type: 'moveOn' })
