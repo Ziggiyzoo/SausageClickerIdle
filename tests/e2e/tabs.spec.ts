@@ -129,7 +129,7 @@ test.describe('the Upgrades tab (AC 2)', () => {
     await expect(dividends).not.toContainText(`${places[2]}: £`)
     await expect(dividends).toContainText(`${config.balance.DIVIDEND_UPGRADE_SECONDS} seconds of your best income`)
     await expect(panel.getByRole('region', { name: 'Night Shift' })).toContainText(
-      `${config.balance.NIGHT_SHIFT_BASE_HOURS} hours of income`,
+      `${config.balance.NIGHT_SHIFT_BASE_HOURS} hours of your best income`,
     )
   })
 
@@ -165,6 +165,19 @@ test.describe('the Upgrades tab (AC 2)', () => {
     await expect(live(page)).toHaveText(`Not enough Cash to upgrade the ${places[0]} dividend.`)
     expect((await probe(page)).cash).toBeGreaterThanOrEqual(before.cash)
     await expect(panel.getByRole('button', { name: `Upgrade ${places[0]} dividend to 6%` })).toBeVisible()
+  })
+
+  // Issue #143: the line and the Night Shift price read the best income the save recorded, not the income now.
+  test('shows the best income and prices Night Shift on it (issue #143)', async ({ page }) => {
+    const best = 1e9
+    await start(page, { ...populated, highestIncome: fromNumber(best) })
+    const panel = await openTab(page, 'Upgrades')
+    const dividends = panel.getByRole('region', { name: 'Dividends' })
+    await expect(dividends).toContainText(`Best income: £${named(best)}/s`)
+    const hours = config.balance.NIGHT_SHIFT_BASE_HOURS
+    await expect(panel.getByRole('region', { name: 'Night Shift' })).toContainText(
+      `Costs £${named(hours * 3600 * best)}, ${hours} hours of your best income`,
+    )
   })
 
   test('says when the Cash is short, and changes nothing', async ({ page }) => {

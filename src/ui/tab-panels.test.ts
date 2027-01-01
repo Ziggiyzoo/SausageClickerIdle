@@ -235,6 +235,29 @@ describe('the Upgrades tab: dividends (AC 2)', () => {
     expect(section(panel, 'Night Shift')).toBeDefined()
   })
 
+  // Issue #143: the figure both upgrades are priced on, first in the section, also when there is nothing to upgrade yet.
+  it('shows the best income at the top of the Dividends section', async () => {
+    const { root, derived, move } = mount({ ...third, highestIncome: fromNumber(1e12) })
+    const panel = await open(root, 'Upgrades')
+    const text = () => section(panel, 'Dividends').children.map((c) => c.textContent)
+    expect(text()[0]).toBe('Dividends')
+    expect(toNumber(derived().bestIncome)).toBe(1e12)
+    expect(text()[1]).toBe(`Best income: £${named(1e12)}/s`)
+    await move({ highestIncome: fromNumber(5e12) })
+    expect(text()[1]).toBe(`Best income: £${named(5e12)}/s`)
+    // Above the saved best, the line follows the income now, as the prices do.
+    await move({ highestIncome: fromNumber(1) })
+    expect(text()[1]).toBe(`Best income: £${format(derived().bestIncome, { numberFormat: 'named' })}/s`)
+    expect(toNumber(derived().bestIncome)).toBe(toNumber(derived().incomeBeforeEvents))
+  })
+
+  it('shows the best income when there are no dividend lines, and at 0', async () => {
+    const { root } = mount({ owned: {}, revision: 1 }, {}, offers())
+    const dividends = section(await open(root, 'Upgrades'), 'Dividends')
+    expect(dividends.textContent).toMatch(/No dividends yet/)
+    expect(dividends.children.map((c) => c.textContent)[1]).toBe('Best income: £0/s')
+  })
+
   it('shows each conquered location as "Name: £X/s" through the number format, not the played location', async () => {
     const { root, derived } = mount(third)
     const panel = await open(root, 'Upgrades')
@@ -351,7 +374,11 @@ describe('the shortfall words (AC 2, AC 3)', () => {
 
 describe('the Upgrades tab: Night Shift (AC 2)', () => {
   it('shows the level, the cost in Cash and in hours of income, and the effect of a level', async () => {
-    const { root, derived } = mount({ ...third, dimensionScope: { nightShift: 1 } })
+    const { root, derived, state } = mount({
+      ...third,
+      highestIncome: fromNumber(1e12),
+      dimensionScope: { nightShift: 1 },
+    })
     const panel = await open(root, 'Upgrades')
     const night = section(panel, 'Night Shift')
     const line = derived().nightShift
@@ -359,9 +386,11 @@ describe('the Upgrades tab: Night Shift (AC 2)', () => {
     expect(night.textContent).toContain(`level 1 of ${line.maxLevel}`)
     expect(night.textContent).toContain(`£${format(line.cost, { numberFormat: 'named' })}`)
     // GDD D19 prices Night Shift in hours of income, so the screen says hours, not seconds.
+    // Issue #143: the price is hours of the best income, the higher of the income now and the saved best.
     const hours = balance.NIGHT_SHIFT_BASE_HOURS * balance.NIGHT_SHIFT_GROWTH ** line.level
-    expect(Math.round(toNumber(div(line.cost, derived().incomeBeforeEvents)))).toBe(hours * 3600)
-    expect(night.textContent).toContain(`${shownNumber(hours)} hours of income`)
+    const best = max(derived().incomeBeforeEvents, state().highestIncome)
+    expect(Math.round(toNumber(div(line.cost, best)))).toBe(hours * 3600)
+    expect(night.textContent).toContain(`${shownNumber(hours)} hours of your best income`)
     expect(night.textContent).not.toContain('seconds of')
     expect(night.textContent).toContain(`${shownNumber(balance.NIGHT_SHIFT_RATE_STEP * 100)}%`)
     expect(night.textContent).toContain(`${balance.NIGHT_SHIFT_CAP_STEP_HOURS} hour`)
