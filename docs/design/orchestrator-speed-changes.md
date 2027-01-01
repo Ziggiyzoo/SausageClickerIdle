@@ -231,17 +231,68 @@ is the test run; the thresholds are reviewed after it.
 | Item | Decision | Where |
 |---|---|---|
 | S1, S2 | Adopted for stories and fixes. | Pipeline A1 and A3; RESOLVE reads CI on the FINISH head first (C1). |
-| S3 | Not adopted. TASK times did not change in the trial, and larger packets make larger runs. | A, "Task packets" |
+| S3 | Not adopted. TASK times did not change in the trial, and larger packets make larger runs. Replaced by S3b. | A, "Task packets" |
+| S3b | Adopted, to be measured in Epic 11: smaller run briefs instead of larger packets. See "S3b: smaller run briefs" below. | "Role files", the GPT run rules, A1, A3, C1, P6 |
 | S4 | Adopted. Balance-affecting work still runs the harness, `sim:nightly` and `make integration` locally. | "Story checks" |
-| S5 | Not adopted for development: one story and one run at a time. GPT's allowance carried about two fixes per 5-hour window either way, and parallel work doubled compactions and caused merge rounds on `deferred-work.md`. | Pipeline, "No parallel development" |
-| S5, read-only work | Allowed: issue triage, investigations, and design and balance reviews may run at the same time as each other and as a fix, at most 3 Claude agents at once, heavy commands under the flock. | `.claude/skills/issue-resolution/SKILL.md` |
-| S5, issue fixes | Serial by default. At most two at once, only if the owner asks for it in that run, for disjoint code, under the S5 guards above. Taken as recommended; the owner can override it. | `.claude/skills/issue-resolution/SKILL.md` |
+| S5 | Not adopted for development: one story and one run at a time. GPT's allowance carried about two fixes per 5-hour window either way, and parallel work doubled compactions and caused merge rounds on `deferred-work.md`. Confirmed later that day: it stays off, and the owner expects to keep it off. | Pipeline, "No parallel development" |
+| S5, read-only work | Allowed: issue triage, investigations, and design and balance reviews may run at the same time as each other and as a fix, at most 3 Claude agents at once, heavy commands under the flock. This is not S5: none of it builds code. | `.claude/skills/issue-resolution/SKILL.md` |
+| S5, issue fixes | Off, like development: one fix at a time, one run at a time. (The first version of this table allowed two at once at the owner's request; the owner withdrew that later that day.) | `.claude/skills/issue-resolution/SKILL.md` |
 | S6 | Still deferred; a workflow change only the owner can make. | below |
 | Usage rules | Replaced by five rules with launch thresholds: GPT needs 15% of its 5-hour window left for PLAN, FINISH, RESOLVE, CLOSE or a combined C run, 7% for TASK or FIX, and 5% of its week. No new Claude agent with less than 15% of the 5-hour window left; wind down at 5% left of it or at 95% of the week used. No new stand-ins from 80% of Claude's week. A wait for a reset is one CronCreate wake-up, not a poll. | "Usage allowances" |
 | Questions during a run | Every agent takes the recommended answer and builds it in the same PR; merging accepts it. Exceptions: workflow changes, anything that weakens a check, and design, architecture or upcoming-epic changes, which become proposals for an owner session. | "Decisions taken as recommended" |
 | Run log | One row per run: time, tokens per model, usage before and after, outcome. | "Run log" |
 
+## S3b: smaller run briefs
+
+The owner chose S3b over S3 on 2027-01-01, to be measured in Epic 11. It changes what each GPT run
+reads, not how the work is split. Where the trial's GPT tokens went, from the Codex session files
+("tokens used" is new input plus output):
+- Every run read the rules files in full, some twice: AGENTS.md, which Codex had already put in its
+  context; CLAUDE.md; Claude's sandbox policy, `/etc/claude-code/CLAUDE.md`; `src/AGENTS.md`; and
+  all 21,825 bytes of common.md. Of those, 11,837 bytes were owner decisions about every fix in the
+  batch. Each run made 2 to 6 such reads.
+- PLAN and FINISH listed the whole bmad-build render and read most of it, including review prompts
+  they do not use. bmad-build's persistent facts load all of `docs/standards/testing.md`, and
+  32,534 of its 39,501 bytes describe what the Phase 1 integration gate asserts.
+- One FINISH (#147) searched the web for the OWASP ASVS text.
+- FINISH reads the story's whole diff. When the golden report moves, that diff grows about
+  eightfold: from 54,000 characters to 410,000 in fix 4b6ec41.
+
+Reading instructions took a quarter to a third of each fix's GPT tokens: in #169 about 133,000 for
+the rules files and 85,000 for the render, of 660,241; in #148 about 76,000 and 80,000, of 652,419.
+
+What changed, in `epic-orchestrator-prompt.md`:
+- common.md holds only what every run needs, and a decision about one story goes in its run
+  prompts. One role file per run kind holds the rest: `role-plan.md`, `role-task.md` (TASK and
+  FIX), `role-finish.md` and `role-resolve.md` (RESOLVE and CLOSE).
+- GPT runs do not re-read AGENTS.md, CLAUDE.md or the sandbox policy (CLOSE still re-reads
+  AGENTS.md before marking ready). They read common.md and their role file once, and `src/AGENTS.md`
+  only before changing `src/`. They do not search the web unless asked.
+- PLAN and FINISH read the render by section and never list it. The integration-gate section of
+  `testing.md` is read only by a story that touches the harness, its targets, the golden report or
+  `make integration`.
+- FINISH reads the diff without the golden report and lockfiles, and checks those by
+  `git diff --stat` and the harness numbers.
+
+Baseline for the Epic 11 comparison, GPT "tokens used" per run in the trial. The reading columns
+are approximate, and a read that combined rules files with other files counts as rules.
+
+| Run | Tokens used | Reading rules files | Reading the render |
+|---|---|---|---|
+| PLAN | 115,000 to 155,000 | 15,000 to 18,000 | 28,000 to 59,000 |
+| TASK | 43,000 to 130,000 | 10,000 to 30,000 | none |
+| FINISH | 100,000 to 204,000 | 9,000 to 32,000 | 25,000 to 28,000 |
+| RESOLVE or combined C | 158,000 to 206,000 | 23,000 to 42,000 | none |
+| Whole fix | about 650,000 | | |
+
+Expected: 15 to 25% fewer GPT tokens per story, more when the golden report moves, so about 2.5
+stories per 5-hour GPT window instead of 2. Epic 11's stories are not these fixes, so compare per
+run kind and the count of rules-file reads, not totals. The post-epic report (P6) gives both.
+
 ## Proposed for the next epic
+
+What the trial proposed, kept as written. The owner's decisions above replace it where they differ,
+notably on S3 and S5.
 
 - **Adopt S1 to S4 in `epic-orchestrator-prompt.md`, for stories as well as fixes.** They cut 20 to
   30% from each fix, with no loss of quality seen.

@@ -15,10 +15,11 @@ The owner is the first `@` name in `.github/CODEOWNERS`. The repository is the `
 
 You are the orchestrator. The pipeline and its rules are those of
 `docs/design/epic-orchestrator-prompt.md` (the text block). Read these sections of it, by heading,
-before you start, and follow them as written: "Agent settings", "Pipeline per story", "Story
-checks", "Change rules", "Known sandbox quirks", "Decisions taken as recommended", "When I ask for a
-change", "Usage allowances", "Run log", "When an agent hits a token limit" and "When to stop". Where
-they say story, read fix; where they say epic, read this batch. This skill lists only what differs.
+before you start, and follow them as written: "Agent settings", "Pipeline per story", "Role
+files", "Story checks", "Change rules", "Known sandbox quirks", "Decisions taken as recommended",
+"When I ask for a change", "Usage allowances", "Run log", "When an agent hits a token limit" and
+"When to stop". Where they say story, read fix; where they say epic, read this batch. This skill
+lists only what differs.
 
 ## Before you start
 
@@ -32,8 +33,9 @@ they say story, read fix; where they say epic, read this batch. This skill lists
 3. Progress files (local only; `.orchestrator/` is in `.git/info/exclude`):
    - `.orchestrator/issues-<date>.md`: the triage table (below), then each fix's stage, branch,
      PR, base, packets done, restarts and incidents.
-   - `.orchestrator/common.md`, built as the prompt's step 7 describes, plus the issue-mode lines
-     under "Bugs". If it holds an earlier run's brief, rename that `common-<that run>.md` first.
+   - `.orchestrator/common.md` and the four role files, built as the prompt's "Role files"
+     describes, with the issue-mode lines under "Bugs" in common.md. If they hold an earlier run's
+     briefs, rename each to `<name>-<that run>.md` first (`common-epic-10.md`, for example).
    - `reports/`, `tasks/`, `prompts/`, `runs/` and `run-log.tsv` as the prompt describes. Run-log
      items are `triage`, `investigate-<n>`, `fix-<n>`, `design-<n>`, `balance-<n>` and `docs`.
 4. Check GPT and read both usage allowances (the prompt's steps 10 and 11).
@@ -102,19 +104,13 @@ differences. Put them in common.md as binding:
   `Fixes` line.
 - REVIEW's Acceptance Auditor checks the fix against its spec and the verified defect.
 
-One fix at a time, one run at a time, as in development (owner decision, 2027-01-01): GPT's
-allowance carries about two fixes per 5-hour window either way, and parallel fixes doubled
-compactions and left each PR in conflict on `deferred-work.md`. Run two fixes at once only if the
-owner asks for it in this run, and then only:
+One fix at a time, one run at a time, as in development (owner decision, 2027-01-01: parallel
+development stays off, fixes included). GPT's allowance carries about two fixes per 5-hour window
+either way, and parallel fixes doubled compactions and left each PR in conflict on
+`deferred-work.md`. Only the read-only work under "Triage" runs alongside a fix.
 
-- at most 2, touching disjoint files, with GPT room for both under "Usage allowances" rule 1;
-- each in its own worktree, `git worktree add ~/work/<owner>/wt-<short-name> <branch>`, with its
-  own `npm ci`; Codex runs started from it keep `--output-last-message` absolute;
-- heavy commands under `flock /tmp/sausage-heavy.lock`, and the mutation lock kept per worktree
-  (`<worktree>/.orchestrator/mutation.lock`);
-- CLOSE appends its `deferred-work.md` entries at the end of the file, and first merges
-  `origin/main` when the other fix's PR has merged.
-Remove each worktree when its fix is ready (`git worktree remove <path>`).
+common.md holds only what every fix needs (the prompt's "Role files"): the differences above go in
+it, but one fix's triage evidence, case file and decisions go in that fix's run prompts.
 
 ## Design, balance and playtest items
 

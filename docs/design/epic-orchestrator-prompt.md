@@ -11,7 +11,8 @@ differences it lists.
 Revised after Epic 6 (2026-12-22), after the token audit of the Epic 10 week (2026-12-28), on
 2026-12-31 to build each story in small GPT runs with a single review at the end, and on 2027-01-01
 after the 2026-12-31 issue fixes (usage allowances, shorter CI waits, decisions taken as
-recommended, a run log). The changes are listed at the end.
+recommended, a run log), then again that day to cut the instructions each GPT run reads (S3b: a
+short common.md plus one role file per run). The changes are listed at the end.
 
 Before the first run with this version, set the compaction window once (agents cannot edit
 `.claude/settings.json`): add `"env": { "CLAUDE_CODE_AUTO_COMPACT_WINDOW": "200000" }` to it. Claude
@@ -44,10 +45,9 @@ to spawn subagents.
      queries and owner answers; the post-epic step reached; restarts per run; Codex tokens per run;
      incidents; and the number of top-level entries in `deferred-work.md` when the epic started
      (`grep -c '^- '`).
-   - `.orchestrator/common.md`: the shared brief every subagent and GPT run reads first: repo and
-     owner, agent settings (with the GPT run rules), owner decisions for this epic, story checks
-     with exact commands, change rules and sandbox quirks. Every prompt tells the agent to read it
-     and says it is binding.
+   - `.orchestrator/common.md` and the role files `role-plan.md`, `role-task.md`,
+     `role-finish.md` and `role-resolve.md`: the briefs runs read instead of this prompt (see
+     "Role files"). Write them before story 1.
    - `.orchestrator/reports/`: one file per handover, written by you:
      `<story>-build.md` (the decisions taken as recommended and the assumptions from the PLAN,
      TASK and FINISH reports, verbatim) and `<story>-review.md` (the review findings and
@@ -75,8 +75,9 @@ to spawn subagents.
    - anything needing a CI or workflow change (a scheduled job, a new check), with a recommendation
      to propose it in the PR rather than stop.
    Before proposing a placeholder value, search the GDD, seed and architecture for one; if they
-   already set it, recommend that value and cite it. Record the answers in both progress files and
-   pass the relevant ones to each agent.
+   already set it, recommend that value and cite it. Record the answers in `epic-X.md`. Those that
+   bind every story also go in common.md; one about a single story goes in that story's run
+   prompts.
 9. Check the compaction window: `echo "${CLAUDE_CODE_AUTO_COMPACT_WINDOW:-unset}"`. If it is not
    `200000`, say so in the first status and carry on; agents then compact at the model's default.
 10. Check GPT before the step 8 message, and include any problem in it. Run
@@ -87,7 +88,7 @@ to spawn subagents.
 11. Read both usage allowances (see "Usage allowances") and put the readings in the step 8
    message.
 
-## Agent settings (put this in every subagent prompt, or in common.md)
+## Agent settings (the run rules go in common.md; see "Role files")
 - Models by role (owner decision, 2026-12-31):
   - Development: GPT-6.2-Sol at high reasoning, through Codex. This covers every BUILD run (PLAN,
     TASK, FINISH) and every RESOLVE & FIX run (RESOLVE, FIX, CLOSE).
@@ -101,7 +102,8 @@ to spawn subagents.
     under "Usage allowances" only. Launch it with the Agent tool (`subagent_type:
     "general-purpose"`, `model: "sonnet"`, `effort: "high"`), give it the run's prompt file, and
     tell it that the GPT run rules bind it too, except that it may use the Skill tool instead of
-    `render_skill.py`. Record it as a stand-in in the run log.
+    `render_skill.py`. It reads the same common.md and role file as the run it replaces; Claude
+    Code has already loaded AGENTS.md and CLAUDE.md for it. Record it as a stand-in in the run log.
   Keep a run's model and effort for its whole run: changing either mid-run discards its prompt
   cache.
 - Launching a GPT run (orchestrator): do not use the `gpt` agent or `ask-codex`. Neither can set
@@ -122,10 +124,21 @@ to spawn subagents.
     you, but every rule they enforce binds you. Push only `agent/**` branches. Never push to, merge
     into or tag `main`. Never force-push, never merge or approve a PR, and never edit
     `.github/workflows/`. If something blocks you, report it; never look for another route.
+  - Codex has already put AGENTS.md in your context. Do not read it, CLAUDE.md or
+    `/etc/claude-code/CLAUDE.md` (Claude's sandbox policy; what binds you is in common.md), except
+    where your role file says to. Read common.md and your role file once, at the start, and again
+    only after a compaction. Read `src/AGENTS.md` before you first change a file under `src/`.
+    Do not search the web unless your prompt asks you to.
   - To follow a BMAD skill, run this once from the repo root:
     `uv run --no-cache "$PWD/_bmad/scripts/render_skill.py" --project-root "$PWD" --skill "$PWD/.claude/skills/<skill>"`.
-    Follow the `workflow.md` path it prints, but only the steps your prompt names. Where a step
-    says to launch a subagent, do that work yourself.
+    Follow the `workflow.md` path it prints, but only the steps your role file names. Read only
+    the render files and sections it names, by range (`grep -n '^#'` first); never list or read
+    the whole render folder. Where a step says to launch a subagent, do that work yourself.
+  - bmad-build's persistent facts: AGENTS.md is already in your context. Read
+    `docs/standards/security.md`, `docs/standards/failure-paths.md`, and `docs/standards/testing.md`
+    except its section "What the Phase 1 integration gate asserts today" (about 8,000 tokens,
+    most of the file). Read that section only if the story touches the harness, its targets, the
+    golden report or `make integration`.
   - Do not launch subagents and do not run `ask-claude`.
   - No reviews. Never run `codex review`, a BMAD review skill, bmad-build's review step or any
     review layer. The story gets one review, after FINISH.
@@ -147,42 +160,46 @@ to spawn subagents.
 - Reading: every file an agent reads is re-read on each of its later requests, so read only what
   you need. Find the place with `grep -n`, then read that range (Read with offset and limit, or
   `sed -n 'a,bp'`); read a whole file only when you need all of it, and read it again only if it
-  changed. Subagents read common.md, not this prompt.
+  changed. Subagents and GPT runs read common.md and their role file, not this prompt.
 - Long check output: for a check that passes, keep only the summary. Run it as
   `set -o pipefail; <command> 2>&1 | tail -n 100` so the exit status still reports a failure, and on
   a failure read the failing section in full. Never filter output in a way that hides the first
   error.
 - Compaction: a long agent may compact its context. Keep state in the files (story spec, progress
-  file, reports, PR), not only in the conversation. After a compaction, re-read common.md and the
-  story spec before the next step, and take every time you record from `date`: after one
-  compaction on 2027-01-01 a time was guessed from the summary and had to be corrected.
-- Mutation checks (binding on every run that does one: TASK, FIX, a stand-in). Commit first, then
-  mutate the committed state; on 2026-12-31 a TASK run mutation-checked code it had not committed.
-  Before breaking anything, write the file path to `.orchestrator/mutation.lock`. Then: break the
-  behaviour, run the test, confirm it fails, restore with `git checkout -- <file>`, confirm
-  `git diff --exit-code`, delete the lock. Never commit or push while a mutation is in place.
-- Mutation experiments by reviewers: a budget of about 20 mutants or 10 minutes, in a throwaway
-  copy under /tmp that is deleted afterwards (`git worktree add --detach /tmp/<dir> HEAD`, then
-  `git worktree remove --force /tmp/<dir>`; `rsync` is not installed).
+  file, reports, PR), not only in the conversation. After a compaction, re-read common.md, your
+  role file and the story spec before the next step, and take every time you record from `date`:
+  after one compaction on 2027-01-01 a time was guessed from the summary and had to be corrected.
+- Mutation checks (in `role-task.md`; binding on every run that does one: TASK, FIX, a combined C
+  run, a stand-in). Commit first, then mutate the committed state; on 2026-12-31 a TASK run
+  mutation-checked code it had not committed. Before breaking anything, write the file path to
+  `.orchestrator/mutation.lock`. Then: break the behaviour, run the test, confirm it fails, restore
+  with `git checkout -- <file>`, confirm `git diff --exit-code`, delete the lock. Never commit or
+  push while a mutation is in place.
+- Mutation experiments by reviewers (in the REVIEW prompt, not common.md): a budget of about 20
+  mutants or 10 minutes, in a throwaway copy under /tmp that is deleted afterwards
+  (`git worktree add --detach /tmp/<dir> HEAD`, then `git worktree remove --force /tmp/<dir>`;
+  `rsync` is not installed).
 - Reports: 40 lines at most (20 for a TASK or FIX run), no diffs or logs; cite file:line and the
   symbol name (line numbers drift). The review agent's findings list may run longer, each finding
   within 3 lines.
 
 ## Pipeline per story (strictly sequential, one run at a time)
-No parallel development (owner decision, 2027-01-01): one story at a time, one run at a time. The
-parallel trial on 2027-01-01 cut no time once GPT's allowance was the limit, because GPT's 5-hour
-window carries about two fixes either way. It also doubled how often your context compacted, and
-every merge left the next PR in conflict on `deferred-work.md`. Parallel subagents run only where a
-review launches its reviewers.
+No parallel development (owner decision, 2027-01-01, confirmed the same day: it stays off). One
+story at a time, one run at a time. The parallel trial on 2027-01-01 cut no time once GPT's
+allowance was the limit, because GPT's 5-hour window carries about two fixes either way. It also
+doubled how often your context compacted, and every merge left the next PR in conflict on
+`deferred-work.md`. Parallel subagents run only where a review launches its reviewers.
 
-Every subagent and GPT run starts with a clean context, so each prompt is self-contained: repo
-path, story key, branch names, PR numbers, the story checks, the change rules, the agent settings
-and the sandbox quirks (or a pointer to common.md that says it is binding). Pass state through
-branch names, PR numbers, the spec, and the report and packet files.
+Every subagent and GPT run starts with a clean context. Its prompt names common.md and its role
+file, says both are binding, and gives only what they cannot: repo path, story key, branch and
+base, PR number, spec path, its packet, the story checks that apply, and any resume block. It does
+not repeat their rules. Pass state through branch names, PR numbers, the spec, and the report and
+packet files.
 
-Keep every run small. A run reads common.md, its prompt, and only the files and ranges its step or
-packet names. Anything else it needs, it finds with `grep -n` and reads by range. Split work into
-packets wherever the split is not artificial, so no run has to hold a whole story.
+Keep every run small. A run reads common.md, its role file, its prompt, and only the files and
+ranges its step or packet names. Anything else it needs, it finds with `grep -n` and reads by
+range. Split work into packets wherever the split is not artificial, so no run has to hold a whole
+story.
 
 One review per story. B, after FINISH, is the story's only review. Before it, nothing runs a
 review: not bmad-build's review step or step-oneshot's review, no review layer or reviewer
@@ -206,9 +223,12 @@ Branching, for whichever BUILD run reaches it:
   PR to `main` by itself.
 
 *A1. PLAN run*
-- Reads AGENTS.md and common.md, then renders `bmad-build` with the intent "implement Story X.Y
-  from epics.md" and follows it from the start through step 2 (plan), updating the story spec and
-  sprint-status.yaml as it directs. It writes no code.
+- Reads common.md and `role-plan.md`, then renders `bmad-build` with the intent "implement Story
+  X.Y from epics.md" and follows it from the start through step 2 (plan), updating the story spec
+  and sprint-status.yaml as it directs. It reads `workflow.md`, step 1, step 2 and the files they
+  send it to (`compile-epic-context.md` only when the epic context is not cached yet,
+  `spec-template.md`), not step 4, step-oneshot.md, `review-prompts/` or `manifest.json`. It
+  writes no code.
 - Reads the `deferred-work.md` entries owned by its story first (`grep -n 'owner: story X.Y'`) and
   closes each with a `resolved:` line or re-owns it with a reason.
 - Human checkpoints: the run chooses the recommended/default option. It stops only if genuinely
@@ -221,8 +241,9 @@ Branching, for whichever BUILD run reaches it:
   be grouped into packets.
 - If bmad-build takes the oneshot route, it stops before step-oneshot.md's implementation and says
   so in its report.
-- Then follows only the "Baseline" part of step 3 (record `baseline_commit`, set the spec and
-  sprint-status to `in-progress`), creates the branch, commits the spec as `docs:` and pushes.
+- Then follows only the start of step 3: its "Baseline" section (record `baseline_commit`) and
+  the first two paragraphs of "Implement" (set the spec and sprint-status to `in-progress`, with
+  `sync-sprint-status.md`). It creates the branch, commits the spec as `docs:` and pushes.
   Opens a DRAFT PR whose body says the story is in progress and whether the PR is stacked. FINISH
   writes the full body. It does not wait for CI: the commit holds only the spec, and CI must still
   pass on later commits and on the status commit.
@@ -244,8 +265,9 @@ tasks or fewer, or one change across tightly coupled files. Do not merge packets
 TASK times did not change in the 2027-01-01 trial, and larger packets make larger runs.
 
 *A2. TASK run* (one per packet, in order)
-- Reads common.md, the spec's frozen block, its own tasks, and only the files and ranges its packet
-  names. It does not read epics.md, the GDD or the architecture unless its packet cites a section.
+- Reads common.md, `role-task.md`, the spec's frozen block, its own tasks, and only the files and
+  ranges its packet names. It does not render `bmad-build`, and does not read epics.md, the GDD,
+  the architecture or `docs/standards/` unless its packet cites a section.
 - Tests first (ATDD): writes the failing tests for its tasks and acceptance criteria, sees them
   fail, and commits them in their own `test:` commit. Then it writes the code in a separate commit,
   so the red-first order is visible in history. Never skip, weaken or stub a test.
@@ -264,10 +286,15 @@ TASK times did not change in the 2027-01-01 trial, and larger packets make large
   and results, anything left over, decisions taken as recommended, assumptions.
 
 *A3. FINISH run*
-- Reads common.md and the spec, renders `bmad-build`, and follows only two parts of it. First,
+- Reads common.md, `role-finish.md` and the spec, renders `bmad-build`, and follows only two parts
+  of it, reading only those sections, by range, and `workflow.md`'s persistent facts. First,
   step 3's "Tasks & Acceptance Verification" and "Matrix Test Audit", doing any missing work
   test-first. Then step 5 (on the oneshot route, step-oneshot.md's "Finalize Spec" and "Commit"
   sections). It skips step 4, step-oneshot.md's "Review" and "Classify", and every review layer.
+- The diff it reads for the verification leaves out generated files:
+  `git diff <baseline_commit> -- . ':!tests/fixtures/reports/*.json' ':!package-lock.json' ':!deploy/package-lock.json'`.
+  It checks those with `git diff --stat` and, for the golden report, the harness numbers the PR
+  body needs. In fix 4b6ec41 the golden report took the diff from 54,000 characters to 410,000.
   It writes in the spec's `## Review Triage Log`: "Build review: not run. Owner instruction
   (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's
   review."
@@ -322,14 +349,17 @@ does not run again. C runs fix only what the fix list names. A failure outside t
 is a follow-up, not a fix in this PR: on 2027-01-01 a RESOLVE run folded in a fix for a known flaky
 e2e test that belonged in a PR of its own.
 
-*C1. RESOLVE run.* Reads `reports/<story>-build.md` and `reports/<story>-review.md` in full.
+*C1. RESOLVE run.* Reads common.md, `role-resolve.md`, and `reports/<story>-build.md` and
+`reports/<story>-review.md` in full. It reads the planning documents only by range, at the section
+a query needs.
 - First, the CI result on the FINISH head: `gh pr checks <pr> --watch`, once. A failure caused by
   the story goes first on the fix list, with the failing check and its first error lines from
   `gh run view <run-id> --log-failed`; it counts as a CI fix attempt. A failure that matches an
   open flake entry follows the change rules.
 - Resolves queries next, looking for the answer in this order: `docs/design/sausage-clicker-seed.md`,
-  `gdd.md`, the architecture document, `epics.md` and the story, then AGENTS.md and CLAUDE.md
-  (planning documents are in `_bmad-output/planning-artifacts/`), plus the owner decisions.
+  `gdd.md`, the architecture document, `epics.md` and the story, then AGENTS.md (already in its
+  context) and CLAUDE.md, by range (planning documents are in `_bmad-output/planning-artifacts/`),
+  plus the owner decisions.
   - Answered, and the answer changes behaviour: a patch item.
   - Answered, and it confirms what was built: no code change; record it as resolved.
   - Not answerable from the documents: a decision taken as recommended (see "Decisions taken as
@@ -347,10 +377,11 @@ e2e test that belonged in a PR of its own.
 
 *Fix packets (orchestrator).* Group the patch items into packets in
 `.orchestrator/tasks/<story>-fix.md`, by the A2 packet rules. When the whole list is about 5 items
-in about 4 files or fewer, give one run all of C1, C2 and C3 instead.
+in about 4 files or fewer, give one run all of C1, C2 and C3 instead; it reads `role-resolve.md`
+and `role-task.md`.
 
-*C2. FIX run* (one per packet, in order). Reads common.md, its packet, and only the files and
-ranges the packet names.
+*C2. FIX run* (one per packet, in order). Reads common.md, `role-task.md`, its packet, and only
+the files and ranges the packet names.
 - Applies the patch items, test-first, and commits them.
 - Mutation-checks each new test against the committed state, by the mutation rule in "Agent
   settings".
@@ -358,7 +389,7 @@ ranges the packet names.
   pushes.
 - Reports: patches applied, commits, mutation checks, checks and results, anything left over.
 
-*C3. CLOSE run.* Reads common.md, the fix list and the FIX reports.
+*C3. CLOSE run.* Reads common.md, `role-resolve.md`, the fix list and the FIX reports.
 - Records defer items in `deferred-work.md`, each with an allowed `owner:` line (a story, epic,
   phase, `owner decision` or `unassigned`) and the full `source_spec` path, and as follow-ups in
   the PR body.
@@ -382,11 +413,31 @@ ranges the packet names.
   (`gh pr view <n> --json body`), and check `gh pr checks <n>`. Two bodies lost that line on
   2026-12-31; if it is missing, add it and PATCH the body.
 
-## Story checks (in common.md and every development run's prompt)
-Use the commands in AGENTS.md "Project commands". TASK and FIX runs run only the first line, plus
-the tests for the files they touched; FINISH and CLOSE run every check that applies. CI runs the
-full suite on every push, so locally FINISH and CLOSE run only what covers the change. At the time
-of writing:
+## Role files
+Runs read common.md and one role file instead of this prompt. Write them before story 1 by copying
+this prompt's text, not summarising it, and rewrite one only when this prompt or an owner decision
+changes. A run reads its files once and carries them in every later request, so each holds only
+what its readers need. On 2026-12-31 the rules files and the skill render, read in full and often
+twice, were a quarter to a third of every fix's GPT tokens.
+
+| File | Read by | Holds |
+|---|---|---|
+| `common.md` | every subagent and GPT run | repo and owner; the owner decisions that bind every story; the GPT run rules; the Waiting, Reading, Long check output, Compaction and Reports rules; "Change rules" except its two CI rules; "Decisions taken as recommended"; "Known sandbox quirks" |
+| `role-plan.md` | PLAN | A's branching rules and A1 |
+| `role-task.md` | TASK, FIX, a combined C run | A2, C2, the mutation rule, and the "Always" line of "Story checks" |
+| `role-finish.md` | FINISH | A3 and "Story checks" |
+| `role-resolve.md` | RESOLVE, CLOSE, a combined C run | C's opening paragraph, C1, C3, "Story checks", and the two CI rules |
+
+A decision about one story goes in that story's run prompts, not common.md: on 2026-12-31 every
+run read about 3,000 tokens of decisions about other fixes. REVIEW, VERIFY and RETRO read
+common.md only; their prompts carry their own rules (B, P2, P3, and the reviewers' mutation
+budget). A stand-in reads what the run it replaces reads.
+
+## Story checks (in `role-finish.md` and `role-resolve.md`; the "Always" line in `role-task.md`)
+Use the commands in AGENTS.md "Project commands". TASK and FIX runs run only the "Always" line,
+plus the tests for the files they touched; FINISH and CLOSE run every check that applies. CI runs
+the full suite on every push, so locally FINISH and CLOSE run only what covers the change. At the
+time of writing:
 - Always: `scripts/toolchain-check.sh` and `make lint unit`.
 - UI stories (anything under `src/ui`, `src/debug` or `src/app`, or user-visible behaviour): also
   the Playwright files that cover the change, `npm run test:e2e -- tests/e2e/<file>.spec.ts ...`
@@ -400,17 +451,17 @@ of writing:
 - Never loosen harness targets or tolerances, properties, or end-to-end assertions to get a pass.
   That is weakening a check: stop and report it.
 
-## Change rules (in common.md and every development run's prompt)
+## Change rules (in common.md; the two CI rules in `role-resolve.md`)
 - Commits: Conventional Commits, each ending with
   `Co-Authored-By: <the model you are actually running as> <its noreply address>`, for example
   `GPT-6.2-Sol <noreply@openai.com>` for a GPT run or `Claude Sonnet 5.5 <noreply@anthropic.com>`.
-- At most 3 CI fix attempts per run. After the third failure, stop and report.
+- CI rule: at most 3 CI fix attempts per run. After the third failure, stop and report.
 - A test that fails and then passes on a rerun is flaky: record it as a follow-up for TEA test
   review. Never rerun until green. EXCEPTION: a property or randomised test that fails is a real
   counterexample until proven otherwise. Capture the inputs or seed from the failure output,
   record them in `deferred-work.md`, and tell the orchestrator; it is a bug to fix, not a flake.
-- A known flake in CI: a failure that matches an open flake entry in `deferred-work.md` (the same
-  test and the same symptom) gets one rerun of the failed jobs, `gh run rerun <run-id> --failed`.
+- CI rule: a CI failure that matches an open flake entry in `deferred-work.md` (the same test and
+  the same symptom) gets one rerun of the failed jobs, `gh run rerun <run-id> --failed`.
   Record it in the PR body: the entry, and both run ids. If the rerun fails too, it is a real
   failure. If the rerun is refused, report it. Never fix the flake in this PR: that is a follow-up
   of its own.
@@ -424,7 +475,7 @@ of writing:
 - Before creating a PR, posting a comment or requesting a review, check whether it already exists
   (`gh pr list --head <branch>`, the PR's comments), so a restarted run never duplicates them.
 
-## Known sandbox quirks (keep this section in every prompt and in common.md)
+## Known sandbox quirks (in common.md)
 - `gh pr edit` fails with a GraphQL "Projects (classic)" error. Use REST:
   `gh api -X PATCH repos/<owner>/<repo>/pulls/<n> -F body=@<file>` for the body, and
   `gh api -X POST repos/<owner>/<repo>/pulls/<n>/requested_reviewers -f 'reviewers[]=<owner>'`.
@@ -690,6 +741,14 @@ branch.
   finish, resolve, fix, close), as input, cached input and output.
 - From the run log: time per story and per stage kind, of which CI wait; the usage each allowance
   spent over the epic; stand-in runs and why; restarts; and your own compactions.
+- S3b check: Codex tokens per run kind against the 2026-12-31 baseline in
+  `docs/design/orchestrator-speed-changes.md` ("S3b"), and per GPT run the count of reads of the
+  root AGENTS.md, CLAUDE.md, `/etc/claude-code/CLAUDE.md` or the whole render folder. It should be
+  0, except CLOSE's re-read of AGENTS.md and a RESOLVE query that needs CLAUDE.md. Count them in
+  each run's session file:
+      jq -r 'select(.type=="response_item") | .payload | select(.type|test("call$"))
+        | (.arguments // .input // "") | tostring' <session file> \
+        | grep -cE "(^|[ ;&(\"'])(AGENTS|CLAUDE)\.md|/etc/claude-code/CLAUDE\.md|--files[^;|]*_bmad/render"
 - What I must do:
   - Merge the post-epic PR.
   - Then tag: `git tag epic-X-done && git push origin epic-X-done`.
@@ -776,8 +835,9 @@ Sources: the 2026-12-31 issue fixes (handoff
 |---|---|
 | Any usage limit stopped the whole pipeline. During the fixes, Sonnet stand-ins covered GPT's limit, and one run launched on an expected reset was lost | "Usage allowances": free readings of both allowances, launch thresholds (GPT 15% of the 5-hour window for the long runs, 7% for TASK and FIX; no new Claude agent under 15%, wind down at 5%), stand-ins until Claude's week reaches 80% used, verified resets only, and a one-shot wake-up to wait for a reset. Only weekly limits stop the epic |
 | PLAN and FINISH took 16 to 39 min each, mostly waiting for CI and rerunning full suites (trial S1, S2, S4) | PLAN and FINISH push without waiting for CI, REVIEW starts at once, and RESOLVE reads CI on the FINISH head first. Locally, FINISH and CLOSE run only the Playwright files covering the change; balance-affecting work still runs the harness, `sim:nightly` and `make integration` |
-| Trial S3: fewer, larger packets | Not adopted: TASK times did not change |
-| Trial S5: parallel fixes in worktrees | Not adopted for development (owner decision). With GPT's allowance as the limit it gained no throughput, doubled how often the orchestrator compacted, and left every next PR in conflict on `deferred-work.md`. Parallel work is kept for reviewers, and for issue triage under the `issue-resolution` skill |
+| Trial S3: fewer, larger packets | Not adopted: TASK times did not change. Replaced by S3b |
+| S3b (owner decision): reading instructions was a quarter to a third of each fix's GPT tokens. Every run read AGENTS.md (already in Codex's context), CLAUDE.md, Claude's sandbox policy and all of common.md, whose largest part was decisions about other fixes; PLAN and FINISH listed and read the whole bmad-build render, and its persistent facts loaded 8,000 tokens of integration-gate detail from `testing.md`; one FINISH searched the web | common.md keeps only what every run needs, and one role file per run kind holds the rest ("Role files"). GPT runs do not re-read AGENTS.md, CLAUDE.md or the sandbox policy, read the render by section, skip that `testing.md` section unless the story touches the harness, and do not search the web. FINISH reads the story diff without the golden report and lockfiles. P6 measures it against the trial baseline |
+| Trial S5: parallel fixes in worktrees | Not adopted for development (owner decision), and the owner expects to keep it off. With GPT's allowance as the limit it gained no throughput, doubled how often the orchestrator compacted, and left every next PR in conflict on `deferred-work.md`. Parallel work is kept for reviewers, and for read-only issue triage, investigations and reviews under the `issue-resolution` skill; issue fixes run one at a time |
 | Owner: every agent accepts the recommended answer, and merging accepts every decision | "Decisions taken as recommended": each is built in its PR before ready, deferred to a named story, or kept, with exceptions for workflow changes, weakened checks and design changes. The PR comment says merging accepts them; P0 looks only for overrides; post-epic fixes run without waiting |
 | Owner: a change after review is asked for as a rework | "When I ask for a change": small changes on the same branch, larger ones as a stacked `agent/fix/` PR |
 | An unquoted heredoc ran a prompt's backticked commands in the orchestrator's shell | Prompts are written with the Write tool or a quoted heredoc |
