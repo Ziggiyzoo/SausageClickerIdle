@@ -525,6 +525,20 @@ describe('runOne region', () => {
     expect(r.stages.some((s) => s.kind === 'incomeCurve')).toBe(true)
   })
 
+  it('holds the Phase 1 win for the whole explicit window while the core can tier up', () => {
+    const endTime = 2000
+    const r = runOne(gentle, PROFILES.active!, 1, { endTime })
+    expect(r.fault).toBeNull()
+    expect(r.finished).toBe(true)
+    expect(r.stats.endTime).toBe(endTime)
+    expect(locationsOf(r).map((stage) => stage.id)).toEqual(['1.1', '1.2', '1.3', '1.4'])
+    expect(regionOf(r)).toEqual([
+      expect.objectContaining({ id: '1', reachedAtSec: locationsOf(r).at(-1)!.reachedAtSec }),
+    ])
+    expect(r.finalState).toMatchObject({ region: 0, location: 3, endOfSlice: false })
+    expect(gentle.applyResult(r.finalState, { type: 'moveOn' }).state).toMatchObject({ region: 1, location: 0 })
+  })
+
   it('does not finish, and has no region stage, when the cap comes first', () => {
     const r = runOne(shortHorizon, PROFILES.active!, 1, { maxSimSeconds: 300 })
     expect(r.finished).toBe(false)
