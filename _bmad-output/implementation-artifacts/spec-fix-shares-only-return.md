@@ -83,9 +83,45 @@ context:
 
 ## Spec Change Log
 
+Recorded at the resolve step of the independent review (2027-01-01). None of these changes a frozen behaviour claim; the PR lists them for the owner to confirm.
+
+- Outside the Code Map, at build: `src/ui/Shell.tsx` renders a new `notice` prop next to `dialog` (the controller's `dialog` typing stays as it was); the e2e-only probe in `src/app/main.ts` gained a `shares` field (inside the `MODE === 'e2e'` block); `offersWith` in `src/ui/welcome-back.test.ts` gained an optional `notice` parameter. Reason: the notice needs a place to draw, and the reload case needs to read Shares.
+- Decision 4 extended (review finding 3): a newer unclaimed record also drops a notice still held or showing, because the latest absence wins and its record carries its own Shares line. Test: `offline-offers-controller.test.ts`, "drops a notice when a newer record arrives...".
+- Decision 1 extended (review finding 7): while a before-you-go game is open (`offlineSession`), the notice has no Close and ignores Escape, as the record dialog does. Test: `welcome-back.test.ts`, "offers no Close and ignores Escape while a game is open".
+- AC5 extended (review finding 4): the end-of-slice dialog waits for the notice (`EndOfSlice` `waiting`), so two dialogs never compete for focus. Test: `end-of-slice.test.ts`, "with a Shares-only notice".
+- Code Map task 7 changed (review finding 1): the boot-time hand-over is the new `src/app/away-notice-relay.ts` (`createAwayNoticeRelay`), so a unit test reaches both branches. Test: `away-notice-relay.test.ts`.
+- New bound, not a changed one: the reload case in `tests/e2e/welcome-back.spec.ts` asserts `second - first < earned / 10` (about tenfold room each side of a re-settle and a tick); the reason is in the test.
+
 ## Review Triage Log
 
 Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
+
+Independent review (2027-01-01, head 1bd6079): all four layers ran as subagents (Blind Hunter 13 findings; Edge Case Hunter 9 findings and 1 surviving mutant; Verification Gap 28 mutants, 24 caught, 2 survived; Acceptance Auditor PASS WITH FINDINGS, no AC unmet). The reviewer could not run Playwright, so the e2e verdicts were read from the tests; the resolve run ran them (see the PR). The resolve step (2027-01-01) settled every finding, and the review is not repeated.
+
+| # | Finding | Disposition |
+|---|---|---|
+| 1 | The live-wake branch of the `main.ts` hand-over is untested | Patched: `away-notice-relay.ts` and its test, mutation-checked |
+| 2 | Publish-first for notices is unpinned (`hasOffers`) | Patched: `welcomeback.test.ts` publish-throttle case, mutation-checked |
+| 3 | A held notice resurfaces after a newer record closes | Patched: the record drops the notice; controller test, red first; Spec Change Log |
+| 4 | The end-of-slice dialog and the notice can mount together | Patched: reachable (end of slice survives a reload); `EndOfSlice` waits; test red first; architecture 7.3 |
+| 5 | Three changes outside the file list unrecorded | Patched: Spec Change Log; listed in the PR for the owner |
+| 6 | Review Triage Log and `status` | Patched: this log; `status` set to `done` in the status commit |
+| 7 | No `playing` rule for the notice | Patched: same rule as the record dialog; controller and UI tests, red first, mutation-checked |
+| 8 | Tests do not assert the absence earned Cash or qualified | Patched: both tests assert it |
+| 9 | Absence assertions in e2e can pass before the dialog would mount | Patched: wait for the settle and three frames |
+| 10 | Reload bound has no stated reason | Patched: reason in the test; listed in the PR as a new bound |
+| 11 | Notice wording and the hard-coded tab name | Split. Patched: a test reads the tab label from `TABS`. Owner-to-confirm, no code change: dropping "Cash earned: 0" and the rival disclaimer (recommended: drop "Cash earned: 0" from the notice only). Dismissed: `formatCash` for Shares (`summaryLines` did it before this fix) |
+| 12 | `deferred-work.md` entries (second `resolved:`, flaky entry wording) | Patched |
+| 13 | Architecture 6.3 "below" and 7.3 bullets | Patched |
+| 14 | GDD hard-codes a minute | Patched: names `WELCOME_BACK_MIN_SECONDS` |
+| 15 | Comments that restate the code or narrate | Patched: removed; the relay carries the `offersBuilt` reason |
+| 16 | `settle.test.ts` title and the clamp | Patched: retitled, rule stated independently, `before` of 100 and 1000; mutation-checked |
+| 17 | `mount` drops a held notice; unsubscribe discarded | Deferred, `owner: unassigned` (the relay's `reset` covers the new-boot case) |
+| 18 | `WelcomeBackNotice` duplicates the dialog frame | Deferred, `owner: unassigned` |
+| 19 | A newer notice replaces an undismissed one | Owner-to-confirm, no code change (recommended: keep the latest only) |
+| 20 | Dismissed by the reviewer: D60 date, no D59, equivalent mutant in `settleAway`, recordless-core guard test, `BACKGROUND_MAX_GAP_SECONDS: 30` | Dismissed, with the reviewer's reasons |
+
+Open questions: Q1 (finding 4) patched; Q2 (finding 7) patched; Q3 (finding 3) patched; Q4 wording owner-to-confirm, keep; Q5 the e2e cases were run locally in the resolve step.
 
 ## Design Notes
 

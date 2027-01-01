@@ -2590,3 +2590,29 @@ Recorded 2026-12-16, from the owner.
   evidence: At FINISH of PR #164 (2027-01-01) the full `make unit` run failed only at that line (`expected 0 to be greater than 0`, no round-trip assertion failed); three targeted reruns of the file then passed. The property is unseeded, so the inputs were not captured. It is not a round-trip counterexample: the guard says no random sequence reached `eventsCountered > 0`.
   owner: unassigned
   note: TEA test review. Seed the property or make the run reach a countered event (for instance with a forced event in one step), so the guard cannot fail by chance. Not reproduced: one failure, then three passing reruns of the file.
+
+## Deferred from: code review of spec-fix-shares-only-return.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: `mount` in `src/app/main.ts` disposes a previous offers controller, and the `runtime.onAwayNotice` unsubscribe from `beforeStart` is discarded, so on a remount or a hot reload a held notice is dropped and the listener is never removed.
+  evidence: Independent review finding 17. The relay's `reset` (each boot) covers a new boot; only a remount of a running game and hot reload are affected.
+  owner: unassigned
+  note: Keep the unsubscribe and call it when the runtime stops, if a remount of a running game ever becomes possible.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: `WelcomeBackNotice` repeats the dialog frame of `WelcomeBack` (section attributes, heading id, Escape handling, `focusOnShow`), so the two can drift.
+  evidence: Independent review finding 18, `src/ui/WelcomeBack.tsx`.
+  owner: unassigned
+  note: Extract a shared frame component when either dialog next changes.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: Wording of the Shares-only notice: the spend line "Spend your Shares on Franchise upgrades in the Shares tab." (OD6 named a "Franchise tab" that does not exist), and whether the notice should drop "Cash earned: 0" and the rival-event disclaimer, which it inherits from the record's lines.
+  evidence: Independent review finding 11 and question 4; PR #164 owner-to-confirm comment.
+  owner: owner decision
+  note: Recommend keeping the spend line and dropping "Cash earned: 0" from the notice only. Neither is changed yet.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: A newer Shares-only notice replaces one not yet dismissed, so the player sees only the latest absence's Shares, not the sum.
+  evidence: Independent review finding 19; spec decision 4.
+  owner: owner decision
+  note: Recommend keeping the latest only: the earlier Shares are already credited and shown in the Shares tab.
