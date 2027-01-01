@@ -232,7 +232,7 @@ Priority: **P0** blocks the core and carries a score of 6 or more with no workar
 | P1-08 | Dividend upgrade price is `DIVIDEND_UPGRADE_SECONDS * income * DIVIDEND_UPGRADE_GROWTH^k`, capped at `DIVIDEND_CAP` | P | R-01 | 5.2 |
 | P1-09 | Shares per second by tier and dominance; Franchise tree purchases deduct Shares and apply once | U | R-01 | 5.3, 5.4 |
 | P1-10 | Welcome-back summary fields, x2 claim once only, cooldown honoured, before-you-go applies to the next absence only, Night Shift priced in hours of income | U | R-03 | 6.3 to 6.5 |
-| P1-11 | Autosave triggers: 30 s, hidden, `pagehide`, Move on, import, migration | U (runtime) | R-08 | 7.2 |
+| P1-11 | Autosave triggers: 30 s, hidden, `pagehide`, Move on, import, migration, successful welcome-back, before-you-go or customer reward claim | U (runtime) | R-08 | 7.2, fix #147 |
 | P1-12 | Number formats: named through centillion, `aa` to `zz`, `Aa` to `Zz`, scientific fallback, logarithmic; settings stored separately from the save | U | R-01 | 7.5, 7.6 |
 | P1-13 | Achievements: bonus additive, survives resets; Thousand Island once per item; generated thresholds `FAMILY_BASE * FAMILY_STEP^n`; hidden jokes | U, P | R-01 | 8.x |
 | P1-14 | Mini-game host: time moves only via `step`; the 30 s limit is host-enforced; pause on hide; same `(seed, input script)` gives the same score; lowest band always paid; scripted keyboard-only completion | U | R-10 | 9.3, 9.4 |

@@ -23,8 +23,8 @@ export type RuntimeDeps = {
 
 // A moment at which the game should be written (architecture 9.2). `hidden` and `pagehide` fire after the runtime has
 // settled, cleared attention and stamped highWater, so `getSaveInput` gives what to store. `beforeAction` fires on the
-// state settled to now, before the action is applied: a listener that wants the state a Move on is about to leave
-// reads it here, because the `beforeMoveOn` event is only delivered after the move.
+// state settled to now. Autosave previews Move on and reward claims on that state without the live RNG. It saves before
+// Move on replaces the state and after a reward claim applies.
 export type Checkpoint =
   | { readonly reason: 'hidden' }
   | { readonly reason: 'pagehide' }

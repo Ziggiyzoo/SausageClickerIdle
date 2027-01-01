@@ -5,8 +5,9 @@ import { axeViolations } from './support/axe.ts'
 // Two pages of the game in one browser share one save (fix one-tab-saves). The page opened last owns it: an earlier page
 // writes nothing more and tells the player why, and Reload there carries on from the latest save. Before the fix an earlier
 // page wrote its older game over the newer one whenever it saved. The e2e build exposes the read-only probe.
-type Probe = { clicks: number }
+type Probe = { clicks: number; cash: number }
 const POLL = { timeout: 15_000 }
+const GAME_RUN_MS = 40_000
 const SAVE_KEYS = ['sc:save:current', 'sc:save:backup:1', 'sc:save:backup:2', 'sc:save:backup:3']
 const TAKEN_OVER = /opened in another tab or window/
 
@@ -118,4 +119,72 @@ test('Reload on the stopped page carries on there from the latest save, and the 
   expect((await probe(a))!.clicks).toBe(11)
   await expect(takenOver(a)).toHaveCount(0)
   await expect(takenOver(b)).toBeVisible()
+})
+
+const claimWelcomeBack = async (page: Page) => {
+  const start = Date.now()
+  await page.clock.install({ time: start })
+  await page.clock.pauseAt(start + 1_000)
+  await open(page)
+  await setVisibility(page, 'visible')
+
+  const debug = page.getByRole('region', { name: 'Debug panel' })
+  await debug.getByLabel('Item').selectOption({ label: 'Bun Tray' })
+  await debug.getByLabel('Level').fill('10')
+  await debug.getByRole('button', { name: 'Set level' }).click()
+  await expect(debug.getByRole('status')).toHaveText('Set Bun Tray to level 10.')
+  await debug.getByRole('radio', { name: 'Offline' }).check()
+  await debug.getByLabel('Seconds').fill('3600')
+  await debug.getByRole('button', { name: 'Skip', exact: true }).click()
+
+  const welcome = page.getByRole('dialog', { name: 'Welcome back' })
+  await welcome.getByRole('button', { name: 'Play Sausage Catch to claim the welcome-back bonus' }).click()
+  const game = page.getByRole('region', { name: 'Mini-game', exact: true })
+  // The first 30 s timer save precedes the claim click. Keep the clock paused through takeover and reload.
+  await page.clock.runFor(GAME_RUN_MS)
+  await expect(game.getByRole('group', { name: 'Result' })).toContainText(/Your score: \d+/)
+  const before = (await probe(page))!.cash
+  await game.getByRole('button', { name: 'Claim reward' }).click()
+  await expect(game).toHaveCount(0)
+  const cash = (await probe(page))!.cash
+  expect(cash).toBeGreaterThan(before)
+  return cash
+}
+
+test('a claim is saved at once: a page opened straight after it keeps the bonus, once, also after a reload', async ({
+  context,
+}) => {
+  const a = await context.newPage()
+  await missStorageEvents(a)
+  const cash = await claimWelcomeBack(a)
+
+  const b = await context.newPage()
+  await open(b)
+  const welcome = b.getByRole('dialog', { name: 'Welcome back' })
+  expect((await probe(b))!.cash).toBe(cash)
+  await expect(welcome).toHaveCount(0)
+  await b.reload()
+  await expect(grillMaster(b)).toBeVisible()
+  expect((await probe(b))!.cash).toBe(cash)
+  await expect(welcome).toHaveCount(0)
+
+  const newer = await saves(b)
+  await expect(grillMaster(a)).toBeVisible()
+  // A write at the original paused time could produce the same envelope as the claim save.
+  await a.clock.runFor(1)
+  await setVisibility(a, 'hidden')
+  await expect(takenOver(a)).toBeVisible()
+  expect(await saves(a)).toEqual(newer)
+})
+
+test('hiding first after a claim still saves it', async ({ context }) => {
+  const a = await context.newPage()
+  const cash = await claimWelcomeBack(a)
+  // The immediate claim save would otherwise let this pass without a hidden write.
+  await a.evaluate(() => localStorage.removeItem('sc:save:current'))
+  await setVisibility(a, 'hidden')
+
+  const b = await context.newPage()
+  await open(b)
+  expect((await probe(b))!.cash).toBe(cash)
 })

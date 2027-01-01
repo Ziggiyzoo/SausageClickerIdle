@@ -2553,3 +2553,11 @@ Recorded 2026-12-16, from the owner.
   evidence: Finding 10 and G10 of the independent review. The shared `liveCheck` checks the hashed entry script's HTTP status and encoding. E4 found the custom domain applied `max-age=14400` on the script while retaining `max-age=0` for the page.
   owner: unassigned
   note: Define which asset response headers should be tested at deploy time. The custom domain's Cache-Control on the content-hashed entry script differs by design, so any future check should account for the zone's asset TTL.
+
+## Deferred from: code review of spec-fix-claim-checkpoint.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-claim-checkpoint.md`
+  summary: The portrait-phone keyboard case for closing the unfinished before-you-go game can read the welcome-back announcement in the status region where it expects the close message.
+  evidence: At FINISH, the standalone browser run for PR #161 failed the portrait-phone test "opens the before-you-go game with Enter, closes it unfinished with Enter, and focus returns to the dialog" in `tests/e2e/welcome-back.spec.ts`. The same case passed in integration. The location quoted for the failure on `main` in the CI of PR #137 entry is the declaration of this same test. The PR #161 failure was at its status assertion. The test closes the game without claiming a reward.
+  owner: unassigned
+  note: TEA test review. It is unverified whether the offer controller's startup announcement, scheduled after the initial render in `src/app/main.ts`, can overwrite the close message.
