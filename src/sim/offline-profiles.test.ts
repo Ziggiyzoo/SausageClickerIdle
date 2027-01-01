@@ -510,7 +510,15 @@ describe('a run that stops early or cannot leave (review hardening)', () => {
   })
 
   it('measures the time to region complete from where the run started, not from time 0', () => {
-    const start = { ...earning(), time: 500, endOfSlice: true, win: { heldSince: 500, peakShare: 0.9 } }
+    const location = core.config.regions[0]!.locations.length - 1
+    const start = {
+      ...earning(),
+      location,
+      time: 500,
+      win: { heldSince: 500, peakShare: 0.9 },
+      conquered: [{ ...record(), location }],
+      endOfSlice: false,
+    }
     const run = runOne(core, atOnce(), 1, { start, endTime: 560 })
     expect(run.fault).toBeNull()
     expect(run.offline!.regionComplete).toEqual({ wallSeconds: 0, playSeconds: 0 })

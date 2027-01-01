@@ -40,12 +40,22 @@ describe('the recorder on the wall clock', () => {
     expect(stage.durationSec).toBe(1150)
   })
 
+  const finalLocation = core.config.regions[0]!.locations.length - 1
+  const completePhase1 = (state: GameState): GameState => ({
+    ...state,
+    location: finalLocation,
+    time: 150,
+    win: { heldSince: 150, peakShare: 0.9 },
+    conquered: [conquered(finalLocation)],
+    endOfSlice: false,
+  })
+
   it('dates the region stage, the first purchase and the income curve on it, and keeps the game clock too', () => {
     const live = { state: earning({ time: 100 }) }
     const rec = createRecorder(core, live, 0)
     rec.noteAway(1000)
     rec.notePurchase('bun-tray')
-    live.state = { ...live.state, time: 150, endOfSlice: true, win: { heldSince: 150, peakShare: 0.9 } }
+    live.state = completePhase1(live.state)
     rec.track()
     rec.noteIncomeCurve()
     expect(rec.stages.find((s) => s.kind === 'firstPurchase')!.reachedAtSec).toBe(1100)
@@ -59,7 +69,7 @@ describe('the recorder on the wall clock', () => {
   it('is the game clock when there was no absence', () => {
     const live = { state: earning({ time: 100 }) }
     const rec = createRecorder(core, live, 0)
-    live.state = { ...live.state, time: 150, endOfSlice: true, win: { heldSince: 150, peakShare: 0.9 } }
+    live.state = completePhase1(live.state)
     rec.track()
     expect(rec.stages.find((s) => s.kind === 'region')!.reachedAtSec).toBe(150)
     expect(rec.regionPlaySeconds()).toBe(150)
@@ -69,7 +79,7 @@ describe('the recorder on the wall clock', () => {
     const live = { state: earning({ time: 100 }) }
     const rec = createRecorder(core, live, 100)
     rec.noteAway(1000)
-    live.state = { ...live.state, time: 150, endOfSlice: true, win: { heldSince: 150, peakShare: 0.9 } }
+    live.state = completePhase1(live.state)
     rec.track()
     expect(rec.regionPlaySeconds()).toBe(50)
     expect(rec.stages.find((s) => s.kind === 'region')!.durationSec).toBe(1050)
@@ -77,6 +87,21 @@ describe('the recorder on the wall clock', () => {
 
   it('has no region time before the region is complete', () => {
     expect(createRecorder(core, { state: earning() }, 0).regionPlaySeconds()).toBeNull()
+  })
+
+  it('ignores a slice flag on a win before the final location when recording region completion', () => {
+    const live = {
+      state: earning({
+        time: 150,
+        win: { heldSince: 150, peakShare: 0.9 },
+        conquered: [conquered(0)],
+        endOfSlice: true,
+      }),
+    }
+    const rec = createRecorder(core, live, 0)
+    rec.track()
+    expect(rec.regionPlaySeconds()).toBeNull()
+    expect(rec.stages.filter((s) => s.kind === 'region')).toEqual([])
   })
 
   it('measures the dividend window from the wall time of arrival, whatever the settle did to arrivedAt', () => {

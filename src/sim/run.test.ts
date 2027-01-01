@@ -6,6 +6,7 @@ import { withMoveOn } from './pair.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
 import { EVENT_SLICE_SECONDS } from './driver.ts'
+import { PHASE_1 } from './phases.ts'
 import { achievementStats, findFault, jumpLength, runOne } from './run.ts'
 import type { Core, GameState } from '../core/index.ts'
 
@@ -537,6 +538,18 @@ describe('runOne region', () => {
     ])
     expect(r.finalState).toMatchObject({ region: 0, location: 3, endOfSlice: false })
     expect(gentle.applyResult(r.finalState, { type: 'moveOn' }).state).toMatchObject({ region: 1, location: 0 })
+  })
+
+  it('finishes the shipped Phase 1 run at the later of the Fête win or the income horizon', () => {
+    const r = runOne(core, PROFILES.active!, 1, { phase: PHASE_1 })
+    expect(r.finished).toBe(true)
+    expect(r.fault).toBeNull()
+    const finalLocation = locationsOf(r).at(-1)!
+    expect(finalLocation.id).toBe('1.4')
+    expect(regionOf(r)).toEqual([expect.objectContaining({ id: '1', reachedAtSec: finalLocation.reachedAtSec })])
+    expect(r.finalState.win).not.toBeNull()
+    expect(r.stats.endTime).toBe(Math.max(r.finalState.win!.heldSince, core.config.balance.INCOME_CURVE_HORIZON_S))
+    expect(r.finalState).toMatchObject({ region: 0, location: 3, endOfSlice: false })
   })
 
   it('does not finish, and has no region stage, when the cap comes first', () => {
