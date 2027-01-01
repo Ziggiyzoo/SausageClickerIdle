@@ -1003,7 +1003,10 @@ describe('a claim is saved at once (fix claim-checkpoint)', () => {
     play(h, 'beforeYouGo')
     h.platform.saveClaim.takeElsewhereQuietly()
     claim(h)
-    await vi.waitFor(() => expect(onSuperseded).toHaveBeenCalledTimes(1))
+    // The claim save and the takeover notification each queue a microtask.
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(onSuperseded).toHaveBeenCalledTimes(1)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(onSuperseded).toHaveBeenCalledTimes(1)
     expect(h.platform.storage.dump()).toEqual({})
