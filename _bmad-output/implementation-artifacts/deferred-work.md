@@ -2584,3 +2584,9 @@ Recorded 2026-12-16, from the owner.
   evidence: Issue 152 and the fix spec (Never: the "loses share" part). `settle` makes a record only for a Cash-bearing absence, and the notice needs Shares above 0.
   owner: owner decision
   note: No design exists for it (what to say, when a lost share is worth a screen). Recommend leaving it until the owner asks for it.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: The coverage guard `expect(withCountered).toBeGreaterThan(0)` in `src/core/save/save-property.test.ts` failed once in 200 random runs, although the core is unchanged on this branch.
+  evidence: At FINISH of PR #164 (2027-01-01) the full `make unit` run failed only at that line (`expected 0 to be greater than 0`, no round-trip assertion failed); three targeted reruns of the file then passed. The property is unseeded, so the inputs were not captured. It is not a round-trip counterexample: the guard says no random sequence reached `eventsCountered > 0`.
+  owner: unassigned
+  note: TEA test review. Seed the property or make the run reach a countered event (for instance with a forced event in one step), so the guard cannot fail by chance. Recorded as flaky, not rerun until green.

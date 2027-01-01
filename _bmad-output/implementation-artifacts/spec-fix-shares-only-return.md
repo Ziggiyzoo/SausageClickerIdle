@@ -85,6 +85,8 @@ context:
 
 ## Review Triage Log
 
+Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
+
 ## Design Notes
 
 A second listener keeps `onWelcomeBack` and its tests as they are, and keeps the record out of the notice. The notice is controller state because a reload must not bring it back; the core already credited once. The alternative, a flag on `onWelcomeBack`, would change every existing listener.
