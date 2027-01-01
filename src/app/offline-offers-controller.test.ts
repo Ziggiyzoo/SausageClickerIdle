@@ -6,6 +6,7 @@ import { ZERO, fromNumber, toNumber } from '../core/big/index.ts'
 import type { Action, GameState, OfflineSummary } from '../core/index.ts'
 import type { RegistryEntry } from '../minigames/registry.ts'
 import type { Snapshot } from '../runtime/store.ts'
+import { TABS } from '../ui/tabs.ts'
 import type { MiniGameController, OpenOptions } from './minigame-controller.ts'
 import { createCore } from '../core/index.ts'
 import { claimThrough } from '../core/state/claim-by-band.testing.ts'
@@ -832,6 +833,14 @@ describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
     controller.showNotice(sharesOnly())
     expect(controller.props().notice!.lines).toEqual(NOTICE_LINES)
     expect(controller.props().dialog).toBeNull()
+  })
+
+  it('names the tab Franchise upgrades are bought in by the label the tab bar draws', () => {
+    const { controller } = setup({ welcomeBack: null })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    const label = TABS.find((tab) => tab.id === 'shares')!.label
+    expect(controller.props().notice!.lines).toContain(`Spend your Shares on Franchise upgrades in the ${label} tab.`)
   })
 
   it('says the cap was hit for a 24 hour absence', () => {
