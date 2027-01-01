@@ -64,7 +64,7 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] **Task 1 (tests first, seen failing on the baseline)**
+- [x] **Task 1 (tests first, seen failing on the baseline)**
   - `src/ui/play.test.ts`: equipment rows. Class on with Cash 0; off with Cash 1e12; on at amount 10 when Cash covers one level but not ten; flips on and off through `move` when Cash crosses the price; an unaffordable button is not disabled, keeps `aria-describedby` `short-<id>`, and pressing it calls `onBuy` once. First test to write and run: it fails today because no row has the class.
   - `src/ui/tab-panels.test.ts`: the same for a dividend row and Night Shift (on with Cash 0, on at a zero price, off with Cash 1e12, flips through `move`, keeps both describedby ids, click calls `onBuyDividend` and `onBuyNightShift`).
   - `src/ui/a11y-css.test.ts`: the `.buy-short` rule sets a dashed border and a `--track` background, and no `opacity`; contrast computed from the `:root` variables is at least 7:1 for `--ink` on `--track` and at least 3:1 for `--line` on `--paper` and on `--track`, so a palette change that breaks it fails.
@@ -72,7 +72,7 @@ context:
   - `tests/e2e/play.spec.ts`: extend "buying goes through the buy button": Condiment Station has `buy-short` at the start, and after the Grant its class is gone.
   - `tests/e2e/accessibility.spec.ts`: in forced colors, an unaffordable button's computed `borderTopStyle` is `dashed` and an affordable one's is `solid`.
   - Serves: AC1-AC7.
-- [ ] **Task 2 (code and docs)** -- the class on the three buttons and the `.buy-short` rule in `app.css` (dashed `--line` border, `--track` background, `--ink` text); the `.item-short` comment; the architecture text named in the Code Map; the PR lists the UK-English wording and the owner-to-confirm items. Then run `scripts/toolchain-check.sh`, `make lint unit` and the changed Playwright specs, all under the heavy lock. Serves: AC1-AC8.
+- [x] **Task 2 (code and docs)** -- the class on the three buttons and the `.buy-short` rule in `app.css` (dashed `--line` border, `--track` background, `--ink` text); the `.item-short` comment; the architecture text named in the Code Map; the PR lists the UK-English wording and the owner-to-confirm items. Then run `scripts/toolchain-check.sh`, `make lint unit` and the changed Playwright specs, all under the heavy lock. Serves: AC1-AC8.
 
 **Acceptance Criteria:**
 - AC1 (equipment): Given an equipment row, when Cash is below the price of the chosen amount, then its Buy button has `buy-short`; when Cash covers it, it has none. (`play.test.ts`)
