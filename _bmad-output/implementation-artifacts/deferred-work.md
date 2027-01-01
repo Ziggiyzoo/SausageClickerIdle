@@ -2592,7 +2592,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Issue 152 and the fix spec (Never: the "loses share" part). `settle` makes a record only for a Cash-bearing absence, and the notice needs Shares above 0.
   owner: owner decision
   note: No design exists for it (what to say, when a lost share is worth a screen). Recommend leaving it until the owner asks for it.
-  resolved: PR #169 (OD10). Under shipped settings, zero income gives zero share and positive income earns Cash during a qualifying absence. The core invariant covers positive offline rates and event multipliers. A configured rate of zero falls outside that invariant.
+  resolved: PR #169 (OD10). Under shipped settings, zero income gives zero share and positive income earns Cash during a qualifying absence. The invariant grid covers the fixture’s positive base rate and its tested event multipliers, with plain and boosted credit. A configured rate of zero falls outside that evidence.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
   summary: The coverage guard `expect(withCountered).toBeGreaterThan(0)` in `src/core/save/save-property.test.ts` failed once in 200 random runs, although the core is unchanged on this branch.
