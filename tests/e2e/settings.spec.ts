@@ -243,6 +243,25 @@ test('a render that throws replaces the page with a plain message and no stack, 
   expect(shown).toContain('Reload the page')
 })
 
+test('winning the Village Fête announces bulk-buy and reveals Buy amount before departure', async ({ page }) => {
+  const core = createCore(config)
+  const region = config.regions[0]!
+  const location = region.locations.length - 1
+  const now = Date.now()
+  const state = { ...core.initialState(1), location }
+  const save = core.save.encode(state, { gameVersion: '0.0.0', savedAt: now, highWater: now })
+  await seed(page, { 'sc:save:current': save })
+  await play(page)
+  const amount = page.getByRole('combobox', { name: 'Buy amount' })
+  await expect(amount).toHaveCount(0)
+  await page.getByLabel('Item').selectOption({ label: 'Bun Tray' })
+  await page.getByLabel('Level').fill('3000')
+  await page.getByRole('button', { name: 'Set level' }).click()
+  await expect(page.getByText(/Bulk-buy is unlocked: choose a Buy amount in the Settings tab\./)).toBeVisible()
+  await expect(amount).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Move on to Market Square' })).toBeVisible()
+})
+
 test('the buy amount shows once Fete Worse Than Death has unlocked bulk-buy, and works by keyboard', async ({
   page,
 }) => {

@@ -32,7 +32,7 @@ it('offers and sells shipped equipment from every reached region at each locatio
   }
 })
 
-it('moves from Cart to Stand to Van with the same Cash income for the same equipment', () => {
+it('moves from Cart to Stand to Van with Cash income scaled only by the Fête achievement', () => {
   const core = createCore(config)
   const ctx = { entitlements: new Set<string>() }
   const owned = { 'bun-tray': 5 }
@@ -53,7 +53,7 @@ it('moves from Cart to Stand to Van with the same Cash income for the same equip
     expect(config.regions[moved.state.region]!.tierLabel).toBe(tierLabel)
     // Isolate the same equipment setup from the dividends earned by departure.
     const restocked = { ...moved.state, owned, conquered: [] }
-    expect(toNumber(core.derive(restocked, ctx).incomePerSecond)).toBe(cartIncome)
+    expect(toNumber(core.derive(restocked, ctx).incomePerSecond)).toBe(cartIncome * 1.01)
     state = restocked
   }
 })

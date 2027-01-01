@@ -186,10 +186,12 @@ describe('keyboard shortcuts (Story 10.4, AC 1, 5)', () => {
     ])
   })
 
-  it('follows the region being played', () => {
-    const { props, dispatched } = setup({ region: 1 }, ['ok'])
-    props().onBuyNth(1)
-    expect(dispatched).toEqual([{ type: 'buy', item: config.regions[1]!.itemIds[0], amount: 1 }])
+  it.each([1, 2])('uses the cumulative equipment order for digits in region index %i', (region) => {
+    const { props, dispatched } = setup({ region }, ['ok'])
+    const reached = config.regions.slice(0, region + 1).flatMap(({ itemIds }) => itemIds)
+    expect(reached.map((_, i) => props().onBuyNth(i + 1))).toEqual(reached.map(() => true))
+    expect(props().onBuyNth(reached.length + 1)).toBe(false)
+    expect(dispatched).toEqual(reached.map((item) => ({ type: 'buy', item, amount: 1 })))
   })
 
   it('does nothing and says nothing for a row that is not there, or a bad index', () => {
@@ -683,34 +685,32 @@ describe('buying a dividend upgrade, Night Shift and Franchise upgrades (AC 2, A
 
 // Story 10.5: the end-of-slice screen's session state (whether Keep playing was pressed, and whether the region-complete
 // achievement was unlocked in this session), and the location line of a game that loads already won.
-describe('the end of the slice (Story 10.5, AC 3 and 4)', () => {
-  const last = config.regions[0]!.locations.length - 1
+describe('the end of the slice (Story 11.1, AC 5 and 6)', () => {
+  const region = config.dimensionUnlockRegion - 1
+  const location = config.regions[region]!.locations.length - 1
   const win = { heldSince: 5, peakShare: 0.96 }
-  const fete = config.achievements.find((a) => a.condition.kind === 'endOfSlice')!
-  const placed = { location: last, win, endOfSlice: true }
+  const placed = { region, location, win, endOfSlice: true }
 
-  it('starts with the screen not dismissed and no unlock this session', () => {
-    expect(setup().props().endOfSlice).toEqual({ dismissed: false, unlocked: [] })
+  it('starts with the screen not dismissed', () => {
+    expect(setup().props().endOfSlice.dismissed).toBe(false)
   })
 
-  it('names the region-complete achievement as unlocked now when it arrives while the player is here', () => {
-    const { props, move, redraw } = setup({ location: last })
-    move({ ...placed, achievements: [fete.id], revision: 1 })
-    expect(props().endOfSlice).toEqual({ dismissed: false, unlocked: [fete.name] })
-    expect(redraw).toHaveBeenCalled()
+  it('announces the terminal flag transition once even when it has no newly earned achievement', () => {
+    const { props, move, redraw } = setup({ region, location, win })
+    move({ endOfSlice: true, revision: 1 })
+    expect(props().locationNote).toContain('End of this slice.')
+    expect(props().achievementNote).toBe('')
+    expect(redraw).toHaveBeenCalledTimes(1)
+    const { location: seq } = props().seq
+    move({ revision: 2 })
+    expect(props().seq.location).toBe(seq)
   })
 
-  it('names nothing for a game that loads with the achievement already held, so a reload does not repeat it', () => {
-    const { props, move } = setup({ ...placed, achievements: [fete.id] })
+  it('keeps live regions empty on loading a completed slice', () => {
+    const { props, move } = setup(placed)
     move({ revision: 1 })
-    expect(props().endOfSlice).toEqual({ dismissed: false, unlocked: [] })
-  })
-
-  it('does not name an achievement that has nothing to do with the end of the slice', () => {
-    const other = config.achievements.find((a) => a.condition.kind !== 'endOfSlice')!
-    const { props, move } = setup()
-    move({ achievements: [other.id], revision: 1 })
-    expect(props().endOfSlice.unlocked).toEqual([])
+    expect(props().locationNote).toBe('')
+    expect(props().achievementNote).toBe('')
   })
 
   it('Keep playing dismisses the screen for this session, redraws, and puts focus on the play area', () => {
@@ -785,12 +785,14 @@ describe('messages, achievements and focus (Story 10.6, AC 3 and 4)', () => {
   })
 
   it('says what bulk-buy is when the achievement that unlocks it arrives, so the Buy amount control is not a surprise (AC 3)', () => {
-    const { props, move } = setup()
+    const location = config.regions[0]!.locations.length - 1
+    const { props, move } = setup({ location })
     const fete = config.achievements.find((a) => a.unlock === 'bulk-buy')!
-    move({ achievements: [fete.id], revision: 1 })
+    move({ win: { heldSince: 0, peakShare: 0.97 }, achievements: [fete.id], revision: 1 })
     expect(props().achievementNote).toBe(
-      `Achievement unlocked: ${fete.name}. Bulk-buy is unlocked: choose a Buy amount in the Settings tab. Phase 1 ends here.`,
+      `Achievement unlocked: ${fete.name}. Bulk-buy is unlocked: choose a Buy amount in the Settings tab.`,
     )
+    expect(props().locationNote).toContain('Press Move on when you are ready.')
   })
 
   it('words the branches of Move on and Buy that no test reached', () => {
@@ -871,13 +873,6 @@ describe('messages, achievements and focus (Story 10.6, AC 3 and 4)', () => {
     })
     props().onBuyDividend(0, 0)
     expect(focusPanel).toHaveBeenCalledTimes(1)
-  })
-
-  it('says the end of the slice in the achievement message, because its dialog may not be able to take focus', () => {
-    const { props, move } = setup()
-    const fete = config.achievements.find((a) => a.condition.kind === 'endOfSlice')!
-    move({ achievements: [fete.id], revision: 1 })
-    expect(props().achievementNote).toMatch(/Phase 1 ends here\.$/)
   })
 
   it('announces nothing for a publish that changes nothing after a load that held achievements', () => {

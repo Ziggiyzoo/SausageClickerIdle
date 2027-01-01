@@ -148,6 +148,14 @@ describe('buying (AC 2)', () => {
     }
   })
 
+  it.each([1, 2])('shows all reached equipment in config order in region index %i', (region) => {
+    const { root } = mount({ region })
+    const reached = config.regions.slice(0, region + 1).flatMap(({ itemIds }) => itemIds)
+    const names = ['Grill Master', ...reached.map((id) => config.items.find((item) => item.id === id)!.name)]
+    const [list] = withAttr(root, 'aria-labelledby', 'equipment-heading')
+    expect(byTag(list!, 'button').map((buy) => buy.textContent.trim())).toEqual(names.map((name) => `Buy ${name}`))
+  })
+
   it('calls the buy handler with the item id', () => {
     const onBuy = vi.fn()
     const { root } = mount({}, { onBuy })
@@ -407,9 +415,10 @@ describe('a won location (AC 3)', () => {
     expect(byTag(root, 'button').some((b) => /Move on/.test(b.textContent))).toBe(false)
   })
 
-  it("has no Move on button at the region's last location, where Move on never leaves", () => {
-    const last = config.regions[0]!.locations.length - 1
-    const { root } = mount({ win, location: last, endOfSlice: true })
+  it('has no Move on button at the terminal location', () => {
+    const region = config.dimensionUnlockRegion - 1
+    const last = config.regions[region]!.locations.length - 1
+    const { root } = mount({ win, region, location: last, endOfSlice: true })
     expect(byTag(root, 'button').some((b) => /Move on/.test(b.textContent))).toBe(false)
   })
 
@@ -422,10 +431,12 @@ describe('a won location (AC 3)', () => {
   })
 
   it('states a loaded win of the last location without a Move on to press', () => {
-    const last = config.regions[0]!.locations.length - 1
-    const { root } = mount({ win, location: last, endOfSlice: true })
+    const region = config.dimensionUnlockRegion - 1
+    const { name, locations } = config.regions[region]!
+    const last = locations.length - 1
+    const { root } = mount({ win, region, location: last, endOfSlice: true })
     expect(section(root, 'Location status').textContent).toContain(
-      `You have won ${config.regions[0]!.locations[last]!.name}, the last location of ${config.regions[0]!.name}.`,
+      `You have won ${locations[last]!.name}, the last location of ${name}.`,
     )
   })
 
@@ -516,8 +527,9 @@ function toIncome(state: GameState): string {
 describe('the Move on destination (issue #150, finding 7)', () => {
   const places = config.regions[0]!.locations
   const won = { region: 0, win: { heldSince: 0, peakShare: 0.9 }, endOfSlice: false }
-  const shipped = { regions: config.regions }
+  const shipped = config
   const unnamed = {
+    dimensionUnlockRegion: 1,
     regions: [{ ...config.regions[0]!, locations: places.map((p, i) => (i === 1 ? { ...p, name: '' } : p)) }],
   }
 
@@ -532,10 +544,19 @@ describe('the Move on destination (issue #150, finding 7)', () => {
     expect(moveOnDestination(shipped, { ...won, location: 0, win: null })).toBeUndefined()
   })
 
-  it('is nothing at the region last stall, won or not', () => {
-    const last = places.length - 1
-    expect(moveOnDestination(shipped, { ...won, location: last })).toBeUndefined()
-    expect(wonNote(shipped, { ...won, location: last })).toContain('the last location of')
+  it.each([0, 1])('offers the first location of the next region after a final win in region index %i', (region) => {
+    const location = config.regions[region]!.locations.length - 1
+    const state = { ...won, region, location }
+    expect(moveOnDestination(shipped, { ...state, win: null })).toBeUndefined()
+    expect(moveOnDestination(shipped, state)).toBe(config.regions[region + 1]!.locations[0])
+    expect(wonNote(shipped, state)).toContain('Press Move on when you are ready.')
+  })
+
+  it('uses the configured cutoff even when more regions exist', () => {
+    const state = { ...won, location: places.length - 1 }
+    const cutoff = { regions: config.regions, dimensionUnlockRegion: 1 }
+    expect(moveOnDestination(cutoff, state)).toBeUndefined()
+    expect(wonNote(cutoff, state)).toContain('the last location of')
   })
 
   it('is nothing once the slice has ended', () => {

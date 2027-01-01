@@ -307,23 +307,26 @@ test.describe('by keyboard, with no trap (AC 2)', () => {
   })
 })
 
-test.describe('with the slice already ended (AC 3 and 4 beside AC 1)', () => {
-  const region = config.regions[0]!
-  const last = region.locations.length - 1
+test.describe('with the slice already ended (Story 11.1, AC 5)', () => {
+  const region = config.dimensionUnlockRegion - 1
+  const last = config.regions[region]!.locations.length - 1
   const ended: Partial<GameState> = {
     ...earning,
+    region,
     location: last,
     win: { heldSince: 0, peakShare: 0.97 },
     endOfSlice: true,
-    conquered: region.locations.map((_, i) => record(i)),
-    achievements: [config.achievements.find((a) => a.condition.kind === 'endOfSlice')!.id],
+    conquered: config.regions.slice(0, region + 1).flatMap(({ locations }, i) =>
+      locations.map((_, j) => ({ ...record(j), region: i })),
+    ),
+    achievements: [config.achievements.find((a) => a.unlock === 'bulk-buy')!.id],
   }
 
   test('the welcome-back dialog comes first, and the end-of-slice dialog follows it and keeps focus', async ({
     page,
   }) => {
     const welcome = await returned(page, ended)
-    const end = page.getByRole('dialog', { name: 'Phase 1 ends here' })
+    const end = page.getByRole('dialog', { name: 'End of this slice' })
     await expect(welcome).toBeFocused()
     await expect(end).toHaveCount(0)
     await welcome.getByRole('button', { name: 'Close' }).focus()

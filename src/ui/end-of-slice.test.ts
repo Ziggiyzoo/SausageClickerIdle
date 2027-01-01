@@ -1,6 +1,4 @@
-// Story 10.5 at component level: the end-of-slice dialog. It waits for the region-complete achievement, says Phase 1 ends here,
-// notes the bulk-buy unlock and offers to keep playing the won location (D17). Playwright (tests/e2e/end-of-slice.spec.ts)
-// checks it in a real browser, across a reload.
+// Component coverage for the terminal slice dialog and its focus order. Playwright covers a live win and a reload.
 import { h } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createCore } from '../core/index.ts'
@@ -21,12 +19,12 @@ const core = createCore(config)
 let dom: ReturnType<typeof installFakeDom> | undefined
 afterEach(() => dom?.dispose())
 
-const region = config.regions[0]!
+const regionIndex = config.dimensionUnlockRegion - 1
+const region = config.regions[regionIndex]!
 const lastIndex = region.locations.length - 1
 const lastName = region.locations[lastIndex]!.name
-const fete = config.achievements.find((a) => a.condition.kind === 'endOfSlice')!
 const record = (location: number) => ({
-  region: 0,
+  region: regionIndex,
   location,
   peakShare: 0.97,
   secondsHeld: 30,
@@ -35,11 +33,11 @@ const record = (location: number) => ({
   dominanceBonus: 0.2,
 })
 const finished: Partial<GameState> = {
+  region: regionIndex,
   location: lastIndex,
   win: { heldSince: 5, peakShare: 0.97 },
   endOfSlice: true,
   conquered: region.locations.map((_, i) => record(i)),
-  achievements: [fete.id],
   revision: 1,
 }
 
@@ -105,19 +103,15 @@ const active = () => (globalThis as { document: { activeElement: unknown } }).do
 describe('when it shows (AC 3, 4)', () => {
   it('is absent in a game that has not ended its slice', () => {
     expect(dialogs(mount({}).root)).toHaveLength(0)
-    const nearly = mount({ location: lastIndex, win: finished.win!, revision: 1 })
+    const nearly = mount({ region: regionIndex, location: lastIndex, win: finished.win!, revision: 1 })
     expect(dialogs(nearly.root)).toHaveLength(0)
   })
 
-  it('shows once the slice has ended and the region-complete achievement is held', () => {
-    expect(dialogOf(mount().root).attr('aria-labelledby')).toBe('end-of-slice-heading')
-  })
-
-  it('waits for the region-complete achievement, so it always follows it, and shows the moment it is held', async () => {
-    const { root, move } = mount({ ...finished, achievements: [] })
+  it('shows as soon as the terminal flag is set without any achievement', async () => {
+    const { root, move } = mount({ ...finished, endOfSlice: false })
     expect(dialogs(root)).toHaveLength(0)
-    await move({ achievements: [fete.id], revision: 2 })
-    expect(dialogs(root)).toHaveLength(1)
+    await move({ endOfSlice: true, revision: 2 })
+    expect(dialogOf(root).attr('aria-labelledby')).toBe('end-of-slice-heading')
   })
 
   it('is not shown again once Keep playing was pressed in this session', () => {
@@ -159,21 +153,11 @@ describe('with a Shares-only notice (issue 152)', () => {
 })
 
 describe('what it says (AC 3)', () => {
-  it('is a named, focusable, non-modal dialog with the heading Phase 1 ends here', () => {
+  it('is a named, focusable, non-modal dialog with the heading End of this slice', () => {
     const dialog = dialogOf(mount().root)
     expect(dialog.attr('tabindex')).toBe('-1')
     expect(dialog.attr('aria-modal')).toBeUndefined()
-    expect(byTag(dialog, 'h2').map((n) => n.textContent)).toEqual(['Phase 1 ends here'])
-  })
-
-  it('names the achievement first, when it was unlocked in this session, and not on a reload', () => {
-    const fresh = dialogOf(mount(finished, { endOfSlice: { dismissed: false, unlocked: [fete.name] } }).root)
-    const lines = byTag(fresh, 'p').map((n) => n.textContent)
-    expect(lines[0]).toBe(`Achievement unlocked: ${fete.name}.`)
-    dom!.dispose()
-    const reloaded = dialogOf(mount(finished).root)
-    expect(reloaded.textContent).not.toContain('Achievement unlocked')
-    expect(reloaded.textContent).not.toContain(fete.name)
+    expect(byTag(dialog, 'h2').map((n) => n.textContent)).toEqual(['End of this slice'])
   })
 
   it('says which location was won and which region is complete', () => {
@@ -181,16 +165,13 @@ describe('what it says (AC 3)', () => {
     expect(dialog.textContent).toContain(`You have won ${lastName}, the last location of ${region.name}.`)
   })
 
-  it('says Phase 1 ends here and that there is no Move on', () => {
+  it('says there is no further location', () => {
     const text = dialogOf(mount().root).textContent
-    expect(text).toContain('Phase 1 ends here: there is no further location to move on to.')
+    expect(text).toContain('There is no further location to move on to.')
   })
 
-  it('notes that bulk-buy is now unlocked, and where to choose the amount', () => {
-    const text = dialogOf(mount().root).textContent
-    expect(text).toContain('Bulk-buy is now unlocked.')
-    expect(text).toContain('Buy amount')
-    expect(text).toContain('Settings')
+  it('does not announce another bulk-buy unlock at terminal completion', () => {
+    expect(dialogOf(mount().root).textContent).not.toContain('Bulk-buy')
   })
 
   it('offers to keep playing the won location, naming it and saying every system keeps running (D17)', () => {

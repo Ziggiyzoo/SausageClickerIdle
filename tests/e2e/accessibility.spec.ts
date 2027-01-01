@@ -289,6 +289,18 @@ test.describe('focus never falls to the page (AC 4)', () => {
     await expect(page.getByRole('region', { name: 'Location status' })).toBeFocused()
   })
 
+  test('tier-up by keyboard moves focus to the location status', async ({ page }) => {
+    const location = config.regions[0]!.locations.length - 1
+    await start(page, { [CURRENT]: saveOf({ location, win: { heldSince: 0, peakShare: 0.97 } }) })
+    const moveOn = page.getByRole('button', { name: 'Move on to Market Square' })
+    await expect(moveOn).toBeVisible()
+    await moveOn.focus()
+    await page.keyboard.press('Enter')
+    const status = page.getByRole('region', { name: 'Location status' })
+    await expect(status).toBeFocused()
+    await expect(status.getByRole('status')).toContainText('You have moved on to Market Square.')
+  })
+
   test('purchaseMaxed: the tab panel takes focus when a purchase reaches its top level and its button leaves', async ({
     page,
   }) => {
@@ -455,7 +467,7 @@ test.describe("a control's name holds its visible text (WCAG 2.5.3, review quest
   test('under Scientific a Buy button for several is named by the written figure, and described in words', async ({
     page,
   }) => {
-    const unlockers = ['hot-off-the-grill', config.achievements.find((a) => a.condition.kind === 'endOfSlice')!.id]
+    const unlockers = ['hot-off-the-grill', config.achievements.find((a) => a.unlock === 'bulk-buy')!.id]
     await start(page, {
       'sc:settings': settingsText({ numberFormat: 'scientific', buyAmount: 10 }),
       [CURRENT]: saveOf({ location: 2, owned: { [bun]: 600 }, cash: fromNumber(1e300), achievements: unlockers }),
