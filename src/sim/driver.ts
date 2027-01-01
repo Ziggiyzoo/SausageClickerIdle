@@ -28,6 +28,7 @@ export const createDriver = (
   profile: Profile,
   recorder: Recorder,
   moveOnDelay: number,
+  // Standalone callers default to Phase 1. Later-phase callers must pass their phase's predicate.
   phaseWin = phaseWinCheck(core, PHASE_1),
 ) => {
   let clickCarry = 0

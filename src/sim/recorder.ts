@@ -56,6 +56,7 @@ const SAMPLES_PER_DECADE = 20
 // alone and moves `arrivedAt` and `win.heldSince` back, so neither is a timestamp after an absence; both are read here
 // before a settle can shift them (`track` runs just before the player leaves) and dated with the away total of that
 // moment. Samples stay on the game clock. With no absence the wall clock is the game clock exactly.
+// Standalone callers default to Phase 1. Later-phase callers must pass their phase's predicate.
 export const createRecorder = (core: Core, live: Live, startedAt: number, phaseWin = phaseWinCheck(core, PHASE_1)) => {
   const context = () => core.context()
   const stages: Stage[] = []
