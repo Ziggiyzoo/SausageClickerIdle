@@ -20,7 +20,6 @@ export function MapTab() {
     if (i > location) return i === location + 1 && next !== undefined ? 'Next: ready to move on' : 'Locked'
     if (!won) return 'Current'
     if (next !== undefined) return 'Current, won: ready to move on'
-    // The core never leaves a region's last location, so there is nothing to move on to (D17).
     return ended ? 'Current, won: the region is complete' : 'Current, won: the last location of the region'
   }
   return (

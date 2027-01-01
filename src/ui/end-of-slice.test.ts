@@ -115,7 +115,7 @@ describe('when it shows (AC 3, 4)', () => {
   })
 
   it('is not shown again once Keep playing was pressed in this session', () => {
-    expect(dialogs(mount(finished, { endOfSlice: { dismissed: true, unlocked: [] } }).root)).toHaveLength(0)
+    expect(dialogs(mount(finished, { endOfSlice: { dismissed: true } }).root)).toHaveLength(0)
   })
 
   it('gives way to the welcome-back dialog, and shows once that is closed', async () => {

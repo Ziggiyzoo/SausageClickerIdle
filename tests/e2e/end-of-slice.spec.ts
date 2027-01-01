@@ -37,9 +37,11 @@ const record = (region: number, location: number) => ({
 const beforeWin = {
   region: regionIndex,
   location: last,
-  conquered: config.regions.slice(0, regionIndex + 1).flatMap(({ locations }, i) =>
-    locations.slice(0, i === regionIndex ? last : locations.length).map((_, j) => record(i, j)),
-  ),
+  conquered: config.regions
+    .slice(0, regionIndex + 1)
+    .flatMap(({ locations }, i) =>
+      locations.slice(0, i === regionIndex ? last : locations.length).map((_, j) => record(i, j)),
+    ),
   achievements: [fete.id],
   cash: fromNumber(1e9),
 }

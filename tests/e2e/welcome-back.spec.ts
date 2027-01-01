@@ -316,9 +316,9 @@ test.describe('with the slice already ended (Story 11.1, AC 5)', () => {
     location: last,
     win: { heldSince: 0, peakShare: 0.97 },
     endOfSlice: true,
-    conquered: config.regions.slice(0, region + 1).flatMap(({ locations }, i) =>
-      locations.map((_, j) => ({ ...record(j), region: i })),
-    ),
+    conquered: config.regions
+      .slice(0, region + 1)
+      .flatMap(({ locations }, i) => locations.map((_, j) => ({ ...record(j), region: i }))),
     achievements: [config.achievements.find((a) => a.unlock === 'bulk-buy')!.id],
   }
 

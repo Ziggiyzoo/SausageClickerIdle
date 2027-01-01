@@ -284,7 +284,9 @@ test.describe('a won location (AC 3)', () => {
   for (const region of [0, 1]) {
     const from = config.regions[region]!
     const to = config.regions[region + 1]!
-    test(`a final win in ${from.name} waits for Move on to ${to.name} and expands the equipment list`, async ({ page }) => {
+    test(`a final win in ${from.name} waits for Move on to ${to.name} and expands the equipment list`, async ({
+      page,
+    }) => {
       const location = from.locations.length - 1
       await seedSave(page, { region, location })
       await open(page)
@@ -292,11 +294,13 @@ test.describe('a won location (AC 3)', () => {
       const equipment = page.getByRole('list', { name: 'Equipment', exact: true })
       const names = (through: number) => [
         'Buy Grill Master',
-        ...config.regions.slice(0, through + 1).flatMap(({ itemIds }) =>
-          itemIds.map((id) => `Buy ${config.items.find((item) => item.id === id)!.name}`),
-        ),
+        ...config.regions
+          .slice(0, through + 1)
+          .flatMap(({ itemIds }) => itemIds.map((id) => `Buy ${config.items.find((item) => item.id === id)!.name}`)),
       ]
-      await expect(equipment.getByRole('button')).toHaveText(names(region).map((name) => new RegExp(`^${name}(?: \\d|$)`)))
+      await expect(equipment.getByRole('button')).toHaveText(
+        names(region).map((name) => new RegExp(`^${name}(?: \\d|$)`)),
+      )
       await expect(moveOn).toHaveCount(0)
       const item = config.items.find(({ id }) => id === from.itemIds[0])!
       await setLevel(page, item.name, 3000)
@@ -314,7 +318,9 @@ test.describe('a won location (AC 3)', () => {
         `You have moved on to ${to.locations[0]!.name}`,
       )
       await expect(page.getByRole('heading', { name: to.name, exact: true })).toBeVisible()
-      await expect(equipment.getByRole('button')).toHaveText(names(region + 1).map((name) => new RegExp(`^${name}(?: \\d|$)`)))
+      await expect(equipment.getByRole('button')).toHaveText(
+        names(region + 1).map((name) => new RegExp(`^${name}(?: \\d|$)`)),
+      )
     })
   }
 

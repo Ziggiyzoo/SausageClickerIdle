@@ -43,9 +43,9 @@ const finished: Partial<GameState> = {
   location: last,
   win: { heldSince: 0, peakShare: 0.97 },
   endOfSlice: true,
-  conquered: config.regions.slice(0, terminal + 1).flatMap(({ locations }, i) =>
-    locations.map((_, j) => ({ ...record(j), region: i })),
-  ),
+  conquered: config.regions
+    .slice(0, terminal + 1)
+    .flatMap(({ locations }, i) => locations.map((_, j) => ({ ...record(j), region: i }))),
   achievements: [fete.id],
   owned: { [region.itemIds[0]!]: 50 },
 }

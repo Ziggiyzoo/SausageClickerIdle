@@ -356,12 +356,14 @@ describe('a won location (AC 3)', () => {
     expect(focusStatus).not.toHaveBeenCalled()
   })
 
-  it('says the region is done when the win is at its last location', () => {
-    const last = config.regions[0]!.locations.length - 1
-    const { props, move } = setup({ location: last })
+  it('names the terminal location and announces the end of the slice on its win', () => {
+    const region = config.dimensionUnlockRegion - 1
+    const { name, locations } = config.regions[region]!
+    const last = locations.length - 1
+    const { props, move } = setup({ region, location: last })
     move({ win, endOfSlice: true, revision: 1 })
     expect(props().locationNote).toBe(
-      `You have won ${config.regions[0]!.locations[last]!.name}, the last location of ${config.regions[0]!.name}.`,
+      `You have won ${locations[last]!.name}, the last location of ${name}. End of this slice.`,
     )
   })
 })
