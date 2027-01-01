@@ -916,6 +916,15 @@ describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
     expect(controller.props().notice!.lines).toEqual(NOTICE_LINES)
   })
 
+  it('is marked as playing while a before-you-go game is open, and not after it ends', () => {
+    const { controller, set } = setup({ welcomeBack: null, offlineSession: SESSION })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    expect(controller.props().notice!.playing).toBe(true)
+    set({ offlineSession: null })
+    expect(controller.props().notice!.playing).toBe(false)
+  })
+
   it('does not announce the notice at `start` when an unclaimed record holds the dialog', () => {
     const { controller } = setup({ welcomeBack: offer() })
     controller.showNotice(sharesOnly())

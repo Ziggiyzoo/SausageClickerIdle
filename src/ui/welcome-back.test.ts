@@ -282,6 +282,7 @@ const NOTICE_LINES = [
 ]
 const noticeProps = (over: Partial<WelcomeBackNoticeProps> = {}): WelcomeBackNoticeProps => ({
   lines: NOTICE_LINES,
+  playing: false,
   onClose: () => {},
   ...over,
 })
@@ -339,6 +340,15 @@ describe('the Shares-only notice (issue 152, AC 5)', () => {
     fire(byTag(dialog, 'button')[0]!, 'keydown', { key: 'Escape', defaultPrevented: true }, { bubbles: true })
     fire(byTag(dialog, 'button')[0]!, 'keydown', { key: 'Escape', isComposing: true }, { bubbles: true })
     expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers no Close and ignores Escape while a game is open, as the record dialog does', () => {
+    const onClose = vi.fn()
+    const dialog = dialogOf(mountNotice(noticeProps({ onClose, playing: true })).root)
+    expect(names(dialog)).toEqual([])
+    expect(dialog.textContent).toContain('Sausage Catch is open. Finish or close it to close this message.')
+    fire(dialog, 'keydown', { key: 'Escape' }, { bubbles: true })
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('never prevents Tab, so focus can leave in either direction', () => {
