@@ -3,7 +3,7 @@
 // browser, with axe.
 import { h, options } from 'preact'
 import type { ComponentChildren } from 'preact'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { ONE, div, fromNumber, max, sub, toNumber } from '../core/big/index.ts'
 import { createCore, dividendKey } from '../core/index.ts'
 import type { Conquered, GameConfig, GameState } from '../core/index.ts'
@@ -22,10 +22,15 @@ import type { GameView } from './useGame.ts'
 
 const core = createCore(config)
 const balance = config.balance
-// Preact runs a component's effects from a 100 ms timer unless `act` is running. A timer left by an earlier render makes
-// `act` miss the effects of a later one, so a store subscription lands after `flush` returns and a `move` is not drawn.
-// A zero delay keeps every effect inside the `setTimeout(0)` that `flush` already awaits.
-options.requestAnimationFrame = (callback) => void setTimeout(callback, 0)
+const originalScheduler = options.requestAnimationFrame
+// Under concurrent load, Preact's default 100 ms timer left subscriptions pending past flush. Best income missed redraws
+// in 2/2 full unit and 4/6 parallel file runs during the build. The dividend Cash transition missed one in 6 more parallel runs.
+beforeAll(() => {
+  options.requestAnimationFrame = (callback) => void setTimeout(callback, 0)
+})
+afterAll(() => {
+  options.requestAnimationFrame = originalScheduler
+})
 let dom: ReturnType<typeof installFakeDom> | undefined
 afterEach(() => dom?.dispose())
 
@@ -293,11 +298,8 @@ describe('the Upgrades tab: dividends (AC 2)', () => {
 
   // Issue #143: the figure both upgrades are priced on, first in the section, also when there is nothing to upgrade yet.
   it('shows the best income at the top of the Dividends section', async () => {
-    const { root, derived, move, redraw } = mount({ ...third, highestIncome: fromNumber(1e12) })
+    const { root, derived, move } = mount({ ...third, highestIncome: fromNumber(1e12) })
     const panel = await open(root, 'Upgrades')
-    // The tab opens outside `act`, so Preact runs the new panel's subscriptions from its own ~100 ms timer. Drawing again
-    // runs them now; without it this test only passed after another test had left that timer pending.
-    redraw({})
     const text = () => section(panel, 'Dividends').children.map((c) => c.textContent)
     expect(text()[0]).toBe('Dividends')
     expect(toNumber(derived().bestIncome)).toBe(1e12)

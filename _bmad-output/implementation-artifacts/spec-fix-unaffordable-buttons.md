@@ -101,6 +101,7 @@ context:
 ## Spec Change Log
 
 - 2027-01-01. The mutation plan incorrectly expected a light `--track` tint to fail the contrast assertion. A light tint can pass. The dark control `#5b6472` yielded 2.97:1 against `--ink` and failed the 7:1 text assertion. Owner to confirm the correction.
+- 2027-01-01. The Code Map expected the existing tab-panel tests to pass unchanged. With Preact's default 100 ms effect timing under concurrent load, the build's Best income test missed a redraw in 2 of 2 full unit runs and 4 of 6 parallel file runs. In the bounded six-run comparison during resolution, Best income passed in all six, but the dividend Cash transition missed one redraw. The test file uses a zero-delay scheduler in `beforeAll` and restores the original in `afterAll`. Owner to confirm the scoped setup.
 
 ## Review Triage Log
 

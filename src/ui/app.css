@@ -191,10 +191,11 @@ input[type='radio'] {
 .item-name {
   font-weight: 700;
 }
-/* The words describe the shortfall (WCAG 1.4.1). The button stays enabled so the core can say why the purchase was refused. */
+/* Keep the button enabled so a player can still hear why the purchase was refused. */
 .item-short {
   font-style: italic;
 }
+/* Forced colors can drop the fill, so the dashed border carries the cue. a11y-css.test.ts pins the contrast at full opacity. */
 .buy-short {
   border: 2px dashed var(--line);
   background: var(--track);
