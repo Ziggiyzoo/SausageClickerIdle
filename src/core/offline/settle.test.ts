@@ -558,19 +558,21 @@ describe('settleOffline record guard by cart (issue 152)', () => {
     'a tray': playing({ owned: { 'bun-tray': 5 } }),
     nothing: playing({ owned: {}, conquered: [] }),
   }
-  const before = 1000
 
-  describe.each(Object.entries(carts))('%s', (name, start) => {
-    it.each(ABSENCES)('makes a record only for a tray from the minimum (%d s away)', (away) => {
-      const ready = { ...start, minigameReadyAt: before }
-      const { state, summary } = core.settleOffline(ready, away)
-      const cash = toNumber(summary.cashEarned) > 0
-      expect(cash).toBe(name === 'a tray')
-      expect(state.welcomeBack === null).toBe(!(cash && away >= MIN))
-      expect(state.offlineSession).toBeNull()
-      expect(state.minigameReadyAt).toBe(Math.max(0, before - away))
-      if (name === 'an empty cart') expect(toNumber(summary.sharesEarned)).toBeGreaterThan(0)
-      if (name === 'nothing') expect(toNumber(summary.sharesEarned)).toBe(0)
+  // 100 lies between the shortest and the longest absence, so the clamp at 0 is met as well as the plain subtraction.
+  describe.each([100, 1000])('with the minigame ready in %d s', (before) => {
+    describe.each(Object.entries(carts))('%s', (name, start) => {
+      it.each(ABSENCES)('%d s away: the record, the session and the cooldown', (away) => {
+        const { state, summary } = core.settleOffline({ ...start, minigameReadyAt: before }, away)
+        // Stated from the design, not from the guard: only a cart that earns Cash gets a record, and only from the minimum.
+        const earnsCash = name === 'a tray'
+        expect(toNumber(summary.cashEarned) > 0).toBe(earnsCash)
+        expect(state.welcomeBack !== null).toBe(earnsCash && away >= MIN)
+        expect(state.offlineSession).toBeNull()
+        expect(state.minigameReadyAt).toBe(Math.max(0, before - away))
+        if (name === 'an empty cart') expect(toNumber(summary.sharesEarned)).toBeGreaterThan(0)
+        if (name === 'nothing') expect(toNumber(summary.sharesEarned)).toBe(0)
+      })
     })
   })
 
