@@ -23,6 +23,14 @@ export type WelcomeBackDialogProps = {
   readonly onClose: () => void
 }
 
+// The informational welcome-back for an absence that earned Shares and no Cash (issue 152): no record behind it, so no offers.
+export type WelcomeBackNoticeProps = {
+  readonly lines: readonly string[]
+  // A before-you-go game is open: as for the record dialog, Close and Escape wait until it ends.
+  readonly playing: boolean
+  readonly onClose: () => void
+}
+
 export type OfflineOffersProps = {
   readonly announcement: string
   readonly announcementSeq: number
@@ -32,6 +40,8 @@ export type OfflineOffersProps = {
   readonly beforeYouGo: OfflineOffer
   // The welcome-back dialog the shell draws (Story 10.5); null when there is no record. Absent in a screen with no shell.
   readonly dialog?: WelcomeBackDialogProps | null
+  // Shown only when `dialog` is null: an older record keeps the slot, and the notice follows its Close.
+  readonly notice?: WelcomeBackNoticeProps | null
 }
 
 // `hosted`: the shell draws the offers itself (the welcome-back dialog, and the Before you go panel in the Upgrades tab), so this

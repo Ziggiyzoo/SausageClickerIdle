@@ -3,9 +3,10 @@
 // and hands the finished score to the core, never a band. WCAG 2.2.1 (no timer), 2.4.3 (focus), 4.1.3 (polite announcements).
 import { describe, expect, it, vi } from 'vitest'
 import { ZERO, fromNumber, toNumber } from '../core/big/index.ts'
-import type { Action, GameState } from '../core/index.ts'
+import type { Action, GameState, OfflineSummary } from '../core/index.ts'
 import type { RegistryEntry } from '../minigames/registry.ts'
 import type { Snapshot } from '../runtime/store.ts'
+import { TABS } from '../ui/tabs.ts'
 import type { MiniGameController, OpenOptions } from './minigame-controller.ts'
 import { createCore } from '../core/index.ts'
 import { claimThrough } from '../core/state/claim-by-band.testing.ts'
@@ -794,5 +795,172 @@ describe('a refused press when the offer is gone (Story 10.6, AC 4)', () => {
     next.patch = { welcomeBack: null }
     expect(() => controller.props().dialog!.offer.onPlay()).not.toThrow()
     expect(focusRegion).toHaveBeenCalledWith('welcomeBack', 'dialog')
+  })
+})
+
+// Issue 152 (OD6): a qualifying absence that earned Shares and no Cash makes no record, so the shell is told by the runtime and
+// shows an informational notice. It lives in the controller, never in the state: Close and Escape dispatch nothing.
+describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
+  const sharesOnly = (extra: Record<string, unknown> = {}): OfflineSummary =>
+    summary(0, {
+      awaySeconds: 2 * 3600,
+      creditedSeconds: 2 * 3600,
+      sharesEarned: fromNumber(97.2),
+      ...extra,
+    }) as unknown as OfflineSummary
+  const NOTICE_LINES = [
+    'You were away 2 hours.',
+    'Time credited: 2 hours.',
+    'The offline cap was not hit.',
+    'Shares earned: 97.2.',
+    'Your market share was 0% when you left and is still 0%, so the rival did not pull ahead. A rival event that was running is not counted in either figure.',
+    'Spend your Shares on Franchise upgrades in the Shares tab.',
+    'You earned no Cash, so there is no x2 to claim.',
+  ]
+  const SAID =
+    'Welcome back. You were away 2 hours and earned 97.2 Shares, but no Cash, so there is no x2 to claim. Spend your Shares on Franchise upgrades in the Shares tab.'
+
+  it('shows no notice until one is given, and the record dialog is unchanged', () => {
+    const { controller } = setup({ welcomeBack: null })
+    expect(controller.props().notice ?? null).toBeNull()
+    expect(controller.props().dialog).toBeNull()
+  })
+
+  it('lists the time away, the credited time, the cap, the Shares and where to spend them, with no offer to play', () => {
+    const { controller } = setup({ welcomeBack: null })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    expect(controller.props().notice!.lines).toEqual(NOTICE_LINES)
+    expect(controller.props().dialog).toBeNull()
+  })
+
+  // Owner decision 2027-01-01 (PR #164): "Cash earned: 0." only repeated the no-x2 line, so the notice drops it; a record's
+  // dialog keeps its Cash line.
+  it('has no Cash earned line, although the record dialog keeps one', () => {
+    const { controller } = setup({ welcomeBack: null })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    expect(controller.props().notice!.lines.filter((line) => line.startsWith('Cash earned'))).toEqual([])
+    const record = setup({ welcomeBack: offer(5000) })
+    expect(record.controller.props().dialog!.lines).toContain('Cash earned: 5000.')
+  })
+
+  it('names the tab Franchise upgrades are bought in by the label the tab bar draws', () => {
+    const { controller } = setup({ welcomeBack: null })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    const label = TABS.find((tab) => tab.id === 'shares')!.label
+    expect(controller.props().notice!.lines).toContain(`Spend your Shares on Franchise upgrades in the ${label} tab.`)
+  })
+
+  it('says the cap was hit for a 24 hour absence', () => {
+    const { controller } = setup({ welcomeBack: null })
+    controller.start()
+    controller.showNotice(sharesOnly({ awaySeconds: 24 * 3600, creditedSeconds: 8 * 3600, capped: true }))
+    expect(controller.props().notice!.lines).toContain('The offline cap was hit, so only the first 8 hours counted.')
+  })
+
+  it('announces a notice that arrives after the first draw once, and asks for a redraw', () => {
+    const { controller, redraw } = setup({ welcomeBack: null })
+    controller.start()
+    const seq = controller.props().announcementSeq!
+    controller.showNotice(sharesOnly())
+    expect(controller.props().announcement).toBe(SAID)
+    expect(controller.props().announcementSeq!).toBe(seq + 1)
+    expect(redraw).toHaveBeenCalled()
+  })
+
+  it('holds a notice given before `start` quiet until `start`, then announces it once and redraws', () => {
+    const { controller, redraw } = setup({ welcomeBack: null })
+    controller.showNotice(sharesOnly())
+    expect(controller.props().announcement).toBe('')
+    expect(redraw).not.toHaveBeenCalled()
+    expect(controller.props().notice!.lines).toEqual(NOTICE_LINES)
+    controller.start()
+    expect(controller.props().announcement).toBe(SAID)
+    expect(controller.props().announcementSeq!).toBe(1)
+    expect(redraw).toHaveBeenCalled()
+  })
+
+  it('Close dispatches nothing, clears the notice and its announcement, and puts focus on the play area', () => {
+    const { controller, dispatch, redraw, focusPlay } = setup({ welcomeBack: null })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    redraw.mockClear()
+    controller.props().notice!.onClose()
+    expect(dispatch).not.toHaveBeenCalled()
+    expect(controller.props().notice ?? null).toBeNull()
+    expect(controller.props().announcement).toBe('')
+    expect(redraw).toHaveBeenCalled()
+    expect(focusPlay).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets an older record keep the dialog, and shows the notice after the record is closed', () => {
+    const { controller, next, focusPlay, dispatch } = setup({ welcomeBack: offer() })
+    controller.start()
+    const record = controller.props().announcement
+    controller.showNotice(sharesOnly())
+    expect(controller.props().dialog).not.toBeNull()
+    expect(controller.props().notice ?? null).toBeNull()
+    expect(controller.props().announcement).toBe(record)
+    next.patch = { welcomeBack: null }
+    controller.props().dialog!.onClose()
+    expect(actions(dispatch)).toEqual([{ type: 'dismissWelcomeBack' }])
+    expect(controller.props().notice!.lines).toEqual(NOTICE_LINES)
+    expect(controller.props().announcement).toBe(SAID)
+    // The notice takes focus when it mounts, as the record's dialog did.
+    expect(focusPlay).not.toHaveBeenCalled()
+  })
+
+  it('drops a notice when a newer record arrives, so it does not come back after that record closes', () => {
+    const { controller, set, next, focusPlay } = setup({ welcomeBack: null })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    set({ welcomeBack: offer(9000) as unknown as GameState['welcomeBack'] })
+    expect(controller.props().dialog).not.toBeNull()
+    expect(controller.props().announcement).toBe(FRESH)
+    next.patch = { welcomeBack: null }
+    controller.props().dialog!.onClose()
+    expect(controller.props().notice ?? null).toBeNull()
+    expect(controller.props().announcement).toBe('')
+    expect(focusPlay).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps a notice when the record already on screen is claimed, which is no newer absence', () => {
+    const { controller, set } = setup({ welcomeBack: offer() })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    set({ welcomeBack: offer(5000, true, 1000) as unknown as GameState['welcomeBack'] })
+    set({ welcomeBack: null })
+    expect(controller.props().notice!.lines).toEqual(NOTICE_LINES)
+  })
+
+  it('is marked as playing while a before-you-go game is open, and not after it ends', () => {
+    const { controller, set } = setup({ welcomeBack: null, offlineSession: SESSION })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    expect(controller.props().notice!.playing).toBe(true)
+    set({ offlineSession: null })
+    expect(controller.props().notice!.playing).toBe(false)
+  })
+
+  it('does not announce the notice at `start` when an unclaimed record holds the dialog', () => {
+    const { controller } = setup({ welcomeBack: offer() })
+    controller.showNotice(sharesOnly())
+    controller.start()
+    expect(controller.props().announcement).toContain('Welcome back. You were away 8 hours and earned 5000 Cash.')
+    expect(controller.props().announcement).not.toContain('Shares')
+  })
+
+  it('replaces an undismissed notice with a newer one and announces the newer', () => {
+    const { controller } = setup({ welcomeBack: null })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    controller.showNotice(
+      sharesOnly({ sharesEarned: fromNumber(388.8), awaySeconds: 8 * 3600, creditedSeconds: 8 * 3600 }),
+    )
+    expect(controller.props().notice!.lines).toContain('Shares earned: 388.8.')
+    expect(controller.props().notice!.lines).toContain('You were away 8 hours.')
+    expect(controller.props().announcement).toContain('earned 388.8 Shares')
   })
 })
