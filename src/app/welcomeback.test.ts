@@ -130,7 +130,6 @@ const away = (start: GameState, seconds: number) => {
   const offered: OfflineSummary[] = []
   const notices: OfflineSummary[] = []
   runtime.onWelcomeBack((summary) => offered.push(summary))
-  // Not a function until the fix: the reproduction of issue 152 fails here on the unfixed runtime.
   runtime.onAwayNotice((summary) => notices.push(summary))
   runtime.start()
   const before = state(runtime)
@@ -160,6 +159,21 @@ describe('an absence that earned Shares and no Cash (issue 152, OD6)', () => {
     runtime.onAwayNotice(() => void (seen = toNumber(state(runtime).shares)))
     runtime.start()
     platform.clock.advance(2 * 3600 * SECOND)
+    platform.frames.tick(platform.clock.monotonicNow())
+    expect(seen).toBeGreaterThan(before)
+  })
+
+  it('reads the credited Shares even when the wake is inside PUBLISH_MS', () => {
+    const platform = createMemoryPlatform()
+    platform.clock.setWall(T0)
+    const runtime = createRuntime({ core, platform, seed: 1, state: sharesOnly(), reportError: vi.fn() })
+    runtime.start()
+    const before = toNumber(state(runtime).shares)
+    let seen = before
+    runtime.onAwayNotice(() => void (seen = toNumber(state(runtime).shares)))
+    platform.clock.setWall(T0 + 2 * 3600 * SECOND)
+    // A monotonic gap of 50 ms is inside the publish throttle: without a publish first, the listener would read the old state.
+    platform.clock.advance(50)
     platform.frames.tick(platform.clock.monotonicNow())
     expect(seen).toBeGreaterThan(before)
   })
@@ -194,10 +208,12 @@ describe('an absence that earned Shares and no Cash (issue 152, OD6)', () => {
   // The real core never settles Cash and no record for a qualifying absence, so the "earned no Cash" condition of the
   // notice cannot be reached through it. A core that drops the record pins the condition on its own.
   it('never notifies for a summary that earned Cash, even when the settle made no record', () => {
+    const settledSummaries: OfflineSummary[] = []
     const recordless = {
       ...awayCore,
       settleOffline: (s: GameState, seconds: number) => {
         const settled = awayCore.settleOffline(s, seconds)
+        if (settled.summary !== undefined) settledSummaries.push(settled.summary)
         return { ...settled, state: { ...settled.state, welcomeBack: null } }
       },
     }
@@ -211,6 +227,10 @@ describe('an absence that earned Shares and no Cash (issue 152, OD6)', () => {
     runtime.start()
     platform.clock.advance(2 * 3600 * SECOND)
     platform.frames.tick(platform.clock.monotonicNow())
+    // The absence qualified and earned Cash, so the empty lists are the guard's doing and not an absence that never settled.
+    expect(settledSummaries).toHaveLength(1)
+    expect(gt(settledSummaries[0]!.cashEarned, ZERO)).toBe(true)
+    expect(settledSummaries[0]!.creditedSeconds).toBeGreaterThanOrEqual(config.balance.WELCOME_BACK_MIN_SECONDS)
     expect(state(runtime).welcomeBack).toBeNull()
     expect(offered).toEqual([])
     expect(notices).toEqual([])

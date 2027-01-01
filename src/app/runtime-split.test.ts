@@ -160,8 +160,12 @@ describe('settle order: publish, then events, then the away notice', () => {
   it('does not call the notice listener for an absence that earned Cash', () => {
     const { runtime, platform } = setup()
     const notice = vi.fn()
+    const offer = vi.fn()
     runtime.onAwayNotice(notice)
+    runtime.onWelcomeBack(offer)
     away(platform)
+    // The absence qualified and earned Cash: the offer fired, so the silent notice listener is the guard's doing.
+    expect(offer).toHaveBeenCalledTimes(1)
     expect(notice).not.toHaveBeenCalled()
   })
 })
