@@ -117,7 +117,11 @@ export const createOfflineOffersController = ({
   const arrived = (state: GameState) => {
     const offer = state.welcomeBack
     const changed = offer !== seenOffer || state.beforeYouGo !== seenBoost
-    if (offer !== seenOffer && offer !== null && !offer.claimed) said.say(welcome(state)?.text ?? '')
+    if (offer !== seenOffer && offer !== null && !offer.claimed) {
+      // The latest absence wins, and its record carries its own Shares line: the older notice must not resurface after it.
+      notice = null
+      said.say(welcome(state)?.text ?? '')
+    }
     seenOffer = offer
     seenBoost = state.beforeYouGo
     return changed
