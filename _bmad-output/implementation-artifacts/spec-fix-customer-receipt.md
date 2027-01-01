@@ -64,6 +64,22 @@ context:
 
 Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
 
+Independent review (2027-01-01, PR #162 at `4c6f218`): Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor ran as four separate Sonnet high subagents. The Acceptance Auditor judged AC1–AC3 pass and AC4–AC5 pass with findings. The Auditor did not run tests.
+
+| Finding | Disposition |
+| --- | --- |
+| 1. Lifetime Cash subtraction loses display precision. | Patched in `da55933`, tested in `27c688b` and logged before implementation in `5c8ff57`. At £1 trillion with a small balance the same credit is recovered from the spendable Cash delta. Exact figures when both counters lose digits remain an owner decision in `4a5026e`. |
+| 2. Checkpoint action identity lacked coverage and missing checkpoints could turn a paid serve into a departure. | Patched in `da55933`, tested in `27c688b` and logged in `5c8ff57`. The starting snapshot fallback is owner-to-confirm. The different-action test kills the identity guard mutant. |
+| 3. The milestone oracle shared the production subtraction and did not combine a milestone with passive accrual. | Patched by `27c688b`. Both receipts use literal expectations. The added 25th-serve row accrues a passive second and kills a mutant reading the published rather than the settled checkpoint state. |
+| 4. The reason for the pending serve record and served-count gate was missing. | Patched with decision comments in `da55933`. |
+| 5. The browser fixture comment restated the seed. | Deleted in `da55933`. |
+| 6. Selecting a non-default number format has no receipt regression test. | Deferred to `owner: unassigned` in `4a5026e`. |
+| 7. The independent review was missing from the triage log and the spec still had an open status. | Recorded by `docs: record the independent customer receipt review`. Status is set by the separate `docs: mark the customer receipt fix done` commit. |
+| 8. The deferred resolution was missing a date, approach and named tests. | Added all three in `4a5026e`. |
+| 9. Dismissed candidates. | No change to `4c6f218`. The nine-place rounding preserves the family regression and the clock is paused between the probe and serve. Re-entrant replacement of `taken` has no current path. The original Story 10.2 spec is historical and architecture §7.3 reflects the current implementation. No UK spelling in code or vacuous criterion was found. The shared claim browser case can exercise either customer type, and the controller's £1m case checks the exact Bulk order receipt. |
+
+TASK 2 demonstrated the family assertion red by temporarily restoring the old pricing after the controller fix (`c2ef936`), before the browser test commit `4441dbd`. The old price showed £156 instead of £154.50. The independent Verification Gap mutant reproduced it. CI run 53070238050 passed all five checks on `4c6f218`, including integration's portrait-phone project.
+
 ## Design Notes
 
 **Owner-to-confirm.** Keep the existing wording, including “worth … seconds of your income”, and the shared visible and spoken format. Only the Cash figure's source changes. The open zero-income offer and waiting decision remains with its existing owner. The unassigned offer-to-payment glue check concerns the maximum advertised reward, outside this fix. Leave the resolved customer announcements and boost revision as historical work, and the Open Late interval/payback entry with its existing balance owner. The offline spoken-format and manual screen-reader entries remain with their current owners.
