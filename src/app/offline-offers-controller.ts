@@ -42,6 +42,28 @@ const CHANGED = `Your offer changed while the game was open. Sausage Catch close
 
 // Two decimals at most, without a trailing zero: 10.56, not 10.559999999999999.
 const shown = (n: number): string => String(Number(n.toFixed(2)))
+const signedEffect = (n: number, magnitude = shown(Math.abs(n))): string =>
+  n === 0 ? '0' : `${n > 0 ? '+' : '−'}${magnitude === '0' ? '<0.01' : magnitude}`
+
+const optionalLines = (summary: OfflineSummary, spendable: boolean): readonly string[] => {
+  const lines: string[] = []
+  const event = summary.departureEvent
+  if (event !== null) {
+    const actual = event.shareAtDeparture * 100
+    const quiet = summary.shareBefore * 100
+    const printedGap = Number(shown(actual)) - Number(shown(quiet))
+    // Use the raw difference for the sign when both departure shares round to the same figure.
+    const share = signedEffect(printedGap || event.shareAtDeparture - summary.shareBefore, shown(Math.abs(printedGap)))
+    const cash = event.cashPercent === null ? '' : `Cash earned: ${signedEffect(event.cashPercent)}%. `
+    lines.push(
+      `Rival event when you left: ${event.name}, which ended while you were away. ${cash}` +
+        `Market share when you left: ${share} points, not counted in the figures above.`,
+    )
+  }
+  if (spendable) lines.push(SPEND)
+  return lines
+}
+
 const plural = (n: number, unit: string): string => `${n} ${unit}${n === 1 ? '' : 's'}`
 // Whole hours and minutes, the largest unit that says it plainly: 8 hours, 1 hour 5 minutes, 45 minutes, 30 seconds.
 const duration = (seconds: number): string => {
@@ -78,16 +100,44 @@ export const createOfflineOffersController = ({
   let claiming = false
   // The welcome-back offer the open session started with: a different one by the time it is taken away is read out in full.
   let openedWith = store.getSnapshot().state.welcomeBack
-  const changedText = (state: GameState): string => {
-    const offer = state.welcomeBack
-    const fresh = offer !== null && offer !== openedWith && !offer.claimed ? (welcome(state)?.text ?? '') : ''
-    return `${CHANGED} ${fresh}`.trim()
-  }
   let held = sessionOf(store.getSnapshot().state)
   // A Shares-only absence (issue 152): no record exists for it, so it is kept here and never saved. A reload cannot bring it
   // back, and the core credited the absence once before it got here. `started` keeps a boot-time notice quiet until the first draw.
   let notice: OfflineSummary | null = null
   let started = false
+
+  const hasSpendableShares = (shares: Big) => formatCash(shares) !== '0'
+  let arrival: { summary: OfflineSummary; head: string; spendable: boolean; seq: number } | null = null
+  const sayArrival = (summary: OfflineSummary, head: string, spendable: boolean) => {
+    said.say([head, ...optionalLines(summary, spendable)].join(' '))
+    arrival = { summary, head, spendable, seq: said.seq }
+  }
+  const sayRecord = (state: GameState, record: NonNullable<GameState['welcomeBack']>, prefix = '') =>
+    sayArrival(record.summary, `${prefix}${welcome(state)!.text}`, hasSpendableShares(state.shares))
+
+  const sayChanged = (state: GameState) => {
+    const record = state.welcomeBack
+    if (record !== null && record !== openedWith && !record.claimed) {
+      sayRecord(state, record, `${CHANGED} `)
+    } else {
+      said.say(CHANGED)
+    }
+  }
+
+  let seenShares = store.getSnapshot().state.shares
+  const refreshSpendLine = (state: GameState) => {
+    const previous = seenShares
+    seenShares = state.shares
+    const summary = state.welcomeBack?.summary ?? notice
+    if (summary === null || previous === seenShares) return false
+    const spendable = hasSpendableShares(seenShares)
+    if (spendable === hasSpendableShares(previous)) return false
+    // A claim or refusal can replace the arrival in the live region while the summary is still visible.
+    if (arrival?.summary === summary && arrival.seq === said.seq && arrival.spendable !== spendable) {
+      sayArrival(summary, arrival.head, spendable)
+    }
+    return true
+  }
 
   const boostLine = (fraction: number): string => {
     const strength = balance.MINIGAME_REWARD_CAP * fraction
@@ -120,7 +170,7 @@ export const createOfflineOffersController = ({
     if (offer !== seenOffer && offer !== null && !offer.claimed) {
       // The latest absence wins, and its record carries its own Shares line: the older notice must not resurface after it.
       notice = null
-      said.say(welcome(state)?.text ?? '')
+      sayRecord(state, offer)
     }
     seenOffer = offer
     seenBoost = state.beforeYouGo
@@ -137,7 +187,9 @@ export const createOfflineOffersController = ({
     const waitNow = waitOf(state)
     const waitChanged = waitNow !== waited
     waited = waitNow
-    const redrawNeeded = arrived(state) || waitChanged
+    const arrivalChanged = arrived(state)
+    const spendChanged = refreshSpendLine(state)
+    const redrawNeeded = arrivalChanged || spendChanged || waitChanged
     const now = sessionOf(state)
     const was = held
     held = now
@@ -148,7 +200,7 @@ export const createOfflineOffersController = ({
     // The offer was taken away while the game was open (a settle replaced it): a claim for it can never be paid.
     if (miniGame.isOpen()) {
       miniGame.close()
-      said.say(changedText(state))
+      sayChanged(state)
       redraw()
     }
   })
@@ -190,7 +242,7 @@ export const createOfflineOffersController = ({
         ? after.welcomeBack?.claimed === true && after.welcomeBack.bonus !== null
         : after.beforeYouGo !== null
     if (held === null && !paid) {
-      said.say(changedText(after))
+      sayChanged(after)
       redraw()
       return
     }
@@ -318,7 +370,7 @@ export const createOfflineOffersController = ({
     })
   }
 
-  const summaryLines = (summary: NonNullable<GameState['welcomeBack']>['summary']): readonly string[] => {
+  const summaryLines = (summary: OfflineSummary, spendable: boolean, includeCash = true): readonly string[] => {
     const { awaySeconds, creditedSeconds, capped, cashEarned, sharesEarned, shareBefore, shareAfter } = summary
     const lines = [
       `You were away ${duration(awaySeconds)}.`,
@@ -326,9 +378,10 @@ export const createOfflineOffersController = ({
       capped
         ? `The offline cap was hit, so only the first ${duration(creditedSeconds)} counted.`
         : 'The offline cap was not hit.',
-      `Cash earned: ${formatCash(cashEarned)}.`,
-      `Shares earned: ${formatCash(sharesEarned)}.`,
     ]
+    // The notice's no-x2 line already explains the zero Cash credit.
+    if (includeCash) lines.push(`Cash earned: ${formatCash(cashEarned)}.`)
+    lines.push(`Shares earned: ${formatCash(sharesEarned)}.`)
     if (gt(summary.boostCashEarned, ZERO) || gt(summary.boostSharesEarned, ZERO))
       lines.push(
         `Your before-you-go boost added ${formatCash(summary.boostCashEarned)} Cash and ${formatCash(summary.boostSharesEarned)} Shares.`,
@@ -342,10 +395,9 @@ export const createOfflineOffersController = ({
       `Your market share was ${before}% when you left and ` +
         (Number(gap) <= 0
           ? `is still ${after}%, so the rival did not pull ahead.`
-          : `is ${after}% now, so the rival pulled ahead by ${gap} ${gap === '1' ? 'point' : 'points'}.`) +
-        ' A rival event that was running is not counted in either figure.',
+          : `is ${after}% now, so the rival pulled ahead by ${gap} ${gap === '1' ? 'point' : 'points'}.`),
     )
-    return lines
+    return [...lines, ...optionalLines(summary, spendable)]
   }
 
   const dialogOffer = (state: GameState): OfflineOffer => {
@@ -375,7 +427,7 @@ export const createOfflineOffersController = ({
       // The arrival announcement quoted an offer that is gone.
       said.clear()
       if (notice !== null) {
-        said.say(noticeText(notice))
+        sayNotice(after, notice)
         redraw()
         return
       }
@@ -390,8 +442,12 @@ export const createOfflineOffersController = ({
     redraw()
   }
 
-  const noticeText = (summary: OfflineSummary): string =>
-    `Welcome back. You were away ${duration(summary.awaySeconds)} and earned ${formatCash(summary.sharesEarned)} Shares, but no Cash, so there is no x2 to claim. ${SPEND}`
+  const sayNotice = (state: GameState, summary: OfflineSummary) =>
+    sayArrival(
+      summary,
+      `Welcome back. You were away ${duration(summary.awaySeconds)} and earned ${formatCash(summary.sharesEarned)} Shares, but no Cash, so there is no x2 to claim.`,
+      hasSpendableShares(state.shares),
+    )
 
   const closeNotice = () => {
     notice = null
@@ -404,8 +460,7 @@ export const createOfflineOffersController = ({
     notice === null || state.welcomeBack !== null
       ? null
       : {
-          // Owner decision 2027-01-01 (PR #164): "Cash earned: 0." only repeated NO_X2, so the notice drops it; a record keeps it.
-          lines: [...summaryLines(notice).filter((line) => !line.startsWith('Cash earned')), SPEND, NO_X2],
+          lines: [...summaryLines(notice, hasSpendableShares(state.shares), false), NO_X2],
           playing: sessionOf(state) !== null,
           onClose: closeNotice,
         }
@@ -414,7 +469,7 @@ export const createOfflineOffersController = ({
     state.welcomeBack === null
       ? null
       : {
-          lines: summaryLines(state.welcomeBack.summary),
+          lines: summaryLines(state.welcomeBack.summary, hasSpendableShares(state.shares)),
           offer: dialogOffer(state),
           boost: boost(state, 'dialog'),
           playing: sessionOf(state) !== null,
@@ -429,20 +484,22 @@ export const createOfflineOffersController = ({
       started = true
       const first = store.getSnapshot().state
       if (first.welcomeBack === null && notice !== null) {
-        said.say(noticeText(notice))
+        sayNotice(first, notice)
         redraw()
         return
       }
       if (first.welcomeBack === null || first.welcomeBack.claimed) return
-      said.say(welcome(first)?.text ?? '')
+      sayRecord(first, first.welcomeBack)
       redraw()
     },
     // The runtime's word that an absence earned Shares and no Cash. A newer notice replaces one not yet dismissed (its Shares are
     // already credited); an older record keeps the dialog and is announced instead, the notice following its Close.
     showNotice: (summary: OfflineSummary) => {
+      if (formatCash(summary.sharesEarned) === '0') return
       notice = summary
-      if (!started || store.getSnapshot().state.welcomeBack !== null) return
-      said.say(noticeText(summary))
+      const state = store.getSnapshot().state
+      if (!started || state.welcomeBack !== null) return
+      sayNotice(state, summary)
       redraw()
     },
     props: (): OfflineOffersProps => {
