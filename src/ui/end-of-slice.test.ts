@@ -12,6 +12,7 @@ import type { FakeNode } from './fake-dom.testing.ts'
 import { format } from './format/index.ts'
 import { NO_PLAY } from './play.ts'
 import type { PlayProps } from './play.ts'
+import type { OfflineOffersProps, WelcomeBackNoticeProps } from './OfflineOffers.tsx'
 import { Shell } from './Shell.tsx'
 import { GameContext } from './useGame.ts'
 import type { GameView } from './useGame.ts'
@@ -42,7 +43,23 @@ const finished: Partial<GameState> = {
   revision: 1,
 }
 
-const mount = (patch: Partial<GameState> = finished, play: Partial<PlayProps> = {}) => {
+// The Shares-only notice (issue 152) is controller state, not `welcomeBack`, so the dialog has to wait for it by the shell's word.
+const offersWith = (notice: WelcomeBackNoticeProps | null): OfflineOffersProps => ({
+  announcement: '',
+  announcementSeq: 0,
+  playing: false,
+  welcomeBack: null,
+  beforeYouGo: { text: 'x', label: 'y', canPlay: false, onPlay: () => {} },
+  dialog: null,
+  notice,
+})
+const aNotice: WelcomeBackNoticeProps = { lines: ['You were away 2 hours.'], playing: false, onClose: () => {} }
+
+const mount = (
+  patch: Partial<GameState> = finished,
+  play: Partial<PlayProps> = {},
+  notice?: WelcomeBackNoticeProps | null,
+) => {
   dom = installFakeDom()
   const state = { ...core.initialState(1), ...patch }
   const { store, publish } = createSnapshotStore(
@@ -56,15 +73,27 @@ const mount = (patch: Partial<GameState> = finished, play: Partial<PlayProps> = 
     format: (value) => format(value, { numberFormat: 'named' }),
     keyboardShortcuts: () => true,
   }
-  const tree = (next: Partial<PlayProps>) =>
-    h(GameContext.Provider, { value: view }, h(Shell, { play: { ...NO_PLAY, ...next } }))
-  dom.draw(tree(play))
+  const tree = (next: Partial<PlayProps>, shown: WelcomeBackNoticeProps | null | undefined) =>
+    h(
+      GameContext.Provider,
+      { value: view },
+      h(Shell, {
+        play: { ...NO_PLAY, ...next },
+        ...(shown === undefined ? {} : { offlineOffers: offersWith(shown) }),
+      }),
+    )
+  dom.draw(tree(play, notice))
   const move = async (next: Partial<GameState>) => {
     const moved = { ...store.getSnapshot().state, ...next }
     publish({ state: moved, derived: core.derive(moved, core.context()) })
     await dom!.flush()
   }
-  return { root: dom.root, move, redraw: (next: Partial<PlayProps>) => dom!.draw(tree(next)) }
+  return {
+    root: dom.root,
+    move,
+    redraw: (next: Partial<PlayProps>, shown: WelcomeBackNoticeProps | null | undefined = notice) =>
+      dom!.draw(tree(next, shown)),
+  }
 }
 const dialogs = (root: FakeNode) => byRole(root, 'dialog')
 const dialogOf = (root: FakeNode) => {
@@ -115,6 +144,15 @@ describe('when it shows (AC 3, 4)', () => {
     const { root, move } = mount({ ...finished, welcomeBack: welcome })
     expect(dialogs(root)).toHaveLength(0)
     await move({ welcomeBack: null, revision: 2 })
+    expect(dialogOf(root).attr('aria-labelledby')).toBe('end-of-slice-heading')
+  })
+})
+
+describe('with a Shares-only notice (issue 152)', () => {
+  it('gives way to the notice, so two dialogs never compete for focus, and shows once it is closed', () => {
+    const { root, redraw } = mount(finished, {}, aNotice)
+    expect(dialogOf(root).attr('aria-labelledby')).toBe('welcome-back-heading')
+    redraw({}, null)
     expect(dialogOf(root).attr('aria-labelledby')).toBe('end-of-slice-heading')
   })
 })

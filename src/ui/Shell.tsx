@@ -18,7 +18,7 @@ import { handlePlayKey } from './input/index.ts'
 import { Stage } from './Stage.tsx'
 import { TabBar } from './TabBar.tsx'
 import { UpgradesTab } from './UpgradesTab.tsx'
-import { WelcomeBack } from './WelcomeBack.tsx'
+import { WelcomeBack, WelcomeBackNotice } from './WelcomeBack.tsx'
 import { useGameView } from './useGame.ts'
 
 export type ShellProps = {
@@ -38,11 +38,16 @@ export function Shell({ play, customer, offlineOffers, settingsTab }: ShellProps
   }
   const { keyboardShortcuts: shortcuts } = useGameView()
   const welcomeBack = offlineOffers?.dialog ?? null
+  const notice = offlineOffers?.notice ?? null
   return (
     <div class="play-screen">
       {/* Before the play area and outside it: Tab goes from a dialog into the game, and no digit or B acts behind one. */}
-      {welcomeBack === null ? null : <WelcomeBack dialog={welcomeBack} />}
-      <EndOfSlice play={play} />
+      {welcomeBack !== null ? (
+        <WelcomeBack dialog={welcomeBack} />
+      ) : notice === null ? null : (
+        <WelcomeBackNotice notice={notice} />
+      )}
+      <EndOfSlice play={play} waiting={notice !== null} />
       <div class="play-area" onKeyDown={(event) => handlePlayKey(event, shortcuts(), play)}>
         <ShareBar />
         <PlayStatus />

@@ -1378,7 +1378,8 @@ Recorded 2026-12-16, from the owner.
   summary: An absence that earns no Cash but earns Shares, or loses share, shows no welcome-back summary, because `settle` records one only when `cashEarned` is above 0. PR #61 Q3 recommended skipping the record when nothing was earned; a shares-only gain goes slightly beyond that. The Epic 10 welcome-back screen should decide whether such an absence is worth a summary.
   evidence: Post-epic 6 review finding 3 and question 2; `settle.ts` zero-cash rule.
   owner: epic 10
-  resolved: Story 10.5, 2026-12-27: kept as it is, as PR #61 Q3 recommended. A zero-Cash absence makes no record, so a shares-only absence shows no dialog; a claim would pay 0 and burn the cooldown (OD10). Owner to confirm. No code changed.
+  earlier resolution, superseded by the next line for the Shares part: Story 10.5, 2026-12-27: kept as it is, as PR #61 Q3 recommended. A zero-Cash absence makes no record, so a shares-only absence shows no dialog; a claim would pay 0 and burn the cooldown (OD10). Owner to confirm. No code changed then.
+  resolved (Shares part): agent/fix/shares-only-return (PR #164, 2027-01-01, `spec-fix-shares-only-return.md`, issue 152, owner decision OD6, D60): a qualifying absence that earns Shares and no Cash shows an informational notice; the no-record rule stands. The "loses share" part is recorded as its own open entry at the end of this file.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: `derive` checks the boost fraction only when its memo misses, and a pre-6.4 save whose `beforeYouGo` is undefined (not null) reaches it as a `TypeError`, not a `StateError`. The loader must treat a missing `beforeYouGo` as no boost; add it to the Story 7.2 `normalizeLoaded` entry above.
   evidence: Post-epic 6 review finding 12; `derive.ts` fraction check.
@@ -2608,6 +2609,47 @@ Recorded 2026-12-16, from the owner.
   owner: unassigned
   note: recommended for TEA test review: make `open` (or `move`) draw again inside `act` so every tab test starts with its subscriptions live, then run each test in the file alone.
 
+## Deferred from: fix/shares-only-return (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: An absence in which the player's market share falls but that earns no Cash and no Shares still shows nothing, so the rival's progress while away goes unreported. The Shares part of the entry "An absence that earns no Cash but earns Shares, or loses share" is resolved by this fix; this is the part left.
+  evidence: Issue 152 and the fix spec (Never: the "loses share" part). `settle` makes a record only for a Cash-bearing absence, and the notice needs Shares above 0.
+  owner: owner decision
+  note: No design exists for it (what to say, when a lost share is worth a screen). Recommend leaving it until the owner asks for it.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: The coverage guard `expect(withCountered).toBeGreaterThan(0)` in `src/core/save/save-property.test.ts` failed once in 200 random runs, although the core is unchanged on this branch.
+  evidence: At FINISH of PR #164 (2027-01-01) the full `make unit` run failed only at that line (`expected 0 to be greater than 0`, no round-trip assertion failed); three targeted reruns of the file then passed. The property is unseeded, so the inputs were not captured. It is not a round-trip counterexample: the guard says no random sequence reached `eventsCountered > 0`.
+  owner: unassigned
+  note: TEA test review. Seed the property or make the run reach a countered event (for instance with a forced event in one step), so the guard cannot fail by chance. Not reproduced: one failure, then three passing reruns of the file.
+
+## Deferred from: code review of spec-fix-shares-only-return.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: `mount` in `src/app/main.ts` disposes a previous offers controller, and the `runtime.onAwayNotice` unsubscribe from `beforeStart` is discarded, so on a remount or a hot reload a held notice is dropped and the listener is never removed.
+  evidence: Independent review finding 17. The relay's `reset` (each boot) covers a new boot; only a remount of a running game and hot reload are affected.
+  owner: unassigned
+  note: Keep the unsubscribe and call it when the runtime stops, if a remount of a running game ever becomes possible.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: `WelcomeBackNotice` repeats the dialog frame of `WelcomeBack` (section attributes, heading id, Escape handling, `focusOnShow`), so the two can drift.
+  evidence: Independent review finding 18, `src/ui/WelcomeBack.tsx`.
+  owner: unassigned
+  note: Extract a shared frame component when either dialog next changes.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: Wording of the Shares-only notice: the spend line "Spend your Shares on Franchise upgrades in the Shares tab." (OD6 named a "Franchise tab" that does not exist), and whether the notice should drop "Cash earned: 0" and the rival-event disclaimer, which it inherits from the record's lines.
+  evidence: Independent review finding 11 and question 4; PR #164 owner-to-confirm comment.
+  owner: owner decision
+  note: Recommend keeping the spend line. The spend line and the rival-event disclaimer are unchanged.
+  resolved ("Cash earned: 0" part): agent/fix/shares-only-return (PR #164, owner decision 2027-01-01): the notice drops "Cash earned: 0."; a record's dialog keeps its Cash line. Open: the spend line and the rival-event disclaimer.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: A newer Shares-only notice replaces one not yet dismissed, so the player sees only the latest absence's Shares, not the sum.
+  evidence: Independent review finding 19; spec decision 4.
+  owner: owner decision
+  note: Recommend keeping the latest only: the earlier Shares are already credited and shown in the Shares tab.
+
 ## Deferred from: code review of spec-fix-move-on-map-feedback.md (2027-01-01)
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-move-on-map-feedback.md`
@@ -2623,3 +2665,44 @@ Recorded 2026-12-16, from the owner.
   evidence: Review finding 2 and the #166 timing checks. At default Preact timing, Best income missed a redraw in 2 of 2 full unit runs and 4 of 6 parallel file runs during the build. The bounded comparison reproduced a dividend Cash transition miss in 1 of 6 runs. `src/ui/tab-panels.test.ts` now scopes a zero-delay scheduler to its suite and restores the prior scheduler afterwards.
   owner: unassigned
   note: TEA test review to check other fake-DOM suites in isolation and see whether their subscriptions are live before the first state update.
+
+## Deferred from: triage of the 2026-12-31 issue reports (#142 to #154)
+
+The issues were filed by a third party (ASPECT-XA) after an audit of `55512f2`. These entries record the parts that need an owner
+decision or a playtest, not code. The code fixes are their own `agent/fix/` PRs (#142, #143, #144 part 1, #147, #148, #150, #152).
+
+- source_spec: GitHub issue #144 (part 2), triage 2026-12-31
+  summary: Visible status lines (`actionNote`, `achievementNote`, customer and Sausage Catch lines) stay on screen until another line of the same kind replaces them, so a stale "The Food critic has left." or "Achievement unlocked: …" can sit beside the cart for minutes.
+  evidence: `src/ui/ClickArea.tsx` renders the notes through `src/ui/LiveRegion.tsx`, and nothing clears them. No UX-DR, Story 10.2 criterion or `docs/standards/accessibility-web.md` line sets how long a message stays. The Move on case (old cart's sale shown at the new stall) is fixed in the #150 PR.
+  owner: owner decision
+  note: recommended: take it through `gds-ux`. A time-out must respect WCAG 2.2.1 and the Timing setting (Relaxed ×2), and must keep the polite announcement and the repeat-announcement behaviour (Story 10.6). One option is to fade a line after a time, keeping it in a short log the player can open.
+- source_spec: GitHub issue #145, triage 2026-12-31
+  summary: Playtest feedback on early Village Fête: (1) counter goals feel harsh before Sharper Tongs (`counterFactor` 58 Rain shower, 220 Free mushy peas); (2) a Standard Customer stays only 15 s and the stay does not pause while the player reads the offer; (3) the shared 180 s mini-game cooldown can block a customer game or Before you go, and Before you go does not show how a score band maps to the offline percentage and hours before play.
+  evidence: `src/data/events.ts`, `src/data/balance.ts` (`CUSTOMER_STAY`, `MINIGAME_COOLDOWN`, `MINIGAME_REWARD_CAP`), `src/core/state/apply.ts` (goal `counterFactor × locationIncomeBeforeEvents`). Counter factors are owner-only knobs (D33, D34) confirmed as shipped on 2026-12-30; FR16 says countering pays nothing; the stay is a D19 placeholder; WCAG 2.2.1 is met by the Timing setting (D36).
+  owner: story 16.5
+  note: recommended: ask the friends' playtest about (1) and (3) in the Story 16.5 kit and note them in Story 16.6's "slowest stretch"; change no knob before then. (2) pausing the stay while the offer is read is a GDD change for `gds-gdd` then `bmad-correct-course`, with harness numbers if the window length changes.
+- source_spec: GitHub issue #146, triage 2026-12-31
+  summary: On desktop (1280×800) every section stacks in one 48 rem column, so Equipment and the tab panels push Market Share, events and Click Grill Master off screen and the player scrolls back and forth.
+  evidence: `src/ui/app.css` (`main { max-width: 48rem }`; the one `min-width: 48rem` query changes padding only). UX-DR1, the Story 10.1 criterion and the GDD say "portrait first, scaling up to desktop" and set no desktop layout.
+  owner: owner decision
+  note: recommended: a `gds-ux` pass for a two-column layout at or above about 64 rem (stand, events and click area in one column; Equipment and tabs in the other), keeping DOM and focus order, 320 px reflow and 200% text, then a story after the friends' playtest.
+- source_spec: GitHub issue #149, triage 2026-12-31
+  summary: A rush or counter event's goal is read live (`counterFactor × locationIncomeBeforeEvents`), so buying producers during an event raises the goal while the credit already earned stays the same: the shown progress falls and a sequence of taps that would have cleared the event can fail. A cart with zero income has a goal of zero.
+  evidence: `src/core/state/apply.ts` (manual counter), `src/core/state/auto-counter.ts`, `src/ui/EventPanel.tsx` (percentage). FR16, Story 4.6 and `gdd.md` say "read live at the click", so this is the written rule, not a bug. It affects how often the `not-today-chippy` unlock (50 counters) is reached (#153).
+  owner: owner decision
+  note: recommended: `bmad-correct-course` to freeze the goal at spawn (credit kept on a purchase) with a minimum goal for a zero-income cart; the change adds a save field (SCHEMA_VERSION bump with a migration) and needs counter rates over seeds 1 to 20 against the D33 band. Settle it before #151, #153 and #154.
+- source_spec: GitHub issue #151, triage 2026-12-31
+  summary: The player cannot see the rival's rate, the income still needed to win, or what the next purchase adds (tap and passive), so it is hard to tell which purchase wins the stall.
+  evidence: `src/ui/ShareBar.tsx` shows share only; `src/ui/ItemList.tsx` shows cost and level. The D53 win marker (`post-phase-1-share-bar-win-marker`) adds the finish line, Story 11.5 the next milestone; neither shows a gap or a purchase preview.
+  owner: owner decision
+  note: recommended: after the win marker merges, a `gds-ux` pass for "rival £/s and £/s still needed" beside the marker (no time-to-win promise), and a `gds-game-architecture` decision on a pure `previewPurchase(state, id)` in `src/core` with a test that the preview equals the executed purchase.
+- source_spec: GitHub issue #153, triage 2026-12-31
+  summary: In the reporter's simulations bulk buying unlocks only at the fourth win and ordinary play rarely reaches 50 successful counters, so the labour-saving unlocks (FR39) arrive at or after the end of Village Fête.
+  evidence: `src/data/achievements.ts` (`fete-worse-than-death` unlocks bulk buy; `not-today-chippy` the auto-counter). The auto-counter rate is held for the friends' playtest (owner decision 2026-12-30). Counter success depends on #149.
+  owner: story 16.5
+  note: recommended: ask the playtest where repeated buying stops feeling like a decision, and when players first use each unlock; revisit an earlier "buy to next 10" (a `gds-gdd` change) only after that and the #149 decision.
+- source_spec: GitHub issue #154, triage 2026-12-31
+  summary: A proposed experiment: once a player reaches a level 10, let the cart equip one of two "specials" (Batch Prep, House Relish) so a Parish winner tries a different plan at Duck Pond.
+  evidence: No document or code covers it. It adds a mechanic, save fields and balance (D34), and the reporter makes it depend on #149 and #151.
+  owner: owner decision
+  note: recommended: consider it in Phase 3 planning (`bmad-brainstorming` or `gds-gdd`, then `bmad-correct-course`) after the friends' playtest; not in Phase 2, whose epics were validated on 2026-12-31.
