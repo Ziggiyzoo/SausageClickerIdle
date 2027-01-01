@@ -4,6 +4,7 @@ import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore } from '../index.ts'
 import type { GameState } from '../index.ts'
+import { nextPlace } from '../prestige/region.ts'
 import { StateError } from '../state/error.ts'
 import { deepFreeze } from '../state/freeze.ts'
 import { serializeState } from '../state/state.ts'
@@ -45,6 +46,16 @@ const config = build()
 const { WIN_THRESHOLD, DOMINANCE_TIME_CAP, DOMINANCE_SHARE_WEIGHT, DOMINANCE_TIME_WEIGHT } = config.balance
 const { DIVIDEND_MIN, DIVIDEND_MAX, SHARES_DOMINANCE_MAX } = config.balance
 const { score } = createDominance(config)
+
+it('routes both regional departures to the first location of the next region', () => {
+  const first = config.regions[0]!
+  const second = { ...first, id: 'high-street', locations: first.locations.slice(0, 1) }
+  const third = { ...first, id: 'seaside-promenade' }
+  const progression = { ...config, dimensionUnlockRegion: 3, regions: [first, second, third] }
+
+  expect(nextPlace(progression, { region: 0, location: 1 })).toEqual({ region: 1, location: 0 })
+  expect(nextPlace(progression, { region: 1, location: 0 })).toEqual({ region: 2, location: 0 })
+})
 
 describe('dominance score (AC 1 to 3)', () => {
   it.each([

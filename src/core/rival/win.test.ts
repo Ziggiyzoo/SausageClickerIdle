@@ -5,6 +5,7 @@ import { tinyConfig } from '../config/fixture.ts'
 import type { GameConfig } from '../config/index.ts'
 import { createCore, drainOutbox } from '../index.ts'
 import type { Action, GameState } from '../index.ts'
+import { nextPlace } from '../prestige/region.ts'
 import { deepFreeze } from '../state/freeze.ts'
 import { StateError } from '../state/error.ts'
 import { schedule, serializeState } from '../state/state.ts'
@@ -52,6 +53,15 @@ const ofBuys = (n: number): GameState => {
   for (let i = 0; i < n; i++) s = buy(s)
   return s
 }
+
+it('routes through the cutoff region and stops at its final location even when another region exists', () => {
+  const first = config.regions[0]!
+  const regions = [first, { ...first, id: 'high-street' }, { ...first, id: 'seaside-promenade' }]
+  const progression = { ...config, dimensionUnlockRegion: 2, regions }
+
+  expect(nextPlace(progression, { region: 1, location: 1 })).toEqual({ region: 1, location: 2 })
+  expect(nextPlace(progression, { region: 1, location: 2 })).toBeNull()
+})
 
 describe('the win check runs after an income change (AC 1)', () => {
   it('marks nothing won while share is below WIN_THRESHOLD', () => {
