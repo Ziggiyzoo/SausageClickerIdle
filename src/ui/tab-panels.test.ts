@@ -6,7 +6,7 @@ import type { ComponentChildren } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { div, fromNumber, max, toNumber } from '../core/big/index.ts'
 import { createCore, dividendKey } from '../core/index.ts'
-import type { Conquered, GameState } from '../core/index.ts'
+import type { Conquered, GameConfig, GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { createSnapshotStore } from '../runtime/index.ts'
 import { byRole, byTag, fire, installFakeDom, withAttr } from './fake-dom.testing.ts'
@@ -55,7 +55,12 @@ const offers = (over: Partial<OfflineOffersProps['beforeYouGo']> = {}, playing =
   beforeYouGo: { ...OFFER, canPlay: true, onPlay: () => {}, ...over },
 })
 
-const mount = (patch: Partial<GameState> = {}, play: Partial<PlayProps> = {}, offlineOffers?: OfflineOffersProps) => {
+const mount = (
+  patch: Partial<GameState> = {},
+  play: Partial<PlayProps> = {},
+  offlineOffers?: OfflineOffersProps,
+  viewConfig: GameConfig = config,
+) => {
   dom = installFakeDom()
   const state = { ...core.initialState(1), ...patch }
   const { store, publish } = createSnapshotStore(
@@ -65,7 +70,7 @@ const mount = (patch: Partial<GameState> = {}, play: Partial<PlayProps> = {}, of
   const view: GameView = {
     store,
     core,
-    config,
+    config: viewConfig,
     format: (value) => format(value, { numberFormat: 'named' }),
     keyboardShortcuts: () => true,
   }
@@ -187,6 +192,21 @@ describe('the Map tab (AC 1)', () => {
     expect(byTag(status, 'button').map((node) => node.textContent)).toEqual([`Move on to ${next}`])
     await open(root, 'Map')
     expect(states(root)).toEqual(readyRows)
+  })
+
+  it('reads the next row by position, not by the identity of a location object', () => {
+    // Every read of the region's locations returns fresh copies, as a config that is rebuilt on each access would.
+    const cloning: GameConfig = {
+      ...config,
+      regions: config.regions.map((r) => ({
+        ...r,
+        get locations() {
+          return region.locations.map((l) => ({ ...l }))
+        },
+      })),
+    }
+    const { root } = mount({ win: { heldSince: 0, peakShare: 0.9 } }, {}, undefined, cloning)
+    return open(root, 'Map').then(() => expect(states(root)).toEqual(readyRows))
   })
 
   it('does not say a won last location is ready to move on, because the core never leaves it', async () => {
