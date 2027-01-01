@@ -547,3 +547,42 @@ describe('settleOffline equivalence beyond the plain run (Story 6.1 deferral)', 
     expect(state.win!.peakShare).toBe(0.9)
   })
 })
+
+// Issue 152 (OD6): the record guard is `offersWelcomeBack(credited) && cashEarned > 0`. An empty cart with conquered
+// locations earns Shares and no Cash, so it makes no record and no session; the runtime tells the shell about it instead.
+describe('settleOffline record guard by cart (issue 152)', () => {
+  const MIN = config.balance.WELCOME_BACK_MIN_SECONDS
+  const ABSENCES = [MIN - 1, MIN, 2 * 3600, 8 * 3600, 24 * 3600]
+  const carts = {
+    'an empty cart': playing({ owned: {} }),
+    'a tray': playing({ owned: { 'bun-tray': 5 } }),
+    nothing: playing({ owned: {}, conquered: [] }),
+  }
+  const before = 1000
+
+  describe.each(Object.entries(carts))('%s', (name, start) => {
+    it.each(ABSENCES)('makes a record only for a tray from the minimum (%d s away)', (away) => {
+      const ready = { ...start, minigameReadyAt: before }
+      const { state, summary } = core.settleOffline(ready, away)
+      const cash = toNumber(summary.cashEarned) > 0
+      expect(cash).toBe(name === 'a tray')
+      expect(state.welcomeBack === null).toBe(!(cash && away >= MIN))
+      expect(state.offlineSession).toBeNull()
+      expect(state.minigameReadyAt).toBe(Math.max(0, before - away))
+      if (name === 'an empty cart') expect(toNumber(summary.sharesEarned)).toBeGreaterThan(0)
+      if (name === 'nothing') expect(toNumber(summary.sharesEarned)).toBe(0)
+    })
+  })
+
+  it('leaves an older record as it was for a Shares-only absence', () => {
+    const older = core.settleOffline(carts['a tray'], 3600).state.welcomeBack
+    const { state } = core.settleOffline({ ...carts['an empty cart'], welcomeBack: older }, 2 * 3600)
+    expect(state.welcomeBack).toBe(older)
+  })
+
+  it('spends a waiting boost on a Shares-only absence from the minimum, and keeps it under it', () => {
+    const boosted = { ...carts['an empty cart'], beforeYouGo: { band: 'b', fraction: 0.5 } }
+    expect(core.settleOffline(boosted, MIN).state.beforeYouGo).toBeNull()
+    expect(core.settleOffline(boosted, MIN - 1).state.beforeYouGo).toEqual(boosted.beforeYouGo)
+  })
+})
