@@ -1378,6 +1378,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Post-epic 6 review finding 3 and question 2; `settle.ts` zero-cash rule.
   owner: epic 10
   resolved: Story 10.5, 2026-12-27: kept as it is, as PR #61 Q3 recommended. A zero-Cash absence makes no record, so a shares-only absence shows no dialog; a claim would pay 0 and burn the cooldown (OD10). Owner to confirm. No code changed.
+  resolved (Shares part, supersedes the line above): agent/fix/shares-only-return (PR #164, 2027-01-01, `spec-fix-shares-only-return.md`, issue 152, owner decision OD6, D60): a qualifying absence that earns Shares and no Cash shows an informational notice; the no-record rule stands. The "loses share" part is recorded as its own open entry at the end of this file.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: `derive` checks the boost fraction only when its memo misses, and a pre-6.4 save whose `beforeYouGo` is undefined (not null) reaches it as a `TypeError`, not a `StateError`. The loader must treat a missing `beforeYouGo` as no boost; add it to the Story 7.2 `normalizeLoaded` entry above.
   evidence: Post-epic 6 review finding 12; `derive.ts` fraction check.
@@ -2575,3 +2576,11 @@ Recorded 2026-12-16, from the owner.
   evidence: Independent review finding 1 and the fix spec Change Log. At £1 trillion lifetime Cash the literal £187.2 regression is recoverable when the spendable balance retains the grant.
   owner: owner decision
   note: Recommend accepting the measured precision for this fix. Decide separately whether to expose an exact transaction amount when neither Cash field retains it.
+
+## Deferred from: fix/shares-only-return (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: An absence in which the player's market share falls but that earns no Cash and no Shares still shows nothing, so the rival's progress while away goes unreported. The Shares part of the entry "An absence that earns no Cash but earns Shares, or loses share" is resolved by this fix; this is the part left.
+  evidence: Issue 152 and the fix spec (Never: the "loses share" part). `settle` makes a record only for a Cash-bearing absence, and the notice needs Shares above 0.
+  owner: owner decision
+  note: No design exists for it (what to say, when a lost share is worth a screen). Recommend leaving it until the owner asks for it.
