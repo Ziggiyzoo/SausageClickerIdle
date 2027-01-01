@@ -1,4 +1,4 @@
-import type { Core, GameEvent } from '../core/index.ts'
+import type { Action, Core, GameEvent } from '../core/index.ts'
 import type { Platform, TimerHandle, Unsubscribe } from '../core/ports/index.ts'
 import type { Runtime } from './runtime.ts'
 import { SAVE_KEYS } from './save-store.ts'
@@ -12,8 +12,8 @@ export const AUTOSAVE_INTERVAL_MS = 30_000
 export type SaveReason = 'timer' | 'hidden' | 'pagehide' | 'moveOn' | 'afterMoveOn' | 'claim' | 'import'
 const FORCED: readonly SaveReason[] = ['moveOn', 'import']
 
-// OD3 covers successful reward claims, including a free serve that grants a boost.
-const CLAIMS: readonly string[] = ['claimOfflineGame', 'serveCustomer', 'claimCustomerGame']
+// A critic's free serve also checkpoints the persisted customersServed count, even though the boost is transient.
+const CLAIMS: readonly Action['type'][] = ['claimOfflineGame', 'serveCustomer', 'claimCustomerGame']
 
 // A save that was attempted and not stored: storage refused a key. Distinguished from other errors so the shell can say
 // the game is not being saved.
@@ -44,7 +44,7 @@ export type Autosave = {
 
 export type AutosaveDeps = {
   readonly runtime: Pick<Runtime, 'getSaveInput' | 'isRunning' | 'onCheckpoint' | 'onEvents'>
-  // `apply` tells a Move on that will act (a different state) from one the core refuses (the same object).
+  // Dry-run Move on and reward claims without the live RNG. A refusal returns the same state object.
   readonly core: Pick<Core, 'apply'>
   readonly store: SaveStore
   readonly platform: Pick<Platform, 'clock' | 'timers' | 'lifecycle' | 'saveClaim'>
@@ -164,11 +164,14 @@ export const createAutosave = ({
             const { state } = runtime.getSaveInput()
             if (core.apply(state, checkpoint.action) !== state) trigger('moveOn')
           } else if (CLAIMS.includes(checkpoint.action.type)) {
-            // The checkpoint comes before the action applies, so the dry run says whether the claim will act (a refusal
-            // returns the same object) and the save waits one microtask: `dispatch` is synchronous, and `getSaveInput` then
-            // reads the state the claim left. A page that lost the save is still refused by `saveNow`.
+            // Wait one microtask so the save reads the state after the synchronous dispatch applies the claim.
             const { state } = runtime.getSaveInput()
-            if (core.apply(state, checkpoint.action) !== state) void Promise.resolve().then(() => trigger('claim'))
+            if (core.apply(state, checkpoint.action) !== state) {
+              void Promise.resolve().then(() => {
+                if (off.length === 0) return
+                trigger('claim')
+              })
+            }
           }
         }),
         // The `beforeMoveOn` event arrives after the move, so it saves the new location at once; the state Move on left is
