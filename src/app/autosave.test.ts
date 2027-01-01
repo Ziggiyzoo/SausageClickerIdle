@@ -428,14 +428,14 @@ describe('before Move on, import and a migration (AC 1, AC 4)', () => {
   it('keeps a tier-up departure in backup 1 and saves the next region as current', async () => {
     const base = build()
     const first = base.regions[0]!
-    const locations = [
-      ...first.locations,
-      { id: 'd', name: 'D', rivalName: 'Batterside D', rivalGrowthScale: 1 },
-    ]
+    const locations = [...first.locations, { id: 'd', name: 'D', rivalName: 'Batterside D', rivalGrowthScale: 1 }]
     const tierCore = createCore({
       ...base,
       dimensionUnlockRegion: 2,
-      regions: [{ ...first, locations }, { ...first, id: 'high-street', tierLabel: 'Stand' }],
+      regions: [
+        { ...first, locations },
+        { ...first, id: 'high-street', tierLabel: 'Stand' },
+      ],
     })
     const won = {
       ...tierCore.initialState(1),

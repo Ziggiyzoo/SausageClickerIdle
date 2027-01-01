@@ -96,10 +96,7 @@ describe('Shares rate (Story 5.3, AC 1)', () => {
       win: { heldSince: state.time, peakShare: 1 },
     }
     const finalRecord = tiers.dominance.conquer(finalWin)
-    const { shares, sharesPerSecond } = tiers.derive(
-      { ...finalWin, conquered: [...state.conquered, finalRecord] },
-      ctx,
-    )
+    const { shares, sharesPerSecond } = tiers.derive({ ...finalWin, conquered: [...state.conquered, finalRecord] }, ctx)
     const cartRate = SHARES_BASE * 1.5
     const standRate = SHARES_BASE * SHARES_TIER_GROWTH
     const vanRate = SHARES_BASE * SHARES_TIER_GROWTH ** 2 * (1 + finalRecord.dominanceBonus)
