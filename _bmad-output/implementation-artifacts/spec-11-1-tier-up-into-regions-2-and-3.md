@@ -3,7 +3,7 @@ title: 'Story 11.1 Tier-up into regions 2 and 3'
 type: 'feature'
 created: '2027-01-01'
 baseline_commit: '3a8f734952f23c5a7144e445f3b27675fd72dafc'
-status: 'done'
+status: 'review'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -79,6 +79,32 @@ Write or update each named test first and witness the expected failure before im
 ## Review Triage Log
 
 Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
+
+Independent review: Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor each ran as a separate Sonnet-high subagent. The Acceptance Auditor's verdict was “pass with findings”. The completed review exercised 10 mutants and killed 9.
+
+| Finding | Disposition |
+|---|---|
+| 1 | P1 corrected the Move on refusal comment in `de299ea`. |
+| 2 | P2 seeded the held 1.4 record in the autosave fixture in `725d352`, with formatting in `bc40176`. |
+| 3 | P3 asserted the original backup record and the single re-scored current record in `725d352`, with formatting in `bc40176`. |
+| 4 | P4 checked exactly one persisted Fête unlock before and after reload in `5ae800f`. |
+| 5 | P5 made the harness use the selected phase's final location and corrected four clock fixtures in `7edb7fb` and `0970648`. |
+| 6 | P6 bounded the `regionComplete` selector and covered the evaluator in `0934d2d` and `b5018c2`. |
+| 7 | P7 required a current-location record for regional final wins and retained v5 in `7824fae`, `01ce048` and `af34be7`. |
+| 8 | P8 clarified departure, announcements, horizon and equipment constraints in `de299ea`. |
+| 9 | P9 pinned third-region Shares growth and the total in `7eb009a`, with formatting in `bc40176`. |
+| 10 | P10 pinned the Fête bonus and region 2 item income across Stand and Van in `7eb009a`. |
+| 11 | P11 checked saved achievements across v1–v4 and renamed the browser load case in `5ae800f`. |
+| 12 | P12 covered the shipped Phase 1 natural endpoint in `7edb7fb`. |
+| 13 | P13 restored the spec's `review` sync and recorded the completed independent review in this commit. |
+| 14 | P14 aligned the architecture, epics and GDD in `aeb814a`. PR #173 records the dialog assertion changes. |
+| 15 | P15 recorded FINISH's nightly and integration results in PR #173. D2 tracks the suspected local timing flake, owner unassigned. |
+| 16 | Deferred as D1, owner story 11.4, for the tier-up dialog and its live announcement. |
+| 17 | P16 covered `nextPlace` directly in `7eb009a` and recorded the v5 fixture scope in PR #173. |
+| 18 | Dismissed. Normal progression at a held 1.4 win already has dividend lines from the three earlier departures, so the empty state is unreachable there. |
+| 19 | Dismissed. The active config bounds the cutoff and the reader rejects a terminal flag outside it. The config hash is informational, and saves with a different hash are accepted. |
+
+P17 fixed the keyboard tier-up test's held-win seed by adding its conquered record in `8a2d9ce`. It kept all assertions.
 
 ## Design Notes
 
