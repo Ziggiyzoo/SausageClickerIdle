@@ -449,6 +449,16 @@ describe('regional final wins (Story 11.1, AC5 and AC7)', () => {
     }
   })
 
+  it('refuses a regional final win without its conquered record', () => {
+    const { text } = saveAtRegionalWin(0, false)
+    const edited = reseal(text, (p) => {
+      p.conquered = []
+    })
+    expect(() => tiers.save.decode(edited)).toThrow(
+      expect.objectContaining({ code: 'invalid', message: expect.stringContaining('payload.conquered') }),
+    )
+  })
+
   it('admits the early final record only for a won last location and only once', () => {
     const { text } = saveAtRegionalWin(0, false)
     expect(tiers.save.decode(text).state.conquered).toHaveLength(1)
