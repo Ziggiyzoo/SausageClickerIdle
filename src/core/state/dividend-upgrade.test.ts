@@ -426,7 +426,7 @@ describe('the price after Move on (issue #133)', () => {
     expect(toNumber(line(s, 0).upgradeCost) / priceAt(now, 0)).toBeCloseTo(1, 9)
   })
 
-  // Owner decision T14 (2026-12-23) kept Night Shift on the current income; OD7 (2026-12-31, issue #143) reopened it, so
+  // Owner decision T14 (2026-12-23) kept Night Shift on the current income; D59 (issue #143, reopening T14) moved it, so
   // both prices read the best income.
   it('prices Night Shift on the best income after the move', () => {
     const { best, started } = arrived()
