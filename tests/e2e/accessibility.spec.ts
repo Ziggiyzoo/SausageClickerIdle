@@ -510,6 +510,13 @@ test.describe('Sausage Catch announces what happens, at most once a second (AC 9
 // what the browser computes with the mode on, so a rule that never applies (a selector that matches nothing, a later rule that
 // wins) fails here. Windows high-contrast mode drops the page's own colors, and the share bar's fill is a background.
 test.describe('forced colors (WCAG 1.4.1, 1.4.11)', () => {
+  test('uses a dashed border for unaffordable Buy buttons and a solid border for affordable ones', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' })
+    await start(page)
+    await expect(page.getByRole('button', { name: /^Buy Condiment Station/ })).toHaveCSS('border-top-style', 'dashed')
+    await expect(page.getByRole('button', { name: /^Buy Bun Tray/ })).toHaveCSS('border-top-style', 'solid')
+  })
+
   const computed = (page: Page) =>
     page.evaluate(() => {
       const fill = document.querySelector('.share-bar-fill')!

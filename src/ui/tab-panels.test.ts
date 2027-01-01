@@ -372,6 +372,56 @@ describe('the shortfall words (AC 2, AC 3)', () => {
   })
 })
 
+describe.each([
+  {
+    kind: 'dividend',
+    name: /Upgrade .* dividend to/,
+    costId: `dividend-cost-${dividendKey(0, 0)}`,
+    shortId: `dividend-short-${dividendKey(0, 0)}`,
+    handler: 'onBuyDividend',
+    args: [0, 0],
+  },
+  {
+    kind: 'Night Shift',
+    name: 'Buy Night Shift level 1',
+    costId: 'night-shift-cost',
+    shortId: 'night-shift-short',
+    handler: 'onBuyNightShift',
+    args: [],
+  },
+])('the $kind Buy button shortfall', ({ name, costId, shortId, handler, args }) => {
+  it('follows Cash across the price and stays operable', async () => {
+    const onBuy = vi.fn()
+    const { root, move } = mount({ ...third, conquered: [record(0)], cash: fromNumber(0) }, { [handler]: onBuy })
+    const panel = await open(root, 'Upgrades')
+    const buy = button(panel, name)
+    expect(buy.attr('class')).toBe('buy-short')
+    expect(buy.attr('aria-describedby')).toBe(`${costId} ${shortId}`)
+    expect(withAttr(panel, 'id', shortId)[0]?.textContent).toBe('Not enough Cash yet')
+    expect(buy.attr('disabled')).toBeUndefined()
+    expect(buy.attr('aria-disabled')).toBeUndefined()
+    fire(buy, 'click')
+    expect(onBuy.mock.calls).toEqual([args])
+
+    await move({ cash: fromNumber(1e12) })
+    expect(buy.attr('class')).toBeUndefined()
+    expect(buy.attr('aria-describedby')).toBe(costId)
+    expect(withAttr(panel, 'id', shortId)).toHaveLength(0)
+
+    await move({ cash: fromNumber(0) })
+    expect(buy.attr('class')).toBe('buy-short')
+    expect(buy.attr('aria-describedby')).toBe(`${costId} ${shortId}`)
+    expect(withAttr(panel, 'id', shortId)[0]?.textContent).toBe('Not enough Cash yet')
+  })
+
+  it('styles a zero price as short even with plenty of Cash', async () => {
+    const { root } = mount({ ...third, conquered: [record(0)], owned: {}, cash: fromNumber(1e12) })
+    const panel = await open(root, 'Upgrades')
+    expect(withAttr(panel, 'id', costId)[0]?.textContent).toBe('No price yet: earn some income first')
+    expect(button(panel, name).attr('class')).toBe('buy-short')
+  })
+})
+
 describe('the Upgrades tab: Night Shift (AC 2)', () => {
   it('shows the level, the cost in Cash and in hours of income, and the effect of a level', async () => {
     const { root, derived, state } = mount({

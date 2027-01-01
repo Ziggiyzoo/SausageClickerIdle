@@ -208,6 +208,37 @@ describe('buying (AC 2)', () => {
     }
   })
 
+  it('styles the equipment shortfall as Cash crosses the price and still handles a press', async () => {
+    const onBuy = vi.fn()
+    const { root, move } = mount({ cash: ZERO }, { onBuy })
+    const buy = button(root, new RegExp(`^Buy ${bunName}`))
+    const shortId = `short-${bun}`
+    expect(buy.attr('class')).toBe('buy-short')
+    expect(buy.attr('aria-describedby')).toBe(shortId)
+    expect(withAttr(root, 'id', shortId)[0]?.textContent).toBe('Not enough Cash yet')
+    expect(buy.attr('disabled')).toBeUndefined()
+    expect(buy.attr('aria-disabled')).toBeUndefined()
+    fire(buy, 'click')
+    expect(onBuy.mock.calls).toEqual([[bun]])
+
+    await move({ cash: fromNumber(1e12) })
+    expect(buy.attr('class')).toBeUndefined()
+    expect(buy.attr('aria-describedby')).toBeUndefined()
+    expect(withAttr(root, 'id', shortId)).toHaveLength(0)
+
+    await move({ cash: ZERO })
+    expect(buy.attr('class')).toBe('buy-short')
+    expect(buy.attr('aria-describedby')).toBe(shortId)
+    expect(withAttr(root, 'id', shortId)[0]?.textContent).toBe('Not enough Cash yet')
+  })
+
+  it('styles an equipment Buy button when Cash covers one level but falls short of ten', () => {
+    const state = core.initialState(1)
+    const first = core.derive(state, core.context()).itemCosts[bun]!
+    const { root } = mount({ cash: first }, {}, { amount: 10 })
+    expect(button(root, new RegExp(`^Buy ${bunName}`)).attr('class')).toBe('buy-short')
+  })
+
   it('says in words that the Cash falls short of the chosen amount, though it covers one level', () => {
     const state = core.initialState(1)
     const first = core.derive(state, core.context()).itemCosts[bun]!
