@@ -63,9 +63,19 @@ Issue #150 is a third-party report verified against the Phase 1 source. A won ca
 
 ## Implementation Notes
 
+- Built in the spec's task order: T1, T5 to T7 (selector `moveOnDestination` in `src/ui/play.ts`, used by `LocationStatus`, `MapTab` and `wonNote`), T2 and T8 (`onMoveOn` in `src/app/play-controller.ts` clears cart-scoped feedback after `ok`, then announces arrival; the subscriber skips arrival while `handlingMoveOn`), T3 (Playwright), T4 (`src/app/autosave.test.ts`), T9 and T10 (docs).
+- Each feedback note carries a scope (`cart` or `persistent`). A dividend or Night Shift refusal (`insufficient`, or any result other than `ok` and `maxed`) is `cart`; its receipt and cap note are `persistent`.
+- No change to `src/core`, the save payload or balance. `SCHEMA_VERSION` stays at 4. The golden balance report is unchanged.
+- Owner to confirm: the wording "Next: ready to move on" (OD5) and the feedback boundary in Boundaries & Constraints.
+- Follow-up recorded in `deferred-work.md` (`owner: owner decision`): a Bulk order's receipt can outlive its customer and survives a move (#144 part 2).
+- Vacuity check of the acceptance criteria: the e2e case covers a counted sale and a purchase, not an Upgrades refusal. The Upgrades refusal clean-up (AC3) and the `notWon` and `noNext` survival (AC4) are covered by the controller unit tests only, not in the browser.
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+- Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review. No reviewer layers ran (Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor: none), so there are no findings to list.
+- Independent bmad-code-review pass: not yet run.
 
 ## Design Notes
 
