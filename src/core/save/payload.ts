@@ -191,8 +191,11 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       seen.add(key)
       return { ...c, dominanceBonus: Math.min(c.dominanceBonus, SHARES_DOMINANCE_MAX) }
     })
-    if (wonTerminalRegion && !seen.has(dividendKey(p.region, p.location)))
-      issue('payload.endOfSlice', 'the slice has ended but the place has no conquered record')
+    // The final-win check writes the win and record together so Move on can re-score the record at departure.
+    if (wonRegion && !seen.has(dividendKey(p.region, p.location))) {
+      if (wonTerminalRegion) issue('payload.endOfSlice', 'the slice has ended but the place has no conquered record')
+      issue('payload.conquered', 'the region has been won but the place has no conquered record')
+    }
 
     // Ids of the config, each once: an unknown id is a save from another game or a hand edit, and a repeat would count twice
     // in the bonus. A retune that removes an achievement ships a migration (architecture 9.3), as for the Franchise.
