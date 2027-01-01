@@ -29,7 +29,7 @@ context:
 **Decisions, owner to confirm (OD9, simplest reading).**
 1. Form: the existing dialog (UX-DR7; non-modal, focus moves in unless the player is typing, Escape and Close return focus to Click Grill Master) without offers, not a bare status. It can be dismissed, has the focus plan of 2.4.3, and is announced politely once (4.1.3).
 2. Wording: the prompt says the Franchise tab, but the tabs are Map, Upgrades, Shares, Achievements and Settings. The line reads "Spend your Shares on Franchise upgrades in the Shares tab."
-3. Lines: the existing `summaryLines` (away, credited, cap, Cash earned 0, Shares earned, boost, share) plus the spend line and "You earned no Cash, so there is no x2 to claim."
+3. Lines: the existing `summaryLines` without the Cash earned line (away, credited, cap, Shares earned, boost, share) plus the spend line and "You earned no Cash, so there is no x2 to claim." (Changed by owner decision on 2027-01-01; see the Spec Change Log.)
 4. An older unclaimed record keeps the dialog slot and the notice waits behind it; a newer notice replaces an undismissed one (its Shares are already credited).
 5. `SCHEMA_VERSION` stays 4: nothing is saved and no payload field or saved value changes. The golden balance report is unchanged (OD1): no core or config change.
 
@@ -91,6 +91,7 @@ Recorded at the resolve step of the independent review (2027-01-01). None of the
 - AC5 extended (review finding 4): the end-of-slice dialog waits for the notice (`EndOfSlice` `waiting`), so two dialogs never compete for focus. Test: `end-of-slice.test.ts`, "with a Shares-only notice".
 - Code Map task 7 changed (review finding 1): the boot-time hand-over is the new `src/app/away-notice-relay.ts` (`createAwayNoticeRelay`), so a unit test reaches both branches. Test: `away-notice-relay.test.ts`.
 - New bound, not a changed one: the reload case in `tests/e2e/welcome-back.spec.ts` asserts `second - first < earned / 10` (about tenfold room each side of a re-settle and a tick); the reason is in the test.
+- Decision 3 changed after the review (owner decision 2027-01-01, in conversation, on PR #164's owner-to-confirm item 2): the notice drops "Cash earned: 0.", which only repeated "You earned no Cash, so there is no x2 to claim." A record's dialog keeps its Cash line. Tests: `offline-offers-controller.test.ts`, "has no Cash earned line, although the record dialog keeps one" (red first, and it fails if the Cash line is dropped from every dialog); `tests/e2e/welcome-back.spec.ts`, "shows an informational notice, operable by keyboard" (red first against the unfixed controller).
 
 ## Review Triage Log
 
@@ -110,7 +111,7 @@ Independent review (2027-01-01, head 1bd6079): all four layers ran as subagents 
 | 8 | Tests do not assert the absence earned Cash or qualified | Patched: both tests assert it |
 | 9 | Absence assertions in e2e can pass before the dialog would mount | Patched: wait for the settle and three frames |
 | 10 | Reload bound has no stated reason | Patched: reason in the test; listed in the PR as a new bound |
-| 11 | Notice wording and the hard-coded tab name | Split. Patched: a test reads the tab label from `TABS`. Owner-to-confirm, no code change: dropping "Cash earned: 0" and the rival disclaimer (recommended: drop "Cash earned: 0" from the notice only). Dismissed: `formatCash` for Shares (`summaryLines` did it before this fix) |
+| 11 | Notice wording and the hard-coded tab name | Split. Patched: a test reads the tab label from `TABS`. Owner-to-confirm: dropping "Cash earned: 0" and the rival disclaimer. The owner decided on 2027-01-01 to drop "Cash earned: 0" from the notice only; patched after the review (Spec Change Log). The rival disclaimer is unchanged, pending the owner. Dismissed: `formatCash` for Shares (`summaryLines` did it before this fix) |
 | 12 | `deferred-work.md` entries (second `resolved:`, flaky entry wording) | Patched |
 | 13 | Architecture 6.3 "below" and 7.3 bullets | Patched |
 | 14 | GDD hard-codes a minute | Patched: names `WELCOME_BACK_MIN_SECONDS` |

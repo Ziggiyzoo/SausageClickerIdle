@@ -2617,7 +2617,8 @@ Recorded 2026-12-16, from the owner.
   summary: Wording of the Shares-only notice: the spend line "Spend your Shares on Franchise upgrades in the Shares tab." (OD6 named a "Franchise tab" that does not exist), and whether the notice should drop "Cash earned: 0" and the rival-event disclaimer, which it inherits from the record's lines.
   evidence: Independent review finding 11 and question 4; PR #164 owner-to-confirm comment.
   owner: owner decision
-  note: Recommend keeping the spend line and dropping "Cash earned: 0" from the notice only. Neither is changed yet.
+  note: Recommend keeping the spend line. The spend line and the rival-event disclaimer are unchanged.
+  resolved ("Cash earned: 0" part): agent/fix/shares-only-return (PR #164, owner decision 2027-01-01): the notice drops "Cash earned: 0."; a record's dialog keeps its Cash line. Open: the spend line and the rival-event disclaimer.
 
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
   summary: A newer Shares-only notice replaces one not yet dismissed, so the player sees only the latest absence's Shares, not the sum.
