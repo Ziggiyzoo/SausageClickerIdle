@@ -72,7 +72,7 @@ The GDD has no numbered FRs, so these IDs are assigned here. Source section in b
 - FR24: A tab that stays open earns at full rate, focused or not. Only a wake-up gap above `BACKGROUND_MAX_GAP_SECONDS` counts as away. Customers and events pause while hidden. [Architecture A-2] (G1)
 - FR25: A welcome-back summary offers a one-time ×2 on offline earnings through a mini-game, subject to `MINIGAME_COOLDOWN`. [Automation Systems] (G1)
 - FR26: A before-you-go boost (next absence only) is claimable through a mini-game. [Automation Systems] (G1)
-- FR27: A Night Shift purchase raises offline rate and cap, priced as hours of current income, until dimension reset. [Automation Systems] (G1)
+- FR27: A Night Shift purchase raises offline rate and cap, priced as hours of the best income, `max(current income before events, highest income)` (D59, owner decision OD7, reopening T14; the income dividend upgrades are priced on, D58), until dimension reset. [Automation Systems] (G1)
 - FR28: A clock-backwards guard credits zero offline time and never lowers `highWater`. [Architecture 8.3] (G1)
 
 **Saves, settings, formats**
@@ -1724,7 +1724,7 @@ So that I can invest in earning while away.
 
 **Given** the Night Shift levels in config
 **When** I derive the cost
-**Then** it is priced as hours of current income, with config keys for hours and growth
+**Then** it is priced as hours of the best income, `max(current income before events, highest income)`, with config keys for hours and growth (D59; it was hours of current income until fix night-shift-best-income, issue #143, which reopened T14)
 
 **Given** enough Cash
 **When** I buy a level
@@ -1741,7 +1741,7 @@ So that I can invest in earning while away.
 
 **Given** the Night Shift and the offline rate (Story 6.5 readings, owner-accepted 2026-12-22)
 **When** the config is validated and a level is priced
-**Then** `OFFLINE_RATE` plus the best before-you-go raise plus every Night Shift level must not exceed 1 (a schema rule, 0.95 shipped), the first level costs `NIGHT_SHIFT_BASE_HOURS` hours of income before events, and the shipped `baseline` buys none in region 1 because a level repays more slowly than an item (the bot buys one once every item is near level 400). The baseline criterion above ('buys Night Shift by payback, then the run passes') is owner-accepted (2026-12-22) as met by the policy test (a late-game state where the policy buys a level) and a run at `NIGHT_SHIFT_BASE_HOURS` 0.02 that buys one and passes: no profile buys a level in region 1 at the shipped price, since a level repays more slowly than an item (Story 6.6: payback 150,000 s of the `mixed` cycle against 98,526 s for `baseline`'s, and under 40,000 s for an item), so the shipped `baseline` report equals `active` row for row. Whether a level should be reachable in region 1 stays an owner decision (`deferred-work.md`)
+**Then** `OFFLINE_RATE` plus the best before-you-go raise plus every Night Shift level must not exceed 1 (a schema rule, 0.95 shipped), the first level costs `NIGHT_SHIFT_BASE_HOURS` hours of the best income (fix night-shift-best-income, D59: `max(income before events, highest income)`; Story 6.5 built it on the income before events alone), and the shipped `baseline` buys none in region 1 because a level repays more slowly than an item (the bot buys one once every item is near level 400). The baseline criterion above ('buys Night Shift by payback, then the run passes') is owner-accepted (2026-12-22) as met by the policy test (a late-game state where the policy buys a level) and a run at `NIGHT_SHIFT_BASE_HOURS` 0.02 that buys one and passes: no profile buys a level in region 1 at the shipped price, since a level repays more slowly than an item (Story 6.6: payback 150,000 s of the `mixed` cycle against 98,526 s for `baseline`'s, and under 40,000 s for an item), so the shipped `baseline` report equals `active` row for row. Whether a level should be reachable in region 1 stays an owner decision (`deferred-work.md`)
 **And** one entitlement context reaches every derive call in the core, the runtime and the harness (Epic 2 retro F3, assigned to this story by the owner on 2026-12-21)
 
 ### Story 6.6: Offline harness profiles ⚖
