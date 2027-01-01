@@ -222,6 +222,25 @@ Three subagents compacted once each, all in long Sonnet stand-in stages: #142 CL
 - **Parallel work and merge rounds compacted about twice as often.** Every agent's notifications,
   CI results and merges pass through one context.
 
+## Decisions (owner, 2027-01-01)
+
+The owner reviewed this record and the proposals below on 2027-01-01. What was adopted is now in
+`epic-orchestrator-prompt.md`, whose "What changed on 2027-01-01" table lists each change. Epic 11
+is the test run; the thresholds are reviewed after it.
+
+| Item | Decision | Where |
+|---|---|---|
+| S1, S2 | Adopted for stories and fixes. | Pipeline A1 and A3; RESOLVE reads CI on the FINISH head first (C1). |
+| S3 | Not adopted. TASK times did not change in the trial, and larger packets make larger runs. | A, "Task packets" |
+| S4 | Adopted. Balance-affecting work still runs the harness, `sim:nightly` and `make integration` locally. | "Story checks" |
+| S5 | Not adopted for development: one story and one run at a time. GPT's allowance carried about two fixes per 5-hour window either way, and parallel work doubled compactions and caused merge rounds on `deferred-work.md`. | Pipeline, "No parallel development" |
+| S5, read-only work | Allowed: issue triage, investigations, and design and balance reviews may run at the same time as each other and as a fix, at most 3 Claude agents at once, heavy commands under the flock. | `.claude/skills/issue-resolution/SKILL.md` |
+| S5, issue fixes | Serial by default. At most two at once, only if the owner asks for it in that run, for disjoint code, under the S5 guards above. Taken as recommended; the owner can override it. | `.claude/skills/issue-resolution/SKILL.md` |
+| S6 | Still deferred; a workflow change only the owner can make. | below |
+| Usage rules | Replaced by five rules with launch thresholds: GPT needs 15% of its 5-hour window left for PLAN, FINISH, RESOLVE, CLOSE or a combined C run, 7% for TASK or FIX, and 5% of its week. No new Claude agent with less than 15% of the 5-hour window left; wind down at 5% left of it or at 95% of the week used. No new stand-ins from 80% of Claude's week. A wait for a reset is one CronCreate wake-up, not a poll. | "Usage allowances" |
+| Questions during a run | Every agent takes the recommended answer and builds it in the same PR; merging accepts it. Exceptions: workflow changes, anything that weakens a check, and design, architecture or upcoming-epic changes, which become proposals for an owner session. | "Decisions taken as recommended" |
+| Run log | One row per run: time, tokens per model, usage before and after, outcome. | "Run log" |
+
 ## Proposed for the next epic
 
 - **Adopt S1 to S4 in `epic-orchestrator-prompt.md`, for stories as well as fixes.** They cut 20 to

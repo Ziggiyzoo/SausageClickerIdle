@@ -1,0 +1,18 @@
+# Team override: two project lenses for bmad-review. They run only when a caller names them
+# (the design-review and balance-review project skills do), never in a default review.
+# Lenses merge by `code`, so the shipped lenses are unchanged.
+[workflow]
+
+[[workflow.lenses]]
+code = "design"
+name = "Game Design"
+applies_to = "any"
+when = "Only when the caller names this lens. Never part of a default review."
+instruction = "Load `{project-root}/_bmad/custom/lenses/lens-design.md` and follow it."
+
+[[workflow.lenses]]
+code = "balance"
+name = "Game Balance"
+applies_to = "any"
+when = "Only when the caller names this lens. Never part of a default review."
+instruction = "Load `{project-root}/_bmad/custom/lenses/lens-balance.md` and follow it."
