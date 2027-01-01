@@ -16,6 +16,7 @@ import { Shell } from './Shell.tsx'
 import { GameContext } from './useGame.ts'
 import type { GameView } from './useGame.ts'
 import type { WelcomeBackDialogProps } from './WelcomeBack.tsx'
+import type { WelcomeBackNoticeProps } from './OfflineOffers.tsx'
 
 const core = createCore(config)
 let dom: ReturnType<typeof installFakeDom> | undefined
@@ -47,13 +48,17 @@ const dialogProps = (over: Partial<WelcomeBackDialogProps> = {}): WelcomeBackDia
   onClose: () => {},
   ...over,
 })
-const offersWith = (dialog: WelcomeBackDialogProps | null | undefined): OfflineOffersProps => ({
+const offersWith = (
+  dialog: WelcomeBackDialogProps | null | undefined,
+  notice?: WelcomeBackNoticeProps | null,
+): OfflineOffersProps => ({
   announcement: '',
   announcementSeq: 0,
   playing: false,
   welcomeBack: null,
   beforeYouGo: { text: 'x', label: 'y', canPlay: false, onPlay: () => {} },
   ...(dialog === undefined ? {} : { dialog }),
+  ...(notice === undefined ? {} : { notice }),
 })
 
 const mount = (dialog: WelcomeBackDialogProps | null | undefined, play: Partial<PlayProps> = {}) => {
@@ -262,5 +267,119 @@ describe('by keyboard, with no trap (AC 2; WCAG 2.1.2, 2.4.3)', () => {
     for (const key of ['1', '2', '5', 'b', 'B']) fire(inside, 'keydown', { key }, { bubbles: true })
     expect(onBuyNth).not.toHaveBeenCalled()
     expect(onCycleBuyAmount).not.toHaveBeenCalled()
+  })
+})
+
+// Issue 152: a qualifying absence that earned Shares and no Cash has no record and no offers; the same dialog tells the player.
+const NOTICE_LINES = [
+  'You were away 2 hours.',
+  'Time credited: 2 hours.',
+  'The offline cap was not hit.',
+  'Shares earned: 97.2.',
+  'Spend your Shares on Franchise upgrades in the Shares tab.',
+  'You earned no Cash, so there is no x2 to claim.',
+]
+const noticeProps = (over: Partial<WelcomeBackNoticeProps> = {}): WelcomeBackNoticeProps => ({
+  lines: NOTICE_LINES,
+  playing: false,
+  onClose: () => {},
+  ...over,
+})
+const mountNotice = (notice: WelcomeBackNoticeProps | null, dialog: WelcomeBackDialogProps | null = null) => {
+  dom = installFakeDom()
+  const state = core.initialState(1)
+  const { store } = createSnapshotStore({ state, derived: core.derive(state, core.context()) }, () => undefined)
+  const view: GameView = {
+    store,
+    core,
+    config,
+    format: (value) => format(value, { numberFormat: 'named' }),
+    keyboardShortcuts: () => true,
+  }
+  const tree = (next: WelcomeBackNoticeProps | null) =>
+    h(
+      GameContext.Provider,
+      { value: view },
+      h(Shell, { play: { ...NO_PLAY }, offlineOffers: offersWith(dialog, next) }),
+    )
+  dom.draw(tree(notice))
+  return { root: dom.root, redraw: (next: WelcomeBackNoticeProps | null) => dom!.draw(tree(next)) }
+}
+
+describe('the Shares-only notice (issue 152, AC 5)', () => {
+  it('is drawn only while there is a notice', () => {
+    expect(byRole(mountNotice(null).root, 'dialog')).toHaveLength(0)
+    expect(byRole(mountNotice(noticeProps()).root, 'dialog')).toHaveLength(1)
+  })
+
+  it('is the same named, focusable, non-modal dialog with the Welcome back heading', () => {
+    const dialog = dialogOf(mountNotice(noticeProps()).root)
+    expect(dialog.attr('aria-labelledby')).toBe(byTag(dialog, 'h2')[0]!.attr('id'))
+    expect(dialog.attr('tabindex')).toBe('-1')
+    expect(dialog.attr('aria-modal')).toBeUndefined()
+    expect(byTag(dialog, 'h2').map((n) => n.textContent)).toEqual(['Welcome back'])
+  })
+
+  it('lists every line as text and draws only a Close button, with no play button', () => {
+    const dialog = dialogOf(mountNotice(noticeProps()).root)
+    expect(byTag(dialog, 'li').map((n) => n.textContent)).toEqual(NOTICE_LINES)
+    expect(names(dialog)).toEqual(['Close'])
+    const [close] = byTag(dialog, 'button')
+    expect(close!.attr('type')).toBe('button')
+    expect(dialog.textContent).not.toContain('Play Sausage Catch')
+  })
+
+  it('closes from the Close button and on Escape, and leaves a handled or composing Escape alone', () => {
+    const onClose = vi.fn()
+    const dialog = dialogOf(mountNotice(noticeProps({ onClose })).root)
+    fire(byTag(dialog, 'button')[0]!, 'click')
+    expect(onClose).toHaveBeenCalledTimes(1)
+    fire(byTag(dialog, 'button')[0]!, 'keydown', { key: 'Escape' }, { bubbles: true })
+    expect(onClose).toHaveBeenCalledTimes(2)
+    fire(byTag(dialog, 'button')[0]!, 'keydown', { key: 'Escape', defaultPrevented: true }, { bubbles: true })
+    fire(byTag(dialog, 'button')[0]!, 'keydown', { key: 'Escape', isComposing: true }, { bubbles: true })
+    expect(onClose).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers no Close and ignores Escape while a game is open, as the record dialog does', () => {
+    const onClose = vi.fn()
+    const dialog = dialogOf(mountNotice(noticeProps({ onClose, playing: true })).root)
+    expect(names(dialog)).toEqual([])
+    expect(dialog.textContent).toContain('Sausage Catch is open. Finish or close it to close this message.')
+    fire(dialog, 'keydown', { key: 'Escape' }, { bubbles: true })
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('never prevents Tab, so focus can leave in either direction', () => {
+    const onClose = vi.fn()
+    const dialog = dialogOf(mountNotice(noticeProps({ onClose })).root)
+    for (const key of ['Tab', 'Enter', ' ', '1', 'b']) {
+      const event = fire(byTag(dialog, 'button')[0]!, 'keydown', { key }, { bubbles: true })
+      expect(event.defaultPrevented, key).toBe(false)
+    }
+    expect(onClose).not.toHaveBeenCalled()
+  })
+
+  it('takes focus when it appears, and does not take it back on a later redraw', () => {
+    const { root, redraw } = mountNotice(noticeProps())
+    const dialog = dialogOf(root)
+    expect((globalThis as { document: { activeElement: unknown } }).document.activeElement).toBe(dialog)
+    const elsewhere = byTag(root, 'button').find((b) => b.textContent === 'Click Grill Master')!
+    elsewhere.focus()
+    redraw(noticeProps({ lines: [...NOTICE_LINES, 'One more line.'] }))
+    expect((globalThis as { document: { activeElement: unknown } }).document.activeElement).toBe(elsewhere)
+  })
+
+  it('comes before the play area and outside it', () => {
+    const { root } = mountNotice(noticeProps())
+    const order = root.descendants()
+    expect(order.indexOf(dialogOf(root))).toBeLessThan(order.indexOf(playArea(root)))
+    expect(playArea(root).descendants()).not.toContain(dialogOf(root))
+  })
+
+  it('leaves the record dialog to take the slot when both are given', () => {
+    const dialog = dialogOf(mountNotice(noticeProps(), dialogProps()).root)
+    expect(byTag(dialog, 'li').map((n) => n.textContent)).toEqual(LINES)
+    expect(names(dialog)).toContain('Play Sausage Catch to claim the welcome-back bonus')
   })
 })

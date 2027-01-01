@@ -2,9 +2,9 @@
 // debug-hooks.ts) and that no other test caught: each test fails when the line it names is changed. Lives in app/ for the
 // same reason as runtime.test.ts: runtime may not import platform.
 import { describe, expect, it, vi } from 'vitest'
-import { fromNumber } from '../core/big/index.ts'
+import { fromNumber, toNumber } from '../core/big/index.ts'
 import { GRILL_MASTER_ID, createCore, emit } from '../core/index.ts'
-import type { Core, GameState } from '../core/index.ts'
+import type { Conquered, Core, GameState } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
 import type { Platform } from '../core/ports/index.ts'
@@ -87,6 +87,86 @@ describe('settle order: publish, then events, then the welcome-back offer', () =
     expect(keptOffer).toHaveBeenCalledTimes(1)
     expect(dropped).not.toHaveBeenCalled()
     expect(droppedOffer).not.toHaveBeenCalled()
+  })
+})
+
+// Issue 152: a qualifying absence that earned Shares and no Cash reaches a second listener, in the same place in the
+// settle order as the welcome-back offer.
+const conqueredAt = (location: number): Conquered => ({
+  region: 0,
+  location,
+  peakShare: 0.97,
+  secondsHeld: 30,
+  dominance: 0.4,
+  startDividendPct: 0.05,
+  dominanceBonus: 0.2,
+})
+const sharesOnly = (): GameState => {
+  const s = core.initialState(1)
+  return { ...s, conquered: [conqueredAt(1), conqueredAt(2)], revision: s.revision + 1 }
+}
+const sharesOnlySetup = (overrides: Partial<Core> = {}) => setup(overrides, sharesOnly())
+const away = (platform: ReturnType<typeof createMemoryPlatform>) => {
+  platform.clock.advance((BACKGROUND_MAX_GAP_SECONDS + 1) * 1000)
+  platform.frames.tick(platform.clock.monotonicNow())
+}
+
+describe('settle order: publish, then events, then the away notice', () => {
+  it('runs the away-notice listener after the event listeners, on the published state', () => {
+    const { runtime, platform } = sharesOnlySetup({
+      settleOffline: (s, seconds) => {
+        const settled = core.settleOffline(s, seconds)
+        return { ...settled, state: toast(settled.state) }
+      },
+    })
+    const order: string[] = []
+    let shares = 0
+    runtime.onEvents(() => order.push('events'))
+    runtime.onWelcomeBack(() => order.push('offer'))
+    runtime.onAwayNotice(() => {
+      order.push('notice')
+      shares = toNumber(runtime.getSnapshot().state.shares)
+    })
+    away(platform)
+    expect(order).toEqual(['events', 'notice'])
+    expect(shares).toBeGreaterThan(0)
+  })
+
+  it('stops calling a notice listener once its unsubscribe function has run', () => {
+    const { runtime, platform } = sharesOnlySetup()
+    const kept = vi.fn()
+    const dropped = vi.fn()
+    runtime.onAwayNotice(kept)
+    runtime.onAwayNotice(dropped)()
+    away(platform)
+    expect(kept).toHaveBeenCalledTimes(1)
+    expect(dropped).not.toHaveBeenCalled()
+  })
+
+  it('reports a throwing notice listener and still calls the others', () => {
+    const { runtime, platform, reportError } = sharesOnlySetup()
+    const boom = new Error('notice listener')
+    const later = vi.fn()
+    runtime.onAwayNotice(() => {
+      throw boom
+    })
+    runtime.onAwayNotice(later)
+    away(platform)
+    expect(reportError).toHaveBeenCalledWith(boom)
+    expect(later).toHaveBeenCalledTimes(1)
+    expect(runtime.isRunning()).toBe(true)
+  })
+
+  it('does not call the notice listener for an absence that earned Cash', () => {
+    const { runtime, platform } = setup()
+    const notice = vi.fn()
+    const offer = vi.fn()
+    runtime.onAwayNotice(notice)
+    runtime.onWelcomeBack(offer)
+    away(platform)
+    // The absence qualified and earned Cash: the offer fired, so the silent notice listener is the guard's doing.
+    expect(offer).toHaveBeenCalledTimes(1)
+    expect(notice).not.toHaveBeenCalled()
   })
 })
 

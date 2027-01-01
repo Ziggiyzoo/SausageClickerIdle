@@ -1642,6 +1642,7 @@ So that returning feels like a reward and tells me what the rival did.
 **When** it returns
 **Then** a pending welcome-back record is held in state with the summary and an unclaimed x2 offer
 **And** a settle that earned no Cash makes no record, since a claim would pay nothing and still start the cooldown (owner, 2026-12-22, all recommended)
+**And** the runtime tells the shell about a qualifying absence that earned Shares and no Cash (`onAwayNotice`), which shows an informational notice, not saved, with no x2 (issue 152, owner decision OD6, D60)
 
 **Given** `apply({type:'claimWelcomeBack', band})` and the cooldown has passed
 **When** it runs
@@ -2631,6 +2632,11 @@ So that returning and finishing both feel like moments.
 **Given** the dialog
 **When** I use it
 **Then** I can play for the x2, claim the before-you-go boost or close it, by keyboard, with no focus trap
+
+**Given** a qualifying absence that earned Shares and no Cash, so there is no record
+**When** the game starts
+**Then** the dialog shows as a notice with the time away, the credited time, whether the cap was hit, the Shares earned and where to spend them, with no offers
+**And** Close and Escape dismiss it without dispatching anything, and a reload shows no second notice (issue 152, OD6, D60)
 
 **Given** `endOfSlice`
 **When** the final location is won

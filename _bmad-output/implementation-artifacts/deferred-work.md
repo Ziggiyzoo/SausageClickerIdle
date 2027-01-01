@@ -1378,7 +1378,8 @@ Recorded 2026-12-16, from the owner.
   summary: An absence that earns no Cash but earns Shares, or loses share, shows no welcome-back summary, because `settle` records one only when `cashEarned` is above 0. PR #61 Q3 recommended skipping the record when nothing was earned; a shares-only gain goes slightly beyond that. The Epic 10 welcome-back screen should decide whether such an absence is worth a summary.
   evidence: Post-epic 6 review finding 3 and question 2; `settle.ts` zero-cash rule.
   owner: epic 10
-  resolved: Story 10.5, 2026-12-27: kept as it is, as PR #61 Q3 recommended. A zero-Cash absence makes no record, so a shares-only absence shows no dialog; a claim would pay 0 and burn the cooldown (OD10). Owner to confirm. No code changed.
+  earlier resolution, superseded by the next line for the Shares part: Story 10.5, 2026-12-27: kept as it is, as PR #61 Q3 recommended. A zero-Cash absence makes no record, so a shares-only absence shows no dialog; a claim would pay 0 and burn the cooldown (OD10). Owner to confirm. No code changed then.
+  resolved (Shares part): agent/fix/shares-only-return (PR #164, 2027-01-01, `spec-fix-shares-only-return.md`, issue 152, owner decision OD6, D60): a qualifying absence that earns Shares and no Cash shows an informational notice; the no-record rule stands. The "loses share" part is recorded as its own open entry at the end of this file.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: `derive` checks the boost fraction only when its memo misses, and a pre-6.4 save whose `beforeYouGo` is undefined (not null) reaches it as a `TypeError`, not a `StateError`. The loader must treat a missing `beforeYouGo` as no boost; add it to the Story 7.2 `normalizeLoaded` entry above.
   evidence: Post-epic 6 review finding 12; `derive.ts` fraction check.
@@ -2607,6 +2608,47 @@ Recorded 2026-12-16, from the owner.
   evidence: CI run 53095707714 (`test-windows`), and `npx vitest run src/ui/tab-panels.test.ts -t "<name>"` at the review head, which reproduces it. The build also saw one unreproduced failure in `vitest run src/ui`.
   owner: unassigned
   note: recommended for TEA test review: make `open` (or `move`) draw again inside `act` so every tab test starts with its subscriptions live, then run each test in the file alone.
+
+## Deferred from: fix/shares-only-return (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: An absence in which the player's market share falls but that earns no Cash and no Shares still shows nothing, so the rival's progress while away goes unreported. The Shares part of the entry "An absence that earns no Cash but earns Shares, or loses share" is resolved by this fix; this is the part left.
+  evidence: Issue 152 and the fix spec (Never: the "loses share" part). `settle` makes a record only for a Cash-bearing absence, and the notice needs Shares above 0.
+  owner: owner decision
+  note: No design exists for it (what to say, when a lost share is worth a screen). Recommend leaving it until the owner asks for it.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: The coverage guard `expect(withCountered).toBeGreaterThan(0)` in `src/core/save/save-property.test.ts` failed once in 200 random runs, although the core is unchanged on this branch.
+  evidence: At FINISH of PR #164 (2027-01-01) the full `make unit` run failed only at that line (`expected 0 to be greater than 0`, no round-trip assertion failed); three targeted reruns of the file then passed. The property is unseeded, so the inputs were not captured. It is not a round-trip counterexample: the guard says no random sequence reached `eventsCountered > 0`.
+  owner: unassigned
+  note: TEA test review. Seed the property or make the run reach a countered event (for instance with a forced event in one step), so the guard cannot fail by chance. Not reproduced: one failure, then three passing reruns of the file.
+
+## Deferred from: code review of spec-fix-shares-only-return.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: `mount` in `src/app/main.ts` disposes a previous offers controller, and the `runtime.onAwayNotice` unsubscribe from `beforeStart` is discarded, so on a remount or a hot reload a held notice is dropped and the listener is never removed.
+  evidence: Independent review finding 17. The relay's `reset` (each boot) covers a new boot; only a remount of a running game and hot reload are affected.
+  owner: unassigned
+  note: Keep the unsubscribe and call it when the runtime stops, if a remount of a running game ever becomes possible.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: `WelcomeBackNotice` repeats the dialog frame of `WelcomeBack` (section attributes, heading id, Escape handling, `focusOnShow`), so the two can drift.
+  evidence: Independent review finding 18, `src/ui/WelcomeBack.tsx`.
+  owner: unassigned
+  note: Extract a shared frame component when either dialog next changes.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: Wording of the Shares-only notice: the spend line "Spend your Shares on Franchise upgrades in the Shares tab." (OD6 named a "Franchise tab" that does not exist), and whether the notice should drop "Cash earned: 0" and the rival-event disclaimer, which it inherits from the record's lines.
+  evidence: Independent review finding 11 and question 4; PR #164 owner-to-confirm comment.
+  owner: owner decision
+  note: Recommend keeping the spend line. The spend line and the rival-event disclaimer are unchanged.
+  resolved ("Cash earned: 0" part): agent/fix/shares-only-return (PR #164, owner decision 2027-01-01): the notice drops "Cash earned: 0."; a record's dialog keeps its Cash line. Open: the spend line and the rival-event disclaimer.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-shares-only-return.md`
+  summary: A newer Shares-only notice replaces one not yet dismissed, so the player sees only the latest absence's Shares, not the sum.
+  evidence: Independent review finding 19; spec decision 4.
+  owner: owner decision
+  note: Recommend keeping the latest only: the earlier Shares are already credited and shown in the Shares tab.
 
 ## Deferred from: code review of spec-fix-move-on-map-feedback.md (2027-01-01)
 

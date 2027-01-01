@@ -50,6 +50,9 @@ export type Runtime = Store & {
   // Called once per absence that credited at least WELCOME_BACK_MIN_SECONDS and earned Cash (the screen is Story 6.3 and Epic 10).
   // A loaded game's absence is settled inside start(), so subscribe before it.
   onWelcomeBack(listener: (summary: OfflineSummary) => void): Unsubscribe
+  // Called once per qualifying absence (credited at least WELCOME_BACK_MIN_SECONDS) that earned Shares and no Cash, which makes
+  // no welcome-back record (issue 152). It reports a settlement already applied and is never saved; subscribe before start().
+  onAwayNotice(listener: (summary: OfflineSummary) => void): Unsubscribe
   // The largest wall reading accepted so far, epoch ms; what a save stores. Never decreases (architecture 8.3).
   getHighWater(): number | null
   start(): void
@@ -163,6 +166,7 @@ export const createRuntime = ({
     isRunning: () => running,
     onEvents: step.onEvents,
     onWelcomeBack: step.onWelcomeBack,
+    onAwayNotice: step.onAwayNotice,
     getHighWater: wake.getHighWater,
     start: () => {
       if (running) return
