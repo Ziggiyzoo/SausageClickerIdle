@@ -2730,3 +2730,17 @@ decision or a playtest, not code. The code fixes are their own `agent/fix/` PRs 
   evidence: No document or code covers it. It adds a mechanic, save fields and balance (D34), and the reporter makes it depend on #149 and #151.
   owner: owner decision
   note: recommended: consider it in Phase 3 planning (`bmad-brainstorming` or `gds-gdd`, then `bmad-correct-course`) after the friends' playtest; not in Phase 2, whose epics were validated on 2026-12-31.
+
+## Deferred from: code review of spec-11-1-tier-up-into-regions-2-and-3.md (2027-01-01)
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-11-1-tier-up-into-regions-2-and-3.md`
+  summary: D1. Announce the new tier and unlocks during tier-up.
+  evidence: Finding 16. `announceArrival` in `src/app/play-controller.ts:93–99` announces the location and rival. Tier labels are configured in `src/data/regions.ts:16,28,40`. The source spec and `epics.md:2986–2993` assign the tier-up dialog to Story 11.4.
+  owner: story 11.4
+  note: Cover the new tier, items and Batterside branch in the dialog and live-region announcement, including the bulk-buy message on the first tier-up.
+
+- source_spec: `_bmad-output/implementation-artifacts/spec-11-1-tier-up-into-regions-2-and-3.md`
+  summary: D2. Suspected intermittent desktop Sausage Catch announcement timing miss.
+  evidence: FINISH local integration measured 924 ms against a 950 ms minimum in `tests/e2e/accessibility.spec.ts:499,517`. The focused run passed in both projects. CI integration passed on `d1a8d23` in run 53190370427, job 164714179636. The cue scheduler and the timing assertion are unchanged from the base.
+  owner: unassigned
+  note: TEA test review can compare cue emission timestamps with DOM mutation timestamps if the miss reproduces. Keep the timing assertion in force.
