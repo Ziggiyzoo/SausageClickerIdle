@@ -3,7 +3,7 @@ title: 'Story 11.1 Tier-up into regions 2 and 3'
 type: 'feature'
 created: '2027-01-01'
 baseline_commit: '3a8f734952f23c5a7144e445f3b27675fd72dafc'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:
@@ -68,9 +68,15 @@ Write or update each named test first and witness the expected failure before im
 
 ## Implementation Notes
 
+- The acceptance audit traced AC1–AC8 to the named tests, including live wins in the browser at 1.4, 2.4 and 3.4, migration and departure from all four released save versions, and the Phase 1 stop rule on the shipped config.
+- The Phase 1 golden report changes only its config hash (`8227a6e59144ae7e` to `fc47904978bbea3b`) across all 20 profile and seed combinations. All applicable measured targets pass at their nominal bounds.
+- AR26 watch: `src/core/state/apply.ts` grew from 501 to 504 lines to construct the cumulative equipment lists. `src/app/main.ts` has 522 lines on both the base and this branch.
+
 ## Spec Change Log
 
 ## Review Triage Log
+
+Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
 
 ## Design Notes
 
