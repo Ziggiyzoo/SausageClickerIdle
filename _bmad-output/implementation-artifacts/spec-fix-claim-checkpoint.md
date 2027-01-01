@@ -5,7 +5,7 @@ created: '2026-12-31'
 status: 'in-progress'
 route: 'dispatch'
 review_loop_iteration: 0
-baseline_commit: '39e9abdb837d3aa21864dd4f30bf204ad2bad159'
+baseline_commit: '9878348e7071d9dbde0d99e4dc3928c2b08153bd'
 context:
   - '{project-root}/_bmad-output/planning-artifacts/game-architecture.md'
   - '{project-root}/docs/standards/failure-paths.md'
@@ -81,6 +81,8 @@ Decisions (owner default: recommended option, memory of 2026-12-26):
 
 - 2026-12-31, FINISH, owner to confirm (AC3). The frozen text says a claim writes only `current`, and the original AC3 test passed with rotation ineligible and the older backup slots empty. The store's existing ordinary write protocol can rotate the previous `current` into backup 1 when it is due, including when backup 1 is absent. A claim uses that protocol with no forced rotation, as specified in architecture 9.2. The original expectation holds when rotation is not due. Both conditions are now exercised. The frozen text is retained pending owner confirmation.
 
+- 2027-01-01, CLOSE, owner to confirm (Decisions, AC2 and AC3). The frozen ordinary-save Decisions bullet says that a claim writes only `current` and leaves backup 1 alone. A claim follows the existing ordinary rotation, which can promote the previous `current` when rotation is due or backup 1 is absent. The documentation rewording of that Decisions bullet and of AC2 and AC3, and the Change Log record of the deviation, came after the code that deviates from the frozen text, contrary to the frozen-spec rule in AGENTS.md. The historical Decisions wording remains visible above. Recommended decision is to accept ordinary rotation, including when backup 1 is absent.
+
 ## Review Triage Log
 
 Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
@@ -94,6 +96,6 @@ Build review: not run. Owner instruction (2026-12-31): no review during the stor
 
 ## Verification
 
-- `scripts/toolchain-check.sh` and `make lint unit` passed. All 4,497 unit tests ran, including 75 in `autosave.test.ts`.
+- `scripts/toolchain-check.sh` and `make lint unit` passed. The unit suite included 75 tests in `autosave.test.ts` at FINISH.
 - Standalone `npm run test:e2e` reported 588 passes, 15 skips and one failure in the existing portrait-phone keyboard close test at `tests/e2e/welcome-back.spec.ts:224`. The same project passed the case in the required integration run. The intermittent failure is recorded in `deferred-work.md` for TEA test review.
 - `make integration` passed the build, smoke test, browser suite (589 passed and 15 skipped), and balance harness. Both viewports ran all seven two-tab cases. The golden report was unchanged.
