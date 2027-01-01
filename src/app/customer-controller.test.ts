@@ -1,7 +1,7 @@
 // Story 9.1, AC 5 and WCAG 4.1.3: the controller turns the runtime's state into what the customer component shows and
 // announces, and sends the dismissal as a core action.
 import { describe, expect, it, vi } from 'vitest'
-import { fromNumber, mul, sub, toNumber } from '../core/big/index.ts'
+import { fromNumber, sub, toNumber, ZERO } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
 import type { Action, GameState } from '../core/index.ts'
@@ -16,11 +16,12 @@ import { createCustomerController } from './customer-controller.ts'
 import type { MiniGameController } from './minigame-controller.ts'
 import type { OpenOptions } from './minigame-controller.ts'
 
-type Extra = { time?: number; minigameReadyAt?: number; offlineSession?: GameState['offlineSession'] }
+type Extra = { time?: number; minigameReadyAt?: number; offlineSession?: GameState['offlineSession']; cashEarned?: Big }
 const state = (customer: GameState['customer'], customersServed = 0, extra: Extra = {}): Snapshot => ({
   state: {
     customer,
     customersServed,
+    cashEarned: ZERO,
     time: 100,
     minigameReadyAt: 0,
     offlineSession: null,
@@ -66,6 +67,7 @@ const setup = (
   const checkpointListeners = new Set<(point: Checkpoint) => void>()
   const store = {
     getSnapshot: () => snapshot,
+    getSaveInput: () => ({ state: snapshot.state, highWater: null }),
     subscribe: (l: () => void) => {
       listeners.add(l)
       return () => void listeners.delete(l)
@@ -80,7 +82,10 @@ const setup = (
   const { miniGame, options } = setupHost()
   const controller = createCustomerController({
     store,
-    dispatch,
+    dispatch: (action) => {
+      for (const l of [...checkpointListeners]) l({ reason: 'beforeAction', action })
+      dispatch(action)
+    },
     redraw,
     focusRegion,
     holdsFocus,
@@ -92,8 +97,7 @@ const setup = (
       bigCriticSeconds: 60,
       bigBulkBestSeconds: 720,
     },
-    // Story 10.2: the Cash a Bulk order pays, as the shell prints it (a stand-in price of 2 per second of income).
-    cashFor: (seconds) => `£${seconds * 2}`,
+    formatCash: (amount) => `£${toNumber(amount)}`,
     miniGame: miniGame as unknown as Pick<MiniGameController, 'isOpen' | 'open' | 'close' | 'onOpenChange'>,
     game: ENTRY,
     reward: (type, _gameId, score) => ({
@@ -106,11 +110,19 @@ const setup = (
   // `serves`: the move is a serve, which raises the counter the controller checks before announcing a reward.
   const move = (customer: GameState['customer'], serves = false, extra: Extra = {}) => {
     if (serves) served++
-    snapshot = state(customer, served, extra)
+    snapshot = state(customer, served, { cashEarned: snapshot.state.cashEarned, ...extra })
     for (const l of [...listeners]) l()
   }
   return {
-    controller, dispatch, redraw, move, miniGame, options, listeners, checkpointListeners, redrawn: () => redraw.mock.calls.length,
+    controller,
+    dispatch,
+    redraw,
+    move,
+    miniGame,
+    options,
+    listeners,
+    checkpointListeners,
+    redrawn: () => redraw.mock.calls.length,
   }
 }
 const critic = { type: 'food-critic', arrivedAt: 10, leavesAt: 25 } as const
@@ -222,7 +234,7 @@ describe('the customer controller (Story 9.1, AC 5)', () => {
 
   it('announces the Bulk order reward, and the plain leaving for a customer who expires afterwards', () => {
     const { controller, dispatch, move } = setup(bulk)
-    dispatch.mockImplementation(() => move(null, true))
+    dispatch.mockImplementation(() => move(null, true, { cashEarned: fromNumber(120) }))
     controller.props().onTake()
     expect(controller.props().announcement).toBe('Bulk order served: £120 Cash added, worth 60 seconds of your income.')
     move({ ...bulk, arrivedAt: 600, leavesAt: 615 })
@@ -261,10 +273,7 @@ const freeSeconds = balance.CUSTOMER_BULK_FREE_SECONDS
 const claimSeconds = balance.CUSTOMER_BULK_BIG_SECONDS * balance.MINIGAME_REWARD_CAP
 const sayCash = (amount: Big) => `£${formatSpoken(amount, { numberFormat: 'named' })}`
 
-const bulkReceipt = (
-  route: 'free' | 'claim',
-  { customersServed = 0, cashEarned = 0, elapsedMs = 0 } = {},
-) => {
+const bulkReceipt = (route: 'free' | 'claim', { customersServed = 0, cashEarned = 0, elapsedMs = 0 } = {}) => {
   const platform = createMemoryPlatform()
   const reportError = vi.fn()
   const seeded = core.checkWin({
@@ -295,7 +304,7 @@ const bulkReceipt = (
       bigCriticSeconds: bestCritic.seconds,
       bigBulkBestSeconds: claimSeconds,
     },
-    cashFor: (seconds) => sayCash(mul(runtime.getSnapshot().derived.incomePerSecond, fromNumber(seconds))),
+    formatCash: sayCash,
     miniGame,
     game: ENTRY,
     reward: core.customerReward,
@@ -345,7 +354,9 @@ describe('Bulk order Cash receipts (fix #148)', () => {
     expect(after.state.achievements).toEqual([...before.achievements, 'regular-custom'])
     expect(toNumber(after.derived.incomePerSecond)).toBeGreaterThan(income)
     expect(toNumber(delta)).toBeCloseTo(income * freeSeconds, 8)
-    expect(receipt).toBe(`Bulk order served: ${sayCash(delta)} Cash added, worth ${freeSeconds} seconds of your income.`)
+    expect(receipt).toBe(
+      `Bulk order served: ${sayCash(delta)} Cash added, worth ${freeSeconds} seconds of your income.`,
+    )
   })
 
   it('reports the grant when a claim crosses £1m lifetime Cash', () => {
@@ -370,7 +381,8 @@ describe('Bulk order Cash receipts (fix #148)', () => {
   it.each(['free', 'claim'] as const)('reports only the grant without a milestone (%s)', (route) => {
     const { prior, before, income, after, delta, receipt } = bulkReceipt(route, { elapsedMs: 1_000 })
     const seconds = route === 'free' ? freeSeconds : claimSeconds
-    const prefix = route === 'free' ? 'Bulk order served' : `Bulk order served with Sausage Catch (perfect, score ${score})`
+    const prefix =
+      route === 'free' ? 'Bulk order served' : `Bulk order served with Sausage Catch (perfect, score ${score})`
 
     expect(before.time).toBe(prior.state.time + 1)
     expect(toNumber(sub(before.cashEarned, prior.state.cashEarned))).toBeCloseTo(income, 8)
@@ -471,7 +483,7 @@ describe('the bigger reward through Sausage Catch (Story 9.5)', () => {
     const { controller, dispatch, move, options } = setup(bulk)
     dispatch.mockImplementationOnce(() => move(bulk2))
     controller.props().onPlay()
-    dispatch.mockImplementationOnce(() => move(null, true))
+    dispatch.mockImplementationOnce(() => move(null, true, { cashEarned: fromNumber(1152) }))
     claimWith(options, 4)
     expect(controller.props().announcement).toBe(
       'Bulk order served with Sausage Catch (bad, score 4): £1152 Cash added, worth 576 seconds of your income.',

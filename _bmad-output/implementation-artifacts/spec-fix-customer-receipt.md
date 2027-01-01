@@ -37,9 +37,9 @@ context:
 
 ## Tasks & Acceptance
 
-1. [ ] `src/app/customer-controller.test.ts` — add the real-core, memory-runtime test `reports the grant when the 25th free serve lifts income` first. Observe the receipt mismatch on the old code. Add `reports the grant when a claim crosses £1m lifetime Cash` and `reports only the grant without a milestone`, parameterised over free and claim for the control. Advance the memory clock without a frame in the control and prove that passive Cash precedes the action. Use the real checkpoint as the test oracle and seed any prior unlocks before the action. **AC1–AC3**.
+1. [x] `src/app/customer-controller.test.ts` — add the real-core, memory-runtime test `reports the grant when the 25th free serve lifts income` first. Observe the receipt mismatch on the old code. Add `reports the grant when a claim crosses £1m lifetime Cash` and `reports only the grant without a milestone`, parameterised over free and claim for the control. Advance the memory clock without a frame in the control and prove that passive Cash precedes the action. Use the real checkpoint as the test oracle and seed any prior unlocks before the action. **AC1–AC3**.
 2. [ ] `tests/e2e/play.spec.ts` — replace the post-serve oracle in `expectBulkFigure` with an independent pre-action grant expectation. Keep the existing no-milestone and customer-family fixtures and assert the full visible status text in both. Isolate the click from a rate boundary, retain the family test's income-rise check, and see the corrected family assertion fail before the fix. **AC4**.
-3. [ ] `src/app/customer-controller.ts`, `src/app/main.ts` and the controller test fixture — update the shared dependency contract together. Match the pending reward action at `beforeAction`, capture its live `cashEarned` and served count, and pass the resulting `Big` delta from the published success state to the receipt formatter. Clean up the transient record in `finally` and dispose the checkpoint subscription with the store subscription. Replace `cashFor(seconds)` with direct amount formatting in the shell. Adapt the existing test doubles and extend the disposal check to the new subscription. Run the tests in tasks 1–2 and the existing customer cases. **AC1–AC5**.
+3. [x] `src/app/customer-controller.ts`, `src/app/main.ts` and the controller test fixture — update the shared dependency contract together. Match the pending reward action at `beforeAction`, capture its live `cashEarned` and served count, and pass the resulting `Big` delta from the published success state to the receipt formatter. Clean up the transient record in `finally` and dispose the checkpoint subscription with the store subscription. Replace `cashFor(seconds)` with direct amount formatting in the shell. Adapt the existing test doubles and extend the disposal check to the new subscription. Run the tests in tasks 1–2 and the existing customer cases. **AC1–AC5**.
 4. [ ] `_bmad-output/planning-artifacts/game-architecture.md` — update Story 10.2 under §7.3 to describe the Cash delta for both routes. Verify the prose against the implementation and AC1–AC4.
 5. [ ] `_bmad-output/implementation-artifacts/deferred-work.md` — add a `resolved:` line naming this fix's PR to "A Bulk order's announced Cash is the income per second after the serve…". Verify the entry against AC1–AC2 and the PR number. **AC1–AC2**.
 
@@ -52,6 +52,8 @@ context:
 - **AC5.** Given an expired or refused reward, when dispatch finishes, then the existing expiry or refusal message is shown. Given a replaced controller, when the runtime next notifies, then the old controller has stopped listening. Use the existing expiry, rejected-claim and Food critic focus tests and extend `removes its store subscription, so a replaced controller no longer redraws` for disposal.
 
 ## Implementation Notes
+
+- In Packet 1, temporarily reading `getSnapshot().state` at the checkpoint caused both AC3 receipts to include £3.03 of passive Cash and fail. Restoring `getSaveInput().state` made both pass.
 
 ## Spec Change Log
 
