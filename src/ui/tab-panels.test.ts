@@ -6,7 +6,7 @@ import type { ComponentChildren } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { div, fromNumber, max, toNumber } from '../core/big/index.ts'
 import { createCore, dividendKey } from '../core/index.ts'
-import type { Conquered, GameState } from '../core/index.ts'
+import type { Conquered, GameConfig, GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { createSnapshotStore } from '../runtime/index.ts'
 import { byRole, byTag, fire, installFakeDom, withAttr } from './fake-dom.testing.ts'
@@ -59,7 +59,12 @@ const offers = (over: Partial<OfflineOffersProps['beforeYouGo']> = {}, playing =
   beforeYouGo: { ...OFFER, canPlay: true, onPlay: () => {}, ...over },
 })
 
-const mount = (patch: Partial<GameState> = {}, play: Partial<PlayProps> = {}, offlineOffers?: OfflineOffersProps) => {
+const mount = (
+  patch: Partial<GameState> = {},
+  play: Partial<PlayProps> = {},
+  offlineOffers?: OfflineOffersProps,
+  viewConfig: GameConfig = config,
+) => {
   dom = installFakeDom()
   const state = { ...core.initialState(1), ...patch }
   const { store, publish } = createSnapshotStore(
@@ -69,7 +74,7 @@ const mount = (patch: Partial<GameState> = {}, play: Partial<PlayProps> = {}, of
   const view: GameView = {
     store,
     core,
-    config,
+    config: viewConfig,
     format: (value) => format(value, { numberFormat: 'named' }),
     keyboardShortcuts: () => true,
   }
@@ -143,6 +148,12 @@ describe('every tab (AC 6)', () => {
 })
 
 describe('the Map tab (AC 1)', () => {
+  const [current, next, ...later] = region.locations.map((location) => location.name)
+  const readyRows = [
+    `${current}: Current, won: ready to move on`,
+    `${next}: Next: ready to move on`,
+    ...later.map((name) => `${name}: Locked`),
+  ]
   const states = (root: FakeNode) => {
     const list = withAttr(root, 'aria-label', 'Locations')[0]!
     return items(list).map((li) => li.textContent.trim())
@@ -159,6 +170,47 @@ describe('the Map tab (AC 1)', () => {
     const { root } = mount({ ...third, win: { heldSince: 0, peakShare: 0.9 } })
     await open(root, 'Map')
     expect(states(root)[2]).toBe(`${region.locations[2]!.name}: Current, won: ready to move on`)
+  })
+
+  it('offers only the next stall on Map when Location status offers Move on', async () => {
+    const { root, move } = mount()
+    const status = section(root, 'Location status')
+    expect(byTag(status, 'button')).toHaveLength(0)
+    await open(root, 'Map')
+    expect(states(root)).toEqual([`${current}: Current`, ...[next, ...later].map((name) => `${name}: Locked`)])
+
+    await move({ win: { heldSince: 0, peakShare: 0.9 } })
+    expect(byTag(section(root, 'Location status'), 'button').map((node) => node.textContent)).toEqual([
+      `Move on to ${next}`,
+    ])
+    expect(states(root)).toEqual(readyRows)
+  })
+
+  it('shows the same destination from a fresh won store', async () => {
+    const { root } = mount({ win: { heldSince: 0, peakShare: 0.9 } })
+    const status = section(root, 'Location status')
+    expect(byRole(status, 'status').map((node) => node.textContent)).toEqual([''])
+    expect(byTag(status, 'p').map((node) => node.textContent)).toEqual([
+      `You have won ${current}. Press Move on when you are ready.`,
+    ])
+    expect(byTag(status, 'button').map((node) => node.textContent)).toEqual([`Move on to ${next}`])
+    await open(root, 'Map')
+    expect(states(root)).toEqual(readyRows)
+  })
+
+  it('reads the next row by position, not by the identity of a location object', () => {
+    // Every read of the region's locations returns fresh copies, as a config that is rebuilt on each access would.
+    const cloning: GameConfig = {
+      ...config,
+      regions: config.regions.map((r) => ({
+        ...r,
+        get locations() {
+          return region.locations.map((l) => ({ ...l }))
+        },
+      })),
+    }
+    const { root } = mount({ win: { heldSince: 0, peakShare: 0.9 } }, {}, undefined, cloning)
+    return open(root, 'Map').then(() => expect(states(root)).toEqual(readyRows))
   })
 
   it('does not say a won last location is ready to move on, because the core never leaves it', async () => {
@@ -241,8 +293,11 @@ describe('the Upgrades tab: dividends (AC 2)', () => {
 
   // Issue #143: the figure both upgrades are priced on, first in the section, also when there is nothing to upgrade yet.
   it('shows the best income at the top of the Dividends section', async () => {
-    const { root, derived, move } = mount({ ...third, highestIncome: fromNumber(1e12) })
+    const { root, derived, move, redraw } = mount({ ...third, highestIncome: fromNumber(1e12) })
     const panel = await open(root, 'Upgrades')
+    // The tab opens outside `act`, so Preact runs the new panel's subscriptions from its own ~100 ms timer. Drawing again
+    // runs them now; without it this test only passed after another test had left that timer pending.
+    redraw({})
     const text = () => section(panel, 'Dividends').children.map((c) => c.textContent)
     expect(text()[0]).toBe('Dividends')
     expect(toNumber(derived().bestIncome)).toBe(1e12)
@@ -429,27 +484,38 @@ describe.each([
 })
 
 describe('the Upgrades tab: Night Shift (AC 2)', () => {
-  it('shows the level, the cost in Cash and in hours of income, and the effect of a level', async () => {
-    const { root, derived, state } = mount({
-      ...third,
-      highestIncome: fromNumber(1e12),
-      dimensionScope: { nightShift: 1 },
-    })
-    const panel = await open(root, 'Upgrades')
-    const night = section(panel, 'Night Shift')
-    const line = derived().nightShift
-    expect(line.level).toBe(1)
-    expect(night.textContent).toContain(`level 1 of ${line.maxLevel}`)
-    expect(night.textContent).toContain(`£${format(line.cost, { numberFormat: 'named' })}`)
-    // GDD D19 prices Night Shift in hours of income, so the screen says hours, not seconds.
-    // Issue #143: the price is hours of the best income, the higher of the income now and the saved best.
-    const hours = balance.NIGHT_SHIFT_BASE_HOURS * balance.NIGHT_SHIFT_GROWTH ** line.level
-    const best = max(derived().incomeBeforeEvents, state().highestIncome)
-    expect(Math.round(toNumber(div(line.cost, best)))).toBe(hours * 3600)
-    expect(night.textContent).toContain(`${shownNumber(hours)} hours of your best income`)
-    expect(night.textContent).not.toContain('seconds of')
-    expect(night.textContent).toContain(`${shownNumber(balance.NIGHT_SHIFT_RATE_STEP * 100)}%`)
-    expect(night.textContent).toContain(`${balance.NIGHT_SHIFT_CAP_STEP_HOURS} hour`)
+  // Issue #143: the price is hours of the best income, the higher of the income now and the saved best.
+  it.each([
+    ['the saved best is the higher', fromNumber(1e12)],
+    ['the income now is the higher', fromNumber(1)],
+  ])(
+    'shows the level, the cost in Cash and in hours of your best income, and the effect of a level: %s',
+    async (_, saved) => {
+      const { root, derived, state } = mount({ ...third, highestIncome: saved, dimensionScope: { nightShift: 1 } })
+      const panel = await open(root, 'Upgrades')
+      const night = section(panel, 'Night Shift')
+      const line = derived().nightShift
+      expect(line.level).toBe(1)
+      expect(night.textContent).toContain(`level 1 of ${line.maxLevel}`)
+      expect(night.textContent).toContain(`£${format(line.cost, { numberFormat: 'named' })}`)
+      // GDD D19 prices Night Shift in hours of income, so the screen says hours, not seconds.
+      const hours = balance.NIGHT_SHIFT_BASE_HOURS * balance.NIGHT_SHIFT_GROWTH ** line.level
+      const best = max(derived().incomeBeforeEvents, state().highestIncome)
+      expect(toNumber(best)).toBe(Math.max(toNumber(saved), toNumber(derived().incomeBeforeEvents)))
+      expect(Math.round(toNumber(div(line.cost, best)))).toBe(hours * 3600)
+      expect(night.textContent).toContain(`${shownNumber(hours)} hours of your best income`)
+      expect(night.textContent).not.toContain('seconds of')
+      expect(night.textContent).toContain(`${shownNumber(balance.NIGHT_SHIFT_RATE_STEP * 100)}%`)
+      expect(night.textContent).toContain(`${balance.NIGHT_SHIFT_CAP_STEP_HOURS} hour`)
+    },
+  )
+
+  it('shows a price, not "No price yet", when nothing is earned now but a best income is saved', async () => {
+    const { root, derived } = mount({ ...third, owned: {}, grillMaster: 0, highestIncome: fromNumber(1e6) })
+    const night = section(await open(root, 'Upgrades'), 'Night Shift')
+    expect(toNumber(derived().incomeBeforeEvents)).toBe(0)
+    expect(night.textContent).toContain(`Costs £${format(derived().nightShift.cost, { numberFormat: 'named' })}`)
+    expect(night.textContent).not.toContain('No price yet')
   })
 
   it('buys through the handler, and is never disabled', async () => {

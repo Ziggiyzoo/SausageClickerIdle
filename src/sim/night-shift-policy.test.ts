@@ -1,6 +1,6 @@
 // Story 6.5: the harness buys Night Shift levels by payback, as `baseline` does.
 import { describe, expect, it, vi } from 'vitest'
-import { div, fromNumber, mul, toNumber } from '../core/big/index.ts'
+import { div, fromNumber, gt, mul, toNumber } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import type { GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
@@ -104,11 +104,13 @@ describe('the payback policy with a Night Shift pattern (AC 4)', () => {
     const state = lateGame()
     const now = core.derive(state, core.context()).incomeBeforeEvents
     const moved = { ...state, highestIncome: mul(now, fromNumber(100)), revision: state.revision + 1 }
-    const { cost } = nightShiftPayback(core, PROFILES.baseline!, moved)!
+    const { cost, payback } = nightShiftPayback(core, PROFILES.baseline!, moved)!
     const line = core.derive(moved, core.context()).nightShift
     expect(toNumber(cost)).toBe(toNumber(line.cost))
     const hours = config.balance.NIGHT_SHIFT_BASE_HOURS * 3600
     expect(toNumber(div(cost, mul(moved.highestIncome, fromNumber(hours))))).toBeCloseTo(1, 9)
+    // The gain follows the income now and the price the best, so a move makes a level repay later, not sooner.
+    expect(gt(payback, nightShiftPayback(core, PROFILES.baseline!, state)!.payback)).toBe(true)
   })
 
   it('never prices a level at 0: with no income there is nothing to buy', () => {
@@ -155,8 +157,9 @@ describe('the shipped baseline run passes with Night Shift in its policy (AC 4)'
   })
 
   it('does not buy one in region 1 at the GDD price: a level costs hours of income and pays back in days', () => {
-    // At 2 hours of income a level repays in 98,526 s of the baseline pattern and a region 1 item in under
-    // 40,000 s (the first figure is pinned below). This test pins only the outcome, so a retune that changes it shows.
+    // At 2 hours of the best income a level repays in at least 98,526 s of the baseline pattern (more once the income now is
+    // below the best) and a region 1 item in under 40,000 s (the first figure is pinned below). This test pins only the
+    // outcome, so a retune that changes it shows.
     expect(result.stats.purchases['night-shift'] ?? 0).toBe(0)
   })
 

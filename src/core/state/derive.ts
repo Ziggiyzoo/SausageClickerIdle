@@ -127,8 +127,8 @@ export const createDerive = (config: GameConfig, hooks: DeriveHooks = {}) => {
     const totalBeforeEvents = add(locationIncome, dividendIncome)
     // Issue #133: Move on resets the location's items, so the current income starts again near zero. Priced on it alone,
     // every dividend upgrade was nearly free straight after a move; the best income so far does not reset.
-    // Night Shift reads the same figure (issue #143, owner decision OD7, reopening T14): it was the one price that still fell
-    // to almost nothing after a move, and buying items raised it.
+    // Night Shift reads the same figure (D59, reopening T14). The Upgrades tab and the harness bot read this one `bestIncome`;
+    // a second `max` elsewhere would let the price shown and the price charged diverge.
     const bestIncome = max(totalBeforeEvents, state.highestIncome)
     const lines = dividends.price(paying.lines, bestIncome)
     const earning = shares(state)

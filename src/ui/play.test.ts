@@ -11,7 +11,7 @@ import type { CustomerProps } from './Customer.tsx'
 import { byRole, byTag, fire, installFakeDom, withAttr } from './fake-dom.testing.ts'
 import type { FakeNode } from './fake-dom.testing.ts'
 import { format } from './format/index.ts'
-import { NO_PLAY } from './play.ts'
+import { NO_PLAY, moveOnDestination, wonNote } from './play.ts'
 import type { PlayProps } from './play.ts'
 import { Shell } from './Shell.tsx'
 import { GameContext } from './useGame.ts'
@@ -490,3 +490,42 @@ describe('live regions (AC 4, 6; WCAG 4.1.3)', () => {
 function toIncome(state: GameState): string {
   return format(core.derive(state, core.context()).incomePerSecond, { numberFormat: 'named' })
 }
+
+// OD5: the Map row, the Move on button and the win note share one rule, and it is the core's: a won cart moves on whenever a next
+// location exists (createMoveOn refuses only `notWon` and `noNext`), whatever that location is called.
+describe('the Move on destination (issue #150, finding 7)', () => {
+  const places = config.regions[0]!.locations
+  const won = { region: 0, win: { heldSince: 0, peakShare: 0.9 }, endOfSlice: false }
+  const shipped = { regions: config.regions }
+  const unnamed = {
+    regions: [{ ...config.regions[0]!, locations: places.map((p, i) => (i === 1 ? { ...p, name: '' } : p)) }],
+  }
+
+  it('is the next location once the cart is won', () => {
+    expect(moveOnDestination(shipped, { ...won, location: 0 })).toBe(places[1])
+    expect(wonNote(shipped, { ...won, location: 0 })).toBe(
+      `You have won ${places[0]!.name}. Press Move on when you are ready.`,
+    )
+  })
+
+  it('is nothing before the win', () => {
+    expect(moveOnDestination(shipped, { ...won, location: 0, win: null })).toBeUndefined()
+  })
+
+  it('is nothing at the region last stall, won or not', () => {
+    const last = places.length - 1
+    expect(moveOnDestination(shipped, { ...won, location: last })).toBeUndefined()
+    expect(wonNote(shipped, { ...won, location: last })).toContain('the last location of')
+  })
+
+  it('is nothing once the slice has ended', () => {
+    expect(moveOnDestination(shipped, { ...won, location: 0, endOfSlice: true })).toBeUndefined()
+  })
+
+  it('still offers a next location whose name is empty, as the core would let the player move', () => {
+    expect(moveOnDestination(unnamed, { ...won, location: 0 })).toBe(unnamed.regions[0]!.locations[1])
+    expect(wonNote(unnamed, { ...won, location: 0 })).toBe(
+      `You have won ${places[0]!.name}. Press Move on when you are ready.`,
+    )
+  })
+})

@@ -260,6 +260,64 @@ test.describe('a won location (AC 3)', () => {
     await expect(moveOn).toHaveCount(0)
   })
 
+  // Issue #150 (third-party report): a won cart offered Move on while the Map called the next stall Locked, and the move carried
+  // the last sale and purchase into the new cart. The Map reads the same destination as the button, also after a reload.
+  test("shows the next stall as ready and clears the departing cart's feedback", async ({ page }) => {
+    const places = config.regions[0]!.locations
+    const rows = (...states: string[]) => places.map((place, i) => `${place.name}: ${states[i] ?? 'Locked'}`)
+    const mapRows = page.getByRole('list', { name: 'Locations' }).getByRole('listitem')
+    const moveOn = page.getByRole('button', { name: /^Move on/ })
+    const next = places[1]!
+    const status = page.getByRole('region', { name: 'Location status' })
+    const messages = page.locator('[data-region="play-messages"]')
+    await open(page)
+    await page.getByRole('tab', { name: 'Map', exact: true }).click()
+    await expect(mapRows).toHaveText(rows('Current'))
+    await expect(moveOn).toHaveCount(0)
+
+    await winLocation(page)
+    await expect(moveOn).toHaveText(`Move on to ${next.name}`)
+    await expect(mapRows).toHaveText(rows('Current, won: ready to move on', 'Next: ready to move on'))
+
+    // The page hides for the existing checkpoint save, then the same won game loads again with nothing said live.
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')))
+    const savedWin = async () => {
+      const text = await page.evaluate(() => localStorage.getItem('sc:save:current') ?? '')
+      return text === ''
+        ? undefined
+        : (JSON.parse(text) as { payload: { win: { peakShare: number } | null } }).payload.win
+    }
+    await expect.poll(async () => typeof (await savedWin())?.peakShare, POLL).toBe('number')
+    await page.reload()
+    await expect(page.getByRole('button', { name: 'Click Grill Master' })).toBeVisible(POLL)
+    await page.getByRole('tab', { name: 'Map', exact: true }).click()
+    await expect(moveOn).toHaveText(`Move on to ${next.name}`)
+    await expect(mapRows).toHaveText(rows('Current, won: ready to move on', 'Next: ready to move on'))
+    await expect(live(status)).toHaveText('')
+
+    // A counted sale's +£ feedback, then an equipment purchase and its announcement: both belong to the cart being left. An
+    // announced sale, an ignored click and an Upgrades refusal are cleared too, but only the unit tests in
+    // src/app/play-controller.test.ts check those (a counted sale has no live text of its own).
+    await page.getByRole('button', { name: 'Click Grill Master' }).click()
+    await expect(page.locator('[data-click-feedback]')).toHaveText(/^\+£/)
+    await page.getByLabel('Amount').fill('1e9')
+    await page.getByRole('button', { name: 'Grant', exact: true }).click()
+    await expect(page.locator('[data-sc-debug-panel]').getByRole('status')).toHaveText('Granted 1e9 Cash.')
+    await page.getByRole('button', { name: /^Buy Grill Master/ }).click()
+    await expect(messages).toHaveText('Bought Grill Master. Now level 1.')
+    await expect(page.locator('[data-click-feedback]')).toHaveCount(1)
+
+    await moveOn.focus()
+    await page.keyboard.press('Enter')
+    expect((await probe(page)).location).toBe(1)
+    await expect(status).toBeFocused()
+    await expect(live(status)).toContainText(`You have moved on to ${next.name}. You now face ${next.rivalName}.`)
+    await expect(messages).toHaveText('')
+    await expect(page.locator('[data-click-feedback]')).toHaveCount(0)
+    await expect(moveOn).toHaveCount(0)
+    await expect(mapRows).toHaveText(rows('Won', 'Current'))
+  })
+
   // The win check runs the achievement pass, so by the time the win shows, the best income is the won location's.
   test('after Move on, prices the dividend upgrade of the location left on the best income (issue #133)', async ({
     page,
