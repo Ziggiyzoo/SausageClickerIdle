@@ -1,4 +1,4 @@
-import { ZERO, add, fromNumber, gt, mul, sub } from '../big/index.ts'
+import { ZERO, add, div, eq, fromNumber, gt, mul, sub, toNumber } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
 import type { createRival } from '../rival/index.ts'
 import { NO_CONTEXT } from '../state/context.ts'
@@ -56,6 +56,7 @@ export const createSettle = (
           rate: d.offlineRate,
           shareBefore,
           shareAfter: shareBefore,
+          departureEvent: null,
           boostCashEarned: ZERO,
           boostSharesEarned: ZERO,
         }),
@@ -80,6 +81,21 @@ export const createSettle = (
       mul(figures.sharesPerSecond, fromNumber(figures.offlineRate * creditedFor(figures)))
     const sharesEarned = sharesFor(d)
     const boostSharesEarned = spent ? sub(sharesEarned, sharesFor(plain)) : ZERO
+
+    const quietCash = yours ? mul(d.incomeBeforeEvents, fromNumber(d.offlineRate * credited)) : ZERO
+    const cashPercent =
+      gt(quietCash, ZERO) && !eq(cashEarned, quietCash)
+        ? toNumber(div(mul(sub(cashEarned, quietCash), fromNumber(100)), quietCash))
+        : null
+    const departureEvent =
+      event === null
+        ? null
+        : {
+            id: event.id,
+            name: config.events.find(({ id }) => id === event.id)?.name ?? event.id,
+            shareAtDeparture: rival.share(state, ctx),
+            cashPercent,
+          }
 
     // The rival gets a tenth of the whole absence, however little of it was credited (A-3). Moving `arrivedAt` back
     // is the same as adding to its seconds, and keeps `time` where step left it.
@@ -118,6 +134,7 @@ export const createSettle = (
       rate: d.offlineRate,
       shareBefore,
       shareAfter: rival.share(settled, ctx),
+      departureEvent,
       boostCashEarned,
       boostSharesEarned,
     })

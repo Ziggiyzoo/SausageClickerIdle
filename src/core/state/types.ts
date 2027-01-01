@@ -100,6 +100,12 @@ export type OfflineSummary = {
   readonly rate: number
   readonly shareBefore: number
   readonly shareAfter: number
+  readonly departureEvent: {
+    readonly id: string
+    readonly name: string
+    readonly shareAtDeparture: number
+    readonly cashPercent: number | null
+  } | null
   // The Cash the before-you-go boost added to `cashEarned` (0 when none applied), so a screen and the harness can
   // show what it was worth.
   readonly boostCashEarned: Big
