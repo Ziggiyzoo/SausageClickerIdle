@@ -90,11 +90,24 @@ describe('Shares rate (Story 5.3, AC 1)', () => {
     const { state, result } = tiers.applyResult(held, { type: 'moveOn' })
     expect(result).toBe('ok')
     expect(state.region).toBe(2)
-    const { shares, sharesPerSecond } = tiers.derive(state, ctx)
-    expect(shares.map(({ region }) => region)).toEqual([0, 1])
-    expect(toNumber(shares[0]!.perSecond)).toBeCloseTo(SHARES_BASE * 1.5, 12)
-    expect(toNumber(shares[1]!.perSecond)).toBeCloseTo(SHARES_BASE * SHARES_TIER_GROWTH, 12)
-    expect(toNumber(sharesPerSecond)).toBeCloseTo(SHARES_BASE * (1.5 + SHARES_TIER_GROWTH), 12)
+    const finalWin = {
+      ...state,
+      time: state.time + 20,
+      win: { heldSince: state.time, peakShare: 1 },
+    }
+    const finalRecord = tiers.dominance.conquer(finalWin)
+    const { shares, sharesPerSecond } = tiers.derive(
+      { ...finalWin, conquered: [...state.conquered, finalRecord] },
+      ctx,
+    )
+    const cartRate = SHARES_BASE * 1.5
+    const standRate = SHARES_BASE * SHARES_TIER_GROWTH
+    const vanRate = SHARES_BASE * SHARES_TIER_GROWTH ** 2 * (1 + finalRecord.dominanceBonus)
+    expect(shares.map(({ region }) => region)).toEqual([0, 1, 2])
+    expect(toNumber(shares[0]!.perSecond)).toBeCloseTo(cartRate, 12)
+    expect(toNumber(shares[1]!.perSecond)).toBeCloseTo(standRate, 12)
+    expect(toNumber(shares[2]!.perSecond)).toBeCloseTo(vanRate, 12)
+    expect(toNumber(sharesPerSecond)).toBeCloseTo(cartRate + standRate + vanRate, 12)
   })
 
   it('refuses a bonus that is not a finite number from 0 up (ASVS 2.2.1)', () => {

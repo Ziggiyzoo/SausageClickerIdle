@@ -39,6 +39,8 @@ it('moves from Cart to Stand to Van with Cash income scaled only by the Fête ac
   const initial = { ...core.initialState(1), owned }
   const cartIncome = toNumber(core.derive(initial, ctx).incomePerSecond)
   expect(cartIncome).toBeGreaterThan(0)
+  const feteAwards = ['fete-worse-than-death']
+  const feteMultiplier = 1 + config.balance.ACHIEVEMENT_BONUS * feteAwards.length
 
   let state = initial
   for (const [region, tierLabel] of ['Stand', 'Van'].entries()) {
@@ -51,9 +53,25 @@ it('moves from Cart to Stand to Van with Cash income scaled only by the Fête ac
     expect(moved.result).toBe('ok')
     expect(moved.state).toMatchObject({ region: region + 1, location: 0 })
     expect(config.regions[moved.state.region]!.tierLabel).toBe(tierLabel)
+    expect(moved.state.achievements).toEqual(feteAwards)
+    expect(moved.state.familyCounts).toEqual(initial.familyCounts)
     // Isolate the same equipment setup from the dividends earned by departure.
     const restocked = { ...moved.state, owned, conquered: [] }
-    expect(toNumber(core.derive(restocked, ctx).incomePerSecond)).toBe(cartIncome * 1.01)
+    expect(toNumber(core.derive(restocked, ctx).incomePerSecond)).toBeCloseTo(cartIncome * feteMultiplier, 10)
     state = restocked
   }
+})
+
+it('produces the same Onion Fryer Cash income as a Stand and a Van', () => {
+  const core = createCore(config)
+  const ctx = { entitlements: new Set<string>() }
+  const state = { ...core.initialState(1), owned: { 'onion-fryer': 1 } }
+  const { baseOutput } = config.items.find(({ id }) => id === 'onion-fryer')!
+
+  const standIncome = toNumber(core.derive({ ...state, region: 1 }, ctx).incomePerSecond)
+  const vanIncome = toNumber(core.derive({ ...state, region: 2 }, ctx).incomePerSecond)
+
+  expect(standIncome).toBeCloseTo(baseOutput, 10)
+  expect(vanIncome).toBeCloseTo(baseOutput, 10)
+  expect(vanIncome).toBeCloseTo(standIncome, 10)
 })
