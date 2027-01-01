@@ -135,6 +135,7 @@ const setup = (
 }
 const CHANGED = 'Your offer changed while the game was open. Sausage Catch closed and nothing was paid.'
 const FRESH = 'Welcome back. You were away 8 hours and earned 9000 Cash. Play Sausage Catch to claim up to 7200 more.'
+const SPEND = 'Spend your Shares on Franchise upgrades in the Shares tab.'
 const actions = (dispatch: { mock: { calls: unknown[][] } }) => dispatch.mock.calls.map((c) => c[0])
 
 describe('the welcome-back offer (Story 9.6, AC 1)', () => {
@@ -444,6 +445,27 @@ describe('closing, and the game being taken away (Story 9.6)', () => {
     expect(miniGame.close).toHaveBeenCalled()
     // The new offer's figures are read out too (WCAG 4.1.3): the player never saw them.
     expect(controller.props().announcement).toBe(`${CHANGED} ${FRESH}`)
+  })
+
+  it('announces the event and updates spend guidance when a settle replaces the open offer', () => {
+    const { controller, next, miniGame, set } = setup({ welcomeBack: offer() }, named)
+    next.patch = { offlineSession: SESSION }
+    controller.props().welcomeBack!.onPlay()
+    const replacement = offer(9000, false, null, {
+      shareBefore: 0.5,
+      departureEvent: { id: 'rush', name: 'Fish Friday rush', shareAtDeparture: 0.475, cashPercent: null },
+    })
+    set({ offlineSession: null, welcomeBack: replacement, shares: fromNumber(0.02) })
+    expect(miniGame.close).toHaveBeenCalledOnce()
+    const offerText = controller.props().welcomeBack!.text
+    const eventLine =
+      'Rival event when you left: Fish Friday rush, which ended while you were away. Market share when you left: −2.5 points, not counted in the figures above.'
+    const announcement = `${CHANGED} ${offerText} ${eventLine}`
+    expect(controller.props().announcement).toBe(`${announcement} ${SPEND}`)
+    set({ shares: fromNumber(0.009) })
+    expect(controller.props().announcement).toBe(announcement)
+    set({ shares: fromNumber(0.02) })
+    expect(controller.props().announcement).toBe(`${announcement} ${SPEND}`)
   })
 
   it('does not read out an offer the player already had, when only a boost session is taken away', () => {
@@ -813,7 +835,6 @@ const sharesOnly = (extra: Partial<OfflineSummary> = {}): OfflineSummary =>
     sharesEarned: fromNumber(97.2),
     ...extra,
   })
-const SPEND = 'Spend your Shares on Franchise upgrades in the Shares tab.'
 
 describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
   const NOTICE_LINES = [
@@ -1090,6 +1111,33 @@ describe('optional welcome-back lines (OD10)', () => {
   })
 
   it.each([
+    {
+      surface: 'record',
+      id: 'rain',
+      name: 'Rain shower',
+      before: 0.5,
+      eventShare: 0.525,
+      cash: 12.345,
+      effects: 'Cash earned: +12.35%. Market share when you left: +2.5 points',
+    },
+    {
+      surface: 'record',
+      id: 'rush',
+      name: 'Fish Friday rush',
+      before: 0.392,
+      eventShare: 0.402,
+      cash: null,
+      effects: 'Market share when you left: +1 point',
+    },
+    {
+      surface: 'record',
+      id: 'rush',
+      name: 'Fish Friday rush',
+      before: 0.402,
+      eventShare: 0.392,
+      cash: null,
+      effects: 'Market share when you left: −1 point',
+    },
     {
       surface: 'record',
       id: 'rain',

@@ -204,7 +204,10 @@ describe('settleOffline rival and share (Story 6.1)', () => {
     expect(summary.shareAfter).toBeLessThanOrEqual(summary.shareBefore)
   })
 
-  it('a fall in share during a qualifying absence implies positive Cash', () => {
+  it.each([
+    { credit: 'plain', beforeYouGo: null },
+    { credit: 'boosted', beforeYouGo: { band: 'b', fraction: 0.5 } },
+  ])('a fall in share during a qualifying absence implies positive Cash ($credit credit)', ({ beforeYouGo }) => {
     const min = config.balance.WELCOME_BACK_MIN_SECONDS
     const events = [
       null,
@@ -217,12 +220,14 @@ describe('settleOffline rival and share (Story 6.1)', () => {
     for (const count of [0, 5, 50]) {
       for (const conquered of [[], [record(1), record(2)]]) {
         for (const rivalAge of [0, 400, 3600]) {
-          const quiet = playing({ owned: { 'bun-tray': count }, conquered, arrivedAt: 400 - rivalAge })
+          const quiet = playing({ owned: { 'bun-tray': count }, conquered, arrivedAt: 400 - rivalAge, beforeYouGo })
           for (const event of events) {
             const departure = event === null ? quiet : withEvent(quiet, event)
             for (const away of [min, CAP_SECONDS, CAP_SECONDS * 2]) {
-              const { summary } = core.settleOffline(departure, away)
+              const { state, summary } = core.settleOffline(departure, away)
               expect(summary.creditedSeconds).toBeGreaterThanOrEqual(min)
+              expect(state.beforeYouGo).toBeNull()
+              if (beforeYouGo !== null) expect(summary.rate).toBeGreaterThan(OFFLINE_RATE)
               const cash = toNumber(summary.cashEarned)
               if (summary.shareAfter < summary.shareBefore) {
                 sawShareLoss = true
@@ -418,6 +423,7 @@ describe('settleOffline summary (Story 6.1)', () => {
 
   it.each([
     { target: 'yours', id: 'rain-shower', multiplier: 0.75, effective: 30 * 0.75 + 70 },
+    { target: 'yours', id: 'rain-shower', multiplier: 1.25, effective: 30 * 1.25 + 70 },
     { target: 'rival', id: 'fish-friday-rush', multiplier: 1.25, effective: 100 },
   ] as const)('records the departure event and its counterfactual effects for $target', (event) => {
     const quiet = playing()
@@ -479,6 +485,20 @@ describe('settleOffline summary (Story 6.1)', () => {
     const withoutEvent = core.settleOffline(quiet, 100).summary
     expect(summary.cashEarned).toEqual(withoutEvent.cashEarned)
     expect(summary.departureEvent).toMatchObject({ id: 'rain-shower', cashPercent: null })
+  })
+
+  it('omits the Cash effect of a neutral event with a fractional end time', () => {
+    const quiet = playing({ time: 0 })
+    // For these seconds, splitting and rejoining the credit moves it by one floating-point step.
+    const event = yoursEvent({ startedAt: 0, endsAt: 12.232052155646635, multiplier: 1 })
+    const { summary } = core.settleOffline(withEvent(quiet, event), 85.73785999817225)
+    expect(summary.departureEvent).toMatchObject({ id: event.id, cashPercent: null })
+  })
+
+  it('uses the event ID as its name when the config has no matching entry', () => {
+    const event = yoursEvent({ id: 'unlisted-event' })
+    const { summary } = core.settleOffline(withEvent(playing(), event), 100)
+    expect(summary.departureEvent).toMatchObject({ id: event.id, name: event.id })
   })
 
   it('is a frozen, plain result and leaves the input state untouched', () => {
