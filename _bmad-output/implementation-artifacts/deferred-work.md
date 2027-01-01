@@ -2575,3 +2575,44 @@ Recorded 2026-12-16, from the owner.
   evidence: Independent review finding 1 and the fix spec Change Log. At £1 trillion lifetime Cash the literal £187.2 regression is recoverable when the spendable balance retains the grant.
   owner: owner decision
   note: Recommend accepting the measured precision for this fix. Decide separately whether to expose an exact transaction amount when neither Cash field retains it.
+
+## Deferred from: triage of the 2026-12-31 issue reports (#142 to #154)
+
+The issues were filed by a third party (ASPECT-XA) after an audit of `55512f2`. These entries record the parts that need an owner
+decision or a playtest, not code. The code fixes are their own `agent/fix/` PRs (#142, #143, #144 part 1, #147, #148, #150, #152).
+
+- source_spec: GitHub issue #144 (part 2), triage 2026-12-31
+  summary: Visible status lines (`actionNote`, `achievementNote`, customer and Sausage Catch lines) stay on screen until another line of the same kind replaces them, so a stale "The Food critic has left." or "Achievement unlocked: …" can sit beside the cart for minutes.
+  evidence: `src/ui/ClickArea.tsx` renders the notes through `src/ui/LiveRegion.tsx`, and nothing clears them. No UX-DR, Story 10.2 criterion or `docs/standards/accessibility-web.md` line sets how long a message stays. The Move on case (old cart's sale shown at the new stall) is fixed in the #150 PR.
+  owner: owner decision
+  note: recommended: take it through `gds-ux`. A time-out must respect WCAG 2.2.1 and the Timing setting (Relaxed ×2), and must keep the polite announcement and the repeat-announcement behaviour (Story 10.6). One option is to fade a line after a time, keeping it in a short log the player can open.
+- source_spec: GitHub issue #145, triage 2026-12-31
+  summary: Playtest feedback on early Village Fête: (1) counter goals feel harsh before Sharper Tongs (`counterFactor` 58 Rain shower, 220 Free mushy peas); (2) a Standard Customer stays only 15 s and the stay does not pause while the player reads the offer; (3) the shared 180 s mini-game cooldown can block a customer game or Before you go, and Before you go does not show how a score band maps to the offline percentage and hours before play.
+  evidence: `src/data/events.ts`, `src/data/balance.ts` (`CUSTOMER_STAY`, `MINIGAME_COOLDOWN`, `MINIGAME_REWARD_CAP`), `src/core/state/apply.ts` (goal `counterFactor × locationIncomeBeforeEvents`). Counter factors are owner-only knobs (D33, D34) confirmed as shipped on 2026-12-30; FR16 says countering pays nothing; the stay is a D19 placeholder; WCAG 2.2.1 is met by the Timing setting (D36).
+  owner: story 16.5
+  note: recommended: ask the friends' playtest about (1) and (3) in the Story 16.5 kit and note them in Story 16.6's "slowest stretch"; change no knob before then. (2) pausing the stay while the offer is read is a GDD change for `gds-gdd` then `bmad-correct-course`, with harness numbers if the window length changes.
+- source_spec: GitHub issue #146, triage 2026-12-31
+  summary: On desktop (1280×800) every section stacks in one 48 rem column, so Equipment and the tab panels push Market Share, events and Click Grill Master off screen and the player scrolls back and forth.
+  evidence: `src/ui/app.css` (`main { max-width: 48rem }`; the one `min-width: 48rem` query changes padding only). UX-DR1, the Story 10.1 criterion and the GDD say "portrait first, scaling up to desktop" and set no desktop layout.
+  owner: owner decision
+  note: recommended: a `gds-ux` pass for a two-column layout at or above about 64 rem (stand, events and click area in one column; Equipment and tabs in the other), keeping DOM and focus order, 320 px reflow and 200% text, then a story after the friends' playtest.
+- source_spec: GitHub issue #149, triage 2026-12-31
+  summary: A rush or counter event's goal is read live (`counterFactor × locationIncomeBeforeEvents`), so buying producers during an event raises the goal while the credit already earned stays the same: the shown progress falls and a sequence of taps that would have cleared the event can fail. A cart with zero income has a goal of zero.
+  evidence: `src/core/state/apply.ts` (manual counter), `src/core/state/auto-counter.ts`, `src/ui/EventPanel.tsx` (percentage). FR16, Story 4.6 and `gdd.md` say "read live at the click", so this is the written rule, not a bug. It affects how often the `not-today-chippy` unlock (50 counters) is reached (#153).
+  owner: owner decision
+  note: recommended: `bmad-correct-course` to freeze the goal at spawn (credit kept on a purchase) with a minimum goal for a zero-income cart; the change adds a save field (SCHEMA_VERSION bump with a migration) and needs counter rates over seeds 1 to 20 against the D33 band. Settle it before #151, #153 and #154.
+- source_spec: GitHub issue #151, triage 2026-12-31
+  summary: The player cannot see the rival's rate, the income still needed to win, or what the next purchase adds (tap and passive), so it is hard to tell which purchase wins the stall.
+  evidence: `src/ui/ShareBar.tsx` shows share only; `src/ui/ItemList.tsx` shows cost and level. The D53 win marker (`post-phase-1-share-bar-win-marker`) adds the finish line, Story 11.5 the next milestone; neither shows a gap or a purchase preview.
+  owner: owner decision
+  note: recommended: after the win marker merges, a `gds-ux` pass for "rival £/s and £/s still needed" beside the marker (no time-to-win promise), and a `gds-game-architecture` decision on a pure `previewPurchase(state, id)` in `src/core` with a test that the preview equals the executed purchase.
+- source_spec: GitHub issue #153, triage 2026-12-31
+  summary: In the reporter's simulations bulk buying unlocks only at the fourth win and ordinary play rarely reaches 50 successful counters, so the labour-saving unlocks (FR39) arrive at or after the end of Village Fête.
+  evidence: `src/data/achievements.ts` (`fete-worse-than-death` unlocks bulk buy; `not-today-chippy` the auto-counter). The auto-counter rate is held for the friends' playtest (owner decision 2026-12-30). Counter success depends on #149.
+  owner: story 16.5
+  note: recommended: ask the playtest where repeated buying stops feeling like a decision, and when players first use each unlock; revisit an earlier "buy to next 10" (a `gds-gdd` change) only after that and the #149 decision.
+- source_spec: GitHub issue #154, triage 2026-12-31
+  summary: A proposed experiment: once a player reaches a level 10, let the cart equip one of two "specials" (Batch Prep, House Relish) so a Parish winner tries a different plan at Duck Pond.
+  evidence: No document or code covers it. It adds a mechanic, save fields and balance (D34), and the reporter makes it depend on #149 and #151.
+  owner: owner decision
+  note: recommended: consider it in Phase 3 planning (`bmad-brainstorming` or `gds-gdd`, then `bmad-correct-course`) after the friends' playtest; not in Phase 2, whose epics were validated on 2026-12-31.
