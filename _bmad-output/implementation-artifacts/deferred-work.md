@@ -1309,6 +1309,7 @@ Recorded 2026-12-16, from the owner.
   evidence: Raised by the Story 6.5 blind review; the harness cannot see it because its bot values a level by the same income.
   owner: owner decision
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T14: no floor. The GDD prices a level as "hours of current income" and the reading was kept on 2026-12-22. Keeps the code.
+  reopened: owner, 2026-12-31 (OD7, "go with your recommended decisions"), by fix night-shift-best-income (PR #165, issue #143): Night Shift is priced on `max(income before events, highest income)`, the income dividends use (D58, D59). The line above is the history of T14 and is not rewritten; the price it describes no longer holds.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-5-night-shift-purchase.md`
   summary: `runOne` and the recorder take `core.context()` once per run; the policy reads it per call. When an entitlement can change during a harness run the two must read the live context.
   evidence: Raised by the Story 6.5 reviews; no harness profile has an entitlement.
@@ -2480,16 +2481,22 @@ Recorded 2026-12-16, from the owner.
   evidence: fix dividend-price investigation and build review (Blind Hunter); `derive.ts` passes `totalBeforeEvents` to `nightShift.line`, and `dividend-upgrade.test.ts` "leaves Night Shift priced on the current income after the move" pins T14 as it stands. Issue #133 names only the dividends, so the fix kept to them.
   owner: owner decision
   note: recommended: reopen T14 and price Night Shift on `max(totalBeforeEvents, state.highestIncome)`, saying "hours of your best income" on the Upgrades tab, with the per-PR and nightly harness re-run. Keeping T14 needs no change.
+  resolved: fix night-shift-best-income (PR #165, issue #143, 2027-01-01; owner decision OD7, 2026-12-31, accepted the recommendation): `derive` computes `Derived.bestIncome = max(totalBeforeEvents, highestIncome)` and prices Night Shift and the dividends on it; the tab says "N hours of your best income". The per-PR golden report and the nightly profiles are byte-identical to the base (no profile buys a level in region 1 at the shipped price, T15). Decision D59.
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
   summary: Dividend upgrades are priced on the higher of the current income and `state.highestIncome`, which is lifetime: achievement progress never falls at an Ascend (GDD "Achievement progress is lifetime"), while Ascend resets dividend levels. Without a per-dimension peak, the first upgrades of dimension 2 would be priced on dimension 1's best income, which the new dimension may take a long time to reach.
   evidence: fix dividend-price (issue #133); GDD Ascend section ("Ascend resets ... dividend levels"). Ascend is not built in Phase 1, so nothing can reach it yet. If Night Shift takes the same fix (entry above), its levels reset at an Ascend too and need the same peak.
   owner: story 12.3
   re-owned: Phase 2 epics (2026-12-31, `bmad-create-epics-and-stories`): from P2-E2 to Story 12.3, which prices dividend upgrades on the dimension's own peak income.
+- source_spec: `_bmad-output/implementation-artifacts/spec-fix-night-shift-best-income.md`
+  summary: Night Shift is now priced on `Derived.bestIncome`, which reads the lifetime `state.highestIncome` (D59). Night Shift levels reset at an Ascend (`dimensionScope`), so without a per-dimension peak the first levels of dimension 2 would be priced on dimension 1's best income, as the dividend entry above says of the dividends. Story 12.3 must take `bestIncome` from `highestIncomeThisDimension` for both, so the Best income line and the two prices stay one number.
+  evidence: fix night-shift-best-income (issue #143); `derive.ts` computes `bestIncome` once and both prices read it, so the change is one place. GDD Ascend section ("Ascend resets ... Night Shift levels").
+  owner: story 12.3
 - source_spec: `_bmad-output/implementation-artifacts/spec-fix-dividend-price.md`
   summary: The Upgrades tab prices a dividend upgrade in "N seconds of your best income", but no screen shows the best income. The HUD shows the income now, after events and boosts, so just after a move the player cannot check the seconds figure against anything; the Cash price is shown and is what the purchase asks.
   evidence: fix dividend-price build review (Blind Hunter, finding 6). `highestIncome` is read by the achievement families, and `AchievementsTab.tsx` shows no counter value.
   owner: owner decision
   note: recommended: a "Best income: £X/s" line at the top of the Dividends section, read from `state.highestIncome`, with a `tab-panels.test.ts` check. UX change, so not folded into the fix.
+  resolved: fix night-shift-best-income (PR #165, 2027-01-01; owner decision OD7): the line is built, first in the Dividends section, and reads `Derived.bestIncome` (the higher of the income now and `state.highestIncome`, what both prices read) rather than the saved value alone (owner to confirm). `tab-panels.test.ts` "shows the best income at the top of the Dividends section" and `tests/e2e/tabs.spec.ts` check it.
 
 ## Deferred from: code review of spec-fix-dividend-price.md (2026-12-31)
 
