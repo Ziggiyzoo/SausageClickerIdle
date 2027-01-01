@@ -1377,8 +1377,8 @@ Recorded 2026-12-16, from the owner.
   summary: An absence that earns no Cash but earns Shares, or loses share, shows no welcome-back summary, because `settle` records one only when `cashEarned` is above 0. PR #61 Q3 recommended skipping the record when nothing was earned; a shares-only gain goes slightly beyond that. The Epic 10 welcome-back screen should decide whether such an absence is worth a summary.
   evidence: Post-epic 6 review finding 3 and question 2; `settle.ts` zero-cash rule.
   owner: epic 10
-  resolved: Story 10.5, 2026-12-27: kept as it is, as PR #61 Q3 recommended. A zero-Cash absence makes no record, so a shares-only absence shows no dialog; a claim would pay 0 and burn the cooldown (OD10). Owner to confirm. No code changed.
-  resolved (Shares part, supersedes the line above): agent/fix/shares-only-return (PR #164, 2027-01-01, `spec-fix-shares-only-return.md`, issue 152, owner decision OD6, D60): a qualifying absence that earns Shares and no Cash shows an informational notice; the no-record rule stands. The "loses share" part is recorded as its own open entry at the end of this file.
+  earlier resolution, superseded by the next line for the Shares part: Story 10.5, 2026-12-27: kept as it is, as PR #61 Q3 recommended. A zero-Cash absence makes no record, so a shares-only absence shows no dialog; a claim would pay 0 and burn the cooldown (OD10). Owner to confirm. No code changed then.
+  resolved (Shares part): agent/fix/shares-only-return (PR #164, 2027-01-01, `spec-fix-shares-only-return.md`, issue 152, owner decision OD6, D60): a qualifying absence that earns Shares and no Cash shows an informational notice; the no-record rule stands. The "loses share" part is recorded as its own open entry at the end of this file.
 - source_spec: `_bmad-output/implementation-artifacts/spec-post-epic-6-fixes.md`
   summary: `derive` checks the boost fraction only when its memo misses, and a pre-6.4 save whose `beforeYouGo` is undefined (not null) reaches it as a `TypeError`, not a `StateError`. The loader must treat a missing `beforeYouGo` as no boost; add it to the Story 7.2 `normalizeLoaded` entry above.
   evidence: Post-epic 6 review finding 12; `derive.ts` fraction check.
@@ -2589,4 +2589,4 @@ Recorded 2026-12-16, from the owner.
   summary: The coverage guard `expect(withCountered).toBeGreaterThan(0)` in `src/core/save/save-property.test.ts` failed once in 200 random runs, although the core is unchanged on this branch.
   evidence: At FINISH of PR #164 (2027-01-01) the full `make unit` run failed only at that line (`expected 0 to be greater than 0`, no round-trip assertion failed); three targeted reruns of the file then passed. The property is unseeded, so the inputs were not captured. It is not a round-trip counterexample: the guard says no random sequence reached `eventsCountered > 0`.
   owner: unassigned
-  note: TEA test review. Seed the property or make the run reach a countered event (for instance with a forced event in one step), so the guard cannot fail by chance. Recorded as flaky, not rerun until green.
+  note: TEA test review. Seed the property or make the run reach a countered event (for instance with a forced event in one step), so the guard cannot fail by chance. Not reproduced: one failure, then three passing reruns of the file.
