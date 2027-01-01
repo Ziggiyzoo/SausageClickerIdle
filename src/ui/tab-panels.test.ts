@@ -401,7 +401,9 @@ describe.each([
     expect(buy.attr('disabled')).toBeUndefined()
     expect(buy.attr('aria-disabled')).toBeUndefined()
     fire(buy, 'click')
-    expect(onBuy.mock.calls).toEqual([args])
+    // Night Shift's onClick hands the click event to the handler, so only the leading arguments are compared.
+    expect(onBuy).toHaveBeenCalledTimes(1)
+    expect(onBuy.mock.calls[0]!.slice(0, args.length)).toEqual(args)
 
     await move({ cash: fromNumber(1e12) })
     expect(buy.attr('class')).toBeUndefined()
