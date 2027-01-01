@@ -8,6 +8,7 @@ import {
 } from '../core/index.ts'
 import type { Core, GameState } from '../core/index.ts'
 import { probeFormulas } from './exercise.ts'
+import { PHASE_1, phaseWinCheck } from './phases.ts'
 import type { Formulas, Stage } from './types.ts'
 
 // The run's game state, held where the recorder and the driver both see the latest value.
@@ -55,7 +56,7 @@ const SAMPLES_PER_DECADE = 20
 // alone and moves `arrivedAt` and `win.heldSince` back, so neither is a timestamp after an absence; both are read here
 // before a settle can shift them (`track` runs just before the player leaves) and dated with the away total of that
 // moment. Samples stay on the game clock. With no absence the wall clock is the game clock exactly.
-export const createRecorder = (core: Core, live: Live, startedAt: number) => {
+export const createRecorder = (core: Core, live: Live, startedAt: number, phaseWin = phaseWinCheck(core, PHASE_1)) => {
   const context = () => core.context()
   const stages: Stage[] = []
   const samples: Sample[] = []
@@ -203,9 +204,10 @@ export const createRecorder = (core: Core, live: Live, startedAt: number) => {
         ratioToPrevious: null,
       })
     }
-    if (state.endOfSlice && !regionDone) {
+    const finalWin = phaseWin(state)
+    if (finalWin !== null && !regionDone) {
       regionDone = true
-      const at = state.win?.heldSince ?? state.time
+      const at = finalWin.heldSince
       regionPlaySeconds = at - startedAt
       stages.push({
         kind: 'region',

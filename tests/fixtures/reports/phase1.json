@@ -783,11 +783,11 @@
       {
         "t": 9060.339532096175,
         "cash": "9.722127e-2",
-        "income": "1.293173033308322e5",
+        "income": "1.281087304025067e5",
         "grillMaster": 0,
-        "share": 0.9517978671389308,
-        "dividendIncome": "2.99646490727728e4",
-        "dividendShare": 0.23171415039574628,
+        "share": 0.951365246063552,
+        "dividendIncome": "2.96846056234945e4",
+        "dividendShare": 0.2317141503957459,
         "shares": "8.62476213802124e0",
         "sharesEarned": "1.48624762138095e2",
         "sharesPerSecond": "4.02681220811337e-2"
@@ -872,14 +872,13 @@
         "franchise-handbook": 1
       },
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "hot-off-the-grill",
           "mushy-pea-soup",
           "cod-almighty",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -900,7 +899,7 @@
           "locationsConquered": 4,
           "cashEarned": "1.49847586248364e8",
           "sharesEarned": "1.48624762138095e2",
-          "highestIncomePerSecond": "1.293173033308322e5"
+          "highestIncomePerSecond": "1.281087304025067e5"
         }
       },
       "events": {
@@ -1826,11 +1825,11 @@
       {
         "t": 9147.031088399086,
         "cash": "4e-8",
-        "income": "1.292987292406779e5",
+        "income": "1.280903299019801e5",
         "grillMaster": 0,
-        "share": 0.9517765145563234,
-        "dividendIncome": "2.99460749826185e4",
-        "dividendShare": 0.2316037841862822,
+        "share": 0.9513437116352859,
+        "dividendIncome": "2.96662051229679e4",
+        "dividendShare": 0.23160378418628227,
         "shares": "9.57141876789698e0",
         "sharesEarned": "1.4957141876799e2",
         "sharesPerSecond": "4.02436764695119e-2"
@@ -1915,14 +1914,13 @@
         "franchise-handbook": 1
       },
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "hot-off-the-grill",
           "mushy-pea-soup",
           "cod-almighty",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -1943,7 +1941,7 @@
           "locationsConquered": 4,
           "cashEarned": "1.49604746911002e8",
           "sharesEarned": "1.4957141876799e2",
-          "highestIncomePerSecond": "1.292987292406779e5"
+          "highestIncomePerSecond": "1.280903299019801e5"
         }
       },
       "events": {
@@ -2868,12 +2866,12 @@
       },
       {
         "t": 9112.931963561476,
-        "cash": "1.68514549239759e6",
-        "income": "1.293104887760504e5",
+        "cash": "1.68396442669881e6",
+        "income": "1.281019795351528e5",
         "grillMaster": 0,
-        "share": 0.9518414841815731,
-        "dividendIncome": "2.9957834517991e4",
-        "dividendShare": 0.2316736623730054,
+        "share": 0.9514092345903107,
+        "dividendIncome": "2.96778547561406e4",
+        "dividendShare": 0.23167366237300505,
         "shares": "8.13130556537985e0",
         "sharesEarned": "1.48131305565319e2",
         "sharesPerSecond": "4.02617998483179e-2"
@@ -2958,14 +2956,13 @@
         "franchise-handbook": 1
       },
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "hot-off-the-grill",
           "mushy-pea-soup",
           "cod-almighty",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -2984,9 +2981,9 @@
           "eventsCountered": 0,
           "customersServed": 0,
           "locationsConquered": 4,
-          "cashEarned": "1.51348437847502e8",
+          "cashEarned": "1.51347256781804e8",
           "sharesEarned": "1.48131305565319e2",
-          "highestIncomePerSecond": "1.293104887760504e5"
+          "highestIncomePerSecond": "1.281019795351528e5"
         }
       },
       "events": {
@@ -3912,11 +3909,11 @@
       {
         "t": 9149.331041218733,
         "cash": "9.720748e-2",
-        "income": "1.292989534464248e5",
+        "income": "1.280905520123461e5",
         "grillMaster": 0,
-        "share": 0.9517746837536557,
-        "dividendIncome": "2.99462991883654e4",
-        "dividendShare": 0.2316051165934123,
+        "share": 0.9513418652413005,
+        "dividendIncome": "2.96664272333339e4",
+        "dividendShare": 0.2316051165934118,
         "shares": "9.63335189501996e0",
         "sharesEarned": "1.49633351895069e2",
         "sharesPerSecond": "4.024386623305e-2"
@@ -4001,14 +3998,13 @@
         "franchise-handbook": 1
       },
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "hot-off-the-grill",
           "mushy-pea-soup",
           "cod-almighty",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -4029,7 +4025,7 @@
           "locationsConquered": 4,
           "cashEarned": "1.49604755766279e8",
           "sharesEarned": "1.49633351895069e2",
-          "highestIncomePerSecond": "1.292989534464248e5"
+          "highestIncomePerSecond": "1.280905520123461e5"
         }
       },
       "events": {
@@ -4954,12 +4950,12 @@
       },
       {
         "t": 9202.780643673774,
-        "cash": "1.50340359457803e6",
-        "income": "1.297318890134786e5",
+        "cash": "1.49871001350103e6",
+        "income": "1.28519441452605e5",
         "grillMaster": 0,
-        "share": 0.9519121544890243,
-        "dividendIncome": "3.00442156335339e4",
-        "dividendShare": 0.23158697419731886,
+        "share": 0.9514805068699578,
+        "dividendIncome": "2.97634285715383e4",
+        "dividendShare": 0.23158697419731908,
         "shares": "1.04042188961489e1",
         "sharesEarned": "1.50404218896227e2",
         "sharesPerSecond": "4.024713289238e-2"
@@ -5044,14 +5040,13 @@
         "franchise-handbook": 1
       },
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "hot-off-the-grill",
           "mushy-pea-soup",
           "cod-almighty",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -5070,9 +5065,9 @@
           "eventsCountered": 0,
           "customersServed": 0,
           "locationsConquered": 4,
-          "cashEarned": "1.52792046612493e8",
+          "cashEarned": "1.52787353031416e8",
           "sharesEarned": "1.50404218896227e2",
-          "highestIncomePerSecond": "1.297318890134786e5"
+          "highestIncomePerSecond": "1.28519441452605e5"
         }
       },
       "events": {
@@ -6082,11 +6077,11 @@
       {
         "t": 3805.3706629321973,
         "cash": "2.176233140795e4",
-        "income": "1.226862684996706e5",
+        "income": "1.215396678594867e5",
         "grillMaster": 180,
-        "share": 0.9504464164745379,
-        "dividendIncome": "2.83846831601418e4",
-        "dividendShare": 0.2313599028420854,
+        "share": 0.9500023030926918,
+        "dividendIncome": "2.81194057474302e4",
+        "dividendShare": 0.2313599028420856,
         "shares": "7.89470684368932e1",
         "sharesEarned": "7.89470684368932e1",
         "sharesPerSecond": "4.01249905185322e-2"
@@ -6168,14 +6163,13 @@
       ],
       "franchise": {},
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -6196,7 +6190,7 @@
           "locationsConquered": 4,
           "cashEarned": "2.81618627043797e8",
           "sharesEarned": "7.89470684368932e1",
-          "highestIncomePerSecond": "1.226862684996706e5"
+          "highestIncomePerSecond": "1.215396678594867e5"
         }
       },
       "events": {
@@ -7207,11 +7201,11 @@
       {
         "t": 3772.5071945951718,
         "cash": "1.83649064361e3",
-        "income": "1.231090319316299e5",
+        "income": "1.219584802313343e5",
         "grillMaster": 180,
-        "share": 0.9504455581919501,
-        "dividendIncome": "2.84967924972621e4",
-        "dividendShare": 0.2314760505393962,
+        "share": 0.9500014375225797,
+        "dividendIncome": "2.82304673337363e4",
+        "dividendShare": 0.23147605053939624,
         "shares": "7.89655816562959e1",
         "sharesEarned": "7.89655816562959e1",
         "sharesPerSecond": "4.01495248798155e-2"
@@ -7293,14 +7287,13 @@
       ],
       "franchise": {},
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -7321,7 +7314,7 @@
           "locationsConquered": 4,
           "cashEarned": "2.82717114060636e8",
           "sharesEarned": "7.89655816562959e1",
-          "highestIncomePerSecond": "1.231090319316299e5"
+          "highestIncomePerSecond": "1.219584802313343e5"
         }
       },
       "events": {
@@ -8332,11 +8325,11 @@
       {
         "t": 3766.1175282034274,
         "cash": "1.204055668e2",
-        "income": "1.235116028722597e5",
+        "income": "1.223572888267246e5",
         "grillMaster": 180,
-        "share": 0.9505082867865781,
-        "dividendIncome": "2.85887093430528e4",
-        "dividendShare": 0.23146577874647375,
+        "share": 0.9500646987714292,
+        "dividendIncome": "2.8321525143585e4",
+        "dividendShare": 0.23146577874647356,
         "shares": "7.94693749412944e1",
         "sharesEarned": "7.94693749412944e1",
         "sharesPerSecond": "4.01505140618321e-2"
@@ -8418,14 +8411,13 @@
       ],
       "franchise": {},
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -8446,7 +8438,7 @@
           "locationsConquered": 4,
           "cashEarned": "2.84691680758429e8",
           "sharesEarned": "7.94693749412944e1",
-          "highestIncomePerSecond": "1.235116028722597e5"
+          "highestIncomePerSecond": "1.223572888267246e5"
         }
       },
       "events": {
@@ -9456,12 +9448,12 @@
       },
       {
         "t": 3805.1964266598584,
-        "cash": "1.15608088473761e6",
-        "income": "1.234873092949058e5",
+        "cash": "1.15539206569286e6",
+        "income": "1.223332222921497e5",
         "grillMaster": 180,
-        "share": 0.9505361727927463,
-        "dividendIncome": "2.85644157656989e4",
-        "dividendShare": 0.23131458551326023,
+        "share": 0.9500928215931412,
+        "dividendIncome": "2.82974586090101e4",
+        "dividendShare": 0.2313145855132599,
         "shares": "8.00618674719746e1",
         "sharesEarned": "8.00618674719746e1",
         "sharesPerSecond": "4.01200069679506e-2"
@@ -9543,14 +9535,13 @@
       ],
       "franchise": {},
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -9569,9 +9560,9 @@
           "eventsCountered": 12,
           "customersServed": 19,
           "locationsConquered": 4,
-          "cashEarned": "2.87023075606242e8",
+          "cashEarned": "2.87022386787199e8",
           "sharesEarned": "8.00618674719746e1",
-          "highestIncomePerSecond": "1.234873092949058e5"
+          "highestIncomePerSecond": "1.223332222921497e5"
         }
       },
       "events": {
@@ -10582,11 +10573,11 @@
       {
         "t": 3803.0816330070033,
         "cash": "2.087283046875e4",
-        "income": "1.234595623785835e5",
+        "income": "1.223057346928024e5",
         "grillMaster": 180,
-        "share": 0.9505470563315572,
-        "dividendIncome": "2.85366688493766e4",
-        "dividendShare": 0.23114182732861244,
+        "share": 0.9501037975619346,
+        "dividendIncome": "2.82699710096628e4",
+        "dividendShare": 0.23114182732861233,
         "shares": "7.97604751521901e1",
         "sharesEarned": "7.97604751521901e1",
         "sharesPerSecond": "4.00839390454356e-2"
@@ -10668,14 +10659,13 @@
       ],
       "franchise": {},
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -10696,7 +10686,7 @@
           "locationsConquered": 4,
           "cashEarned": "2.85114999112559e8",
           "sharesEarned": "7.97604751521901e1",
-          "highestIncomePerSecond": "1.234595623785835e5"
+          "highestIncomePerSecond": "1.223057346928024e5"
         }
       },
       "events": {
@@ -11707,11 +11697,11 @@
       {
         "t": 3805.3706629321973,
         "cash": "2.176233140795e4",
-        "income": "1.226862684996706e5",
+        "income": "1.215396678594867e5",
         "grillMaster": 180,
-        "share": 0.9504464164745379,
-        "dividendIncome": "2.83846831601418e4",
-        "dividendShare": 0.2313599028420854,
+        "share": 0.9500023030926918,
+        "dividendIncome": "2.81194057474302e4",
+        "dividendShare": 0.2313599028420856,
         "shares": "7.89470684368932e1",
         "sharesEarned": "7.89470684368932e1",
         "sharesPerSecond": "4.01249905185322e-2"
@@ -11793,14 +11783,13 @@
       ],
       "franchise": {},
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -11821,7 +11810,7 @@
           "locationsConquered": 4,
           "cashEarned": "2.81618627043797e8",
           "sharesEarned": "7.89470684368932e1",
-          "highestIncomePerSecond": "1.226862684996706e5"
+          "highestIncomePerSecond": "1.215396678594867e5"
         }
       },
       "events": {
@@ -12832,11 +12821,11 @@
       {
         "t": 3772.5071945951718,
         "cash": "1.83649064361e3",
-        "income": "1.231090319316299e5",
+        "income": "1.219584802313343e5",
         "grillMaster": 180,
-        "share": 0.9504455581919501,
-        "dividendIncome": "2.84967924972621e4",
-        "dividendShare": 0.2314760505393962,
+        "share": 0.9500014375225797,
+        "dividendIncome": "2.82304673337363e4",
+        "dividendShare": 0.23147605053939624,
         "shares": "7.89655816562959e1",
         "sharesEarned": "7.89655816562959e1",
         "sharesPerSecond": "4.01495248798155e-2"
@@ -12918,14 +12907,13 @@
       ],
       "franchise": {},
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -12946,7 +12934,7 @@
           "locationsConquered": 4,
           "cashEarned": "2.82717114060636e8",
           "sharesEarned": "7.89655816562959e1",
-          "highestIncomePerSecond": "1.231090319316299e5"
+          "highestIncomePerSecond": "1.219584802313343e5"
         }
       },
       "events": {
@@ -13957,11 +13945,11 @@
       {
         "t": 3766.1175282034274,
         "cash": "1.204055668e2",
-        "income": "1.235116028722597e5",
+        "income": "1.223572888267246e5",
         "grillMaster": 180,
-        "share": 0.9505082867865781,
-        "dividendIncome": "2.85887093430528e4",
-        "dividendShare": 0.23146577874647375,
+        "share": 0.9500646987714292,
+        "dividendIncome": "2.8321525143585e4",
+        "dividendShare": 0.23146577874647356,
         "shares": "7.94693749412944e1",
         "sharesEarned": "7.94693749412944e1",
         "sharesPerSecond": "4.01505140618321e-2"
@@ -14043,14 +14031,13 @@
       ],
       "franchise": {},
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -14071,7 +14058,7 @@
           "locationsConquered": 4,
           "cashEarned": "2.84691680758429e8",
           "sharesEarned": "7.94693749412944e1",
-          "highestIncomePerSecond": "1.235116028722597e5"
+          "highestIncomePerSecond": "1.223572888267246e5"
         }
       },
       "events": {
@@ -15081,12 +15068,12 @@
       },
       {
         "t": 3805.1964266598584,
-        "cash": "1.15608088473761e6",
-        "income": "1.234873092949058e5",
+        "cash": "1.15539206569286e6",
+        "income": "1.223332222921497e5",
         "grillMaster": 180,
-        "share": 0.9505361727927463,
-        "dividendIncome": "2.85644157656989e4",
-        "dividendShare": 0.23131458551326023,
+        "share": 0.9500928215931412,
+        "dividendIncome": "2.82974586090101e4",
+        "dividendShare": 0.2313145855132599,
         "shares": "8.00618674719746e1",
         "sharesEarned": "8.00618674719746e1",
         "sharesPerSecond": "4.01200069679506e-2"
@@ -15168,14 +15155,13 @@
       ],
       "franchise": {},
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -15194,9 +15180,9 @@
           "eventsCountered": 12,
           "customersServed": 19,
           "locationsConquered": 4,
-          "cashEarned": "2.87023075606242e8",
+          "cashEarned": "2.87022386787199e8",
           "sharesEarned": "8.00618674719746e1",
-          "highestIncomePerSecond": "1.234873092949058e5"
+          "highestIncomePerSecond": "1.223332222921497e5"
         }
       },
       "events": {
@@ -16207,11 +16193,11 @@
       {
         "t": 3803.0816330070033,
         "cash": "2.087283046875e4",
-        "income": "1.234595623785835e5",
+        "income": "1.223057346928024e5",
         "grillMaster": 180,
-        "share": 0.9505470563315572,
-        "dividendIncome": "2.85366688493766e4",
-        "dividendShare": 0.23114182732861244,
+        "share": 0.9501037975619346,
+        "dividendIncome": "2.82699710096628e4",
+        "dividendShare": 0.23114182732861233,
         "shares": "7.97604751521901e1",
         "sharesEarned": "7.97604751521901e1",
         "sharesPerSecond": "4.00839390454356e-2"
@@ -16293,14 +16279,13 @@
       ],
       "franchise": {},
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -16321,7 +16306,7 @@
           "locationsConquered": 4,
           "cashEarned": "2.85114999112559e8",
           "sharesEarned": "7.97604751521901e1",
-          "highestIncomePerSecond": "1.234595623785835e5"
+          "highestIncomePerSecond": "1.223057346928024e5"
         }
       },
       "events": {
@@ -17340,11 +17325,11 @@
       {
         "t": 3890.691960201698,
         "cash": "3.701473444279e3",
-        "income": "1.5475903441551e4",
+        "income": "1.53312688299477e4",
         "grillMaster": 140,
-        "share": 0.9546488845404052,
-        "dividendIncome": "3.74896565163396e3",
-        "dividendShare": 0.24224535037924977,
+        "share": 0.9542406215535718,
+        "dividendIncome": "3.71392858946916e3",
+        "dividendShare": 0.24224535037925038,
         "shares": "2.58315799823078e1",
         "sharesEarned": "6.58315799823105e1",
         "sharesPerSecond": "5.26730775886589e-2"
@@ -17429,14 +17414,13 @@
         "float-in-the-till": 1
       },
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -18438,11 +18422,11 @@
       {
         "t": 4873.428467956339,
         "cash": "5.278437456e1",
-        "income": "1.269363986482548e5",
+        "income": "1.257500771655608e5",
         "grillMaster": 170,
-        "share": 0.9561857653276694,
-        "dividendIncome": "3.48093919725997e4",
-        "dividendShare": 0.27422703293369577,
+        "share": 0.9557906970456129,
+        "dividendIncome": "3.4484070552295e4",
+        "dividendShare": 0.27422703293369555,
         "shares": "6.73787589744289e1",
         "sharesEarned": "1.07378758974499e2",
         "sharesPerSecond": "5.25197027865742e-2"
@@ -18527,14 +18511,13 @@
         "float-in-the-till": 1
       },
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -18555,7 +18538,7 @@
           "locationsConquered": 4,
           "cashEarned": "4.26649131748374e8",
           "sharesEarned": "1.07378758974499e2",
-          "highestIncomePerSecond": "1.269363986482548e5"
+          "highestIncomePerSecond": "1.257500771655608e5"
         }
       },
       "events": {
@@ -19536,11 +19519,11 @@
       {
         "t": 4871.186231581385,
         "cash": "2.142312535806e4",
-        "income": "1.269930998059819e5",
+        "income": "1.25806248405926e5",
         "grillMaster": 170,
-        "share": 0.9562967857362961,
-        "dividendIncome": "3.48660931303268e4",
-        "dividendShare": 0.2745510833548805,
+        "share": 0.9559026723466281,
+        "dividendIncome": "3.45402417926602e4",
+        "dividendShare": 0.27455108335488054,
         "shares": "6.76564952081394e1",
         "sharesEarned": "1.07656495208199e2",
         "sharesPerSecond": "5.26022349609654e-2"
@@ -19625,14 +19608,13 @@
         "float-in-the-till": 1
       },
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -19653,7 +19635,7 @@
           "locationsConquered": 4,
           "cashEarned": "4.36215154489915e8",
           "sharesEarned": "1.07656495208199e2",
-          "highestIncomePerSecond": "1.269930998059819e5"
+          "highestIncomePerSecond": "1.25806248405926e5"
         }
       },
       "events": {
@@ -20610,11 +20592,11 @@
       {
         "t": 3862.265751130966,
         "cash": "4.226835834317e3",
-        "income": "1.54776069216179e4",
+        "income": "1.53329563896402e4",
         "grillMaster": 140,
-        "share": 0.9554007848023456,
-        "dividendIncome": "3.75066913170094e3",
-        "dividendShare": 0.2423287495731851,
+        "share": 0.9549989715509707,
+        "dividendIncome": "3.71561614916169e3",
+        "dividendShare": 0.24232874957318518,
         "shares": "2.54262835967082e1",
         "sharesEarned": "6.54262835967096e1",
         "sharesPerSecond": "5.27291528559006e-2"
@@ -20699,14 +20681,13 @@
         "float-in-the-till": 1
       },
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
@@ -21684,11 +21665,11 @@
       {
         "t": 3897.7969577265812,
         "cash": "3.128460614345e3",
-        "income": "1.54752631690394e4",
+        "income": "1.53306345412914e4",
         "grillMaster": 140,
-        "share": 0.9553943314764695,
-        "dividendIncome": "3.7483253791224e3",
-        "dividendShare": 0.24221399908865468,
+        "share": 0.95499246282327,
+        "dividendIncome": "3.71329430081286e3",
+        "dividendShare": 0.24221399908865512,
         "shares": "2.6573594665219e1",
         "sharesEarned": "6.65735946652353e1",
         "sharesPerSecond": "5.27038448471198e-2"
@@ -21773,14 +21754,13 @@
         "float-in-the-till": 1
       },
       "achievements": {
-        "unlocked": 5,
+        "unlocked": 4,
         "total": 14,
         "ids": [
           "mustard-keen",
           "hot-off-the-grill",
           "mushy-pea-soup",
-          "dividend-day",
-          "fete-worse-than-death"
+          "dividend-day"
         ],
         "families": {
           "total": 2,
