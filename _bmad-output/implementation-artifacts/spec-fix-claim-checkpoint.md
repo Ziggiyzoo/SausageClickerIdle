@@ -76,6 +76,7 @@ Decisions (owner default: recommended option, memory of 2026-12-26):
 - The two-tab tests pause Playwright's clock for the browser context and advance it through Sausage Catch before claiming. It stays paused through the second tab's load and reload, so neither the autosave timer nor passive income can affect the Cash comparison.
 - Removing the claim trigger made the takeover case fail and the hide-first control pass. Removing the hidden trigger as well made the control fail at the same Cash comparison. Both mutations were restored before committing.
 - The FINISH audit added exact refusal results, a successful purchase control, and backup cases with populated slots and with ordinary rotation due. The backup tests failed against the pre-fix autosave. The refusal and purchase tests failed when the trigger accepted unapplied claims and purchases. All four successful-claim tests failed when the microtask was replaced by a timer task. These checks used detached worktrees and passed on the branch implementation.
+- Stopping autosave after an applied claim cancels its queued checkpoint even if the runtime is still running. The regression test dispatches the claim, stops autosave in the same task and checks that storage stays empty through the next task.
 
 ## Spec Change Log
 
@@ -87,11 +88,36 @@ Decisions (owner default: recommended option, memory of 2026-12-26):
 
 Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
 
+Independent `bmad-code-review` (2027-01-01, PR #161, `e8ce24f`). All four layers ran as Sonnet high subagents. The layers were Blind Hunter, Edge Case Hunter, Verification Gap and Acceptance Auditor. The Acceptance Auditor's verdict was **PASS WITH FINDINGS**. The build's PLAN and TASK 1 ran on Sonnet high, standing in for GPT at its usage limit. TASK 1 first ran a mutation check on uncommitted code. The mutation was reapplied and rerun, and the restored working tree was verified clean.
+
+| Finding | Disposition | Commit |
+| --- | --- | --- |
+| 1. Free Food critic serve lacked an AC1 save case | Added a no-Cash case that checks the saved counter after one microtask. The scope still needs owner confirmation. | `1949ff9` |
+| 2. Frozen current-only Decisions text contradicts ordinary rotation | Recorded the chronology and owner confirmation in the Spec Change Log. Clarified ordinary claim rotation in both Architecture 9.2 passages. | `981501a` |
+| 3. `CLAIMS` comment confused the transient boost with persisted progress and repeated the ownership guard | Documented the persisted critic counter and removed the guard restatement. | `8693eb5` |
+| 4. The string array allowed stale action names | Typed `CLAIMS` against the `Action` discriminant. | `8693eb5` |
+| 5. A queued claim could still write after autosave stopped | Added a red-first stop test and guarded the microtask. Removing the guard fails the test. | `1949ff9`, `8693eb5` |
+| 6. The checkpoint and core comments described Move on alone | Documented reward claims and the dry-run contract. | `8693eb5` |
+| 7. The recent-backup test title overclaimed and its timestamp assertion was redundant | Qualified the title and retained the exact timestamp assertion. | `1949ff9` |
+| 8. The hide-first control could pass on the claim save alone | Removed `current` before hiding. Suppressing the hide save makes the test fail on both viewports. | `a9ebd51` |
+| 9. The game duration obscured the earlier autosave tick | Named `GAME_RUN_MS` and documented the order of the timer and claim. | `a9ebd51` |
+| 10. The takeover test checked Cash alone | Asserted the Welcome back dialog is absent at load and reload. An injected dialog fails the assertion on both viewports. | `a9ebd51` |
+| 11. Missing claim refusal paths and a vacuous boost comparison | Added the five missing refusal cases and removed the transient boost assertion. | `1949ff9` |
+| 12. Before-you-go and free Bulk order cases lacked a pre-claim storage check | Asserted empty storage before each action. | `1949ff9` |
+| 13. AC4 could miss a later duplicate notification | Observed the notification after the two microtasks and asserted exactly one again after a task. A delayed duplicate fails the second assertion. | `1949ff9`, `16028bd` |
+| 14. The deferred keyboard failure conflated the test declaration, assertion and possible cause | Identified the test by title and labelled the cause unverified. Deferred to TEA test review with `owner: unassigned`. | `ebf3168` |
+| 15. The baseline and verification count were stale | Recorded the reviewed build's updated merge base and removed the stale total. | `981501a` |
+| 16. The QA trace and completed Story 7.2 list predated the checkpoint | Updated P1-11, consolidated PRD FR29 and retained the completed story's acceptance criteria. | `981501a` |
+| 17. Independent review triage and the status sync were missing | Recorded the review and dispositions here. The dedicated status commit sets the spec to `done`. | This triage commit and the separate `docs: mark claim checkpoint fix done` commit |
+
+Dismissals from the independent review were retained. The dry run uses the settled state and none of the claim actions uses the live RNG. The microtask sees the latest state. A coincident hide or Move on write needs no new pending flag. The ownership guard and one-tab adapter were outside the patch. The merge of main, the normal follow-up timer write and same-task coverage with memory storage raised no action. The reviewers found no UK spellings in code or further vacuous assertions. Verification Gap treated the unrelated-action expansion mutant M19 as unrealistic and the surviving Cash-only mutant M23 as finding 1.
+
 ## Design Notes
 
 - **Why not a new `Checkpoint` variant.** An `afterAction` checkpoint would also fire for the `setAttention` dispatch in `hidden` and change the expected reason lists in `app/checkpoint.test.ts`. The dry run plus a microtask touches one file. The microtask is safe because `dispatch` is synchronous and `getSaveInput` reads the latest state; a runtime that halted meanwhile is refused by `saveNow`.
 - **Red-first caveat for the e2e.** The 30 s timer must not fire between the claim and tab B opening, or the old build passes by luck. If the game outlasts the timer, the build holds it with Playwright's clock and records how.
-- **Owner to confirm:** the Food critic's serve saves too (simplest reading of OD3); the save is ordinary, not forced; no retry beyond the 30 s timer for a failed write (the issue's "recovery path"); the issue's other limit, a page loaded later winning while the first is in use, stays in deferred-work.
+- **Owner to confirm:** keep the free Food critic serve checkpoint and accept ordinary backup rotation for claim saves, including when backup 1 is absent. See the Spec Change Log.
+- **Resolved at CLOSE:** Architecture 9.2 and OD3 establish the ordinary save protocol, the existing failure notice and 30 s retry, and the last-loaded-page ownership rule. The wider ownership limits stay in deferred work.
 - **Deferred-work:** grep found no entry this fix settles. The two-tab storage-event entries and the one-tab-saves limits stay as they are, owned elsewhere.
 
 ## Verification
