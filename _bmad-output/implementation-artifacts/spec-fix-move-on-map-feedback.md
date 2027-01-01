@@ -2,7 +2,7 @@
 title: 'Show the next stall as ready and clear old cart messages on Move on'
 type: 'bugfix'
 created: '2027-01-01'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: '578f58c3d32d8dd2d7491ff184c4f7484cf16659'
