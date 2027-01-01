@@ -26,6 +26,8 @@ export type WelcomeBackDialogProps = {
 // The informational welcome-back for an absence that earned Shares and no Cash (issue 152): no record behind it, so no offers.
 export type WelcomeBackNoticeProps = {
   readonly lines: readonly string[]
+  // A before-you-go game is open: as for the record dialog, Close and Escape wait until it ends.
+  readonly playing: boolean
   readonly onClose: () => void
 }
 

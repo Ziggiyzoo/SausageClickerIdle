@@ -58,7 +58,7 @@ export function WelcomeBack({ dialog }: { readonly dialog: WelcomeBackDialogProp
 // reports. It is a component of its own, so it mounts (and takes focus) when it follows a record's dialog.
 export function WelcomeBackNotice({ notice }: { readonly notice: WelcomeBackNoticeProps }) {
   const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing) return
+    if (event.key !== 'Escape' || event.defaultPrevented || event.isComposing || notice.playing) return
     event.preventDefault()
     notice.onClose()
   }
@@ -77,9 +77,13 @@ export function WelcomeBackNotice({ notice }: { readonly notice: WelcomeBackNoti
           <li key={line}>{line}</li>
         ))}
       </ul>
-      <button type="button" onClick={notice.onClose}>
-        Close
-      </button>
+      {notice.playing ? (
+        <p>Sausage Catch is open. Finish or close it to close this message.</p>
+      ) : (
+        <button type="button" onClick={notice.onClose}>
+          Close
+        </button>
+      )}
     </section>
   )
 }

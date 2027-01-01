@@ -404,7 +404,7 @@ export const createOfflineOffersController = ({
   const noticeProps = (state: GameState): WelcomeBackNoticeProps | null =>
     notice === null || state.welcomeBack !== null
       ? null
-      : { lines: [...summaryLines(notice), SPEND, NO_X2], onClose: closeNotice }
+      : { lines: [...summaryLines(notice), SPEND, NO_X2], playing: sessionOf(state) !== null, onClose: closeNotice }
 
   const dialog = (state: GameState): WelcomeBackDialogProps | null =>
     state.welcomeBack === null
