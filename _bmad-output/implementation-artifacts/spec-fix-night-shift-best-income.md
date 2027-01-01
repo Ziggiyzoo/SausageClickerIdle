@@ -126,6 +126,8 @@ context:
   - `tab-panels.test.ts` Night Shift: `hours of income` becomes `hours of your best income`; the division is by `max(incomeBeforeEvents, highestIncome)`.
   - `tabs.spec.ts`: the Night Shift `hours of income` assertion becomes `hours of your best income`.
   - `derive.test.ts`: no bound changes expected (`highestIncome` is already in `MEMO_KEY`).
+  - Added by the resolve run (review findings 5 and 6): `night-shift.test.ts` zero-income test setup gains `highestIncome: ZERO` (before: no override; after: explicit ZERO; no value change; reason: AC4 names both halves). `tab-panels.test.ts` Night Shift test: setup gains `highestIncome: fromNumber(1e12)` (before: none, so the best income was the income now; after: a saved best far above it) and the divisor `div(line.cost, incomeBeforeEvents)` becomes `div(line.cost, max(incomeBeforeEvents, highestIncome))`; it now also runs with `highestIncome: fromNumber(1)` (the income now higher). `night-shift.test.ts` "is measured before rival events" now runs with a saved best of 1000 times the income as well as ZERO. `derive.test.ts` "exposes the best income the prices read": the `below` and `above` states are renamed `savedBestHigher` and `savedBestLower`, and the first event assertion is dropped because it passed whatever `bestIncome` read. No bound, tolerance, time, count or seed changed.
+  - Dismissed on purpose: `docs/design/sausage-clicker-seed.md:193` ("priced as hours of current income") and `_bmad-output/implementation-artifacts/phase-1-exit-report.md:131` are historical records and stay as written.
 - **Mutation checks for the build.** Pricing Night Shift on `totalBeforeEvents` fails the T14 replacement, the two directions tests and the buy-below-best test; pricing it on `state.highestIncome` alone fails the current-above-best test; dropping `highestIncome` from the memo key fails the existing fork test.
 - **Spec-plan token count:** about 3,900 tokens (estimate, 15,700 characters / 4); over 1,600, kept in full at the owner's standing instruction.
 - **Owner-to-confirm (OD9, simplest readings).**
@@ -137,10 +139,32 @@ context:
 
 ## Spec Change Log
 
+Each entry is a frozen claim that was false or unachievable. The frozen text is not edited; the PR lists all three for the owner to confirm.
+
+- **2027-01-01, `prd.md` FR27.** The Code Map and AC9 name `prd.md` FR27. `prd.md` has no FR27 and no Night Shift price text (its lines 52, 98 and 128 say only that Night Shift is not a Phase 2 reachability target). FR27 lives in `epics.md` line 75, which changed. `prd.md` is unchanged. Found by the build (Implementation Notes); found again by the review (finding 2).
+- **2027-01-01, the zero-income test is not "existing, kept".** The claim table says "0 and refused with no income and no best" is the existing test, kept. Its setup gained an explicit `highestIncome: ZERO` (`initialState` already sets it, so no value changes), so the test states both halves of AC4. Reason: the test's name says "no income", and AC4 names no best income too. Found by the review (findings 2 and 5).
+- **2027-01-01, Problem statement: "buying items raises the price".** It is true only while the current income is at or above the saved best, the normal state during play. Below the best, buying items leaves the price unchanged (AC3); the price then rises only once the income passes the best. D59 is worded to match (review finding 10). Not a behaviour change.
+
 ## Review Triage Log
 
-- Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
-- Independent review (bmad-code-review): not yet run.
+- Build review (FINISH, 2027-01-01): not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
+- Independent review (bmad-code-review, 2027-01-01): **not a solo review.** Four reviewer layers ran as separate subagents: Blind Hunter (12 findings), Edge Case Hunter (9), Verification Gap (about 11 mutants in a throwaway worktree, one survived; per-PR and nightly sim re-run with a throw on any Night Shift purchase: nothing threw and both outputs were byte-identical to the baseline), and the Acceptance Auditor (verdict: **pass with findings**; every acceptance criterion has a non-vacuous test except AC4's positive-best case, finding 3). Findings and dispositions (patch items settled in the resolve run; the review and the reviewers' own reports are in `.orchestrator/reports/fix-143-review.md`):
+  1. Medium, buy charged on a price other than `line.cost` survives all tests: **patched.** `night-shift.test.ts` "charges the best-income price after a move..."; mutation check: a charge of `line.cost x incomeBeforeEvents / bestIncome` fails only that test.
+  2. Medium, Spec Change Log empty: **patched.** Three entries above.
+  3. Medium, zero current income with a positive saved best untested: **patched.** `night-shift.test.ts` "is priced on the saved best income when nothing is earned now..." and `tab-panels.test.ts` "shows a price, not "No price yet"..."; mutation check: pricing on 0 when the income now is 0 fails both.
+  4. Medium, critic boost untested; the event test never reached `max`; vacuous assertion: **patched.** `derive.test.ts` "exposes the best income the prices read" (states `savedBestHigher` and `savedBestLower`, vacuous assertion dropped, event and boost cases), `night-shift.test.ts` "is measured before rival events and a critic boost..."; mutation check: pricing on `max(incomePerSecond, highestIncome)` fails both.
+  5. Low, `highestIncome: ZERO` does nothing: **patched as "keep and list".** Kept because it states AC4's zero case; listed in the PR and in the Spec Change Log.
+  6. Low, tab test setup change unlisted, title stale, no income-now-higher case: **patched.** The test is `it.each` over both cases; title renamed; the setup change is listed in the PR; mutation check: pricing on the saved best alone fails the income-now-higher case.
+  7. Low, restating comments: **patched.** Deleted in `upgrades.ts` and `types.ts`; `derive.ts` keeps the one-`bestIncome` trap.
+  8. Low, "OD7" means other decisions in code: **patched.** "D59 (reopening T14)" in `derive.ts` and `dividend-upgrade.test.ts`.
+  9. Low, `testing.md` and the policy test comment say the payback is the same whatever the income: **patched.** Both reworded; `night-shift-policy.test.ts` asserts `payback(moved) > payback(state)`; mutation check: crediting the best income in the policy's gain fails it.
+  10. Low, D59 overclaims: **patched.** D59 reworded; the Problem statement is frozen, so the correction is in the Spec Change Log. The GDD has no such claim.
+  11. Low, D58 row supersession only in the Status cell: **patched.** "[superseded by D59]" beside the sentence, the spacing fixed; D59's status is worded as D58's (standing instruction; merging PR #165 confirms it).
+  12. Low, stale price basis in the GDD, the seed document and the exit report: **patched for the GDD** (line 218 names Night Shift levels; the `NIGHT_SHIFT_*` row formula uses the best income). **Dismissed** for `docs/design/sausage-clicker-seed.md:193` and `phase-1-exit-report.md:131`: historical records, left as written.
+  13. Low, the story 12.3 entry under the wrong heading: **patched.** Own heading; a `note:` on the older entry points to it.
+  14. Low, the figure is in Dividends, the basis in Night Shift: **deferred**, `owner: owner decision` (recommended: keep, add nothing now; PR #166 edits the same row). No code change.
+  15. Low, this log: **patched** (this entry).
+- CI finding (the FINISH head, `test-windows`, 2027-01-01): `tab-panels.test.ts` "shows the best income at the top..." failed because it depended on the order of the file; **patched** with an explicit `redraw({})` (mutation check: removing it fails the test run alone). The order dependence of other tests in the file is deferred, `owner: unassigned`, for TEA test review.
 
 ## Verification
 
