@@ -29,6 +29,7 @@ const record = (location: number) => ({
   startDividendPct: 0.05,
   dominanceBonus: 0,
 })
+const feteLocation = config.regions[0]!.locations.length - 1
 
 describe('AC1: the shipped config holds the eleven hand-made entries (the GDD eight, Thousand Island once per item), thresholds as keys', () => {
   it('lists them in the GDD order, Thousand Island once per item of region 1', () => {
@@ -100,7 +101,11 @@ describe('AC2: each condition unlocks exactly at its threshold (table test)', ()
   const rows: [string, string, (below: boolean) => Partial<GameState>][] = [
     ['hot-off-the-grill', 'the first Bun Tray', (b) => ({ owned: { 'bun-tray': b ? 0 : 1 } })],
     ['mustard-keen', 'Grill Master level', (b) => ({ grillMaster: T.mustardKeenLevel - (b ? 1 : 0) })],
-    ['fete-worse-than-death', 'the end of the slice', (b) => ({ endOfSlice: !b })],
+    [
+      'fete-worse-than-death',
+      'the region 1 final record',
+      (b) => ({ conquered: [record(feteLocation - (b ? 1 : 0))] }),
+    ],
     ['not-today-chippy', 'events countered', (b) => ({ eventsCountered: T.notTodayChippyEvents - (b ? 1 : 0) })],
     [
       'dividend-day',
@@ -190,21 +195,41 @@ describe('AC4 and AC5: Back in Business and Regular Custom', () => {
   })
 })
 
-describe('Dividend Day reads the conquered records (conquered.length), and Fete reads the end of the slice, so both hold on a load', () => {
-  it('unlocks from a saved state whose four locations were conquered and whose slice ended before the list shipped', () => {
+describe('Fête Worse Than Death uses the saved region 1 final record', () => {
+  it('unlocks from saved completion and retains the award without another unlock on reload', () => {
     const empty = createCore({ ...config, achievements: [] })
-    const places = [0, 1, 2, 3].map(record)
+    const places = config.regions[0]!.locations.map((_, location) => record(location))
+    const meta = { gameVersion: '0.0.0', savedAt: 1, highWater: 1 }
     const saved = empty.save.encode(
       base({
-        location: 3,
+        location: feteLocation,
         conquered: places,
-        endOfSlice: true,
         win: { heldSince: 300, peakShare: 0.97 },
       }),
-      { gameVersion: '0.0.0', savedAt: 1, highWater: 1 },
+      meta,
     )
     const loaded = core.save.decode(saved).state
     expect(handMade(loaded.achievements).sort()).toEqual(['dividend-day', 'fete-worse-than-death'])
+    expect(core.achievements.unlocked(loaded, 'bulk-buy')).toBe(true)
+
+    const reloaded = core.save.decode(core.save.encode(loaded, meta)).state
+    expect(reloaded.achievements).toEqual(loaded.achievements)
+    expect(reloaded.outbox.filter((e) => e.type === 'achievementUnlocked' && e.id === 'fete-worse-than-death')).toEqual(
+      [],
+    )
+  })
+
+  it('does not award Fête for a later region final win alone', () => {
+    const region = config.dimensionUnlockRegion - 1
+    const location = config.regions[region]!.locations.length - 1
+    const state = base({
+      region,
+      location,
+      conquered: [{ ...record(location), region }],
+      endOfSlice: true,
+      win: { heldSince: 300, peakShare: 0.97 },
+    })
+    expect(held(core, state)).not.toContain('fete-worse-than-death')
   })
 })
 

@@ -28,8 +28,12 @@ describe('the shipped config unlocks bulk-buy with Fete Worse Than Death', () =>
     expect(core.applyResult(s, { type: 'buy', item: 'bun-tray', amount: 1 }).result).toBe('ok')
   })
 
-  it('opens them once the end-of-slice flag is set, for items and Grill Master', () => {
-    const s = core.checkWin(base({ endOfSlice: true }))
+  it('opens them at the Village Fête win, for items and Grill Master', () => {
+    const location = config.regions[0]!.locations.length - 1
+    const s = core.checkWin(base({ location, owned: { 'tea-urn': 1000 } }))
+    expect(s.win).not.toBeNull()
+    expect(s.endOfSlice).toBe(false)
+    expect(s.outbox.filter((e) => e.type === 'achievementUnlocked' && e.id === 'fete-worse-than-death')).toHaveLength(1)
     expect(core.achievements.unlocked(s, 'bulk-buy')).toBe(true)
     const ten = core.applyResult(s, { type: 'buy', item: 'bun-tray', amount: 10 })
     expect(ten.result).toBe('ok')
