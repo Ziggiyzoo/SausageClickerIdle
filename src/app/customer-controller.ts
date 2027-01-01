@@ -1,4 +1,4 @@
-import { sub } from '../core/big/index.ts'
+import { encodeBig, fromNumber, fromString, lt, mul, sub } from '../core/big/index.ts'
 import type { Big } from '../core/big/index.ts'
 import type { Action, BandId, CustomerType, GameState } from '../core/index.ts'
 import type { RegistryEntry } from '../minigames/registry.ts'
@@ -12,6 +12,26 @@ import type { MiniGameController } from './minigame-controller.ts'
 export type CustomerFocusRow = 'customerDismissed' | 'customerTaken' | 'customerLeft' | 'customerGameClosed'
 
 type RewardAction = Extract<Action, { type: 'serveCustomer' | 'claimCustomerGame' }>
+type RewardStart = Pick<GameState, 'cash' | 'cashEarned' | 'customersServed'>
+
+const lifetimePrecisionLimit = fromNumber(1e-5)
+
+function receiptCash(before: RewardStart, after: GameState): Big {
+  const earned = sub(after.cashEarned, before.cashEarned)
+  // Big addition keeps about 15 digits. When the lifetime total dwarfs the grant, its other credit can retain more digits.
+  const amount =
+    lt(earned, mul(before.cashEarned, lifetimePrecisionLimit)) && lt(before.cash, before.cashEarned)
+      ? sub(after.cash, before.cash)
+      : earned
+  try {
+    const [mantissa, exponent] = encodeBig(amount).split('e')
+    // Keep ten significant digits so cancellation noise near a penny boundary does not affect truncation.
+    return fromString(`${Number(mantissa).toPrecision(10)}e${exponent}`)
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error
+    return amount
+  }
+}
 
 export type CustomerControllerDeps = {
   readonly store: Pick<Runtime, 'getSnapshot' | 'subscribe' | 'onCheckpoint' | 'getSaveInput'>
@@ -71,13 +91,15 @@ export const createCustomerController = ({
     return state.customer === null || wait <= 0 ? null : Math.ceil(wait)
   }
   let waited = waitSeconds(store.getSnapshot().state)
+  // The synchronous subscriber needs the pending action to distinguish a paid serve from a departure.
   let taken: {
     readonly action: RewardAction
     readonly text: (amount: Big) => string
-    before: Pick<GameState, 'cashEarned' | 'customersServed'> | null
+    readonly initial: RewardStart
+    before: RewardStart | null
   } | null = null
   const take = (action: RewardAction, text: (amount: Big) => string) => {
-    taken = { action, text, before: null }
+    taken = { action, text, initial: store.getSnapshot().state, before: null }
     try {
       dispatch(action)
     } finally {
@@ -88,8 +110,7 @@ export const createCustomerController = ({
   const stopCheckpoint = store.onCheckpoint((point) => {
     if (point.reason !== 'beforeAction' || taken === null || point.action !== taken.action) return
     // Dispatch catches up before applying the action. The published snapshot can still omit that passive Cash.
-    const { cashEarned, customersServed } = store.getSaveInput().state
-    taken.before = { cashEarned, customersServed }
+    taken.before = store.getSaveInput().state
   })
 
   // Why a claim was refused, kept until the host closes after it, so closing does not replace the explanation.
@@ -98,7 +119,7 @@ export const createCustomerController = ({
 
   const stopListening = store.subscribe(() => {
     const state = store.getSnapshot().state
-    const { customer: now, customersServed, cashEarned } = state
+    const { customer: now, customersServed } = state
     const seconds = waitSeconds(state)
     const waitChanged = seconds !== waited
     waited = seconds
@@ -110,10 +131,11 @@ export const createCustomerController = ({
       return
     }
     const hadFocus = !acting && holdsFocus()
-    // The catch-up can expire the customer before the action. A higher served count confirms payment.
+    // Prefer the matching checkpoint. Even without it, a higher served count distinguishes payment from expiry.
+    const before = taken?.before ?? taken?.initial
     const paid =
-      taken !== null && taken.before !== null && customersServed > taken.before.customersServed
-        ? taken.text(sub(cashEarned, taken.before.cashEarned))
+      taken !== null && before !== undefined && customersServed > before.customersServed
+        ? taken.text(receiptCash(before, state))
         : null
     const wasHere = shown
     said.say(now === null ? (paid ?? left(wasHere?.type ?? '')) : arrived(now.type))

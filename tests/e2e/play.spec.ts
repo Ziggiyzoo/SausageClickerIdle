@@ -367,7 +367,6 @@ test.describe('customers and the boost (AC 5, 6)', () => {
   })
 
   test('a Bulk order that unlocks an achievement states the Cash paid at the earlier rate', async ({ page }) => {
-    // One serve short of the Customers served family tier at 50.
     await seedSave(page, { customersServed: 49, owned: { [config.regions[0]!.itemIds[0]!]: 10 } })
     await freezeBulkOrderClock(page)
     await open(page)
