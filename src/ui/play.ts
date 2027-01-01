@@ -1,4 +1,5 @@
 import { GRILL_MASTER_ID } from '../core/index.ts'
+import type { GameState } from '../core/index.ts'
 import type { GameConfig } from '../core/config/index.ts'
 
 // What the play screen needs from its controller (src/app/play-controller.ts) and the words both share. The controller keeps
@@ -83,13 +84,18 @@ export const equipmentRows = (
   }),
 ]
 
-export const wonNote = (
-  config: Pick<GameConfig, 'regions'>,
-  state: { readonly region: number; readonly location: number },
-): string => {
+type MoveOnState = Pick<GameState, 'region' | 'location' | 'win' | 'endOfSlice'>
+
+export const moveOnDestination = (config: Pick<GameConfig, 'regions'>, state: MoveOnState) => {
+  if (state.win === null || state.endOfSlice) return undefined
+  const next = config.regions[state.region]?.locations[state.location + 1]
+  return next?.name ? next : undefined
+}
+
+export const wonNote = (config: Pick<GameConfig, 'regions'>, state: MoveOnState): string => {
   const region = config.regions[state.region]
   const here = region?.locations[state.location]?.name ?? 'this location'
-  return region?.locations[state.location + 1] !== undefined
+  return moveOnDestination(config, state) !== undefined
     ? `You have won ${here}. Press Move on when you are ready.`
     : `You have won ${here}, the last location of ${region?.name ?? 'the region'}.`
 }

@@ -1,5 +1,6 @@
 import { slotsFilledIn } from '../data/artSlots.ts'
 import { ArtCard } from './ArtCard.tsx'
+import { moveOnDestination } from './play.ts'
 import { useGame, useGameView } from './useGame.ts'
 
 const mapTiles = slotsFilledIn(1).filter((slot) => slot.kind === 'map-tile')
@@ -12,12 +13,13 @@ export function MapTab() {
   const location = useGame((s) => s.state.location)
   const won = useGame((s) => s.state.win !== null)
   const ended = useGame((s) => s.state.endOfSlice)
+  const next = useGame((s) => moveOnDestination(config, s.state))
   const places = config.regions[region]?.locations ?? []
   const stateOf = (i: number): string => {
     if (i < location) return 'Won'
-    if (i > location) return 'Locked'
+    if (i > location) return places[i] === next ? 'Next: ready to move on' : 'Locked'
     if (!won) return 'Current'
-    if (i + 1 < places.length) return 'Current, won: ready to move on'
+    if (next !== undefined) return 'Current, won: ready to move on'
     // The core never leaves a region's last location, so there is nothing to move on to (D17).
     return ended ? 'Current, won: the region is complete' : 'Current, won: the last location of the region'
   }
