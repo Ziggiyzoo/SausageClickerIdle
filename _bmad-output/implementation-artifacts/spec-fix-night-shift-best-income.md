@@ -139,6 +139,9 @@ context:
 
 ## Review Triage Log
 
+- Build review: not run. Owner instruction (2026-12-31): no review during the story; the independent bmad-code-review pass is the story's review.
+- Independent review (bmad-code-review): not yet run.
+
 ## Verification
 
 **Commands:**
