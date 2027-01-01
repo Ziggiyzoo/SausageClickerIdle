@@ -117,6 +117,7 @@ describe('the region gate', () => {
       {
         id: 'market-town',
         name: 'Market Town',
+        tierLabel: 'Stand',
         itemIds: ['onion-fryer'],
         locations: [
           { id: 'market-square', name: 'Market Square', rivalName: 'Batterside Market Hatch', rivalGrowthScale: 1 },
