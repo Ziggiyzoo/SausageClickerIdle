@@ -2,8 +2,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { fromNumber, toNumber } from '../core/big/index.ts'
 import { createCore } from '../core/index.ts'
-import type { GameState, OfflineSummary } from '../core/index.ts'
+import type { Conquered, GameState, OfflineSummary } from '../core/index.ts'
 import { tinyConfig } from '../core/config/fixture.ts'
+import { config as shippedConfig } from '../data/index.ts'
 import { createMemoryPlatform } from '../platform/index.ts'
 import { SAVE_KEYS, createSaveStore } from '../runtime/index.ts'
 import { bootGame } from './boot.ts'
@@ -147,6 +148,70 @@ describe('a saved game', () => {
     const second = await ready(platform)
     expect(second.runtime.getSnapshot().state.clicks).toBe(saved.clicks)
     expect(second.runtime.getSnapshot().state.rng).toEqual(saved.rng)
+  })
+})
+
+// Issue 152 (AC 4): a player who moved on with an empty cart holds conquered locations, so an absence earns Shares and no Cash.
+// The shipped config, because the tiny one has a single location and so cannot hold a record behind the player.
+const shipped = createCore(shippedConfig)
+const conqueredAt = (location: number): Conquered => ({
+  region: 0,
+  location,
+  peakShare: 0.9,
+  secondsHeld: 60,
+  dominance: 0.5,
+  startDividendPct: 0.04,
+  dominanceBonus: 0.1,
+})
+const sharesOnly = (): GameState => ({
+  ...shipped.initialState(1),
+  conquered: [conqueredAt(0), conqueredAt(1)],
+  location: 2,
+})
+const bootShipped = async (
+  platform: ReturnType<typeof platformAt>,
+  beforeStart: (r: BootReady['runtime']) => void,
+): Promise<BootReady> => {
+  const result = await bootGame({
+    core: shipped,
+    platform,
+    gameVersion: '0.1.0',
+    seed: 7,
+    reportError: vi.fn(),
+    beforeStart,
+  })
+  if (result.status !== 'ready') throw new Error('expected a ready game')
+  return result
+}
+
+describe('a Shares-only absence across a reload (issue 152, AC 4)', () => {
+  it('tells the boot listener once, and a reboot from the save credits and tells nothing more', async () => {
+    const platform = platformAt()
+    const store = createSaveStore({ storage: platform.storage, save: shipped.save, gameVersion: '0.1.0' })
+    await store.load()
+    await store.write(sharesOnly(), { savedAt: T0, highWater: T0 })
+    platform.clock.setWall(T0 + 2 * HOUR)
+    const notices: OfflineSummary[] = []
+    const offered: OfflineSummary[] = []
+    const first = await bootShipped(platform, (runtime) => {
+      runtime.onWelcomeBack((s) => offered.push(s))
+      runtime.onAwayNotice((s) => notices.push(s))
+    })
+    expect(notices).toHaveLength(1)
+    expect(offered).toEqual([])
+    const settled = first.runtime.getSnapshot().state
+    expect(toNumber(notices[0]!.sharesEarned)).toBeGreaterThan(0)
+    expect(toNumber(settled.shares) - toNumber(sharesOnly().shares)).toBeCloseTo(toNumber(notices[0]!.sharesEarned), 6)
+    expect(settled.welcomeBack).toBeNull()
+    platform.lifecycle.pageHide()
+    first.runtime.stop()
+
+    // The page opens again at once: the save holds the one settlement and its highWater, and the notice is not saved.
+    const again: OfflineSummary[] = []
+    const second = await bootShipped(platform, (runtime) => void runtime.onAwayNotice((s) => again.push(s)))
+    expect(again).toEqual([])
+    expect(toNumber(second.runtime.getSnapshot().state.shares)).toBeCloseTo(toNumber(settled.shares), 6)
+    expect(second.runtime.getSnapshot().state.welcomeBack).toBeNull()
   })
 })
 
