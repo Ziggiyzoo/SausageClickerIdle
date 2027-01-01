@@ -2398,6 +2398,7 @@ Recorded 2026-12-16, from the owner.
   evidence: PR #126 CI run 52743532932, `integration` job; the same job passed at 9b24601 and earlier commits of this PR. Not reproduced locally, and no rerun count is measured.
   owner: unassigned
   note: recommended: fix it the way Story 10.6 fixed `play.spec.ts`, so the visual check cannot read a line that a later counted click replaced, with the same assertions (the cap bound, keydowns above counted, the Too fast line and the polite message). It is a test change, so its PR lists it under the AGENTS.md rule on changed tests.
+  resolved: PR #169, 2027-01-01 (outside that fix's scope; its PR body lists the test change): the test installs Playwright's clock and pauses it one second after the start (`page.clock.install`, `page.clock.pauseAt`), so the click bucket cannot refill between the 80 keydowns and the last press cannot count. Every assertion is kept: the cap bound, keydowns above it counted, the Too fast line and the polite message.
 
 ## Deferred from: fix cloudflare-pages-deploy (2026-12-30)
 
@@ -2546,6 +2547,7 @@ Recorded 2026-12-16, from the owner.
   evidence: It failed once in CI on PR #137 (`integration`, `portrait-phone`). Locally it failed twice in 130 runs on that branch, both in the first, cold batch of 30, and passed 130 of 130 on `main` (`47ab0e7`). Nothing in its path changed in that PR, and the bucket dates from the architecture. `main`'s own CI failed `integration` the same day on another timing-dependent e2e test (`welcome-back.spec.ts:210`).
   owner: owner decision
   note: recommended: a fix branch that asserts what the cap guarantees: that some held press was refused and said so (the test already collects what the polite region said), not that the last one was. That PR lists the change to the test with its before and after.
+  resolved: PR #169, 2027-01-01: fixed as in the PR #126 entry above. The browser clock is paused instead of loosening the assertion as recommended here, so the test still checks that the last held press was refused.
 
 ## Deferred from: code review of spec-fix-zone-script-no-transform.md (2026-12-31)
 
