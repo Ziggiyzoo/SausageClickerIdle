@@ -67,7 +67,7 @@ context:
 ## Tasks & Acceptance
 
 **Execution:**
-- [ ] **Task 1 (core, red first)** -- tests first, seen failing on the baseline, then the code:
+- [x] **Task 1 (core, red first)** -- tests first, seen failing on the baseline, then the code:
   - `dividend-upgrade.test.ts`: the T14 test becomes "prices Night Shift on the best income after the move" (new expectation `bestIncome`-based); the mutation check below must fail it.
   - `night-shift.test.ts`: price is `max(current, best)` in both directions; buying an item below the best leaves the cost unchanged; cost 0 and buy refused with no income and no best; Cash at the old price refused.
   - `derive.test.ts`: `bestIncome` equals `max(incomeBeforeEvents, highestIncome)` and is unmoved by a rival event.

@@ -151,7 +151,7 @@ export type GameState = {
   // `cashEarned` is every Cash credited by play: income, counted clicks, an offline settle and the welcome-back x2, never
   // the starting Cash, the Float in the Till gift or a debug grant. `highestIncome` is the best income before rival
   // events seen after any action or boundary, lifetime; an offline settle does not advance it, and dividend upgrades are
-  // priced on it while it is above the income now (issue #133). Locations conquered is
+  // priced on it while it is above the income now (issue #133), and so is Night Shift (issue #143). Locations conquered is
   // `conquered.length`, and Shares earned is `sharesEarned`. All only grow, to Big's one-ulp rounding (OD6).
   readonly customersServed: number
   readonly cashEarned: Big
@@ -230,8 +230,7 @@ export type DividendLine = {
   readonly income: Big
   readonly level: number
   readonly maxed: boolean
-  // What the next upgrade costs: DIVIDEND_UPGRADE_SECONDS x the higher of the total income before events and
-  // `highestIncome` (issue #133) x GROWTH^level.
+  // What the next upgrade costs: DIVIDEND_UPGRADE_SECONDS x `Derived.bestIncome` (issue #133) x GROWTH^level.
   readonly upgradeCost: Big
 }
 
@@ -255,6 +254,7 @@ export type NightShiftLine = {
   readonly level: number
   readonly maxLevel: number
   readonly maxed: boolean
+  // NIGHT_SHIFT_BASE_HOURS of `Derived.bestIncome` x GROWTH^level (issue #143).
   readonly cost: Big
 }
 
@@ -270,6 +270,9 @@ export type Derived = {
   // Total income without the active rival event's effect: what the harness's income-curve check reads,
   // so an event cutting income is not a fall.
   readonly incomeBeforeEvents: Big
+  // The higher of `incomeBeforeEvents` and the saved `highestIncome`: what dividend upgrades and Night Shift are priced on,
+  // and what the Upgrades tab shows. Before events and boosts, so neither moves it.
+  readonly bestIncome: Big
   // The income of the location being played, before events and without any dividend line: the base
   // dividends are paid on (so they never feed themselves), and what a counter's goal scales from.
   readonly locationIncomeBeforeEvents: Big
