@@ -2,7 +2,7 @@
 title: 'Price Night Shift on the best income, and show that income on the Upgrades tab'
 type: 'bugfix'
 created: '2027-01-01'
-status: 'in-progress'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 baseline_commit: 'af31369396576bbb5203346547023999e91d4a47'
@@ -100,6 +100,7 @@ context:
   - Nightly (`npm run sim:nightly`): verdict pass; the JSON is byte-identical to the baseline (sha256 `ddb26811...c20ec`). `mixed` and `longAbsence` end income, decisions and bands are as recorded above.
   - `make migrate seed integration`: exit 0; the `compare` table against the golden shows a delta of 0 on every row.
   - Why: no profile buys a Night Shift level in region 1 at the shipped price (T15), and the new price is never below the old one, so the bot's decisions cannot differ. The `baseline` bot pays the core's derived cost (`night-shift-policy.test.ts`), so a future change that makes a level reachable would move the report and show.
+- **Balance rerun before the status commit (2027-01-01, heavy lock, head `c999cac`; review question 4, S4 exception): nothing moved.** The per-PR JSON is byte-identical to `tests/fixtures/reports/phase1.json` (sha256 `f06e1ac6...31e4`); the nightly JSON is byte-identical to the base (sha256 `ddb26811...c20ec`); `make migrate seed integration` exited 0 (build, smoke, the full Playwright suite including `tabs.spec.ts`, the harness and the golden compare, delta 0 on every row). After merging main (a conflict in `deferred-work.md` and `game-architecture.md`, both sides kept), `src/core` and `src/sim` are unchanged from that head, so the results hold; `make lint unit` passed (4589 tests) and `npx playwright test tests/e2e/tabs.spec.ts` passed (46).
 - **Docs changed by Task 3.** Decision log and GDD: D59 (the D58 row says its Night Shift sentence is superseded); GDD text at the dividend price, the Night Shift row and the `NIGHT_SHIFT_*` row; `epics.md` FR27 and Story 6.5's two criteria; `game-architecture.md` (Story 6.5 "As built", the Upgrades tab, Story 12.3's peak, the open-items line); `docs/standards/testing.md` (the `baseline` paragraph); `deferred-work.md` (the T14 entry `reopened:`, "Reopen T14?" and the Best income line entry `resolved:`, a new `owner: story 12.3` entry). `prd.md` states no FR27 and no Night Shift price (its lines 52, 98 and 128 only say Night Shift is not a Phase 2 reachability target), so it is unchanged; the Code Map's "`prd.md` FR27" names a line that does not exist (FR27 lives in `epics.md` line 75).
 - **SCHEMA_VERSION does not bump.** No file under `src/core/save/` changes. Existing saves: one whose current income is below its saved `highestIncome` (any save made after a move) sees a dearer Night Shift on first load. Nothing it holds changes, and levels bought keep their level.
 - **Claims and the tests that check them:**
