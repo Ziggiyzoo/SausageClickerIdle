@@ -306,8 +306,9 @@ test.describe('a Shares-only return (issue 152; AC 5, 6, 7)', () => {
     await expect(notice.getByRole('listitem').nth(0)).toHaveText('You were away 2 hours.')
     await expect(notice.getByRole('listitem').nth(1)).toHaveText('Time credited: 2 hours.')
     await expect(notice.getByRole('listitem').nth(2)).toHaveText('The offline cap was not hit.')
-    await expect(notice.getByRole('listitem').nth(3)).toHaveText('Cash earned: 0.')
-    await expect(notice.getByRole('listitem').nth(4)).toHaveText(`Shares earned: ${named(summary.sharesEarned)}.`)
+    // Owner decision 2027-01-01 (PR #164): no "Cash earned: 0." line; the no-x2 line below already says it.
+    await expect(notice.getByRole('listitem').nth(3)).toHaveText(`Shares earned: ${named(summary.sharesEarned)}.`)
+    await expect(notice.getByRole('listitem').filter({ hasText: /^Cash earned/ })).toHaveCount(0)
     await expect(notice).toContainText(SPEND)
     await expect(notice).toContainText('You earned no Cash, so there is no x2 to claim.')
     // No Play button: only Close. It is announced politely, once, in the offers region.

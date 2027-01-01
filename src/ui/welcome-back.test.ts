@@ -275,7 +275,6 @@ const NOTICE_LINES = [
   'You were away 2 hours.',
   'Time credited: 2 hours.',
   'The offline cap was not hit.',
-  'Cash earned: 0.',
   'Shares earned: 97.2.',
   'Spend your Shares on Franchise upgrades in the Shares tab.',
   'You earned no Cash, so there is no x2 to claim.',

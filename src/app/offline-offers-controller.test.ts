@@ -812,7 +812,6 @@ describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
     'You were away 2 hours.',
     'Time credited: 2 hours.',
     'The offline cap was not hit.',
-    'Cash earned: 0.',
     'Shares earned: 97.2.',
     'Your market share was 0% when you left and is still 0%, so the rival did not pull ahead. A rival event that was running is not counted in either figure.',
     'Spend your Shares on Franchise upgrades in the Shares tab.',
@@ -833,6 +832,17 @@ describe('the Shares-only notice (issue 152, AC 4 and 5)', () => {
     controller.showNotice(sharesOnly())
     expect(controller.props().notice!.lines).toEqual(NOTICE_LINES)
     expect(controller.props().dialog).toBeNull()
+  })
+
+  // Owner decision 2027-01-01 (PR #164): "Cash earned: 0." only repeated the no-x2 line, so the notice drops it; a record's
+  // dialog keeps its Cash line.
+  it('has no Cash earned line, although the record dialog keeps one', () => {
+    const { controller } = setup({ welcomeBack: null })
+    controller.start()
+    controller.showNotice(sharesOnly())
+    expect(controller.props().notice!.lines.filter((line) => line.startsWith('Cash earned'))).toEqual([])
+    const record = setup({ welcomeBack: offer(5000) })
+    expect(record.controller.props().dialog!.lines).toContain('Cash earned: 5000.')
   })
 
   it('names the tab Franchise upgrades are bought in by the label the tab bar draws', () => {

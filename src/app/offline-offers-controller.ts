@@ -403,7 +403,12 @@ export const createOfflineOffersController = ({
   const noticeProps = (state: GameState): WelcomeBackNoticeProps | null =>
     notice === null || state.welcomeBack !== null
       ? null
-      : { lines: [...summaryLines(notice), SPEND, NO_X2], playing: sessionOf(state) !== null, onClose: closeNotice }
+      : {
+          // Owner decision 2027-01-01 (PR #164): "Cash earned: 0." only repeated NO_X2, so the notice drops it; a record keeps it.
+          lines: [...summaryLines(notice).filter((line) => !line.startsWith('Cash earned')), SPEND, NO_X2],
+          playing: sessionOf(state) !== null,
+          onClose: closeNotice,
+        }
 
   const dialog = (state: GameState): WelcomeBackDialogProps | null =>
     state.welcomeBack === null
