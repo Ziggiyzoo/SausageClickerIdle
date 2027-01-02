@@ -4,6 +4,7 @@ import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { PHASES } from './phases.ts'
 import { PROFILES } from './profiles.ts'
+import { createRecorder, NIGHT_SHIFT_PURCHASE } from './recorder.ts'
 import { buildReport, toMarkdown } from './report.ts'
 import { runOne } from './run.ts'
 import type { Stage } from './types.ts'
@@ -612,5 +613,61 @@ describe('Phase 2 report targets', () => {
       status: 'fail',
       actual: value,
     })
+  })
+})
+
+describe('Phase 2 report-only readings', () => {
+  const options = {
+    core,
+    seed: 1,
+    phase: 2,
+    gameVersion: '0.0.0',
+    nodeVersion: 'v26',
+    phaseExit: false,
+    maxSimDays: 14,
+  }
+
+  it('prints never bought for a baseline run and leaves Phase 1 reports alone', () => {
+    const profile = PROFILES.baseline!
+    const result = runOne(core, profile, 1, { endTime: 30, phase: PHASES.get(2)! })
+    const r = buildReport({ ...options, profile, result })
+
+    expect(JSON.parse(JSON.stringify(r)).firstNightShiftPurchase).toBeNull()
+    expect(toMarkdown([r])).toContain('| baseline | 1 | First Night Shift purchase | never bought | — | — |')
+    expect(report()).not.toHaveProperty('firstNightShiftPurchase')
+    expect(toMarkdown([report()])).not.toContain('## Phase 2 readings')
+  })
+
+  it('shows both clocks and the mixed region 3 session without changing target results', () => {
+    const profile = PROFILES.mixed!
+    const result = runOne(core, profile, 1, { endTime: 30, phase: PHASES.get(2)! })
+    const live = { state: core.initialState(1) }
+    const recorder = createRecorder(core, live, live.state.time)
+    recorder.notePurchase(config.items[0]!.id)
+    recorder.noteAway(28_800)
+    live.state = { ...live.state, time: 1_500 }
+    recorder.notePurchase(NIGHT_SHIFT_PURCHASE)
+    const finish: Stage = {
+      kind: 'region',
+      id: '3',
+      reachedAtSec: 60_290,
+      reachedAtGameSec: 2_690,
+      sessionIndex: 3,
+      durationSec: 725,
+      ratioToPrevious: null,
+    }
+    const stages = [...result.stages, finish]
+    const withoutPurchase = buildReport({ ...options, profile, result: { ...result, stages } })
+    const r = buildReport({ ...options, profile, result: { ...result, stages: [...stages, ...recorder.stages] } })
+
+    expect(JSON.parse(JSON.stringify(r)).firstNightShiftPurchase).toEqual({ wallSeconds: 30_300, gameSeconds: 1_500 })
+    expect(r.stages).toContainEqual(finish)
+    expect(r.targets).toEqual(withoutPurchase.targets)
+    expect(r.verdict).toBe(withoutPurchase.verdict)
+    const section = toMarkdown([r]).split('## Phase 2 readings\n')[1]?.split('\n## ')[0]
+    expect(section).toContain('| mixed | 1 | First Night Shift purchase | 30300 | 1500 | — |')
+    expect(section).toContain('| mixed | 1 | Region 3 finish | 60290 | 2690 | 3 |')
+    expect(section).not.toMatch(/status|verdict|pass|fail/i)
+    expect(buildReport({ ...options, profile: PROFILES.active!, result }).firstNightShiftPurchase).toBeUndefined()
   })
 })

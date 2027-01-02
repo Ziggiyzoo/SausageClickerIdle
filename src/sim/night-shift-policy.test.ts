@@ -6,7 +6,9 @@ import type { GameState } from '../core/index.ts'
 import { config } from '../data/index.ts'
 import { createPaybackPolicy, nightShiftPayback } from './policy.ts'
 import { holdingEverything } from './held.testing.ts'
+import { PHASES } from './phases.ts'
 import { PROFILES, nightShiftPattern } from './profiles.ts'
+import { createRecorder, NIGHT_SHIFT_PURCHASE } from './recorder.ts'
 import { buildReport } from './report.ts'
 import { runOne } from './run.ts'
 
@@ -133,6 +135,62 @@ describe('a run that buys it', () => {
     )
     const d = core.derive(run.finalState, core.context())
     expect(d.offlineRate).toBeGreaterThan(config.balance.OFFLINE_RATE)
+  })
+})
+
+describe('Phase 2 first Night Shift purchase', () => {
+  const phase = PHASES.get(2)!
+  const profile = PROFILES.baseline!
+  const report = (result: ReturnType<typeof runOne>, buyer = profile) =>
+    buildReport({
+      core,
+      profile: buyer,
+      seed: 1,
+      phase: 2,
+      result,
+      gameVersion: '0.0.0',
+      nodeVersion: process.version,
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+
+  it('records a successful purchase through the driver', () => {
+    const start = lateGame()
+    const result = runOne(core, profile, 1, { start, endTime: start.time + 1, phase })
+
+    expect(result.stats.purchases[NIGHT_SHIFT_PURCHASE]).toBeGreaterThan(0)
+    expect(report(result).firstNightShiftPurchase).toEqual({ wallSeconds: 0, gameSeconds: 0 })
+  })
+
+  it('leaves the reading empty when the core refuses the purchase', () => {
+    const refusing = {
+      ...core,
+      apply: ((state, action) =>
+        action.type === 'buyNightShift' ? state : core.apply(state, action)) satisfies typeof core.apply,
+    }
+    const start = lateGame()
+    const result = runOne(refusing, profile, 1, { start, endTime: start.time + 1, phase })
+
+    expect(result.fault).toContain('night-shift')
+    expect(result.stats.purchases[NIGHT_SHIFT_PURCHASE]).toBeUndefined()
+    expect(report(result).firstNightShiftPurchase).toBeNull()
+  })
+
+  it('keeps the first Night Shift success, dated from launch on both clocks', () => {
+    const mixed = PROFILES.mixed!
+    const result = runOne(core, mixed, 1, { endTime: 30, phase })
+    const live = { state: { ...core.initialState(1), time: 25 } }
+    const recorder = createRecorder(core, live, live.state.time)
+    recorder.notePurchase(config.items[0]!.id)
+    recorder.noteAway(300)
+    live.state = { ...live.state, time: 40 }
+    recorder.notePurchase(NIGHT_SHIFT_PURCHASE)
+    live.state = { ...live.state, time: 50 }
+    recorder.notePurchase(NIGHT_SHIFT_PURCHASE)
+
+    const reading = report({ ...result, stages: recorder.stages }, mixed)
+    expect(reading.firstNightShiftPurchase).toEqual({ wallSeconds: 315, gameSeconds: 15 })
+    expect(reading.stages.filter(({ kind }) => kind === 'firstPurchase')).toHaveLength(1)
   })
 })
 
