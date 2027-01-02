@@ -3,7 +3,7 @@ title: 'Story 11.1 Tier-up into regions 2 and 3'
 type: 'feature'
 created: '2027-01-01'
 baseline_commit: '3a8f734952f23c5a7144e445f3b27675fd72dafc'
-status: 'review'
+status: 'done'
 route: 'dispatch'
 review_loop_iteration: 0
 context:

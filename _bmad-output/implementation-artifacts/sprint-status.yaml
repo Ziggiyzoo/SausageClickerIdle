@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 12-12-2026 20:53
-last_updated: 01-01-2027 19:38
+last_updated: 02-01-2027 00:02
 project: SausageClickerIdle
 project_key: NOKEY
 tracking_system: file-system
@@ -126,7 +126,7 @@ development_status:
   post-phase-1-share-bar-win-marker: backlog
 
   epic-11: in-progress
-  11-1-tier-up-into-regions-2-and-3: review
+  11-1-tier-up-into-regions-2-and-3: done
   11-2-phase-2-harness-run-and-the-regions-2-and-3-targets: backlog
   11-3-item-5-to-8-signature-effects-and-the-offline-rate-clamp: backlog
   11-4-tier-up-dialog-and-the-nine-row-item-list: backlog
