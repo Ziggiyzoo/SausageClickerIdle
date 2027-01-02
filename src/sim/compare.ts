@@ -33,7 +33,7 @@ export const parseReports = (text: string, name: string): Report[] => {
   for (const r of list) {
     if (
       !isRecord(r) ||
-      typeof r.reportVersion !== 'number' ||
+      r.reportVersion !== REPORT_VERSION ||
       !isRecord(r.meta) ||
       !isString(r.meta.node) ||
       !isNumber(r.meta.maxSimDays) ||

@@ -2,9 +2,11 @@ import type { StageKind } from '../data/targets/phase1.ts'
 
 // Shared by the runner and the evaluator, which would otherwise import each other.
 export type Stage = {
-  readonly kind: StageKind
+  readonly kind: StageKind | 'dimension'
   readonly id: string
   readonly reachedAtSec: number
+  readonly reachedAtGameSec?: number
+  readonly sessionIndex?: number | null
   readonly durationSec: number
   readonly ratioToPrevious: number | null
   // A measured quantity a stage carries besides time (dividend share, move-on ratio).
@@ -40,7 +42,7 @@ export type OfflineStats = {
   readonly cashEarned: string
   readonly boostCashEarned: string
   readonly welcomeBonus: string
-  // Start to the region's last win, null when the run did not complete the region. The wall clock includes the time
+  // Start to region 1's last win, null when the run did not complete region 1. The wall clock includes the time
   // away; the game clock is play alone.
   readonly regionComplete: { readonly wallSeconds: number; readonly playSeconds: number } | null
 }

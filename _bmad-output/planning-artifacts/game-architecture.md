@@ -650,11 +650,11 @@ Key invariants as tests: **step-size invariance** (stepping 1 x 60 s equals 600 
 node src/sim/cli.ts run \
   --profile idle,active,baseline   # one or more
   --seeds 1-5                      # RNG seeds; all must pass
-  --phase 1                        # selects the targets module and stop rule (sim/phases.ts); every phase runs the shipped config (§20.10, B-5)
+  --phase 1|2                      # selects region 1 or the Ascend unlock as the stop, with that phase's targets and the same shipped config (§20.10, B-5)
   --set KEY=value ...              # config overrides, validated
   --config overrides.json
   --max-sim-days 14                # stop a run that has not finished by then; counts as a stall failure (Story 3.2)
-  --phase-exit                     # exit run: a required stage that is not-yet-available fails (H-1; requiredAtPhase1Exit, per phase as requiredAtPhaseExit from Story 11.2, §20.10)
+  --phase-exit                     # exit run: a missing stage with requiredAtPhaseExit fails for the selected phase and profile (§20.10, H-1, H-6)
   --out report.json  --md report.md  --summary   # --summary appends to $GITHUB_STEP_SUMMARY
 node src/sim/cli.ts compare a.json b.json        # delta table between two --out files (Story 3.2); informational, exit 0
 ```

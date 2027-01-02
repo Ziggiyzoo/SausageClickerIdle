@@ -29,7 +29,9 @@ import type { StageStatus, TargetResult } from './targets.ts'
 // Achievements section gains a Family unlocks column.
 // 10: a target's `status` can be `pass (tolerance)` (D35), and `mixed` and `longAbsence` carry two regression-band targets
 // (post-Epic-9 balance fix, P5).
-export const REPORT_VERSION = 10
+// 11: progression wins carry both clocks and the absence session. Stage statuses identify concrete stages and
+// expose the per-phase `requiredAtPhaseExit` flag (Story 11.2).
+export const REPORT_VERSION = 11
 
 export type Report = {
   readonly reportVersion: typeof REPORT_VERSION
@@ -118,7 +120,10 @@ export const buildReport = (input: {
       phaseExit: input.phaseExit,
       ...(input.autoCounter === true ? { autoCounter: true as const } : {}),
     },
-    stages: result.stages,
+    stages:
+      input.profile.absence === undefined
+        ? result.stages
+        : result.stages.map((stage) => (stage.sessionIndex === null ? { ...stage, sessionIndex: 1 } : stage)),
     stageStatus: evaluation.stageStatus,
     samples: result.samples,
     stats: result.stats,
@@ -142,6 +147,9 @@ const bounds = (b: Bounds): string => {
 const measured = (t: TargetResult): string =>
   typeof t.actual === 'number' && Number.isFinite(t.actual) ? `${Number(t.actual.toPrecision(6))} ${t.unit}` : 'n/a'
 
+// One decimal place: a wall time past 1e6 s must not print in exponent form or lose its whole seconds.
+const seconds = (n: number): string => String(Number(n.toFixed(1)))
+
 const offlineSection = (reports: readonly Report[]): string[] => {
   const away = reports.filter((r) => r.offline !== undefined)
   if (away.length === 0) return []
@@ -150,8 +158,6 @@ const offlineSection = (reports: readonly Report[]): string[] => {
     return Number.isFinite(n) ? String(Number(n.toPrecision(6))) : encoded
   }
   const share = (n: number): string => (Number.isFinite(n) ? n.toFixed(4) : 'n/a')
-  // One decimal place: a wall time past 1e6 s must not print in exponent form or lose its whole seconds.
-  const seconds = (n: number): string => String(Number(n.toFixed(1)))
   const lines = [
     '',
     '## Offline absences',
@@ -266,9 +272,31 @@ export const toMarkdown = (reports: readonly Report[]): string => {
   }
   lines.push(
     '',
+    '## Progression wins',
+    '',
+    row(['Profile', 'Seed', 'Stage', 'Wall time (s)', 'Game time (s)', 'Session']),
+    row(['---', '---', '---', '---', '---', '---']),
+  )
+  for (const r of reports) {
+    for (const s of r.stages) {
+      if (s.reachedAtGameSec === undefined) continue
+      lines.push(
+        row([
+          r.meta.profile,
+          r.meta.seed,
+          `${s.kind} ${s.id}`,
+          seconds(s.reachedAtSec),
+          seconds(s.reachedAtGameSec),
+          s.sessionIndex ?? '—',
+        ]),
+      )
+    }
+  }
+  lines.push(
+    '',
     '## Targets',
     '',
-    'A target with no producer yet is not-yet-available; it fails only a Phase 1 exit run. A result between the nominal and the effective bound passes but is shown as pass (tolerance): it needs an owner decision, and nominal is the bound to meet (D35).',
+    'A target with no producer yet is not-yet-available. A missing stage can fail a run if that stage is expected. A result between the nominal and effective bounds is shown as pass (tolerance) and needs an owner decision (D35).',
     '',
     row(['Profile', 'Seed', 'Target', 'Status', 'Nominal', 'Effective', 'Measured']),
     row(['---', '---', '---', '---', '---', '---', '---']),

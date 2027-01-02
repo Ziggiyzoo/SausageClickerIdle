@@ -42,8 +42,9 @@ export type TargetResult = {
 }
 export type StageStatus = {
   readonly kind: ExpectedStage['kind']
+  readonly id?: string
   readonly status: 'reached' | 'not-yet-available'
-  readonly requiredAtPhase1Exit: boolean
+  readonly requiredAtPhaseExit: boolean
 }
 export type Evaluation = {
   readonly targets: TargetResult[]
@@ -69,14 +70,18 @@ const describe = (b: Bounds): string => {
 }
 
 const ofKind = (stages: readonly Stage[], kind: string): Stage[] => stages.filter((s) => s.kind === kind)
+const matchesStage = (def: ExpectedStage, stage: Stage): boolean =>
+  stage.kind === def.kind && (def.id === undefined || stage.id === def.id)
 
 // The largest duration ratio between consecutive stages of one kind (location to location, region
 // to region); null when no kind has two stages.
-const stallRatio = (stages: readonly Stage[]): number | null => {
+const stallRatio = (stages: readonly Stage[], eligible: readonly Stage[]): number | null => {
   let worst: number | null = null
   for (const kind of ['location', 'region']) {
     const list = ofKind(stages, kind)
     for (let i = 1; i < list.length; i++) {
+      // Keep the previous stage as the denominator across a region or phase boundary.
+      if (!eligible.includes(list[i]!)) continue
       const before = list[i - 1]!.durationSec
       const now = list[i]!.durationSec
       // A zero-length previous stage makes any longer stage a stall; two zero-length ones are no ratio.
@@ -90,7 +95,22 @@ const stallRatio = (stages: readonly Stage[]): number | null => {
 
 type Measured = { actual: number | null; detail?: string; failure?: string }
 
-const measure = (target: Target, facts: RunFacts, group: string): Measured => {
+const dividendBand = (stages: readonly Stage[], nominal: Bounds, effective: Bounds): Measured => {
+  const windows = ofKind(stages, 'dividend')
+  const readings: number[] = []
+  for (const { id, value } of windows) {
+    if (value === undefined || !Number.isFinite(value))
+      return { actual: null, failure: `region ${id} dividend window produced without a finite measurement` }
+    readings.push(value)
+  }
+  // One target row represents all windows. Show a failing window first, then one that needs tolerance.
+  return {
+    actual:
+      readings.find((n) => !within(n, effective)) ?? readings.find((n) => !within(n, nominal)) ?? readings[0] ?? null,
+  }
+}
+
+const measure = (target: Target, facts: RunFacts, group: string, eligible: readonly Stage[]): Measured => {
   const { stages } = facts
   switch (target.measure) {
     case 'firstLocationWin':
@@ -98,7 +118,7 @@ const measure = (target: Target, facts: RunFacts, group: string): Measured => {
     case 'firstRegionComplete':
       return { actual: ofKind(stages, 'region')[0]?.reachedAtSec ?? null }
     case 'locationArrivalToWin': {
-      const d = ofKind(stages, 'location').map((s) => s.durationSec)
+      const d = ofKind(eligible, 'location').map((s) => s.durationSec)
       return { actual: d.length === 0 ? null : Math.max(...d) }
     }
     case 'dividendShare':
@@ -106,7 +126,7 @@ const measure = (target: Target, facts: RunFacts, group: string): Measured => {
     case 'moveOnRatio':
       return { actual: ofKind(stages, 'moveOn')[0]?.value ?? null }
     case 'stallRatio':
-      return { actual: stallRatio(stages) }
+      return { actual: stallRatio(stages, eligible) }
     case 'regionPlaySeconds': {
       const seconds = facts.regionPlaySeconds ?? null
       return seconds === null
@@ -163,6 +183,8 @@ export const evaluate = (input: {
   const tolerance = input.tolerance ?? TOLERANCE
   const group = Object.hasOwn(profileGroups, input.profile) ? profileGroups[input.profile]! : null
   const produced = new Set(input.facts.stages.map((s) => s.kind))
+  const eligible =
+    phase === 1 ? input.facts.stages : input.facts.stages.filter((s) => stageDefs.some((d) => matchesStage(d, s)))
   const results: TargetResult[] = []
   if (group !== null) {
     for (const target of input.targets) {
@@ -178,10 +200,13 @@ export const evaluate = (input: {
         nominal,
         effective,
       }
-      const m = measure(target, input.facts, group)
+      const m =
+        phase !== 1 && target.measure === 'dividendShare'
+          ? dividendBand(eligible, nominal, effective)
+          : measure(target, input.facts, group, eligible)
       // The income curve is a check on a stage the run always makes when it finishes: a run that
       // did not is a failure, not an absence.
-      const stageAbsent = target.stage !== null && !produced.has(target.stage)
+      const stageAbsent = target.stage !== null && !eligible.some((s) => s.kind === target.stage)
       const nothingToCompare =
         target.stage === null && m.actual === null && m.failure === undefined && target.type !== 'check'
       if (target.measure !== 'incomeCurve' && (stageAbsent || nothingToCompare)) {
@@ -218,13 +243,12 @@ export const evaluate = (input: {
     }
   }
   const stageStatus: StageStatus[] = stageDefs.map((d) => {
-    const reached = input.facts.stages.some(
-      (stage) => stage.kind === d.kind && (d.id === undefined || stage.id === d.id),
-    )
+    const reached = input.facts.stages.some((stage) => matchesStage(d, stage))
     return {
       kind: d.kind,
+      ...(d.id === undefined ? {} : { id: d.id }),
       status: reached ? 'reached' : 'not-yet-available',
-      requiredAtPhase1Exit: d.requiredAtPhase1Exit,
+      requiredAtPhaseExit: d.requiredAtPhase1Exit,
     }
   })
   const reasons: string[] = []
@@ -239,7 +263,7 @@ export const evaluate = (input: {
   // Only the targets this profile carries are asked, so the held profile is not asked for a dividend stage.
   // A run that never completed region 1 (a short window, or one that stopped) had no reason to make the stage:
   // no-stall and the region targets speak for it. An exit run reports the same absence through its stage rule below.
-  if (!input.phaseExit && produced.has('region'))
+  if (phase === 1 && !input.phaseExit && produced.has('region'))
     for (const r of results) {
       const stage = input.targets.find((t) => t.id === r.id)?.stage
       if (r.status !== 'not-yet-available' || !stageDefs.some((d) => d.kind === stage && d.failsIfAbsent)) continue
@@ -250,19 +274,21 @@ export const evaluate = (input: {
           : `target ${r.id} cannot be measured: the ${stage} stage has a producer and this run made none`,
       )
     }
-  // An exit run needs no target group: a profile with none must not pass it vacuously.
-  if (input.phaseExit) {
-    const exit = `Phase ${phase} exit`
-    for (const [i, s] of stageStatus.entries()) {
-      const { groups, id } = stageDefs[i]!
-      if (groups !== undefined && (group === null || !groups.includes(group))) continue
-      if (s.requiredAtPhase1Exit && s.status === 'not-yet-available') {
-        const stage = id === undefined ? s.kind : `${s.kind} ${id}`
-        reasons.push(
-          `stage ${stage} is required at the ${exit} and is not-yet-available (${phase === 1 ? 'H-1' : 'H-6'})`,
-        )
-      }
+  const exit = `Phase ${phase} exit`
+  for (const [i, s] of stageStatus.entries()) {
+    if (s.status === 'reached') continue
+    const { groups, failsIfAbsent } = stageDefs[i]!
+    if (groups !== undefined && (group === null || !groups.includes(group))) continue
+    const stage = s.id === undefined ? s.kind : `${s.kind} ${s.id}`
+    if (input.phaseExit && s.requiredAtPhaseExit) {
+      reasons.push(
+        `stage ${stage} is required at the ${exit} and is not-yet-available (${phase === 1 ? 'H-1' : 'H-6'})`,
+      )
+    } else if (phase !== 1 && input.facts.finished && failsIfAbsent) {
+      reasons.push(`stage ${stage} is expected when Phase ${phase} finishes and is not-yet-available`)
     }
+  }
+  if (input.phaseExit) {
     // A stall check that had nothing to compare would otherwise pass the exit run unseen: no stage
     // stands behind it, so the stage rule above cannot catch it.
     for (const r of results)
