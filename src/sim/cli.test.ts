@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -148,7 +148,6 @@ describe('sim cli exit codes', () => {
     [['run', '--profile', 'nobody']],
     [['run', '--seeds', 'x']],
     [['run', '--seeds', '5-1']],
-    [['run', '--phase', '2']],
     [['run', '--set', 'CLICK_CAP=-1']],
     [['run', '--set', 'NOT_A_KEY=1']],
     [['run', '--config', '/no/such/file.json']],
@@ -156,6 +155,14 @@ describe('sim cli exit codes', () => {
     const r = main(argv)
     expect(r.code).toBe(2)
     expect(r.stderr).not.toBe('')
+  })
+
+  it('refuses an unrecognised phase before starting the runner', () => {
+    const runner = vi.fn(runOne)
+    const r = main(['run', '--phase', '99'], { runner })
+    expect(r.code).toBe(2)
+    expect(r.stderr).toContain('--phase 99 is not available (phases: 1,2)')
+    expect(runner).not.toHaveBeenCalled()
   })
 
   it('rejects --out and --md naming one file, an unwritable output and a __proto__ key', () => {
@@ -535,6 +542,43 @@ describe('sim cli faults and early stops', () => {
 })
 
 describe('sim cli output', () => {
+  it('dispatches phase-specific targets on the same config and applies target overrides', ({ onTestFinished }) => {
+    const d = dir()
+    onTestFinished(() => rmSync(d, { recursive: true }))
+    const read = (phase: string) => {
+      const out = join(d, `phase-${phase}.json`)
+      const r = main(
+        [
+          'run',
+          '--phase',
+          phase,
+          '--profile',
+          'idle',
+          '--seeds',
+          '1',
+          '--out',
+          out,
+          '--set',
+          'STALL_RATIO=4',
+          ...SHORT,
+        ],
+        WINDOW,
+      )
+      expect(r.code, r.stderr).toBe(0)
+      return (JSON.parse(readFileSync(out, 'utf8')) as Report[])[0]!
+    }
+    const phase1 = read('1')
+    const phase2 = read('2')
+    expect(phase2.meta.phase).toBe(2)
+    expect(phase2.meta.configHash).toBe(phase1.meta.configHash)
+    expect(phase1.targets.map((t) => t.id)).toContain('first-location-win')
+    expect(phase2.targets.map((t) => t.id)).toEqual(['stall-ratio', 'location-attainable', 'dividend-band', 'no-stall'])
+    expect(phase2.targets.find((t) => t.id === 'stall-ratio')).toMatchObject({
+      nominal: { max: 4 },
+      effective: { max: 4.4 },
+    })
+  })
+
   it('writes JSON and Markdown reports and appends the summary', () => {
     const d = dir()
     const summary = join(d, 'summary.md')
