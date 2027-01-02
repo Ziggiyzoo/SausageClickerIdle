@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error plain .mjs script with no type declarations
-import { CI_SIM, NIGHTLY_SIM, nightlySimArgs } from '../../scripts/ci-sim-args.mjs'
+import { CI_SIM, NIGHTLY_SIM, ciPhase2SimArgs, nightlySimArgs } from '../../scripts/ci-sim-args.mjs'
 
 // The nightly runs themselves are exercised by src/sim/offline-profiles.test.ts; this file checks the wiring only, so
 // `make unit` does not run all ten of them twice.
@@ -14,7 +14,15 @@ describe('the nightly offline tier (Story 6.6, OD2)', () => {
     expect(NIGHTLY_SIM.seeds).toBe('1-5')
     expect(CI_SIM.profiles).toBe('idle,active,baseline,activeHeld')
     for (const name of NIGHTLY_SIM.profiles.split(',')) expect(CI_SIM.profiles.split(',')).not.toContain(name)
-    expect(nightlySimArgs({ out: 'a.json' }).join(' ')).toContain('--profile mixed,longAbsence --seeds 1-5')
+    expect(nightlySimArgs({ out: 'a.json' }).join(' ')).toBe(
+      'src/sim/cli.ts run --phase 1 --profile mixed,longAbsence --seeds 1-5 --out a.json',
+    )
+  })
+
+  it('keeps both nightly profiles out of the Phase 2 per-PR run', () => {
+    const args = ciPhase2SimArgs({ out: 'a.json' }) as string[]
+    const profiles = args[args.indexOf('--profile') + 1].split(',')
+    for (const name of NIGHTLY_SIM.profiles.split(',')) expect(profiles).not.toContain(name)
   })
 
   it('is the `sim:nightly` npm script', () => {

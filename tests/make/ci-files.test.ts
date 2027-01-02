@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error plain .mjs script with no type declarations
-import { ciSimArgs, CI_SIM } from '../../scripts/ci-sim-args.mjs'
+import { ciPhase2SimArgs, ciSimArgs, CI_SIM } from '../../scripts/ci-sim-args.mjs'
 import { createCore } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
 import { parseReports } from '../../src/sim/compare.ts'
@@ -14,6 +14,14 @@ import { runOne } from '../../src/sim/run.ts'
 const GOLDEN = 'tests/fixtures/reports/phase1.json'
 const TESTING_DOC = 'docs/standards/testing.md'
 const HEADERS = 'public/_headers'
+
+it('documents the Phase 2 CI command with its three profiles and five seeds', () => {
+  const args = ciPhase2SimArgs({ out: 'reports/phase2.json', md: 'reports/phase2.md' }).join(' ')
+  expect(args).toBe(
+    'src/sim/cli.ts run --phase 2 --profile idle,active,baseline --seeds 1-5 --out reports/phase2.json --md reports/phase2.md',
+  )
+  expect(readFileSync(TESTING_DOC, 'utf8')).toContain(`node ${args}`)
+})
 
 describe('golden report', () => {
   it('exists and parses as a harness report', () => {
