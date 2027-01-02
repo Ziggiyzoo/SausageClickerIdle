@@ -42,6 +42,15 @@ export const DIVIDEND_PURCHASE = DIVIDEND_PURCHASE_KEY
 export const FRANCHISE_PURCHASE = FRANCHISE_PURCHASE_KEY
 export const NIGHT_SHIFT_PURCHASE = NIGHT_SHIFT_PURCHASE_KEY
 
+type NightShiftPurchaseStage = Stage & { readonly reportOnly: true; readonly reachedAtGameSec: number }
+
+export const isNightShiftPurchaseStage = (stage: Stage): stage is NightShiftPurchaseStage =>
+  stage.kind === 'firstPurchase' &&
+  stage.id === NIGHT_SHIFT_PURCHASE &&
+  'reportOnly' in stage &&
+  stage.reportOnly === true &&
+  stage.reachedAtGameSec !== undefined
+
 // The window skips a region's first and last location, so it needs a location between them.
 export const hasDividendWindow = (locations: number): boolean => locations - 2 >= 1
 
@@ -93,7 +102,7 @@ export const createRecorder = (core: Core, live: Live, startedAt: number, phaseW
   let awayTotal = 0
   let absences = 0
   const wall = (gameSeconds: number): number => gameSeconds + awayTotal
-  const winTime = (at: number) => ({
+  const elapsedTime = (at: number) => ({
     reachedAtSec: wall(at) - startedAt,
     reachedAtGameSec: at - startedAt,
     // The report knows whether the profile has a schedule before its first absence.
@@ -205,7 +214,7 @@ export const createRecorder = (core: Core, live: Live, startedAt: number, phaseW
     if (state.win !== null && wonKey !== arrival) {
       wonKey = arrival
       const at = state.win.heldSince
-      const timing = winTime(at)
+      const timing = elapsedTime(at)
       stages.push({
         kind: 'location',
         id: `${state.region + 1}.${state.location + 1}`,
@@ -251,6 +260,18 @@ export const createRecorder = (core: Core, live: Live, startedAt: number, phaseW
         durationSec: wall(live.state.time),
         ratioToPrevious: null,
       })
+    }
+    if (item === NIGHT_SHIFT_PURCHASE && purchases[item] === 1) {
+      const timing = elapsedTime(live.state.time)
+      const stage: NightShiftPurchaseStage = {
+        kind: 'firstPurchase',
+        id: item,
+        ...timing,
+        durationSec: timing.reachedAtSec,
+        ratioToPrevious: null,
+        reportOnly: true,
+      }
+      stages.push(stage)
     }
   }
   const finishSamples = () => {
