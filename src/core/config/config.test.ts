@@ -102,6 +102,55 @@ describe('createCore validation', () => {
     expect(failure(c).path).toBe('regions.0.itemIds.4')
   })
 
+  it('requires a dimension unlock region', () => {
+    const input: Record<string, unknown> = { ...tinyConfig() }
+    delete input.dimensionUnlockRegion
+    expect(failure(input).path).toBe('dimensionUnlockRegion')
+  })
+
+  it('accepts a dimension unlock region from 1 through the number of regions', () => {
+    const base = tinyConfig()
+    expect(createCore(base).config.dimensionUnlockRegion).toBe(1)
+    const regions = [...base.regions, { ...base.regions[0]!, id: 'high-street', itemIds: [] }]
+    for (const dimensionUnlockRegion of [1, 2]) {
+      const { config } = createCore({ ...base, regions, dimensionUnlockRegion })
+      expect(config.dimensionUnlockRegion).toBe(dimensionUnlockRegion)
+    }
+    expect(failure({ ...base, regions, dimensionUnlockRegion: 3 }).path).toBe('dimensionUnlockRegion')
+    expect(failure({ ...base, dimensionUnlockRegion: 2 }).path).toBe('dimensionUnlockRegion')
+  })
+
+  it('refuses a dimension unlock region that is zero, negative, fractional, non-finite or the wrong type', () => {
+    const base = tinyConfig()
+    expect(createCore({ ...base, dimensionUnlockRegion: 1 }).config.dimensionUnlockRegion).toBe(1)
+    for (const dimensionUnlockRegion of [0, -1, 1.5, NaN, Infinity, '1', null]) {
+      expect(failure({ ...base, dimensionUnlockRegion }).path).toBe('dimensionUnlockRegion')
+    }
+  })
+
+  it('requires an existing one-based region for regionComplete', () => {
+    const base = tinyConfig()
+    const regions = [...base.regions, { ...base.regions[0]!, id: 'high-street', itemIds: [] }]
+    const withSelector = (selector: { region?: number }) => ({
+      ...base,
+      regions,
+      achievements: [{ id: 'regional-win', name: 'Regional win', condition: { kind: 'regionComplete', ...selector } }],
+    })
+    const lastRegion = withSelector({ region: regions.length })
+    expect(createCore(lastRegion).config.achievements).toEqual(lastRegion.achievements)
+    for (const selector of [{}, { region: 0 }, { region: 1.5 }, { region: regions.length + 1 }]) {
+      expect(failure(withSelector(selector)).path).toBe('achievements.0.condition.region')
+    }
+  })
+
+  it('requires a non-blank tier label on each region', () => {
+    const base = tinyConfig()
+    const region: Record<string, unknown> = { ...base.regions[0] }
+    delete region.tierLabel
+    expect(failure({ ...base, regions: [region] }).path).toBe('regions.0.tierLabel')
+    expect(failure({ ...base, regions: [{ ...region, tierLabel: '   ' }] }).path).toBe('regions.0.tierLabel')
+  })
+
   it('reports a probability outside [0, 1]', () => {
     const c = tinyConfig()
     c.balance.SC_BURNT_SHARE = 1.5
@@ -661,7 +710,7 @@ describe('configHash', () => {
   })
 
   it('matches a pinned value, so a change to the canonical form is deliberate', () => {
-    expect(configHash(tinyConfig())).toBe('13d88d6bb8c56195')
+    expect(configHash(tinyConfig())).toBe('ef9ca6ad8ebbbe9e')
   })
 
   it('changes when any value changes', () => {

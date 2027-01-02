@@ -171,6 +171,12 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
     if (config.regions[p.region] === undefined) issue('payload.region', 'the region is not in this game')
     if (!placeExists(p.region, p.location)) issue('payload.location', 'the location is not in this game')
 
+    const lastLocation = config.regions[p.region]!.locations.length - 1
+    const wonRegion = p.win !== null && p.location === lastLocation
+    const wonTerminalRegion = wonRegion && p.region + 1 === config.dimensionUnlockRegion
+    if (p.endOfSlice !== wonTerminalRegion)
+      issue('payload.endOfSlice', "only a win in the unlock region's last location ends the slice")
+
     const seen = new Set<string>()
     const conquered: Conquered[] = p.conquered.map((c, i) => {
       const at = `payload.conquered[${i}]`
@@ -179,12 +185,18 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       // Records are made on leaving a place, or at the win of a region's last one: never ahead of the player.
       const ahead =
         c.region > p.region ||
-        (c.region === p.region && (c.location > p.location || (c.location === p.location && !p.endOfSlice)))
+        (c.region === p.region && (c.location > p.location || (c.location === p.location && !wonRegion)))
       if (ahead) return issue(at, 'the place has not been reached')
       if (seen.has(key)) return issue(at, 'two records for one place')
       seen.add(key)
       return { ...c, dominanceBonus: Math.min(c.dominanceBonus, SHARES_DOMINANCE_MAX) }
     })
+    // The final-win check writes the win and record together so Move on can re-score the record at departure.
+    if (wonRegion && !seen.has(dividendKey(p.region, p.location))) {
+      if (wonTerminalRegion) issue('payload.endOfSlice', 'the slice has ended but the place has no conquered record')
+      issue('payload.conquered', 'the region has been won but the place has no conquered record')
+    }
+
     // Ids of the config, each once: an unknown id is a save from another game or a hand edit, and a repeat would count twice
     // in the bonus. A retune that removes an achievement ships a migration (architecture 9.3), as for the Franchise.
     const unlocked = new Set<string>()
@@ -211,18 +223,6 @@ export const createPayloadReader = (config: GameConfig, boundaryKinds: readonly 
       if (!seen.has(key)) issue('payload.dividendLevels', 'a level has no conquered record for its place')
       // A retune can lower the top level; the player paid for what they hold, so the level is capped, not refused.
       dividendLevels[key] = Math.min(level, topLevel)
-    }
-
-    // The live game sets the win, the end of the slice and the record in one transition (`createWinCheck`), so the
-    // three agree both ways. A location added after a finished region's last one is a migration's job (architecture 9.3).
-    const lastLocation = config.regions[p.region]!.locations.length - 1
-    if (!p.endOfSlice && p.win !== null && p.location === lastLocation)
-      issue('payload.endOfSlice', "a win in a region's last location ends the slice")
-    if (p.endOfSlice) {
-      if (p.win === null) issue('payload.endOfSlice', 'the slice has ended but no win is recorded')
-      if (p.location !== lastLocation) issue('payload.endOfSlice', "the slice can only end in a region's last location")
-      if (!seen.has(dividendKey(p.region, p.location)))
-        issue('payload.endOfSlice', 'the slice has ended but the place has no conquered record')
     }
 
     // The price repeats `createFranchise`'s formula; the multi-level spent tests in save.test.ts keep the two in step.

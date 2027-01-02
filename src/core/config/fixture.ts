@@ -149,10 +149,12 @@ export const tinyConfig = (): GameConfig => ({
   ],
   achievements: [],
   families: [],
+  dimensionUnlockRegion: 1,
   regions: [
     {
       id: 'village-fete',
       name: 'Village Fête',
+      tierLabel: 'Cart',
       itemIds: ['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn'],
       locations: [
         { id: 'parish-green', name: 'Parish Green', rivalName: 'Batterside Tombola Stall', rivalGrowthScale: 1 },

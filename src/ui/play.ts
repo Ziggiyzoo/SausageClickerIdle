@@ -1,6 +1,9 @@
 import { GRILL_MASTER_ID } from '../core/index.ts'
 import type { GameState } from '../core/index.ts'
 import type { GameConfig } from '../core/config/index.ts'
+import { nextPlace } from '../core/prestige/region.ts'
+
+export const SLICE_END_TITLE = 'End of this slice'
 
 // What the play screen needs from its controller (src/app/play-controller.ts) and the words both share. The controller keeps
 // the UI-only state (the last click's feedback, what was said); the components read the game itself through `useGame`.
@@ -22,9 +25,8 @@ export type PlayProps = {
   readonly achievementNote: string
   // Changes with every message in that region, so the same words twice are announced twice (WCAG 4.1.3).
   readonly seq: Readonly<Record<'action' | 'event' | 'boost' | 'location' | 'achievement', number>>
-  // The end-of-slice screen's session state (Story 10.5): whether Keep playing was pressed, and the names of the end-of-slice
-  // achievements this session saw unlock, so a reload shows the screen again without announcing an unlock a second time.
-  readonly endOfSlice: { readonly dismissed: boolean; readonly unlocked: readonly string[] }
+  // Keep playing only dismisses the dialog for this session, so it shows again on reload.
+  readonly endOfSlice: { readonly dismissed: boolean }
   readonly onKeepPlaying: () => void
   readonly onClick: () => void
   readonly onBuy: (item: string) => void
@@ -48,7 +50,7 @@ export const NO_PLAY: PlayProps = {
   sharesNote: '',
   achievementNote: '',
   seq: { action: 0, event: 0, boost: 0, location: 0, achievement: 0 },
-  endOfSlice: { dismissed: false, unlocked: [] },
+  endOfSlice: { dismissed: false },
   onKeepPlaying: () => {},
   onClick: () => {},
   onBuy: () => {},
@@ -78,22 +80,25 @@ export const equipmentRows = (
   region: number,
 ): readonly { readonly id: string; readonly name: string }[] => [
   { id: GRILL_MASTER_ID, name: 'Grill Master' },
-  ...(config.regions[region]?.itemIds ?? []).flatMap((id) => {
-    const item = config.items.find((candidate) => candidate.id === id)
-    return item === undefined ? [] : [{ id, name: item.name }]
-  }),
+  ...config.regions
+    .slice(0, region + 1)
+    .flatMap(({ itemIds }) => itemIds)
+    .flatMap((id) => {
+      const item = config.items.find((candidate) => candidate.id === id)
+      return item === undefined ? [] : [{ id, name: item.name }]
+    }),
 ]
 
 type MoveOnState = Pick<GameState, 'region' | 'location' | 'win' | 'endOfSlice'>
+type MoveOnConfig = Pick<GameConfig, 'regions' | 'dimensionUnlockRegion'>
 
-// The Move on eligibility rule, shared by the button, the Map row and the win note. The `win === null || endOfSlice` guard keeps the
-// region's last stall from ever offering a destination (D17); a valid save only sets `endOfSlice` there, so it is a backstop.
-export const moveOnDestination = (config: Pick<GameConfig, 'regions'>, state: MoveOnState) => {
+export const moveOnDestination = (config: MoveOnConfig, state: MoveOnState) => {
   if (state.win === null || state.endOfSlice) return undefined
-  return config.regions[state.region]?.locations[state.location + 1]
+  const next = nextPlace(config, state)
+  return next === null ? undefined : config.regions[next.region]?.locations[next.location]
 }
 
-export const wonNote = (config: Pick<GameConfig, 'regions'>, state: MoveOnState): string => {
+export const wonNote = (config: MoveOnConfig, state: MoveOnState): string => {
   const region = config.regions[state.region]
   const here = region?.locations[state.location]?.name ?? 'this location'
   return moveOnDestination(config, state) !== undefined

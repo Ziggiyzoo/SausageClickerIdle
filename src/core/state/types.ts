@@ -7,13 +7,13 @@ export type Boundary = { readonly at: number; readonly kind: string }
 
 // The first six are the Phase 5 audio hooks, each raised by the story that owns it (click 2.2,
 // buy 2.1, milestone 2.4, win 4.2, customerArrived 9.1, eventStart 4.5). Payloads are added by
-// that story, so audio needs no core change. `regionComplete` is raised once, at the win of a
-// region's last location; the end-of-slice screen and the achievements read it.
+// that story, so audio needs no core change.
 export type GameEvent =
   | {
-      readonly type: 'click' | 'buy' | 'milestone' | 'win' | 'regionComplete'
+      readonly type: 'click' | 'buy' | 'milestone' | 'win'
       readonly at: number
     }
+  | { readonly type: 'regionComplete'; readonly at: number; readonly region: number }
   // `id` is the customer's type, so the UI and audio can tell the two apart (Story 9.1).
   | { readonly type: 'customerArrived'; readonly at: number; readonly id: CustomerType }
   // `id` is the event's config id, so the UI and audio can tell the three apart.
@@ -177,20 +177,20 @@ export type GameState = {
   readonly clickTokenAt: number
   // The location being played, as 0-based indexes into config.regions and its locations, and the
   // simulation time of arrival. The rival's curve runs from `arrivedAt` (core.rival); Move on
-  // sets `location` and `arrivedAt`, and `core.settleOffline` moves `arrivedAt` back to credit the rival's offline time.
+  // sets `region`, `location` and `arrivedAt`, and `core.settleOffline` moves `arrivedAt` back to credit the rival's offline time.
   readonly region: number
   readonly location: number
   readonly arrivedAt: number
   // null until the location is won. The win is permanent until Move on, even if share falls back
-  // below WIN_THRESHOLD (D15); Move on is offered while it is set.
+  // below WIN_THRESHOLD (D15); Move on is offered when there is a next place.
   readonly win: Win | null
-  // True from the win of a region's last location, for good: the slice has ended and the player
-  // stays in that location (D17). Saved, so a loaded state keeps it and never raises the event again.
+  // True from the final win in the dimension unlock region. The slice has ended and the player
+  // stays in that location. Saved with the win.
   readonly endOfSlice: boolean
-  // Locations left behind in the order they were conquered, then a region's last location from its
-  // win. Derive pays a dividend line from each (Story 5.1), so it is part of derive's memo key.
+  // Locations in conquest order. A region's last location is recorded at the win and re-scored on departure.
+  // Derive uses these records for dividends and Shares.
   readonly conquered: readonly Conquered[]
-  // Dividend upgrades bought, by place (`dividendKey`). Kept apart from the append-only `conquered`
+  // Dividend upgrades bought, by place (`dividendKey`). Kept apart from the `conquered`
   // list (owner decision, Story 4.3): Move on keeps it, derive reads it (part of derive's memo key), and a
   // purchase bumps the revision. A place with no entry has level 0. Saved with the run.
   readonly dividendLevels: Readonly<Record<string, number>>

@@ -8,6 +8,7 @@ import { config as shipped } from '../data/index.ts'
 import { UsageError, parseCompareArgs, parseRunArgs } from './args.ts'
 import { compareReports, parseReports } from './compare.ts'
 import { withMoveOn } from './pair.ts'
+import { PHASES } from './phases.ts'
 import { findProfile } from './profiles.ts'
 import type { Profile } from './profiles.ts'
 import { buildReport, toMarkdown } from './report.ts'
@@ -30,7 +31,6 @@ export type CliDeps = {
   env?: Readonly<Record<string, string | undefined>>
 }
 
-const PHASES = [1]
 const SECONDS_PER_DAY = 86_400
 
 const gameVersion = (): string => {
@@ -93,7 +93,9 @@ const writePartial = (
 
 const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
   const args = parseRunArgs(argv)
-  if (!PHASES.includes(args.phase)) throw new UsageError(`--phase ${args.phase} is not available (phases: ${PHASES})`)
+  const phase = PHASES.get(args.phase)
+  if (phase === undefined)
+    throw new UsageError(`--phase ${args.phase} is not available (phases: ${[...PHASES.keys()]})`)
   const profiles: Profile[] = args.profiles.map((name) => {
     const p = findProfile(name)
     if (p === undefined) throw new UsageError(`unknown profile "${name}"`)
@@ -123,6 +125,7 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
   const failureLines: string[] = []
   const runChecked = (profile: Profile, seed: number): RunResult => {
     const result = runner(core, profile, seed, {
+      phase,
       maxSimSeconds: args.maxSimDays * SECONDS_PER_DAY,
       ...(args.autoCounter ? { autoCounter: true } : {}),
     })

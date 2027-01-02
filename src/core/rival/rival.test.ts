@@ -26,6 +26,7 @@ const twoRegions = (): GameConfig => {
       {
         id: 'r-one',
         name: 'One',
+        tierLabel: 'Cart',
         itemIds: items,
         locations: [
           { id: 'l-a', name: 'A', rivalName: 'Batterside A', rivalGrowthScale: 1 },
@@ -36,6 +37,7 @@ const twoRegions = (): GameConfig => {
       {
         id: 'r-two',
         name: 'Two',
+        tierLabel: 'Stand',
         itemIds: [],
         locations: [
           { id: 'l-d', name: 'D', rivalName: 'Batterside D', rivalGrowthScale: 1 },

@@ -1,5 +1,6 @@
 import { encodeBig } from '../core/big/index.ts'
 import type { Action, Core, GameState, Rng } from '../core/index.ts'
+import { PHASE_1, phaseWinCheck } from './phases.ts'
 import type { Live, Recorder } from './recorder.ts'
 import type { Profile } from './profiles.ts'
 import type { AbsenceRecord } from './types.ts'
@@ -27,10 +28,12 @@ export const createDriver = (
   profile: Profile,
   recorder: Recorder,
   moveOnDelay: number,
+  // Standalone callers default to Phase 1. Later-phase callers must pass their phase's predicate.
+  phaseWin = phaseWinCheck(core, PHASE_1),
 ) => {
   let clickCarry = 0
   let refusedClicks = 0
-  // Whether Move on was refused there for good (the region's last).
+  // Whether the core refused Move on because there is no destination.
   let stayed = false
 
   // What `apply` does before every action: finish time the step cap carried over, so an action
@@ -112,7 +115,7 @@ export const createDriver = (
   // `force`: a wait cut short to land on the due time may be a hair early through float rounding.
   const moveOnAt = (): number | null => {
     const state = live.state
-    return state.win === null || stayed || state.endOfSlice || departureHeld()
+    return state.win === null || stayed || state.endOfSlice || phaseWin(state) !== null || departureHeld()
       ? null
       : state.win.heldSince + moveOnDelay
   }

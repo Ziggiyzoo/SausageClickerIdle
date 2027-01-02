@@ -291,6 +291,33 @@ describe('sim cli exit codes', () => {
     expect(r.code).toBe(0)
   }, 60_000)
 
+  it('reports the Phase 1 win at 1.4 with a later unlock region set by an override', () => {
+    const out = join(dir(), 'r.json')
+    const r = main([
+      'run',
+      '--phase',
+      '1',
+      '--profile',
+      'active',
+      '--seeds',
+      '1',
+      '--set',
+      'dimensionUnlockRegion=2',
+      '--out',
+      out,
+      ...SHORT,
+    ])
+    expect(r.code).toBe(0)
+    const [report] = JSON.parse(readFileSync(out, 'utf8')) as Report[]
+    expect(report!.stages.filter((stage) => stage.kind === 'location').map((stage) => stage.id)).toEqual([
+      '1.1',
+      '1.2',
+      '1.3',
+      '1.4',
+    ])
+    expect(report!.stages.filter((stage) => stage.kind === 'region').map((stage) => stage.id)).toEqual(['1'])
+  })
+
   it('exits 3 when the first seed does not reproduce', () => {
     let n = 0
     const flaky: typeof runOne = (...args) => {

@@ -229,6 +229,30 @@ describe('endOfSlice reads the saved flag, so a region won before the achievemen
   })
 })
 
+it("unlocks regionComplete only for the selected region's final record", () => {
+  const base = tinyConfig()
+  const region = base.regions[0]!
+  const locations = [...region.locations, { ...region.locations[0]!, id: 'final-stop' }]
+  const core = createCore({
+    ...base,
+    dimensionUnlockRegion: 3,
+    regions: [
+      { ...region, locations },
+      { ...region, id: 'high-street', locations },
+      { ...region, id: 'seaside-promenade' },
+    ],
+    achievements: [ach('regional-win', { kind: 'regionComplete', region: 2 })],
+  })
+  const afterConquest = (region: number, location: number) => {
+    const won = owning(core, {}, { region, location, win: { heldSince: 300, peakShare: 0.97 } })
+    return owning(core, {}, { region: 2, conquered: [core.dominance.conquer(won)], endOfSlice: false })
+  }
+  const last = locations.length - 1
+  expect(core.checkWin(afterConquest(0, last)).achievements).toEqual([])
+  expect(core.checkWin(afterConquest(1, 0)).achievements).toEqual([])
+  expect(core.checkWin(afterConquest(1, last)).achievements).toEqual(['regional-win'])
+})
+
 describe('absence: a settle that returns after at least the configured seconds unlocks it', () => {
   const core = build([ach('back', { kind: 'absence', seconds: 3600 }), ach('away', { kind: 'absence', seconds: 60 })])
   const state = owning(core, { 'bun-tray': 10 })

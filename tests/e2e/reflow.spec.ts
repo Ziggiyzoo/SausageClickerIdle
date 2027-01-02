@@ -16,8 +16,9 @@ const probe = (page: Page) =>
 const core = createCore(config)
 const NOW = Date.UTC(2026, 11, 27, 12, 0, 0)
 const region = config.regions[0]!
-const last = region.locations.length - 1
-const fete = config.achievements.find((a) => a.condition.kind === 'endOfSlice')!
+const terminal = config.dimensionUnlockRegion - 1
+const last = config.regions[terminal]!.locations.length - 1
+const fete = config.achievements.find((a) => a.unlock === 'bulk-buy')!
 const record = (location: number) => ({
   region: 0,
   location,
@@ -38,10 +39,13 @@ const populated: Partial<GameState> = {
   achievements: ['hot-off-the-grill', fete.id],
 }
 const finished: Partial<GameState> = {
+  region: terminal,
   location: last,
   win: { heldSince: 0, peakShare: 0.97 },
   endOfSlice: true,
-  conquered: region.locations.map((_, i) => record(i)),
+  conquered: config.regions
+    .slice(0, terminal + 1)
+    .flatMap(({ locations }, i) => locations.map((_, j) => ({ ...record(j), region: i }))),
   achievements: [fete.id],
   owned: { [region.itemIds[0]!]: 50 },
 }
@@ -204,7 +208,7 @@ for (const mode of MODES) {
 
     test('the end-of-slice dialog fits', async ({ page }) => {
       await open(page, { 'sc:save:current': saveOf(finished) })
-      await expect(page.getByRole('dialog', { name: 'Phase 1 ends here' })).toBeVisible()
+      await expect(page.getByRole('dialog', { name: 'End of this slice' })).toBeVisible()
       await apply(page, mode)
       await expectFits(page, mode, 'end of slice')
     })

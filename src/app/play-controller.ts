@@ -4,7 +4,7 @@ import { GRILL_MASTER_ID } from '../core/index.ts'
 import type { Action, ApplyResult, BuyAmount, GameState } from '../core/index.ts'
 import type { GameConfig } from '../core/config/index.ts'
 import type { Store } from '../runtime/store.ts'
-import { effectOf, equipmentRows, shownNumber, wonNote } from '../ui/play.ts'
+import { SLICE_END_TITLE, effectOf, equipmentRows, shownNumber, wonNote } from '../ui/play.ts'
 import { createChannel } from './channel.ts'
 import type { PlayProps } from '../ui/play.ts'
 
@@ -15,7 +15,10 @@ export type PlayControllerDeps = {
   readonly buyAction: (item: string) => Action
   // Null when bulk-buy is locked and nothing changed.
   readonly cycleBuyAmount: () => BuyAmount | null
-  readonly config: Pick<GameConfig, 'items' | 'events' | 'regions' | 'franchise' | 'achievements'>
+  readonly config: Pick<
+    GameConfig,
+    'items' | 'events' | 'regions' | 'franchise' | 'achievements' | 'dimensionUnlockRegion'
+  >
   readonly format: (value: Big) => string
   // The same figure as words, for what is spoken (Story 10.6); absent means `format`.
   readonly say?: (value: Big) => string
@@ -59,7 +62,6 @@ export const createPlayController = ({
   const saidLocation = createChannel()
   const saidAchievement = createChannel()
   let keptPlaying = false
-  let unlockedNow: readonly string[] = []
   let handlingMoveOn = false
   // The tabs show their last purchase message as text; it is spoken through the one play region above the tabs, which is in the
   // page whichever tab is open (Story 10.6).
@@ -77,10 +79,6 @@ export const createPlayController = ({
     upgradeNote = { text, scope }
     sayAction(text, scope)
   }
-
-  const endIds = new Map(
-    config.achievements.filter((a) => a.condition.kind === 'endOfSlice').map((a) => [a.id, a.name]),
-  )
 
   const eventName = (id: string) => config.events.find((e) => e.id === id)?.name ?? id
   const itemName = (id: string) =>
@@ -130,17 +128,15 @@ export const createPlayController = ({
       saidBoost.clear()
       changed = true
     }
-    if (before.win === null && now.win !== null) {
-      saidLocation.say(wonNote(config, now))
+    const sliceEnded = !before.endOfSlice && now.endOfSlice
+    if (sliceEnded || (before.win === null && now.win !== null)) {
+      const note = wonNote(config, now)
+      // Use the location live region so the slice end is announced even when the dialog leaves focus in a field.
+      saidLocation.say(sliceEnded ? `${note} ${SLICE_END_TITLE}.` : note)
       changed = true
     }
     // Dispatch publishes synchronously. onMoveOn can announce arrival once it knows the move applied and has cleared old feedback.
     if (!handlingMoveOn && announceArrival(before, now)) changed = true
-    const fresh = [...endIds].filter(([id]) => now.achievements.includes(id) && !before.achievements.includes(id))
-    if (fresh.length > 0) {
-      unlockedNow = [...unlockedNow, ...fresh.map(([, name]) => name)]
-      changed = true
-    }
     // What the loaded game already held is not in `before`'s difference, so a load announces nothing (its unlocks are retroactive).
     const unlocked = now.achievements.filter((id) => !before.achievements.includes(id))
     if (unlocked.length > 0) {
@@ -161,9 +157,7 @@ export const createPlayController = ({
         : `Achievements unlocked: ${names.slice(0, -1).join(', ')} and ${names.at(-1)}.`
     // The Buy amount control appears in Settings the moment this arrives: say so, or a screen reader never learns of it.
     const bulk = ids.some((id) => config.achievements.find((a) => a.id === id)?.unlock === 'bulk-buy')
-    const ended = ids.some((id) => endIds.has(id))
-    // The end-of-slice dialog may not take focus (the player is typing or playing), so its arrival is said here too.
-    return `${head}${bulk ? ' Bulk-buy is unlocked: choose a Buy amount in the Settings tab.' : ''}${ended ? ' Phase 1 ends here.' : ''}`
+    return bulk ? `${head} Bulk-buy is unlocked: choose a Buy amount in the Settings tab.` : head
   }
 
   const buy = (item: string) => {
@@ -201,7 +195,7 @@ export const createPlayController = ({
         location: saidLocation.seq,
         achievement: saidAchievement.seq,
       },
-      endOfSlice: { dismissed: keptPlaying, unlocked: unlockedNow },
+      endOfSlice: { dismissed: keptPlaying },
       onKeepPlaying: () => {
         keptPlaying = true
         redraw()

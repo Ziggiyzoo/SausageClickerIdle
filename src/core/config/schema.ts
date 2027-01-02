@@ -153,6 +153,7 @@ const LocationSchema = v.strictObject({
 const RegionSchema = v.strictObject({
   id,
   name: v.string(),
+  tierLabel: v.pipe(v.string(), v.trim(), v.minLength(1)),
   itemIds: v.array(id),
   locations: v.pipe(v.array(LocationSchema), v.minLength(1)),
 })
@@ -269,12 +270,13 @@ const WHOLE_COUNTERS: Readonly<Record<CounterName, boolean>> = {
   highestIncomePerSecond: false,
 }
 
-// `counter`, `itemLevel`, `endOfSlice`, `winWithoutClicks` and `counterWithoutItem` read saved state, so they hold on a load.
+// State conditions read saved state, so they hold on a load. Region numbers are one-based, like `dimensionUnlockRegion`.
 // `event` reads the unsaved outbox and `absence` the length of the absence a settle reports, so neither is retroactive.
 const ConditionSchema = v.variant('kind', [
   v.strictObject({ kind: v.literal('counter'), counter: v.picklist(COUNTER_NAMES), threshold: positive }),
   v.strictObject({ kind: v.literal('itemLevel'), item: id, threshold: count }),
   v.strictObject({ kind: v.literal('endOfSlice') }),
+  v.strictObject({ kind: v.literal('regionComplete'), region: count }),
   v.strictObject({ kind: v.literal('winWithoutClicks') }),
   v.strictObject({
     kind: v.literal('counterWithoutItem'),
@@ -348,6 +350,7 @@ export const ConfigSchema = v.pipe(
     milestoneTiers: v.pipe(v.array(TierSchema), v.minLength(1)),
     items: v.pipe(v.array(ItemSchema), v.minLength(1)),
     regions: v.pipe(v.array(RegionSchema), v.minLength(1)),
+    dimensionUnlockRegion: count,
     events: v.pipe(v.array(EventSchema), v.minLength(1)),
     franchise: v.pipe(v.array(FranchiseSchema), v.length(FRANCHISE_ID_LIST.length)),
     minigames: v.pipe(v.array(MinigameSchema), v.minLength(1)),
@@ -357,6 +360,13 @@ export const ConfigSchema = v.pipe(
   v.rawCheck(({ dataset, addIssue }) => {
     if (!dataset.typed) return
     const { milestoneTiers, items, regions, events, franchise, minigames, achievements, families } = dataset.value
+    const { dimensionUnlockRegion } = dataset.value
+    if (dimensionUnlockRegion > regions.length) {
+      addIssue({
+        message: 'must be at most the number of regions',
+        path: pathOf([{ key: 'dimensionUnlockRegion', value: dimensionUnlockRegion }]),
+      })
+    }
     milestoneTiers.forEach((tier, i) => {
       const prev = milestoneTiers[i - 1]
       if (prev !== undefined && (tier.every <= prev.every || tier.every % prev.every !== 0)) {
@@ -495,6 +505,8 @@ export const ConfigSchema = v.pipe(
       }
       if ((c.kind === 'itemLevel' || c.kind === 'counterWithoutItem') && !items.some((item) => item.id === c.item))
         addIssue({ message: `unknown item "${c.item}"`, path: where('item', c.item) })
+      if (c.kind === 'regionComplete' && c.region > regions.length)
+        addIssue({ message: `the config has only ${regions.length} regions`, path: where('region', c.region) })
       if (c.kind !== 'event' || c.id === undefined) return
       const at = pathOf([
         { key: 'achievements', value: achievements },

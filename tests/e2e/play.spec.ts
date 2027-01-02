@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import AxeBuilder from '@axe-core/playwright'
 import { test, expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
@@ -19,6 +20,7 @@ type Probe = {
   clicks: number
   location: number
   win: boolean
+  endOfSlice: boolean
   customer: { type: string; stay: number; held: boolean } | null
   nextCustomerAt: number | null
   nextEventAt: number | null
@@ -53,12 +55,14 @@ const seedSave = (page: Page, patch: Partial<GameState>) => {
     { ...core.initialState(1), ...patch },
     { gameVersion: '0.0.0', savedAt: now, highWater: now },
   )
-  return page.addInitScript((text: string) => {
+  return seedSaveText(page, save)
+}
+const seedSaveText = (page: Page, save: string) =>
+  page.addInitScript((text: string) => {
     if (sessionStorage.getItem('sc-e2e-seeded') !== null) return
     sessionStorage.setItem('sc-e2e-seeded', '1')
     localStorage.setItem('sc:save:current', text)
   }, save)
-}
 const seedSettings = (page: Page, buyAmount: number) =>
   page.addInitScript(
     (value: string) => {
@@ -275,6 +279,56 @@ test.describe('a won location (AC 3)', () => {
     await expect(live(status)).toContainText('You have moved on to Duck Pond Fair')
     await expect(status).toBeFocused()
     await expect(moveOn).toHaveCount(0)
+  })
+
+  for (const region of [0, 1]) {
+    const from = config.regions[region]!
+    const to = config.regions[region + 1]!
+    test(`a final win in ${from.name} waits for Move on to ${to.name} and expands the equipment list`, async ({
+      page,
+    }) => {
+      const location = from.locations.length - 1
+      await seedSave(page, { region, location })
+      await open(page)
+      const moveOn = page.getByRole('button', { name: `Move on to ${to.locations[0]!.name}` })
+      const equipment = page.getByRole('list', { name: 'Equipment', exact: true })
+      const names = (through: number) => [
+        'Buy Grill Master',
+        ...config.regions
+          .slice(0, through + 1)
+          .flatMap(({ itemIds }) => itemIds.map((id) => `Buy ${config.items.find((item) => item.id === id)!.name}`)),
+      ]
+      await expect(equipment.getByRole('button')).toHaveText(
+        names(region).map((name) => new RegExp(`^${name}(?: \\d|$)`)),
+      )
+      await expect(moveOn).toHaveCount(0)
+      const item = config.items.find(({ id }) => id === from.itemIds[0])!
+      await setLevel(page, item.name, 3000)
+      await expect.poll(async () => (await probe(page)).win, POLL).toBe(true)
+      expect(await probe(page)).toMatchObject({ location, endOfSlice: false })
+      await expect(page.getByRole('dialog', { name: 'End of this slice' })).toHaveCount(0)
+      await expect(moveOn).toBeVisible()
+      await page.getByRole('tab', { name: 'Map', exact: true }).click()
+      await expect(page.getByRole('list', { name: 'Locations' })).toContainText(
+        `${from.locations[location]!.name}: Current, won: ready to move on`,
+      )
+      await moveOn.click()
+      expect(await probe(page)).toMatchObject({ location: 0, win: false })
+      await expect(live(page.getByRole('region', { name: 'Location status' }))).toContainText(
+        `You have moved on to ${to.locations[0]!.name}`,
+      )
+      await expect(page.getByRole('heading', { name: to.name, exact: true })).toBeVisible()
+      await expect(equipment.getByRole('button')).toHaveText(
+        names(region + 1).map((name) => new RegExp(`^${name}(?: \\d|$)`)),
+      )
+    })
+  }
+
+  test('offers Move on after loading a released Phase 1 save', async ({ page }) => {
+    const save = readFileSync(new URL('../fixtures/saves/v4.json', import.meta.url), 'utf8')
+    await seedSaveText(page, save)
+    await open(page)
+    await expect(page.getByRole('button', { name: 'Move on to Market Square' })).toBeVisible()
   })
 
   // Issue #150 (third-party report): a won cart offered Move on while the Map called the next stall Locked, and the move carried

@@ -42,3 +42,52 @@ describe('rival values for the shipped region 1 locations', () => {
     expect(core.rival.share(s, { entitlements: new Set() })).toBe(0)
   })
 })
+
+describe('rival values for the shipped tier-up regions', () => {
+  const core = createCore(config)
+  const { RIVAL_REGION_BASE, RIVAL_REGION_STEP, RIVAL_LOCATION_STEP } = config.balance
+
+  it('places the dimension unlock in region 3 and keeps the three Batterside events', () => {
+    expect(core.config.dimensionUnlockRegion).toBe(3)
+    expect(core.config.regions[0]?.tierLabel).toBe('Cart')
+    expect(core.config.events.map(({ id }) => id)).toEqual(['fish-friday-rush', 'free-mushy-peas', 'rain-shower'])
+  })
+
+  it.each([
+    {
+      index: 1,
+      id: 'high-street',
+      name: 'High Street',
+      tierLabel: 'Stand',
+      locations: [
+        ['market-square', 'Market Square', 'Batterside Market Hatch'],
+        ['bus-station-parade', 'Bus Station Parade', 'Batterside Bus Shelter Chippy'],
+        ['bank-holiday-row', 'Bank Holiday Row', 'Batterside Bank Holiday Special'],
+        ['old-cinema-corner', 'The Old Cinema Corner', 'Batterside Matinee Chippy'],
+      ],
+    },
+    {
+      index: 2,
+      id: 'seaside-promenade',
+      name: 'Seaside Promenade',
+      tierLabel: 'Van',
+      locations: [
+        ['beach-car-park', 'Beach Car Park', 'Batterside Beach Van'],
+        ['crazy-golf-corner', 'Crazy Golf Corner', 'Batterside Putting Green Chippy'],
+        ['pier-entrance', 'The Pier Entrance', 'Batterside Pier Pavilion'],
+        ['amusement-arcade', 'Amusement Arcade', 'Batterside Arcade Fryer'],
+      ],
+    },
+  ])(
+    'ships $name ($tierLabel) with its GDD locations and scaled rival bases',
+    ({ index, id, name, tierLabel, locations }) => {
+      const region = core.config.regions[index]!
+      expect(region).toMatchObject({ id, name, tierLabel })
+      expect(region.locations.map((l) => [l.id, l.name, l.rivalName])).toEqual(locations)
+      region.locations.forEach((location, i) => {
+        const expectedBase = RIVAL_REGION_BASE * RIVAL_REGION_STEP ** index * RIVAL_LOCATION_STEP ** i
+        expect(toNumber(core.rival.base(index, i)), location.id).toBeCloseTo(expectedBase, 9)
+      })
+    },
+  )
+})

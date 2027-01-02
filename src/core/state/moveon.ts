@@ -1,6 +1,6 @@
 import { ZERO, add, fromNumber, mul } from '../big/index.ts'
 import type { GameConfig } from '../config/index.ts'
-import { StateError } from './error.ts'
+import { nextPlace } from '../prestige/region.ts'
 import { createFranchise } from './franchise.ts'
 import { NO_CONTEXT } from './context.ts'
 import type { ContextSource } from './context.ts'
@@ -26,18 +26,20 @@ export const createMoveOn = (
   const franchise = createFranchise(config)
   return (state: GameState): { state: GameState; result: MoveOnResult } => {
     if (state.win === null) return { state, result: 'notWon' }
-    // `noNext` is the confirmed D17 reading: Phase 1 stays in the final location of region 1, and moving between regions is Phase 2.
-    const region = config.regions[state.region]
-    // A region outside the config is a corrupt state, not the end of a region (ASVS 2.2.1).
-    if (region === undefined) throw new StateError(`no region at index ${String(state.region)}`)
-    if (state.location + 1 >= region.locations.length) return { state, result: 'noNext' }
+    const destination = nextPlace(config, state)
+    if (destination === null) return { state, result: 'noNext' }
     // Float in the Till (OD5): minutes of the total income of the location being left, measured here before the
     // reset and before rival events (a Rain shower in progress must not shrink the gift).
     const seconds = franchise.floatSeconds(state)
     const float = seconds === 0 ? ZERO : mul(derive(state, context()).incomeBeforeEvents, fromNumber(seconds))
     const left = emit(state, { type: 'beforeMoveOn', at: state.time })
+    // A regional final win has already stored a record. Re-score it using the full hold through departure.
+    const conquered = [...state.conquered]
+    const existing = conquered.findIndex((c) => c.region === state.region && c.location === state.location)
+    conquered[existing === -1 ? conquered.length : existing] = conquer(state)
     const arrived = deepFreeze({
       ...left,
+      ...destination,
       cash: add(fromNumber(START_CASH), float),
       owned: {},
       grillMaster: 0,
@@ -46,15 +48,13 @@ export const createMoveOn = (
       // cap's bound of CLICK_CAP * t + CLICK_BURST clicks. The bucket refills from this moment.
       clickTokens: 0,
       clickTokenAt: state.time,
-      location: state.location + 1,
       arrivedAt: state.time,
       win: null,
       activeEvent: null,
       customer: null,
       customerBoost: null,
       boundaries: state.boundaries.filter((b) => !UNSAVED_BOUNDARY_KINDS.includes(b.kind)),
-      // Taken from the state before the reset: the win and the clock are what dominance reads.
-      conquered: [...state.conquered, conquer(state)],
+      conquered,
     })
     return { state: bumpRevision(arrived), result: 'ok' }
   }

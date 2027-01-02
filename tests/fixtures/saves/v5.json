@@ -1,0 +1,113 @@
+{
+  "format": "sausage-clicker-save",
+  "schemaVersion": 5,
+  "gameVersion": "0.0.0",
+  "configHash": "fc47904978bbea3b",
+  "savedAt": 1765470000000,
+  "highWater": 1765470000000,
+  "checksum": "crc32:c776129f",
+  "payload": {
+    "seed": 20261222,
+    "time": 7000,
+    "pending": 0,
+    "cash": "5.00211801422854e7",
+    "shares": "1.07087509096348e2",
+    "sharesEarned": "2.07087509096252e2",
+    "owned": {
+      "bun-tray": 150,
+      "condiment-station": 140,
+      "second-griddle": 130,
+      "tea-urn": 127
+    },
+    "grillMaster": 220,
+    "clicks": 56000,
+    "locationClicks": 38571,
+    "eventsCountered": 12,
+    "customersServed": 39,
+    "cashEarned": "3.49979936405087e9",
+    "highestIncome": "9.26365496866193e5",
+    "achievements": [
+      "mustard-keen",
+      "hot-off-the-grill",
+      "mushy-pea-soup",
+      "dividend-day",
+      "fete-worse-than-death",
+      "regular-custom"
+    ],
+    "familyCounts": {
+      "cash-earned": 2,
+      "highest-income": 1
+    },
+    "region": 0,
+    "location": 3,
+    "arrivedAt": 2178.707959002109,
+    "win": {
+      "heldSince": 4057.1909130820836,
+      "peakShare": 0.9929073026125991
+    },
+    "conquered": [
+      {
+        "region": 0,
+        "location": 0,
+        "peakShare": 0.9509843175146041,
+        "secondsHeld": 0,
+        "dominance": 0.009843175146041485,
+        "startDividendPct": 0.02039372700584166,
+        "dominanceBonus": 0.004921587573020743
+      },
+      {
+        "region": 0,
+        "location": 1,
+        "peakShare": 0.9584369777130733,
+        "secondsHeld": 0,
+        "dominance": 0.08436977713073383,
+        "startDividendPct": 0.023374791085229354,
+        "dominanceBonus": 0.04218488856536692
+      },
+      {
+        "region": 0,
+        "location": 2,
+        "peakShare": 0.9505949103014456,
+        "secondsHeld": 0,
+        "dominance": 0.0059491030144564975,
+        "startDividendPct": 0.02023796412057826,
+        "dominanceBonus": 0.0029745515072282487
+      },
+      {
+        "region": 0,
+        "location": 3,
+        "peakShare": 0.9539014247082301,
+        "secondsHeld": 0,
+        "dominance": 0.0390142470823018,
+        "startDividendPct": 0.021560569883292073,
+        "dominanceBonus": 0.0195071235411509
+      }
+    ],
+    "endOfSlice": false,
+    "dividendLevels": {
+      "0.0": 5,
+      "0.1": 5,
+      "0.2": 5
+    },
+    "franchiseLevels": {
+      "franchise-handbook": 1
+    },
+    "dimensionScope": {
+      "nightShift": 0
+    },
+    "minigameReadyAt": 7180,
+    "beforeYouGo": {
+      "band": "good",
+      "fraction": 0.8
+    },
+    "boundaries": [],
+    "rng": {
+      "events": [3553507812, 1789073234, 838260432, 2241725539],
+      "customers": [1059643611, 795789763, 2910825210, 264270478],
+      "minigame": [3221555320, 1769334000, 4257130195, 4087773346],
+      "generation": [2865529577, 963743121, 278949591, 2253956374],
+      "bot": [1799605345, 4080870660, 4151731411, 1454447929]
+    },
+    "debugUsed": false
+  }
+}

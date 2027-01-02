@@ -4,6 +4,8 @@ import { deepFreeze } from '../core/state/freeze.ts'
 import type { Conquered, Core, GameState } from '../core/index.ts'
 import { createDriver } from './driver.ts'
 import type { Driver } from './driver.ts'
+import { PHASE_1, phaseWinCheck } from './phases.ts'
+import type { Phase } from './phases.ts'
 import { DIVIDEND_PURCHASE, FRANCHISE_PURCHASE, NIGHT_SHIFT_PURCHASE, createRecorder } from './recorder.ts'
 import type { CounterSeconds, Live, Recorder, Sample } from './recorder.ts'
 import { createPaybackPolicy } from './policy.ts'
@@ -111,10 +113,11 @@ export const achievementStats = (state: GameState, total: number, familyIds: rea
   },
 })
 
-// A run lasts until the slice ends: the final location of region 1 is won, and at least
+// A run lasts until the phase's final location is won and at least
 // INCOME_CURVE_HORIZON_S has passed so the income curve is read to its horizon. `endTime` fixes the
-// window instead (tests use it for short runs).
+// window instead. Both run types stay at the phase's final location once won.
 export type RunOptions = {
+  readonly phase?: Phase
   readonly endTime?: number
   // Stop here if the run is not finished by then (--max-sim-days); the run counts as a stall.
   // Without it a run is capped at 14 days, or at `endTime` when that is later, so one that can never end still stops.
@@ -311,6 +314,7 @@ const withAutoCounter = (core: Core, state: GameState): GameState => {
 
 export const runOne = (core: Core, profile: Profile, seed: number, options: RunOptions = {}): RunResult => {
   const { balance } = core.config
+  const phaseWin = phaseWinCheck(core, options.phase ?? PHASE_1)
   const cap = options.maxSimSeconds ?? Math.max(DEFAULT_MAX_SIM_SECONDS, options.endTime ?? 0)
   const maxDecisions = options.maxDecisions ?? MAX_DECISIONS
   const policy = options.policy ?? createPaybackPolicy(core, profile)
@@ -325,17 +329,17 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       on: true,
     }),
   }
-  // Where the run ends if nothing stops it: a fixed window, or the horizon once the slice has ended.
+  // The income-curve horizon is a floor measured from run start. A later phase win can end the run immediately.
   const naturalEnd = (): number =>
-    options.endTime ?? (live.state.endOfSlice ? balance.INCOME_CURVE_HORIZON_S : Infinity)
+    options.endTime ?? (phaseWin(live.state) === null ? Infinity : balance.INCOME_CURVE_HORIZON_S)
   const finalEnd = (): number => Math.min(naturalEnd(), cap)
   // A run is cut into sessions at each absence, so the loops below stop where the player leaves. After an early stop no
   // absence is taken, so the clock closes out to the end of the window and every run covers the same time.
   const endAt = (): number =>
     outcome.stoppedEarly === null ? Math.min(finalEnd(), driver.nextAbsenceAt()) : finalEnd()
   const rng = restoreRng(live.state.rng)
-  const recorder = createRecorder(core, live, live.state.time)
-  const driver = createDriver(core, live, rng, profile, recorder, moveOnDelay)
+  const recorder = createRecorder(core, live, live.state.time, phaseWin)
+  const driver = createDriver(core, live, rng, profile, recorder, moveOnDelay, phaseWin)
   const outcome: Outcome = { fault: null, stoppedEarly: null }
   const parts: Parts = {
     core,

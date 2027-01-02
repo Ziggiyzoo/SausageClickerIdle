@@ -76,6 +76,37 @@ describe('Shares rate (Story 5.3, AC 1)', () => {
     expect(toNumber(d.sharesPerSecond) / (SHARES_BASE * 2.2)).toBeCloseTo(1, 12)
   })
 
+  it('pays each departed region at its own tier after moving into region 3', () => {
+    const first = config.regions[0]!
+    const single = { ...first, locations: [first.locations[0]!] }
+    const regions = [single, { ...single, id: 'high-street' }, { ...single, id: 'seaside-promenade' }]
+    const tiers = createCore({ ...config, regions, dimensionUnlockRegion: 3 })
+    const won = {
+      ...tiers.initialState(1),
+      region: 1,
+      win: { heldSince: 0, peakShare: config.balance.WIN_THRESHOLD },
+    }
+    const held = { ...won, conquered: [record(0, 0, 0.5), tiers.dominance.conquer(won)] }
+    const { state, result } = tiers.applyResult(held, { type: 'moveOn' })
+    expect(result).toBe('ok')
+    expect(state.region).toBe(2)
+    const finalWin = {
+      ...state,
+      time: state.time + 20,
+      win: { heldSince: state.time, peakShare: 1 },
+    }
+    const finalRecord = tiers.dominance.conquer(finalWin)
+    const { shares, sharesPerSecond } = tiers.derive({ ...finalWin, conquered: [...state.conquered, finalRecord] }, ctx)
+    const cartRate = SHARES_BASE * 1.5
+    const standRate = SHARES_BASE * SHARES_TIER_GROWTH
+    const vanRate = SHARES_BASE * SHARES_TIER_GROWTH ** 2 * (1 + finalRecord.dominanceBonus)
+    expect(shares.map(({ region }) => region)).toEqual([0, 1, 2])
+    expect(toNumber(shares[0]!.perSecond)).toBeCloseTo(cartRate, 12)
+    expect(toNumber(shares[1]!.perSecond)).toBeCloseTo(standRate, 12)
+    expect(toNumber(shares[2]!.perSecond)).toBeCloseTo(vanRate, 12)
+    expect(toNumber(sharesPerSecond)).toBeCloseTo(cartRate + standRate + vanRate, 12)
+  })
+
   it('refuses a bonus that is not a finite number from 0 up (ASVS 2.2.1)', () => {
     for (const bad of [Number.NaN, Number.POSITIVE_INFINITY, -0.5])
       expect(() => core.derive(playing([record(0, 0, bad)]), ctx), String(bad)).toThrow(StateError)

@@ -2654,6 +2654,8 @@ So that returning and finishing both feel like moments.
 
 **As built (Story 10.5; not an acceptance criterion):** both screens are non-modal dialogs drawn before the play area and outside it (see architecture 7.3 "As built (Story 10.5)"). The welcome-back dialog reads `GameState.welcomeBack`; Close and Escape dispatch the new core action `dismissWelcomeBack`, which forfeits an unclaimed x2; `OfflineSummary` gains `boostSharesEarned`. The end-of-slice dialog follows the region-complete achievement (it waits for it), shows again on reload without the "Achievement unlocked" line, and Keep playing closes it for the session only. `SCHEMA_VERSION` stays 4: neither the welcome-back record nor the dismissal is saved. See `spec-10-5-welcome-back-and-end-of-slice-screens.md`.
 
+**Story 11.1 update to the Phase 1 acceptance criteria and as-built note above.** The slice ends on the final win of `dimensionUnlockRegion`. Bulk-buy still unlocks with Fête Worse Than Death at 1.4. The end-of-slice dialog follows the terminal flag and offers Keep playing.
+
 ### Story 10.6: Accessibility pass
 
 As a player who uses a screen reader, the keyboard, enlarged text or a narrow screen,

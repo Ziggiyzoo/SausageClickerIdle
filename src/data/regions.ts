@@ -13,6 +13,7 @@ export const regions = [
   {
     id: 'village-fete',
     name: 'Village Fête',
+    tierLabel: 'Cart',
     itemIds: ['bun-tray', 'condiment-station', 'second-griddle', 'tea-urn'],
     locations: [
       location('parish-green', 'Parish Green', 'Tombola Stall'),
@@ -22,8 +23,9 @@ export const regions = [
     ],
   },
   {
-    id: 'market-town',
-    name: 'Market Town',
+    id: 'high-street',
+    name: 'High Street',
+    tierLabel: 'Stand',
     itemIds: ['onion-fryer', 'loyalty-card-scheme'],
     locations: [
       location('market-square', 'Market Square', 'Market Hatch'),
@@ -33,8 +35,9 @@ export const regions = [
     ],
   },
   {
-    id: 'seaside',
-    name: 'Seaside',
+    id: 'seaside-promenade',
+    name: 'Seaside Promenade',
+    tierLabel: 'Van',
     itemIds: ['deckchair-delivery', 'pier-pavilion-hatch'],
     locations: [
       location('beach-car-park', 'Beach Car Park', 'Beach Van'),

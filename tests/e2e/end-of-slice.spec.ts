@@ -1,14 +1,12 @@
 import { test, expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
 import { fromNumber } from '../../src/core/big/index.ts'
 import { createCore } from '../../src/core/index.ts'
 import type { GameState } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
 import { axeViolations } from './support/axe.ts'
 
-// Story 10.5 in a real browser: winning the region's last location unlocks the region-complete achievement and then shows the
-// end-of-slice dialog; Keep playing closes it with every system still running; a reload shows it again and unlocks nothing new.
-// The state comes from saves built by the real core, and the win from the debug panel's levels, so nothing waits on a rival.
+// Win the last location through the debug panel, then exercise the terminal dialog in the live game and after reload.
 type Probe = {
   time: number
   cash: number
@@ -16,18 +14,19 @@ type Probe = {
   location: number
   win: boolean
   endOfSlice: boolean
-  achievements: number
 }
 const POLL = { timeout: 15_000 }
 const probe = (page: Page) =>
   page.evaluate(() => (window as unknown as { __sausageProbe: () => Probe }).__sausageProbe())
 
-const region = config.regions[0]!
+const regionIndex = config.dimensionUnlockRegion - 1
+const region = config.regions[regionIndex]!
 const last = region.locations.length - 1
 const lastName = region.locations[last]!.name
-const fete = config.achievements.find((a) => a.condition.kind === 'endOfSlice')!
-const record = (location: number) => ({
-  region: 0,
+const fete = config.achievements.find((a) => a.unlock === 'bulk-buy')!
+const equipment = region.itemIds.map((id) => config.items.find((item) => item.id === id)!.name)
+const record = (region: number, location: number) => ({
+  region,
   location,
   peakShare: 0.9,
   secondsHeld: 60,
@@ -35,17 +34,22 @@ const record = (location: number) => ({
   startDividendPct: 0.04,
   dominanceBonus: 0.1,
 })
-const lastButOne: Partial<GameState> = {
+const beforeWin = {
+  region: regionIndex,
   location: last,
-  conquered: region.locations.slice(0, last).map((_, i) => record(i)),
+  conquered: config.regions
+    .slice(0, regionIndex + 1)
+    .flatMap(({ locations }, i) =>
+      locations.slice(0, i === regionIndex ? last : locations.length).map((_, j) => record(i, j)),
+    ),
+  achievements: [fete.id],
   cash: fromNumber(1e9),
 }
 const finished: Partial<GameState> = {
-  location: last,
+  ...beforeWin,
   win: { heldSince: 0, peakShare: 0.97 },
   endOfSlice: true,
-  conquered: region.locations.map((_, i) => record(i)),
-  achievements: [fete.id],
+  conquered: [...beforeWin.conquered, record(regionIndex, last)],
   owned: { [region.itemIds[0]!]: 50 },
 }
 const seedSave = (page: Page, patch: Partial<GameState>) => {
@@ -75,46 +79,36 @@ const setLevel = async (page: Page, item: string, level: number) => {
 // Levels far past the rival's income at arrival: the win check runs on the change, so the location is won at once.
 const winLast = async (page: Page) => {
   // Stops at the first level that wins, so nothing else touches the page after the dialog has taken focus.
-  for (const item of ['Bun Tray', 'Condiment Station', 'Second Griddle', 'Tea Urn']) {
+  for (const item of equipment) {
     await setLevel(page, item, 3000)
     if ((await probe(page)).endOfSlice) break
   }
   await expect.poll(async () => (await probe(page)).endOfSlice, POLL).toBe(true)
 }
-const dialog = (page: Page) => page.getByRole('dialog', { name: 'Phase 1 ends here' })
+const dialog = (page: Page) => page.getByRole('dialog', { name: 'End of this slice' })
 const grillMaster = (page: Page) => page.getByRole('button', { name: 'Click Grill Master' })
 const hide = (page: Page) =>
   page.evaluate(() => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
     document.dispatchEvent(new Event('visibilitychange'))
   })
-const paragraphs = (box: Locator) => box.locator('p').allTextContents()
 
-test.describe('winning the last location (AC 3)', () => {
-  test('the achievement unlocks first, then the end-of-slice dialog follows and says what the slice leaves', async ({
-    page,
-  }) => {
-    await seedSave(page, lastButOne)
+test.describe('winning the terminal location (AC 5)', () => {
+  test('the terminal win opens the dialog and announces the slice ending', async ({ page }) => {
+    await seedSave(page, beforeWin)
     await open(page)
     await expect(dialog(page)).toHaveCount(0)
-    const before = await probe(page)
-    expect(before.endOfSlice).toBe(false)
+    expect((await probe(page)).endOfSlice).toBe(false)
     await winLast(page)
     await expect(dialog(page)).toBeVisible()
-    const after = await probe(page)
-    // Raising the levels unlocks other achievements on the way, so the count is only known to have grown.
-    expect(after.achievements).toBeGreaterThan(before.achievements)
-    // The achievement is the dialog's first line, and it is held by the time the dialog is up.
-    expect((await paragraphs(dialog(page)))[0]).toBe(`Achievement unlocked: ${fete.name}.`)
-    await expect(dialog(page).getByRole('heading', { name: 'Phase 1 ends here', level: 2 })).toBeVisible()
+    await expect(dialog(page).getByRole('heading', { name: 'End of this slice', level: 2 })).toBeVisible()
     await expect(dialog(page)).toContainText(`You have won ${lastName}, the last location of ${region.name}.`)
-    await expect(dialog(page)).toContainText('Bulk-buy is now unlocked.')
+    await expect(dialog(page)).not.toContainText('Bulk-buy')
     await expect(dialog(page)).toContainText('every system keeps running')
+    const status = page.getByRole('region', { name: 'Location status' }).getByRole('status')
+    await expect(status).toContainText('End of this slice.')
     await expect(page.getByRole('button', { name: /^Move on/ })).toHaveCount(0)
-    // The dialog took focus when it appeared (WCAG 2.4.3).
     await expect(dialog(page)).toBeFocused()
-    await page.getByRole('tab', { name: 'Achievements', exact: true }).click()
-    await expect(page.getByRole('list', { name: 'Achievements' })).toContainText(`${fete.name}: unlocked`)
   })
 
   test('Keep playing closes it by keyboard, focus goes to Click Grill Master, and every system keeps running', async ({
@@ -141,10 +135,10 @@ test.describe('winning the last location (AC 3)', () => {
   // The guard for a field the player is typing in (`focusIsFree`): the welcome-back dialog has its case in accessibility.spec.ts. Enter
   // in the debug panel's Level field wins the location and leaves focus in that field, so the dialog opens over a text box.
   test('does not take focus from a text field the player is typing in', async ({ page }) => {
-    await seedSave(page, lastButOne)
+    await seedSave(page, beforeWin)
     await open(page)
     const level = page.getByLabel('Level')
-    for (const item of ['Bun Tray', 'Condiment Station', 'Second Griddle', 'Tea Urn']) {
+    for (const item of equipment) {
       await page.getByLabel('Item').selectOption({ label: item })
       await level.focus()
       await page.keyboard.press('Control+A')
@@ -202,11 +196,17 @@ test.describe('winning the last location (AC 3)', () => {
   })
 })
 
-test.describe('a reload (AC 4)', () => {
-  test('shows the dialog again, does not unlock the achievement a second time, and says nothing of one', async ({
-    page,
-  }) => {
-    await seedSave(page, lastButOne)
+test.describe('a reload (AC 5)', () => {
+  test('reopens the terminal dialog and preserves exactly one Fête unlock on reload', async ({ page }) => {
+    const readSave = () =>
+      page.evaluate(
+        () =>
+          JSON.parse(localStorage.getItem('sc:save:current')!) as {
+            savedAt: number
+            payload: { endOfSlice: boolean; achievements: string[] }
+          },
+      )
+    await seedSave(page, beforeWin)
     await open(page)
     await winLast(page)
     await expect(dialog(page)).toBeVisible()
@@ -214,16 +214,20 @@ test.describe('a reload (AC 4)', () => {
     await expect(dialog(page)).toHaveCount(0)
     // The page hides for the save, as it does when the player leaves; then the same game loads again.
     await hide(page)
-    await expect
-      .poll(() => page.evaluate(() => localStorage.getItem('sc:save:current') ?? ''), POLL)
-      .toContain('"endOfSlice":true')
+    await expect.poll(async () => (await readSave()).payload.endOfSlice, POLL).toBe(true)
+    const terminalSave = await readSave()
+    expect(terminalSave.payload.achievements.filter((id) => id === fete.id)).toHaveLength(1)
     await page.reload()
     await expect(grillMaster(page)).toBeVisible()
     await expect(dialog(page)).toBeVisible()
     await expect(dialog(page)).not.toContainText('Achievement unlocked')
-    await expect(dialog(page)).not.toContainText(fete.name)
+    await expect(page.getByRole('region', { name: 'Location status' }).getByRole('status')).toBeEmpty()
     const again = await probe(page)
     expect(again.endOfSlice).toBe(true)
+    await hide(page)
+    await expect.poll(async () => (await readSave()).savedAt, POLL).toBeGreaterThan(terminalSave.savedAt)
+    const reloadedSave = await readSave()
+    expect(reloadedSave.payload.achievements.filter((id) => id === fete.id)).toHaveLength(1)
     await page.getByRole('tab', { name: 'Achievements', exact: true }).click()
     const list = page.getByRole('list', { name: 'Achievements' })
     await expect(list).toContainText(`${fete.name}: unlocked`)
