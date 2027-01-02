@@ -314,7 +314,9 @@ const withAutoCounter = (core: Core, state: GameState): GameState => {
 
 export const runOne = (core: Core, profile: Profile, seed: number, options: RunOptions = {}): RunResult => {
   const { balance } = core.config
-  const phaseWin = phaseWinCheck(core, options.phase ?? PHASE_1)
+  const phase = options.phase ?? PHASE_1
+  const phaseWin = phaseWinCheck(core, phase)
+  const stopAtPhaseWin = phase.finalRegion === 'dimensionUnlockRegion' && options.endTime === undefined
   const cap = options.maxSimSeconds ?? Math.max(DEFAULT_MAX_SIM_SECONDS, options.endTime ?? 0)
   const maxDecisions = options.maxDecisions ?? MAX_DECISIONS
   const policy = options.policy ?? createPaybackPolicy(core, profile)
@@ -329,9 +331,12 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
       on: true,
     }),
   }
-  // The income-curve horizon is a floor measured from run start. A later phase win can end the run immediately.
-  const naturalEnd = (): number =>
-    options.endTime ?? (phaseWin(live.state) === null ? Infinity : balance.INCOME_CURVE_HORIZON_S)
+  // Phase 1 collects income through its horizon even if region 1 was won sooner.
+  const naturalEnd = (): number => {
+    if (options.endTime !== undefined) return options.endTime
+    if (phaseWin(live.state) === null) return Infinity
+    return stopAtPhaseWin ? live.state.time : balance.INCOME_CURVE_HORIZON_S
+  }
   const finalEnd = (): number => Math.min(naturalEnd(), cap)
   // A run is cut into sessions at each absence, so the loops below stop where the player leaves. After an early stop no
   // absence is taken, so the clock closes out to the end of the window and every run covers the same time.
@@ -339,7 +344,7 @@ export const runOne = (core: Core, profile: Profile, seed: number, options: RunO
     outcome.stoppedEarly === null ? Math.min(finalEnd(), driver.nextAbsenceAt()) : finalEnd()
   const rng = restoreRng(live.state.rng)
   const recorder = createRecorder(core, live, live.state.time, phaseWin)
-  const driver = createDriver(core, live, rng, profile, recorder, moveOnDelay, phaseWin)
+  const driver = createDriver(core, live, rng, profile, recorder, moveOnDelay, phaseWin, stopAtPhaseWin)
   const outcome: Outcome = { fault: null, stoppedEarly: null }
   const parts: Parts = {
     core,
