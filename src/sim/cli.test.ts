@@ -325,6 +325,31 @@ describe('sim cli exit codes', () => {
     expect(report!.stages.filter((stage) => stage.kind === 'region').map((stage) => stage.id)).toEqual(['1'])
   })
 
+  it('runs Phase 2 through the final location of the unlock region set by --config', ({ onTestFinished }) => {
+    const d = dir()
+    onTestFinished(() => rmSync(d, { recursive: true }))
+    const file = join(d, 'overrides.json')
+    const out = join(d, 'r.json')
+    writeFileSync(file, JSON.stringify({ dimensionUnlockRegion: 2 }))
+    const r = main([
+      'run',
+      '--phase',
+      '2',
+      '--profile',
+      'active',
+      '--seeds',
+      '1',
+      '--config',
+      file,
+      '--out',
+      out,
+      ...SHORT,
+    ])
+    expect(r.code, r.stderr).toBeLessThan(2)
+    const [report] = JSON.parse(readFileSync(out, 'utf8')) as Report[]
+    expect(report!.stages.filter((stage) => stage.kind === 'location').at(-1)?.id).toBe('2.4')
+  })
+
   it('exits 3 when the first seed does not reproduce', () => {
     let n = 0
     const flaky: typeof runOne = (...args) => {
