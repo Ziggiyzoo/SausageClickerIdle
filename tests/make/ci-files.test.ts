@@ -21,6 +21,20 @@ describe('golden report', () => {
     expect(parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN)).toBeDefined()
   })
 
+  it('carries version 11 progression clocks and phase exit flags in every row', () => {
+    const reports = parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN)
+    for (const r of reports) {
+      expect(r.reportVersion).toBe(11)
+      for (const status of r.stageStatus) {
+        expect(status).toHaveProperty('requiredAtPhaseExit', expect.any(Boolean))
+        expect(status).not.toHaveProperty('requiredAtPhase1Exit')
+      }
+      for (const stage of r.stages.filter(({ kind }) => kind === 'location' || kind === 'region')) {
+        expect(stage).toMatchObject({ reachedAtGameSec: stage.reachedAtSec, sessionIndex: null })
+      }
+    }
+  })
+
   it('covers idle, active, baseline and activeHeld over seeds 1 to 5, the set CI runs', () => {
     const reports = parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN)
     const keys = reports.map((r) => `${r.meta.profile}:${r.meta.seed}`).sort()
@@ -91,6 +105,8 @@ describe('golden report', () => {
       const row = `${golden.meta.profile}:${golden.meta.seed}`
       expect(Object.keys(golden).sort(), row).toEqual(Object.keys(now).sort())
       expect(golden.reportVersion, row).toBe(now.reportVersion)
+      expect(golden.stages, row).toEqual(now.stages)
+      expect(golden.stageStatus, row).toEqual(now.stageStatus)
       expect(
         golden.targets.map((t) => t.id),
         row,

@@ -432,18 +432,27 @@ describe('parseReports', () => {
 
   it('refuses a version 2 file, from before the seconds-to-counter figure, with the version message', () => {
     const v2 = JSON.stringify([{ ...make('idle', 1), reportVersion: 2 }])
-    expect(() => parseReports(v2, 'before.json')).toThrow(/before\.json: report version 2 .*writes 10/)
+    expect(() => parseReports(v2, 'before.json')).toThrow(/before\.json: report version 2 .*writes 11/)
     expect(() => compareReports([make('idle', 1)], [{ ...make('idle', 1), reportVersion: 2 as never }])).toThrow(
-      /report version 2 .*writes 10/,
+      /report version 2 .*writes 11/,
     )
   })
 
   it('refuses a version 9 file, from before the pass (tolerance) status, with the version message (D35)', () => {
     const v9 = JSON.stringify([{ ...make('idle', 1), reportVersion: 9 }])
-    expect(() => parseReports(v9, 'golden-v9.json')).toThrow(/golden-v9\.json: report version 9 .*writes 10/)
+    expect(() => parseReports(v9, 'golden-v9.json')).toThrow(/golden-v9\.json: report version 9 .*writes 11/)
     expect(() => compareReports([make('idle', 1)], [{ ...make('idle', 1), reportVersion: 9 as never }])).toThrow(
-      /report version 9 .*writes 10/,
+      /report version 9 .*writes 11/,
     )
+  })
+
+  it('compares version 11 reports and refuses a version 10 report', () => {
+    const current = { ...make('idle', 1), reportVersion: 11 as Report['reportVersion'] }
+    const latest = parseReports(JSON.stringify(current), 'current.json')
+    expect(compareReports(latest, latest)).toContain('| idle | 1 | decisions |')
+    const old = { ...current, reportVersion: 10 as never }
+    expect(() => parseReports(JSON.stringify(old), 'v10.json')).toThrow(/v10\.json: report version 10 .*writes 11/)
+    expect(() => compareReports(latest, [old])).toThrow(/report version 10 .*writes 11/)
   })
 
   it('refuses targets without a string id or status, and meta or stage fields that would print undefined', () => {

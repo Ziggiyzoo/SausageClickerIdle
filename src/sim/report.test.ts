@@ -2,9 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { encodeBig } from '../core/big/index.ts'
 import { applyOverrides, createCore } from '../core/index.ts'
 import { config } from '../data/index.ts'
+import { PHASES } from './phases.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport, toMarkdown } from './report.ts'
 import { runOne } from './run.ts'
+import type { Stage } from './types.ts'
 
 const core = createCore(config)
 const report = () =>
@@ -150,7 +152,7 @@ describe('achievement counts in the report (Story 8.1, OD4)', () => {
 describe('report', () => {
   it('carries version, meta, stages, samples and verdict', () => {
     const r = report()
-    expect(r.reportVersion).toBe(10)
+    expect(r.reportVersion).toBe(11)
     expect(r.meta).toEqual({
       gameVersion: '0.0.0',
       configHash: core.configHash,
@@ -173,6 +175,47 @@ describe('report', () => {
     expect(md).toContain('active')
     expect(md).toContain(core.configHash)
     expect(md).toMatch(/verdict.*pass/i)
+  })
+
+  it('reports each Phase 2 win on both clocks and uses one-based absence sessions', () => {
+    const profile = PROFILES.mixed!
+    const c = createCore(applyOverrides(config, { dimensionUnlockRegion: 1 }))
+    const r = buildReport({
+      core: c,
+      profile,
+      seed: 1,
+      phase: 2,
+      result: runOne(c, profile, 1, { phase: PHASES.get(2)! }),
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26',
+      phaseExit: false,
+      maxSimDays: 14,
+    })
+    const stages = r.stages.filter(({ kind }) => ['location', 'region', 'dimension'].includes(kind))
+    expect(stages.map(({ kind, id }) => `${kind} ${id}`)).toEqual([
+      'location 1.1',
+      'location 1.2',
+      'location 1.3',
+      'location 1.4',
+      'region 1',
+      'dimension 1',
+    ])
+    const md = toMarkdown([r])
+    expect(md).toContain('| Stage | Wall time (s) | Game time (s) | Session |')
+    for (const stage of stages) {
+      const absences = r.offline!.absences.filter(({ leftAtSec }) => leftAtSec < stage.reachedAtSec)
+      const away = absences.reduce((sum, { awaySeconds }) => sum + awaySeconds, 0)
+      expect(stage.sessionIndex).toBe(absences.length + 1)
+      expect(stage.reachedAtGameSec).toBeCloseTo(stage.reachedAtSec - away, 8)
+      const display = (seconds: number) => Number(seconds.toFixed(1))
+      expect(md).toContain(
+        `| mixed | 1 | ${stage.kind} ${stage.id} | ${display(stage.reachedAtSec)} | ${display(stage.reachedAtGameSec!)} | ${stage.sessionIndex} |`,
+      )
+    }
+    const finish = stages.at(-1)!
+    expect(finish.sessionIndex).toBeGreaterThan(1)
+    expect(finish.reachedAtSec).toBe(r.offline!.regionComplete!.wallSeconds)
+    expect(finish.reachedAtGameSec).toBe(r.offline!.regionComplete!.playSeconds)
   })
 
   // D35 (owner, 2026-12-26): a result between the nominal and the effective bound passes but is shown as such, in the
@@ -511,5 +554,63 @@ describe('report targets (Story 3.2)', () => {
     expect(md).toMatch(/income-curve \| pass \| at most 60 \| at most 66 \|/)
     expect(md).toContain('not-yet-available')
     expect(md).toContain('## Formulas exercised')
+  })
+})
+
+describe('Phase 2 report targets', () => {
+  const stage = (kind: Stage['kind'], id: string, durationSec: number, value?: number): Stage => ({
+    kind,
+    id,
+    reachedAtSec: durationSec,
+    durationSec,
+    ratioToPrevious: null,
+    value,
+  })
+  const earlier = [stage('location', '1.3', 10), stage('location', '1.4', 100), stage('region', '1', 120)]
+  const expected = [2, 3].flatMap((region) => [
+    ...[1, 2, 3, 4].map((location) => stage('location', `${region}.${location}`, 100)),
+    stage('region', `${region}`, 400),
+    stage('dividend', `${region}`, 200, 0.2),
+  ])
+  const profile = PROFILES.idle!
+  const result = runOne(core, profile, 1, { endTime: 300 })
+  const withStages = (stages: readonly Stage[], phaseExit = false) =>
+    buildReport({
+      core,
+      profile,
+      seed: 1,
+      phase: 2,
+      result: { ...result, finished: true, stages: [...stages] },
+      gameVersion: '0.0.0',
+      nodeVersion: 'v26',
+      phaseExit,
+      maxSimDays: 14,
+    })
+
+  it.each(expected)('fails when the $kind stage $id is missing despite other stages of that kind', ({ kind, id }) => {
+    const stages = [...earlier, ...expected.filter((s) => s.kind !== kind || s.id !== id)]
+    const normal = withStages(stages)
+    expect(normal.stageStatus).toContainEqual({ kind, id, status: 'not-yet-available', requiredAtPhaseExit: true })
+    expect(normal.verdict).toBe('fail')
+    expect(normal.reasons.join('\n')).toContain(`stage ${kind} ${id}`)
+    expect(withStages(stages, true).reasons.join('\n')).toContain(`stage ${kind} ${id} is required at the Phase 2 exit`)
+  })
+
+  it('excludes Phase 1 ratios while comparing each Phase 2 stage to its predecessor', () => {
+    const r = withStages([...earlier.map((s) => (s.kind === 'region' ? { ...s, durationSec: 200 } : s)), ...expected])
+    expect(r.targets.find(({ id }) => id === 'stall-ratio')).toMatchObject({ status: 'pass', actual: 2 })
+    const acrossRegions = withStages([...earlier, ...expected])
+    expect(acrossRegions.targets.find(({ id }) => id === 'stall-ratio')).toMatchObject({
+      status: 'fail',
+      actual: 400 / 120,
+    })
+  })
+
+  it.each([0.08, 0.45])('fails when the second dividend window is %s', (value) => {
+    const stages = [...earlier, ...expected.map((s) => (s.kind === 'dividend' && s.id === '3' ? { ...s, value } : s))]
+    expect(withStages(stages).targets.find(({ id }) => id === 'dividend-band')).toMatchObject({
+      status: 'fail',
+      actual: value,
+    })
   })
 })

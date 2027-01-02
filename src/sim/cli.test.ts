@@ -348,6 +348,14 @@ describe('sim cli exit codes', () => {
     expect(r.code, r.stderr).toBeLessThan(2)
     const [report] = JSON.parse(readFileSync(out, 'utf8')) as Report[]
     expect(report!.stages.filter((stage) => stage.kind === 'location').at(-1)?.id).toBe('2.4')
+    const regions = report!.stages.filter((stage) => stage.kind === 'region')
+    expect(regions.map(({ id }) => id)).toEqual(['1', '2'])
+    const dimensions = report!.stages.filter(({ kind }) => kind === 'dimension')
+    expect(dimensions.map(({ id }) => id)).toEqual(['1'])
+    expect(dimensions[0]!.reachedAtSec).toBe(regions[1]!.reachedAtSec)
+    for (const stage of [...regions, ...dimensions]) {
+      expect(stage).toMatchObject({ reachedAtGameSec: stage.reachedAtSec, sessionIndex: null })
+    }
   })
 
   it('exits 3 when the first seed does not reproduce', () => {
@@ -589,7 +597,8 @@ describe('sim cli output', () => {
         ],
         WINDOW,
       )
-      expect(r.code, r.stderr).toBe(0)
+      expect(r.code, r.stderr).toBe(phase === '1' ? 0 : 1)
+      if (phase === '2') expect(r.stdout).toContain('stage location 2.1')
       return (JSON.parse(readFileSync(out, 'utf8')) as Report[])[0]!
     }
     const phase1 = read('1')
@@ -617,7 +626,7 @@ describe('sim cli output', () => {
     expect(r.code).toBe(0)
     const reports = JSON.parse(readFileSync(out, 'utf8')) as Report[]
     expect(reports.map((x) => x.meta.profile)).toEqual(['idle', 'active'])
-    expect(reports[0]!.reportVersion).toBe(10)
+    expect(reports[0]!.reportVersion).toBe(11)
     expect(readFileSync(md, 'utf8')).toContain('# Balance harness report')
     const appended = readFileSync(summary, 'utf8')
     expect(appended.startsWith('existing\n')).toBe(true)
