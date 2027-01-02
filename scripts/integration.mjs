@@ -2,11 +2,20 @@
 // on Windows and Linux and can be tested without `make` or `sh`.
 // Build gates the rest; smoke, e2e and the harness all run so one run shows every failure.
 import { spawnSync } from 'node:child_process'
-import { appendFileSync, mkdirSync, rmSync } from 'node:fs'
-import { ciSimArgs } from './ci-sim-args.mjs'
+import { appendFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { ciPhase2SimArgs, ciSimArgs } from './ci-sim-args.mjs'
 
 // shell on Windows because npm is npm.cmd there; arguments are fixed literals.
 const run = (cmd, args) => spawnSync(cmd, args, { stdio: 'inherit', shell: process.platform === 'win32' }).status ?? 1
+
+const runSim = (buildArgs, paths) => {
+  // A stale local report must never be read or uploaded after a run fails before writing one.
+  rmSync(paths.out, { force: true })
+  rmSync(paths.md, { force: true })
+  const args = buildArgs(paths)
+  if (process.env.GITHUB_STEP_SUMMARY) args.push('--summary')
+  return run('node', args)
+}
 
 let rc = run('npm', ['run', 'build'])
 if (rc === 0) {
@@ -17,13 +26,7 @@ if (rc === 0) {
 
   // The harness gates (Story 3.4). `--out` does not create the folder.
   mkdirSync('reports', { recursive: true })
-  // A stale local report must never be compared or uploaded when the harness fails before writing one.
-  rmSync('reports/report.json', { force: true })
-  rmSync('reports/report.md', { force: true })
-  const sim = ciSimArgs({ out: 'reports/report.json', md: 'reports/report.md' })
-  // --summary needs GITHUB_STEP_SUMMARY, which only Actions sets; locally the Markdown report is enough.
-  if (process.env.GITHUB_STEP_SUMMARY) sim.push('--summary')
-  const simRc = run('node', sim)
+  const simRc = runSim(ciSimArgs, { out: 'reports/report.json', md: 'reports/report.md' })
   rc = simRc || rc
 
   // Information only, never gates: exit 1 still wrote a report worth comparing; 2 and 3 did not.
@@ -40,6 +43,28 @@ if (rc === 0) {
     if (compareRc === 0 && table !== '' && process.env.GITHUB_STEP_SUMMARY)
       appendFileSync(process.env.GITHUB_STEP_SUMMARY, `\n## Comparison with the golden report\n\n${table}\n`)
     if (compareRc !== 0) console.warn(`compare exited ${compareRc}; the golden report may be missing or invalid`)
+  }
+
+  const phase2Paths = { out: 'reports/phase2.json', md: 'reports/phase2.md' }
+  const phase2Rc = runSim(ciPhase2SimArgs, phase2Paths)
+  rc = phase2Rc || rc
+
+  // The CLI reports tolerance passes with a successful exit. AC5 requires nominal Phase 2 results.
+  if (phase2Rc === 0) {
+    try {
+      const reports = JSON.parse(readFileSync(phase2Paths.out, 'utf8'))
+      for (const { meta, targets } of reports) {
+        for (const { id, status } of targets) {
+          if (status === 'pass (tolerance)') {
+            console.error(`Phase 2 ${meta.profile} seed ${meta.seed}: ${id} passed only on tolerance`)
+            rc = 1
+          }
+        }
+      }
+    } catch (error) {
+      console.error(`Could not check Phase 2 results in ${phase2Paths.out}: ${error.message}`)
+      rc = 1
+    }
   }
 }
 process.exit(rc === 0 ? 0 : 1)
