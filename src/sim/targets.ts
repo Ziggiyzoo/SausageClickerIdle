@@ -1,5 +1,10 @@
-import { TOLERANCE, profileGroups, stageDefs } from '../data/targets/phase1.ts'
-import type { Bounds, StageKind, Target } from '../data/targets/phase1.ts'
+import {
+  TOLERANCE,
+  profileGroups as phase1ProfileGroups,
+  stageDefs as phase1StageDefs,
+} from '../data/targets/phase1.ts'
+import type { Bounds, Target } from '../data/targets/phase1.ts'
+import type { ExpectedStage } from '../data/targets/phase2.ts'
 import type { Formulas, Stage } from './types.ts'
 
 // What a run offers the evaluator.
@@ -36,7 +41,7 @@ export type TargetResult = {
   readonly detail: string
 }
 export type StageStatus = {
-  readonly kind: StageKind
+  readonly kind: ExpectedStage['kind']
   readonly status: 'reached' | 'not-yet-available'
   readonly requiredAtPhase1Exit: boolean
 }
@@ -148,8 +153,13 @@ export const evaluate = (input: {
   profile: string
   facts: RunFacts
   phaseExit: boolean
+  phase?: number
+  profileGroups?: Readonly<Record<string, string>>
+  stageDefs?: readonly ExpectedStage[]
   tolerance?: number
 }): Evaluation => {
+  const { phase = 1, profileGroups = phase1ProfileGroups } = input
+  const stageDefs: readonly ExpectedStage[] = input.stageDefs ?? phase1StageDefs
   const tolerance = input.tolerance ?? TOLERANCE
   const group = Object.hasOwn(profileGroups, input.profile) ? profileGroups[input.profile]! : null
   const produced = new Set(input.facts.stages.map((s) => s.kind))
@@ -207,11 +217,16 @@ export const evaluate = (input: {
       })
     }
   }
-  const stageStatus: StageStatus[] = stageDefs.map((d) => ({
-    kind: d.kind,
-    status: produced.has(d.kind) ? 'reached' : 'not-yet-available',
-    requiredAtPhase1Exit: d.requiredAtPhase1Exit,
-  }))
+  const stageStatus: StageStatus[] = stageDefs.map((d) => {
+    const reached = input.facts.stages.some(
+      (stage) => stage.kind === d.kind && (d.id === undefined || stage.id === d.id),
+    )
+    return {
+      kind: d.kind,
+      status: reached ? 'reached' : 'not-yet-available',
+      requiredAtPhase1Exit: d.requiredAtPhase1Exit,
+    }
+  })
   const reasons: string[] = []
   for (const r of results)
     if (r.status === 'fail')
@@ -237,18 +252,23 @@ export const evaluate = (input: {
     }
   // An exit run needs no target group: a profile with none must not pass it vacuously.
   if (input.phaseExit) {
-    for (const s of stageStatus) {
-      const groups = stageDefs.find((d) => d.kind === s.kind)?.groups
+    const exit = `Phase ${phase} exit`
+    for (const [i, s] of stageStatus.entries()) {
+      const { groups, id } = stageDefs[i]!
       if (groups !== undefined && (group === null || !groups.includes(group))) continue
-      if (s.requiredAtPhase1Exit && s.status === 'not-yet-available')
-        reasons.push(`stage ${s.kind} is required at the Phase 1 exit and is not-yet-available (H-1)`)
+      if (s.requiredAtPhase1Exit && s.status === 'not-yet-available') {
+        const stage = id === undefined ? s.kind : `${s.kind} ${id}`
+        reasons.push(
+          `stage ${stage} is required at the ${exit} and is not-yet-available (${phase === 1 ? 'H-1' : 'H-6'})`,
+        )
+      }
     }
     // A stall check that had nothing to compare would otherwise pass the exit run unseen: no stage
     // stands behind it, so the stage rule above cannot catch it.
     for (const r of results)
       if (r.status === 'not-yet-available' && input.targets.find((t) => t.id === r.id)?.measure === 'stallRatio')
         reasons.push(
-          `target ${r.id} cannot be measured: it needs two stages of one kind to compare, and the Phase 1 exit requires it`,
+          `target ${r.id} cannot be measured: it needs two stages of one kind to compare, and the ${exit} requires it`,
         )
   }
   return { targets: results, stageStatus, reasons, verdict: reasons.length === 0 ? 'pass' : 'fail' }

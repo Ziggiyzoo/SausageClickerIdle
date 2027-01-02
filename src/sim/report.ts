@@ -1,7 +1,8 @@
-import { targetsFor } from '../data/targets/phase1.ts'
 import type { Bounds } from '../data/targets/phase1.ts'
 import { decodeBig, toNumber } from '../core/big/index.ts'
 import type { Core } from '../core/index.ts'
+import { PHASES } from './phases.ts'
+import type { PhaseTargetData } from './phases.ts'
 import { hasDividendWindow } from './recorder.ts'
 import type { Profile } from './profiles.ts'
 import type { RunResult, Sample, Stage } from './run.ts'
@@ -70,6 +71,7 @@ export const buildReport = (input: {
   profile: Profile
   seed: number
   phase: number
+  targetData?: PhaseTargetData
   result: RunResult
   gameVersion: string
   nodeVersion: string
@@ -79,9 +81,14 @@ export const buildReport = (input: {
   partnerCompletedRegion?: boolean
   autoCounter?: boolean
 }): Report => {
-  const { result } = input
+  const { core, phase, result } = input
+  const targetData = input.targetData ?? PHASES.get(phase)?.targetData
+  if (targetData === undefined) throw new Error(`No target data for phase ${phase}`)
   const evaluation = evaluate({
-    targets: targetsFor(input.core.config.balance),
+    targets: targetData.targetsFor(core.config.balance),
+    profileGroups: targetData.profileGroups,
+    stageDefs: targetData.stageDefsFor(core.config),
+    phase,
     profile: input.profile.name,
     facts: {
       stages: result.stages,
