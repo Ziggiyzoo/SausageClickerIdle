@@ -2625,7 +2625,7 @@ Recorded 2026-12-16, from the owner.
   summary: The coverage guard `expect(withCountered).toBeGreaterThan(0)` in `src/core/save/save-property.test.ts` failed once in 200 random runs, although the core is unchanged on this branch.
   evidence: At FINISH of PR #164 (2027-01-01) the full `make unit` run failed only at that line (`expected 0 to be greater than 0`, no round-trip assertion failed); three targeted reruns of the file then passed. The property is unseeded, so the inputs were not captured. It is not a round-trip counterexample: the guard says no random sequence reached `eventsCountered > 0`.
   owner: unassigned
-  note: TEA test review. Seed the property or make the run reach a countered event (for instance with a forced event in one step), so the guard cannot fail by chance. Not reproduced: one failure, then three passing reruns of the file.
+  note: TEA test review. Seed the property or make the run reach a countered event (for instance with a forced event in one step), so the guard cannot fail by chance. The same guard failed again during Story 11.2 Packet 7 on `3de73e1` (2027-01-02). `withCountered` was 0 after 200 unseeded runs and the failure output supplied no seed or generated inputs. All round-trip assertions completed before the guard failed.
 
 ## Deferred from: code review of spec-fix-shares-only-return.md (2027-01-01)
 

@@ -77,6 +77,44 @@ Use test-first red/green ATDD. Preserve existing coverage and record test setup 
 
 ## Implementation Notes
 
+### Packet 7 shipped-value evidence (2027-01-02)
+
+- **AC2 / B-5.** Regenerated `tests/fixtures/reports/phase1.json` in a temporary directory using the Phase 1 CLI and compared it byte for byte with the v11 fixture already on the branch. All 20 profile/seed reports matched the v10 fixture at `81fa439` after normalising report version, runtime metadata and the v11 progression fields. The Phase 1 sweep and Phase 1 nightly gate both passed.
+- **AC3 / P1-24/25/26.** The shipped Phase 2 gate profiles ran over seeds 1–20. All 60 reached the dimension unlock. Every dividend window passed nominal, as did the idle location cap. The stall ratio failed on every row, including the five PR seeds for each profile.
+
+| Profile | Seeds with unbounded stall ratio | Finite stall-ratio misses | Region 2 dividend share | Region 3 dividend share | Slowest-location range (s) |
+| --- | --- | --- | --- | --- | --- |
+| `idle` | 1–20 | — | 0.2694–0.2705 | 0.3809–0.3815 | 1,631.15–1,711.31 |
+| `active` | 1–3, 5–20 | Seed 4, 1,484.18 | 0.2648–0.3013 | 0.3795–0.3937 | — |
+| `baseline` | 1–3, 5–20 | Seed 4, 1,484.18 | 0.2648–0.3013 | 0.3795–0.3937 | — |
+
+For idle, 2.1 took 0 s on all 20 seeds, followed by 1,021.29–1,094.85 s at 2.2. For active and baseline seed 4 the largest ratio was 2.4 over 2.3, from 959.277 s over 0.646336 s.
+
+Five exploratory seed-1 configs changed only the base cost and output of items 5–8. Idle 2.1 took 0 s in every probe, even when those items were priced out of play.
+
+| Cost factor | Output factor | Outcome across idle, active and baseline |
+| --- | --- | --- |
+| 1,000,000 | 0.001 | Unbounded stall ratios on all three profiles. Idle took up to 22,960.61 s per location and its worst dividend window was 0.5176. |
+| 10 | 0.1 | Unbounded stall ratios on all three profiles. Idle took up to 21,751.56 s per location and its worst dividend window was 0.5176. |
+| 1.25 | 0.8 | Unbounded stall ratios on all three profiles. Idle had a tolerance-only dividend window of 0.4204. |
+| 0.1 | 10 | Nominal stall ratios passed. Both dividend windows lasted 0 s and their shares were 0 on all three profiles. |
+| 0.01 | 1 | Nominal stall ratios passed. Both dividend windows lasted 0 s and their shares were 0 on all three profiles. |
+
+With a 0 s win at 2.1, the consecutive stall ratios require 2.2 and 2.3 to take 0 s as well, which leaves no income to integrate for the region 2 dividend window. AC3 remains blocked under OD4. The next decision is whether to investigate the zero-duration wins as a harness or transition defect, or hold a `gds-gdd` balance session to consider region-entry and rival pacing. The candidate uses the shipped item values.
+
+- **AC4 / P2-11 / R-20.** Phase 2 `mixed` ran over seeds 1–20. Every run reached region 3 in session 4, with a wall clock of 90,512.5–90,690.4 s and a game clock of 4,112.5–4,290.4 s. Night Shift was never bought in `mixed` or in the 20 `baseline` runs. The mixed readings are report-only.
+
+| Mixed seed | Region 3 wall (s) | Region 3 game (s) | Session | Night Shift |
+| --- | --- | --- | --- | --- |
+| 1 | 90,588.2 | 4,188.2 | 4 | Never bought |
+| 2 | 90,592.5 | 4,192.5 | 4 | Never bought |
+| 3 | 90,626.8 | 4,226.8 | 4 | Never bought |
+| 4 | 90,626.4 | 4,226.4 | 4 | Never bought |
+| 5 | 90,565.5 | 4,165.5 | 4 | Never bought |
+
+- **Verification.** `scripts/toolchain-check.sh` and lint passed. The unit suite passed 4,857 tests and failed the existing unseeded `withCountered` coverage guard at zero in `src/core/save/save-property.test.ts`. See the existing deferred-work entry for the recurrence.
+- **AC5 / H-8.** `make integration` passed on the Story 11.1 baseline `81fa439` in 381.083 s. On candidate `3de73e1` it took 430.980 s, 49.897 s longer, and failed at the Phase 2 gate on all 15 profile/seed rows. Both runs passed 623 browser tests and the Phase 1 harness. The candidate Phase 1 integration report matched the v11 fixture byte for byte.
+
 ## Spec Change Log
 
 ## Review Triage Log
