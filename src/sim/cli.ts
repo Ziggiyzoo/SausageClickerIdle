@@ -163,6 +163,7 @@ const runCommand = (argv: readonly string[], deps: CliDeps): CliResult => {
       profile,
       seed,
       phase: args.phase,
+      targetData: phase.targetData,
       result,
       gameVersion: version,
       nodeVersion: process.version,

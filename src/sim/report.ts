@@ -1,8 +1,9 @@
-import { targetsFor } from '../data/targets/phase1.ts'
 import type { Bounds } from '../data/targets/phase1.ts'
 import { decodeBig, toNumber } from '../core/big/index.ts'
 import type { Core } from '../core/index.ts'
-import { hasDividendWindow } from './recorder.ts'
+import { PHASES } from './phases.ts'
+import type { PhaseTargetData } from './phases.ts'
+import { hasDividendWindow, isNightShiftPurchaseStage } from './recorder.ts'
 import type { Profile } from './profiles.ts'
 import type { RunResult, Sample, Stage } from './run.ts'
 import type { OfflineStats } from './types.ts'
@@ -28,7 +29,9 @@ import type { StageStatus, TargetResult } from './targets.ts'
 // Achievements section gains a Family unlocks column.
 // 10: a target's `status` can be `pass (tolerance)` (D35), and `mixed` and `longAbsence` carry two regression-band targets
 // (post-Epic-9 balance fix, P5).
-export const REPORT_VERSION = 10
+// 11: progression wins carry both clocks and the absence session. Stage statuses identify concrete stages and
+// expose the per-phase `requiredAtPhaseExit` flag. Phase 2 reports the first Night Shift purchase (Story 11.2).
+export const REPORT_VERSION = 11
 
 export type Report = {
   readonly reportVersion: typeof REPORT_VERSION
@@ -50,6 +53,7 @@ export type Report = {
   readonly stats: RunResult['stats']
   // Absent from every other report, so their golden bytes stay as they were.
   readonly offline?: OfflineStats
+  readonly firstNightShiftPurchase?: { readonly wallSeconds: number; readonly gameSeconds: number } | null
   readonly targets: readonly TargetResult[]
   // Why the verdict is fail: failed targets and, in an exit run, stages that are not-yet-available.
   readonly reasons: readonly string[]
@@ -70,6 +74,7 @@ export const buildReport = (input: {
   profile: Profile
   seed: number
   phase: number
+  targetData?: PhaseTargetData
   result: RunResult
   gameVersion: string
   nodeVersion: string
@@ -79,12 +84,20 @@ export const buildReport = (input: {
   partnerCompletedRegion?: boolean
   autoCounter?: boolean
 }): Report => {
-  const { result } = input
+  const { core, phase, profile, result } = input
+  const targetData = input.targetData ?? PHASES.get(phase)?.targetData
+  if (targetData === undefined) throw new Error(`No target data for phase ${phase}`)
+  const stages = result.stages.filter((stage) => !isNightShiftPurchaseStage(stage))
+  const firstNightShift = result.stages.find(isNightShiftPurchaseStage)
+  const reportsNightShift = phase === 2 && (profile.name === 'baseline' || profile.name === 'mixed')
   const evaluation = evaluate({
-    targets: targetsFor(input.core.config.balance),
-    profile: input.profile.name,
+    targets: targetData.targetsFor(core.config.balance),
+    profileGroups: targetData.profileGroups,
+    stageDefs: targetData.stageDefsFor(core.config),
+    phase,
+    profile: profile.name,
     facts: {
-      stages: result.stages,
+      stages,
       finished: result.finished,
       stoppedEarly: result.stats.stoppedEarly,
       incomeFinite: result.incomeFinite,
@@ -105,17 +118,28 @@ export const buildReport = (input: {
       configHash: input.core.configHash,
       node: input.nodeVersion,
       seed: input.seed,
-      profile: input.profile.name,
+      profile: profile.name,
       phase: input.phase,
       maxSimDays: input.maxSimDays,
       phaseExit: input.phaseExit,
       ...(input.autoCounter === true ? { autoCounter: true as const } : {}),
     },
-    stages: result.stages,
+    stages:
+      profile.absence === undefined
+        ? stages
+        : stages.map((stage) => (stage.sessionIndex === null ? { ...stage, sessionIndex: 1 } : stage)),
     stageStatus: evaluation.stageStatus,
     samples: result.samples,
     stats: result.stats,
     ...(result.offline === null ? {} : { offline: result.offline }),
+    ...(reportsNightShift
+      ? {
+          firstNightShiftPurchase:
+            firstNightShift === undefined
+              ? null
+              : { wallSeconds: firstNightShift.reachedAtSec, gameSeconds: firstNightShift.reachedAtGameSec },
+        }
+      : {}),
     targets: evaluation.targets,
     reasons: evaluation.reasons,
     failures,
@@ -135,6 +159,49 @@ const bounds = (b: Bounds): string => {
 const measured = (t: TargetResult): string =>
   typeof t.actual === 'number' && Number.isFinite(t.actual) ? `${Number(t.actual.toPrecision(6))} ${t.unit}` : 'n/a'
 
+// One decimal place: a wall time past 1e6 s must not print in exponent form or lose its whole seconds.
+const seconds = (n: number): string => String(Number(n.toFixed(1)))
+
+const phase2Readings = (reports: readonly Report[]): string[] => {
+  const readings = reports.filter((report) => report.firstNightShiftPurchase !== undefined)
+  if (readings.length === 0) return []
+  const lines = [
+    '',
+    '## Phase 2 readings',
+    '',
+    row(['Profile', 'Seed', 'Reading', 'Wall time (s)', 'Game time (s)', 'Session']),
+    row(['---', '---', '---', '---', '---', '---']),
+  ]
+  for (const { meta, firstNightShiftPurchase, stages } of readings) {
+    lines.push(
+      row([
+        meta.profile,
+        meta.seed,
+        'First Night Shift purchase',
+        firstNightShiftPurchase ? seconds(firstNightShiftPurchase.wallSeconds) : 'never bought',
+        firstNightShiftPurchase ? seconds(firstNightShiftPurchase.gameSeconds) : '—',
+        '—',
+      ]),
+    )
+    if (meta.profile === 'mixed') {
+      const finish = stages.find(({ kind, id }) => kind === 'region' && id === '3')
+      if (finish?.reachedAtGameSec !== undefined) {
+        lines.push(
+          row([
+            meta.profile,
+            meta.seed,
+            'Region 3 finish',
+            seconds(finish.reachedAtSec),
+            seconds(finish.reachedAtGameSec),
+            finish.sessionIndex ?? '—',
+          ]),
+        )
+      }
+    }
+  }
+  return lines
+}
+
 const offlineSection = (reports: readonly Report[]): string[] => {
   const away = reports.filter((r) => r.offline !== undefined)
   if (away.length === 0) return []
@@ -143,8 +210,6 @@ const offlineSection = (reports: readonly Report[]): string[] => {
     return Number.isFinite(n) ? String(Number(n.toPrecision(6))) : encoded
   }
   const share = (n: number): string => (Number.isFinite(n) ? n.toFixed(4) : 'n/a')
-  // One decimal place: a wall time past 1e6 s must not print in exponent form or lose its whole seconds.
-  const seconds = (n: number): string => String(Number(n.toFixed(1)))
   const lines = [
     '',
     '## Offline absences',
@@ -259,9 +324,32 @@ export const toMarkdown = (reports: readonly Report[]): string => {
   }
   lines.push(
     '',
+    '## Progression wins',
+    '',
+    row(['Profile', 'Seed', 'Stage', 'Wall time (s)', 'Game time (s)', 'Session']),
+    row(['---', '---', '---', '---', '---', '---']),
+  )
+  for (const r of reports) {
+    for (const s of r.stages) {
+      if (s.reachedAtGameSec === undefined) continue
+      lines.push(
+        row([
+          r.meta.profile,
+          r.meta.seed,
+          `${s.kind} ${s.id}`,
+          seconds(s.reachedAtSec),
+          seconds(s.reachedAtGameSec),
+          s.sessionIndex ?? '—',
+        ]),
+      )
+    }
+  }
+  lines.push(...phase2Readings(reports))
+  lines.push(
+    '',
     '## Targets',
     '',
-    'A target with no producer yet is not-yet-available; it fails only a Phase 1 exit run. A result between the nominal and the effective bound passes but is shown as pass (tolerance): it needs an owner decision, and nominal is the bound to meet (D35).',
+    'A target with no producer yet is not-yet-available. A missing stage can fail a run if that stage is expected. A result between the nominal and effective bounds is shown as pass (tolerance) and needs an owner decision (D35).',
     '',
     row(['Profile', 'Seed', 'Target', 'Status', 'Nominal', 'Effective', 'Measured']),
     row(['---', '---', '---', '---', '---', '---', '---']),

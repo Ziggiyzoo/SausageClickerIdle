@@ -6,7 +6,7 @@ import { withMoveOn } from './pair.ts'
 import { PROFILES } from './profiles.ts'
 import { buildReport } from './report.ts'
 import { EVENT_SLICE_SECONDS } from './driver.ts'
-import { PHASE_1 } from './phases.ts'
+import { PHASE_1, PHASES } from './phases.ts'
 import { achievementStats, findFault, jumpLength, runOne } from './run.ts'
 import type { Core, GameState } from '../core/index.ts'
 
@@ -590,6 +590,37 @@ describe('runOne region', () => {
     const regionItems = new Set([...core.config.regions[0]!.itemIds, 'grill-master', 'dividend'])
     expect(Object.keys(r.stats.purchases).length).toBeGreaterThan(1)
     for (const id of Object.keys(r.stats.purchases)) expect(regionItems.has(id), id).toBe(true)
+  })
+})
+
+describe('runOne Phase 2 stop', () => {
+  const phase = PHASES.get(2)!
+  const horizon = 30_000
+  const overridden = createCore(
+    applyOverrides(gentle.config, { dimensionUnlockRegion: 2, INCOME_CURVE_HORIZON_S: horizon }),
+  )
+  const wins = ['1.1', '1.2', '1.3', '1.4', '2.1', '2.2', '2.3', '2.4']
+
+  it('tiers up after region 1 and stops on the unlock win before the income-curve floor', () => {
+    const r = runOne(overridden, PROFILES.active!, 1, { phase, maxSimSeconds: horizon })
+    const locations = locationsOf(r)
+    expect(r.fault).toBeNull()
+    expect(locations.map((s) => s.id)).toEqual(wins)
+    expect(r.finished).toBe(true)
+    expect(r.finalState).toMatchObject({ region: 1, location: 3, endOfSlice: true })
+    expect(r.stats.endTime).toBe(locations.at(-1)!.reachedAtSec)
+    expect(r.stats.endTime).toBeLessThan(horizon)
+  })
+
+  it('keeps an explicit Phase 2 window after the unlock win', () => {
+    const endTime = 6000
+    const r = runOne(overridden, PROFILES.active!, 1, { phase, endTime })
+    const locations = locationsOf(r)
+    expect(r.fault).toBeNull()
+    expect(locations.map((s) => s.id)).toEqual(wins)
+    expect(r.finished).toBe(true)
+    expect(locations.at(-1)!.reachedAtSec).toBeLessThan(endTime)
+    expect(r.stats.endTime).toBe(endTime)
   })
 })
 

@@ -30,6 +30,7 @@ export const createDriver = (
   moveOnDelay: number,
   // Standalone callers default to Phase 1. Later-phase callers must pass their phase's predicate.
   phaseWin = phaseWinCheck(core, PHASE_1),
+  stopAtPhaseWin = false,
 ) => {
   let clickCarry = 0
   let refusedClicks = 0
@@ -243,8 +244,8 @@ export const createDriver = (
     return wait > START_EPSILON ? wait : Infinity
   }
 
-  // Step exactly dt, then dispatch the clicks the profile makes in that window through the real
-  // bucket. Long waits are split so one batch never nears the payload bound.
+  // Step up to dt and dispatch clicks through the real bucket after each slice. Splitting long waits keeps
+  // batches below the payload bound and lets a departure or a phase win interrupt the hop.
   const advance = (dt: number) => {
     let left = dt
     const slice = profile.clicksPerSecond > 0 ? MAX_CLICKS_PER_BATCH / profile.clicksPerSecond : Infinity
@@ -264,7 +265,7 @@ export const createDriver = (
       }
       recorder.drain()
       left -= part
-      if (departureHeld()) break
+      if (departureHeld() || (stopAtPhaseWin && phaseWin(live.state) !== null)) break
       // A win that a counter's click made between slices is pressed at once, not after the hop.
       if (left > 0) pressMoveOn()
     }

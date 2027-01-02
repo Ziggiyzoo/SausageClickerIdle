@@ -1,9 +1,11 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { balance } from '../data/balance.ts'
+import { config } from '../data/index.ts'
 import { TOLERANCE, profileGroups, stageDefs, targetsFor } from '../data/targets/phase1.ts'
 import type { StageKind } from '../data/targets/phase1.ts'
 import ts from 'typescript'
+import { PHASES } from './phases.ts'
 import { evaluate, widen } from './targets.ts'
 import type { RunFacts } from './targets.ts'
 import type { Stage } from './types.ts'
@@ -35,6 +37,93 @@ const facts = (over: Partial<RunFacts> = {}): RunFacts => ({
 })
 const run = (profile: string, f: RunFacts, phaseExit = false) => evaluate({ targets, profile, facts: f, phaseExit })
 const result = (r: ReturnType<typeof run>, id: string) => r.targets.find((t) => t.id === id)!
+
+describe('phase 2 targets as data', () => {
+  const runPhase2 = (profile: string, f: RunFacts) => {
+    const { targetData } = PHASES.get(2)!
+    return evaluate({
+      targets: targetData.targetsFor(balance),
+      profileGroups: targetData.profileGroups,
+      stageDefs: targetData.stageDefsFor(config),
+      profile,
+      facts: f,
+      phaseExit: false,
+    })
+  }
+
+  it.each([
+    ['idle', ['stall-ratio', 'location-attainable', 'dividend-band', 'no-stall']],
+    ['active', ['stall-ratio', 'dividend-band', 'no-stall']],
+    ['baseline', ['stall-ratio', 'dividend-band', 'no-stall']],
+    ['activeHeld', ['no-stall']],
+    ['mixed', ['no-stall']],
+    ['longAbsence', ['no-stall']],
+    ['longRun', ['no-stall']],
+  ] as const)('assigns the expected targets to %s', (profile, ids) => {
+    expect(runPhase2(profile, facts()).targets.map((t) => t.id)).toEqual(ids)
+    expect(result(runPhase2(profile, facts({ finished: false })), 'no-stall').status).toBe('fail')
+  })
+
+  it.each([
+    {
+      id: 'stall-ratio',
+      kind: 'location',
+      stageId: '2.1',
+      min: undefined,
+      max: 3,
+      lo: undefined,
+      hi: 3.3,
+      cases: [
+        [3, 'pass'],
+        [3.3, 'pass (tolerance)'],
+        [3.31, 'fail'],
+      ],
+    },
+    {
+      id: 'location-attainable',
+      kind: 'location',
+      stageId: '2.1',
+      min: undefined,
+      max: 5400,
+      lo: undefined,
+      hi: 5940,
+      cases: [
+        [5400, 'pass'],
+        [5940, 'pass (tolerance)'],
+        [5941, 'fail'],
+      ],
+    },
+    {
+      id: 'dividend-band',
+      kind: 'dividend',
+      stageId: '2',
+      min: 0.1,
+      max: 0.4,
+      lo: 0.09,
+      hi: 0.44,
+      cases: [
+        [0.1, 'pass'],
+        [0.4, 'pass'],
+        [0.09, 'pass (tolerance)'],
+        [0.44, 'pass (tolerance)'],
+        [0.089, 'fail'],
+        [0.441, 'fail'],
+      ],
+    },
+  ] as const)('uses the nominal and effective boundaries for $id', ({ id, kind, stageId, min, max, lo, hi, cases }) => {
+    for (const [value, status] of cases) {
+      const prior = { ...stage('location', 100), id: '1.4' }
+      const current = {
+        ...stage(kind, 1000, id === 'stall-ratio' ? value * prior.durationSec : value, value),
+        id: stageId,
+      }
+      const target = result(runPhase2('idle', facts({ stages: [prior, current] })), id)
+      expect(target.nominal).toEqual({ min, max })
+      expect(target.effective).toEqual({ min: lo, max: hi })
+      expect(target.status, `${id} at ${value}`).toBe(status)
+    }
+  })
+})
 
 describe('phase 1 targets as data', () => {
   it('holds the nominal bounds of test-design-qa.md', () => {

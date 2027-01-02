@@ -2,7 +2,7 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error plain .mjs script with no type declarations
-import { ciSimArgs, CI_SIM } from '../../scripts/ci-sim-args.mjs'
+import { ciPhase2SimArgs, ciSimArgs, CI_SIM } from '../../scripts/ci-sim-args.mjs'
 import { createCore } from '../../src/core/index.ts'
 import { config } from '../../src/data/index.ts'
 import { parseReports } from '../../src/sim/compare.ts'
@@ -15,10 +15,32 @@ const GOLDEN = 'tests/fixtures/reports/phase1.json'
 const TESTING_DOC = 'docs/standards/testing.md'
 const HEADERS = 'public/_headers'
 
+it('documents the Phase 2 CI command with its three profiles and five seeds', () => {
+  const args = ciPhase2SimArgs({ out: 'reports/phase2.json', md: 'reports/phase2.md' }).join(' ')
+  expect(args).toBe(
+    'src/sim/cli.ts run --phase 2 --profile idle,active,baseline --seeds 1-5 --out reports/phase2.json --md reports/phase2.md',
+  )
+  expect(readFileSync(TESTING_DOC, 'utf8')).toContain(`node ${args}`)
+})
+
 describe('golden report', () => {
   it('exists and parses as a harness report', () => {
     expect(existsSync(GOLDEN)).toBe(true)
     expect(parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN)).toBeDefined()
+  })
+
+  it('carries version 11 progression clocks and phase exit flags in every row', () => {
+    const reports = parseReports(readFileSync(GOLDEN, 'utf8'), GOLDEN)
+    for (const r of reports) {
+      expect(r.reportVersion).toBe(11)
+      for (const status of r.stageStatus) {
+        expect(status).toHaveProperty('requiredAtPhaseExit', expect.any(Boolean))
+        expect(status).not.toHaveProperty('requiredAtPhase1Exit')
+      }
+      for (const stage of r.stages.filter(({ kind }) => kind === 'location' || kind === 'region')) {
+        expect(stage).toMatchObject({ reachedAtGameSec: stage.reachedAtSec, sessionIndex: null })
+      }
+    }
   })
 
   it('covers idle, active, baseline and activeHeld over seeds 1 to 5, the set CI runs', () => {
@@ -91,6 +113,8 @@ describe('golden report', () => {
       const row = `${golden.meta.profile}:${golden.meta.seed}`
       expect(Object.keys(golden).sort(), row).toEqual(Object.keys(now).sort())
       expect(golden.reportVersion, row).toBe(now.reportVersion)
+      expect(golden.stages, row).toEqual(now.stages)
+      expect(golden.stageStatus, row).toEqual(now.stageStatus)
       expect(
         golden.targets.map((t) => t.id),
         row,

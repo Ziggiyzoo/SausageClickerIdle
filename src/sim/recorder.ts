@@ -42,6 +42,15 @@ export const DIVIDEND_PURCHASE = DIVIDEND_PURCHASE_KEY
 export const FRANCHISE_PURCHASE = FRANCHISE_PURCHASE_KEY
 export const NIGHT_SHIFT_PURCHASE = NIGHT_SHIFT_PURCHASE_KEY
 
+type NightShiftPurchaseStage = Stage & { readonly reportOnly: true; readonly reachedAtGameSec: number }
+
+export const isNightShiftPurchaseStage = (stage: Stage): stage is NightShiftPurchaseStage =>
+  stage.kind === 'firstPurchase' &&
+  stage.id === NIGHT_SHIFT_PURCHASE &&
+  'reportOnly' in stage &&
+  stage.reportOnly === true &&
+  stage.reachedAtGameSec !== undefined
+
 // The window skips a region's first and last location, so it needs a location between them.
 export const hasDividendWindow = (locations: number): boolean => locations - 2 >= 1
 
@@ -75,9 +84,8 @@ export const createRecorder = (core: Core, live: Live, startedAt: number, phaseW
   let incomeNonDecreasing = true
   let incomeFinite = true
   let firstBought = false
-  // The location whose win has a stage, and whether the region has one.
+  // Holding after a win keeps the same location and must not record a second completion.
   let wonKey: string | null = null
-  let regionDone = false
   // The dividend window (D21): the money earned in every location of a region except its first and last,
   // as dividend income and total income summed over time. Income before events changes only through an
   // action (each ends in `track`) or Move on, so the figures at the last `track` held until now.
@@ -92,10 +100,18 @@ export const createRecorder = (core: Core, live: Live, startedAt: number, phaseW
   let windowStart: number | null = null
   const dividendDone = new Set<number>()
   let awayTotal = 0
+  let absences = 0
   const wall = (gameSeconds: number): number => gameSeconds + awayTotal
+  const elapsedTime = (at: number) => ({
+    reachedAtSec: wall(at) - startedAt,
+    reachedAtGameSec: at - startedAt,
+    // The report knows whether the profile has a schedule before its first absence.
+    sessionIndex: absences === 0 ? null : absences + 1,
+  })
   // The arrival is dated when the location is first seen, before any settle can move `arrivedAt`.
   let arrivalKey = `${live.state.region}.${live.state.location}`
   let arrivalWall = live.state.arrivedAt
+  let regionArrivalWall = startedAt
   let regionPlaySeconds: number | null = null
 
   const sample = () => {
@@ -187,6 +203,7 @@ export const createRecorder = (core: Core, live: Live, startedAt: number, phaseW
     if (arrival !== arrivalKey) {
       arrivalKey = arrival
       arrivalWall = wall(state.arrivedAt)
+      if (state.region !== lastRegion) regionArrivalWall = arrivalWall
     }
     const derived = core.derive(state, context())
     trackDividendWindow(state, derived)
@@ -194,29 +211,36 @@ export const createRecorder = (core: Core, live: Live, startedAt: number, phaseW
     if (!isFinite(income) || !isFinite(derived.incomePerSecond)) incomeFinite = false
     else if (lt(income, lastIncome)) incomeNonDecreasing = false
     lastIncome = income
-    const key = `${state.region}.${state.location}`
-    if (state.win !== null && wonKey !== key) {
-      wonKey = key
+    if (state.win !== null && wonKey !== arrival) {
+      wonKey = arrival
+      const at = state.win.heldSince
+      const timing = elapsedTime(at)
       stages.push({
         kind: 'location',
         id: `${state.region + 1}.${state.location + 1}`,
-        reachedAtSec: wall(state.win.heldSince),
-        durationSec: wall(state.win.heldSince) - arrivalWall,
+        ...timing,
+        durationSec: wall(at) - arrivalWall,
         ratioToPrevious: null,
       })
-    }
-    const finalWin = phaseWin(state)
-    if (finalWin !== null && !regionDone) {
-      regionDone = true
-      const at = finalWin.heldSince
-      regionPlaySeconds = at - startedAt
-      stages.push({
-        kind: 'region',
-        id: `${state.region + 1}`,
-        reachedAtSec: wall(at),
-        durationSec: wall(at) - startedAt,
-        ratioToPrevious: null,
-      })
+      if (state.location === core.config.regions[state.region]!.locations.length - 1) {
+        if (state.region === 0) regionPlaySeconds = timing.reachedAtGameSec
+        stages.push({
+          kind: 'region',
+          id: `${state.region + 1}`,
+          ...timing,
+          durationSec: wall(at) - regionArrivalWall,
+          ratioToPrevious: null,
+        })
+      }
+      if (state.region + 1 === core.config.dimensionUnlockRegion && phaseWin(state) !== null) {
+        stages.push({
+          kind: 'dimension',
+          id: '1',
+          ...timing,
+          durationSec: timing.reachedAtSec,
+          ratioToPrevious: null,
+        })
+      }
     }
   }
 
@@ -236,6 +260,18 @@ export const createRecorder = (core: Core, live: Live, startedAt: number, phaseW
         durationSec: wall(live.state.time),
         ratioToPrevious: null,
       })
+    }
+    if (item === NIGHT_SHIFT_PURCHASE && purchases[item] === 1) {
+      const timing = elapsedTime(live.state.time)
+      const stage: NightShiftPurchaseStage = {
+        kind: 'firstPurchase',
+        id: item,
+        ...timing,
+        durationSec: timing.reachedAtSec,
+        ratioToPrevious: null,
+        reportOnly: true,
+      }
+      stages.push(stage)
     }
   }
   const finishSamples = () => {
@@ -307,6 +343,7 @@ export const createRecorder = (core: Core, live: Live, startedAt: number, phaseW
     }),
     noteAway: (seconds: number) => {
       awayTotal += seconds
+      absences++
     },
     wallNow: () => wall(live.state.time),
     regionPlaySeconds: () => regionPlaySeconds,

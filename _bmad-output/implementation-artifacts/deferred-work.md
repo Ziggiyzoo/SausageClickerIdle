@@ -1332,6 +1332,7 @@ Recorded 2026-12-16, from the owner.
   decided: owner, 2026-12-23 (pre-Epic-8 triage, all recommended), T15: no. A Night Shift level need not be reachable in region 1: the GDD calls it "expensive" and sets no region-1 reachability target. Revisit at Phase 2 balance. Keeps the code.
   re-owned: owner decision 2026-12-23 (pre-Epic-8 triage, all recommended), T15: from owner decision to phase 2, revisited at Phase 2 balance.
   decided: owner, 2026-12-30 (PRD Phase 2 update, PR #126, open question 5; the agent's recommendation, taken at the owner's request): no Night Shift reachability target in Phase 2 either. Phase 2 test design adds a report-only reading of when `baseline` and `mixed` first buy a level. Stays `phase 2`.
+  resolved: Story 11.2 AC4 in `_bmad-output/implementation-artifacts/spec-11-2-phase-2-harness-run-and-the-regions-2-and-3-targets.md` specifies the first Night Shift purchase for Phase 2 `baseline` and `mixed` as a report-only reading.
 - source_spec: `_bmad-output/implementation-artifacts/spec-6-6-offline-harness-profiles.md`
   summary: `mixed` finishes region 1 in about 2,100 s of play (against about 3,860 s for `active`) because one 8 hour absence credits far more than the play before it (the first, after 20 minutes of play, pays about 84 million Cash and the x2 about 54 million). No target judges it (D22); if the owner reads this as too generous (`longAbsence` shows it too: on return location 1.2 is won at the return instant with zero duration from the credited Cash and x2 alone, which is this generosity, not the departure rule), OFFLINE_RATE, OFFLINE_CAP_HOURS, BEFORE_YOU_GO_* and MINIGAME_REWARD_CAP are the levers.
   evidence: `npm run sim:nightly` seeds 1 to 5.
@@ -2624,7 +2625,7 @@ Recorded 2026-12-16, from the owner.
   summary: The coverage guard `expect(withCountered).toBeGreaterThan(0)` in `src/core/save/save-property.test.ts` failed once in 200 random runs, although the core is unchanged on this branch.
   evidence: At FINISH of PR #164 (2027-01-01) the full `make unit` run failed only at that line (`expected 0 to be greater than 0`, no round-trip assertion failed); three targeted reruns of the file then passed. The property is unseeded, so the inputs were not captured. It is not a round-trip counterexample: the guard says no random sequence reached `eventsCountered > 0`.
   owner: unassigned
-  note: TEA test review. Seed the property or make the run reach a countered event (for instance with a forced event in one step), so the guard cannot fail by chance. Not reproduced: one failure, then three passing reruns of the file.
+  note: TEA test review. Seed the property or make the run reach a countered event (for instance with a forced event in one step), so the guard cannot fail by chance. The same guard failed again during Story 11.2 Packet 7 on `3de73e1` (2027-01-02). `withCountered` was 0 after 200 unseeded runs and the failure output supplied no seed or generated inputs. All round-trip assertions completed before the guard failed.
 
 ## Deferred from: code review of spec-fix-shares-only-return.md (2027-01-01)
 
